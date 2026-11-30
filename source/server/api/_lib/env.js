@@ -117,10 +117,12 @@ function createEnv() {
   };
 
   const hitpay = {
+    /* where HitPay sends the customer back after paying: always the app's own domain, never the *.vercel.app address (override with HITPAY_RETURN_URL) */
+    returnBase: () => (E('HITPAY_RETURN_URL') || 'https://app.tararomblon.app').replace(/\/+$/, ''),
     base: () => (E('HITPAY_SANDBOX', 'true') === 'true' ? 'https://api.sandbox.hit-pay.com/v1/' : 'https://api.hit-pay.com/v1/'),
     async create(o) {
       const key = E('HITPAY_API_KEY'); if (!key) return null;
-      const form = new URLSearchParams({ amount: Number(o.amount).toFixed(2), currency: 'PHP', email: o.email || '', name: o.name || '', phone: o.phone || '', purpose: String(o.purpose || '').slice(0, 250), reference_number: o.ref, redirect_url: E('SITE_URL').replace(/\/+$/, '') + '/?paid=' + enc(o.ref) });
+      const form = new URLSearchParams({ amount: Number(o.amount).toFixed(2), currency: 'PHP', email: o.email || '', name: o.name || '', phone: o.phone || '', purpose: String(o.purpose || '').slice(0, 250), reference_number: o.ref, redirect_url: hitpay.returnBase() + '/?paid=' + enc(o.ref) });
       const r = await fetch(hitpay.base() + 'payment-requests', { method: 'POST', headers: { 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.url) throw new Error('Payment link could not be created. Please try again or contact us. (' + (j.message || r.status) + ')');

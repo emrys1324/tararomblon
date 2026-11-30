@@ -35,6 +35,11 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: HitPay returns customers to app.tararomblon.app
+
+- After paying online, HitPay now sends customers back to **https://app.tararomblon.app/?paid=…** (not the vercel.app address), where the payment is confirmed. It no longer depends on `SITE_URL`.
+- To change it, set `HITPAY_RETURN_URL` in Vercel → Project → Settings → Environment Variables. The HitPay webhook (`/api/hitpay-webhook`) is unchanged.
+
 ## New: pick stay and rental dates on a calendar
 
 - The stay booking sheet now has a month calendar instead of two date boxes: tap the **check-in** date, then the **check-out** date. The nights in between are highlighted and the price summary updates.
