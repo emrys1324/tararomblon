@@ -162,7 +162,7 @@ function openStay(id) {
       <div class="l"><span>${peso(q.rate)} × ${q.nights} night${q.nights > 1 ? 's' : ''}</span><span>${peso(q.total)}</span></div>
       <div class="l t"><span>Total</span><span>${peso(q.total)}</span></div>
       <div class="l due"><span>Downpayment (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div>
-      <div class="l"><span>Balance on check-in</span><span>${peso(q.total - due)}</span></div>`;
+      <div class="l"><span>Balance on check-in</span><span>${peso(q.total - due)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit, refundable at check-out</span><span>${peso(q.deposit)}</span></div>` : ''}`;
   };
   ['bIn', 'bOut', 'bG'].forEach(i => $('#' + i).addEventListener('change', calc));
   rangePicker($('#bPick'), { from: $('#bIn').value, to: $('#bOut').value, busy: d => isBusy('stay', id, d, addDays(d, 1)),
@@ -220,8 +220,8 @@ function openRide(id) {
       ${q.locFee ? `<div class="l"><span>Delivery / pick-up location fee</span><span>${peso(q.locFee)}</span></div>` : ''}
       <div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div>
       <div class="l due"><span>Downpayment (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div>
-      <div class="l"><span>Balance at pick-up</span><span>${peso(q.total - due)}</span></div>
-      <div class="l"><span>Security deposit at pick-up (refundable)</span><span>${peso(q.deposit)}</span></div>`;
+      <div class="l"><span>Balance on pick-up</span><span>${peso(q.total - due)}</span></div>
+      ${q.deposit ? `<div class="l"><span>Security deposit, refundable upon return of the unit in good condition</span><span>${peso(q.deposit)}</span></div>` : ''}`;
   };
   $('#sheet').querySelectorAll('input,select').forEach(el => el.addEventListener('change', calc));
   /* a day is "booked" on the calendar only when the vehicle is taken the whole day; partly booked days are checked against the chosen times */
@@ -521,6 +521,15 @@ function profileFields(p) {
     <div class="field mt"><label>Birthday (optional, for birthday reward points)</label><input id="pfB" type="date" max="${today}" value="${esc(p.birthday || '')}"></div>
     <div class="field mt"><label>Email (used to sign in)</label><input value="${esc(p.email)}" disabled></div>`;
 }
+/* booking checkout: the balance and refundable security deposit for each kind of booking, with when each is paid / returned */
+const BAL_TXT = { stay: ['Balance on check-in', 'Security deposit, refundable at check-out'], rental: ['Balance on pick-up', 'Security deposit, refundable upon return of the unit in good condition'], tour: ['Balance on the day', 'Security deposit, refundable after the activity'] };
+function balanceLines(lines, balance) {
+  const kinds = ['stay', 'rental', 'tour'].filter(k => lines.some(l => l.type === k)), sumOf = k => lines.filter(l => l.type === k).reduce((t, l) => t + l.total, 0), all = lines.reduce((t, l) => t + l.total, 0) || 1;
+  let left = Pricing.round(balance);
+  return kinds.map((k, i) => { const bal = i === kinds.length - 1 ? left : Math.round(balance * sumOf(k) / all); left = Pricing.round(left - bal);
+    const dep = lines.filter(l => l.type === k).reduce((t, l) => t + (+l.deposit || 0), 0);
+    return `<div class="l" data-bal="${k}"><span>${BAL_TXT[k][0]}</span><span>${peso(bal)}</span></div>` + (dep ? `<div class="l" data-dep="${k}"><span>${BAL_TXT[k][1]}</span><span>${peso(dep)}</span></div>` : ''); }).join('');
+}
 /* checkout shows who is ordering from the account; details are changed in Account, not at checkout */
 function accountLine(p) {
   return `<div class="acctline" data-acct>${ic('users', 16)} <span><b>${esc(p.name)}</b><small>${esc([p.phone, p.email].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn ghost sm" onclick="closeSheet();go('account')">Edit</button></div>`;
@@ -671,8 +680,7 @@ function checkoutBooking() {
     let due = q.dueNow;
     const sum = () => { const a = bizAmt(), red = promoTotal(); due = Object.keys(a).reduce((t, id) => t + Math.round((a[id] - promoFor(id)) * q.pct / 100), 0); const tot = Pricing.round(q.total - red);
       $('#bSum').innerHTML = `${red ? `<div class="l"><span>Subtotal</span><span>${peso(q.total)}</span></div>${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(Object.values(PROMO.split).reduce((t, v) => t + v, 0))}</span></div>` : ''}${Object.keys(PROMO.redeem).filter(k => PROMO.redeem[k]).map(k => `<div class="l ok"><span>${PROMO.redeem[k]} points · ${esc(bizName(k))}</span><span>-${peso(promoFor(k) - (PROMO.split[k] || 0))}</span></div>`).join('')}` : ''}
-        <div class="l t"><span>Total</span><span>${peso(tot)}</span></div><div class="l due"><span>Pay now: ${q.pct}% downpayment</span><span>${peso(due)}</span></div><div class="l"><span>Balance on check-in / pick-up</span><span>${peso(tot - due)}</span></div>
-        ${q.deposit ? `<div class="l"><span>Security deposit at pick-up (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}
+        <div class="l t"><span>Total</span><span>${peso(tot)}</span></div><div class="l due"><span>Pay now: ${q.pct}% downpayment</span><span>${peso(due)}</span></div>${balanceLines(q.lines, tot - due)}
         ${Object.keys(a).map(id => { const e = earnText(id, a[id] - promoFor(id)); return e ? `<div class="l earn"><span>${ic('star', 14)} ${esc(bizName(id))} points you'll earn when completed</span><span>+${e}</span></div>` : ''; }).join('')}`;
       $('#ckBtn').textContent = pm() === 'transfer' ? 'Submit booking' : 'Pay ' + peso(due) + ' downpayment'; };
     sum(); wirePromo(bizAmt, sum);
