@@ -48,6 +48,7 @@ There are no npm packages to install. The functions use Node's built-in `fetch` 
 ## New: no Payment Collected or Confirm payment button on HitPay orders
 
 - HitPay confirms online payments by itself, so merchants (admins and staff) no longer see **Confirm payment** on HitPay orders waiting for payment; the card says "Waiting for HitPay to confirm payment. It updates on its own." Bank-transfer orders keep Confirm payment (the merchant checks the proof). Super Admin can still override.
+- Until HitPay confirms, an unpaid HitPay order can only be **Cancelled** or **Rejected** by the Merchant Admin (no Accept / Preparing / Complete overrides, so nothing is prepared before it is paid); staff see only the waiting message. Once paid, everything works as usual.
 
 - Orders and bookings paid through HitPay no longer show **Payment collected / Balance collected** to merchants (main button or Override status). Food goes straight to **Complete**; stays go Checked Out → Complete; rentals go Returned → Complete.
 - For stays and rentals where HitPay took only the downpayment, the balance paid at the venue is assumed collected in full in the reports. Cash and bank-transfer orders keep the button. Super Admin can still set it as an override.
