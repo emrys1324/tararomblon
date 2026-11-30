@@ -71,7 +71,14 @@ function progressBar(b, staff) {
   return `<div class="prog ${mood}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${esc(L(b.status))}">
     <div class="ptrack"><div class="pfill" style="width:${pct}%"></div>${vis.map((s, k) => `<span class="pdot ${k <= i && !bad ? 'on' : ''}" style="left:${k / last * 100}%" title="${esc(L(s))}"></span>`).join('')}
       <span class="prider" style="left:${pct}%">${ic(done ? 'check' : icon, 18)}</span>${b.kind === 'food' && b.fulfillment === 'delivery' ? `<span class="phome">${ic('home', 14)}</span>` : ''}</div>
-    <div class="pnow"><b>${esc(bad ? b.status : L(b.status))}</b>${bad ? '' : done ? '' : `<span>Step ${i + 1} of ${f.length}${nx ? ' · next: ' + esc(L(nx)) : ''}</span>`}</div></div>`;
+    <div class="pnow"><b>${esc(bad ? b.status : L(b.status))}</b>${bad ? '' : done ? '' : `<span>Step ${i + 1} of ${f.length}${nx ? ' · next: ' + esc(L(nx)) : ''}</span>`}</div>${bad || done || (!staff && b.status === 'Finding Rider') ? '' : etaLine(b)}</div>`;
+}
+/* estimated delivery time window for a food delivery (customers, merchants and riders) */
+function etaLine(b) {
+  const e = Rules.deliveryEta(b, (typeof CAT !== 'undefined' && CAT && CAT.settings || {}).prepMin); if (!e) return '';
+  if (e.arrived) return `<div class="peta">${ic('home', 14)} The rider is at the customer's location</div>`;
+  const t = m => new Date(Date.now() + m * 6e4).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
+  return `<div class="peta" data-eta>${ic('clock', 14)} Estimated delivery <b>${t(e.lo)}–${t(e.hi)}</b> <span>(about ${e.lo}–${e.hi} min)</span></div>`;
 }
 /* Wires every [data-ss] button inside root: confirm, then call setStatus. onDone(booking) refreshes the view. */
 function wireStatus(root, getToken, onDone, lookup) {

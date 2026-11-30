@@ -35,6 +35,15 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: estimated delivery time for everyone; fewer emails
+
+- **Estimated delivery** shows under the progress bar on every active delivery order in the Customer, Merchant and Rider apps (clock-time window + minutes). It updates as the order moves: preparing (typical prep time minus time already spent), ready for pick-up, out for delivery (ride time minus time on the road), and "The rider is at the customer's location" at Rider Arrived. Prep time: Super Admin → Settings → Rider dispatch.
+- **Emails are now for important events only:**
+  - Customers: "We received your order" when they order, and one email when the order is **Completed**. Cancelled / rejected / refunded / expired orders are still emailed.
+  - Merchants: new orders (including "waiting for a rider" when they can assign one) and payment proofs.
+  - Riders: new delivery requests or assignments sent to them, and cancelled / rejected deliveries.
+  - No more emails for in-progress changes (payment received, rider accepted, accepted, preparing, ready for pick-up, out for delivery, rider arrived, delivered, rider declined). These all still appear **in-app** (bell, pop-up and push notifications).
+
 ## New: "Finding a rider" notice with estimated times
 
 - While we search for a rider, the customer's order shows **Finding a nearby rider…** with how long we have been searching, **Rider found in about 1–3 min** (5–15 min when no riders are online near the store), and an **Estimated delivery** time window (clock time and minutes).

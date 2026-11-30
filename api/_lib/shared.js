@@ -361,6 +361,21 @@ var Rules = {
   /* live rider tracking: shared only while an accepted delivery is on its way */
   TRACK: ['New', 'Payment Confirmed', 'Accepted', 'Preparing', 'Ready for Pick-up', 'Out for Delivery', 'Rider Arrived'],
   trackable: function (b) { return b.kind === 'food' && b.fulfillment === 'delivery' && !!b.rider && !!b.riderAccepted && (Rules.TRACK.indexOf(b.status) >= 0 || (b.payAtPickup && b.status === 'Payment Collected')); },
+  /* estimated minutes from now until a food delivery reaches the customer, by status ({lo, hi}); null when it no longer applies.
+     prep = typical preparation minutes; ride time comes from the delivery distance at ~25 km/h. */
+  deliveryEta: function (b, prep, nowMs) {
+    if (!b || b.kind !== 'food' || b.fulfillment !== 'delivery' || Rules.delivered(b) || Rules.CLOSED.indexOf(b.status) >= 0 || b.status === 'Awaiting Payment') return null;
+    prep = prep == null || isNaN(+prep) ? 15 : +prep; nowMs = nowMs || Date.now();
+    var km = +(b.quote && b.quote.km) || 0, ride = Math.max(3, Math.round(km * 1.3 / 25 * 60));
+    var since = function (s) { var h = (b.history || []).filter(function (x) { return x.status === s; }).pop(); return h ? Math.max(0, (nowMs - Date.parse(h.at)) / 6e4) : null; };
+    var lo, hi;
+    if (b.status === 'Rider Arrived') return { lo: 0, hi: 0, arrived: true };
+    if (b.status === 'Out for Delivery') { var o = since('Out for Delivery'); lo = Math.max(1, Math.round(ride - (o || 0))); hi = lo + 5; }
+    else if (b.status === 'Ready for Pick-up' || (b.status === 'Payment Collected' && b.payAtPickup)) { lo = 3 + ride; hi = lo + 8; }
+    else if (b.status === 'Finding Rider') { lo = 1 + prep + 5 + ride; hi = lo + 12; }
+    else { var p = since('Preparing'), left = b.status === 'Preparing' && p != null ? Math.max(2, Math.round(prep - p)) : prep; lo = left + 3 + ride; hi = lo + 10; }
+    return { lo: lo, hi: hi };
+  },
   r2: function (n) { return Math.round(n * 100) / 100; },
   /* Transactions ready for payout: businesses once Completed, riders once delivered */
   bizPayable: function (b) { return b.status === 'Completed' && !b.bizPaidAt && Rules.confirmed(b); },
@@ -669,6 +684,8 @@ function createCore(env) {
     var R = Rules.reductions(b); if (R.total) s += '\nDiscounts: -P' + R.total + (b.code ? ' (code ' + b.code.code + ')' : '') + (b.points ? ' (' + b.points.points + ' points)' : '');
     return s + '\nTotal: P' + Rules.payable(b) + ' | ' + (Rules.PAY_LABEL[b.payMethod] || b.payMethod) + (b.notes ? '\nNote: ' + b.notes : '');
   }
+  /* email only what matters: completed, or cancelled / rejected / refunded / expired. Every other status change stays in-app (bell + push). */
+  function mailStatus(status) { return status === 'Completed' || Rules.EXCEPTIONS.indexOf(status) >= 0; }
   function audFor(b) { var a = ['cust:' + b.email, 'biz:' + b.bizId, 'super']; if (b.rider) a.push('rider:' + b.rider); return a; }
   async function setStatus(who, ref, status, note, amount) {
     var b = await getB(ref), actor = { role: who.role === 'system' ? 'super' : who.role, bizId: who.bizId, email: who.email };
@@ -678,7 +695,7 @@ function createCore(env) {
       if (!(who.role === 'system' || who.role === 'super' || ((who.role === 'manager' || who.role === 'staff') && who.bizId === b.bizId && b.payMethod !== 'online'))) err('You can\'t set that status.');
       b.payStatus = 'Paid'; b.status = 'Finding Rider'; b.history = (b.history || []).concat([{ at: now(), status: 'Payment Confirmed', by: who.name || who.email || 'System', role: who.role, note: 'Paid. Finding a rider.' }]);
       b.updated = now(); await env.db.put(T.book, b);
-      await event('status', b.ref + ': payment confirmed. Finding a nearby rider.', ['cust:' + b.email, 'super'], b.ref, b.bizId, ['cust:' + b.email], 'Payment received for ' + b.ref, 'We received your payment for ' + b.ref + '. We are finding a nearby rider; the store starts preparing as soon as one accepts.', who.email);
+      await event('status', b.ref + ': payment confirmed. Finding a nearby rider.', ['cust:' + b.email, 'super'], b.ref, b.bizId, [], 'Payment received for ' + b.ref, 'We received your payment for ' + b.ref + '. We are finding a nearby rider; the store starts preparing as soon as one accepts.', who.email);
       await startOffer(b, await catalog()); return b;
     }
     if (Rules.allowed(b, actor).indexOf(status) < 0) err(who.role === 'staff' ? 'Merchant Staff can only move an order to its next step. Ask your Merchant Admin to override.' : 'You can\'t set that status.');
@@ -699,10 +716,11 @@ function createCore(env) {
     b.history = (b.history || []).concat([{ at: now(), status: status, by: who.name || who.email || 'System', role: who.role, note: note || '' }]);
     b.updated = now(); await env.db.put(T.book, b);
     var cat = await catalog(), bn = bizName(cat, b.bizId), txt = b.ref + ' (' + bn + '): ' + prev + ' to ' + status;
-    if (prev === 'Finding Rider') { if (b.offer) b.offer.closed = now(), await env.db.put(T.book, b); await event('status', txt, ['cust:' + b.email, 'super'].concat(((b.offer && b.offer.riders) || []).map(function (e) { return 'rider:' + e; })), b.ref, b.bizId, ['cust:' + b.email], 'Update on ' + b.ref + ': ' + status, 'Your order ' + b.ref + ' is now: ' + status + (note ? '\nNote: ' + note : ''), who.email); return b; }
+    if (prev === 'Finding Rider') { if (b.offer) b.offer.closed = now(), await env.db.put(T.book, b); await event('status', txt, ['cust:' + b.email, 'super'].concat(((b.offer && b.offer.riders) || []).map(function (e) { return 'rider:' + e; })), b.ref, b.bizId, mailStatus(status) ? ['cust:' + b.email] : [], 'Update on ' + b.ref + ': ' + status, 'Your order ' + b.ref + ' is now: ' + status + (note ? '\nNote: ' + note : ''), who.email); return b; }
     var mailTo = ['cust:' + b.email]; if (who.role === 'super' || who.role === 'system' || who.role === 'rider') mailTo.push('biz:' + b.bizId);
-    if (b.rider && ['Ready for Pick-up', 'Cancelled', 'Rejected'].indexOf(status) >= 0) mailTo.push('rider:' + b.rider);
-    if (status === 'Rider Arrived') { await event('status', txt + ' (at the customer)', audFor(b).filter(function (x) { return x.indexOf('cust:') !== 0; }), b.ref, b.bizId, [], '', '', who.email); await event('status', b.ref + ': your order has arrived. ' + (who.name || 'Your rider') + ' is at your location.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Your order ' + b.ref + ' has arrived', 'Your rider has arrived with your order ' + b.ref + ' from ' + bn + '. Please meet them at your location.' + (b.payMethod === 'cod' ? ' Please prepare ' + 'P' + Rules.payable(b) + ' in cash.' : ''), who.email); return b; }
+    if (b.rider && ['Cancelled', 'Rejected'].indexOf(status) >= 0) mailTo.push('rider:' + b.rider);
+    if (!mailStatus(status)) mailTo = [];
+    if (status === 'Rider Arrived') { await event('status', txt + ' (at the customer)', audFor(b).filter(function (x) { return x.indexOf('cust:') !== 0; }), b.ref, b.bizId, [], '', '', who.email); await event('status', b.ref + ': your order has arrived. ' + (who.name || 'Your rider') + ' is at your location.', ['cust:' + b.email], b.ref, b.bizId, [], 'Your order ' + b.ref + ' has arrived', 'Your rider has arrived with your order ' + b.ref + ' from ' + bn + '. Please meet them at your location.' + (b.payMethod === 'cod' ? ' Please prepare ' + 'P' + Rules.payable(b) + ' in cash.' : ''), who.email); return b; }
     await event('status', txt, audFor(b), b.ref, b.bizId, mailTo, 'Update on ' + b.ref + ': ' + status, 'Your ' + (b.kind === 'food' ? 'order' : 'booking') + ' ' + b.ref + ' with ' + bn + ' is now: ' + status + (note ? '\nNote: ' + note : '') + '\n\n' + summary(b), who.email);
     return b;
   }
@@ -1398,7 +1416,7 @@ function createCore(env) {
     var bn = bizName(cat, b.bizId), me = b.customer || {};
     if (prev === 'Finding Rider') await event('new', 'New delivery order ' + b.ref + ' for ' + bn + ' from ' + (me.name || b.email) + ' - P' + b.quote.total + ' · rider ' + who.name + ' accepted', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['biz:' + b.bizId], 'New order ' + b.ref + ' - ' + bn + ' (rider ' + who.name + ')', (me.name || '') + ' | ' + (me.phone || '') + '\n' + (b.landmark || me.address || '') + '\n\n' + summary(b) + '\n\nRider: ' + who.name + (who.rec.phone ? ' ' + who.rec.phone : ''), who.email);
     else await event('assigned', 'Rider ' + who.name + ' accepted delivery ' + b.ref, ['biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', who.email);
-    await event('status', b.ref + ': rider ' + who.name + ' accepted your order' + (prev === 'Finding Rider' ? ' and it was sent to ' + bn : '') + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'A rider accepted ' + b.ref, 'Good news! ' + who.name + ' will deliver your order ' + b.ref + ' from ' + bn + '.', who.email);
+    await event('status', b.ref + ': rider ' + who.name + ' accepted your order' + (prev === 'Finding Rider' ? ' and it was sent to ' + bn : '') + '.', ['cust:' + b.email], b.ref, b.bizId, [], 'A rider accepted ' + b.ref, 'Good news! ' + who.name + ' will deliver your order ' + b.ref + ' from ' + bn + '.', who.email);
     var others = b.offer.riders.filter(function (e) { return e !== who.email; }); if (others.length) await event('unassigned', 'Delivery request ' + b.ref + ' was taken by another rider', others.map(function (e) { return 'rider:' + e; }), b.ref, b.bizId, [], '', '', who.email);
     return { booking: strip(b) };
   };
@@ -1419,7 +1437,7 @@ function createCore(env) {
     if (p.accept) { b.riderAccepted = true; } else { b.rider = ''; b.riderAccepted = false; }
     b.updated = now(); await env.db.put(T.book, b);
     if (!p.accept && b.dispatch) { b.offer = { at: now(), round: 1, riders: [], declined: [who.email] }; await startOffer(b, await catalog()); }
-    await event('rider', who.name + (p.accept ? ' accepted' : ' declined') + ' delivery ' + b.ref, ['biz:' + b.bizId, 'super'], b.ref, b.bizId, p.accept ? [] : ['biz:' + b.bizId], 'Rider declined ' + b.ref, who.name + ' declined delivery ' + b.ref + '. Please assign another rider.', who.email);
+    await event('rider', who.name + (p.accept ? ' accepted' : ' declined') + ' delivery ' + b.ref, ['biz:' + b.bizId, 'super'], b.ref, b.bizId, [], 'Rider declined ' + b.ref, who.name + ' declined delivery ' + b.ref + '. Please assign another rider.', who.email);
     return { booking: strip(b) };
   };
   /* ---------- live rider location (shared only while the rider has an active delivery) ---------- */

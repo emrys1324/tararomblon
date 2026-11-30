@@ -750,18 +750,23 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   for (const st of ['Accepted', 'Preparing', 'Ready for Pick-up']) await ok('setStatus', { token: pm2, ref: sub_sOrd.refs[0], status: st });
   sub_myS = (await ok('rOrders', { token: sub_rTok })).orders.find(x => x.ref === sub_sOrd.refs[0]); assert(sub_myS.quote.riderSubsidy > 0, 'at the store (Ready for Pick-up) the rider sees the P' + sub_myS.quote.riderSubsidy + ' subsidy');
   console.log('Rider Arrived status');
+  const eb = (st, extra) => Object.assign({ kind: 'food', fulfillment: 'delivery', status: st, quote: { km: 2.5 }, history: [] }, extra || {}), T0 = Date.parse('2026-12-01T10:00:00Z');
+  const e1 = Rules.deliveryEta(eb('Accepted'), 15, T0), e2 = Rules.deliveryEta(eb('Preparing', { history: [{ status: 'Preparing', at: '2026-12-01T09:50:00Z' }] }), 15, T0), e3 = Rules.deliveryEta(eb('Ready for Pick-up'), 15, T0), e4 = Rules.deliveryEta(eb('Out for Delivery', { history: [{ status: 'Out for Delivery', at: '2026-12-01T09:57:00Z' }] }), 15, T0);
+  assert(e1.lo === 26 && e2.lo === 16 && e3.lo === 11 && e4.lo === 5 && Rules.deliveryEta(eb('Rider Arrived')).arrived && Rules.deliveryEta(eb('Delivered')) === null, 'estimated delivery shrinks as the order moves: accepted ' + e1.lo + ', preparing 10 min ' + e2.lo + ', ready ' + e3.lo + ', out 3 min ' + e4.lo + ' min');
   const ra_ref = sub_sOrd.refs[0], ra_email = DB.bookings.find(r => r.id === ra_ref).data.email;
   await ok('setStatus', { token: sub_rTok, ref: ra_ref, status: 'Out for Delivery' });
   let ra_b = DB.bookings.find(r => r.id === ra_ref).data;
   assert(Rules.next(ra_b) === 'Rider Arrived' && Rules.allowed(ra_b, { role: 'rider', email: 'paolo@r.ph' }).join() === 'Rider Arrived,Delivered', 'out for delivery: the rider can tap Arrived (or Delivered)');
   assert(Rules.trackable(Object.assign({}, ra_b, { status: 'Rider Arrived' })), 'live tracking continues while the rider is at the door');
   const ra_m0 = MAILS.length; await ok('setStatus', { token: sub_rTok, ref: ra_ref, status: 'Rider Arrived' });
-  const ra_mail = MAILS.slice(ra_m0).find(m => m.to[0] === ra_email);
-  assert(ra_mail && /has arrived/.test(ra_mail.subject), 'the customer is told their order has arrived: "' + (ra_mail && ra_mail.subject) + '"');
+  assert(DB.events.some(r => r.data.ref === ra_ref && r.data.aud.includes('cust:' + ra_email) && /has arrived/.test(r.data.text)) && !MAILS.slice(ra_m0).length, 'the customer is told in-app (bell + push) that their order has arrived; no email');
   ra_b = DB.bookings.find(r => r.id === ra_ref).data;
   assert(!Rules.delivered(ra_b) && Rules.allowed(ra_b, { role: 'rider', email: 'paolo@r.ph' }).join() === 'Delivered', 'arrived is not yet delivered; next the rider marks Delivered');
   await ok('setStatus', { token: sub_rTok, ref: ra_ref, status: 'Delivered' });
   assert(Rules.delivered(DB.bookings.find(r => r.id === ra_ref).data), 'then Delivered');
+  assert(!MAILS.slice(ra_m0).some(m => m.to[0] === ra_email), 'no status emails to the customer while the order is in progress (arrived, delivered)');
+  const ra_m1 = MAILS.length; await ok('setStatus', { token: pm2, ref: ra_ref, status: 'Completed' });
+  assert(MAILS.slice(ra_m1).some(m => m.to[0] === ra_email && /Completed/.test(m.subject)), 'the customer gets one email when the order is completed');
   assert(JSON.stringify(Rules.flow({ kind: 'food', fulfillment: 'delivery', payMethod: 'cod', payAtPickup: true }).slice(-5)) === JSON.stringify(['Payment Collected', 'Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed']), 'COD flow includes Rider Arrived');
   await ok('rAvailable', { token: sub_rTok, value: false });
 

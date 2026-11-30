@@ -650,6 +650,7 @@ footer .fown span{display:inline}
 @keyframes pbob{from{transform:translateY(0)}to{transform:translateY(-4px)}}
 @keyframes psearch{0%,100%{transform:translateX(0)}50%{transform:translateX(6px)}}
 @keyframes pstripe{to{background-position:22px 0}}
+.peta{margin-top:6px;font-size:13.5px;color:var(--navy)}.peta svg{vertical-align:-2px;margin-right:5px}.peta span{color:var(--mute)}
 .pnow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px}.pnow b{font-size:16px;color:var(--navy)}.pnow span{color:var(--mute);font-size:13px}.prog.bad .pnow b{color:#b33}
 .minibar{height:4px;border-radius:9px;background:#eef1f6;margin:5px 0 2px;overflow:hidden}.minibar i{display:block;height:100%;background:linear-gradient(90deg,#f6a457,#ee7a35)}
 @media(prefers-reduced-motion:reduce){.prider,.pfill{animation:none!important;transition:none}}

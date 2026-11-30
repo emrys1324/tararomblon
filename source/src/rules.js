@@ -161,6 +161,21 @@ var Rules = {
   /* live rider tracking: shared only while an accepted delivery is on its way */
   TRACK: ['New', 'Payment Confirmed', 'Accepted', 'Preparing', 'Ready for Pick-up', 'Out for Delivery', 'Rider Arrived'],
   trackable: function (b) { return b.kind === 'food' && b.fulfillment === 'delivery' && !!b.rider && !!b.riderAccepted && (Rules.TRACK.indexOf(b.status) >= 0 || (b.payAtPickup && b.status === 'Payment Collected')); },
+  /* estimated minutes from now until a food delivery reaches the customer, by status ({lo, hi}); null when it no longer applies.
+     prep = typical preparation minutes; ride time comes from the delivery distance at ~25 km/h. */
+  deliveryEta: function (b, prep, nowMs) {
+    if (!b || b.kind !== 'food' || b.fulfillment !== 'delivery' || Rules.delivered(b) || Rules.CLOSED.indexOf(b.status) >= 0 || b.status === 'Awaiting Payment') return null;
+    prep = prep == null || isNaN(+prep) ? 15 : +prep; nowMs = nowMs || Date.now();
+    var km = +(b.quote && b.quote.km) || 0, ride = Math.max(3, Math.round(km * 1.3 / 25 * 60));
+    var since = function (s) { var h = (b.history || []).filter(function (x) { return x.status === s; }).pop(); return h ? Math.max(0, (nowMs - Date.parse(h.at)) / 6e4) : null; };
+    var lo, hi;
+    if (b.status === 'Rider Arrived') return { lo: 0, hi: 0, arrived: true };
+    if (b.status === 'Out for Delivery') { var o = since('Out for Delivery'); lo = Math.max(1, Math.round(ride - (o || 0))); hi = lo + 5; }
+    else if (b.status === 'Ready for Pick-up' || (b.status === 'Payment Collected' && b.payAtPickup)) { lo = 3 + ride; hi = lo + 8; }
+    else if (b.status === 'Finding Rider') { lo = 1 + prep + 5 + ride; hi = lo + 12; }
+    else { var p = since('Preparing'), left = b.status === 'Preparing' && p != null ? Math.max(2, Math.round(prep - p)) : prep; lo = left + 3 + ride; hi = lo + 10; }
+    return { lo: lo, hi: hi };
+  },
   r2: function (n) { return Math.round(n * 100) / 100; },
   /* Transactions ready for payout: businesses once Completed, riders once delivered */
   bizPayable: function (b) { return b.status === 'Completed' && !b.bizPaidAt && Rules.confirmed(b); },
