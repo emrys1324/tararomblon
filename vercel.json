@@ -71,27 +71,17 @@
   ],
   "redirects": [
     {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "tararomblon.vercel.app"
-        },
-        {
-          "type": "query",
-          "key": "paid",
-          "value": "(?<paid>.+)"
-        }
-      ],
-      "destination": "https://app.tararomblon.com/?paid=:paid",
-      "permanent": true
-    },
-    {
       "source": "/((?!api(?:/|$)).*)",
       "has": [
         {
           "type": "host",
           "value": "tararomblon.vercel.app"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "paid"
         }
       ],
       "destination": "https://app.tararomblon.com/$1",
