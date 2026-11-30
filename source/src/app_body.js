@@ -827,12 +827,18 @@ function showConfirm(r) {
     <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
     <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`);
 }
+/* return from HitPay: ?paid=<group>&h=<one-time code>. HitPay appends its own parameters (reference, status), sometimes with a second "?", so read our two values by pattern. */
+const PAY_RETURN = (() => { const h = location.href, g = /[?&]paid=([A-Za-z0-9-]+)/.exec(h), c = /[?&]h=([A-Za-z0-9]{20,64})/.exec(h); return { group: g ? g[1] : '', hand: c ? c[1] : '' }; })();
+/* runs first at start-up, before anything else talks to the server: GCash often reopens the return link in another browser or outside the home-screen app,
+   so the one-time code signs the paying customer in here (replacing any old, expired session saved in this browser) */
+async function resumeFromPayment() {
+  if (!PAY_RETURN.group || !PAY_RETURN.hand) return;
+  try { const r = await api('resumeSession', { code: PAY_RETURN.hand, group: PAY_RETURN.group }); session = { token: r.token, profile: r.profile }; store('tr4_session', session); } catch (x) { }
+}
 async function checkReturnFromPayment() {
-  const u = new URL(location.href), group = u.searchParams.get('paid'), hand = u.searchParams.get('h'); if (!group) return;
+  const group = PAY_RETURN.group; if (!group) return;
   history.replaceState(null, '', location.pathname + location.hash);
   loading(true, 'Confirming your payment…');
-  /* GCash may reopen this page in another browser or outside the home-screen app: sign the customer back in with the one-time code */
-  if (hand && !session) { try { const r = await api('resumeSession', { code: hand, group }); session = { token: r.token, profile: r.profile }; store('tr4_session', session); renderBadges(); startCustomerNotif(); refreshActive(); } catch (x) { } }
   try { const v = await api('verifyPayment', { group }); loading(false); store('tr5_pending', null); showConfirm({ group, bookings: v.bookings, dueNow: v.bookings.reduce((t, b) => t + (+b.dueNow || 0), 0) }); }
   catch (x) { loading(false); toast(x.message); }
 }
@@ -1220,6 +1226,7 @@ function showInstall() {
 
 (async function init() {
   if (DEMO) document.body.classList.add('demo');
+  await resumeFromPayment();
   if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   setupSearch(); renderAll();
   window.catalogReady = loadCatalog(); /* settings from the server (incl. Google sign-in) */

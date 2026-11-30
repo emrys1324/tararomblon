@@ -46,6 +46,7 @@ There are no npm packages to install. The functions use Node's built-in `fetch` 
 
 - Paying with GCash hands the customer from HitPay to the GCash app, and GCash often reopens the return link in the phone's default browser (not the home-screen app or the Facebook/Messenger browser where they were signed in), so they used to land signed out.
 - HitPay's return link now carries a **one-time sign-in code** (`&h=…`). If the page opens without a session, the app swaps the code for a session for the same customer and shows the order confirmation. The code works once, only for that payment, expires after 3 hours, and is removed from the address right away. If the customer is already signed in, nothing changes.
+- The code is used **first thing at start-up**, before anything else talks to the server, and replaces any old/expired sign-in saved in that browser (which used to make the app sign the customer out). It is read by pattern, so HitPay's own added parameters (`reference`, `status`, sometimes after a second `?`) don't break it. After first use it stays valid for 10 more minutes (GCash and HitPay's back-to-store button may both open the link), then it is gone.
 
 ## New: no Payment Collected or Confirm payment button on HitPay orders
 

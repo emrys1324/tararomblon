@@ -160,8 +160,11 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await fails('resumeSession', { code: hpHand, group: 'G-OTHER' }, /log in/);
   const hpRs = await ok('resumeSession', { code: hpHand, group: bk.group });
   assert(hpRs.token && hpRs.profile.email === 'ana@mail.com' && (await ok('myBookings', { token: hpRs.token })).bookings.some(b => b.group === bk.group), 'back from GCash/HitPay in another browser: the code signs the same customer in and shows the order');
+  const hpRs2 = await ok('resumeSession', { code: hpHand, group: bk.group });
+  assert(hpRs2.token && hpRs2.profile.email === 'ana@mail.com', 'the return link opened a second time (GCash, then HitPay\'s back-to-store button) still signs her in');
+  const hpRow = tbl('cache').find(r => r.key === 'hand:' + hpHand); hpRow.expires_at = new Date(Date.now() - 1000).toISOString();
   await fails('resumeSession', { code: hpHand, group: bk.group }, /log in/); await fails('resumeSession', { code: 'nope' }, /log in/);
-  assert(true, 'the code works only once (and not for another payment)');
+  assert(hpRow.value.endsWith('|used'), 'after use the code lasts only 10 more minutes, then stops working (and never works for another payment)');
   { const envMod = require(V + '_lib/env.js'), saved = [process.env.HITPAY_RETURN_URL, process.env.APP_URL];
     Object.assign(process.env, { HITPAY_RETURN_URL: 'https://app.tararomblon.app', APP_URL: 'https://app.tararomblon.app/' });
     const hpA = envMod.createEnv().hitpay.returnBase(), siteA = envMod.createEnv().siteUrl;

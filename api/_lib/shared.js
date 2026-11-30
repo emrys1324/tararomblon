@@ -1146,7 +1146,8 @@ function createCore(env) {
     var code = String(p.code || ''), v = /^[a-z0-9]{20,64}$/i.test(code) ? await env.cache.get('hand:' + code) : null;
     if (!v) err('Please log in to see your order.');
     var parts = String(v).split('|'); if (p.group && parts[1] !== p.group) err('Please log in to see your order.');
-    if (env.cache.remove) await env.cache.remove('hand:' + code); else await env.cache.put('hand:' + code, '', 1);
+    /* used once: it stays valid for 10 more minutes only (GCash / HitPay may open the return link twice), then it is gone */
+    if (parts[2] !== 'used') await env.cache.put('hand:' + code, parts[0] + '|' + parts[1] + '|used', 600);
     var c = await env.db.get(T.cust, parts[0]); if (!c || c.deleted) err('Please log in to see your order.');
     var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t);
     return { token: t, profile: pubCust(c) };
