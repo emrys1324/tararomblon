@@ -109,7 +109,7 @@ function rangePicker(el, o) {
     el.innerHTML = `<div class="rpsel"><div class="${a ? '' : 'on'}"><small>${L[0]}</small><b>${a ? fmtD(a) : 'Tap a date'}</b></div><div class="${a && !b ? 'on' : ''}"><small>${L[1]}</small><b>${b ? fmtD(b) : a ? 'Tap a date' : '—'}</b></div></div>
       <div class="rphead"><button type="button" class="link" data-mv="-1" ${m <= today.slice(0, 7) ? 'disabled' : ''} aria-label="Previous month">‹</button><b>${first.toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</b><button type="button" class="link" data-mv="1" aria-label="Next month">›</button></div>
       <div class="rpgrid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<i>${x}</i>`).join('')}${cells}</div>
-      <div class="hint rphint">${hint || (!a ? 'Tap your ' + L[0].toLowerCase() + ' date, then your ' + L[1].toLowerCase() + ' date.' : !b ? 'Now tap your ' + L[1].toLowerCase() + ' date' + (o.sameDay ? ' (tap the same date again for a same-day return)' : '') + '.' : (o.inclusive ? (a === b ? 'Same-day return' : fmtD(a).replace(/, \d{4}$/, '') + ' → ' + fmtD(b).replace(/, \d{4}$/, '')) + '; the price below uses your times' : nights + ' ' + (nights > 1 ? u[1] : u[0])) + ' · tap a date to start over.')} <span class="rpkey"><span class="k busy"></span> booked</span></div>`;
+      <div class="hint rphint">${hint || (!a ? 'Tap your ' + L[0].toLowerCase() + ' date, then your ' + L[1].toLowerCase() + ' date.' : !b ? 'Now tap your ' + L[1].toLowerCase() + ' date' + (o.sameDay ? ' (tap the same date again for a same-day return)' : '') + '.' : (o.inclusive ? (a === b ? 'Same-day return' : fmtD(a).replace(/, \d{4}$/, '') + ' → ' + fmtD(b).replace(/, \d{4}$/, '')) + '; the price below uses your times' : nights + ' ' + (nights > 1 ? u[1] : u[0])) + ' · tap a date to start over.')}${o.noKey ? '' : ' <span class="rpkey"><span class="k busy"></span> booked</span>'}</div>`;
     el.querySelectorAll('[data-mv]').forEach(x => x.onclick = () => { m = mAdd(m, +x.dataset.mv); draw(); });
     el.querySelectorAll('[data-d]').forEach(x => x.onclick = () => {
       const d = x.dataset.d; hint = '';
@@ -121,6 +121,14 @@ function rangePicker(el, o) {
     });
   };
   draw();
+}
+/* Stays page search: pick check-in and check-out on the same two-tap calendar (closes once both are chosen) */
+function staySearchDates(done) {
+  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} When are you staying?</h2><p class="meta" style="margin-top:4px">Tap your check-in date, then your check-out date. We'll show which stays are free.</p><div class="rpick" id="ssPick"></div><button class="btn full mt" id="ssDone" disabled>Show stays</button></div>`);
+  let a = S.sIn, b = S.sOut;
+  const apply = () => { S.sIn = a; S.sOut = b; closeSheet(); done(); renderStays(); };
+  rangePicker($('#ssPick'), { from: a, to: b, busy: () => false, noKey: true, onChange: (x, y) => { a = x; b = y; $('#ssDone').disabled = !(x && y); if (x && y) setTimeout(() => { if (a === x && b === y && $('#ssPick')) apply(); }, 450); } });
+  $('#ssDone').disabled = false; $('#ssDone').onclick = () => { if (a && b) apply(); };
 }
 function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
@@ -1136,10 +1144,10 @@ function setupSearch() {
   $('#exSearch').addEventListener('submit', e => { e.preventDefault(); $('#exQ').blur(); renderExplore(); });
   $('#exQ').addEventListener('input', () => renderExplore());
   const sIn = $('#sIn'), sOut = $('#sOut'), sG = $('#sGuests');
-  sIn.min = today; sIn.value = S.sIn; sOut.min = addDays(S.sIn, 1); sOut.value = S.sOut;
+  const showDates = () => { sIn.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.sIn)); sOut.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.sOut)); };
+  if (S.sIn < today) { S.sIn = addDays(today, 1); S.sOut = addDays(today, 3); }
+  showDates(); sIn.onclick = sOut.onclick = () => staySearchDates(showDates);
   sG.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${i + 1 == S.guests ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('');
-  sIn.onchange = () => { S.sIn = sIn.value; sOut.min = addDays(S.sIn, 1); if (sOut.value <= S.sIn) sOut.value = addDays(S.sIn, 1); S.sOut = sOut.value; renderStays(); };
-  sOut.onchange = () => { S.sOut = sOut.value; renderStays(); };
   sG.onchange = () => { S.guests = +sG.value; renderStays(); };
   const rD = $('#rD'), rT = $('#rT'), rRD = $('#rRD'), rRT = $('#rRT');
   rD.min = today; rD.value = S.rD; rRD.min = S.rD; rRD.value = S.rRD; rT.innerHTML = timeOpts(S.rT); rRT.innerHTML = timeOpts(S.rRT);

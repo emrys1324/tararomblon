@@ -39,6 +39,7 @@ There are no npm packages to install. The functions use Node's built-in `fetch` 
 
 - The stay booking sheet now has a month calendar instead of two date boxes: tap the **check-in** date, then the **check-out** date. The nights in between are highlighted and the price summary updates.
 - Booked nights (including Airbnb-synced ones) are greyed out and can't be picked or crossed; a booked night can still be the check-out day. Tapping again starts a new selection. Use ‹ › to change months.
+- **Stays page search:** tapping Check-in or Check-out in the search bar opens the same calendar; after the second tap it closes and the stay list shows availability and prices for those dates (the dates carry over into the stay's booking sheet).
 - **Rentals (scooters and other vehicles)** use the same calendar: tap the **pick-up** date, then the **return** date (tap the same date twice for a same-day return), then choose pick-up and return times below it. Days the vehicle is booked all day are greyed out; on partly booked days the chosen times are checked and a clash is shown before adding to cart.
 
 ## New: estimated delivery time for everyone; fewer emails
