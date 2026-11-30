@@ -517,23 +517,14 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', redeem: { pahuway: 70 }, lines: [{ itemId: 'caramel', qty: 2, addons: ['temp:hot'] }] });
   assert(LV.customers.find(c => c.id === 'lvB').total_points === 5, 'redeemed 70 of 75 points from the counter balance');
 
-  console.log('Loyverse POS: all customers synced, discounts in the app (no menu items, no receipts)');
-  Object.assign(LV, { discounts: [{ id: 'd10', name: 'Loyal 10%', type: 'FIXED_PERCENT', discount_percent: 10 }, { id: 'd50', name: 'P50 off', type: 'FIXED_AMOUNT', discount_amount: 50 }, { id: 'dv', name: 'Manager', type: 'VARIABLE_PERCENT' }, { id: 'dold', name: 'Old', type: 'FIXED_AMOUNT', discount_amount: 5, deleted_at: '2026-01-01' }], receipts: [] });
-  await ok('mSaveLoyverse', { token: pm2, loyverseToken: '' }); await fails('mLoyverseSync', { token: pm2 }, /Connect Loyverse first/); await fails('mLoyverseCustomers', { token: pm2 }, /Connect Loyverse first/);
+  console.log('Loyverse POS: customers only (no menu items, orders or discounts)');
+  LV.receipts = [];
+  await ok('mSaveLoyverse', { token: pm2, loyverseToken: '' }); await fails('mLoyverseCustomers', { token: pm2 }, /Connect Loyverse first/);
   await ok('mSaveLoyverse', { token: pm2, loyverseToken: 'lvtok' });
-  let lvv = await ok('mLoyverseSync', { token: pm2 });
-  assert(lvv.data.discounts.map(d => d.id).join() === 'd10,d50' && /Manager/.test(lvv.data.skipped.join()) && !lvv.data.items, 'sync reads only the fixed discounts (variable and deleted ones are not offered; menu items are not read)');
-  assert(!(Pricing.store((await ok('getCatalog')).catalog, 'pahuway').lvDiscounts || []).length, 'no discount is offered in the app until the merchant picks it');
-  await fails('mSaveLoyverseCfg', { token: pstaff, config: {} }, /Merchant Admin|Not allowed|manager/i);
   await fails('mLoyverseCustomers', { token: pstaff }, /Merchant Admin|Not allowed|manager/i);
-  lvv = await ok('mSaveLoyverseCfg', { token: pm2, config: { discounts: ['d10', 'dv'] } });
-  const lvPub = Pricing.store((await ok('getCatalog')).catalog, 'pahuway').lvDiscounts;
-  assert(lvPub.length === 1 && lvPub[0].id === 'd10' && lvPub[0].value === 10, 'the chosen Loyverse discount is offered at checkout');
-  const lvLine = [{ itemId: 'caramel', qty: 2, addons: ['temp:iced'] }];
-  await fails('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lvDiscount: 'd50', lines: lvLine }, /no longer available/);
-  await fails('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', code: 'KAPE20', lvDiscount: 'd10', lines: lvLine }, /not both|not valid|does not apply/);
-  const lvB1 = (await ok('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lvDiscount: 'd10', lines: lvLine })).bookings[0], lvGross = Rules.gross(lvB1);
-  assert(lvB1.lvDiscount.amount === Rules.r2(lvGross * 0.1) && Rules.payable(lvB1) === Rules.r2(lvB1.quote.total - lvGross * 0.1) && Rules.money(Object.assign({}, lvB1, { status: 'Completed' })).discount >= lvB1.lvDiscount.amount, 'Loyal 10% takes 10% off the items (P' + lvB1.lvDiscount.amount + '), from the store\'s sales');
+  await fails('mLoyverseSync', { token: pm2 }, /Unknown action/); await fails('mSaveLoyverseCfg', { token: pm2, config: {} }, /Unknown action/);
+  const lvB1 = (await ok('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lvDiscount: 'd10', lines: [{ itemId: 'caramel', qty: 2, addons: ['temp:iced'] }] })).bookings[0];
+  assert(!lvB1.lvDiscount && Rules.payable(lvB1) === lvB1.quote.total, 'Loyverse discounts are not offered (a stale one from an old page is ignored)');
   const benLv = () => LV.customers.find(c => c.id === 'lvB').total_points, lvP0 = benLv();
   for (const st of ['Accepted', 'Preparing', 'Ready for Pick-up', 'Order Picked Up']) await ok('setStatus', { token: pstaff, ref: lvB1.ref, status: st });
   await ok('setStatus', { token: pstaff, ref: lvB1.ref, status: 'Payment Collected', amount: Rules.payable(lvB1) }); await ok('setStatus', { token: pstaff, ref: lvB1.ref, status: 'Completed' });
@@ -554,7 +545,6 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('saveProfile', { token: ben, profile: { name: 'Benjamin Cruz', phone: '0918 222 3333', address: 'Odiongan' } });
   assert(LV.customers.find(c => c.id === 'lvB').name === 'Benjamin Cruz', 'a profile change syncs to Loyverse automatically');
   await ok('mSaveLoyverse', { token: pm2, loyverseToken: '' });
-  assert(!(Pricing.store((await ok('getCatalog')).catalog, 'pahuway').lvDiscounts || []).length, 'disconnecting Loyverse removes its discounts from checkout');
   await ok('saveProfile', { token: ben, profile: { name: 'Ben', phone: '0918 222 3333', address: 'Odiongan' } });
   assert(LV.customers.find(c => c.id === 'lvB').name === 'Benjamin Cruz', 'once disconnected, nothing more is sent to Loyverse');
   console.log('Add-on groups and photos');

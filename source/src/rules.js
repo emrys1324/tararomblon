@@ -91,7 +91,7 @@ var Rules = {
   /* Discounts applied at checkout: a discount code (funded by the merchant or by Tara Romblon) and reward points (always the merchant's) */
   reductions: function (b) {
     var c = b.code || null, code = c ? +c.amount || 0 : 0, merch = c && c.fundedBy !== 'tara' ? code : 0, pts = b.points ? +b.points.amount || 0 : 0;
-    var lv = b.lvDiscount ? +b.lvDiscount.amount || 0 : 0;   /* a store discount set up in Loyverse POS (always the merchant's) */
+    var lv = b.lvDiscount ? +b.lvDiscount.amount || 0 : 0;   /* older orders may carry a Loyverse store discount (merchant's) */
     return { code: code, codeMerch: merch, codeTara: code - merch, points: pts, lv: lv, total: Rules.r2(code + pts + lv) };
   },
   /* What the customer pays in total (order / booking total less code and points) */
@@ -176,12 +176,6 @@ var Rules = {
     else if (b.status === 'Finding Rider') { lo = 1 + prep + 5 + ride; hi = lo + 12; }
     else { var p = since('Preparing'), left = b.status === 'Preparing' && p != null ? Math.max(2, Math.round(prep - p)) : prep; lo = left + 3 + ride; hi = lo + 10; }
     return { lo: lo, hi: hi };
-  },
-  /* Loyverse discount amount on an items subtotal: FIXED_PERCENT or FIXED_AMOUNT (other kinds are not offered in the app) */
-  lvDiscountAmount: function (d, subtotal) {
-    if (!d || !(subtotal > 0)) return 0;
-    var v = d.type === 'FIXED_AMOUNT' ? +d.value || 0 : d.type === 'FIXED_PERCENT' ? Math.round(subtotal * (+d.value || 0)) / 100 : 0;
-    return Rules.r2(Math.min(Math.max(v, 0), subtotal));
   },
   r2: function (n) { return Math.round(n * 100) / 100; },
   /* Transactions ready for payout: businesses once Completed, riders once delivered */

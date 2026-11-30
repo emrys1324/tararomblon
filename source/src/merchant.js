@@ -103,25 +103,14 @@ function riderSelect(b, label, hidden) {
   const dec = (b.offer && b.offer.declined) || [], list = MP.riders.filter(r => !hidden || r.active !== false).slice().sort((x, y) => (y.available ? 1 : 0) - (x.available ? 1 : 0));
   return `<select data-rsel="${esc(b.ref)}"${hidden ? ' hidden' : ''}><option value="">${label}</option>${list.map(r => `<option value="${esc(r.email)}">${esc(r.name)} ${dec.includes(r.email) ? '(declined)' : r.available ? '(available)' : '(offline)'}</option>`).join('')}</select>`;
 }
-/* Loyverse POS: send all app customers to Loyverse (one shared points balance) and choose which Loyverse discounts customers can pick in the app */
+/* Loyverse POS: send all app customers to Loyverse (one shared points balance). Menu items, orders and discounts stay in the app. */
 function lvPanel(v) {
   const el = $('#lvPanel'); if (!el) return; el.className = '';
-  const D = v.data || {}, C = v.config || {}, when = t => new Date(t).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }), disc = D.discounts;
-  el.innerHTML = `<h4 style="margin:0 0 4px">Customers</h4>
-    <p class="hint">Every Tara Romblon customer is added to Loyverse (name, mobile number, email), matched by mobile number first, then email, so in-store and app points are one balance. New customers and profile changes sync automatically. Menu items and orders are not sent to Loyverse.</p>
+  const D = v.data || {}, when = t => new Date(t).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
+  el.innerHTML = `    <p class="hint">Every Tara Romblon customer is added to Loyverse (name, mobile number, email), matched by mobile number first, then email, so in-store and app points are one balance. New customers and profile changes sync automatically. Menu items, orders and discounts are not sent to Loyverse.</p>
     <p class="hint">${D.customersAt ? `Last full sync ${when(D.customersAt)} · ${D.customers} customers.` : 'Not synced yet.'}</p>
     <div id="lvCustMsg" class="hint"></div><button class="btn" id="lvCust" type="button">Sync all customers</button>
-    <h4 class="mt" style="margin-bottom:4px">Discounts customers can choose in the app</h4>
-    ${!disc ? `<p class="hint">Bring in the discounts you set up in Loyverse.</p>` : `<p class="hint">Last synced ${when(D.at)}. <button class="link" id="lvSyncA" type="button">Sync discounts again</button></p>
-      ${disc.length ? disc.map(d => `<label class="check" style="margin:4px 0"><input type="checkbox" data-lvdisc="${esc(d.id)}" ${(C.discounts || []).includes(d.id) ? 'checked' : ''}><span>${esc(d.name)} · ${d.type === 'FIXED_PERCENT' ? d.value + '% off' : peso(d.value) + ' off'}${d.restricted ? ' <span class="hint">(needs staff approval at the counter)</span>' : ''}</span></label>`).join('') : '<p class="hint">No fixed % or fixed ₱ discounts in Loyverse yet. Add them in Loyverse Back Office → Items → Discounts, then sync again.</p>'}
-      ${D.skipped && D.skipped.length ? `<p class="hint">Not offered in the app (they need an amount typed at the counter): ${esc(D.skipped.join(', '))}.</p>` : ''}
-      <p class="hint">One store discount per order, not together with a discount code. It comes from your sales, like reward points.</p>`}
-    <div class="err" id="lvErr"></div>${disc ? `<button class="btn ghost mt" id="lvCfgSave" type="button">Save discounts</button>` : `<button class="btn ghost" id="lvSyncA" type="button">Sync discounts</button>`}`;
-  $('#lvSyncA').onclick = async () => { loading(true, 'Reading discounts from Loyverse…'); try { const r = await api('mLoyverseSync', { token: MP.token }); loading(false); toast('Discounts synced from Loyverse'); lvPanel(r); } catch (x) { loading(false); toast(x.message); } };
-  if ($('#lvCfgSave')) $('#lvCfgSave').onclick = async () => {
-    const config = { discounts: [...document.querySelectorAll('[data-lvdisc]')].filter(x => x.checked).map(x => x.dataset.lvdisc) };
-    loading(true, 'Saving…'); try { const r = await api('mSaveLoyverseCfg', { token: MP.token, config }); const cc = await api('getCatalog'); if (cc.catalog) CAT = Pricing.norm(cc.catalog); loading(false); toast('Loyverse discounts saved'); lvPanel(r); } catch (x) { loading(false); $('#lvErr').textContent = x.message; }
-  };
+`;
   $('#lvCust').onclick = async () => {
     const btn = $('#lvCust'), msg = $('#lvCustMsg'), sum = { added: 0, updated: 0, same: 0, failed: 0, errors: [] }; btn.disabled = true;
     try {
@@ -465,7 +454,7 @@ async function vStore() {
       ${info.loyverseAllowed ? `<div class="bankbox"><span class="lbl">Loyverse POS ${info.loyverseConnected ? '<span class="paidtag">Connected</span>' : ''}</span>${tog('rwLv', 'Sync points with Loyverse (in-store and app points share one balance)', R.loyverse)}
         <div class="row2 mt"><div class="field"><label>Loyverse access token</label><input id="lvTok" type="password" placeholder="${info.loyverseConnected ? 'Saved. Paste a new token to replace' : 'Back Office > Access tokens'}" autocomplete="off"></div><div class="field" style="align-self:end"><button class="btn ghost" id="lvSave" type="button">${info.loyverseConnected ? 'Replace token' : 'Connect'}</button>${info.loyverseConnected ? ' <button class="link danger" id="lvOff" type="button">Disconnect</button>' : ''}</div></div>
         <p class="hint">Customers are matched by email, then mobile number. New customers are added to Loyverse.</p></div>` : ''}</div>
-    ${info.loyverseConnected && R.loyverse ? `<div class="acard" id="lvCard"><h3><span class="hl">${ic('users')} Loyverse POS: customers & discounts</span></h3><div id="lvPanel" class="hint">Loading Loyverse settings…</div></div>` : ''}
+    ${info.loyverseConnected && R.loyverse ? `<div class="acard" id="lvCard"><h3><span class="hl">${ic('users')} Loyverse POS: customers</span></h3><div id="lvPanel" class="hint">Loading Loyverse settings…</div></div>` : ''}
     <div class="acard"><h3><span class="hl">${ic('tag')} Discount codes</span></h3>${tog('dcOn', 'Accept Tara Romblon discount codes for my business', z.acceptCodes !== false)}<p class="hint">Codes are created by Beyond Tech Solutions. When off, customers can't use codes on your listings.</p></div>
     <div class="err" id="sfErr"></div><div class="savebar show"><span>Store settings</span><button class="btn sm" id="sfSave">Save settings</button></div>`;
   $('#hCopy').onclick = () => DAYS.slice(1).forEach(([d]) => { $('#ho_' + d).value = $('#ho_mon').value; $('#hc_' + d).value = $('#hc_mon').value; $('#hx_' + d).checked = $('#hx_mon').checked; });

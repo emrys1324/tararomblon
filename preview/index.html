@@ -1110,7 +1110,7 @@ var Rules = {
   /* Discounts applied at checkout: a discount code (funded by the merchant or by Tara Romblon) and reward points (always the merchant's) */
   reductions: function (b) {
     var c = b.code || null, code = c ? +c.amount || 0 : 0, merch = c && c.fundedBy !== 'tara' ? code : 0, pts = b.points ? +b.points.amount || 0 : 0;
-    var lv = b.lvDiscount ? +b.lvDiscount.amount || 0 : 0;   /* a store discount set up in Loyverse POS (always the merchant's) */
+    var lv = b.lvDiscount ? +b.lvDiscount.amount || 0 : 0;   /* older orders may carry a Loyverse store discount (merchant's) */
     return { code: code, codeMerch: merch, codeTara: code - merch, points: pts, lv: lv, total: Rules.r2(code + pts + lv) };
   },
   /* What the customer pays in total (order / booking total less code and points) */
@@ -1195,12 +1195,6 @@ var Rules = {
     else if (b.status === 'Finding Rider') { lo = 1 + prep + 5 + ride; hi = lo + 12; }
     else { var p = since('Preparing'), left = b.status === 'Preparing' && p != null ? Math.max(2, Math.round(prep - p)) : prep; lo = left + 3 + ride; hi = lo + 10; }
     return { lo: lo, hi: hi };
-  },
-  /* Loyverse discount amount on an items subtotal: FIXED_PERCENT or FIXED_AMOUNT (other kinds are not offered in the app) */
-  lvDiscountAmount: function (d, subtotal) {
-    if (!d || !(subtotal > 0)) return 0;
-    var v = d.type === 'FIXED_AMOUNT' ? +d.value || 0 : d.type === 'FIXED_PERCENT' ? Math.round(subtotal * (+d.value || 0)) / 100 : 0;
-    return Rules.r2(Math.min(Math.max(v, 0), subtotal));
   },
   r2: function (n) { return Math.round(n * 100) / 100; },
   /* Transactions ready for payout: businesses once Completed, riders once delivered */
@@ -1599,24 +1593,16 @@ function createCore(env) {
       var split = codeSplit(dc, cat, amts);
       drafts.forEach(function (d) { if (split[d.bizId]) d.code = { code: dc.code, name: dc.name, amount: split[d.bizId], fundedBy: dc.fundedBy === 'tara' ? 'tara' : 'merchant' }; });
     }
-    /* a store discount set up in Loyverse POS and offered in the app (food orders; one discount per order, so not with a code) */
-    if (p.lvDiscount) {
-      var dl = drafts[0], Fd = dl.kind === 'food' ? Pricing.store(cat, dl.bizId) : null, ld = Fd && (Fd.lvDiscounts || []).filter(function (x) { return x.id === p.lvDiscount; })[0];
-      if (!ld) err('That store discount is no longer available. Please choose again.');
-      if (dl.code) err('Use either a discount code or a store discount, not both.');
-      dl.lvDiscount = { id: ld.id, name: ld.name, type: ld.type, value: ld.value, amount: Rules.lvDiscountAmount(ld, Rules.gross(dl)) };
-      if (!(dl.lvDiscount.amount > 0)) delete dl.lvDiscount;
-    }
     var redeem = p.redeem || {};
     for (var di = 0; di < drafts.length; di++) {
       var d = drafts[di], want = Math.floor(+redeem[d.bizId] || 0); if (!want) continue;
       var prog = Rules.rewardsOf(biz(cat, d.bizId)); if (!prog.enabled) err(bizName(cat, d.bizId) + ' does not offer reward points.');
       if (!Rules.mobile(me.phone)) err('Add your mobile number to your profile to use reward points.');
-      var bal = (await pointsBalance(cat, member(me), d.bizId)).balance, room = Rules.gross(d) - (d.code ? d.code.amount : 0) - (d.lvDiscount ? d.lvDiscount.amount : 0);
+      var bal = (await pointsBalance(cat, member(me), d.bizId)).balance, room = Rules.gross(d) - (d.code ? d.code.amount : 0);
       if (Rules.redeemOptions(prog, bal, room).indexOf(want) < 0) err('You can redeem ' + prog.minRedeem + ' points or more in steps of ' + prog.redeemStep + ', up to your balance of ' + bal + '.');
       d.points = { points: want, amount: Rules.r2(want * prog.pointValue) };
     }
-    drafts.forEach(function (d) { if (d.code || d.points || d.lvDiscount) d.dueNow = d.kind === 'food' ? (Rules.NONCASH.indexOf(d.payMethod) >= 0 ? Rules.payable(d) : 0) : Math.round(Rules.payable(d) * pct / 100); });
+    drafts.forEach(function (d) { if (d.code || d.points) d.dueNow = d.kind === 'food' ? (Rules.NONCASH.indexOf(d.payMethod) >= 0 ? Rules.payable(d) : 0) : Math.round(Rules.payable(d) * pct / 100); });
     var idVerified = !!(me.verify && me.verify.status === 'verified' && me.verify.file);
     var needId = drafts[0].kind !== 'food' && st.idUploadAtCheckout !== 'off' && !idVerified, needProof = drafts[0].payMethod === 'transfer' && st.proofUpload !== 'off';
     if (needId && st.idUploadAtCheckout === 'required' && !p.idPhoto) err('Please upload a photo of your ID.');
@@ -2012,7 +1998,6 @@ function createCore(env) {
     if (st) { st.storeName = z.name; if (z.address) st.address = z.address; if (z.town) st.town = z.town;
       ['deliveryEnabled', 'pickupEnabled', 'codEnabled', 'onlineEnabled'].forEach(function (k) { if (f[k] != null) st[k] = !!f[k]; });
       if (z.hours) st.hours = hoursText(z.hours); }
-    if (f.rewards) lvPublish(cat, z, await lvData(z.id));
     if (f.checkInTime || f.checkOutTime) cat.stays.forEach(function (x) { if (x.bizId === z.id) { if (f.checkInTime) x.checkInTime = str(f.checkInTime, 20); if (f.checkOutTime) x.checkOutTime = str(f.checkOutTime, 20); } });
     await env.db.kvPut('catalog', cat);
     await event('listing', who.name + ' updated store settings for ' + z.name, ['super', 'biz:' + z.id], '', z.id, [], '', '', who.email);
@@ -2029,19 +2014,10 @@ function createCore(env) {
     if (tok && env.loyverse && env.loyverse.test) { try { await env.loyverse.test(tok); } catch (x) { err('Loyverse did not accept that token: ' + x.message); } }
     if (tok) sec['loyverse:' + z.id] = tok; else delete sec['loyverse:' + z.id];
     await env.db.kvPut('secrets', sec);
-    if (!tok) { var st0 = Pricing.store(cat, z.id); if (st0 && st0.lvDiscounts) { st0.lvDiscounts = []; await env.db.kvPut('catalog', cat); } }
     return { loyverseConnected: !!tok };
   };
-  /* ---------- Loyverse POS: customers (one shared points balance) and discounts offered in the app. Menu items and orders stay in the app. ---------- */
-  var LV_DISC = ['FIXED_PERCENT', 'FIXED_AMOUNT'];
-  function lvCfg(z) { return (z && z.loyverse) || {}; }
+  /* ---------- Loyverse POS: customers only (one shared points balance). Menu items, orders and discounts stay in the app. ---------- */
   async function lvData(bizId) { return (await env.db.kvGet('lv:' + bizId)) || null; }
-  /* public list of the Loyverse discounts this store offers in the app (shown at checkout) */
-  function lvPublish(cat, z, data) {
-    var st = Pricing.store(cat, z.id); if (!st) return;
-    var on = Rules.rewardsOf(z).loyverse ? (lvCfg(z).discounts || []) : [];
-    st.lvDiscounts = ((data && data.discounts) || []).filter(function (d) { return on.indexOf(d.id) >= 0; }).map(function (d) { return { id: d.id, name: d.name, type: d.type, value: d.value }; });
-  }
   /* one app customer -> Loyverse: added if new (with any points they earned in the app before), name / mobile / email kept up to date. Points stay Loyverse's. */
   async function lvUpsert(tok, bizId, c, known) {
     var m = member(c); if (!m.email && !m.phone) return 'skipped';
@@ -2060,18 +2036,6 @@ function createCore(env) {
   async function lvProfileSync(c) {
     try { var cat = await catalog(); for (var i = 0; i < cat.businesses.length; i++) { var z = cat.businesses[i], tok = await lvToken(cat, z.id); if (tok) { try { await lvUpsert(tok, z.id, c); } catch (x) { } } } } catch (x) { }
   }
-  /* Merchant: bring discounts in from Loyverse */
-  A.mLoyverseSync = async function (p) {
-    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId), tok = await lvToken(cat, who.bizId);
-    if (!tok) err('Connect Loyverse first: turn on "Sync points with Loyverse" and save your access token.');
-    var got = await env.loyverse.list(tok, 'discounts').catch(function (x) { err('Loyverse: could not read discounts (' + x.message + ')'); });
-    var prev = (await lvData(z.id)) || {}, data = Object.assign(prev, { at: now(),
-      discounts: got.filter(function (d) { return !d.deleted_at && LV_DISC.indexOf(d.type) >= 0; }).map(function (d) { return { id: d.id, name: d.name || 'Discount', type: d.type, value: d.type === 'FIXED_PERCENT' ? +d.discount_percent || 0 : +d.discount_amount || 0, restricted: !!d.restricted_access }; }),
-      skipped: got.filter(function (d) { return !d.deleted_at && LV_DISC.indexOf(d.type) < 0; }).map(function (d) { return d.name + ' (' + String(d.type || '').toLowerCase().replace(/_/g, ' ') + ')'; }) });
-    await env.db.kvPut('lv:' + z.id, data);
-    lvPublish(cat, z, data); await env.db.kvPut('catalog', cat);
-    return lvView(z, data);
-  };
   /* Merchant: send every app customer to Loyverse, a batch at a time (the page keeps calling until done) */
   A.mLoyverseCustomers = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId), tok = await lvToken(cat, who.bizId);
@@ -2090,16 +2054,7 @@ function createCore(env) {
     if (next >= all.length) { data.customersAt = now(); data.customers = all.length; await env.db.kvPut('lv:' + z.id, data); }
     return Object.assign(res, { from: from, next: next, total: all.length, done: next >= all.length });
   };
-  function lvView(z, data) { return { config: lvCfg(z), data: data }; }
-  A.mLoyverse = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); return lvView(z, await lvData(z.id)); };
-  A.mSaveLoyverseCfg = async function (p) {
-    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId), data = await lvData(z.id), c = p.config || {};
-    if (!data || !data.discounts) err('Tap "Sync discounts" first.');
-    z.loyverse = { discounts: (c.discounts || []).filter(function (id) { return data.discounts.some(function (d) { return d.id === id; }); }) };
-    lvPublish(cat, z, data); await env.db.kvPut('catalog', cat);
-    await event('listing', who.name + ' updated the Loyverse discounts for ' + z.name, ['super', 'biz:' + z.id], '', z.id, [], '', '', who.email);
-    return lvView(z, data);
-  };
+  A.mLoyverse = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); return { data: await lvData(z.id) }; };
   A.mSaveTeam = async function (p) {
     var who = await auth(p.token, 'manager'), all = await staffAll(), bid = who.bizId;
     var team = (p.team || []).map(function (u) { return { email: low(u.email), name: str(u.name, 80), role: u.role === 'manager' ? 'manager' : 'staff', bizId: bid, phone: str(u.phone, 30) }; }).filter(function (u) { return u.email; });
@@ -3918,28 +3873,22 @@ function verifyGate(next) {
   };
 }
 /* ================= DISCOUNT CODES & REWARD POINTS AT CHECKOUT ================= */
-const PROMO = { code: null, split: {}, redeem: {}, rewards: [], lv: {} };
+const PROMO = { code: null, split: {}, redeem: {}, rewards: [] };
 async function loadRewards() { PROMO.rewards = []; if (!session) return []; try { const r = await api('myRewards', { token: session.token }); PROMO.rewards = r.rewards; PROMO.mobile = r.mobile; } catch (e) { } return PROMO.rewards; }
 const bizRec = id => (CAT.businesses || []).find(b => b.id === id);
 const earnText = (id, amount) => { const n = Rules.pointsEstimate(bizRec(id), amount); return n > 0 ? n : 0; };
 const rwRule = p => `1 point for every ${peso(p.pesoPerPoint)} spent · 1 point = ${peso(p.pointValue)} off · redeem from ${p.minRedeem} points in steps of ${p.redeemStep}`;
-const promoFor = id => { const r = PROMO.rewards.find(x => x.bizId === id), pts = +PROMO.redeem[id] || 0; return Pricing.round((PROMO.split[id] || 0) + (PROMO.lv[id] ? PROMO.lv[id].amount : 0) + (r ? pts * r.program.pointValue : 0)); };
-const promoTotal = () => Object.keys(Object.assign({}, PROMO.split, PROMO.redeem, PROMO.lv)).reduce((t, id) => t + promoFor(id), 0);
+const promoFor = id => { const r = PROMO.rewards.find(x => x.bizId === id), pts = +PROMO.redeem[id] || 0; return Pricing.round((PROMO.split[id] || 0) + (r ? pts * r.program.pointValue : 0)); };
+const promoTotal = () => Object.keys(Object.assign({}, PROMO.split, PROMO.redeem)).reduce((t, id) => t + promoFor(id), 0);
 function promoHtml() {
-  return `<h3 class="ck">Discounts & reward points</h3><div class="pcrow"><input id="pcIn" placeholder="Discount code" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="pcBtn" type="button">Apply</button></div><div id="pcMsg" class="hint"></div><div id="ptBox"></div>`;
+  return `<h3 class="ck">Discount code & reward points</h3><div class="pcrow"><input id="pcIn" placeholder="Discount code" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="pcBtn" type="button">Apply</button></div><div id="pcMsg" class="hint"></div><div id="ptBox"></div>`;
 }
 /* amounts(): { bizId: amount before discounts }; onChange(): recompute the summary */
 async function wirePromo(amounts, onChange) {
-  Object.assign(PROMO, { code: null, split: {}, redeem: {}, lv: {} });
+  Object.assign(PROMO, { code: null, split: {}, redeem: {} });
   const pts = () => {
     const a = amounts(), list = PROMO.rewards.filter(r => a[r.bizId] > 0);
-    /* store discounts set up in Loyverse POS (one per order, not together with a discount code) */
-    const lvStores = Object.keys(a).filter(id => a[id] > 0 && ((Pricing.store(CAT, id) || {}).lvDiscounts || []).length);
-    lvStores.forEach(id => { const cur = PROMO.lv[id]; if (cur) { const d = Pricing.store(CAT, id).lvDiscounts.find(x => x.id === cur.id); if (!d || PROMO.code) delete PROMO.lv[id]; else cur.amount = Rules.lvDiscountAmount(d, a[id]); } });
-    const lvHtml = lvStores.map(id => { const F = Pricing.store(CAT, id), cur = PROMO.lv[id];
-      return `<div class="ptrow">${ic('tag')}<div><b>${esc(F.storeName)} discounts</b><span class="hint">${PROMO.code ? 'Remove the discount code to use a store discount instead.' : 'One store discount per order (not together with a discount code).'}</span></div>
-        <select data-lvd="${esc(id)}" ${PROMO.code ? 'disabled' : ''}><option value="">No store discount</option>${F.lvDiscounts.map(d => `<option value="${esc(d.id)}" ${cur && cur.id === d.id ? 'selected' : ''}>${esc(d.name)} (-${d.type === 'FIXED_PERCENT' ? d.value + '%' : peso(d.value)})</option>`).join('')}</select></div>`; }).join('');
-    $('#ptBox').innerHTML = lvHtml + list.map(r => { const P = r.program, room = a[r.bizId] - (PROMO.split[r.bizId] || 0) - (PROMO.lv[r.bizId] ? PROMO.lv[r.bizId].amount : 0), opts = Rules.redeemOptions(P, r.balance, room);
+    $('#ptBox').innerHTML = list.map(r => { const P = r.program, room = a[r.bizId] - (PROMO.split[r.bizId] || 0), opts = Rules.redeemOptions(P, r.balance, room);
       if (PROMO.redeem[r.bizId] && opts.indexOf(PROMO.redeem[r.bizId]) < 0) PROMO.redeem[r.bizId] = 0;
       const short = Math.max(0, P.minRedeem - r.balance), earn = earnText(r.bizId, Math.max(0, room - (+PROMO.redeem[r.bizId] || 0) * P.pointValue));
       return `<div class="ptrow">${ic('star')}<div><b>${esc(r.name)} reward points: ${r.balance}</b>
@@ -3947,8 +3896,6 @@ async function wirePromo(amounts, onChange) {
         ${PROMO.mobile ? `<span class="hint">Points are linked to your mobile number ${esc(PROMO.mobile)}.</span>` : ''}</div>
         <select data-redeem="${esc(r.bizId)}" ${opts.length ? '' : 'disabled'}><option value="0">${opts.length ? "Don't redeem points" : 'Redeem points (from ' + P.minRedeem + ' points)'}</option>${opts.map(o => `<option value="${o}" ${+PROMO.redeem[r.bizId] === o ? 'selected' : ''}>Redeem ${o} points (-${peso(o * P.pointValue)})</option>`).join('')}</select></div>`; }).join('');
     document.querySelectorAll('[data-redeem]').forEach(x => x.onchange = () => { PROMO.redeem[x.dataset.redeem] = +x.value; pts(); onChange(); });
-    document.querySelectorAll('[data-lvd]').forEach(x => x.onchange = () => { const id = x.dataset.lvd, d = (Pricing.store(CAT, id).lvDiscounts || []).find(y => y.id === x.value);
-      if (d) PROMO.lv[id] = { id: d.id, name: d.name, amount: Rules.lvDiscountAmount(d, amounts()[id]) }; else delete PROMO.lv[id]; pts(); onChange(); });
   };
   $('#pcBtn').onclick = async () => {
     if (PROMO.code) { PROMO.code = null; PROMO.split = {}; $('#pcIn').value = ''; $('#pcIn').disabled = false; $('#pcBtn').textContent = 'Apply'; $('#pcMsg').textContent = ''; pts(); onChange(); return; }
@@ -3962,7 +3909,7 @@ async function wirePromo(amounts, onChange) {
   $('#pcIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#pcBtn').click(); } };
   await loadRewards(); pts(); onChange();
 }
-const promoPayload = () => ({ code: PROMO.code || undefined, redeem: Object.keys(PROMO.redeem).some(k => PROMO.redeem[k]) ? PROMO.redeem : undefined, lvDiscount: (Object.values(PROMO.lv)[0] || {}).id || undefined });
+const promoPayload = () => ({ code: PROMO.code || undefined, redeem: Object.keys(PROMO.redeem).some(k => PROMO.redeem[k]) ? PROMO.redeem : undefined });
 
 /* Rentals: the customer reads and accepts the Rental Terms and Conditions before the checkout page opens */
 let RENTAL_OK = null;
@@ -4129,7 +4076,7 @@ function checkoutFood() {
       const pay = (document.querySelector('input[name=pay]:checked') || {}).value, red = promoTotal(), tot = Pricing.round(q.total - red);
       $('#fSum').innerHTML = `${q.lines.map(l => `<div class="l"><span>${l.qty}× ${esc(l.name)}${l.addons.length ? '<br><small>' + esc(l.addons.join(', ')) + '</small>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
         <div class="l"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div>
-        ${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(PROMO.split[F.bizId] || 0)}</span></div>` : ''}${PROMO.lv[F.bizId] ? `<div class="l ok"><span>${esc(PROMO.lv[F.bizId].name)}</span><span>-${peso(PROMO.lv[F.bizId].amount)}</span></div>` : ''}${PROMO.redeem[F.bizId] ? `<div class="l ok"><span>${PROMO.redeem[F.bizId]} reward points</span><span>-${peso(promoFor(F.bizId) - (PROMO.split[F.bizId] || 0) - (PROMO.lv[F.bizId] ? PROMO.lv[F.bizId].amount : 0))}</span></div>` : ''}
+        ${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(PROMO.split[F.bizId] || 0)}</span></div>` : ''}${PROMO.redeem[F.bizId] ? `<div class="l ok"><span>${PROMO.redeem[F.bizId]} reward points</span><span>-${peso(promoFor(F.bizId) - (PROMO.split[F.bizId] || 0))}</span></div>` : ''}
         ${st.ful === 'delivery' ? `<div class="l"><span>Delivery fee${q.km != null ? ' (' + q.km + ' km)' : ''}</span><span>${q.deliveryFee ? peso(q.deliveryFee) : 'Free'}</span></div><div class="hint" style="margin:-2px 0 6px" data-delrule>${esc(Pricing.deliveryText(CAT, F))}</div>` : ''}
         <div class="l t"><span>Total</span><span>${peso(tot)}</span></div>${(e => e ? `<div class="l earn"><span>${ic('star', 14)} Points you'll earn when completed</span><span>+${e}</span></div>` : '')(earnText(F.bizId, q.subtotal - promoFor(F.bizId)))}`;
       $('#ckBtn').textContent = pay === 'online' ? 'Pay ' + peso(tot) + ' online' : pay === 'transfer' ? 'Submit order · ' + peso(tot) : 'Place order · ' + peso(tot);

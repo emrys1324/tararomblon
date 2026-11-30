@@ -35,15 +35,14 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
-## New: Loyverse POS — all customers synced, discounts in the app (Pahuway Café)
+## New: Loyverse POS — customers only (Pahuway Café)
 
-Menu items and orders are **not** sent to Loyverse; only customer data (and the shared points balance) is synced, plus the discounts you choose.
+Only customer data (and the shared points balance) is synced with Loyverse. Menu items, orders and discounts are **not** sent to or read from Loyverse.
 
 **Set up (Merchant app → Store settings, as Merchant Admin):**
 1. Reward points: turn on **Sync points with Loyverse**, paste the Loyverse access token (Loyverse Back Office → Settings → Access tokens), tap Connect, then Save settings.
-2. In the **Loyverse POS: customers & discounts** card tap **Sync all customers**. Every Tara Romblon customer is added to Loyverse or updated (name, mobile number, email), matched by mobile number first, then email, so counter customers are not duplicated. New Loyverse customers start with the points they had in the app; existing Loyverse balances are kept. It runs in batches of 40 and can be re-run any time (unchanged customers are skipped).
-3. After that, customers sync automatically whenever they save their profile (sign-up completes the profile before the first order).
-4. **Discounts:** tap **Sync discounts**, tick the fixed-% / fixed-₱ discounts customers may pick at Pahuway checkout, and **Save discounts**. One per order, not together with a discount code; it comes from the store's sales like reward points. Variable discounts (amount typed at the counter) are not offered.
+2. In the **Loyverse POS: customers** card tap **Sync all customers**. Every Tara Romblon customer is added to Loyverse or updated (name, mobile number, email), matched by mobile number first, then email, so counter customers are not duplicated. New Loyverse customers start with the points they had in the app; existing Loyverse balances are kept. It runs in batches of 40 and can be re-run any time (unchanged customers are skipped).
+3. After that, customers sync automatically whenever they save their profile (customers complete their profile before their first order).
 
 **Points:** the app gives points when an order is Completed and they go into the customer's Loyverse balance, the same balance used at the counter. Points redeemed in the app come off that balance.
 
