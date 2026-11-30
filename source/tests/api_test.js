@@ -145,7 +145,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const bk = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'online', lines: [stayLine] });
   assert(bk.payUrl && bk.payUrl.startsWith('https://pay.test/'), 'HitPay link created');
   const pr = Object.values(HP)[0];
-  assert(pr.reference_number === bk.group && pr.redirect_url === 'https://app.tararomblon.app/?paid=' + encodeURIComponent(bk.group), 'HitPay request carries group ref and returns the customer to app.tararomblon.app (not the vercel.app address)');
+  assert(pr.reference_number === bk.group && pr.redirect_url === 'https://app.tararomblon.com/?paid=' + encodeURIComponent(bk.group), 'HitPay request carries group ref and returns the customer to app.tararomblon.com (not the vercel.app address)');
   assert(Math.abs(+pr.amount - bk.dueNow) < 0.01, 'charges the 50% downpayment ' + bk.dueNow);
   const r401 = await hook({ reference_number: bk.group }, 'deadbeef'); assert(r401.code === 401, 'webhook rejects bad signature');
   let res = await hook({ reference_number: bk.group, payment_request_id: pr.id, status: 'completed' });
@@ -771,6 +771,6 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('rAvailable', { token: sub_rTok, value: false });
 
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
-  assert(appLinks.length && appLinks.every(m => m.text.includes('Open the app: https://app.tararomblon.app')) && !MAILS.some(m => /vercel\.app|tara\.test\//.test(m.text || '')), 'email links point to app.tararomblon.app (' + appLinks.length + ' emails checked), never the vercel.app address');
+  assert(appLinks.length && appLinks.every(m => m.text.includes('Open the app: https://app.tararomblon.com')) && !MAILS.some(m => /vercel\.app|tara\.test\//.test(m.text || '')), 'email links point to app.tararomblon.com (' + appLinks.length + ' emails checked), never the vercel.app address');
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

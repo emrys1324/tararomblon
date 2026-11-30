@@ -2541,13 +2541,13 @@ function createCore(env) {
 
 </script>
 <script>
-/* The old tararomblon.vercel.app address moves visitors to app.tararomblon.app (same page, same link).
-   It first checks that app.tararomblon.app answers, so the site never sends people to a dead address.
+/* The old tararomblon.vercel.app address moves visitors to app.tararomblon.com (same page, same link).
+   It first checks that app.tararomblon.com answers, so the site never sends people to a dead address.
    Preview deployments (other *.vercel.app names) and the API (HitPay webhook, cron) are not affected. */
 (function () {
   try {
     if (location.hostname !== 'tararomblon.vercel.app') return;
-    var to = 'https://app.tararomblon.app', dest = to + location.pathname + location.search + location.hash, go = function () { location.replace(dest); };   /* captured now, before the app tidies the address (e.g. ?paid= from HitPay) */
+    var to = 'https://app.tararomblon.com', dest = to + location.pathname + location.search + location.hash, go = function () { location.replace(dest); };   /* captured now, before the app tidies the address (e.g. ?paid= from HitPay) */
     var t = setTimeout(function () { t = null; }, 6000);
     fetch(to + '/manifest.webmanifest', { mode: 'no-cors', cache: 'no-store' }).then(function () { if (t) { clearTimeout(t); go(); } }).catch(function () { });
   } catch (e) { }

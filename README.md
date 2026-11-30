@@ -35,13 +35,13 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
-## New: HitPay and email links use app.tararomblon.app
+## New: HitPay and email links use app.tararomblon.com
 
-- **tararomblon.vercel.app now forwards to app.tararomblon.app**, keeping the page and link (e.g. /rider, /merchant, ?paid=…). Before forwarding, the page checks that app.tararomblon.app responds; if it doesn't, visitors stay on vercel.app so the site never goes dark. Preview deployments and the API (HitPay webhook, daily cron) are not redirected. Once app.tararomblon.app is confirmed working, this can be swapped for a server-side redirect in Vercel (Settings → Domains → tararomblon.vercel.app → Redirect to app.tararomblon.app).
+- **tararomblon.vercel.app now forwards to app.tararomblon.com**, keeping the page and link (e.g. /rider, /merchant, ?paid=…). Before forwarding, the page checks that app.tararomblon.com responds; if it doesn't, visitors stay on vercel.app so the site never goes dark. Preview deployments and the API (HitPay webhook, daily cron) are not redirected. Once app.tararomblon.com is confirmed working, this can be swapped for a server-side redirect in Vercel (Settings → Domains → tararomblon.vercel.app → Redirect to app.tararomblon.com).
 
-- All links in emails ("Open the app", rider and merchant approval and invite emails) now point to **https://app.tararomblon.app** instead of the vercel.app address. Override with `APP_URL` in Vercel if the domain ever changes; `SITE_URL` is no longer used for links.
+- All links in emails ("Open the app", rider and merchant approval and invite emails) now point to **https://app.tararomblon.com** instead of the vercel.app address. Override with `APP_URL` in Vercel if the domain ever changes; `SITE_URL` is no longer used for links.
 
-- After paying online, HitPay now sends customers back to **https://app.tararomblon.app/?paid=…** (not the vercel.app address), where the payment is confirmed. It no longer depends on `SITE_URL`.
+- After paying online, HitPay now sends customers back to **https://app.tararomblon.com/?paid=…** (not the vercel.app address), where the payment is confirmed. It no longer depends on `SITE_URL`.
 - To change it, set `HITPAY_RETURN_URL` in Vercel → Project → Settings → Environment Variables. The HitPay webhook (`/api/hitpay-webhook`) is unchanged.
 
 ## New: pick stay and rental dates on a calendar

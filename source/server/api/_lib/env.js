@@ -116,7 +116,7 @@ function createEnv() {
     }
   };
 
-  const appUrl = () => (E('APP_URL') || 'https://app.tararomblon.app').replace(/\/+$/, '');
+  const appUrl = () => (E('APP_URL') || 'https://app.tararomblon.com').replace(/\/+$/, '');
   const hitpay = {
     /* where HitPay sends the customer back after paying: always the app's own domain, never the *.vercel.app address (override with HITPAY_RETURN_URL) */
     returnBase: () => (E('HITPAY_RETURN_URL') || appUrl()).replace(/\/+$/, ''),
