@@ -676,6 +676,8 @@ footer .fown span{display:inline}
 .minibar{height:4px;border-radius:9px;background:#eef1f6;margin:5px 0 2px;overflow:hidden}.minibar i{display:block;height:100%;background:linear-gradient(90deg,#f6a457,#ee7a35)}
 @media(prefers-reduced-motion:reduce){.prider,.pfill{animation:none!important;transition:none}}
 .dfrow{grid-template-columns:90px 1fr 1fr 1fr auto}@media(max-width:520px){.dfrow{grid-template-columns:1fr 1fr 1fr auto}}
+.codstep{border-bottom:1px dashed #f1d3bb;padding-bottom:6px}.codstep>.codl{border:none;padding-bottom:2px}.codstep.done>.codl span{text-decoration:line-through;color:var(--mute)}
+.coditems{margin:2px 0 2px 14px;font-size:13.5px;color:#5b4636}.coditems>div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}.coditems i{font-style:normal;color:var(--mute)}.coditems .cdisc{color:#1d7a3e}.coditems .ctot{margin-top:4px;padding-top:6px;border-top:1px solid #f1d3bb;font-size:15px;color:var(--navy);font-weight:700}.coditems .ctot b{font-size:19px;color:var(--navy)}
 .codl.sub{color:#7a4a00;background:#fff1d6;margin:0 -6px;padding:6px;border-radius:8px;border:none}.codl.sub b{color:#7a4a00;font-size:16px}
 
 </style>
@@ -3307,6 +3309,13 @@ function payStoreBanner(b) {
   const a = Rules.codAmounts(b); if (!a || a.mode !== 'payStore' || !b.riderAccepted || Rules.CLOSED.includes(b.status) || ['Out for Delivery', 'Rider Arrived', 'Delivered'].includes(b.status) || (b.status === 'Payment Collected')) return '';
   return `<div class="paystore">${ic('wallet', 20)}<div><b>Pay ${esc(bizName(b.bizId))} ${peso(a.payStore)}</b><span>the full order total, in cash at pick-up · then collect ${peso(a.collect)} from the customer</span></div></div>`;
 }
+/* the items the rider pays the store for at pick-up, any discount, and the total in cash */
+function payStoreItems(b, a) {
+  const R = Rules.reductions(b), disc = Rules.r2(R.total + (+b.discount || 0)), lines = b.lines || [];
+  return `<div class="coditems">${lines.map(l => `<div><span>${esc(l.qty + ' × ' + l.name)}${l.addons && l.addons.length ? ' <i>(' + esc(l.addons.join(', ')) + ')</i>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
+    ${disc > 0 ? `<div class="cdisc"><span>Discount${b.code ? ' (code ' + esc(b.code.code) + ')' : ''}${b.points ? ' (' + b.points.points + ' points)' : ''}</span><span>-${peso(disc)}</span></div>` : ''}
+    <div class="ctot"><span>Total to pay ${esc(bizName(b.bizId))}</span><b>${peso(a.payStore)}</b></div></div>`;
+}
 /* Cash on delivery: a clear box with what to pay the store at pick-up and what to collect from the customer */
 function codBox(b) {
   const a = Rules.codAmounts(b), sub = +(b.quote && b.quote.riderSubsidy) || 0;
@@ -3314,7 +3323,7 @@ function codBox(b) {
   if (Rules.CLOSED.includes(b.status)) return '';
   const store = bizName(b.bizId), picked = ['Out for Delivery', 'Rider Arrived', 'Delivered', 'Payment Collected'].includes(b.status);
   if (a.mode === 'payStore') return `<div class="codbox"><b>${ic('wallet', 16)} Cash on delivery</b>
-    <div class="codl ${picked ? 'done' : ''}"><span>1. At pick-up, pay ${esc(store)} the full order</span><b>${peso(a.payStore)}</b></div>
+    <div class="codstep ${picked ? 'done' : ''}"><div class="codl"><span>1. At pick-up, pay ${esc(store)}</span>${picked ? `<b>${peso(a.payStore)}</b>` : ''}</div>${picked ? '' : payStoreItems(b, a)}</div>
     <div class="codl"><span>2. At drop-off, collect from the customer</span><b>${peso(a.collect)}</b></div>
     ${a.keep ? `<div class="codl keep"><span>You keep (customer's delivery fee)</span><b>${peso(a.keep)}</b></div>` : ''}
     ${a.subsidy ? `<div class="codl sub"><span>${ic('tag', 14)} Rider subsidy from ${esc(store)} · paid to you at payout</span><b>+${peso(a.subsidy)}</b></div>` : ''}
