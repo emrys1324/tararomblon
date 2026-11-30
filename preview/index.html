@@ -85,7 +85,7 @@ section{padding:30px 0}
 .field label{font-size:12px;font-weight:700;color:var(--mute)}
 .field input,.field select,.field textarea{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;width:100%;min-width:0}
 .field textarea{resize:vertical}
-.field .datebtn{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;width:100%;min-width:0;font:inherit;font-weight:400;color:var(--ink,#1c2433);text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.field .datebtn svg{flex:none;color:var(--sun)}.field .datebtn:focus{outline:none;border-color:var(--navy)}
+.field .datebtn{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;width:100%;min-width:0;font:inherit;font-weight:400!important;color:var(--ink,#1c2433);text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.field .datebtn svg{flex:none;color:var(--sun)}.field .datebtn:focus{outline:none;border-color:var(--navy)}
 .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--navy)}
 .hint{font-size:12px;color:var(--mute)}
 .btn{text-decoration:none;background:linear-gradient(145deg,var(--sun) -40%,var(--coral) 60%);box-shadow:0 4px 12px rgba(238,122,53,.28);color:#fff;font-weight:700;padding:12px 20px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
@@ -751,9 +751,9 @@ footer .fown span{display:inline}
   <div class="locslot" style="margin-bottom:10px"></div>
   <div class="shead"><div><h2>Scooter rentals</h2><p>Baybayin Vehicle Rental · charged per 24 hours, plus an hourly rate for any extra time.</p></div></div>
   <div class="sbar sbar4">
-    <div class="field"><label>Pick-up date</label><input type="date" id="rD"></div>
+    <div class="field"><label>Pick-up date</label><button type="button" class="datebtn" id="rD"></button></div>
     <div class="field"><label>Pick-up time</label><select id="rT"></select></div>
-    <div class="field"><label>Return date</label><input type="date" id="rRD"></div>
+    <div class="field"><label>Return date</label><button type="button" class="datebtn" id="rRD"></button></div>
     <div class="field"><label>Return time</label><select id="rRT"></select></div>
   </div>
   <div class="grid" id="ridesGrid"></div>
@@ -3359,7 +3359,7 @@ function rangePicker(el, o) {
     el.innerHTML = `<div class="rpsel"><div class="${a ? '' : 'on'}"><small>${L[0]}</small><b>${a ? fmtD(a) : 'Tap a date'}</b></div><div class="${a && !b ? 'on' : ''}"><small>${L[1]}</small><b>${b ? fmtD(b) : a ? 'Tap a date' : '—'}</b></div></div>
       <div class="rphead"><button type="button" class="link" data-mv="-1" ${m <= today.slice(0, 7) ? 'disabled' : ''} aria-label="Previous month">‹</button><b>${first.toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</b><button type="button" class="link" data-mv="1" aria-label="Next month">›</button></div>
       <div class="rpgrid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<i>${x}</i>`).join('')}${cells}</div>
-      <div class="hint rphint">${hint || (!a ? 'Tap your ' + L[0].toLowerCase() + ' date, then your ' + L[1].toLowerCase() + ' date.' : !b ? 'Now tap your ' + L[1].toLowerCase() + ' date' + (o.sameDay ? ' (tap the same date again for a same-day return)' : '') + '.' : (o.inclusive ? (a === b ? 'Same-day return' : fmtD(a).replace(/, \d{4}$/, '') + ' → ' + fmtD(b).replace(/, \d{4}$/, '')) + '; the price below uses your times' : nights + ' ' + (nights > 1 ? u[1] : u[0])) + ' · tap a date to start over.')}${o.noKey ? '' : ' <span class="rpkey"><span class="k busy"></span> booked</span>'}</div>`;
+      <div class="hint rphint">${hint || (!a ? 'Tap your ' + L[0].toLowerCase() + ' date, then your ' + L[1].toLowerCase() + ' date.' : !b ? 'Now tap your ' + L[1].toLowerCase() + ' date' + (o.sameDay ? ' (tap the same date again for a same-day return)' : '') + '.' : (o.inclusive ? (a === b ? 'Same-day return' : fmtD(a).replace(/, \d{4}$/, '') + ' → ' + fmtD(b).replace(/, \d{4}$/, '')) + (o.noKey ? '' : '; the price below uses your times') : nights + ' ' + (nights > 1 ? u[1] : u[0])) + ' · tap a date to start over.')}${o.noKey ? '' : ' <span class="rpkey"><span class="k busy"></span> booked</span>'}</div>`;
     el.querySelectorAll('[data-mv]').forEach(x => x.onclick = () => { m = mAdd(m, +x.dataset.mv); draw(); });
     el.querySelectorAll('[data-d]').forEach(x => x.onclick = () => {
       const d = x.dataset.d; hint = '';
@@ -3379,6 +3379,15 @@ function staySearchDates(done) {
   const apply = () => { S.sIn = a; S.sOut = b; closeSheet(); done(); renderStays(); };
   rangePicker($('#ssPick'), { from: a, to: b, busy: () => false, noKey: true, onChange: (x, y) => { a = x; b = y; $('#ssDone').disabled = !(x && y); if (x && y) setTimeout(() => { if (a === x && b === y && $('#ssPick')) apply(); }, 450); } });
   $('#ssDone').disabled = false; $('#ssDone').onclick = () => { if (a && b) apply(); };
+}
+/* Rentals page search: pick-up and return dates on the two-tap calendar (same-day return allowed) */
+function rideSearchDates(done) {
+  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} When do you need a ride?</h2><p class="meta" style="margin-top:4px">Tap your pick-up date, then your return date (tap the same date twice for a same-day return). Choose the times on the Rentals page.</p><div class="rpick" id="rsPick"></div><button class="btn full mt" id="rsDone">Show rentals</button></div>`);
+  let a = S.rD, b = S.rRD;
+  const apply = () => { S.rD = a; S.rRD = b; closeSheet(); done(); renderRides(); };
+  rangePicker($('#rsPick'), { from: a, to: b, labels: ['Pick-up', 'Return'], sameDay: true, inclusive: true, busy: () => false, noKey: true,
+    onChange: (x, y) => { a = x; b = y; $('#rsDone').disabled = !(x && y); if (x && y) setTimeout(() => { if (a === x && b === y && $('#rsPick')) apply(); }, 450); } });
+  $('#rsDone').onclick = () => { if (a && b) apply(); };
 }
 function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
@@ -4400,9 +4409,12 @@ function setupSearch() {
   sG.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${i + 1 == S.guests ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('');
   sG.onchange = () => { S.guests = +sG.value; renderStays(); };
   const rD = $('#rD'), rT = $('#rT'), rRD = $('#rRD'), rRT = $('#rRT');
-  rD.min = today; rD.value = S.rD; rRD.min = S.rD; rRD.value = S.rRD; rT.innerHTML = timeOpts(S.rT); rRT.innerHTML = timeOpts(S.rRT);
-  const upd = () => { S.rD = rD.value; S.rT = rT.value; rRD.min = S.rD; if (rRD.value < S.rD) rRD.value = S.rD; S.rRD = rRD.value; S.rRT = rRT.value; renderRides(); };
-  [rD, rT, rRD, rRT].forEach(x => x.onchange = upd);
+  if (S.rD < today) { S.rD = today; if (S.rRD < S.rD) S.rRD = addDays(today, 1); }
+  const showR = () => { rD.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.rD)); rRD.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.rRD)); };
+  showR(); rT.innerHTML = timeOpts(S.rT); rRT.innerHTML = timeOpts(S.rRT);
+  rD.onclick = rRD.onclick = () => rideSearchDates(showR);
+  const upd = () => { S.rT = rT.value; S.rRT = rRT.value; renderRides(); };
+  [rT, rRT].forEach(x => x.onchange = upd);
 }
 
 /* ================= ROUTER ================= */
