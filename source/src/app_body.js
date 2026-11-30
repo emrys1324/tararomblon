@@ -1289,7 +1289,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-go]'
 /* ===== Install the app: pop-up on every visit to the home page (not when already opened as the installed app) ===== */
 let INSTALL_EVT = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; const b = $('#instGo'); if (b) installButtons(); });
-window.addEventListener('appinstalled', () => { INSTALL_EVT = null; closeInstall(); toast('Tara Romblon app installed. Find it on your home screen.'); });
+window.addEventListener('appinstalled', () => { INSTALL_EVT = null; markInstalled(); closeInstall(); toast('Tara Romblon app installed. Find it on your home screen.'); });
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /[?&]source=app\b/.test(location.search);
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|TikTok/i.test(navigator.userAgent);
@@ -1303,20 +1303,30 @@ function installButtons() {
     : `Open your browser menu <b>⋮</b> and tap <b>Install app</b> or <b>Add to Home screen</b>.`;
   go.textContent = 'Got it'; go.onclick = closeInstall;
 }
+/* the app is already on this phone: remembered when it is installed or opened from the home screen, or when the
+   browser reports it (Android Chrome); customers can also tap "Already installed" */
+function markInstalled() { store('tr_app_installed', 1); }
+async function appInstalled() {
+  if (isStandalone()) { markInstalled(); return true; }
+  if (store('tr_app_installed')) return true;
+  try { if (navigator.getInstalledRelatedApps) { const r = await navigator.getInstalledRelatedApps(); if (r && r.length) { markInstalled(); return true; } } } catch (e) { }
+  return false;
+}
 function closeInstall() { const o = $('#instOv'); if (o) o.remove(); }
-function showInstall() {
-  if (isStandalone() || $('#instOv') || currentView !== 'home') return;
+async function showInstall() {
+  if ($('#instOv') || currentView !== 'home' || await appInstalled()) return;
   if ($('#ov') && $('#ov').classList.contains('show')) { setTimeout(showInstall, 2000); return; } /* wait until other pop-ups are closed */
   const icon = installIcon(), d = document.createElement('div'); d.id = 'instOv'; d.className = 'instov'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'instT');
   d.innerHTML = `<div class="instbox"><div class="ihead">${icon ? `<img src="${esc(icon)}" alt="">` : ''}<div><h3 id="instT">Install the Tara Romblon app</h3><span class="hint">Free · no app store needed</span></div></div>
     <ul><li>Order food, rent scooters and book in one tap from your home screen</li><li>Faster to open, works like a regular app</li><li>Get updates on your orders and bookings</li></ul>
-    <div class="ihow" id="instHow"></div><div class="row2"><button class="btn ghost" id="instNo">Not now</button><button class="btn" id="instGo">Install app</button></div></div>`;
+    <div class="ihow" id="instHow"></div><div class="row2"><button class="btn ghost" id="instNo">Not now</button><button class="btn" id="instGo">Install app</button></div><button type="button" class="link instdone" id="instHave">I already installed it</button></div>`;
   document.body.appendChild(d); installButtons();
-  $('#instNo').onclick = closeInstall; d.addEventListener('click', e => { if (e.target === d) closeInstall(); });
+  $('#instNo').onclick = closeInstall; $('#instHave').onclick = () => { markInstalled(); closeInstall(); toast('Got it. We won\'t ask again on this phone.'); }; d.addEventListener('click', e => { if (e.target === d) closeInstall(); });
 }
 
 (async function init() {
   if (DEMO) document.body.classList.add('demo');
+  if (isStandalone()) markInstalled();   /* opened from the home screen: never ask this phone to install again */
   await resumeFromPayment();
   if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   setupSearch(); renderAll();
