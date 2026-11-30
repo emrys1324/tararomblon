@@ -548,7 +548,7 @@ function payChoice(name, opts) { return `<div class="opts one">${opts.map((o, i)
 function verifyGate(next) {
   const v = (session.profile.verify || {}).status || 'unverified';
   if (!SET().requireIdVerification || v === 'verified') return next();
-  if (v === 'pending') return openSheet(`<div class="sbody confirm"><div class="ok">${ic('clock', 34)}</div><h2>ID under review</h2><p class="meta" style="max-width:380px;margin:6px auto 0">We received your ID. Our team will verify it shortly, and we'll notify you in the app and by email. Your cart is saved.</p><button class="btn navy mt" onclick="closeSheet()">OK</button></div>`);
+  if (v === 'pending') return openSheet(`<div class="sbody confirm"><div class="ok">${ic('clock', 34)}</div><h2>ID under review</h2><p class="meta" style="max-width:380px;margin:6px auto 0">Thanks for uploading your ID. Our team will verify it shortly, and we'll notify you in the app and by email. Your cart is saved.</p><button class="btn navy mt" onclick="closeSheet()">OK</button></div>`);
   openSheet(`<div class="sbody"><h2>Verify your account</h2><p class="meta" style="margin-top:4px">Before your first stay or rental booking, please upload a valid government ID. This keeps bookings safe for guests and hosts. It is reviewed by Beyond Tech Solutions and kept private.</p>
     ${v === 'rejected' ? `<div class="warn">Your previous ID could not be verified${session.profile.verify.note ? ': ' + esc(session.profile.verify.note) : ''}. Please upload a clearer photo.</div>` : ''}
     <div class="field mt"><label>ID type</label><select id="idType">${["Driver's license", 'Passport', 'UMID / SSS', 'PhilSys National ID', "Voter's ID", 'PRC ID', 'Postal ID', 'Other government ID'].map(t => `<option>${t}</option>`).join('')}</select></div>
@@ -824,7 +824,7 @@ function showConfirm(r) {
   openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic(paid ? 'check' : transfer ? 'upload' : waiting ? 'clock' : 'receipt', 34)}</div>
     <h2>${paid ? 'Payment received!' : transfer ? 'Booking received' : waiting ? 'Waiting for payment' : 'Order placed!'}</h2><div class="ref">${esc(r.group)}</div>
     <div class="sum" style="text-align:left">${bs.map(b => `<div class="l"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>`).join('')}</div>
-    <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
+    <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
     <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`);
 }
 /* return from HitPay: ?paid=<group>&h=<one-time code>. HitPay appends its own parameters (reference, status), sometimes with a second "?", so read our two values by pattern. */
@@ -958,7 +958,7 @@ function histCard(b) {
   return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${kindIcon(b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
 }
 async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); } catch (x) { } }
-/* ===== The app's only thank-you note: right after the rider or store marks a delivery Delivered (once per order, closes by itself after 20 seconds) ===== */
+/* ===== Thank-you pop-up right after the rider or store marks a delivery Delivered (once per order, closes by itself after 20 seconds) ===== */
 function checkThanks() {
   if (!session || !window._myB) return;
   const key = 'tr_thanks_' + session.profile.email, seen = store(key) || {}, now = Date.now();
@@ -1107,7 +1107,7 @@ function renderListBusiness() {
     loading(true, 'Submitting…');
     try {
       await api('submitApplication', { application: f }); loading(false);
-      $('#listBody').innerHTML = `<div class="empty"><div class="big">${ic('check', 40)}</div><h2 style="color:var(--navy)">Application sent</h2><p style="max-width:420px;margin:8px auto 0">We received your application for <b>${esc(f.businessName)}</b> in ${esc(f.town)}. We'll reach out at ${esc(f.phone)} or ${esc(f.email)} within 3 working days.</p><button class="btn navy mt" data-go="home">Back to home</button></div>`;
+      $('#listBody').innerHTML = `<div class="empty"><div class="big">${ic('check', 40)}</div><h2 style="color:var(--navy)">Salamat, ${esc(f.contactName.split(' ')[0])}!</h2><p style="max-width:420px;margin:8px auto 0">We received your application for <b>${esc(f.businessName)}</b> in ${esc(f.town)}. We'll reach out at ${esc(f.phone)} or ${esc(f.email)} within 3 working days.</p><button class="btn navy mt" data-go="home">Back to home</button></div>`;
       delete $('#listBody').dataset.ready;
     } catch (x) { loading(false); err.textContent = x.message; }
   };
@@ -1151,7 +1151,7 @@ function renderRiderApply() {
     loading(true, 'Submitting…');
     try {
       await api('submitApplication', { application: f }); loading(false);
-      $('#riderBody').innerHTML = `<div class="empty"><div class="big">${ic('check', 40)}</div><h2 style="color:var(--navy)">Application sent</h2><p style="max-width:420px;margin:8px auto 0">We received your rider application. We'll check your driver's license and reach out at ${esc(f.phone)} or ${esc(f.email)} within 3 working days.</p><button class="btn navy mt" data-go="home">Back to home</button></div>`;
+      $('#riderBody').innerHTML = `<div class="empty"><div class="big">${ic('check', 40)}</div><h2 style="color:var(--navy)">Salamat, ${esc(f.name.split(' ')[0])}!</h2><p style="max-width:420px;margin:8px auto 0">We received your rider application. We'll check your driver's license and reach out at ${esc(f.phone)} or ${esc(f.email)} within 3 working days.</p><button class="btn navy mt" data-go="home">Back to home</button></div>`;
       delete $('#riderBody').dataset.ready;
     } catch (x) { loading(false); err.textContent = x.message; }
   };

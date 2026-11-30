@@ -48,7 +48,7 @@ There are no npm packages to install. The functions use Node's built-in `fetch` 
 ## Change: thank-you note only after "Mark delivered"
 
 - The customer's thank-you pop-up (20 seconds, pilot-stage note) now appears only when the **rider or the store taps "Mark delivered"** on a delivery order. It no longer appears when an order is set to Completed, for pick-up orders, or for stays / rentals / tours.
-- It is the app's **only** thank-you message: the other thank-you lines (payment confirmation, ID upload, rider and business application screens and emails) now use neutral wording.
+- The other thank-you messages are kept as they were (payment confirmation, ID upload, rider and business application screens and emails).
 
 ## New: COD up to ₱500, bigger orders switch to GCash; "Pay the store" banner for riders
 
