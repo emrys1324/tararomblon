@@ -135,6 +135,18 @@ function createEnv() {
       const key = E('HITPAY_API_KEY'); if (!key || !id) return;
       await fetch(hitpay.base() + 'payment-requests/' + enc(id), { method: 'DELETE', headers: { 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => {});
     },
+    /* refund (part of) a completed HitPay payment back to the customer's GCash / card; id = the payment request id */
+    async refund(id, amount) {
+      const key = E('HITPAY_API_KEY'); if (!key) throw new Error('HitPay is not set up.');
+      const h = { 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest' };
+      const pr = await (await fetch(hitpay.base() + 'payment-requests/' + enc(id), { headers: h })).json().catch(() => ({}));
+      const pay = (pr.payments || []).find(p => /succeeded|completed/i.test(String(p.status))) || (pr.payments || [])[0];
+      if (!pay || !pay.id) throw new Error('HitPay could not find the payment to refund.');
+      const r = await fetch(hitpay.base() + 'refund', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded' }, h), body: new URLSearchParams({ amount: Number(amount).toFixed(2), payment_id: pay.id }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error('HitPay: ' + (j.message || (j.errors && JSON.stringify(j.errors).slice(0, 120)) || r.status));
+      return { id: j.id || '', status: String(j.status || 'succeeded'), amount: +j.amount_refunded || +amount, paymentId: pay.id };
+    },
     async status(id) {
       const key = E('HITPAY_API_KEY'); if (!key || !id) return '';
       const r = await fetch(hitpay.base() + 'payment-requests/' + enc(id), { headers: { 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest' } });

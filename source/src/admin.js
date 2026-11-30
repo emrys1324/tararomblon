@@ -89,6 +89,7 @@ function adminCard(b) {
         ${b.cashCollected ? `<br><span class="hint">${ic('cash', 14)} Cash received by merchant ${peso(b.cashCollected.amount)}${b.cashCollected.amount !== b.cashCollected.expected ? ' (expected ' + peso(b.cashCollected.expected) + ')' : ''} · ${esc(b.cashCollected.by)}</span>` : ''}<br><span class="hint">Gross ${peso(Rules.gross(b))} · discount ${peso(b.discount || 0)} · fee ${peso(b.fee || 0)} · net ${peso(Rules.gross(b) - (b.discount || 0) - (b.fee || 0))}${m.collectedOnline ? '<br>Received online ' + peso(m.collectedOnline) + ' · remit ' + peso(m.remit) : ''}</span>
         ${b.proofFile ? `<br><button class="link" onclick="viewUpload('${esc(b.proofFile)}','Payment proof - ${esc(b.ref)}')">View payment proof</button>` : ''}${b.idFile ? `<br><button class="link" onclick="viewUpload('${esc(b.idFile)}','Guest ID - ${esc(b.ref)}')">View guest ID</button>` : ''}</div></div>
     ${b.notes ? `<div class="warn">Customer note: ${esc(b.notes)}</div>` : ''}${b.adminNotes ? `<div class="hint">Internal: ${esc(b.adminNotes)}</div>` : ''}
+    ${refundSummary(b)}${(() => { const R = Rules.refundInfo(b); return R && !R.full ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn sm" onclick="refundSheet('${esc(b.ref)}')">${ic('wallet', 14)} Refund${R.requested ? ' ' + peso(R.requested.amount) : ''}</button></div>` : ''; })()}
     ${statusActions(b, SUPER())}
     <div class="rowbtns" style="margin:10px 0 0">${Rules.trackable(b) ? `<button class="btn sm track" onclick="Track.open('${esc(b.ref)}',ADM.token)">${ic('locate')} Track rider</button>` : ''}<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Messages</button><button class="btn ghost sm" data-open="${esc(b.ref)}">${ic('gear')} Edit / override</button>
       ${b.kind === 'food' && b.fulfillment === 'delivery' && !Rules.CLOSED.includes(b.status) ? `<select data-rsel="${esc(b.ref)}"><option value="">${rider ? 'Change rider…' : 'Assign rider…'}</option>${AD.data.staff.filter(s => s.role === 'rider').map(r => `<option value="${esc(r.email)}">${esc(r.name)} ${r.available ? '(available)' : '(offline)'}</option>`).join('')}</select>` : ''}</div></div>`;
@@ -96,6 +97,33 @@ function adminCard(b) {
 const paidTags = b => (b.bizPayout ? `<span class="paidtag">Paid out ${esc(b.bizPayout)}</span>` : '') + (b.riderPayout ? `<span class="paidtag">Rider paid ${esc(b.riderPayout)}</span>` : '');
 const refLink = ref => `<button class="reflink" onclick="viewTxn('${esc(ref)}')">${esc(ref)}</button>`;
 function viewTxn(ref) { const b = AD.data.bookings.find(x => x.ref === ref); if (!b) { toast('Transaction not found'); return; } openSheet(`<div class="sbody">${adminCard(b)}</div>`); wireAdmin($('#sheet')); }
+/* Super Admin: refund a cancelled / rejected paid order, through HitPay (back to GCash / card) or a manual GCash / bank transfer */
+function refundSheet(ref) {
+  const b = AD.data.bookings.find(x => x.ref === ref), R = b && Rules.refundInfo(b); if (!R) return toast('This order cannot be refunded.');
+  const hp = R.hitpay, amt = R.requested ? Math.min(R.requested.amount, R.left) : R.left;
+  openSheet(`<div class="sbody"><h2>${ic('wallet', 22)} Refund ${esc(b.ref)}</h2>
+    <p class="meta" style="margin-top:4px">${esc(b.customer.name)} · ${esc(bizName(b.bizId))} · paid ${peso(R.paid)} by ${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)}${R.refunded ? ' · already refunded ' + peso(R.refunded) : ''}</p>
+    ${R.requested ? `<div class="warn">Requested by ${esc(R.requested.by)}: ${peso(R.requested.amount)}${R.requested.reason ? ' · "' + esc(R.requested.reason) + '"' : ''}</div>` : ''}
+    <div class="field mt"><label>How to refund</label><div class="opts one" id="rfHow">
+      ${hp ? `<label><input type="radio" name="rfm" value="hitpay" checked> ${ic('card')} Back to the customer's GCash / card through HitPay (automatic)</label>` : ''}
+      <label><input type="radio" name="rfm" value="manual" ${hp ? '' : 'checked'}> ${ic('wallet')} I sent it myself (GCash / bank transfer) — record it</label></div></div>
+    <div class="field mt"><label>Amount to refund (₱) — up to ${peso(R.left)}</label><input id="rfAmt" type="number" min="1" max="${R.left}" step="any" inputmode="decimal" value="${amt}"></div>
+    <div id="rfMan" class="row2" style="display:${hp ? 'none' : ''}"><div class="field"><label>Sent by</label><select id="rfCh"><option>GCash</option><option>Bank transfer</option><option>Maya</option><option>Other</option></select></div><div class="field"><label>Reference number *</label><input id="rfRef" maxlength="80" placeholder="e.g. 1009 234 567890"></div></div>
+    <div class="field mt"><label>Note (optional, internal)</label><input id="rfNote" maxlength="300"></div>
+    <div class="err" id="rfErr"></div><button class="btn full mt" id="rfGo">Refund</button>
+    <p class="note">Less than the full amount is a partial refund; the order shows Refunded once everything is returned. The customer is notified by email.</p></div>`);
+  const sync = () => { const m = (document.querySelector('input[name=rfm]:checked') || {}).value; $('#rfMan').style.display = m === 'manual' ? '' : 'none'; $('#rfGo').textContent = (m === 'hitpay' ? 'Refund through HitPay' : 'Record refund') + ' · ' + peso(+$('#rfAmt').value || 0); };
+  document.querySelectorAll('input[name=rfm]').forEach(x => x.onchange = sync); $('#rfAmt').oninput = sync; sync();
+  $('#rfGo').onclick = async () => {
+    const method = document.querySelector('input[name=rfm]:checked').value, amount = +$('#rfAmt').value;
+    if (!(amount > 0) || amount > R.left + 0.005) { $('#rfErr').textContent = 'Enter an amount from ₱1 to ' + peso(R.left) + '.'; return; }
+    if (method === 'manual' && !$('#rfRef').value.trim()) { $('#rfErr').textContent = 'Enter the reference number of the transfer.'; return; }
+    if (!confirm('Refund ' + peso(amount) + (method === 'hitpay' ? ' through HitPay' : ' (recorded as sent by ' + $('#rfCh').value + ')') + '?')) return;
+    loading(true, 'Refunding…');
+    try { await api('adminRefund', { token: ADM.token, ref, method, amount, channel: $('#rfCh').value, reference: $('#rfRef').value.trim(), note: $('#rfNote').value.trim() }); loading(false); closeSheet(); toast('Refund done'); await reload(true); renderPortal(); }
+    catch (x) { loading(false); $('#rfErr').textContent = x.message; await reload(true); }
+  };
+}
 function wireAdmin(root) {
   wireStatus(root, () => ADM.token, async () => { await reload(true); renderPortal(); }, ref => AD.data.bookings.find(b => b.ref === ref));
   root.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openBooking(b.dataset.open));

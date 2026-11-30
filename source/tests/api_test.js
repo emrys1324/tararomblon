@@ -7,7 +7,7 @@ const GTOK = {}; // fake Google ID tokens -> tokeninfo answers
 
 /* ---------- fake services ---------- */
 const PUSHES = [];
-const DB = {}, STORE = {}, MAILS = [], HP = {}, LV = { customers: [] }; let seq = 0, calls = 0;
+const DB = {}, STORE = {}, MAILS = [], HP = {}, HPREF = { calls: [], fail: false }, LV = { customers: [] }; let seq = 0, calls = 0;
 const tbl = t => (DB[t] = DB[t] || []);
 const J = (o, s = 200) => new Response(o == null || s === 204 ? null : JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
 function match(row, k, v) {
@@ -53,8 +53,11 @@ global.fetch = async (url, opt = {}) => {
   }
   if (u.host === 'api.sandbox.hit-pay.com') {
     if (h['X-BUSINESS-API-KEY'] !== 'hp') return J({ message: 'bad key' }, 401);
+    if (m === 'POST' && u.pathname.endsWith('/refund')) { const f = new URLSearchParams(opt.body.toString()), pid = f.get('payment_id'), pr = Object.values(HP).find(x => ('pay_' + x.id) === pid);
+      if (!pr) return J({ message: 'Payment not found' }, 404); if (HPREF.fail) return J({ message: 'Refund declined by issuer' }, 422);
+      HPREF.calls.push({ pid, amount: +f.get('amount') }); return J({ id: 'rf_' + HPREF.calls.length, payment_id: pid, amount_refunded: +f.get('amount'), status: 'succeeded' }); }
     if (m === 'POST') { const f = new URLSearchParams(opt.body.toString()); const id = 'pr_' + (Object.keys(HP).length + 1); HP[id] = { id, status: 'pending', reference_number: f.get('reference_number'), amount: f.get('amount'), redirect_url: f.get('redirect_url') }; return J({ id, url: 'https://pay.test/' + id, status: 'pending' }); }
-    const id = u.pathname.split('/').pop(); return J(HP[id] || {}, HP[id] ? 200 : 404);
+    const id = u.pathname.split('/').pop(); return J(HP[id] ? Object.assign({}, HP[id], HP[id].status === 'completed' ? { payments: [{ id: 'pay_' + id, status: 'succeeded' }] } : {}) : {}, HP[id] ? 200 : 404);
   }
   if (u.host === 'api.loyverse.com') {
     if (h.Authorization !== 'Bearer lvtok') return J({ errors: [{ code: 'UNAUTHORIZED' }] }, 401);
@@ -838,6 +841,37 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(JSON.stringify(Rules.flow({ kind: 'food', fulfillment: 'delivery', payMethod: 'cod', payAtPickup: true }).slice(-5)) === JSON.stringify(['Payment Collected', 'Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed']), 'COD flow includes Rider Arrived');
   await ok('rAvailable', { token: sub_rTok, value: false });
 
+  console.log('Refunds of cancelled paid orders');
+  const rfO = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'online', lines: [{ itemId: 'caramel', qty: 2, addons: ['temp:hot'] }] });
+  const rfRef = rfO.refs[0], rfB = () => DB.bookings.find(r => r.id === rfRef).data;
+  assert(!Rules.refundInfo(rfB()), 'nothing to refund while the order is active / unpaid');
+  HP[rfB().hitpayId].status = 'completed'; await ok('verifyPayment', { group: rfO.group });
+  await ok('setStatus', { token: pm2, ref: rfRef, status: 'Rejected', note: 'Out of caramel' });
+  let rfI = Rules.refundInfo(rfB()); const rfPaid = rfB().dueNow;
+  assert(rfI && rfI.paid === rfPaid && rfI.left === rfPaid && rfI.hitpay && !rfI.refunded, 'rejected HitPay order: P' + rfPaid + ' paid, all of it refundable');
+  await fails('mRequestRefund', { token: pstaff, ref: rfRef }, /Merchant Admin|Not allowed|manager|sign in/i);
+  await fails('adminRefund', { token: pm2, ref: rfRef, method: 'manual', amount: 10, reference: 'x' }, /Not allowed|sign in|Super/i);
+  await fails('mRequestRefund', { token: pm2, ref: rfRef, amount: rfPaid + 1 }, /Enter an amount/);
+  const rfM0 = MAILS.length; await ok('mRequestRefund', { token: pm2, ref: rfRef, reason: 'Out of caramel' });
+  assert(rfB().refund.requested.amount === rfPaid && MAILS.slice(rfM0).some(m => /Refund requested/.test(m.subject)) && DB.events.some(r => r.data.ref === rfRef && r.data.aud.includes('cust:ana@mail.com') && /being processed/.test(r.data.text)), 'merchant requests the refund; Super Admin is emailed, the customer is told it is being processed');
+  HPREF.fail = true;
+  await fails('adminRefund', { token: admin, ref: rfRef, method: 'hitpay', amount: 100 }, /Refund failed: HitPay: Refund declined/);
+  rfI = Rules.refundInfo(rfB()); assert(rfI.refunded === 0 && rfI.items[0].status === 'failed' && rfI.requested, 'a failed HitPay refund refunds nothing, is logged, and keeps the request open');
+  HPREF.fail = false; const rfM1 = MAILS.length;
+  await ok('adminRefund', { token: admin, ref: rfRef, method: 'hitpay', amount: 100 });
+  rfI = Rules.refundInfo(rfB());
+  assert(HPREF.calls.length === 1 && HPREF.calls[0].amount === 100 && HPREF.calls[0].pid === 'pay_' + rfB().hitpayId && rfI.refunded === 100 && !rfI.full && rfB().status === 'Rejected' && MAILS.slice(rfM1).some(m => m.to[0] === 'ana@mail.com' && /Refund for/.test(m.subject)), 'partial refund of P100 through HitPay (to the paid payment); customer emailed; order stays Rejected');
+  await fails('adminRefund', { token: admin, ref: rfRef, method: 'manual', amount: rfI.left, channel: 'GCash' }, /reference number/);
+  await fails('adminRefund', { token: admin, ref: rfRef, method: 'manual', amount: rfI.left + 5, channel: 'GCash', reference: '1009' }, /Enter an amount/);
+  await ok('adminRefund', { token: admin, ref: rfRef, method: 'manual', amount: rfI.left, channel: 'GCash', reference: '1009 234 567890' });
+  rfI = Rules.refundInfo(rfB());
+  assert(rfI.full && rfI.refunded === rfPaid && rfB().status === 'Refunded' && rfB().payStatus === 'Refunded' && rfI.items.filter(x => x.status === 'done').length === 2 && !rfB().refund.requested, 'the rest by GCash (ref recorded): fully refunded, order shows Refunded');
+  await fails('adminRefund', { token: admin, ref: rfRef, method: 'manual', amount: 1, reference: 'x' }, /already fully refunded/);
+  await fails('mRequestRefund', { token: pm2, ref: rfRef }, /already fully refunded/);
+  const rfC = (await ok('myBookings', { token: cust })).bookings.find(b => b.ref === rfRef);
+  assert(rfC.refund.items.length === 3 && !rfC.hitpayId, 'the customer sees the refunds on their order (no internal payment ids)');
+  const rfCod = { kind: 'food', status: 'Cancelled', payMethod: 'cod', payStatus: 'Unpaid', quote: { total: 200 }, history: [] };
+  assert(!Rules.refundInfo(rfCod), 'an unpaid cancelled COD order has nothing to refund');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   assert(appLinks.length && appLinks.every(m => m.text.includes('Open the app: https://app.tararomblon.com')) && !MAILS.some(m => /vercel\.app|tara\.test\//.test(m.text || '')), 'email links point to app.tararomblon.com (' + appLinks.length + ' emails checked), never the vercel.app address');
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');

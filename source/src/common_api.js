@@ -30,7 +30,7 @@ function demoEnv() {
     },
     cache: { get: k => { const c = D().cache[k]; return c && c.exp > Date.now() ? c.v : null; }, put: (k, v, sec) => { D().cache[k] = { v, exp: Date.now() + sec * 1000 }; }, remove: k => { delete D().cache[k]; } },
     files: { save: (dataUrl, name, priv) => { const id = 'file-' + uid() + uid(); D().files[id] = dataUrl; return { id, url: dataUrl }; }, read: id => D().files[id] || '' },
-    hitpay: { create: o => ({ id: 'demo-' + o.ref, url: 'demo' }), status: () => 'pending' },
+    hitpay: { create: o => ({ id: 'demo-' + o.ref, url: 'demo' }), status: () => 'pending', refund: (id, amount) => ({ id: 'demo-rf-' + Date.now(), status: 'succeeded', amount }) },
     mail: () => { }
   };
 }

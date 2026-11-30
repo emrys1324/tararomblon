@@ -81,6 +81,14 @@ function etaLine(b) {
   const t = m => new Date(Date.now() + m * 6e4).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
   return `<div class="peta" data-eta>${ic('clock', 14)} Estimated delivery <b>${t(e.lo)}–${t(e.hi)}</b> <span>(about ${e.lo}–${e.hi} min)</span></div>`;
 }
+/* refund status of a cancelled / rejected paid order: paid, refunded so far, each refund, any open request */
+function refundSummary(b, opts) {
+  const R = Rules.refundInfo(b); if (!R) return '';
+  const when = t => new Date(t).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }), cust = opts && opts.customer;
+  const rows = R.items.map(x => `<div class="rfrow ${x.status}"><span>${x.status === 'done' ? ic('check', 14) : ic('info', 14)} ${peso(x.amount)} ${x.method === 'hitpay' ? 'back to GCash / card (HitPay)' : 'by ' + esc(x.channel || 'transfer')}${x.reference && (x.method !== 'hitpay' || !cust) ? ' · ref ' + esc(x.reference) : ''}${x.status === 'failed' ? ' · <b>failed</b>' + (x.error && !cust ? ': ' + esc(x.error) : '') : ''}</span><span class="hint">${when(x.at)}</span></div>`).filter((h, i) => !cust || R.items[i].status === 'done').join('');
+  const head = R.full ? `<b class="ok">Refunded ${peso(R.refunded)}</b>` : R.refunded ? `<b>Refunded ${peso(R.refunded)} of ${peso(R.paid)}</b>` : `<b>Paid ${peso(R.paid)} · not refunded yet</b>`;
+  return `<div class="rfbox">${ic('wallet', 16)}<div>${head}${R.requested && !R.full ? `<div class="hint">${cust ? 'Your refund is being processed.' : `Refund of ${peso(R.requested.amount)} requested by ${esc(R.requested.by)}${R.requested.reason ? ': "' + esc(R.requested.reason) + '"' : ''}`}</div>` : ''}${rows}${cust && R.items.some(x => x.status === 'done' && x.method === 'hitpay') ? '<div class="hint">HitPay refunds can take a few days to show in your GCash or bank.</div>' : ''}</div></div>`;
+}
 /* Wires every [data-ss] button inside root: confirm, then call setStatus. onDone(booking) refreshes the view. */
 function wireStatus(root, getToken, onDone, lookup) {
   root.querySelectorAll('[data-ss]').forEach(btn => btn.onclick = () => {

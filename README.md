@@ -35,6 +35,16 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: refunds for cancelled / rejected paid orders
+
+- **Merchant Admin:** on a cancelled or rejected order that was paid, tap **Request refund**, enter the amount (default: everything paid) and a reason. Tara Romblon (Super Admin) is emailed; the customer sees "Your refund is being processed".
+- **Super Admin:** the order card shows the refund status and a **Refund** button:
+  - **Back to the customer's GCash / card through HitPay** (automatic, HitPay orders only), or
+  - **I sent it myself (GCash / bank transfer / Maya)** — record it with the reference number.
+  Full or partial (any amount up to what is left). Each refund is listed with method, reference and time. Once everything is returned the order shows **Refunded**; partial refunds keep the order Cancelled / Rejected. The customer is emailed for every refund.
+- A failed HitPay refund refunds nothing, is logged on the order, and the request stays open (try again or record a manual refund).
+- **Customer:** the order shows "Refunded ₱X" with each refund (HitPay refunds can take a few days to appear).
+
 ## Change: thank-you note only after "Mark delivered"
 
 - The customer's thank-you pop-up (20 seconds, pilot-stage note) now appears only when the **rider or the store taps "Mark delivered"** on a delivery order. It no longer appears when an order is set to Completed, for pick-up orders, or for stays / rentals / tours.

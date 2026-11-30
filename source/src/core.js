@@ -10,7 +10,7 @@ var DEFAULT_SETTINGS = {
    db.all(table) · db.get(table, id) · db.byToken(table, token) (optional) · db.put(table, obj) · db.tail(table, n) · db.replaceAll(table, list) · db.kvGet(key) · db.kvPut(key, value)
    cache.get(key) · cache.put(key, value, seconds) · cache.remove(key)
    files.save(dataUrl, name, isPrivate) -> {id, url} · files.read(id) -> url or data URL
-   hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.status(id) -> 'completed' | other
+   hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
 function createCore(env) {
@@ -723,6 +723,46 @@ function createCore(env) {
     var c = await env.db.get(T.cust, parts[0]); if (!c || c.deleted) err('Please log in to see your order.');
     var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t);
     return { token: t, profile: pubCust(c) };
+  };
+  /* ---------- refunds of cancelled / rejected paid orders ---------- */
+  /* Merchant Admin: ask Tara Romblon to refund the customer (Tara Romblon holds HitPay money and issues refunds) */
+  A.mRequestRefund = async function (p) {
+    var who = await auth(p.token, 'manager'), b = await getB(p.ref), info = Rules.refundInfo(b);
+    if (b.bizId !== who.bizId) err('Not allowed.');
+    if (!info) err('Only cancelled or rejected orders that were paid can be refunded.');
+    if (info.full) err('This order is already fully refunded.');
+    var amt = p.amount == null || p.amount === '' ? info.left : Rules.r2(+p.amount);
+    if (!(amt > 0) || amt > info.left + 0.005) err('Enter an amount from P1 to P' + info.left + '.');
+    b.refund = b.refund || {}; b.refund.requested = { amount: amt, reason: str(p.reason, 300), by: who.name || who.email, at: now() };
+    b.updated = now(); await env.db.put(T.book, b);
+    await event('refund', who.name + ' requested a P' + amt + ' refund for ' + b.ref + ' (' + bizName(await catalog(), b.bizId) + ')' + (b.refund.requested.reason ? ': ' + b.refund.requested.reason : ''), ['super', 'biz:' + b.bizId], b.ref, b.bizId, ['super'], 'Refund requested: ' + b.ref, 'Amount: P' + amt + '\nReason: ' + (b.refund.requested.reason || '-') + '\n\n' + summary(b), who.email);
+    await event('refund', b.ref + ': a refund of P' + amt + ' is being processed.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', who.email);
+    return { booking: strip(b) };
+  };
+  /* Super Admin: refund via HitPay (back to GCash / card) or record a manual GCash / bank transfer. Full or partial. */
+  A.adminRefund = async function (p) {
+    var who = await auth(p.token, 'super'), b = await getB(p.ref), info = Rules.refundInfo(b), cat = await catalog();
+    if (!info) err('Only cancelled or rejected orders that were paid can be refunded.');
+    if (info.full) err('This order is already fully refunded.');
+    var amt = Rules.r2(+p.amount); if (!(amt > 0) || amt > info.left + 0.005) err('Enter an amount from P1 to P' + info.left + '.');
+    var it = { id: env.uuid(), method: p.method === 'hitpay' ? 'hitpay' : 'manual', amount: amt, by: who.name || who.email, at: now(), note: str(p.note, 300) };
+    if (it.method === 'hitpay') {
+      if (!info.hitpay || !b.hitpayId) err('This order was not paid through HitPay. Record a manual refund instead.');
+      try { var r = await env.hitpay.refund(b.hitpayId, amt); it.status = /fail|reject|cancel/i.test(r.status) ? 'failed' : 'done'; it.reference = r.id; it.hitpayStatus = r.status; }
+      catch (x) { it.status = 'failed'; it.error = String(x.message || x).slice(0, 200); }
+    } else {
+      it.channel = ['GCash', 'Bank transfer', 'Maya', 'Other'].indexOf(p.channel) >= 0 ? p.channel : 'GCash';
+      it.reference = str(p.reference, 80); if (!it.reference) err('Enter the reference number of the ' + it.channel + ' transfer.');
+      it.status = 'done';
+    }
+    b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]);
+    if (it.status === 'done') b.refund.requested = null;
+    b.updated = now(); await env.db.put(T.book, b);
+    if (it.status !== 'done') err('Refund failed: ' + (it.error || it.hitpayStatus) + '. Nothing was refunded; you can try again or record a manual refund.');
+    var after = Rules.refundInfo(b), how = it.method === 'hitpay' ? 'to your GCash / card through HitPay' : 'by ' + it.channel + ' (ref ' + it.reference + ')';
+    if (after.full && b.status !== 'Refunded') b = await setStatus(who, b.ref, 'Refunded', 'Refunded P' + after.refunded + ' ' + how);
+    else await event('refund', b.ref + ': P' + amt + ' refunded ' + how + (after.full ? '' : ' (P' + after.left + ' of P' + after.paid + ' not refunded)'), ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, ['cust:' + b.email], 'Refund for ' + b.ref, 'We refunded P' + amt + ' ' + how + ' for ' + b.ref + ' (' + bizName(cat, b.bizId) + ').' + (it.method === 'hitpay' ? ' It can take a few days to appear, depending on your bank or e-wallet.' : ''), who.email);
+    return { booking: strip(await getB(b.ref), true) };
   };
   A.myBookings = async function (p) {
     var who = await auth(p.token, 'customer'); await sweepOffers(); var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};

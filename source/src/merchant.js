@@ -86,6 +86,7 @@ function card(b) {
         ${isAdm() && b.proofFile ? `<br><button class="link" onclick="viewUpload('${esc(b.proofFile)}','Payment proof - ${esc(b.ref)}')">View payment proof</button>` : ''}
         ${isAdm() && b.idFile ? `<br><button class="link" onclick="viewUpload('${esc(b.idFile)}','Guest ID - ${esc(b.ref)}')">View guest ID</button>` : ''}</div></div>
     ${b.notes ? `<div class="warn">Customer note: ${esc(b.notes)}</div>` : ''}
+    ${refundSummary(b)}${(() => { const R = Rules.refundInfo(b); return R && !R.full && isAdm() ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn ghost sm" data-rfreq="${esc(b.ref)}">${ic('wallet', 14)} ${R.requested ? 'Change refund request' : 'Request refund'}</button></div>` : ''; })()}
     ${b.kind === 'food' && b.fulfillment === 'delivery' && !Rules.CLOSED.includes(b.status) ? `<div class="riderrow">${ic('bike')} <span>${rider ? `<b>${esc(rider.name)}</b> ${b.riderAccepted ? 'accepted this delivery' : 'has not accepted yet'}` : waitingRider(b) ? waitText(b) : b.dispatch ? 'Finding a new rider…' : 'No rider assigned'}</span>
       ${waitingRider(b) ? `<button class="btn sm" data-asgn="${esc(b.ref)}">${ic('bike', 14)} ${b.offer.assigned ? 'Assign another rider' : 'Assign rider'}</button>${riderSelect(b, 'Choose a rider…', true)}` : b.dispatch ? '' : riderSelect(b, rider ? 'Change rider…' : 'Assign a rider…')}</div>` : ''}
     ${statusActions(b, actor())}
@@ -131,7 +132,18 @@ function foodItems(b) {
     ${disc > 0 ? `<div class="cdisc"><span>Discount${b.code ? ' (code ' + esc(b.code.code) + ')' : ''}${b.points ? ' (' + b.points.points + ' points)' : ''}${b.discount ? ' (manual)' : ''}</span><span>-${peso(disc)}</span></div>` : ''}
     <div class="ctot"><span>${pay ? 'Rider pays you at pick-up' : 'Items total'}</span><b>${peso(tot)}</b></div></div>`;
 }
+/* Merchant Admin: ask Tara Romblon to refund a cancelled / rejected paid order (full or part) */
+function refundRequest(ref) {
+  const b = MP.bookings.find(x => x.ref === ref), R = b && Rules.refundInfo(b); if (!R) return;
+  openSheet(`<div class="sbody"><h2>${ic('wallet', 22)} Request a refund</h2><p class="meta" style="margin-top:4px">${esc(b.ref)} · ${esc(b.customer.name)} paid ${peso(R.paid)}${R.refunded ? ', ' + peso(R.refunded) + ' already refunded' : ''}. Tara Romblon sends the refund (back to GCash / card through HitPay, or by GCash / bank transfer) and tells the customer.</p>
+    <div class="field mt"><label>Amount to refund (₱) — up to ${peso(R.left)}</label><input id="rqAmt" type="number" min="1" max="${R.left}" step="any" inputmode="decimal" value="${R.requested ? R.requested.amount : R.left}"></div>
+    <div class="field mt"><label>Reason</label><input id="rqWhy" maxlength="300" placeholder="e.g. Out of stock, store closed early" value="${esc(R.requested ? R.requested.reason : '')}"></div>
+    <div class="err" id="rqErr"></div><button class="btn full mt" id="rqGo">Send refund request</button></div>`);
+  $('#rqGo').onclick = async () => { const amount = +$('#rqAmt').value; if (!(amount > 0) || amount > R.left + 0.005) { $('#rqErr').textContent = 'Enter an amount from ₱1 to ' + peso(R.left) + '.'; return; }
+    loading(true, 'Sending…'); try { await api('mRequestRefund', { token: MP.token, ref, amount, reason: $('#rqWhy').value.trim() }); loading(false); closeSheet(); toast('Refund request sent to Tara Romblon'); await reload(true); render(); } catch (x) { loading(false); $('#rqErr').textContent = x.message; } };
+}
 function wireCards(root) {
+  root.querySelectorAll('[data-rfreq]').forEach(btn => btn.onclick = () => refundRequest(btn.dataset.rfreq));
   root.querySelectorAll('[data-asgn]').forEach(btn => btn.onclick = () => { const s = root.querySelector(`[data-rsel="${btn.dataset.asgn}"]`); if (s) { s.hidden = false; btn.hidden = true; s.focus(); } });
   wireStatus(root, () => MP.token, async () => { await reload(true); render(); }, ref => MP.bookings.find(b => b.ref === ref));
   root.querySelectorAll('[data-rsel]').forEach(s => s.onchange = async () => {

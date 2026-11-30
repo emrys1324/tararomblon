@@ -181,6 +181,16 @@ var Rules = {
     else { var p = since('Preparing'), left = b.status === 'Preparing' && p != null ? Math.max(2, Math.round(prep - p)) : prep; lo = left + 3 + ride; hi = lo + 10; }
     return { lo: lo, hi: hi };
   },
+  /* Refunds for a cancelled / rejected order that was paid: what the customer paid, what was refunded so far, what is left */
+  REFUNDABLE: ['Cancelled', 'Rejected', 'Refunded'],
+  refundInfo: function (b) {
+    if (!b || Rules.REFUNDABLE.indexOf(b.status) < 0) return null;
+    var paidStatus = b.payStatus === 'Paid' || b.payStatus === 'Refunded' || (b.history || []).some(function (h) { return h.status === 'Payment Confirmed' || h.status === 'Payment Collected'; });
+    var paid = !paidStatus ? 0 : Rules.NONCASH.indexOf(b.payMethod) >= 0 ? +b.dueNow || 0 : b.cashCollected ? +b.cashCollected.amount || 0 : 0;
+    var r = b.refund || {}, done = (r.items || []).filter(function (x) { return x.status === 'done'; }).reduce(function (t, x) { return t + (+x.amount || 0); }, 0);
+    if (!(paid > 0)) return null;
+    return { paid: Rules.r2(paid), refunded: Rules.r2(done), left: Rules.r2(Math.max(0, paid - done)), full: done >= paid - 0.005, requested: r.requested || null, items: r.items || [], hitpay: b.payMethod === 'online' };
+  },
   r2: function (n) { return Math.round(n * 100) / 100; },
   /* Transactions ready for payout: businesses once Completed, riders once delivered */
   bizPayable: function (b) { return b.status === 'Completed' && !b.bizPaidAt && Rules.confirmed(b); },
