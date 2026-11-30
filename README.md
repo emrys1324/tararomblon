@@ -35,6 +35,13 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: merchants can assign a rider when nobody accepts within 30 seconds
+
+- If no rider accepts a delivery request within **30 seconds** (Super Admin → Settings → Rider dispatch, "alert the merchant … after (seconds)"), the store gets a notification and email: "Open order … is waiting for a rider to accept".
+- The order then appears in the Merchant app (Needs action / Active) with **Waiting for a rider** and an **Assign rider** button. The merchant picks a rider; that rider gets the request ("sent to you by {store}") and still has to accept.
+- The open search keeps running the whole time: any nearby rider can still accept, and whoever accepts first takes the order. If the chosen rider declines, the merchant is told and can assign another rider.
+- While waiting, the merchant can reject the order but cannot skip the rider search (Accept / Preparing appear once a rider accepts).
+
 ## New: Rider Arrived status, HitPay as the default payment
 
 - **Rider Arrived:** delivery orders now go Out for Delivery → **Rider Arrived** → Delivered. The rider taps **Arrived at customer** when they reach the drop-off. The customer sees "Your order has arrived" on the progress bar and rider card and gets a push and email ("Your order … has arrived"; COD orders are reminded how much cash to prepare). The rider can still mark Delivered directly if needed.

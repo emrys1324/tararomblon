@@ -51,6 +51,7 @@ var Rules = {
   allowed: function (b, actor) {
     if (!actor) return [];
     if (actor.role === 'super') return Rules.STATUSES.filter(function (s) { return s !== b.status; });
+    if ((actor.role === 'manager' || actor.role === 'staff') && b.status === 'Finding Rider') return actor.bizId === b.bizId ? ['Rejected'] : [];
     if (actor.role === 'manager') return actor.bizId === b.bizId ? Rules.STATUSES.filter(function (s) { return s !== b.status && !(b.payAtPickup && !b.cashCollected && ['Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed'].indexOf(s) >= 0); }) : [];   /* COD paid at pick-up: record the rider's payment first */
     var nx = Rules.next(b), out = [];
     if (actor.role === 'staff' && actor.bizId === b.bizId) {

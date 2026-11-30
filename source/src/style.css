@@ -352,6 +352,7 @@ h3.ck{margin:18px 0 0;font-size:18px}
 .mini{font-size:12.5px;color:var(--mute)}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:640px){.split{grid-template-columns:1fr}}
 .riderrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--navy-l);border-radius:12px;padding:8px 12px;margin-top:10px;font-size:14px;color:var(--navy)}
+.riderrow [data-asgn]{margin-left:auto}
 .riderrow select,.rowbtns select{margin-left:auto;border:1.5px solid var(--line);border-radius:10px;padding:7px 10px;background:#fff;font-size:13px}
 .avrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--marble-2)}.avrow:last-child{border:none}
 .avrow b{display:block}.avrow .toggle span{font-size:13px;color:var(--mute);min-width:62px}

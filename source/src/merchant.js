@@ -86,18 +86,29 @@ function card(b) {
         ${isAdm() && b.proofFile ? `<br><button class="link" onclick="viewUpload('${esc(b.proofFile)}','Payment proof - ${esc(b.ref)}')">View payment proof</button>` : ''}
         ${isAdm() && b.idFile ? `<br><button class="link" onclick="viewUpload('${esc(b.idFile)}','Guest ID - ${esc(b.ref)}')">View guest ID</button>` : ''}</div></div>
     ${b.notes ? `<div class="warn">Customer note: ${esc(b.notes)}</div>` : ''}
-    ${b.kind === 'food' && b.fulfillment === 'delivery' && !Rules.CLOSED.includes(b.status) ? `<div class="riderrow">${ic('bike')} <span>${rider ? `<b>${esc(rider.name)}</b> ${b.riderAccepted ? 'accepted this delivery' : 'has not accepted yet'}` : b.dispatch ? 'Finding a new rider…' : 'No rider assigned'}</span>
-      ${b.dispatch ? '' : `<select data-rsel="${esc(b.ref)}"><option value="">${rider ? 'Change rider…' : 'Assign a rider…'}</option>${MP.riders.map(r => `<option value="${esc(r.email)}">${esc(r.name)} ${r.available ? '(available)' : '(offline)'}</option>`).join('')}</select>`}</div>` : ''}
+    ${b.kind === 'food' && b.fulfillment === 'delivery' && !Rules.CLOSED.includes(b.status) ? `<div class="riderrow">${ic('bike')} <span>${rider ? `<b>${esc(rider.name)}</b> ${b.riderAccepted ? 'accepted this delivery' : 'has not accepted yet'}` : waitingRider(b) ? waitText(b) : b.dispatch ? 'Finding a new rider…' : 'No rider assigned'}</span>
+      ${waitingRider(b) ? `<button class="btn sm" data-asgn="${esc(b.ref)}">${ic('bike', 14)} ${b.offer.assigned ? 'Assign another rider' : 'Assign rider'}</button>${riderSelect(b, 'Choose a rider…', true)}` : b.dispatch ? '' : riderSelect(b, rider ? 'Change rider…' : 'Assign a rider…')}</div>` : ''}
     ${statusActions(b, actor())}
     <div class="rowbtns" style="margin:10px 0 0"><button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message customer</button>${b.rider ? `<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}',chan:'rider'})">${ic('bike')} Message rider</button>` : ''}${Rules.trackable(b) ? `<button class="btn sm track" onclick="Track.open('${esc(b.ref)}',MP.token)">${ic('locate')} Track rider</button>` : ''}
       ${isAdm() ? `<button class="btn ghost sm" onclick="editDiscount('${esc(b.ref)}')">${ic('tag')} Discount</button>` : ''}
       ${b.history && b.history.length ? `<button class="btn ghost sm" onclick="showHistory('${esc(b.ref)}')">${ic('clock')} History</button>` : ''}</div></div>`;
 }
+/* no rider accepted within 30 s: the merchant may send the request to a rider of their choice; the open search keeps going */
+const waitingRider = b => !!(b.dispatch && !b.rider && b.status === 'Finding Rider' && b.offer && !b.offer.closed && b.offer.bizAlerted);
+function waitText(b) {
+  const a = b.offer.assigned;
+  return `<b>Waiting for a rider</b> · no rider has accepted yet; we are still searching.${a ? `<br><span class="hint">${a.declined ? esc(a.name) + ' declined. Assign another rider, or keep waiting.' : 'Request sent to <b>' + esc(a.name) + '</b>; waiting for them to accept.'}</span>` : ''}`;
+}
+function riderSelect(b, label, hidden) {
+  const dec = (b.offer && b.offer.declined) || [], list = MP.riders.filter(r => !hidden || r.active !== false).slice().sort((x, y) => (y.available ? 1 : 0) - (x.available ? 1 : 0));
+  return `<select data-rsel="${esc(b.ref)}"${hidden ? ' hidden' : ''}><option value="">${label}</option>${list.map(r => `<option value="${esc(r.email)}">${esc(r.name)} ${dec.includes(r.email) ? '(declined)' : r.available ? '(available)' : '(offline)'}</option>`).join('')}</select>`;
+}
 function wireCards(root) {
+  root.querySelectorAll('[data-asgn]').forEach(btn => btn.onclick = () => { const s = root.querySelector(`[data-rsel="${btn.dataset.asgn}"]`); if (s) { s.hidden = false; btn.hidden = true; s.focus(); } });
   wireStatus(root, () => MP.token, async () => { await reload(true); render(); }, ref => MP.bookings.find(b => b.ref === ref));
   root.querySelectorAll('[data-rsel]').forEach(s => s.onchange = async () => {
     if (!s.value) return; loading(true, 'Assigning rider…');
-    try { await api('assignRider', { token: MP.token, ref: s.dataset.rsel, rider: s.value }); await reload(true); loading(false); toast('Rider assigned and notified'); render(); } catch (x) { loading(false); toast(x.message); }
+    try { await api('assignRider', { token: MP.token, ref: s.dataset.rsel, rider: s.value }); await reload(true); loading(false); toast(MP.bookings.some(b => b.ref === s.dataset.rsel && waitingRider(b)) ? 'Request sent to the rider. We keep searching until a rider accepts.' : 'Rider assigned and notified'); render(); } catch (x) { loading(false); toast(x.message); }
   });
 }
 function showHistory(ref) { const b = MP.bookings.find(x => x.ref === ref); openSheet(`<div class="sbody"><h2>History · ${esc(ref)}</h2><div class="nlist">${(b.history || []).slice().reverse().map(h => `<div class="nitem">${ic('clock')}<div><b>${esc(h.status)}</b> · ${esc(h.by || '')} <span class="hint">${esc(Rules.ROLE_LABEL[h.role] || h.role || '')}</span>${h.note ? `<div class="hint">${esc(h.note)}</div>` : ''}<small>${dt(h.at)}</small></div></div>`).join('')}</div></div>`); }

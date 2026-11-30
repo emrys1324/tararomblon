@@ -251,6 +251,7 @@ var Rules = {
   allowed: function (b, actor) {
     if (!actor) return [];
     if (actor.role === 'super') return Rules.STATUSES.filter(function (s) { return s !== b.status; });
+    if ((actor.role === 'manager' || actor.role === 'staff') && b.status === 'Finding Rider') return actor.bizId === b.bizId ? ['Rejected'] : [];
     if (actor.role === 'manager') return actor.bizId === b.bizId ? Rules.STATUSES.filter(function (s) { return s !== b.status && !(b.payAtPickup && !b.cashCollected && ['Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed'].indexOf(s) >= 0); }) : [];   /* COD paid at pick-up: record the rider's payment first */
     var nx = Rules.next(b), out = [];
     if (actor.role === 'staff' && actor.bizId === b.bizId) {
@@ -409,7 +410,7 @@ var Rules = {
 var DEFAULT_SETTINGS = {
   requireIdVerification: true, idUploadAtCheckout: 'optional', proofUpload: 'required', transferEnabled: true,
   transferInstructions: 'Send your payment to GCash 0917 000 0000 (Beyond Tech Solutions) or BPI 0000-0000-00 (Beyond Tech Solutions), then upload a screenshot of your receipt.',
-  riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, email: { customers: true, merchants: true, admins: true, riders: true },
+  riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, email: { customers: true, merchants: true, admins: true, riders: true },
   /* Stays and Things to do show "Coming soon" until a Super Admin opens them in Settings */
   staysLive: false, toursLive: false
 };
@@ -586,11 +587,18 @@ function createCore(env) {
     await env.db.put(T.book, b); await notifyOffer(b, cat, list);
     if (!list.length) await event('status', 'No rider is online for ' + b.ref + ' (' + bizName(cat, b.bizId) + '). Assign one in Super Admin, or ask riders to go online.', ['super'], b.ref, b.bizId, ['super'], 'No rider online for ' + b.ref, 'No delivery rider is online for order ' + b.ref + '.', '');
   }
-  /* run on every rider / customer refresh: widen a request nobody took, and warn the Super Admin if it waits too long */
+  /* no rider accepted after dispatchMerchantSec: the merchant may send the request to a rider they choose (the open search continues) */
+  function bizCanAssign(b) { return !!(b && b.dispatch && !b.rider && b.status === 'Finding Rider' && b.offer && !b.offer.closed && b.offer.bizAlerted); }
+  /* run on every refresh (feed, rider, customer, merchant): alert the merchant, widen a request nobody took, and warn the Super Admin if it waits too long */
   async function sweepOffers() {
     var cat = await catalog(), st = settings(cat), t = Date.parse(now()), open = (await allBookings()).filter(function (b) { return b.dispatch && !b.rider && b.offer && !b.offer.closed && Rules.CLOSED.indexOf(b.status) < 0 && b.status !== 'Awaiting Payment'; });
     for (var i = 0; i < open.length; i++) {
       var b = open[i], age = (t - Date.parse(b.offer.at)) / 6e4, changed = false;
+      if (!b.offer.bizAlerted && b.status === 'Finding Rider' && age * 60 >= (st.dispatchMerchantSec == null ? 30 : +st.dispatchMerchantSec)) {
+        b.offer.bizAlerted = now(); changed = true; await env.db.put(T.book, b);
+        var nm = (b.customer && b.customer.name) || 'a customer';
+        await event('waiting', 'Open order ' + b.ref + ' from ' + nm + ' is waiting for a rider to accept (P' + Rules.payable(b) + '). We are still searching; you can also assign a rider in the Merchant app.', ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'Order ' + b.ref + ' is waiting for a rider', 'No rider has accepted order ' + b.ref + ' yet. We are still searching for nearby riders.\n\nYou can assign a rider yourself: open the Merchant app, find the order under "Waiting for a rider" and choose Assign rider. The rider still has to accept, and the search keeps going until someone does.\n\n' + summary(b), '');
+      }
       if (b.offer.round < 2 && age >= (+st.dispatchWidenMin || 3)) {
         var more = (await candidates(b, cat, true)).filter(function (r) { return b.offer.riders.indexOf(r.email) < 0; });
         b.offer.round = 2; b.offer.riders = b.offer.riders.concat(more.map(function (r) { return r.email; })); changed = true; await env.db.put(T.book, b); await notifyOffer(b, cat, more);
@@ -1188,7 +1196,7 @@ function createCore(env) {
   };
   A.send = async function (p) { return await sendMsg(await auth(p.token), p); };
   A.feed = async function (p) {
-    var who = await auth(p.token), aud = myAud(who), since = p.since || '';
+    var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers();
     if (who.role === 'rider') await patch(T.staff, who.rec.id || who.email, function (r) { r.lastSeen = now(); });
     return { now: now(), events: (await env.db.tail(T.ev, 400)).filter(function (e) { return e.at > since && e.aud.some(function (a) { return aud.indexOf(a) >= 0; }); }).slice(-60) };
   };
@@ -1207,8 +1215,8 @@ function createCore(env) {
   A.riders = async function (p) { var who = await auth(p.token); if (['super', 'manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); return { riders: (await staffAll()).filter(function (s) { return s.role === 'rider' && (!s.bizId || s.bizId === who.bizId || who.role === 'super'); }).map(pubStaff) }; };
   /* merchant */
   A.mBookings = async function (p) {
-    var who = await auth(p.token, 'merchant'), td = env.today();
-    var list = (await allBookings()).filter(function (b) { return b.bizId === who.bizId && !(b.dispatch && (b.status === 'Finding Rider' || (b.status === 'Awaiting Payment' && b.payMethod === 'online') || (b.status === 'Cancelled' && !b.rider && (b.history || []).every(function (h) { return h.status !== 'New' && h.status !== 'Accepted'; })))); });
+    var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers();
+    var list = (await allBookings()).filter(function (b) { return b.bizId === who.bizId && !(b.dispatch && ((b.status === 'Finding Rider' && !bizCanAssign(b)) || (b.status === 'Awaiting Payment' && b.payMethod === 'online') || (b.status === 'Cancelled' && !b.rider && (b.history || []).every(function (h) { return h.status !== 'New' && h.status !== 'Accepted'; })))); });
     if (who.role === 'staff') list = list.filter(function (b) { return Rules.CLOSED.indexOf(b.status) < 0 || b.created.slice(0, 10) === td || String(b.updated || '').slice(0, 10) === td; });
     return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } return c; }) };
   };
@@ -1221,11 +1229,12 @@ function createCore(env) {
   };
   A.assignRider = async function (p) {
     var who = await auth(p.token), b = await getB(p.ref);
-    if (!(who.role === 'super' || ((who.role === 'manager' || who.role === 'staff') && b.bizId === who.bizId && !b.dispatch))) err(b.dispatch ? 'Riders accept delivery orders themselves. Ask Beyond Tech Solutions if you need help.' : 'Not allowed.');
+    var bizSide = (who.role === 'manager' || who.role === 'staff') && b.bizId === who.bizId;
+    if (!(who.role === 'super' || (bizSide && (!b.dispatch || bizCanAssign(b))))) err(b.dispatch ? (b.rider ? 'A rider already accepted this delivery.' : 'Riders accept delivery orders themselves. You can assign a rider if nobody accepts within 30 seconds.') : 'Not allowed.');
     if (b.kind !== 'food' || b.fulfillment !== 'delivery') err('Only delivery orders can have a rider.');
     var r = p.rider ? await env.db.get(T.staff, low(p.rider)) : null; if (p.rider && (!r || r.role !== 'rider')) err('Rider not found.');
     var old = b.rider; b.rider = r ? r.email : ''; b.riderAccepted = false; b.updated = now(); await env.db.put(T.book, b);
-    if (r && b.dispatch && !old && b.status === 'Finding Rider') { b.offer = b.offer || { at: now(), round: 2, riders: [], declined: [] }; b.rider = ''; b.offer.riders = b.offer.riders.filter(function (e) { return e !== r.email; }).concat([r.email]); b.offer.closed = null; b.offer.declined = (b.offer.declined || []).filter(function (e) { return e !== r.email; }); await env.db.put(T.book, b); await event('offer', 'Delivery request ' + b.ref + ' sent to you by Beyond Tech Solutions. Open the Rider app to accept.', ['rider:' + r.email], b.ref, b.bizId, ['rider:' + r.email], 'Delivery request ' + b.ref, summary(b), who.email); return { booking: strip(b) }; }
+    if (r && b.dispatch && !old && b.status === 'Finding Rider') { b.offer = b.offer || { at: now(), round: 2, riders: [], declined: [] }; b.rider = ''; b.offer.riders = b.offer.riders.filter(function (e) { return e !== r.email; }).concat([r.email]); b.offer.closed = null; b.offer.declined = (b.offer.declined || []).filter(function (e) { return e !== r.email; }); b.offer.assigned = { rider: r.email, name: r.name || r.email, by: who.name || who.email, role: who.role, at: now() }; await env.db.put(T.book, b); await event('offer', 'Delivery request ' + b.ref + ' sent to you by ' + (bizSide ? bizName(await catalog(), b.bizId) : 'Beyond Tech Solutions') + '. Open the Rider app to accept.', ['rider:' + r.email], b.ref, b.bizId, ['rider:' + r.email], 'Delivery request ' + b.ref, summary(b), who.email); return { booking: strip(b) }; }
     if (r) await event('assigned', 'Delivery ' + b.ref + ' assigned to you - ' + (b.landmark || b.customer.address), ['rider:' + r.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, ['rider:' + r.email], 'New delivery assigned: ' + b.ref, summary(b), who.email);
     if (old && old !== b.rider) await event('unassigned', 'Delivery ' + b.ref + ' was reassigned', ['rider:' + old], b.ref, b.bizId, [], '', '', who.email);
     return { booking: strip(b) };
@@ -1368,7 +1377,8 @@ function createCore(env) {
     if (!b.dispatch || !b.offer || b.offer.closed || Rules.CLOSED.indexOf(b.status) >= 0) err('This delivery request is no longer available.');
     if (b.offer.riders.indexOf(who.email) < 0) err('This delivery request was not sent to you.');
     if (!p.accept) {
-      b.offer.declined = (b.offer.declined || []).concat([who.email]); await env.db.put(T.book, b);
+      b.offer.declined = (b.offer.declined || []).concat([who.email]); var wasPicked = b.offer.assigned && b.offer.assigned.rider === who.email; if (wasPicked) b.offer.assigned.declined = now(); await env.db.put(T.book, b);
+      if (wasPicked) await event('waiting', who.name + ' declined delivery ' + b.ref + '. We are still searching; you can assign another rider.', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', who.email);
       if (b.offer.riders.every(function (e) { return b.offer.declined.indexOf(e) >= 0; }) && b.offer.round < 2) { b.offer.at = new Date(Date.parse(now()) - 60 * 6e4).toISOString(); await env.db.put(T.book, b); await sweepOffers(); }
       return { ok: true };
     }

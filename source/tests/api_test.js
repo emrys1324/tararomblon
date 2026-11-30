@@ -591,6 +591,26 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('assignRider', { token: admin, ref: o3, rider: 'rider@tara.ph' });
   assert(B(o3).status === 'Finding Rider' && !B(o3).rider && (await ok('rOrders', { token: rider })).offers.some(o => o.ref === o3), 'Super Admin can send the request to a specific rider, who still accepts it');
   await ok('rOffer', { token: rider, ref: o3, accept: true }); assert(B(o3).rider === 'rider@tara.ph' && B(o3).status === 'Payment Confirmed', 'and then it goes to the merchant');
+  console.log('No rider after 30 seconds: the merchant is alerted and can assign a rider; the search continues');
+  const o4 = (await dOrd()).refs[0]; await ok('setStatus', { token: admin, ref: o4, status: 'Payment Confirmed' });
+  assert(!(await ok('mBookings', { token: pm2 })).bookings.some(b => b.ref === o4), 'first 30 seconds: only riders see the request');
+  await fails('assignRider', { token: pm2, ref: o4, rider: 'rider@tara.ph' }, /within 30 seconds/);
+  B(o4).offer.at = new Date(Date.now() - 31e3).toISOString(); const o4m = MAILS.length;
+  await ok('feed', { token: pm2 });
+  assert(B(o4).offer.bizAlerted && DB.events.some(r => r.data.ref === o4 && r.data.type === 'waiting' && r.data.aud.includes('biz:pahuway') && /waiting for a rider/.test(r.data.text)), 'after 30 s the merchant is notified that an open order is waiting for a rider');
+  assert(MAILS.slice(o4m).some(m => /waiting for a rider/.test(m.subject)), 'the merchant also gets an email');
+  const o4b = (await ok('mBookings', { token: pm2 })).bookings.find(b => b.ref === o4);
+  assert(o4b && o4b.status === 'Finding Rider' && JSON.stringify(Rules.allowed(o4b, { role: 'manager', bizId: 'pahuway' })) === '["Rejected"]', 'the merchant now sees the waiting order (can assign a rider or reject it, but not skip the rider search)');
+  await ok('assignRider', { token: pm2, ref: o4, rider: 'rider@tara.ph' });
+  assert(B(o4).status === 'Finding Rider' && !B(o4).rider && !B(o4).offer.closed && B(o4).offer.assigned.rider === 'rider@tara.ph' && (await ok('rOrders', { token: paoloT })).offers.some(o => o.ref === o4), 'merchant-assigned rider gets the request; the search continues (other riders still see it)');
+  assert(DB.events.some(r => r.data.ref === o4 && r.data.type === 'offer' && r.data.aud.includes('rider:rider@tara.ph') && /sent to you by Pahuway/.test(r.data.text)), 'the rider is told the store sent them the request');
+  await ok('rOffer', { token: rider, ref: o4, accept: false });
+  assert(B(o4).offer.assigned.declined && DB.events.some(r => r.data.ref === o4 && r.data.aud.includes('biz:pahuway') && /declined/.test(r.data.text)), 'if that rider declines, the merchant is told and can assign another');
+  await ok('assignRider', { token: pm2, ref: o4, rider: 'rider@tara.ph' });
+  assert(!B(o4).offer.declined.includes('rider@tara.ph') && B(o4).offer.assigned.rider === 'rider@tara.ph', 'the merchant can send it again');
+  await ok('rOffer', { token: paoloT, ref: o4, accept: true });
+  assert(B(o4).rider === 'paolo@r.ph' && B(o4).status === 'Payment Confirmed' && B(o4).offer.closed, 'whichever rider accepts first takes it; the search stops');
+  await fails('assignRider', { token: pm2, ref: o4, rider: 'rider@tara.ph' }, /already accepted/);
   await ok('rAvailable', { token: paoloT, value: false });
   assert((await ok('rOrders', { token: paoloT })).offers.length === 0, 'offline riders get no requests');
 
