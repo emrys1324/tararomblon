@@ -42,7 +42,7 @@ There are no npm packages to install. The functions use Node's built-in `fetch` 
 - All links in emails ("Open the app", rider and merchant approval and invite emails) now point to **https://app.tararomblon.com** instead of the vercel.app address. Override with `APP_URL` in Vercel if the domain ever changes; `SITE_URL` is no longer used for links.
 
 - After paying online, HitPay now sends customers back to **https://app.tararomblon.com/?paid=…** (not the vercel.app address), where the payment is confirmed. It no longer depends on `SITE_URL`.
-- To change it, set `HITPAY_RETURN_URL` in Vercel → Project → Settings → Environment Variables. The HitPay webhook (`/api/hitpay-webhook`) is unchanged.
+- To change it, set `HITPAY_RETURN_URL` in Vercel → Project → Settings → Environment Variables. The HitPay webhook URL is `https://app.tararomblon.com/api/hitpay-webhook` (set in HitPay → Developers → Webhook Endpoints; the old vercel.app URL keeps working because `/api` is never redirected).
 
 ## New: pick stay and rental dates on a calendar
 
@@ -351,7 +351,7 @@ The free plan sends up to 100 emails a day and 3,000 a month. You can turn off e
 ### 3. HitPay
 1. Go to **Settings > Payment Gateway > API Keys** and copy the key into `HITPAY_API_KEY`.
 2. Go to **Developers > Webhook Endpoints > Add**:
-   - URL: `https://YOUR-SITE/api/hitpay-webhook`
+   - URL: `https://app.tararomblon.com/api/hitpay-webhook`
    - Event: `payment_request.completed`
    - Copy the endpoint's **salt** into `HITPAY_SALT`.
 3. Keep `HITPAY_SANDBOX=true` while testing with the sandbox account. Set it to `false` with live keys.

@@ -1,4 +1,4 @@
-/* POST /api/hitpay-webhook — register this URL in HitPay > Developers > Webhook Endpoints
+/* POST /api/hitpay-webhook — register https://app.tararomblon.com/api/hitpay-webhook in HitPay > Developers > Webhook Endpoints
    for the event payment_request.completed, and copy that endpoint's salt into HITPAY_SALT. */
 const { createCore } = require('./_lib/shared');
 const { createEnv, hitpaySignatureOk } = require('./_lib/env');
