@@ -92,6 +92,11 @@ function nextPayout() {
   const from = paid || unpaid; if (!from) return 'after your first delivery';
   const d = new Date(Date.parse(from) + payDays() * 864e5); return d < new Date() ? 'due now' : d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
 }
+/* COD, once accepted and until picked up: the amount to pay the store, right at the top of the card */
+function payStoreBanner(b) {
+  const a = Rules.codAmounts(b); if (!a || a.mode !== 'payStore' || !b.riderAccepted || Rules.CLOSED.includes(b.status) || ['Out for Delivery', 'Rider Arrived', 'Delivered'].includes(b.status) || (b.status === 'Payment Collected')) return '';
+  return `<div class="paystore">${ic('wallet', 20)}<div><b>Pay ${esc(bizName(b.bizId))} ${peso(a.payStore)}</b><span>the full order total, in cash at pick-up · then collect ${peso(a.collect)} from the customer</span></div></div>`;
+}
 /* Cash on delivery: a clear box with what to pay the store at pick-up and what to collect from the customer */
 function codBox(b) {
   const a = Rules.codAmounts(b), sub = +(b.quote && b.quote.riderSubsidy) || 0;
@@ -113,7 +118,7 @@ function vList(list, empty) {
     const F = Pricing.store(CAT, b.bizId) || { storeName: bizName(b.bizId), address: '', lat: 12.57, lng: 122.13 };
     const fee = earn(b), cash = b.payMethod === 'cod', custFee = +b.quote.deliveryFee || 0, storeFee = +b.quote.storeDeliveryShare || 0;
     return `<div class="ordcard"><div class="th"><div><span class="ref">${esc(b.ref)}</span><br><span class="mini">${esc(bizName(b.bizId))} · placed ${tm(b.created)}</span></div>${statusChip(b.status)}</div>
-      ${progressBar(b, true)}
+      ${progressBar(b, true)}${payStoreBanner(b)}
       <div class="rstops"><div><span class="lbl">Pick up</span><b>${esc(F.storeName)}</b><span class="hint">${esc(F.address)}</span><a class="link" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${F.lat},${F.lng}">${ic('nav', 14)} Directions</a></div>
         <div><span class="lbl">Deliver to</span><b>${esc(b.customer.name)}</b><span class="hint">${esc(b.landmark || b.customer.address)}</span><span class="rowbtns" style="margin:4px 0 0"><a class="link" target="_blank" rel="noopener" href="${mapsLink(b)}">${ic('nav', 14)} Directions</a><a class="link" href="tel:${esc(String(b.customer.phone).replace(/\s/g, ''))}">${ic('phone', 14)} ${esc(b.customer.phone)}</a></span></div></div>
       <div class="hint">${b.lines.map(l => esc(l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : ''))).join(' · ')}</div>

@@ -35,6 +35,11 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: COD up to ₱500, bigger orders switch to GCash; "Pay the store" banner for riders
+
+- **COD ceiling ₱500** (Super Admin → Settings → "Cash on delivery ceiling", total incl. delivery fee). Over ₱500, checkout offers only online payment and says why; if a COD order still reaches the server over ₱500 (e.g. the delivery fee pushed it over), it is **switched to GCash / HitPay automatically** and the customer gets the payment link.
+- **Riders:** once a COD order is accepted (until it is picked up), the top of the order card shows **"Pay {store} ₱X — the full order total, in cash at pick-up · then collect ₱Y from the customer"**, above the existing cash-on-delivery breakdown.
+
 ## New: customers stay signed in after paying with GCash / HitPay
 
 - Paying with GCash hands the customer from HitPay to the GCash app, and GCash often reopens the return link in the phone's default browser (not the home-screen app or the Facebook/Messenger browser where they were signed in), so they used to land signed out.

@@ -235,7 +235,7 @@ var Rules = {
   codBlock: function (st, completed, total, created) {
     var need = +st.codMinCompleted || 0, max = +st.codMax || 0;
     if (completed < need) return 'Cash on delivery unlocks after ' + need + ' completed orders or bookings (you have ' + completed + '). Please pay online for now.';
-    if (max && total > max + 1e-9) return 'Cash on delivery is for orders up to ₱' + max + '. Please pay online for this order.';
+    if (max && total > max + 1e-9) return 'Orders over ₱' + max + ' are paid with GCash or other e-wallets through HitPay (cash on delivery is up to ₱' + max + ').';
     return null;
   },
   completedCount: function (list, email) { return (list || []).filter(function (b) { return (!email || b.email === email) && b.status === 'Completed'; }).length; },
@@ -739,6 +739,8 @@ function createCore(env) {
       if (!ok) err('That payment option is not available.');
       if (p.fulfillment === 'delivery' && (p.lat == null || p.lng == null || !isFinite(+p.lat) || !isFinite(+p.lng))) err('Pin your delivery location on the map.');
       var q = Pricing.food(cat, { bizId: p.bizId, lines: p.lines, fulfillment: p.fulfillment, lat: p.lat, lng: p.lng }); if (q.error) err(q.error);
+      /* cash on delivery is for orders up to the ceiling (P500): a bigger order is paid online with GCash / HitPay automatically */
+      if (pm === 'cod' && +st.codMax > 0 && q.total > +st.codMax + 1e-9) { if (!F.onlineEnabled) err('Cash on delivery is for orders up to P' + st.codMax + '. Please make your order smaller.'); pm = 'online'; }
       if (pm === 'cod') { var cb = Rules.codBlock(st, Rules.completedCount(await allBookings(), who.email), q.total, me.created); if (cb) err(cb); }
       drafts.push({ kind: 'food', bizId: F.bizId || 'pahuway', lines: q.lines, quote: q, payMethod: pm, fulfillment: p.fulfillment, landmark: String(p.landmark || '').slice(0, 200), lat: p.lat, lng: p.lng, dueNow: Rules.NONCASH.indexOf(pm) >= 0 ? q.total : 0 });
     } else {

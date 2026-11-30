@@ -204,7 +204,9 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   tbl('bookings').push(...fakeDone);
   await fails('createBooking', codP, /you have 2/);
   tbl('bookings').push({ id: 'TR-FAKE-3', data: { ref: 'TR-FAKE-3', email: 'ana@mail.com', status: 'Completed', kind: 'rental', created: '2026-01-03' } });
-  await fails('createBooking', Object.assign({}, codP, { lines: [{ itemId: item.id, qty: Math.ceil(501 / item.price), addons: [] }] }), /up to ₱500/);
+  const bigCod = await ok('createBooking', Object.assign({}, codP, { lines: [{ itemId: item.id, qty: Math.ceil(501 / item.price), addons: [] }] }));
+  assert(bigCod.payMethod === 'online' && bigCod.payUrl && bigCod.bookings[0].payMethod === 'online' && bigCod.bookings[0].status === 'Awaiting Payment' && bigCod.bookings[0].quote.total > 500, 'COD order over P500 switches to GCash / HitPay automatically (P' + bigCod.bookings[0].quote.total + ', payment link created)');
+  DB.bookings.splice(DB.bookings.findIndex(r => r.id === bigCod.refs[0]), 1);
   assert(Rules.codBlock({ codMinCompleted: 3, codMax: 500 }, 3, 500) === null && Rules.codBlock({ codMinCompleted: 3, codMax: 0 }, 5, 9000) === null, 'COD allowed after 3 completed, up to ₱500 (0 = no ceiling)');
   const XS = { codMinCompleted: 3, codMax: 500, codExemptBefore: '2026-11-21' };
   assert(/unlocks/.test(Rules.codBlock(XS, 0, 300, '2026-01-01T00:00:00.000Z')) && /unlocks/.test(Rules.codBlock(XS, 2, 300, '2025-06-01T00:00:00.000Z')), 'no exemption: even customers who signed up long ago (and an old saved exemption date) need 3 completed orders');

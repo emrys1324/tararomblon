@@ -35,7 +35,7 @@ var Rules = {
   codBlock: function (st, completed, total, created) {
     var need = +st.codMinCompleted || 0, max = +st.codMax || 0;
     if (completed < need) return 'Cash on delivery unlocks after ' + need + ' completed orders or bookings (you have ' + completed + '). Please pay online for now.';
-    if (max && total > max + 1e-9) return 'Cash on delivery is for orders up to ₱' + max + '. Please pay online for this order.';
+    if (max && total > max + 1e-9) return 'Orders over ₱' + max + ' are paid with GCash or other e-wallets through HitPay (cash on delivery is up to ₱' + max + ').';
     return null;
   },
   completedCount: function (list, email) { return (list || []).filter(function (b) { return (!email || b.email === email) && b.status === 'Completed'; }).length; },
