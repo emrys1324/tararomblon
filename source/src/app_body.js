@@ -257,7 +257,7 @@ function renderFood() {
     return;
   }
   $('#storeHead').innerHTML = `<button class="sm" data-go="home" title="Back to home" aria-label="Back to home">${F.photo ? `<img src="${esc(F.photo)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : ic('cup', 28)}</button><div><button class="backlink link" onclick="S.store=null;renderFood()">‹ All restaurants</button><h2>${esc(F.storeName)}</h2><p>${esc(F.address)}${F.hours ? ' · ' + esc(F.hours) : ''}</p>
-    <span class="pill">${F.open ? '● Open' : '● Closed'}</span>${F.deliveryEnabled ? '<span class="pill">Delivery</span>' : ''}${F.pickupEnabled ? '<span class="pill">Pick-up</span>' : ''}${Rules.rewardsOf(bizRec(F.bizId)).enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(Rules.rewardsOf(bizRec(F.bizId)).pesoPerPoint)}</span>` : ''}</div>`;
+    <span class="pill">${F.open ? '● Open' : '● Closed'}</span>${F.deliveryEnabled ? '<span class="pill">Delivery</span>' : ''}${F.pickupEnabled ? '<span class="pill">Pick-up</span>' : ''}${Rules.rewardsOf(bizRec(F.bizId)).enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(Rules.rewardsOf(bizRec(F.bizId)).pesoPerPoint)}</span>` : ''}${(S0 => S0.enabled ? `<span class="pill stpill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : '')(Rules.stampsOf(bizRec(F.bizId)))}</div>`;
   const cats = F.categories.filter(c => F.items.some(i => i.catId === c.id));
   if (S.cat !== 'all' && !cats.some(c => c.id === S.cat)) S.cat = 'all';
   $('#mcats').innerHTML = [{ id: 'all', name: 'All' }, ...cats].map(c => `<button class="${c.id === S.cat ? 'on' : ''}" onclick="S.cat='${c.id}';renderFood()">${esc(c.name)}</button>`).join('');
@@ -562,22 +562,35 @@ function verifyGate(next) {
   };
 }
 /* ================= DISCOUNT CODES & REWARD POINTS AT CHECKOUT ================= */
-const PROMO = { code: null, split: {}, redeem: {}, rewards: [] };
-async function loadRewards() { PROMO.rewards = []; if (!session) return []; try { const r = await api('myRewards', { token: session.token }); PROMO.rewards = r.rewards; PROMO.mobile = r.mobile; } catch (e) { } return PROMO.rewards; }
+const PROMO = { code: null, split: {}, redeem: {}, rewards: [], stamps: [], stamp: {} };
+async function loadRewards() { PROMO.rewards = []; if (!session) return []; try { const r = await api('myRewards', { token: session.token }); PROMO.rewards = r.rewards; PROMO.mobile = r.mobile; PROMO.stamps = r.stamps || []; } catch (e) { } return PROMO.rewards; }
 const bizRec = id => (CAT.businesses || []).find(b => b.id === id);
 const earnText = (id, amount) => { const n = Rules.pointsEstimate(bizRec(id), amount); return n > 0 ? n : 0; };
 const rwRule = p => `1 point for every ${peso(p.pesoPerPoint)} spent · 1 point = ${peso(p.pointValue)} off · redeem from ${p.minRedeem} points in steps of ${p.redeemStep}`;
-const promoFor = id => { const r = PROMO.rewards.find(x => x.bizId === id), pts = +PROMO.redeem[id] || 0; return Pricing.round((PROMO.split[id] || 0) + (r ? pts * r.program.pointValue : 0)); };
-const promoTotal = () => Object.keys(Object.assign({}, PROMO.split, PROMO.redeem)).reduce((t, id) => t + promoFor(id), 0);
+/* a stamp card: one circle per stamp (filled up to the current count), full cards ready to use */
+function stampCardHtml(s) {
+  const S = s.card, full = Math.floor(s.count / S.need), cur = full ? S.need : s.count % S.need, items = st => st.length ? st.map(id => ((Pricing.store(CAT, s.bizId) || { items: [] }).items.find(i => i.id === id) || {}).name).filter(Boolean).join(', ') : 'any item';
+  return `<div class="stcard"><div class="sthead"><b>${esc(S.name)}</b><span class="hint">${esc(s.name)}</span></div>
+    <div class="stdots">${Array.from({ length: S.need }, (_, i) => `<span class="${i < cur ? 'on' : ''} ${i === S.need - 1 ? 'gift' : ''}">${i < cur ? ic('check', 14) : i === S.need - 1 ? ic('star', 14) : ''}</span>`).join('')}</div>
+    <div class="hint">${full ? `<b class="ok">Card full: ${full > 1 ? full + ' free items' : '1 free item'} ready.</b> Tap "Use reward" at checkout.` : `${s.count} of ${S.need} stamps · ${S.need - s.count} more for a free item.`} 1 stamp per ${esc(items(S.items))}${S.minOrder ? ' (orders from ' + peso(S.minOrder) + ')' : ''}.</div></div>`;
+}
+const promoFor = id => { const r = PROMO.rewards.find(x => x.bizId === id), pts = +PROMO.redeem[id] || 0; return Pricing.round((PROMO.split[id] || 0) + (PROMO.stamp[id] || 0) + (r ? pts * r.program.pointValue : 0)); };
+const promoTotal = () => Object.keys(Object.assign({}, PROMO.split, PROMO.redeem, PROMO.stamp)).reduce((t, id) => t + promoFor(id), 0);
 function promoHtml() {
   return `<h3 class="ck">Discount code & reward points</h3><div class="pcrow"><input id="pcIn" placeholder="Discount code" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="pcBtn" type="button">Apply</button></div><div id="pcMsg" class="hint"></div><div id="ptBox"></div>`;
 }
 /* amounts(): { bizId: amount before discounts }; onChange(): recompute the summary */
 async function wirePromo(amounts, onChange) {
-  Object.assign(PROMO, { code: null, split: {}, redeem: {} });
+  Object.assign(PROMO, { code: null, split: {}, redeem: {}, stamp: {} });
   const pts = () => {
     const a = amounts(), list = PROMO.rewards.filter(r => a[r.bizId] > 0);
-    $('#ptBox').innerHTML = list.map(r => { const P = r.program, room = a[r.bizId] - (PROMO.split[r.bizId] || 0), opts = Rules.redeemOptions(P, r.balance, room);
+    /* stamp card: progress, and "Use reward" (cheapest qualifying item free) when the card is full */
+    const stHtml = Object.keys(a).filter(id => a[id] > 0 && Rules.stampsOf(bizRec(id)).enabled).map(id => { const S = Rules.stampsOf(bizRec(id)), mine = (PROMO.stamps || []).find(x => x.bizId === id), have = mine ? mine.count : 0;
+      const lines = id === cart.foodBiz ? (Pricing.food(CAT, { bizId: id, lines: cart.food, fulfillment: 'quote' }).lines || []) : [], rw = Rules.stampReward(S, lines), full = have >= S.need;
+      if (!full || !rw) delete PROMO.stamp[id]; else if (PROMO.stamp[id]) PROMO.stamp[id] = Math.min(rw.amount, a[id] - (PROMO.split[id] || 0));
+      return `<div class="ptrow">${ic('check')}<div><b>${esc(S.name)}: ${Math.min(have, S.need)}/${S.need} stamps</b><span class="hint">${full ? (rw ? `Your card is full. Use it for a free ${esc(rw.name)} (-${peso(rw.amount)}).` : 'Your card is full. Add a qualifying item to get it free.') : `${S.need - have} more for a free item. This order earns stamps when it is completed.`}</span></div>
+        ${full && rw ? `<label class="tog"><input type="checkbox" data-stamp="${esc(id)}" ${PROMO.stamp[id] ? 'checked' : ''}> Use reward</label>` : ''}</div>`; }).join('');
+    $('#ptBox').innerHTML = stHtml + list.map(r => { const P = r.program, room = a[r.bizId] - (PROMO.split[r.bizId] || 0) - (PROMO.stamp[r.bizId] || 0), opts = Rules.redeemOptions(P, r.balance, room);
       if (PROMO.redeem[r.bizId] && opts.indexOf(PROMO.redeem[r.bizId]) < 0) PROMO.redeem[r.bizId] = 0;
       const short = Math.max(0, P.minRedeem - r.balance), earn = earnText(r.bizId, Math.max(0, room - (+PROMO.redeem[r.bizId] || 0) * P.pointValue));
       return `<div class="ptrow">${ic('star')}<div><b>${esc(r.name)} reward points: ${r.balance}</b>
@@ -585,6 +598,7 @@ async function wirePromo(amounts, onChange) {
         ${PROMO.mobile ? `<span class="hint">Points are linked to your mobile number ${esc(PROMO.mobile)}.</span>` : ''}</div>
         <select data-redeem="${esc(r.bizId)}" ${opts.length ? '' : 'disabled'}><option value="0">${opts.length ? "Don't redeem points" : 'Redeem points (from ' + P.minRedeem + ' points)'}</option>${opts.map(o => `<option value="${o}" ${+PROMO.redeem[r.bizId] === o ? 'selected' : ''}>Redeem ${o} points (-${peso(o * P.pointValue)})</option>`).join('')}</select></div>`; }).join('');
     document.querySelectorAll('[data-redeem]').forEach(x => x.onchange = () => { PROMO.redeem[x.dataset.redeem] = +x.value; pts(); onChange(); });
+    document.querySelectorAll('[data-stamp]').forEach(x => x.onchange = () => { const id = x.dataset.stamp; if (x.checked) PROMO.stamp[id] = 1; else delete PROMO.stamp[id]; pts(); onChange(); });
   };
   $('#pcBtn').onclick = async () => {
     if (PROMO.code) { PROMO.code = null; PROMO.split = {}; $('#pcIn').value = ''; $('#pcIn').disabled = false; $('#pcBtn').textContent = 'Apply'; $('#pcMsg').textContent = ''; pts(); onChange(); return; }
@@ -598,7 +612,7 @@ async function wirePromo(amounts, onChange) {
   $('#pcIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#pcBtn').click(); } };
   await loadRewards(); pts(); onChange();
 }
-const promoPayload = () => ({ code: PROMO.code || undefined, redeem: Object.keys(PROMO.redeem).some(k => PROMO.redeem[k]) ? PROMO.redeem : undefined });
+const promoPayload = () => ({ code: PROMO.code || undefined, redeem: Object.keys(PROMO.redeem).some(k => PROMO.redeem[k]) ? PROMO.redeem : undefined, useStamp: Object.keys(PROMO.stamp).some(k => PROMO.stamp[k]) || undefined });
 
 /* Rentals: the customer reads and accepts the Rental Terms and Conditions before the checkout page opens */
 let RENTAL_OK = null;
@@ -765,7 +779,7 @@ function checkoutFood() {
       const pay = (document.querySelector('input[name=pay]:checked') || {}).value, red = promoTotal(), tot = Pricing.round(q.total - red);
       $('#fSum').innerHTML = `${q.lines.map(l => `<div class="l"><span>${l.qty}× ${esc(l.name)}${l.addons.length ? '<br><small>' + esc(l.addons.join(', ')) + '</small>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
         <div class="l"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div>
-        ${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(PROMO.split[F.bizId] || 0)}</span></div>` : ''}${PROMO.redeem[F.bizId] ? `<div class="l ok"><span>${PROMO.redeem[F.bizId]} reward points</span><span>-${peso(promoFor(F.bizId) - (PROMO.split[F.bizId] || 0))}</span></div>` : ''}
+        ${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(PROMO.split[F.bizId] || 0)}</span></div>` : ''}${PROMO.stamp[F.bizId] ? `<div class="l ok"><span>Free item (${esc(Rules.stampsOf(bizRec(F.bizId)).name)})</span><span>-${peso(PROMO.stamp[F.bizId])}</span></div>` : ''}${PROMO.redeem[F.bizId] ? `<div class="l ok"><span>${PROMO.redeem[F.bizId]} reward points</span><span>-${peso(promoFor(F.bizId) - (PROMO.split[F.bizId] || 0) - (PROMO.stamp[F.bizId] || 0))}</span></div>` : ''}
         ${st.ful === 'delivery' ? `<div class="l"><span>Delivery fee${q.km != null ? ' (' + q.km + ' km)' : ''}</span><span>${q.deliveryFee ? peso(q.deliveryFee) : 'Free'}</span></div><div class="hint" style="margin:-2px 0 6px" data-delrule>${esc(Pricing.deliveryText(CAT, F))}</div>` : ''}
         <div class="l t"><span>Total</span><span>${peso(tot)}</span></div>${(e => e ? `<div class="l earn"><span>${ic('star', 14)} Points you'll earn when completed</span><span>+${e}</span></div>` : '')(earnText(F.bizId, q.subtotal - promoFor(F.bizId)))}`;
       $('#ckBtn').textContent = pay === 'online' ? 'Pay ' + peso(tot) + ' online' : pay === 'transfer' ? 'Submit order · ' + peso(tot) : 'Place order · ' + peso(tot);
@@ -853,6 +867,7 @@ async function renderAccount() {
     <div class="acard vcard ${v}"><h3><span class="hl">${ic('id')} ID verification</span><span class="schip ${v === 'verified' ? 'done' : v === 'rejected' ? 'bad' : 'wait'}">${{ verified: 'Verified', pending: 'Under review', rejected: 'Not approved', unverified: 'Not yet verified' }[v]}</span></h3>
       <p class="meta">${v === 'verified' ? 'You can book stays and rentals.' : v === 'pending' ? 'We are reviewing your ID. You will be notified once it is approved.' : 'Needed before your first stay or rental booking.'}</p>${v === 'unverified' || v === 'rejected' ? `<button class="btn sm mt" onclick="verifyGate(()=>{closeSheet();renderAccount()})">Upload ID</button>` : ''}</div>
     <div class="acard"><h3><span class="hl">${ic('star')} Reward points</span></h3><div id="myRw"><p class="meta">Loading…</p></div></div>
+    <div class="acard" id="myStCard" style="display:none"><h3><span class="hl">${ic('check')} Stamp cards</span></h3><div id="mySt"></div></div>
     <div class="acard"><h3>Profile</h3>${profileFields(session.profile)}<div class="err" id="acErr"></div><button class="btn navy mt" id="acSave">Save profile</button></div>
     <div class="acard"><h3><span class="hl">${ic('bell')} Notifications</span></h3><p class="meta">Get alerts on this phone for order updates, your rider and messages, even when the app is closed.</p><div id="pushBox" class="mt"></div></div>
     <div class="acard"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
@@ -863,6 +878,7 @@ async function renderAccount() {
     loading(true, 'Saving…'); try { await api('changePassword', { token: session.token, current: $('#cpOld') ? $('#cpOld').value : '', password: pw }); loading(false); session.profile.hasPassword = true; store('tr4_session', session); toast('Password saved'); renderAccount(); } catch (x) { loading(false); $('#cpErr').textContent = x.message; } };
   try { const m = await api('me', { token: session.token }); session.profile = m.profile; store('tr4_session', session); } catch (x) { if (/sign in/i.test(x.message)) return signOut(); }
   loadRewards().then(rw => { const el2 = $('#myRw'); if (!el2) return;
+    const sc = PROMO.stamps || []; if (sc.length && $('#mySt')) { $('#myStCard').style.display = ''; $('#mySt').innerHTML = sc.map(stampCardHtml).join(''); }
     el2.innerHTML = rw.length ? rw.map(r => `<div class="rwrow"><div class="rwbal"><b>${r.balance}</b><span>points</span></div><div><b>${esc(r.name)}</b><span class="hint">Worth ${peso(r.balance * r.program.pointValue)} · earned ${r.earned} · redeemed ${r.redeemed}${r.source === 'loyverse' ? ' · includes in-store points' : ''}</span>
       <span class="hint">${r.balance >= r.program.minRedeem ? 'Ready to redeem at checkout' : 'Redeem once you reach ' + r.program.minRedeem + ' points (' + (r.program.minRedeem - r.balance) + ' to go)'}</span>
       ${r.history.length ? `<details><summary class="link">History</summary>${r.history.map(h => `<div class="hint">${new Date(h.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${h.points > 0 ? '+' : ''}${h.points} · ${esc(h.note || h.type)}</div>`).join('')}</details>` : ''}</div></div>`).join('')
@@ -880,7 +896,7 @@ function bookingCard(b) {
     + (b.kind === 'food' ? `<li>${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'} · ${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)}</li>` : '');
   return `<div class="trip"><div class="th"><span><span class="ref">${esc(b.ref)}</span><br><span class="hint">${kindIcon(b.kind)} ${esc(bizName(b.bizId))}</span></span>${statusChip(b.status)}</div>
     ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
-    ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
+    ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ((b.code || b.points) ? ' · ' : '') + 'Free ' + esc(b.stamp.name) + ' (stamp card) -' + peso(b.stamp.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}

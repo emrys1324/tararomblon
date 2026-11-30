@@ -258,7 +258,7 @@ function createCore(env) {
         : l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : '') + (l.note ? ' "' + l.note + '"' : '') + ' P' + l.total;
     }).join('\n');
     if (b.kind === 'food') s += '\n' + (b.fulfillment === 'delivery' ? 'Delivery to ' + (b.landmark || b.customer.address) + (b.lat != null ? ' https://maps.google.com/?q=' + b.lat + ',' + b.lng : '') + ' (fee P' + b.quote.deliveryFee + ')' : 'Pick-up');
-    var R = Rules.reductions(b); if (R.total) s += '\nDiscounts: -P' + R.total + (b.code ? ' (code ' + b.code.code + ')' : '') + (b.points ? ' (' + b.points.points + ' points)' : '') + (b.lvDiscount ? ' (' + b.lvDiscount.name + ')' : '');
+    var R = Rules.reductions(b); if (R.total) s += '\nDiscounts: -P' + R.total + (b.code ? ' (code ' + b.code.code + ')' : '') + (b.points ? ' (' + b.points.points + ' points)' : '') + (b.lvDiscount ? ' (' + b.lvDiscount.name + ')' : '') + (b.stamp && b.stamp.amount ? ' (free ' + b.stamp.name + ', stamp card)' : '');
     return s + '\nTotal: P' + Rules.payable(b) + ' | ' + (Rules.PAY_LABEL[b.payMethod] || b.payMethod) + (b.notes ? '\nNote: ' + b.notes : '');
   }
   /* email only what matters: completed, or cancelled / rejected / refunded / expired. Every other status change stays in-app (bell + push). */
@@ -285,12 +285,12 @@ function createCore(env) {
     }
     b.status = status; b.payStatus = Rules.payStatusFor(b, status);
     var lapsed = false; if (b.change && ['pending', 'awaiting_payment'].indexOf(b.change.status) >= 0 && !canEditItems(b)) { if (b.change.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(b.change.hitpayId); b.change.status = 'expired'; lapsed = Rules.EXCEPTIONS.indexOf(status) < 0; }
-    if (status === 'Completed') await awardPoints(b, cat0);
+    if (status === 'Completed') { await awardPoints(b, cat0); await awardStamps(b, cat0); }
     if (b.rider && (Rules.delivered(Object.assign({}, b, { status: status })) || Rules.CLOSED.indexOf(status) >= 0)) {
       var others = (await allBookings()).filter(function (x) { return x.ref !== b.ref && x.rider === b.rider && liveFor(x); });
       if (!others.length) { var rr = await env.db.get(T.staff, b.rider); if (rr && rr.loc && !rr.available) { delete rr.loc; await env.db.put(T.staff, rr); } }
     }
-    if (Rules.FREE.indexOf(status) >= 0) await refundPoints(b, cat0);
+    if (Rules.FREE.indexOf(status) >= 0) { await refundPoints(b, cat0); await returnStamps(b); }
     b.history = (b.history || []).concat([{ at: now(), status: status, by: who.name || who.email || 'System', role: who.role, note: note || '' }]);
     b.updated = now(); await env.db.put(T.book, b);
     var cat = await catalog(), bn = bizName(cat, b.bizId), txt = b.ref + ' (' + bn + '): ' + prev + ' to ' + status;
@@ -352,16 +352,24 @@ function createCore(env) {
       var split = codeSplit(dc, cat, amts);
       drafts.forEach(function (d) { if (split[d.bizId]) d.code = { code: dc.code, name: dc.name, amount: split[d.bizId], fundedBy: dc.fundedBy === 'tara' ? 'tara' : 'merchant' }; });
     }
+    /* a full stamp card: one qualifying item free (the customer tapped "Use reward") */
+    if (p.useStamp) {
+      var ds = drafts[0], S0 = ds.kind === 'food' ? Rules.stampsOf(biz(cat, ds.bizId)) : null;
+      if (!S0 || !S0.enabled) err('This store has no stamp card.');
+      var have0 = ((me.stamps || {})[ds.bizId] || {}).count || 0; if (have0 < S0.need) err('Your stamp card is not full yet (' + have0 + '/' + S0.need + ').');
+      var rw = Rules.stampReward(S0, ds.lines); if (!rw) err('Add a qualifying item to your order to use your free item.');
+      rw.amount = Math.min(rw.amount, Rules.gross(ds) - (ds.code ? ds.code.amount : 0)); ds.stamp = Object.assign(rw, { used: S0.need, card: S0.name });
+    }
     var redeem = p.redeem || {};
     for (var di = 0; di < drafts.length; di++) {
       var d = drafts[di], want = Math.floor(+redeem[d.bizId] || 0); if (!want) continue;
       var prog = Rules.rewardsOf(biz(cat, d.bizId)); if (!prog.enabled) err(bizName(cat, d.bizId) + ' does not offer reward points.');
       if (!Rules.mobile(me.phone)) err('Add your mobile number to your profile to use reward points.');
-      var bal = (await pointsBalance(cat, member(me), d.bizId)).balance, room = Rules.gross(d) - (d.code ? d.code.amount : 0);
+      var bal = (await pointsBalance(cat, member(me), d.bizId)).balance, room = Rules.gross(d) - (d.code ? d.code.amount : 0) - (d.stamp ? d.stamp.amount : 0);
       if (Rules.redeemOptions(prog, bal, room).indexOf(want) < 0) err('You can redeem ' + prog.minRedeem + ' points or more in steps of ' + prog.redeemStep + ', up to your balance of ' + bal + '.');
       d.points = { points: want, amount: Rules.r2(want * prog.pointValue) };
     }
-    drafts.forEach(function (d) { if (d.code || d.points) d.dueNow = d.kind === 'food' ? (Rules.NONCASH.indexOf(d.payMethod) >= 0 ? Rules.payable(d) : 0) : Math.round(Rules.payable(d) * pct / 100); });
+    drafts.forEach(function (d) { if (d.code || d.points || d.stamp) d.dueNow = d.kind === 'food' ? (Rules.NONCASH.indexOf(d.payMethod) >= 0 ? Rules.payable(d) : 0) : Math.round(Rules.payable(d) * pct / 100); });
     var idVerified = !!(me.verify && me.verify.status === 'verified' && me.verify.file);
     var needId = drafts[0].kind !== 'food' && st.idUploadAtCheckout !== 'off' && !idVerified, needProof = drafts[0].payMethod === 'transfer' && st.proofUpload !== 'off';
     if (needId && st.idUploadAtCheckout === 'required' && !p.idPhoto) err('Please upload a photo of your ID.');
@@ -389,6 +397,7 @@ function createCore(env) {
     for (var i = 0; i < out.length; i++) {
       var b = out[i], bn = bizName(cat, b.bizId), what = b.kind === 'food' ? 'order' : 'booking';
       if (b.points) await addPoints(cat, member(me), b.bizId, -b.points.points, 'redeem', b.ref, 'Redeemed on ' + b.ref);
+      if (b.stamp) await stampMove(me.email, b.bizId, -b.stamp.used, { type: 'redeem', ref: b.ref, item: b.stamp.name });
       await env.db.put(T.book, b);
       if (b.dispatch) { await event('new', 'New delivery order ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + (b.status === 'Finding Rider' ? 'finding a rider' : b.status) + ')', ['super', 'cust:' + b.email], b.ref, b.bizId, [], '', '', me.email); if (b.status === 'Finding Rider') await startOffer(b, cat); continue; }
       await event('new', 'New ' + what + ' ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + b.status + ')', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
@@ -479,6 +488,20 @@ function createCore(env) {
     b.pointsAwarded = earned;
     if (earned > 0 || prog.signupBonus > 0) await event('points', 'You earned ' + earned + ' points with ' + bizName(cat, b.bizId), ['cust:' + b.email], b.ref, b.bizId, []);
   }
+  /* ---------- digital stamp cards (balance kept on the customer record, per store) ---------- */
+  async function stampMove(email, bizId, n, entry) {
+    return await patch(T.cust, email, function (c) { c.stamps = c.stamps || {}; var s = c.stamps[bizId] = c.stamps[bizId] || { count: 0, earned: 0, redeemed: 0, history: [] };
+      s.count = Math.max(0, s.count + n); if (n > 0 && entry.type === 'earn') s.earned += n; if (entry.type === 'redeem') s.redeemed += 1; if (entry.type === 'return') s.redeemed = Math.max(0, s.redeemed - 1);
+      s.history = [Object.assign({ at: now(), n: n }, entry)].concat(s.history || []).slice(0, 20); });
+  }
+  async function awardStamps(b, cat) {
+    var S = Rules.stampsOf(biz(cat, b.bizId)); if (!S.enabled || b.stampsAwarded != null) return;
+    var n = Rules.stampsEarned(S, b); b.stampsAwarded = n; if (!n) return;
+    var c = await stampMove(b.email, b.bizId, n, { type: 'earn', ref: b.ref }); if (!c) return;
+    var have = c.stamps[b.bizId].count;
+    await event('stamps', 'You got ' + n + ' stamp' + (n > 1 ? 's' : '') + ' on your ' + S.name + ' at ' + bizName(cat, b.bizId) + ' (' + (have % S.need === 0 && have ? S.need : have % S.need) + '/' + S.need + ')' + (have >= S.need ? '. Your card is full: use your free item on your next order!' : '.'), ['cust:' + b.email], b.ref, b.bizId, []);
+  }
+  async function returnStamps(b) { if (b.stamp && b.stamp.used && !b.stamp.returned) { await stampMove(b.email, b.bizId, b.stamp.used, { type: 'return', ref: b.ref }); b.stamp.returned = true; } }
   async function refundPoints(b, cat) {
     if (b.points && b.points.points && !b.pointsRefunded) { await addPoints(cat, member({ email: b.email, phone: b.customer.phone, name: b.customer.name }), b.bizId, +b.points.points, 'refund', b.ref, 'Returned: ' + b.ref + ' ' + b.status); b.pointsRefunded = true; }
   }
@@ -743,6 +766,7 @@ function createCore(env) {
     F.open = true; (b.lines || []).forEach(function (l) { var it = Pricing.find(F.items, l.itemId); if (it) it.available = true; });   /* items already ordered can stay even if now out of stock */
     var q = Pricing.food(c2, { bizId: b.bizId, lines: input, fulfillment: 'quote' }); if (q.error) err(q.error);
     var quote = Object.assign({}, b.quote, { subtotal: q.subtotal, total: Rules.r2(q.subtotal + (+b.quote.deliveryFee || 0)) }), d = Object.assign(clone(b), { lines: q.lines, quote: quote });
+    if (d.stamp) { var rs = Rules.stampReward(Rules.stampsOf(biz(cat, b.bizId)), q.lines); d.stamp = Object.assign({}, d.stamp, rs ? { itemId: rs.itemId, name: rs.name, amount: rs.amount, earns: rs.earns } : { amount: 0 }); }
     if (d.code && d.code.amount > q.subtotal) d.code.amount = q.subtotal;
     if (d.points && d.points.amount > q.subtotal - (d.code ? d.code.amount : 0)) { d.points.amount = Math.max(0, q.subtotal - (d.code ? d.code.amount : 0)); }
     return d;
@@ -908,7 +932,10 @@ function createCore(env) {
       out.push({ bizId: z.id, name: z.name, program: prog, balance: bal.balance, source: bal.source, earned: mine.filter(function (x) { return x.points > 0; }).reduce(function (t, x) { return t + x.points; }, 0),
         redeemed: -mine.filter(function (x) { return x.type === 'redeem'; }).reduce(function (t, x) { return t + x.points; }, 0), history: mine.slice(-15).reverse() });
     }
-    return { rewards: out, mobile: me.phone };
+    var cards = [], mineS = who.rec.stamps || {};
+    for (var j = 0; j < cat.businesses.length; j++) { var zz = cat.businesses[j], S = Rules.stampsOf(zz); if (!S.enabled && !(mineS[zz.id] && mineS[zz.id].count)) continue; var s0 = mineS[zz.id] || { count: 0, earned: 0, redeemed: 0, history: [] };
+      cards.push({ bizId: zz.id, name: zz.name, card: S, count: s0.count, earned: s0.earned, redeemed: s0.redeemed, history: (s0.history || []).slice(0, 10) }); }
+    return { rewards: out, mobile: me.phone, stamps: cards };
   };
   /* merchant: store settings, team, rewards, Loyverse */
   var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['Cash', 'GCash', 'Maya', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
@@ -925,6 +952,10 @@ function createCore(env) {
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' }; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
+    if (f.stamps) { var sf = f.stamps, Fm = Pricing.store(cat, z.id), ids = Fm ? Fm.items.map(function (x) { return x.id; }) : [];
+      if (!Fm && sf.enabled) err('Stamp cards are for food stores.');
+      var need = Math.floor(+sf.need || 0); if (sf.enabled && (need < 2 || need > 30)) err('Stamps for a free item must be 2 to 30.');
+      z.stamps = { enabled: !!sf.enabled, name: str(sf.name, 40) || 'Stamp card', need: need || 10, items: (sf.items || []).filter(function (x) { return ids.indexOf(x) >= 0; }), minOrder: Math.max(0, +sf.minOrder || 0), rewardItems: (sf.rewardItems || []).filter(function (x) { return ids.indexOf(x) >= 0; }), rewardMax: Math.max(0, +sf.rewardMax || 0) }; }
     if (f.rewards) { var r = f.rewards, cur = Rules.rewardsOf(z); z.rewards = { enabled: !!r.enabled, loyverse: !!r.loyverse && (!!z.loyverseAllowed || z.id === 'pahuway') };
       ['pesoPerPoint', 'pointValue', 'signupBonus', 'birthdayBonus', 'minRedeem', 'redeemStep'].forEach(function (k) { var v = r[k] == null || r[k] === '' ? cur[k] : +r[k]; if (!(v >= 0)) err('Reward settings must be zero or more.'); z.rewards[k] = v; });
       if (!(z.rewards.pesoPerPoint > 0) || !(z.rewards.pointValue > 0) || !(z.rewards.redeemStep > 0)) err('Peso per point, point value and redeem step must be more than zero.'); }

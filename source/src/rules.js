@@ -96,7 +96,8 @@ var Rules = {
   reductions: function (b) {
     var c = b.code || null, code = c ? +c.amount || 0 : 0, merch = c && c.fundedBy !== 'tara' ? code : 0, pts = b.points ? +b.points.amount || 0 : 0;
     var lv = b.lvDiscount ? +b.lvDiscount.amount || 0 : 0;   /* older orders may carry a Loyverse store discount (merchant's) */
-    return { code: code, codeMerch: merch, codeTara: code - merch, points: pts, lv: lv, total: Rules.r2(code + pts + lv) };
+    var stp = b.stamp ? +b.stamp.amount || 0 : 0;   /* stamp-card reward: a free item (merchant's) */
+    return { code: code, codeMerch: merch, codeTara: code - merch, points: pts, lv: lv, stamp: stp, total: Rules.r2(code + pts + lv + stp) };
   },
   /* What the customer pays in total (order / booking total less code and points) */
   payable: function (b) { return Rules.r2((+b.quote.total || 0) - Rules.reductions(b).total); },
@@ -127,7 +128,7 @@ var Rules = {
   storeDelivery: function (b) { return b.kind === 'food' && b.fulfillment === 'delivery' && b.rider && Rules.delivered(b) ? Rules.r2(+(b.quote || {}).storeDeliveryShare || 0) : 0; },
   money: function (b) {
     var ok = Rules.confirmed(b), gross = Rules.gross(b), R = Rules.reductions(b), manual = +b.discount || 0;
-    var disc = Math.min(manual + R.codeMerch + R.points + R.lv, gross), fee = ok ? Math.min(+b.fee || 0, gross) : 0;
+    var disc = Math.min(manual + R.codeMerch + R.points + R.lv + R.stamp, gross), fee = ok ? Math.min(+b.fee || 0, gross) : 0;
     var delivery = b.kind === 'food' ? +b.quote.deliveryFee || 0 : 0;
     var online = Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? +b.dueNow || 0 : 0;
     var sd = ok ? Rules.storeDelivery(b) : 0;
@@ -190,6 +191,25 @@ var Rules = {
     var r = b.refund || {}, done = (r.items || []).filter(function (x) { return x.status === 'done' && x.kind !== 'edit'; }).reduce(function (t, x) { return t + (+x.amount || 0); }, 0);
     if (!(paid > 0)) return null;
     return { paid: Rules.r2(paid), refunded: Rules.r2(done), left: Rules.r2(Math.max(0, paid - done)), full: done >= paid - 0.005, requested: r.requested || null, items: r.items || [], hitpay: b.payMethod === 'online' };
+  },
+  /* Digital stamp card of a store: earn 1 stamp per qualifying item on completed orders; a full card = one qualifying item free */
+  stampsOf: function (biz) {
+    var s = (biz && biz.stamps) || {};
+    return { enabled: !!s.enabled, name: s.name || 'Stamp card', need: Math.max(2, Math.min(30, +s.need || 10)), items: s.items || [], minOrder: +s.minOrder || 0, rewardItems: s.rewardItems || [], rewardMax: +s.rewardMax || 0 };
+  },
+  stampEarns: function (S, itemId) { return !S.items.length || S.items.indexOf(itemId) >= 0; },
+  stampRewardFor: function (S, itemId) { return S.rewardItems.length ? S.rewardItems.indexOf(itemId) >= 0 : Rules.stampEarns(S, itemId); },
+  /* stamps a completed order earns (the free reward item itself does not earn) */
+  stampsEarned: function (S, b) {
+    if (!S.enabled || b.kind !== 'food' || Rules.gross(b) < S.minOrder) return 0;
+    var n = (b.lines || []).reduce(function (t, l) { return t + (Rules.stampEarns(S, l.itemId) ? +l.qty || 0 : 0); }, 0);
+    return Math.max(0, n - (b.stamp && b.stamp.earns ? 1 : 0));
+  },
+  /* the free item a full card gives on these lines: the cheapest qualifying one (one unit), up to the cap */
+  stampReward: function (S, lines) {
+    var best = null; (lines || []).forEach(function (l) { if (Rules.stampRewardFor(S, l.itemId) && (+l.unit > 0) && (!best || +l.unit < +best.unit)) best = l; });
+    if (!best) return null;
+    return { itemId: best.itemId, name: best.name, amount: Rules.r2(S.rewardMax > 0 ? Math.min(+best.unit, S.rewardMax) : +best.unit), earns: Rules.stampEarns(S, best.itemId) };
   },
   r2: function (n) { return Math.round(n * 100) / 100; },
   /* Transactions ready for payout: businesses once Completed, riders once delivered */

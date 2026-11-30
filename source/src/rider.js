@@ -106,7 +106,7 @@ function payStoreBanner(b) {
 function payStoreItems(b, a) {
   const R = Rules.reductions(b), disc = Rules.r2(R.total + (+b.discount || 0)), lines = b.lines || [];
   return `<div class="coditems">${lines.map(l => `<div><span>${esc(l.qty + ' × ' + l.name)}${l.addons && l.addons.length ? ' <i>(' + esc(l.addons.join(', ')) + ')</i>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
-    ${disc > 0 ? `<div class="cdisc"><span>Discount${b.code ? ' (code ' + esc(b.code.code) + ')' : ''}${b.points ? ' (' + b.points.points + ' points)' : ''}</span><span>-${peso(disc)}</span></div>` : ''}
+    ${disc > 0 ? `<div class="cdisc"><span>Discount${b.code ? ' (code ' + esc(b.code.code) + ')' : ''}${b.points ? ' (' + b.points.points + ' points)' : ''}${b.stamp && b.stamp.amount ? ' (free ' + esc(b.stamp.name) + ')' : ''}</span><span>-${peso(disc)}</span></div>` : ''}
     <div class="ctot"><span>Total to pay ${esc(bizName(b.bizId))}</span><b>${peso(a.payStore)}</b></div></div>`;
 }
 /* Cash on delivery: a clear box with what to pay the store at pick-up and what to collect from the customer */

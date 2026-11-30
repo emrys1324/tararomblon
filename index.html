@@ -399,6 +399,8 @@ input::placeholder,textarea::placeholder{color:#9aa0aa}
 .paystore{display:flex;gap:10px;align-items:center;margin:10px 0;padding:12px 14px;border-radius:12px;background:#fff4e8;border:1.5px solid var(--sun);color:#7a3a10}.paystore>svg{flex:none;color:var(--sun)}.paystore b{display:block;font-size:17px;color:#7a3a10}.paystore span{font-size:13px}
 .rfbox{display:flex;gap:10px;align-items:flex-start;margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:#f3f8f4;border:1px solid #cfe3d4}.rfbox>svg{flex:none;color:#1d7a3e;margin-top:2px}.rfbox>div{flex:1;min-width:0}.rfbox b{display:block}.rfrow{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;margin-top:4px;flex-wrap:wrap}.rfrow.failed{color:#9b2c1c}.rfrow svg{vertical-align:-2px}
 #edAdd .chips{display:flex;flex-wrap:wrap;gap:6px}#edAdd .chips label{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-size:14px;font-weight:600}#edAdd .chips input{width:16px!important;height:16px;min-width:0;padding:0;margin:0;border:0;flex:none}
+.stlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;max-height:220px;overflow:auto;padding:6px 2px}.stlist label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}.stlist input{width:16px!important;height:16px;flex:none;padding:0;margin:0}
+.stcard{border:1.5px dashed var(--sun);border-radius:14px;padding:12px;margin:8px 0;background:#fffaf4}.sthead{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}.sthead b{color:var(--navy);font-size:16px}.stdots{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0;max-width:300px}.stdots span{aspect-ratio:1;border-radius:50%;border:2px dashed #e7c9a8;display:grid;place-items:center;color:#fff;background:#fff}.stdots span.on{background:var(--sun);border:2px solid var(--sun)}.stdots span.gift{border-color:var(--sun);color:var(--sun)}.stdots span.gift.on{color:#fff}
 .okbox{margin:10px 0 4px;padding:9px 12px;border-radius:12px;background:#eef8f0;border:1px solid #cfe3d4;color:#1d5c33;font-size:14px}.okbox svg{vertical-align:-2px}
 .edrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--marble-2);flex-wrap:wrap}.edrow>div:first-child{flex:1;min-width:160px}.edq{display:flex;align-items:center;gap:8px}.edq b{min-width:22px;text-align:center}.link.danger{color:#b33}
 .rpick{margin-top:12px}.rpsel{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rpsel>div{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}.rpsel>div.on{border-color:var(--sun);box-shadow:0 0 0 3px rgba(232,116,44,.15)}.rpsel small{display:block;color:var(--mute);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}.rpsel b{color:var(--navy);font-size:14.5px}
@@ -1124,7 +1126,8 @@ var Rules = {
   reductions: function (b) {
     var c = b.code || null, code = c ? +c.amount || 0 : 0, merch = c && c.fundedBy !== 'tara' ? code : 0, pts = b.points ? +b.points.amount || 0 : 0;
     var lv = b.lvDiscount ? +b.lvDiscount.amount || 0 : 0;   /* older orders may carry a Loyverse store discount (merchant's) */
-    return { code: code, codeMerch: merch, codeTara: code - merch, points: pts, lv: lv, total: Rules.r2(code + pts + lv) };
+    var stp = b.stamp ? +b.stamp.amount || 0 : 0;   /* stamp-card reward: a free item (merchant's) */
+    return { code: code, codeMerch: merch, codeTara: code - merch, points: pts, lv: lv, stamp: stp, total: Rules.r2(code + pts + lv + stp) };
   },
   /* What the customer pays in total (order / booking total less code and points) */
   payable: function (b) { return Rules.r2((+b.quote.total || 0) - Rules.reductions(b).total); },
@@ -1155,7 +1158,7 @@ var Rules = {
   storeDelivery: function (b) { return b.kind === 'food' && b.fulfillment === 'delivery' && b.rider && Rules.delivered(b) ? Rules.r2(+(b.quote || {}).storeDeliveryShare || 0) : 0; },
   money: function (b) {
     var ok = Rules.confirmed(b), gross = Rules.gross(b), R = Rules.reductions(b), manual = +b.discount || 0;
-    var disc = Math.min(manual + R.codeMerch + R.points + R.lv, gross), fee = ok ? Math.min(+b.fee || 0, gross) : 0;
+    var disc = Math.min(manual + R.codeMerch + R.points + R.lv + R.stamp, gross), fee = ok ? Math.min(+b.fee || 0, gross) : 0;
     var delivery = b.kind === 'food' ? +b.quote.deliveryFee || 0 : 0;
     var online = Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? +b.dueNow || 0 : 0;
     var sd = ok ? Rules.storeDelivery(b) : 0;
@@ -1218,6 +1221,25 @@ var Rules = {
     var r = b.refund || {}, done = (r.items || []).filter(function (x) { return x.status === 'done' && x.kind !== 'edit'; }).reduce(function (t, x) { return t + (+x.amount || 0); }, 0);
     if (!(paid > 0)) return null;
     return { paid: Rules.r2(paid), refunded: Rules.r2(done), left: Rules.r2(Math.max(0, paid - done)), full: done >= paid - 0.005, requested: r.requested || null, items: r.items || [], hitpay: b.payMethod === 'online' };
+  },
+  /* Digital stamp card of a store: earn 1 stamp per qualifying item on completed orders; a full card = one qualifying item free */
+  stampsOf: function (biz) {
+    var s = (biz && biz.stamps) || {};
+    return { enabled: !!s.enabled, name: s.name || 'Stamp card', need: Math.max(2, Math.min(30, +s.need || 10)), items: s.items || [], minOrder: +s.minOrder || 0, rewardItems: s.rewardItems || [], rewardMax: +s.rewardMax || 0 };
+  },
+  stampEarns: function (S, itemId) { return !S.items.length || S.items.indexOf(itemId) >= 0; },
+  stampRewardFor: function (S, itemId) { return S.rewardItems.length ? S.rewardItems.indexOf(itemId) >= 0 : Rules.stampEarns(S, itemId); },
+  /* stamps a completed order earns (the free reward item itself does not earn) */
+  stampsEarned: function (S, b) {
+    if (!S.enabled || b.kind !== 'food' || Rules.gross(b) < S.minOrder) return 0;
+    var n = (b.lines || []).reduce(function (t, l) { return t + (Rules.stampEarns(S, l.itemId) ? +l.qty || 0 : 0); }, 0);
+    return Math.max(0, n - (b.stamp && b.stamp.earns ? 1 : 0));
+  },
+  /* the free item a full card gives on these lines: the cheapest qualifying one (one unit), up to the cap */
+  stampReward: function (S, lines) {
+    var best = null; (lines || []).forEach(function (l) { if (Rules.stampRewardFor(S, l.itemId) && (+l.unit > 0) && (!best || +l.unit < +best.unit)) best = l; });
+    if (!best) return null;
+    return { itemId: best.itemId, name: best.name, amount: Rules.r2(S.rewardMax > 0 ? Math.min(+best.unit, S.rewardMax) : +best.unit), earns: Rules.stampEarns(S, best.itemId) };
   },
   r2: function (n) { return Math.round(n * 100) / 100; },
   /* Transactions ready for payout: businesses once Completed, riders once delivered */
@@ -1526,7 +1548,7 @@ function createCore(env) {
         : l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : '') + (l.note ? ' "' + l.note + '"' : '') + ' P' + l.total;
     }).join('\n');
     if (b.kind === 'food') s += '\n' + (b.fulfillment === 'delivery' ? 'Delivery to ' + (b.landmark || b.customer.address) + (b.lat != null ? ' https://maps.google.com/?q=' + b.lat + ',' + b.lng : '') + ' (fee P' + b.quote.deliveryFee + ')' : 'Pick-up');
-    var R = Rules.reductions(b); if (R.total) s += '\nDiscounts: -P' + R.total + (b.code ? ' (code ' + b.code.code + ')' : '') + (b.points ? ' (' + b.points.points + ' points)' : '') + (b.lvDiscount ? ' (' + b.lvDiscount.name + ')' : '');
+    var R = Rules.reductions(b); if (R.total) s += '\nDiscounts: -P' + R.total + (b.code ? ' (code ' + b.code.code + ')' : '') + (b.points ? ' (' + b.points.points + ' points)' : '') + (b.lvDiscount ? ' (' + b.lvDiscount.name + ')' : '') + (b.stamp && b.stamp.amount ? ' (free ' + b.stamp.name + ', stamp card)' : '');
     return s + '\nTotal: P' + Rules.payable(b) + ' | ' + (Rules.PAY_LABEL[b.payMethod] || b.payMethod) + (b.notes ? '\nNote: ' + b.notes : '');
   }
   /* email only what matters: completed, or cancelled / rejected / refunded / expired. Every other status change stays in-app (bell + push). */
@@ -1553,12 +1575,12 @@ function createCore(env) {
     }
     b.status = status; b.payStatus = Rules.payStatusFor(b, status);
     var lapsed = false; if (b.change && ['pending', 'awaiting_payment'].indexOf(b.change.status) >= 0 && !canEditItems(b)) { if (b.change.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(b.change.hitpayId); b.change.status = 'expired'; lapsed = Rules.EXCEPTIONS.indexOf(status) < 0; }
-    if (status === 'Completed') await awardPoints(b, cat0);
+    if (status === 'Completed') { await awardPoints(b, cat0); await awardStamps(b, cat0); }
     if (b.rider && (Rules.delivered(Object.assign({}, b, { status: status })) || Rules.CLOSED.indexOf(status) >= 0)) {
       var others = (await allBookings()).filter(function (x) { return x.ref !== b.ref && x.rider === b.rider && liveFor(x); });
       if (!others.length) { var rr = await env.db.get(T.staff, b.rider); if (rr && rr.loc && !rr.available) { delete rr.loc; await env.db.put(T.staff, rr); } }
     }
-    if (Rules.FREE.indexOf(status) >= 0) await refundPoints(b, cat0);
+    if (Rules.FREE.indexOf(status) >= 0) { await refundPoints(b, cat0); await returnStamps(b); }
     b.history = (b.history || []).concat([{ at: now(), status: status, by: who.name || who.email || 'System', role: who.role, note: note || '' }]);
     b.updated = now(); await env.db.put(T.book, b);
     var cat = await catalog(), bn = bizName(cat, b.bizId), txt = b.ref + ' (' + bn + '): ' + prev + ' to ' + status;
@@ -1620,16 +1642,24 @@ function createCore(env) {
       var split = codeSplit(dc, cat, amts);
       drafts.forEach(function (d) { if (split[d.bizId]) d.code = { code: dc.code, name: dc.name, amount: split[d.bizId], fundedBy: dc.fundedBy === 'tara' ? 'tara' : 'merchant' }; });
     }
+    /* a full stamp card: one qualifying item free (the customer tapped "Use reward") */
+    if (p.useStamp) {
+      var ds = drafts[0], S0 = ds.kind === 'food' ? Rules.stampsOf(biz(cat, ds.bizId)) : null;
+      if (!S0 || !S0.enabled) err('This store has no stamp card.');
+      var have0 = ((me.stamps || {})[ds.bizId] || {}).count || 0; if (have0 < S0.need) err('Your stamp card is not full yet (' + have0 + '/' + S0.need + ').');
+      var rw = Rules.stampReward(S0, ds.lines); if (!rw) err('Add a qualifying item to your order to use your free item.');
+      rw.amount = Math.min(rw.amount, Rules.gross(ds) - (ds.code ? ds.code.amount : 0)); ds.stamp = Object.assign(rw, { used: S0.need, card: S0.name });
+    }
     var redeem = p.redeem || {};
     for (var di = 0; di < drafts.length; di++) {
       var d = drafts[di], want = Math.floor(+redeem[d.bizId] || 0); if (!want) continue;
       var prog = Rules.rewardsOf(biz(cat, d.bizId)); if (!prog.enabled) err(bizName(cat, d.bizId) + ' does not offer reward points.');
       if (!Rules.mobile(me.phone)) err('Add your mobile number to your profile to use reward points.');
-      var bal = (await pointsBalance(cat, member(me), d.bizId)).balance, room = Rules.gross(d) - (d.code ? d.code.amount : 0);
+      var bal = (await pointsBalance(cat, member(me), d.bizId)).balance, room = Rules.gross(d) - (d.code ? d.code.amount : 0) - (d.stamp ? d.stamp.amount : 0);
       if (Rules.redeemOptions(prog, bal, room).indexOf(want) < 0) err('You can redeem ' + prog.minRedeem + ' points or more in steps of ' + prog.redeemStep + ', up to your balance of ' + bal + '.');
       d.points = { points: want, amount: Rules.r2(want * prog.pointValue) };
     }
-    drafts.forEach(function (d) { if (d.code || d.points) d.dueNow = d.kind === 'food' ? (Rules.NONCASH.indexOf(d.payMethod) >= 0 ? Rules.payable(d) : 0) : Math.round(Rules.payable(d) * pct / 100); });
+    drafts.forEach(function (d) { if (d.code || d.points || d.stamp) d.dueNow = d.kind === 'food' ? (Rules.NONCASH.indexOf(d.payMethod) >= 0 ? Rules.payable(d) : 0) : Math.round(Rules.payable(d) * pct / 100); });
     var idVerified = !!(me.verify && me.verify.status === 'verified' && me.verify.file);
     var needId = drafts[0].kind !== 'food' && st.idUploadAtCheckout !== 'off' && !idVerified, needProof = drafts[0].payMethod === 'transfer' && st.proofUpload !== 'off';
     if (needId && st.idUploadAtCheckout === 'required' && !p.idPhoto) err('Please upload a photo of your ID.');
@@ -1657,6 +1687,7 @@ function createCore(env) {
     for (var i = 0; i < out.length; i++) {
       var b = out[i], bn = bizName(cat, b.bizId), what = b.kind === 'food' ? 'order' : 'booking';
       if (b.points) await addPoints(cat, member(me), b.bizId, -b.points.points, 'redeem', b.ref, 'Redeemed on ' + b.ref);
+      if (b.stamp) await stampMove(me.email, b.bizId, -b.stamp.used, { type: 'redeem', ref: b.ref, item: b.stamp.name });
       await env.db.put(T.book, b);
       if (b.dispatch) { await event('new', 'New delivery order ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + (b.status === 'Finding Rider' ? 'finding a rider' : b.status) + ')', ['super', 'cust:' + b.email], b.ref, b.bizId, [], '', '', me.email); if (b.status === 'Finding Rider') await startOffer(b, cat); continue; }
       await event('new', 'New ' + what + ' ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + b.status + ')', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
@@ -1747,6 +1778,20 @@ function createCore(env) {
     b.pointsAwarded = earned;
     if (earned > 0 || prog.signupBonus > 0) await event('points', 'You earned ' + earned + ' points with ' + bizName(cat, b.bizId), ['cust:' + b.email], b.ref, b.bizId, []);
   }
+  /* ---------- digital stamp cards (balance kept on the customer record, per store) ---------- */
+  async function stampMove(email, bizId, n, entry) {
+    return await patch(T.cust, email, function (c) { c.stamps = c.stamps || {}; var s = c.stamps[bizId] = c.stamps[bizId] || { count: 0, earned: 0, redeemed: 0, history: [] };
+      s.count = Math.max(0, s.count + n); if (n > 0 && entry.type === 'earn') s.earned += n; if (entry.type === 'redeem') s.redeemed += 1; if (entry.type === 'return') s.redeemed = Math.max(0, s.redeemed - 1);
+      s.history = [Object.assign({ at: now(), n: n }, entry)].concat(s.history || []).slice(0, 20); });
+  }
+  async function awardStamps(b, cat) {
+    var S = Rules.stampsOf(biz(cat, b.bizId)); if (!S.enabled || b.stampsAwarded != null) return;
+    var n = Rules.stampsEarned(S, b); b.stampsAwarded = n; if (!n) return;
+    var c = await stampMove(b.email, b.bizId, n, { type: 'earn', ref: b.ref }); if (!c) return;
+    var have = c.stamps[b.bizId].count;
+    await event('stamps', 'You got ' + n + ' stamp' + (n > 1 ? 's' : '') + ' on your ' + S.name + ' at ' + bizName(cat, b.bizId) + ' (' + (have % S.need === 0 && have ? S.need : have % S.need) + '/' + S.need + ')' + (have >= S.need ? '. Your card is full: use your free item on your next order!' : '.'), ['cust:' + b.email], b.ref, b.bizId, []);
+  }
+  async function returnStamps(b) { if (b.stamp && b.stamp.used && !b.stamp.returned) { await stampMove(b.email, b.bizId, b.stamp.used, { type: 'return', ref: b.ref }); b.stamp.returned = true; } }
   async function refundPoints(b, cat) {
     if (b.points && b.points.points && !b.pointsRefunded) { await addPoints(cat, member({ email: b.email, phone: b.customer.phone, name: b.customer.name }), b.bizId, +b.points.points, 'refund', b.ref, 'Returned: ' + b.ref + ' ' + b.status); b.pointsRefunded = true; }
   }
@@ -2011,6 +2056,7 @@ function createCore(env) {
     F.open = true; (b.lines || []).forEach(function (l) { var it = Pricing.find(F.items, l.itemId); if (it) it.available = true; });   /* items already ordered can stay even if now out of stock */
     var q = Pricing.food(c2, { bizId: b.bizId, lines: input, fulfillment: 'quote' }); if (q.error) err(q.error);
     var quote = Object.assign({}, b.quote, { subtotal: q.subtotal, total: Rules.r2(q.subtotal + (+b.quote.deliveryFee || 0)) }), d = Object.assign(clone(b), { lines: q.lines, quote: quote });
+    if (d.stamp) { var rs = Rules.stampReward(Rules.stampsOf(biz(cat, b.bizId)), q.lines); d.stamp = Object.assign({}, d.stamp, rs ? { itemId: rs.itemId, name: rs.name, amount: rs.amount, earns: rs.earns } : { amount: 0 }); }
     if (d.code && d.code.amount > q.subtotal) d.code.amount = q.subtotal;
     if (d.points && d.points.amount > q.subtotal - (d.code ? d.code.amount : 0)) { d.points.amount = Math.max(0, q.subtotal - (d.code ? d.code.amount : 0)); }
     return d;
@@ -2176,7 +2222,10 @@ function createCore(env) {
       out.push({ bizId: z.id, name: z.name, program: prog, balance: bal.balance, source: bal.source, earned: mine.filter(function (x) { return x.points > 0; }).reduce(function (t, x) { return t + x.points; }, 0),
         redeemed: -mine.filter(function (x) { return x.type === 'redeem'; }).reduce(function (t, x) { return t + x.points; }, 0), history: mine.slice(-15).reverse() });
     }
-    return { rewards: out, mobile: me.phone };
+    var cards = [], mineS = who.rec.stamps || {};
+    for (var j = 0; j < cat.businesses.length; j++) { var zz = cat.businesses[j], S = Rules.stampsOf(zz); if (!S.enabled && !(mineS[zz.id] && mineS[zz.id].count)) continue; var s0 = mineS[zz.id] || { count: 0, earned: 0, redeemed: 0, history: [] };
+      cards.push({ bizId: zz.id, name: zz.name, card: S, count: s0.count, earned: s0.earned, redeemed: s0.redeemed, history: (s0.history || []).slice(0, 10) }); }
+    return { rewards: out, mobile: me.phone, stamps: cards };
   };
   /* merchant: store settings, team, rewards, Loyverse */
   var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['Cash', 'GCash', 'Maya', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
@@ -2193,6 +2242,10 @@ function createCore(env) {
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' }; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
+    if (f.stamps) { var sf = f.stamps, Fm = Pricing.store(cat, z.id), ids = Fm ? Fm.items.map(function (x) { return x.id; }) : [];
+      if (!Fm && sf.enabled) err('Stamp cards are for food stores.');
+      var need = Math.floor(+sf.need || 0); if (sf.enabled && (need < 2 || need > 30)) err('Stamps for a free item must be 2 to 30.');
+      z.stamps = { enabled: !!sf.enabled, name: str(sf.name, 40) || 'Stamp card', need: need || 10, items: (sf.items || []).filter(function (x) { return ids.indexOf(x) >= 0; }), minOrder: Math.max(0, +sf.minOrder || 0), rewardItems: (sf.rewardItems || []).filter(function (x) { return ids.indexOf(x) >= 0; }), rewardMax: Math.max(0, +sf.rewardMax || 0) }; }
     if (f.rewards) { var r = f.rewards, cur = Rules.rewardsOf(z); z.rewards = { enabled: !!r.enabled, loyverse: !!r.loyverse && (!!z.loyverseAllowed || z.id === 'pahuway') };
       ['pesoPerPoint', 'pointValue', 'signupBonus', 'birthdayBonus', 'minRedeem', 'redeemStep'].forEach(function (k) { var v = r[k] == null || r[k] === '' ? cur[k] : +r[k]; if (!(v >= 0)) err('Reward settings must be zero or more.'); z.rewards[k] = v; });
       if (!(z.rewards.pesoPerPoint > 0) || !(z.rewards.pointValue > 0) || !(z.rewards.redeemStep > 0)) err('Peso per point, point value and redeem step must be more than zero.'); }
@@ -3779,7 +3832,7 @@ function renderFood() {
     return;
   }
   $('#storeHead').innerHTML = `<button class="sm" data-go="home" title="Back to home" aria-label="Back to home">${F.photo ? `<img src="${esc(F.photo)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : ic('cup', 28)}</button><div><button class="backlink link" onclick="S.store=null;renderFood()">‹ All restaurants</button><h2>${esc(F.storeName)}</h2><p>${esc(F.address)}${F.hours ? ' · ' + esc(F.hours) : ''}</p>
-    <span class="pill">${F.open ? '● Open' : '● Closed'}</span>${F.deliveryEnabled ? '<span class="pill">Delivery</span>' : ''}${F.pickupEnabled ? '<span class="pill">Pick-up</span>' : ''}${Rules.rewardsOf(bizRec(F.bizId)).enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(Rules.rewardsOf(bizRec(F.bizId)).pesoPerPoint)}</span>` : ''}</div>`;
+    <span class="pill">${F.open ? '● Open' : '● Closed'}</span>${F.deliveryEnabled ? '<span class="pill">Delivery</span>' : ''}${F.pickupEnabled ? '<span class="pill">Pick-up</span>' : ''}${Rules.rewardsOf(bizRec(F.bizId)).enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(Rules.rewardsOf(bizRec(F.bizId)).pesoPerPoint)}</span>` : ''}${(S0 => S0.enabled ? `<span class="pill stpill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : '')(Rules.stampsOf(bizRec(F.bizId)))}</div>`;
   const cats = F.categories.filter(c => F.items.some(i => i.catId === c.id));
   if (S.cat !== 'all' && !cats.some(c => c.id === S.cat)) S.cat = 'all';
   $('#mcats').innerHTML = [{ id: 'all', name: 'All' }, ...cats].map(c => `<button class="${c.id === S.cat ? 'on' : ''}" onclick="S.cat='${c.id}';renderFood()">${esc(c.name)}</button>`).join('');
@@ -4084,22 +4137,35 @@ function verifyGate(next) {
   };
 }
 /* ================= DISCOUNT CODES & REWARD POINTS AT CHECKOUT ================= */
-const PROMO = { code: null, split: {}, redeem: {}, rewards: [] };
-async function loadRewards() { PROMO.rewards = []; if (!session) return []; try { const r = await api('myRewards', { token: session.token }); PROMO.rewards = r.rewards; PROMO.mobile = r.mobile; } catch (e) { } return PROMO.rewards; }
+const PROMO = { code: null, split: {}, redeem: {}, rewards: [], stamps: [], stamp: {} };
+async function loadRewards() { PROMO.rewards = []; if (!session) return []; try { const r = await api('myRewards', { token: session.token }); PROMO.rewards = r.rewards; PROMO.mobile = r.mobile; PROMO.stamps = r.stamps || []; } catch (e) { } return PROMO.rewards; }
 const bizRec = id => (CAT.businesses || []).find(b => b.id === id);
 const earnText = (id, amount) => { const n = Rules.pointsEstimate(bizRec(id), amount); return n > 0 ? n : 0; };
 const rwRule = p => `1 point for every ${peso(p.pesoPerPoint)} spent · 1 point = ${peso(p.pointValue)} off · redeem from ${p.minRedeem} points in steps of ${p.redeemStep}`;
-const promoFor = id => { const r = PROMO.rewards.find(x => x.bizId === id), pts = +PROMO.redeem[id] || 0; return Pricing.round((PROMO.split[id] || 0) + (r ? pts * r.program.pointValue : 0)); };
-const promoTotal = () => Object.keys(Object.assign({}, PROMO.split, PROMO.redeem)).reduce((t, id) => t + promoFor(id), 0);
+/* a stamp card: one circle per stamp (filled up to the current count), full cards ready to use */
+function stampCardHtml(s) {
+  const S = s.card, full = Math.floor(s.count / S.need), cur = full ? S.need : s.count % S.need, items = st => st.length ? st.map(id => ((Pricing.store(CAT, s.bizId) || { items: [] }).items.find(i => i.id === id) || {}).name).filter(Boolean).join(', ') : 'any item';
+  return `<div class="stcard"><div class="sthead"><b>${esc(S.name)}</b><span class="hint">${esc(s.name)}</span></div>
+    <div class="stdots">${Array.from({ length: S.need }, (_, i) => `<span class="${i < cur ? 'on' : ''} ${i === S.need - 1 ? 'gift' : ''}">${i < cur ? ic('check', 14) : i === S.need - 1 ? ic('star', 14) : ''}</span>`).join('')}</div>
+    <div class="hint">${full ? `<b class="ok">Card full: ${full > 1 ? full + ' free items' : '1 free item'} ready.</b> Tap "Use reward" at checkout.` : `${s.count} of ${S.need} stamps · ${S.need - s.count} more for a free item.`} 1 stamp per ${esc(items(S.items))}${S.minOrder ? ' (orders from ' + peso(S.minOrder) + ')' : ''}.</div></div>`;
+}
+const promoFor = id => { const r = PROMO.rewards.find(x => x.bizId === id), pts = +PROMO.redeem[id] || 0; return Pricing.round((PROMO.split[id] || 0) + (PROMO.stamp[id] || 0) + (r ? pts * r.program.pointValue : 0)); };
+const promoTotal = () => Object.keys(Object.assign({}, PROMO.split, PROMO.redeem, PROMO.stamp)).reduce((t, id) => t + promoFor(id), 0);
 function promoHtml() {
   return `<h3 class="ck">Discount code & reward points</h3><div class="pcrow"><input id="pcIn" placeholder="Discount code" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="pcBtn" type="button">Apply</button></div><div id="pcMsg" class="hint"></div><div id="ptBox"></div>`;
 }
 /* amounts(): { bizId: amount before discounts }; onChange(): recompute the summary */
 async function wirePromo(amounts, onChange) {
-  Object.assign(PROMO, { code: null, split: {}, redeem: {} });
+  Object.assign(PROMO, { code: null, split: {}, redeem: {}, stamp: {} });
   const pts = () => {
     const a = amounts(), list = PROMO.rewards.filter(r => a[r.bizId] > 0);
-    $('#ptBox').innerHTML = list.map(r => { const P = r.program, room = a[r.bizId] - (PROMO.split[r.bizId] || 0), opts = Rules.redeemOptions(P, r.balance, room);
+    /* stamp card: progress, and "Use reward" (cheapest qualifying item free) when the card is full */
+    const stHtml = Object.keys(a).filter(id => a[id] > 0 && Rules.stampsOf(bizRec(id)).enabled).map(id => { const S = Rules.stampsOf(bizRec(id)), mine = (PROMO.stamps || []).find(x => x.bizId === id), have = mine ? mine.count : 0;
+      const lines = id === cart.foodBiz ? (Pricing.food(CAT, { bizId: id, lines: cart.food, fulfillment: 'quote' }).lines || []) : [], rw = Rules.stampReward(S, lines), full = have >= S.need;
+      if (!full || !rw) delete PROMO.stamp[id]; else if (PROMO.stamp[id]) PROMO.stamp[id] = Math.min(rw.amount, a[id] - (PROMO.split[id] || 0));
+      return `<div class="ptrow">${ic('check')}<div><b>${esc(S.name)}: ${Math.min(have, S.need)}/${S.need} stamps</b><span class="hint">${full ? (rw ? `Your card is full. Use it for a free ${esc(rw.name)} (-${peso(rw.amount)}).` : 'Your card is full. Add a qualifying item to get it free.') : `${S.need - have} more for a free item. This order earns stamps when it is completed.`}</span></div>
+        ${full && rw ? `<label class="tog"><input type="checkbox" data-stamp="${esc(id)}" ${PROMO.stamp[id] ? 'checked' : ''}> Use reward</label>` : ''}</div>`; }).join('');
+    $('#ptBox').innerHTML = stHtml + list.map(r => { const P = r.program, room = a[r.bizId] - (PROMO.split[r.bizId] || 0) - (PROMO.stamp[r.bizId] || 0), opts = Rules.redeemOptions(P, r.balance, room);
       if (PROMO.redeem[r.bizId] && opts.indexOf(PROMO.redeem[r.bizId]) < 0) PROMO.redeem[r.bizId] = 0;
       const short = Math.max(0, P.minRedeem - r.balance), earn = earnText(r.bizId, Math.max(0, room - (+PROMO.redeem[r.bizId] || 0) * P.pointValue));
       return `<div class="ptrow">${ic('star')}<div><b>${esc(r.name)} reward points: ${r.balance}</b>
@@ -4107,6 +4173,7 @@ async function wirePromo(amounts, onChange) {
         ${PROMO.mobile ? `<span class="hint">Points are linked to your mobile number ${esc(PROMO.mobile)}.</span>` : ''}</div>
         <select data-redeem="${esc(r.bizId)}" ${opts.length ? '' : 'disabled'}><option value="0">${opts.length ? "Don't redeem points" : 'Redeem points (from ' + P.minRedeem + ' points)'}</option>${opts.map(o => `<option value="${o}" ${+PROMO.redeem[r.bizId] === o ? 'selected' : ''}>Redeem ${o} points (-${peso(o * P.pointValue)})</option>`).join('')}</select></div>`; }).join('');
     document.querySelectorAll('[data-redeem]').forEach(x => x.onchange = () => { PROMO.redeem[x.dataset.redeem] = +x.value; pts(); onChange(); });
+    document.querySelectorAll('[data-stamp]').forEach(x => x.onchange = () => { const id = x.dataset.stamp; if (x.checked) PROMO.stamp[id] = 1; else delete PROMO.stamp[id]; pts(); onChange(); });
   };
   $('#pcBtn').onclick = async () => {
     if (PROMO.code) { PROMO.code = null; PROMO.split = {}; $('#pcIn').value = ''; $('#pcIn').disabled = false; $('#pcBtn').textContent = 'Apply'; $('#pcMsg').textContent = ''; pts(); onChange(); return; }
@@ -4120,7 +4187,7 @@ async function wirePromo(amounts, onChange) {
   $('#pcIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#pcBtn').click(); } };
   await loadRewards(); pts(); onChange();
 }
-const promoPayload = () => ({ code: PROMO.code || undefined, redeem: Object.keys(PROMO.redeem).some(k => PROMO.redeem[k]) ? PROMO.redeem : undefined });
+const promoPayload = () => ({ code: PROMO.code || undefined, redeem: Object.keys(PROMO.redeem).some(k => PROMO.redeem[k]) ? PROMO.redeem : undefined, useStamp: Object.keys(PROMO.stamp).some(k => PROMO.stamp[k]) || undefined });
 
 /* Rentals: the customer reads and accepts the Rental Terms and Conditions before the checkout page opens */
 let RENTAL_OK = null;
@@ -4287,7 +4354,7 @@ function checkoutFood() {
       const pay = (document.querySelector('input[name=pay]:checked') || {}).value, red = promoTotal(), tot = Pricing.round(q.total - red);
       $('#fSum').innerHTML = `${q.lines.map(l => `<div class="l"><span>${l.qty}× ${esc(l.name)}${l.addons.length ? '<br><small>' + esc(l.addons.join(', ')) + '</small>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
         <div class="l"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div>
-        ${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(PROMO.split[F.bizId] || 0)}</span></div>` : ''}${PROMO.redeem[F.bizId] ? `<div class="l ok"><span>${PROMO.redeem[F.bizId]} reward points</span><span>-${peso(promoFor(F.bizId) - (PROMO.split[F.bizId] || 0))}</span></div>` : ''}
+        ${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(PROMO.split[F.bizId] || 0)}</span></div>` : ''}${PROMO.stamp[F.bizId] ? `<div class="l ok"><span>Free item (${esc(Rules.stampsOf(bizRec(F.bizId)).name)})</span><span>-${peso(PROMO.stamp[F.bizId])}</span></div>` : ''}${PROMO.redeem[F.bizId] ? `<div class="l ok"><span>${PROMO.redeem[F.bizId]} reward points</span><span>-${peso(promoFor(F.bizId) - (PROMO.split[F.bizId] || 0) - (PROMO.stamp[F.bizId] || 0))}</span></div>` : ''}
         ${st.ful === 'delivery' ? `<div class="l"><span>Delivery fee${q.km != null ? ' (' + q.km + ' km)' : ''}</span><span>${q.deliveryFee ? peso(q.deliveryFee) : 'Free'}</span></div><div class="hint" style="margin:-2px 0 6px" data-delrule>${esc(Pricing.deliveryText(CAT, F))}</div>` : ''}
         <div class="l t"><span>Total</span><span>${peso(tot)}</span></div>${(e => e ? `<div class="l earn"><span>${ic('star', 14)} Points you'll earn when completed</span><span>+${e}</span></div>` : '')(earnText(F.bizId, q.subtotal - promoFor(F.bizId)))}`;
       $('#ckBtn').textContent = pay === 'online' ? 'Pay ' + peso(tot) + ' online' : pay === 'transfer' ? 'Submit order · ' + peso(tot) : 'Place order · ' + peso(tot);
@@ -4375,6 +4442,7 @@ async function renderAccount() {
     <div class="acard vcard ${v}"><h3><span class="hl">${ic('id')} ID verification</span><span class="schip ${v === 'verified' ? 'done' : v === 'rejected' ? 'bad' : 'wait'}">${{ verified: 'Verified', pending: 'Under review', rejected: 'Not approved', unverified: 'Not yet verified' }[v]}</span></h3>
       <p class="meta">${v === 'verified' ? 'You can book stays and rentals.' : v === 'pending' ? 'We are reviewing your ID. You will be notified once it is approved.' : 'Needed before your first stay or rental booking.'}</p>${v === 'unverified' || v === 'rejected' ? `<button class="btn sm mt" onclick="verifyGate(()=>{closeSheet();renderAccount()})">Upload ID</button>` : ''}</div>
     <div class="acard"><h3><span class="hl">${ic('star')} Reward points</span></h3><div id="myRw"><p class="meta">Loading…</p></div></div>
+    <div class="acard" id="myStCard" style="display:none"><h3><span class="hl">${ic('check')} Stamp cards</span></h3><div id="mySt"></div></div>
     <div class="acard"><h3>Profile</h3>${profileFields(session.profile)}<div class="err" id="acErr"></div><button class="btn navy mt" id="acSave">Save profile</button></div>
     <div class="acard"><h3><span class="hl">${ic('bell')} Notifications</span></h3><p class="meta">Get alerts on this phone for order updates, your rider and messages, even when the app is closed.</p><div id="pushBox" class="mt"></div></div>
     <div class="acard"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
@@ -4385,6 +4453,7 @@ async function renderAccount() {
     loading(true, 'Saving…'); try { await api('changePassword', { token: session.token, current: $('#cpOld') ? $('#cpOld').value : '', password: pw }); loading(false); session.profile.hasPassword = true; store('tr4_session', session); toast('Password saved'); renderAccount(); } catch (x) { loading(false); $('#cpErr').textContent = x.message; } };
   try { const m = await api('me', { token: session.token }); session.profile = m.profile; store('tr4_session', session); } catch (x) { if (/sign in/i.test(x.message)) return signOut(); }
   loadRewards().then(rw => { const el2 = $('#myRw'); if (!el2) return;
+    const sc = PROMO.stamps || []; if (sc.length && $('#mySt')) { $('#myStCard').style.display = ''; $('#mySt').innerHTML = sc.map(stampCardHtml).join(''); }
     el2.innerHTML = rw.length ? rw.map(r => `<div class="rwrow"><div class="rwbal"><b>${r.balance}</b><span>points</span></div><div><b>${esc(r.name)}</b><span class="hint">Worth ${peso(r.balance * r.program.pointValue)} · earned ${r.earned} · redeemed ${r.redeemed}${r.source === 'loyverse' ? ' · includes in-store points' : ''}</span>
       <span class="hint">${r.balance >= r.program.minRedeem ? 'Ready to redeem at checkout' : 'Redeem once you reach ' + r.program.minRedeem + ' points (' + (r.program.minRedeem - r.balance) + ' to go)'}</span>
       ${r.history.length ? `<details><summary class="link">History</summary>${r.history.map(h => `<div class="hint">${new Date(h.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${h.points > 0 ? '+' : ''}${h.points} · ${esc(h.note || h.type)}</div>`).join('')}</details>` : ''}</div></div>`).join('')
@@ -4402,7 +4471,7 @@ function bookingCard(b) {
     + (b.kind === 'food' ? `<li>${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'} · ${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)}</li>` : '');
   return `<div class="trip"><div class="th"><span><span class="ref">${esc(b.ref)}</span><br><span class="hint">${kindIcon(b.kind)} ${esc(bizName(b.bizId))}</span></span>${statusChip(b.status)}</div>
     ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
-    ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
+    ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ((b.code || b.points) ? ' · ' : '') + 'Free ' + esc(b.stamp.name) + ' (stamp card) -' + peso(b.stamp.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
