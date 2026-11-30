@@ -132,6 +132,7 @@ function changeLine(b) {
   const c = b.change; if (!c) return '';
   if (c.status === 'pending' || c.status === 'awaiting_payment') return `<div class="warn">${ic('clock', 14)} Waiting for the customer to ${c.pay ? 'confirm and pay' : 'confirm'} the change: new total ${peso(c.newTotal)} (${peso(c.diff)} more)${c.status === 'awaiting_payment' ? ' · payment link opened' : ''}. Until then, the original order stands.</div>`;
   if (c.status === 'declined') return `<div class="hint">${ic('info', 14)} The customer kept the original order (your change for ${peso(c.newTotal)} was declined).</div>`;
+  if (c.status === 'applied' && (c.decidedAt || c.paidAt) && !Rules.CLOSED.includes(b.status)) return `<div class="okbox">${ic('check', 14)} <b>Customer confirmed the change</b> at ${new Date(c.paidAt || c.decidedAt).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}${c.paidAt ? ` and paid the ${peso(c.diff)} balance` : ''}. The items above are the updated order.</div>`;
   return '';
 }
 /* Merchant: change quantities, remove items, add items (with their add-ons) */

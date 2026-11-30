@@ -801,7 +801,8 @@ function createCore(env) {
     b.payments = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).concat([{ id: ch.hitpayId, amount: ch.diff, refunded: 0 }]);
     await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: 'Customer', role: 'customer' }, 'confirmed and paid by the customer');
     ch.status = 'applied'; ch.paidAt = now(); await env.db.put(T.book, b);
-    await event('change', b.ref + ': the customer confirmed the change and paid P' + ch.diff + '. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId, 'cust:' + b.email], b.ref, b.bizId, [], '', '', '');
+    await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' confirmed your change and paid the P' + ch.diff + ' balance (HitPay). Prepare the updated order: ' + itemsText(b.lines) + '. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', '');
+    await event('change', b.ref + ': we received your P' + ch.diff + ' payment. Your order now: ' + itemsText(b.lines) + ' (total P' + Rules.payable(b) + ').', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
     await notifyRiderChange(b);
     return true;
   }
@@ -812,13 +813,13 @@ function createCore(env) {
     if (!canEditItems(b)) { ch.status = 'expired'; await env.db.put(T.book, b); err('The store has already moved on with your original order.'); }
     if (!p.accept) {
       ch.status = 'declined'; ch.decidedAt = now(); b.updated = now(); await env.db.put(T.book, b);
-      await event('change', b.ref + ': the customer kept the original order (change declined).', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
+      await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' declined your change and kept the original order: ' + itemsText(b.lines) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
       return { booking: strip(b) };
     }
     if (!ch.pay) {
       await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: who.rec.name || who.email, role: 'customer' }, 'confirmed by the customer');
       ch.status = 'applied'; ch.decidedAt = now(); await env.db.put(T.book, b);
-      await event('change', b.ref + ': the customer confirmed the change. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
+      await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' confirmed your change. Prepare the updated order: ' + itemsText(b.lines) + '. New total P' + Rules.payable(b) + (b.payMethod === 'cod' ? ' (paid on delivery)' : ' (paid at pick-up)') + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
       await notifyRiderChange(b);
       return { booking: strip(b) };
     }

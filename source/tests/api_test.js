@@ -898,12 +898,14 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   edPr.status = 'completed'; await hook({ reference_number: edAcc.payRef, status: 'completed' });
   ed2 = edB(edRef);
   assert(ed2.change.status === 'applied' && ed2.lines.length === 3 && Rules.payable(ed2) === edPay0 && ed2.dueNow === edPay0 && ed2.payments.length === 2, 'balance paid (HitPay webhook): the change is applied, total back to P' + edPay0);
+  const edBizEv = re => DB.events.some(r => r.data.ref === edRef && r.data.aud.includes('biz:pahuway') && !r.data.aud.some(x => x.indexOf('cust:') === 0) && re.test(r.data.text));
+  assert(edBizEv(/confirmed your change and paid the P150 balance \(HitPay\)\. Prepare the updated order: .*Caramel/) && DB.events.some(r => r.data.ref === edRef && r.data.aud.join() === 'cust:ana@mail.com' && /we received your P150 payment/.test(r.data.text)), 'the store is told the customer confirmed and paid (with the items to prepare); the customer gets their own payment notice');
   const edRf1 = HPREF.calls.length;
   await ok('mEditOrder', { token: edSt, ref: edRef, lines: [{ keep: 0, qty: 1 }, { keep: 1, qty: 1 }] });
   assert(HPREF.calls[edRf1].pid === 'pay_' + ed2.change.hitpayId && HPREF.calls[edRf1].amount === car, 'removing the added caramel refunds it from the balance payment');
   await ok('mEditOrder', { token: edSt, ref: edRef, lines: [{ keep: 0, qty: 2 }, { keep: 1, qty: 1 }] });
   await ok('custChange', { token: cust, ref: edRef, accept: false });
-  assert(edB(edRef).change.status === 'declined' && edB(edRef).lines[0].qty === 1 && DB.events.some(r => r.data.ref === edRef && r.data.aud.includes('biz:pahuway') && /kept the original/.test(r.data.text)), 'declined: the original order stays and the store is told');
+  assert(edB(edRef).change.status === 'declined' && edB(edRef).lines[0].qty === 1 && DB.events.some(r => r.data.ref === edRef && r.data.aud.includes('biz:pahuway') && /kept the original order/.test(r.data.text)), 'declined: the original order stays and the store is told');
   await ok('mEditOrder', { token: edSt, ref: edRef, lines: [{ keep: 0, qty: 3 }, { keep: 1, qty: 1 }] });
   for (const st of ['Accepted', 'Preparing', 'Ready for Pick-up']) await ok('setStatus', { token: edSt, ref: edRef, status: st });
   assert(edB(edRef).change.status === 'expired', 'an unanswered change lapses once the order is ready for pick-up');
@@ -913,7 +915,8 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const edC = (await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }] })).refs[0];
   const edRf2 = HPREF.calls.length;
   await ok('mEditOrder', { token: edSt, ref: edC, lines: [{ keep: 0, qty: 2 }] }); assert(edB(edC).change && !edB(edC).change.pay, 'pay-at-pick-up order: a higher total also needs the customer\'s OK (paid at pick-up, no link)');
-  const edCa = await ok('custChange', { token: cust, ref: edC, accept: true }); assert(!edCa.payUrl && edB(edC).lines[0].qty === 2 && Rules.payable(edB(edC)) === 2 * car, 'customer confirms: new total P' + (2 * car) + ' to pay at pick-up');
+  const edCa = await ok('custChange', { token: cust, ref: edC, accept: true });
+  assert(DB.events.some(r => r.data.ref === edC && r.data.aud.includes('biz:pahuway') && /confirmed your change\. Prepare the updated order: 2 x Caramel/.test(r.data.text) && /paid at pick-up/.test(r.data.text)), 'cash order: the store is told the customer confirmed (pay at pick-up)'); assert(!edCa.payUrl && edB(edC).lines[0].qty === 2 && Rules.payable(edB(edC)) === 2 * car, 'customer confirms: new total P' + (2 * car) + ' to pay at pick-up');
   await ok('mEditOrder', { token: edSt, ref: edC, lines: [{ keep: 0, qty: 1 }] }); assert(Rules.payable(edB(edC)) === car && HPREF.calls.length === edRf2, 'lower total on a cash order: just less to pay, no refund');
   console.log('Rider is told when the items change');
   await ok('rAvailable', { token: rider, value: true }); await ok('rLocation', { token: rider, lat: 12.5712, lng: 122.1320, acc: 8 });
