@@ -586,7 +586,7 @@ function createCore(env) {
       a.licenseFile = (await env.files.save(f.licensePhoto, 'license-' + a.email, true)).id;
       await env.db.put(T.app, a);
       await event('application', 'New rider application: ' + a.name + ' (' + a.town + ')', ['super'], '', '', ['super'], 'New rider application: ' + a.name, a.name + ' - ' + a.vehicle + ' ' + a.plate + ' - ' + a.town + '\n' + a.phone + ' ' + a.email + "\nDriver's license " + a.licenseNo + '\n\nReview it in the Super Admin app > Rider applications.');
-      try { await env.mail(a.email, 'We received your rider application', 'Hi ' + a.name + ',\n\nThanks for applying to deliver with us. We will review your details and driver\'s license and contact you within 3 working days.\n\nBeyond Tech Solutions'); } catch (x) { }
+      try { await env.mail(a.email, 'We received your rider application', 'Hi ' + a.name + ',\n\nWe received your application to deliver with us. We will review your details and driver\'s license and contact you within 3 working days.\n\nBeyond Tech Solutions'); } catch (x) { }
       return {};
     }
     a.platformFee = { type: 'percent', value: 10 };
@@ -594,7 +594,7 @@ function createCore(env) {
     for (var i = 0; i < ph.length; i++) { try { a.photos.push((await env.files.save(ph[i], 'app-' + a.businessName, false)).url); } catch (x) { } }
     await env.db.put(T.app, a);
     await event('application', 'New business application: ' + a.businessName + ' (' + a.town + ')', ['super'], '', '', ['super'], 'New business application: ' + a.businessName, a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n\n' + a.description);
-    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for applying to list ' + a.businessName + '. Our team will contact you within 3 working days.\n\nBeyond Tech Solutions'); } catch (x) { }
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nWe received your application to list ' + a.businessName + '. Our team will contact you within 3 working days.\n\nBeyond Tech Solutions'); } catch (x) { }
     return {};
   };
   /* customer sign-in & profile */

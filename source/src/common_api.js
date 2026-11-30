@@ -83,7 +83,7 @@ function demoSeed(d) {
   const th = (id, type, ref, bizId, c, msgs) => { T('threads', { id, type, ref, bizId, email: c.email, name: c.name, created: msgs[0][2], updated: msgs[msgs.length - 1][2], last: { text: msgs[msgs.length - 1][1], name: msgs[msgs.length - 1][0], at: msgs[msgs.length - 1][2] } });
     msgs.forEach(([name, text, when, role], i) => T('messages', { id: id + '-' + i, threadId: id, at: when, role, name, email: role === 'customer' ? c.email : '', text })); };
   th('T-' + b1.ref, 'order', b1.ref, 'hiraya', mark, [['Mark Santos', 'Hi! Can we request an early check-in around 11 AM? We will be 6 adults.', at(-1, 9), 'customer'], ['Hiraya Admin', 'Hi Mark! 11 AM works. We will have the house ready. See you!', at(-1, 10), 'manager']]);
-  th('T-' + f1.ref, 'order', f1.ref, 'pahuway', ana, [['Ana Reyes', 'Please call when you are near the blue gate. Thanks!', at(0, 8, 10), 'customer']]);
+  th('T-' + f1.ref, 'order', f1.ref, 'pahuway', ana, [['Ana Reyes', 'Please call when you are near the blue gate.', at(0, 8, 10), 'customer']]);
   th('I-' + ana.email + '-hiraya', 'inquiry', '', 'hiraya', ana, [['Ana Reyes', 'Hello, is the beach house pet-friendly? We have a small dog.', at(0, 7, 50), 'customer']]);
   const ev = (type, text, aud, ref, bizId, w) => T('events', { id: 'ev-' + (++n), at: w, type, text, aud, ref: ref || '', bizId: bizId || '' });
   ev('new', 'New order ' + f1.ref + ' for Pahuway Café from Ana Reyes', ['biz:pahuway', 'super'], f1.ref, 'pahuway', at(0, 8, 5));
