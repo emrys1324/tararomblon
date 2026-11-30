@@ -247,10 +247,24 @@ function createEnv() {
     } catch (e) { console.error('push', e.message); return 'error'; }
   }
   const ph = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); // Philippine date
+  /* Gemini (Google AI) for the Explore search: GEMINI_API_KEY from Google AI Studio; GEMINI_MODEL optional (default: Google's latest Flash) */
+  const gemini = E('GEMINI_API_KEY') ? {
+    model: E('GEMINI_MODEL', 'gemini-flash-latest'),
+    async json(system, user, schema) {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(this.model) + ':generateContent', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': E('GEMINI_API_KEY') }, signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 2048, responseMimeType: 'application/json', responseJsonSchema: schema } }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + String((j.error && j.error.message) || '').slice(0, 160));
+      const text = (((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map(p => p.text || '').join('') : '';
+      try { return JSON.parse(text); } catch (e) { const m = text.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); throw new Error('Gemini returned no answer'); }
+    }
+  } : null;
   return {
     demo: false, defaultCatalog: null, siteUrl: appUrl(),   /* links in emails: the app's own domain, never the *.vercel.app address (override with APP_URL) */ notifyEmail: E('NOTIFY_EMAIL').toLowerCase(),
     now: () => new Date().toISOString(), today: ph, uuid: () => crypto.randomUUID(),
-    db, cache, files, hitpay, mail, loyverse, loyverseToken: E('LOYVERSE_TOKEN'),
+    db, cache, files, hitpay, mail, loyverse, gemini, loyverseToken: E('LOYVERSE_TOKEN'),
     /* public OAuth client ID for "Continue with Google" (not a secret) */
     googleClientId: E('GOOGLE_CLIENT_ID') || null, verifyGoogle,
     /* passwords: scrypt with a random salt per account */

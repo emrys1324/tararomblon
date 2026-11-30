@@ -696,3 +696,6 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 @media(max-width:380px){.phead .hbar{gap:6px}.phead .logo{font-size:16px}.phead #navBack{width:36px;height:36px;margin-right:0}.who{gap:8px}}
 .instdone{display:block;margin:10px auto 0;font-size:13px;color:var(--mute);text-decoration:underline;background:none}
 .menutop{margin:4px 0 12px}
+.aibox{margin-top:14px;padding:12px 14px;border-radius:14px;background:linear-gradient(180deg,#f3f6fc,#fffdfa);border:1px solid #d9e2f2}
+.aihead{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--navy);font-size:14px}.aians{margin:6px 0 8px;font-size:15px;line-height:1.45;color:var(--ink,#223)}
+.aifoot{margin:8px 0 0;font-size:12px}.aithink{margin:6px 0 0;animation:aip 1.2s ease-in-out infinite alternate}@keyframes aip{from{opacity:.45}to{opacity:1}}

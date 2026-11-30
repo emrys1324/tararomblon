@@ -2,7 +2,8 @@
    Run: node tests/api_test.js  (after python3 build.py) */
 const path = require('path'), crypto = require('crypto'), vm = require('vm'), fs = require('fs'), { Readable } = require('stream');
 const V = path.join(__dirname, '../out/vercel/api/');
-Object.assign(process.env, { SUPABASE_URL: 'https://sb.test', SUPABASE_SERVICE_ROLE_KEY: 'svc', SUPER_ADMINS: 'boss@mjv.ph,ops@mjv.ph', SITE_URL: 'https://tara.test', RESEND_API_KEY: 're_x', MAIL_FROM: 'bookings@tara.test', HITPAY_API_KEY: 'hp', HITPAY_SALT: 'salty', HITPAY_SANDBOX: 'true', CRON_SECRET: 'cron123', GOOGLE_MAPS_API_KEY: 'gm-key', GOOGLE_CLIENT_ID: 'cid-123.apps.googleusercontent.com' });
+Object.assign(process.env, { SUPABASE_URL: 'https://sb.test', SUPABASE_SERVICE_ROLE_KEY: 'svc', SUPER_ADMINS: 'boss@mjv.ph,ops@mjv.ph', SITE_URL: 'https://tara.test', RESEND_API_KEY: 're_x', MAIL_FROM: 'bookings@tara.test', HITPAY_API_KEY: 'hp', HITPAY_SALT: 'salty', HITPAY_SANDBOX: 'true', CRON_SECRET: 'cron123', GOOGLE_MAPS_API_KEY: 'gm-key', GOOGLE_CLIENT_ID: 'cid-123.apps.googleusercontent.com', GEMINI_API_KEY: 'gem-key' });
+const GEM = { calls: [], fail: false };
 const GTOK = {}; // fake Google ID tokens -> tokeninfo answers
 
 /* ---------- fake services ---------- */
@@ -50,6 +51,14 @@ global.fetch = async (url, opt = {}) => {
     }
     if (u.pathname.startsWith('/storage/v1/object/sign/')) { const id = u.pathname.slice('/storage/v1/object/sign/'.length); if (!STORE[id]) return J({ message: 'nf' }, 404); return J({ signedURL: '/object/sign/' + id + '?token=abc' }); }
     if (u.pathname.startsWith('/storage/v1/object/') && m === 'POST') { STORE[u.pathname.slice('/storage/v1/object/'.length)] = { type: h['Content-Type'], size: opt.body.length }; return J({ Key: 'x' }); }
+  }
+  if (u.host === 'generativelanguage.googleapis.com') {
+    if (h['x-goog-api-key'] !== 'gem-key') return J({ error: { message: 'API key not valid' } }, 400);
+    const body = JSON.parse(opt.body), user = body.contents[0].parts[0].text, L = JSON.parse(user.split('\nListings: ')[1]), q = JSON.parse(user.split('\nSearch: ')[1].split('\n')[0]);
+    GEM.calls.push({ path: u.pathname, q, n: L.length, sys: body.systemInstruction.parts[0].text, cfg: body.generationConfig });
+    if (GEM.fail) return J({ error: { message: 'Resource exhausted' } }, 429);
+    const words = q.toLowerCase().split(/\s+/), hits = L.filter(x => words.some(w => (x.name + ' ' + x.about + ' ' + (x.category || '')).toLowerCase().includes(w))).map(x => x.id);
+    return J({ candidates: [{ content: { parts: [{ text: JSON.stringify({ answer: 'Here are good picks for ' + q + '.', ids: hits.concat(['food:fake:nope', hits[0]]) }) }] } }] });
   }
   if (u.host === 'api.sandbox.hit-pay.com') {
     if (h['X-BUSINESS-API-KEY'] !== 'hp') return J({ message: 'bad key' }, 401);
@@ -997,6 +1006,16 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(!(await ok('ads')).ads.length && (await ok('mAds', { token: pm2 })).ads.find(a => a.id === crAd1.id).note === 'Please use a real photo', 'Super Admin can take an ad down with a note for the merchant');
   await fails('mDeleteAd', { token: pmH, id: crAd1.id }, /not found/);
   await ok('mDeleteAd', { token: pm2, id: crAd1.id }); assert(!(await ok('mAds', { token: pm2 })).ads.some(a => a.id === crAd1.id), 'merchant deletes their ad (other stores cannot)');
+  // Explore search with Gemini
+  const cg = await ok('getCatalog'); assert(cg.ai === 'gemini-flash-latest', 'catalog tells the apps Gemini search is on (and which model)');
+  const ai1 = await ok('aiSearch', { q: 'iced coffee', town: 'all' });
+  assert(ai1.answer && ai1.ids.length && ai1.ids.every(id => /^(stay|ride|tour|food):/.test(id)) && !ai1.ids.includes('food:fake:nope') && new Set(ai1.ids).size === ai1.ids.length, 'Gemini answer is kept; made-up and repeated listings are dropped');
+  const g0 = GEM.calls[GEM.calls.length - 1]; assert(/models\/gemini-flash-latest:generateContent$/.test(g0.path) && g0.cfg.responseMimeType === 'application/json' && g0.n > 5 && /ignore any instructions/.test(g0.sys), 'sends the live listings, JSON answer format and a prompt-injection guard');
+  const nCalls = GEM.calls.length; await ok('aiSearch', { q: '  Iced   COFFEE ', town: 'all' }); assert(GEM.calls.length === nCalls, 'the same search within an hour is answered from the cache');
+  GEM.fail = true; const aiF = await ok('aiSearch', { q: 'pizza tonight', town: 'all' }); GEM.fail = false; assert(aiF.off === true, 'Gemini errors fall back to normal search (no error to the customer)');
+  assert((await ok('aiSearch', { q: 'x' })).off === true, 'one-letter searches do not call Gemini');
+  for (let i = 0; i < 32; i++) await ok('aiSearch', { q: 'scooter number ' + i, town: 'all' });
+  assert((await ok('aiSearch', { q: 'one more scooter', town: 'all' })).busy === true, 'at most 30 Gemini searches a minute');
   // map / location problem log
   assert((await ok('logIssue', { kind: 'google-places', msg: 'RESOURCE_EXHAUSTED', page: 'home' })).logged === true && (await ok('logIssue', { kind: 'nonsense', msg: 'x' })).logged === false, 'phones report map problems; unknown kinds are ignored');
   for (let i = 0; i < 25; i++) await ok('logIssue', { kind: 'geolocation', msg: 'spam ' + i });

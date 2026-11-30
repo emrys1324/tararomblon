@@ -14,7 +14,7 @@ const feeText = f => !f ? '0%' : f.type === 'fixed' ? peso(f.value) + ' per tran
 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
-  try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; if (r.catalog) CAT = r.catalog; } catch (e) { }
+  try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; window.AI_MODEL = r.ai || null; if (r.catalog) CAT = r.catalog; } catch (e) { }
   CAT = Pricing.norm(CAT);
   CAT.businesses = CAT.businesses || clone(DEFAULT_CATALOG.businesses); CAT.settings = Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {});
   const s = await restoreStaff('tr5_staff_admin', me => me.role === 'super');
@@ -517,6 +517,11 @@ function vSettings() {
       <p class="hint">Rider pays the store at pick-up: the rider pays the food amount to the store when picking up, collects everything from the customer and keeps the customer's delivery fee (the Rider app shows both amounts). The merchant: the rider hands all cash to the merchant after delivery. Tara Romblon: the rider remits all COD cash to Tara Romblon, which then pays the merchant through Payouts.</p></div>
     <div class="acard"><h3><span class="hl">${ic('bell')} Email notifications</span></h3><p class="hint">In-app notifications are always on. Email copies go to:</p>${aIn('settings.email.customers', 'Customers (bookings, status updates, messages, verification)', 'bool')}${aIn('settings.email.merchants', 'Merchants (new orders, payments, messages)', 'bool')}${aIn('settings.email.admins', 'Super Admins (new transactions, applications, ID reviews)', 'bool')}${aIn('settings.email.riders', 'Riders (assignments, ready for pick-up)', 'bool')}
       <p class="hint mt">Emails are sent through Resend. The free plan allows 100 emails a day and 3,000 a month; turn off groups you don't need if you reach the limit.</p></div>
+    <div class="acard" id="aiCard"><h3><span class="hl">${ic('star')} Explore search with Google Gemini</span></h3>
+      <p class="hint">When a customer taps Search on the Explore page, Gemini reads the live listings and answers with a short reply and the best matches, in English, Filipino or Romblomanon. Typing still shows the normal results instantly.</p>
+      <p class="${window.AI_MODEL ? 'okline' : 'warn'}">${window.AI_MODEL ? 'Connected · model ' + esc(window.AI_MODEL) : 'Not connected. Add <b>GEMINI_API_KEY</b> (from Google AI Studio) in Vercel → Settings → Environment Variables, then redeploy.'}</p>
+      <div class="agrid mt">${aIn('settings.aiSearch', 'Use Gemini for Explore search', 'bool')}${aIn('settings.aiDailyLimit', 'Most Gemini searches per day (cost cap)', 'num')}</div>
+      <p class="hint">Same searches within an hour are answered from memory and don't count. Past the daily cap, customers get the normal results only.</p></div>
     <div class="acard" id="issCard"><h3><span class="hl">${ic('pin')} Map &amp; location problems</span></h3><p class="hint">Problems customers' phones reported with the Google map, address search or current location (last 100). Empty means nothing has failed.</p><div id="issList" class="meta">Loading…</div></div>
     <div class="savebar ${ADM.dirty ? 'show' : ''}" id="saveBar"><span>Unsaved changes</span><div style="display:flex;gap:8px"><button class="btn ghost sm" onclick="admDiscard()">Discard</button><button class="btn sm" onclick="admSave()">Save changes</button></div></div>`);
   document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { setP(ADM.draft, b.dataset.set, b.dataset.val); admDirty(); vSettings(); });

@@ -308,6 +308,17 @@ Example: 3.2 km → 2 started km → ₱20 fee: customer ₱14, store ₱6, ride
 - **Privacy:** only the customer, that store's users and Super Admins can see the location. It is only shared while the delivery is in progress, and it's cleared afterwards.
 - **Maps:** Google Maps is used when a key is set. Without one, the apps use OpenStreetMap, the same map as the delivery pin.
 
+### Explore search with Google Gemini
+
+When a customer taps **Search** on the Explore page (or searches from the home screen), the server sends their words and the live listings (names, towns, prices, short descriptions; no customer data) to Google Gemini. Gemini returns a short answer in the customer's language and up to 8 matching listings, shown in a **Tara AI** box above the normal results. Typing still shows the normal results instantly.
+
+Setup:
+1. Create an API key in Google AI Studio (aistudio.google.com → Get API key). Turn on billing in Google Cloud for higher limits.
+2. Vercel → Project → Settings → Environment Variables: `GEMINI_API_KEY` = the key. Optional `GEMINI_MODEL` (default `gemini-flash-latest`, Google's current Flash model). Redeploy.
+3. Super Admin → Settings → **Explore search with Google Gemini** shows "Connected" with the model, has an on/off switch and a daily cap (default 1,000 searches a day).
+
+Cost control: the same search within an hour is answered from memory, at most 30 Gemini searches run per minute, and past the daily cap customers get the normal results only. If Gemini fails or isn't set up, the normal results show as before.
+
 ### Back button and phone screens
 
 Every app (customer, merchant, rider, Super Admin) remembers each screen change: pages, tabs, the store you opened and pop-ups. The phone's Back button, the top-left Back button and a pop-up's **Back** button all return to the previous screen, in order. A pop-up opened from another pop-up shows **Back** (returns to the first, with anything typed still there) and **✕** (closes both). After an order or payment is finished, Back closes the confirmation instead of reopening the checkout. Screens and pop-ups are checked to fit phones from 320 px wide with no sideways scrolling.

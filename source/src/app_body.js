@@ -53,7 +53,7 @@ const isBusy = (type, id, a, b) => BUSY.some(x => x.type === type && x.itemId ==
   cart.booking.some(x => { if (x.type !== type || x.itemId !== id) return false; const r = cartRange(x); return a < r[1] && b > r[0]; });
 
 async function loadCatalog() {
-  try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; if (r.catalog) CAT = r.catalog; } catch (e) { toast('Could not load latest rates: ' + e.message); }
+  try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; if (r.catalog) CAT = r.catalog; } catch (e) { toast('Could not load latest rates: ' + e.message); }
   try { const r = await api('availability'); BUSY = r.busy || []; } catch (e) { }
   $('#brandName').textContent = CAT.business.name; $('#footBrand').textContent = CAT.business.name;
   const c = [CAT.business.phone && 'Tel: ' + CAT.business.phone, CAT.business.facebook && CAT.business.facebook].filter(Boolean).join('\n');
@@ -1120,10 +1120,35 @@ function searchAll(q) {
   };
 }
 function xrow(img, icon, title, sub, price, onclick) { return `<button class="xrow" onclick="${onclick}"><div class="xi">${img ? `<img src="${esc(img)}" alt="">` : ic(icon, 24)}</div><div><b>${esc(title)}</b><span>${esc(sub)}</span></div><span class="xp">${price}</span></button>`; }
+/* ===== Explore: Gemini answers the search when the customer taps Search (keyword results still show as they type) ===== */
+const AI = { q: '', town: '', state: '', res: null, seq: 0 };
+function aiRow(id) {
+  const [k, a, b2] = id.split(':');
+  if (k === 'stay') { const s = CAT.stays.find(x => x.id === a); return s && xrow(s.photo, 'bed', s.name, s.location + ' · up to ' + s.maxGuests + ' guests', peso(s.rate) + '/night', `openStay('${s.id}')`); }
+  if (k === 'ride') { const u = CAT.rentals.units.find(x => x.id === a); return u && xrow(u.photo, 'scooter', u.name, u.desc, peso(u.dailyRate) + '/day', `openRide('${u.id}')`); }
+  if (k === 'tour') { const t = CAT.tours.find(x => x.id === a); return t && xrow(t.photo, 'boat', t.name, bizName(t.bizId) + ' · ' + townOf(t), peso(Pricing.off(t.rate, Pricing.promo(t))) + '/' + (t.rateUnit === 'group' ? 'group' : 'pax'), `openTour('${t.id}')`); }
+  if (k === 'food') { const F = Pricing.stores(CAT).find(x => x.bizId === a), i = F && F.items.find(x => x.id === b2); return i && xrow(i.photo, 'cup', i.name, F.storeName + ' · ' + (i.desc || ''), peso(Pricing.off(i.price, Pricing.promo(i))), `S.store='${esc(F.bizId)}';openItem('${i.id}','${esc(F.bizId)}')`); }
+  return '';
+}
+function aiBox(q) {
+  if (!q || AI.q !== q.trim() || !AI.state) return '';
+  if (AI.state === 'loading') return `<div class="aibox"><div class="aihead">${ic('star', 16)} Tara AI</div><p class="meta aithink">Looking for the best matches…</p></div>`;
+  if (AI.state !== 'done' || !AI.res) return '';
+  const rows = AI.res.ids.map(aiRow).filter(Boolean).join('');
+  return `<div class="aibox"><div class="aihead">${ic('star', 16)} Tara AI</div>${AI.res.answer ? `<p class="aians">${esc(AI.res.answer)}</p>` : ''}${rows}<p class="hint aifoot">Suggestions by Google Gemini, which receives your search words (not your account details). Check details before booking.</p></div>`;
+}
+async function aiAsk() {
+  const q = $('#exQ').value.trim(); if (!window.AI_ON || q.length < 2 || (CAT.settings || {}).aiSearch === false) return;
+  if (AI.q === q && AI.town === S.town && AI.state) return;
+  const my = ++AI.seq; Object.assign(AI, { q, town: S.town, state: 'loading', res: null }); renderExplore();
+  try { const r = await api('aiSearch', { q, town: S.town }); if (my !== AI.seq) return; AI.state = r && !r.off ? 'done' : ''; AI.res = r && !r.off ? r : null; }
+  catch (e) { if (my !== AI.seq) return; AI.state = ''; }
+  if (currentView === 'explore') renderExplore();
+}
 function renderExplore() {
   const q = $('#exQ').value, r = searchAll(q);
   const n = r.stays.length + r.rides.length + r.food.length + r.tours.length;
-  let h = '';
+  let h = aiBox(q);
   if (!q) h += `<div class="kpills xcats"><button data-go="food">${ic('cup')} Food</button><button data-go="rentals">${ic('scooter')} Rentals</button><button data-go="stays">${ic('home')} Stays${isLive('stays') ? '' : '<span class="soonb on">Soon</span>'}</button><button data-go="tours">${ic('palm')} Things to do${isLive('tours') ? '' : '<span class="soonb on">Soon</span>'}</button></div>`;
   if (q) h += `<p class="meta" style="margin-top:14px">${n} result${n === 1 ? '' : 's'} for “${esc(q)}”</p>`;
   if (r.stays.length) h += `<div class="xsec">Stays</div>` + r.stays.map(s => xrow(s.photo, 'bed', s.name, s.location + ' · up to ' + s.maxGuests + ' guests', peso(s.rate) + '/night', `openStay('${s.id}')`)).join('');
@@ -1131,8 +1156,8 @@ function renderExplore() {
   if (r.tours.length) h += `<div class="xsec">Tours & services</div>` + r.tours.map(t => xrow(t.photo, 'boat', t.name, bizName(t.bizId) + ' · ' + townOf(t), peso(Pricing.off(t.rate, Pricing.promo(t))) + '/' + (t.rateUnit === 'group' ? 'group' : 'pax'), `openTour('${t.id}')`)).join('');
   if (r.food.length) h += `<div class="xsec">Food</div>` + r.food.map(i => xrow(i.photo, 'cup', i.name, i.store.storeName + ' · ' + i.desc, peso(Pricing.off(i.price, Pricing.promo(i))), `S.store='${esc(i.store.bizId)}';openItem('${i.id}','${esc(i.store.bizId)}')`)).join('');
   const tq = q.trim().toLowerCase(), townHit = tq && TOWNS.find(t => t.toLowerCase() === tq || t.toLowerCase().startsWith(tq));
-  if (!n && townHit) h += emptyTown('listings').replace(esc(locLabel()), esc(townHit));
-  else if (!n) h += `<div class="empty"><div class="big">${ic('search', 40)}</div>Nothing found in ${esc(locLabel())}. Try “NMAX”, “ramen”, “pizza” or “latte”.</div>`;
+  if (!n && townHit && !(AI.res && AI.q === q.trim() && AI.res.ids.length)) h += emptyTown('listings').replace(esc(locLabel()), esc(townHit));
+  else if (!n && !(AI.q === q.trim() && AI.state)) h += `<div class="empty"><div class="big">${ic('search', 40)}</div>Nothing found in ${esc(locLabel())}. Try “NMAX”, “ramen”, “pizza” or “latte”.</div>`;
   if (!q) { const c = townCounts(); h += `<div class="xsec">Browse by town</div>` + ISLANDS.map(i => `<div class="tisl"><div class="tislh2">${esc(i.name)}</div><div class="tgrid">${i.towns.map(t => `<button class="tbtn ${S.town === t ? 'on' : ''}" onclick="setTown('${t}')">${t}${c[t] ? '<i>' + c[t] + '</i>' : ''}</button>`).join('')}</div></div>`).join(''); }
   $('#exResults').innerHTML = h;
 }
@@ -1253,8 +1278,8 @@ function renderRiderApply() {
 
 /* ================= SEARCH BARS ================= */
 function setupSearch() {
-  $('#homeSearch').addEventListener('submit', e => { e.preventDefault(); $('#exQ').value = $('#homeQ').value; go('explore'); });
-  $('#exSearch').addEventListener('submit', e => { e.preventDefault(); $('#exQ').blur(); renderExplore(); });
+  $('#homeSearch').addEventListener('submit', e => { e.preventDefault(); $('#exQ').value = $('#homeQ').value; go('explore'); aiAsk(); });
+  $('#exSearch').addEventListener('submit', e => { e.preventDefault(); $('#exQ').blur(); renderExplore(); aiAsk(); });
   $('#exQ').addEventListener('input', () => renderExplore());
   const sIn = $('#sIn'), sOut = $('#sOut'), sG = $('#sGuests');
   const showDates = () => { sIn.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.sIn)); sOut.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.sOut)); };
