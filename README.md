@@ -40,6 +40,7 @@ There are no npm packages to install. The functions use Node's built-in `fetch` 
 - **COD ceiling ₱500** (Super Admin → Settings → "Cash on delivery ceiling", total incl. delivery fee). Over ₱500, checkout offers only online payment and says why; if a COD order still reaches the server over ₱500 (e.g. the delivery fee pushed it over), it is **switched to GCash / HitPay automatically** and the customer gets the payment link.
 - **Riders:** once a COD order is accepted (until it is picked up), the top of the order card shows **"Pay {store} ₱X — the full order total, in cash at pick-up · then collect ₱Y from the customer"**, above the existing cash-on-delivery breakdown.
 - In the rider's **Cash on delivery** card, step 1 lists each item with its price, any discount, and **Total to pay {store}** (the cash the rider pays at pick-up). After pick-up it collapses to the amount paid.
+- **Merchant order cards** list each food item with its price, any discount, and the total: **Rider pays you at pick-up ₱X** for COD deliveries (the same amount the rider sees), otherwise **Items total**.
 
 ## New: customers stay signed in after paying with GCash / HitPay
 

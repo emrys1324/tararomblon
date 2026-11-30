@@ -73,7 +73,7 @@ function card(b) {
     ${progressBar(b, true)}
     <div class="cgrid">
       <div><span class="lbl">Customer</span><b>${esc(c.name)}</b><br><a href="tel:${esc(String(c.phone).replace(/\s/g, ''))}">${esc(c.phone)}</a><br><a href="mailto:${esc(b.email)}?subject=${subj}">${esc(b.email)}</a><br><span class="hint">${esc(c.address)}</span></div>
-      <div><span class="lbl">${b.kind === 'food' ? 'Order' : 'Booking'}</span>${b.lines.map(l => `<div>${esc(l.type ? l.label : l.qty + ' x ' + l.name)}${l.addons && l.addons.length ? ` <span class="hint">(${esc(l.addons.join(', '))})</span>` : ''}${l.note ? ` <span class="hint">"${esc(l.note)}"</span>` : ''}${l.type ? `<br><span class="hint">${esc(bookingDates(l))}${l.type === 'stay' ? ' · ' + l.guests + ' guest(s)' : l.type === 'tour' ? ' · ' + l.pax + ' pax' : ' · ' + l.helmets + ' helmet(s) · ' + esc(l.pickup) + ' to ' + esc(l.ret)}</span>` : ''}</div>`).join('')}
+      <div><span class="lbl">${b.kind === 'food' ? 'Order' : 'Booking'}</span>${b.kind === 'food' ? foodItems(b) : b.lines.map(l => `<div>${esc(l.type ? l.label : l.qty + ' x ' + l.name)}${l.addons && l.addons.length ? ` <span class="hint">(${esc(l.addons.join(', '))})</span>` : ''}${l.note ? ` <span class="hint">"${esc(l.note)}"</span>` : ''}${l.type ? `<br><span class="hint">${esc(bookingDates(l))}${l.type === 'stay' ? ' · ' + l.guests + ' guest(s)' : l.type === 'tour' ? ' · ' + l.pax + ' pax' : ' · ' + l.helmets + ' helmet(s) · ' + esc(l.pickup) + ' to ' + esc(l.ret)}</span>` : ''}</div>`).join('')}
         ${b.kind === 'food' && b.fulfillment === 'delivery' ? `<div class="hint" style="margin-top:4px">${ic('pin', 14)} ${esc(b.landmark || c.address)}${b.lat ? ` · <a href="https://maps.google.com/?q=${b.lat},${b.lng}" target="_blank" rel="noopener">map pin</a>` : ''}</div>` : ''}</div>
       <div><span class="lbl">Payment</span><b>${peso(Rules.payable(b))}</b> <span class="hint">${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)} · ${esc(b.payStatus)}</span>
         ${b.kind === 'food' && b.fulfillment === 'delivery' && b.quote.riderFee != null ? `<br><span class="hint" data-delsplit>${ic('bike', 14)} Delivery${b.quote.km != null ? ' ' + b.quote.km + ' km' : ''}: customer pays ${peso(b.quote.deliveryFee)}${+b.quote.storeDeliveryShare ? ' · your rider subsidy ' + peso(b.quote.storeDeliveryShare) + ' (taken from your payout)' : ''}</span>` : ''}
@@ -122,6 +122,14 @@ function lvPanel(v) {
     } catch (x) { msg.innerHTML = `<span class="err" style="margin:0">${esc(x.message)}</span>`; }
     btn.disabled = false;
   };
+}
+/* food order: each item with its price, discounts, and the items total (for COD deliveries: the cash the rider pays the store at pick-up) */
+function foodItems(b) {
+  const R = Rules.reductions(b), disc = Rules.r2(R.total + (+b.discount || 0)), a = Rules.codAmounts(b), pay = a && a.mode === 'payStore';
+  const tot = pay ? a.payStore : Rules.r2(Math.max(0, Rules.gross(b) - disc));
+  return `<div class="coditems mitems">${(b.lines || []).map(l => `<div><span>${esc(l.qty + ' × ' + l.name)}${l.addons && l.addons.length ? ' <i>(' + esc(l.addons.join(', ')) + ')</i>' : ''}${l.note ? ' <i>"' + esc(l.note) + '"</i>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
+    ${disc > 0 ? `<div class="cdisc"><span>Discount${b.code ? ' (code ' + esc(b.code.code) + ')' : ''}${b.points ? ' (' + b.points.points + ' points)' : ''}${b.discount ? ' (manual)' : ''}</span><span>-${peso(disc)}</span></div>` : ''}
+    <div class="ctot"><span>${pay ? 'Rider pays you at pick-up' : 'Items total'}</span><b>${peso(tot)}</b></div></div>`;
 }
 function wireCards(root) {
   root.querySelectorAll('[data-asgn]').forEach(btn => btn.onclick = () => { const s = root.querySelector(`[data-rsel="${btn.dataset.asgn}"]`); if (s) { s.hidden = false; btn.hidden = true; s.focus(); } });
