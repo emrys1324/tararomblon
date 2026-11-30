@@ -997,6 +997,11 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(!(await ok('ads')).ads.length && (await ok('mAds', { token: pm2 })).ads.find(a => a.id === crAd1.id).note === 'Please use a real photo', 'Super Admin can take an ad down with a note for the merchant');
   await fails('mDeleteAd', { token: pmH, id: crAd1.id }, /not found/);
   await ok('mDeleteAd', { token: pm2, id: crAd1.id }); assert(!(await ok('mAds', { token: pm2 })).ads.some(a => a.id === crAd1.id), 'merchant deletes their ad (other stores cannot)');
+  // map / location problem log
+  assert((await ok('logIssue', { kind: 'google-places', msg: 'RESOURCE_EXHAUSTED', page: 'home' })).logged === true && (await ok('logIssue', { kind: 'nonsense', msg: 'x' })).logged === false, 'phones report map problems; unknown kinds are ignored');
+  for (let i = 0; i < 25; i++) await ok('logIssue', { kind: 'geolocation', msg: 'spam ' + i });
+  const mpIss = (await ok('adminIssues', { token: admin })).issues; assert(mpIss.length === 20 && mpIss[mpIss.length - 1].kind === 'google-places', 'problem log is rate limited (20 a minute) and newest first');
+  await fails('adminIssues', { token: pmH }, /.+/); assert(!(await ok('adminIssues', { token: admin, clear: true })).issues.length && !(await ok('adminIssues', { token: admin })).issues.length, 'only Super Admin reads and clears the map problem log');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   assert(appLinks.length && appLinks.every(m => m.text.includes('Open the app: https://app.tararomblon.com')) && !MAILS.some(m => /vercel\.app|tara\.test\//.test(m.text || '')), 'email links point to app.tararomblon.com (' + appLinks.length + ' emails checked), never the vercel.app address');
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');

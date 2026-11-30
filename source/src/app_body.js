@@ -691,33 +691,45 @@ function checkoutBooking() {
   })));
 }
 
+/* map / location problems are reported (once per kind per visit) so Super Admin can see what fails on customers' phones */
+const _mapLogged = {};
+function mapIssue(kind, msg) { if (_mapLogged[kind]) return; _mapLogged[kind] = 1; try { api('logIssue', { kind, msg: String(msg || '').slice(0, 200), page: currentView || '' }).catch(() => {}); } catch (e) { } }
+/* free address search: Photon first, then OpenStreetMap Nominatim; results as { name, label, lat, lng } */
+const _osmLabel = p => [p.name, p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.district || p.locality, p.city || p.county, p.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
+async function freeSearch(v, F) {
+  try { const r = await fetch('https://photon.komoot.io/api/?' + new URLSearchParams({ q: v, lat: F.lat, lon: F.lng, limit: 6, lang: 'en', bbox: '116.9,4.5,126.7,21.2' })); if (!r.ok) throw new Error('Photon ' + r.status); const j = await r.json();
+    return (j.features || []).filter(f => f.properties && f.properties.countrycode === 'PH').map(f => ({ name: f.properties.name || _osmLabel(f.properties), label: _osmLabel(f.properties), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] })); }
+  catch (e) { mapIssue('photon-search', e.message); }
+  const r2 = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: v, format: 'jsonv2', countrycodes: 'ph', limit: 6, viewbox: (F.lng - 0.6) + ',' + (F.lat + 0.6) + ',' + (+F.lng + 0.6) + ',' + (F.lat - 0.6), 'accept-language': 'en' }));
+  if (!r2.ok) { mapIssue('nominatim-search', 'Nominatim ' + r2.status); throw new Error('search unavailable'); }
+  return (await r2.json()).map(x => ({ name: x.name || String(x.display_name).split(',')[0], label: x.display_name, lat: +x.lat, lng: +x.lon }));
+}
 /* the delivery address comes from the map: search pick, or the address of the pinned spot */
 function setPinAddr(t) { window._pinAddr = String(t || ''); window._pinSeq = (window._pinSeq || 0) + 1; const a = $('#pinAddr'); if (a) a.textContent = t ? '📍 Deliver to: ' + t : '📍 Pin set — finding the address…'; }
 async function revGeocode(lat, lng) {
   const my = window._pinSeq;
-  try { const r = await fetch('https://photon.komoot.io/reverse?' + new URLSearchParams({ lat, lon: lng, lang: 'en' })); const j = await r.json(), p = ((j.features || [])[0] || {}).properties || {};
-    const t = [p.name, p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.district || p.locality, p.city || p.county, p.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
+  try { let t = '';
+    try { const r = await fetch('https://photon.komoot.io/reverse?' + new URLSearchParams({ lat, lon: lng, lang: 'en' })); if (!r.ok) throw new Error('Photon ' + r.status); const j = await r.json(); t = _osmLabel(((j.features || [])[0] || {}).properties || {}); }
+    catch (e) { mapIssue('photon-reverse', e.message); const r2 = await fetch('https://nominatim.openstreetmap.org/reverse?' + new URLSearchParams({ lat, lon: lng, format: 'jsonv2', zoom: 18, 'accept-language': 'en' })); if (!r2.ok) throw new Error('Nominatim ' + r2.status); t = ((await r2.json()).display_name || ''); }
     if (window._pinSeq === my) { if (t) setPinAddr(t); else { const a = $('#pinAddr'); if (a) a.textContent = '📍 Pin set (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '). Add directions in Notes if needed.'; } }
   } catch (e) { if (window._pinSeq === my) { const a = $('#pinAddr'); if (a) a.textContent = '📍 Pin set. Add directions for the rider in Notes if needed.'; } }
 }
 /* Free address suggestions (OpenStreetMap / Photon), used when Google's address search is unavailable (no key, or over its daily limit) */
-function osmSearch(F, setPin) {
+function osmSearch(F, setPin, initial) {
   const box = $('#mapSearch'); if (!box) return;
   box.innerHTML = `<div class="osmsearch"><input id="osmQ" type="search" placeholder="Search your address or a landmark" autocomplete="off" aria-label="Search address"><div class="osmlist" id="osmList" role="listbox"></div></div>`;
   const q = $('#osmQ'), list = $('#osmList'); let t = null, seq = 0;
-  const label = p => [p.name, p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.district || p.locality, p.city || p.county, p.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
   q.oninput = () => { clearTimeout(t); const v = q.value.trim(); if (v.length < 3) { list.innerHTML = ''; return; }
     t = setTimeout(async () => { const my = ++seq;
-      try { const r = await fetch('https://photon.komoot.io/api/?' + new URLSearchParams({ q: v, lat: F.lat, lon: F.lng, limit: 6, lang: 'en', bbox: '116.9,4.5,126.7,21.2' })); const j = await r.json(); if (my !== seq) return;
-        const it = (j.features || []).filter(f => f.properties && f.properties.countrycode === 'PH');
-        list.innerHTML = it.length ? it.map((f, i) => `<button type="button" role="option" data-osm="${i}">${ic('pin', 14)} <span><b>${esc(f.properties.name || label(f.properties))}</b><small>${esc(label(f.properties))}</small></span></button>`).join('') : '<div class="hint" style="padding:8px">No matches. Try a barangay or landmark, or tap the map.</div>';
-        list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm], [lng, lat] = f.geometry.coordinates, nm = f.properties.name || label(f.properties);
-          setPin(lat, lng, true); list.innerHTML = ''; q.value = nm; setPinAddr(label(f.properties) || nm); });
+      try { const it = await freeSearch(v, F); if (my !== seq) return;
+        list.innerHTML = it.length ? it.map((f, i) => `<button type="button" role="option" data-osm="${i}">${ic('pin', 14)} <span><b>${esc(f.name)}</b><small>${esc(f.label)}</small></span></button>`).join('') : '<div class="hint" style="padding:8px">No matches. Try a barangay, landmark or street, or tap the map.</div>';
+        list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; setPin(f.lat, f.lng, true); list.innerHTML = ''; q.value = f.name; setPinAddr(f.label || f.name); });
       } catch (e) { if (my === seq) list.innerHTML = '<div class="hint" style="padding:8px">Address search is unavailable right now. Tap the map or use your current location.</div>'; } }, 350); };
+  if (initial) { q.value = initial; q.oninput(); q.focus(); }
 }
 /* Google Maps location picker for delivery: address search (Places), tap or drag the pin, store marker, address of the pin */
 async function googlePicker(elId, F, setPin, fallback) {
-  window.gm_authFailure = () => { console.warn('Google Maps key rejected'); const m = $('#' + elId); if (m && fallback) { window._pinMove = null; const n = m.cloneNode(false); m.replaceWith(n); fallback(); } };
+  window.gm_authFailure = () => { console.warn('Google Maps key rejected'); mapIssue('google-key', 'Google Maps rejected the key on ' + location.host); const m = $('#' + elId); if (m && fallback) { window._pinMove = null; const n = m.cloneNode(false); m.replaceWith(n); fallback(); } };
   await loadGoogle();
   const [{ Map, Circle }, { AdvancedMarkerElement }] = await Promise.all([google.maps.importLibrary('maps'), google.maps.importLibrary('marker')]);
   const el = $('#' + elId); if (!el) return;
@@ -741,14 +753,18 @@ async function googlePicker(elId, F, setPin, fallback) {
     const pac = new PlaceAutocompleteElement({ includedRegionCodes: ['ph'], locationBias: { center: store, radius: Math.max(5000, max * 1000) } });
     pac.setAttribute('placeholder', 'Search your address or a landmark'); pac.className = 'gpac';
     const box = $('#mapSearch'); if (box) { box.innerHTML = ''; box.appendChild(pac); }
-    let swapped = false; const swap = () => { if (swapped) return; swapped = true; console.warn('Google address search unavailable; using OpenStreetMap suggestions'); osmSearch(F, setPin); };
-    pac.addEventListener('gmp-requesterror', swap); pac.addEventListener('gmp-error', swap);
+    let swapped = false; const swap = (ev, text) => { if (swapped) return; swapped = true; console.warn('Google address search unavailable; using OpenStreetMap suggestions'); mapIssue('google-places', (ev && ev.error && ev.error.message) || (ev && ev.type) || 'unavailable'); osmSearch(F, setPin, text || pac.value || ''); };
+    pac.addEventListener('gmp-requesterror', e => swap(e)); pac.addEventListener('gmp-error', e => swap(e));
     pac.addEventListener('gmp-select', async ev => {
       try { const place = ev.placePrediction.toPlace(); await place.fetchFields({ fields: ['location', 'formattedAddress', 'displayName'] }); if (!place.location) return;
         setPin(place.location.lat(), place.location.lng(), true); showAddr(0, 0, [place.displayName, place.formattedAddress].filter(Boolean).join(' · '));
-        } catch (e) { toast('Could not open that place. Tap the map instead.'); }
+        } catch (e) { /* Google listed it but could not give its location: look the text up instead, then fall back to the free search */
+          const text = (ev.placePrediction && ev.placePrediction.text && (ev.placePrediction.text.text || String(ev.placePrediction.text))) || '';
+          mapIssue('google-place-details', e && e.message);
+          try { if (!geocoder || !text) throw e; const r = await geocoder.geocode({ address: text, region: 'ph' }), x = (r.results || [])[0]; if (!x) throw e; setPin(x.geometry.location.lat(), x.geometry.location.lng(), true); showAddr(0, 0, text); }
+          catch (e2) { swap(null, text); toast('Pick the place again from the list below, or tap the map.'); } }
     });
-  } catch (e) { console.warn('Places search not available', e); osmSearch(F, setPin); }
+  } catch (e) { console.warn('Places search not available', e); mapIssue('google-places-load', e && e.message); osmSearch(F, setPin); }
 }
 
 /* ================= CHECKOUT: FOOD ================= */
@@ -808,7 +824,7 @@ function checkoutFood() {
       if (!navigator.geolocation) { toast('Location is not available on this device. Tap the map instead.'); return; }
       $('#geoBtn').disabled = true; $('#geoBtn').textContent = 'Finding your location…';
       navigator.geolocation.getCurrentPosition(pos => { $('#geoBtn').disabled = false; $('#geoBtn').innerHTML = ic('locate') + ' Use my current location'; setPin(pos.coords.latitude, pos.coords.longitude, true); },
-        e => { $('#geoBtn').disabled = false; $('#geoBtn').innerHTML = ic('locate') + ' Use my current location'; $('#ckErr').textContent = e && e.code === 1 ? 'Location is blocked. Turn on location services and allow this site, or tap the map to pin your location.' : 'Could not detect your location. Turn on Location / GPS and try again, or tap the map.'; }, { enableHighAccuracy: true, timeout: 12000 });
+        e => { $('#geoBtn').disabled = false; $('#geoBtn').innerHTML = ic('locate') + ' Use my current location'; mapIssue('geolocation', (e && e.code === 1 ? 'permission denied' : e && e.code === 3 ? 'timed out' : 'unavailable') + (e && e.message ? ': ' + e.message : '')); $('#ckErr').textContent = e && e.code === 1 ? 'Location is blocked. Turn on location services and allow this site, or tap the map to pin your location.' : 'Could not detect your location. Turn on Location / GPS and try again, or tap the map.'; }, { enableHighAccuracy: true, timeout: 12000 });
     };
     window._pinMove = null; window._pinAddr = '';
     const osmMap = () => loadMap('map', F.lat, F.lng, (map) => {
@@ -819,7 +835,7 @@ function checkoutFood() {
       map.on('click', e => setPin(e.latlng.lat, e.latlng.lng));
     });
     if (!(window.MAPCFG && MAPCFG.key)) osmSearch(F, setPin);
-    if (window.MAPCFG && MAPCFG.key) googlePicker('map', F, setPin, () => { osmMap(); osmSearch(F, setPin); }).catch(e => { console.warn('Google Maps picker', e); if ($('#map')) { $('#map').innerHTML = ''; osmMap(); osmSearch(F, setPin); } }); else osmMap();
+    if (window.MAPCFG && MAPCFG.key) googlePicker('map', F, setPin, () => { osmMap(); osmSearch(F, setPin); }).catch(e => { console.warn('Google Maps picker', e); mapIssue('google-load', e && e.message); if ($('#map')) { $('#map').innerHTML = ''; osmMap(); osmSearch(F, setPin); } }); else osmMap();
     calc(); if (F.codEnabled) api('myBookings', { token: session.token }).then(r => { window._myB = r.bookings; calc(); }).catch(() => {}); wireUpload('fProof'); wirePromo(() => ({ [F.bizId]: Pricing.food(CAT, { bizId: F.bizId, lines: cart.food, fulfillment: 'quote' }).subtotal || 0 }), calc);
     $('#ckBtn').onclick = async () => {
       const q = calc(); if (!q || q.error) return;

@@ -1210,6 +1210,16 @@ function createCore(env) {
     return { token: t, profile: pubCust(c) };
   };
   /* ---------- ads carousel on the customer home screen (merchants create, Super Admin approves) ---------- */
+  /* problems customers' phones hit with maps / address search (public, short, capped at the last 100) */
+  var ISSUE_KINDS = ['google-key', 'google-load', 'google-places', 'google-places-load', 'google-place-details', 'photon-search', 'photon-reverse', 'nominatim-search', 'geolocation'];
+  A.logIssue = async function (p) {
+    var kind = String(p.kind || ''); if (ISSUE_KINDS.indexOf(kind) < 0) return { logged: false };
+    var list = (await env.db.kvGet('issues')) || [], t = Date.parse(now()), recent = list.filter(function (x) { return t - Date.parse(x.at) < 60000; });
+    if (recent.length >= 20) return { logged: false };
+    list.unshift({ at: new Date(t).toISOString(), kind: kind, msg: String(p.msg || '').slice(0, 200), page: String(p.page || '').slice(0, 30) });
+    await env.db.kvPut('issues', list.slice(0, 100)); return { logged: true };
+  };
+  A.adminIssues = async function (p) { await auth(p.token, 'super'); if (p.clear) await env.db.kvPut('issues', []); return { issues: p.clear ? [] : ((await env.db.kvGet('issues')) || []) }; };
   async function adsAll() { return (await env.db.kvGet('ads')) || []; }
   function adLiveNow(a) { var d = env.today(); return a.status === 'live' && a.active !== false && (!a.start || a.start <= d) && (!a.end || a.end >= d); }
   function adPublic(a, cat) { return { id: a.id, bizId: a.bizId, store: bizName(cat, a.bizId), title: a.title, text: a.text, image: a.image, link: a.link || { type: 'store' }, cta: a.cta || '' }; }

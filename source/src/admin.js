@@ -477,8 +477,15 @@ function delExample() {
   el.innerHTML = `<div class="delsum">Free for the first ${R.freeKm} km · then <b>${peso(R.perKm)}</b> per km, paid by the customer${R.minRider ? ' · riders earn at least ' + peso(R.minRider) + ' (the platform tops up)' : ''}</div>
     <div class="tscroll"><table class="btable"><tr><th>Distance</th><th>Customer pays</th><th>Rider earns</th><th>Platform incentive</th></tr>${kms.map(k => { const d = Pricing.deliverySplit(c, F, k); return d ? `<tr><td>${k} km</td><td>${d.fee ? peso(d.fee) : 'Free'}</td><td><b>${peso(d.riderFee)}</b></td><td>${peso(d.incentive || 0)}</td></tr>` : ''; }).join('')}</table></div>`;
 }
+const ISSUE_TXT = { 'google-key': 'Google rejected the Maps key (check the key\'s website restrictions and billing)', 'google-load': 'Google Maps did not load', 'google-places': 'Google address search failed (often the daily limit), free search used instead', 'google-places-load': 'Google address search could not start', 'google-place-details': 'Google could not open a picked place', 'photon-search': 'Free address search (Photon) failed, backup used', 'photon-reverse': 'Free address lookup (Photon) failed, backup used', 'nominatim-search': 'Backup address search (OpenStreetMap) failed too', geolocation: 'Phone could not give its location' };
+async function loadIssues(clear) {
+  const el = $('#issList'); if (!el) return; let r; try { r = await api('adminIssues', { token: ADM.token, clear: !!clear }); } catch (x) { el.innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const L = r.issues || []; if (!$('#issList')) return;
+  el.innerHTML = L.length ? `<div class="tscroll"><table><tr><th>When</th><th>Problem</th><th>Details</th></tr>${L.slice(0, 40).map(x => `<tr><td>${esc(new Date(x.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${esc(ISSUE_TXT[x.kind] || x.kind)}</td><td class="meta">${esc(x.msg || '')}</td></tr>`).join('')}</table></div><button class="btn ghost sm mt" id="issClr">Clear list</button>` : '<p class="meta">No problems reported.</p>';
+  if ($('#issClr')) $('#issClr').onclick = () => loadIssues(true);
+}
 function vSettings() {
-  setTimeout(() => {
+  setTimeout(() => { loadIssues();
     const f = $('#iconFile'); if (f) f.onchange = async () => { const file = f.files[0]; if (!file) return; loading(true, 'Uploading icon…');
       try { const bg = $('#iconBg').value; const dataUrl = await squareIcon(file, 512, bg); const r = await api('uploadPhoto', { token: ADM.token, dataUrl, name: 'site-icon' }); ADM.draft.settings.siteIcon = r.url; ADM.draft.settings.siteIconBg = bg; admDirty(); loading(false); toast('Icon uploaded. Tap Save to apply.'); vSettings(); }
       catch (e) { loading(false); toast(e.message); } };
@@ -509,6 +516,7 @@ function vSettings() {
       <p class="hint">Rider pays the store at pick-up: the rider pays the food amount to the store when picking up, collects everything from the customer and keeps the customer's delivery fee (the Rider app shows both amounts). The merchant: the rider hands all cash to the merchant after delivery. Tara Romblon: the rider remits all COD cash to Tara Romblon, which then pays the merchant through Payouts.</p></div>
     <div class="acard"><h3><span class="hl">${ic('bell')} Email notifications</span></h3><p class="hint">In-app notifications are always on. Email copies go to:</p>${aIn('settings.email.customers', 'Customers (bookings, status updates, messages, verification)', 'bool')}${aIn('settings.email.merchants', 'Merchants (new orders, payments, messages)', 'bool')}${aIn('settings.email.admins', 'Super Admins (new transactions, applications, ID reviews)', 'bool')}${aIn('settings.email.riders', 'Riders (assignments, ready for pick-up)', 'bool')}
       <p class="hint mt">Emails are sent through Resend. The free plan allows 100 emails a day and 3,000 a month; turn off groups you don't need if you reach the limit.</p></div>
+    <div class="acard" id="issCard"><h3><span class="hl">${ic('pin')} Map &amp; location problems</span></h3><p class="hint">Problems customers' phones reported with the Google map, address search or current location (last 100). Empty means nothing has failed.</p><div id="issList" class="meta">Loading…</div></div>
     <div class="savebar ${ADM.dirty ? 'show' : ''}" id="saveBar"><span>Unsaved changes</span><div style="display:flex;gap:8px"><button class="btn ghost sm" onclick="admDiscard()">Discard</button><button class="btn sm" onclick="admSave()">Save changes</button></div></div>`);
   document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => { setP(ADM.draft, b.dataset.set, b.dataset.val); admDirty(); vSettings(); });
 }

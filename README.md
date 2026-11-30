@@ -327,6 +327,8 @@ With a key, food checkout uses a live Google map to pick the delivery location: 
 
 The browser key is visible in the page, which is normal for Google Maps. The website restriction is what protects it.
 
+**When the address locator misbehaves.** If Google's address search fails on a phone (for example the daily Places limit is reached, or Google cannot open a picked place), checkout switches to free OpenStreetMap search (Photon, then Nominatim as a backup) and keeps what the customer typed. Every such problem, plus a blocked or failed "Use my current location", is logged. Super Admin → Settings → **Map & location problems** shows the last 100 with the time and Google's message; "Google rejected the Maps key" means the key's website restrictions or billing need fixing in Google Cloud.
+
 ## What's new in v12.4
 - Rider app: large availability card that stays at the top while scrolling. Tap anywhere on it to go online or offline. It has a big ON/OFF switch and a pulsing dot when online, asks to confirm before going offline with active deliveries, and shows an Online/Offline tag in the header.
 
