@@ -3336,10 +3336,12 @@ function renderStays() {
   $('#homeStays').innerHTML = list.map(stayCard).join('') || emptyTown('stays');
   setTxt('#hStays', list.length ? 'from ' + peso(Math.min(...list.map(s => s.rate))) + ' / night' : '');
 }
-/* Date-range calendar: tap the check-in date, then the check-out date. Booked nights can't be picked or crossed. */
+/* Date-range calendar: tap the first date (check-in / pick-up), then the last (check-out / return). Booked days can't be picked or crossed.
+   o.labels = [first, last]; o.sameDay lets both taps be the same date (rentals); o.inclusive treats the last date as used too. */
 function rangePicker(el, o) {
-  let a = o.from && o.from >= today ? o.from : '', b = a && o.to > a ? o.to : '', m = (a || today).slice(0, 7), hint = '';
-  const ok = (x, y) => { for (let d = x; d < y; d = addDays(d, 1)) if (o.busy(d)) return false; return true; };
+  const L = o.labels || ['Check-in', 'Check-out'], u = ['night', 'nights'];
+  let a = o.from && o.from >= today ? o.from : '', b = a && (o.to > a || (o.sameDay && o.to === a)) ? o.to : '', m = (a || today).slice(0, 7), hint = '';
+  const ok = (x, y) => { for (let d = x; o.inclusive ? d <= y : d < y; d = addDays(d, 1)) if (o.busy(d)) return false; return true; };
   if (a && b && !ok(a, b)) { a = ''; b = ''; }
   const mAdd = (ym, n) => { const [y, mm] = ym.split('-').map(Number), d = new Date(y, mm - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
   const draw = () => {
@@ -3348,21 +3350,22 @@ function rangePicker(el, o) {
     for (let i = 0; i < lead; i++) cells += '<span></span>';
     for (let i = 1; i <= days; i++) {
       const d = m + '-' + String(i).padStart(2, '0'), past = d < today, busy = !past && o.busy(d);
-      const coBusy = busy && a && !b && d > a && ok(a, d);   /* a booked night can still be the check-out day */
+      const coBusy = !o.inclusive && busy && a && !b && d > a && ok(a, d);   /* a booked night can still be the check-out day */
       const cls = [past ? 'past' : '', busy && !coBusy ? 'busy' : '', d === a ? (b ? 'start' : 'start solo') : '', d === b ? 'end' : '', a && b && d > a && d < b ? 'in' : '', d === today ? 'td' : ''].filter(Boolean).join(' ');
       cells += `<button type="button" class="${cls}" data-d="${d}" ${past || (busy && !coBusy) ? 'disabled' : ''} aria-label="${fmtD(d)}${busy ? ' (booked)' : ''}">${i}</button>`;
     }
     const nights = a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : 0;
-    el.innerHTML = `<div class="rpsel"><div class="${a && !b ? 'on' : ''}"><small>Check-in</small><b>${a ? fmtD(a) : 'Tap a date'}</b></div><div class="${!a || b ? '' : 'on'}"><small>Check-out</small><b>${b ? fmtD(b) : a ? 'Tap a date' : '—'}</b></div></div>
+    el.innerHTML = `<div class="rpsel"><div class="${a ? '' : 'on'}"><small>${L[0]}</small><b>${a ? fmtD(a) : 'Tap a date'}</b></div><div class="${a && !b ? 'on' : ''}"><small>${L[1]}</small><b>${b ? fmtD(b) : a ? 'Tap a date' : '—'}</b></div></div>
       <div class="rphead"><button type="button" class="link" data-mv="-1" ${m <= today.slice(0, 7) ? 'disabled' : ''} aria-label="Previous month">‹</button><b>${first.toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</b><button type="button" class="link" data-mv="1" aria-label="Next month">›</button></div>
       <div class="rpgrid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<i>${x}</i>`).join('')}${cells}</div>
-      <div class="hint rphint">${hint || (!a ? 'Tap your check-in date, then your check-out date.' : !b ? 'Now tap your check-out date.' : nights + ' night' + (nights > 1 ? 's' : '') + ' · tap a date to start over.')} <span class="rpkey"><span class="k busy"></span> booked</span></div>`;
+      <div class="hint rphint">${hint || (!a ? 'Tap your ' + L[0].toLowerCase() + ' date, then your ' + L[1].toLowerCase() + ' date.' : !b ? 'Now tap your ' + L[1].toLowerCase() + ' date' + (o.sameDay ? ' (tap the same date again for a same-day return)' : '') + '.' : (o.inclusive ? (a === b ? 'Same-day return' : fmtD(a).replace(/, \d{4}$/, '') + ' → ' + fmtD(b).replace(/, \d{4}$/, '')) + '; the price below uses your times' : nights + ' ' + (nights > 1 ? u[1] : u[0])) + ' · tap a date to start over.')} <span class="rpkey"><span class="k busy"></span> booked</span></div>`;
     el.querySelectorAll('[data-mv]').forEach(x => x.onclick = () => { m = mAdd(m, +x.dataset.mv); draw(); });
     el.querySelectorAll('[data-d]').forEach(x => x.onclick = () => {
       const d = x.dataset.d; hint = '';
-      if (!a || b || d <= a) { if (o.busy(d)) return; a = d; b = ''; }
+      if (o.sameDay && a && !b && d === a) b = d;
+      else if (!a || b || d <= a) { if (o.busy(d)) return; a = d; b = ''; }
       else if (ok(a, d)) b = d;
-      else { hint = 'Some nights in between are already booked. Pick an earlier check-out, or tap a new check-in date.'; }
+      else { hint = 'Some ' + (o.inclusive ? 'days' : 'nights') + ' in between are already booked. Pick an earlier ' + L[1].toLowerCase() + ', or tap a new ' + L[0].toLowerCase() + ' date.'; }
       draw(); o.onChange(a, b);
     });
   };
@@ -3425,8 +3428,9 @@ function openRide(id) {
   openSheet(`<div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt('ride'))}</div><div class="sbody">
     <span class="brandl">Baybayin Vehicle Rental</span><h2>${esc(u.name)}</h2><p class="meta">${esc(u.desc)}</p>
     <div class="sum" style="margin-top:10px"><div class="l"><span>Daily rate (per 24 hours)</span><span>${peso(u.dailyRate)}</span></div><div class="l"><span>Each extra hour</span><span>${peso(u.hourlyRate)}</span></div><div class="l"><span>Security deposit (refundable)</span><span>${peso(u.deposit)}</span></div></div>
-    <div class="row2"><div class="field"><label>Pick-up date</label><input type="date" id="kD" min="${today}" value="${S.rD}"></div><div class="field"><label>Pick-up time</label><select id="kT">${timeOpts(S.rT)}</select></div></div>
-    <div class="row2"><div class="field"><label>Return date</label><input type="date" id="kRD" min="${S.rD}" value="${S.rRD}"></div><div class="field"><label>Return time</label><select id="kRT">${timeOpts(S.rRT)}</select></div></div>
+    <input type="hidden" id="kD" value="${S.rD}"><input type="hidden" id="kRD" value="${S.rRD}">
+    <div class="rpick" id="kPick"></div>
+    <div class="row2 mt"><div class="field"><label>Pick-up time</label><select id="kT">${timeOpts(S.rT)}</select></div><div class="field"><label>Return time</label><select id="kRT">${timeOpts(S.rRT)}</select></div></div>
     <div class="field mt"><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
     <div class="field mt"><label>Pick-up location</label><select id="kP">${locOpts}</select></div>
     <div class="field mt"><label>Return location</label><select id="kR">${locOpts}</select></div>
@@ -3436,7 +3440,6 @@ function openRide(id) {
     <p class="note">Charged per 24 hours from pick-up (minimum 1 day). Time beyond each full 24 hours is charged per started hour${R.capExtraHoursAtDailyRate ? ', up to one extra day' : ''}${R.graceMinutes ? `, after a ${R.graceMinutes}-minute grace period` : ''}.</p></div>`);
   const line = () => ({ itemId: id, start: $('#kD').value + 'T' + $('#kT').value, end: $('#kRD').value + 'T' + $('#kRT').value, helmets: +$('#kH').value, pickup: $('#kP').value, ret: $('#kR').value });
   const calc = () => {
-    if ($('#kD').value) { $('#kRD').min = $('#kD').value; if ($('#kRD').value < $('#kD').value) $('#kRD').value = $('#kD').value; }
     const l = line(), q = Pricing.rental(CAT, l);
     const err = q.error || (isBusy('rental', id, l.start, l.end) ? 'This scooter is already booked during those times.' : '');
     $('#kErr').textContent = err; $('#kAdd').disabled = !!err;
@@ -3452,7 +3455,12 @@ function openRide(id) {
       <div class="l"><span>Balance at pick-up</span><span>${peso(q.total - due)}</span></div>
       <div class="l"><span>Security deposit at pick-up (refundable)</span><span>${peso(q.deposit)}</span></div>`;
   };
-  $('#sheet').querySelectorAll('input,select').forEach(el => el.addEventListener('change', calc)); calc();
+  $('#sheet').querySelectorAll('input,select').forEach(el => el.addEventListener('change', calc));
+  /* a day is "booked" on the calendar only when the vehicle is taken the whole day; partly booked days are checked against the chosen times */
+  const fullDay = d => BUSY.some(x => x.type === 'rental' && x.itemId === id && x.start <= d + 'T00:00' && x.end >= addDays(d, 1) + 'T00:00');
+  rangePicker($('#kPick'), { from: $('#kD').value, to: $('#kRD').value, labels: ['Pick-up', 'Return'], sameDay: true, inclusive: true, busy: fullDay,
+    onChange: (a, b) => { $('#kD').value = a || ''; $('#kRD').value = b || ''; calc(); } });
+  calc();
   $('#kAdd').onclick = () => {
     if (!$('#kLic').checked) { $('#kErr').textContent = "Please confirm you have a valid driver's license."; return; }
     const l = line(); cart.booking.push({ uid: uid(), type: 'rental', ...l });
