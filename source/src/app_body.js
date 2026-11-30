@@ -958,12 +958,12 @@ function histCard(b) {
   return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${kindIcon(b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
 }
 async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); } catch (x) { } }
-/* ===== Thank-you pop-up right after the rider or store marks a delivery Delivered (once per order, closes by itself after 20 seconds) ===== */
+/* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */
 function checkThanks() {
   if (!session || !window._myB) return;
   const key = 'tr_thanks_' + session.profile.email, seen = store(key) || {}, now = Date.now();
-  /* only once the rider or the store has tapped "Mark delivered" (not on Completed, pick-ups or bookings) */
-  const markedDelivered = b => (b.history || []).filter(x => x.status === 'Delivered' && ['rider', 'manager', 'staff'].indexOf(x.role) >= 0).pop();
+  /* only once the rider or the store has tapped "Mark delivered" (deliveries) or the store has tapped "Customer picked up" (food pick-ups); not on Completed or bookings */
+  const markedDelivered = b => (b.history || []).filter(x => (x.status === 'Delivered' && ['rider', 'manager', 'staff'].indexOf(x.role) >= 0) || (b.kind === 'food' && b.fulfillment === 'pickup' && x.status === 'Order Picked Up' && ['manager', 'staff'].indexOf(x.role) >= 0)).pop();
   const isDone = b => !!markedDelivered(b) && !Rules.EXCEPTIONS.includes(b.status);
   const doneAt = b => { const h = markedDelivered(b); return Date.parse((h && h.at) || b.updated || b.created); };
   const fresh = window._myB.filter(b => isDone(b) && !seen[b.ref]);
@@ -978,7 +978,7 @@ function thankYou(b) {
   const d = document.createElement('div'); d.id = 'thxOv'; d.className = 'thxov'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-live', 'polite'); d.setAttribute('aria-labelledby', 'thxT');
   d.innerHTML = `<div class="thxbox"><button class="thxx" aria-label="Close">${ic('x', 18)}</button><div class="thxicon">${ic('check', 30)}</div>
     <h3 id="thxT">Salamat${first ? ', ' + esc(first) : ''}!</h3>
-    <p>Your ${what} <b>${esc(b.ref)}</b> from <b>${esc(store)}</b> has been delivered. Thank you for supporting local businesses and riders in Romblon.</p>
+    <p>Your ${what} <b>${esc(b.ref)}</b> from <b>${esc(store)}</b> ${b.fulfillment === 'pickup' ? 'has been picked up' : 'has been delivered'}. Thank you for supporting local businesses and riders in Romblon.</p>
     <div class="thxpilot"><b>${ic('info', 14)} We're in our pilot stage</b><span>Rating riders and stores isn't available yet while we polish the customer journey. Have feedback? Message us anytime in the app.</span></div>
     <div class="thxbar"><i></i></div></div>`;
   document.body.appendChild(d);
