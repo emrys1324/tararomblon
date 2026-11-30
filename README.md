@@ -41,6 +41,7 @@ There are no npm packages to install. The functions use Node's built-in `fetch` 
 - **Earning:** 1 stamp per qualifying item when the order is **Completed** (the customer is notified: "You got 2 stamps on your Kape Card (7/10)").
 - **Using it:** when the card is full, checkout shows **Kape Card: 10/10 stamps · Use reward**; ticking it makes the cheapest qualifying item in that order free (one item, up to the maximum value). The stamps are used when the order is placed and **given back if it is cancelled**; the free item itself doesn't earn a stamp. The free item comes from the store's sales, like reward points.
 - **Customer:** the store page shows "Kape Card: 10 stamps = 1 free item"; **Account → Stamp cards** shows the card with filled stamps and how many are left.
+- **Merchant view:** each order card shows the customer's card next to their name ("Kape Card 7/10" or "card full"), and **Reports → Reward points & discounts by customer** lists every customer's stamps now, stamps earned and free items used (with totals and in the CSV).
 
 ## New: merchants can change the items of an order
 

@@ -1503,10 +1503,15 @@ function createCore(env) {
     var cust = {}, get = function (k, e) { var c = cust[k] = cust[k] || { key: k, email: e || '', phone: /^09/.test(k) ? k : '', name: '', earned: 0, bonus: 0, redeemed: 0, balance: 0, codeUses: 0, codeAmount: 0, pointsAmount: 0, manual: 0, codes: {} }; if (e && !c.email) c.email = e; return c; };
     rows.forEach(function (x) { var c = get(x.phone || x.email, x.email); if (x.name && !c.name) c.name = x.name; c.balance += x.points; if (x.type === 'earn') c.earned += x.points; else if (x.points > 0 && x.type !== 'refund') c.bonus += x.points; if (x.type === 'redeem') c.redeemed -= x.points; if (x.type === 'refund') c.redeemed -= x.points; });
     bk.forEach(function (b) { var c = get(Rules.mobile(b.customer.phone) || b.email, b.email); c.name = b.customer.name; if (b.code) { c.codeUses++; c.codeAmount = Rules.r2(c.codeAmount + b.code.amount); c.codes[b.code.code] = 1; } if (b.points) c.pointsAmount = Rules.r2(c.pointsAmount + b.points.amount); if (b.discount) c.manual = Rules.r2(c.manual + (+b.discount)); });
-    var list = Object.keys(cust).map(function (k) { var c = cust[k]; c.codes = Object.keys(c.codes); return c; }).filter(function (c) { return c.earned || c.bonus || c.redeemed || c.codeUses || c.manual; });
+    /* stamp cards: every customer with stamps at this store */
+    var Sz = Rules.stampsOf(biz(cat, who.bizId));
+    (await env.db.all(T.cust)).forEach(function (cu) { var s0 = (cu.stamps || {})[who.bizId]; if (!s0 || !(s0.count || s0.earned)) return; var c = get(Rules.mobile(cu.phone) || cu.email, cu.email); if (!c.name) c.name = cu.name || '';
+      c.stamps = s0.count || 0; c.stampsEarned = s0.earned || 0; c.stampsUsed = s0.redeemed || 0; c.stampLast = (s0.history && s0.history[0] && s0.history[0].at) || ''; });
+    var list = Object.keys(cust).map(function (k) { var c = cust[k]; c.codes = Object.keys(c.codes); return c; })
+      .filter(function (c) { return c.stampsEarned || c.stamps || c.earned || c.bonus || c.redeemed || c.codeUses || c.manual; });
     var z = biz(cat, who.bizId);
     if (Rules.rewardsOf(z).loyverse && await lvToken(cat, who.bizId)) for (var i = 0; i < list.length; i++) { try { var lc = await lvFind(await lvToken(cat, who.bizId), { email: list[i].email, phone: list[i].phone }, who.bizId); if (lc) list[i].loyverseBalance = +lc.total_points || 0; } catch (x) { } }
-    return { customers: list, program: Rules.rewardsOf(z), acceptCodes: z.acceptCodes !== false };
+    return { customers: list, program: Rules.rewardsOf(z), acceptCodes: z.acceptCodes !== false, stampCard: Sz };
   };
   /* messaging & notifications (all roles) */
   A.threads = async function (p) { return { threads: await threadsFor(await auth(p.token)) }; };
@@ -1538,7 +1543,9 @@ function createCore(env) {
     var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers();
     var list = (await allBookings()).filter(function (b) { return b.bizId === who.bizId && !(b.dispatch && ((b.status === 'Finding Rider' && !bizCanAssign(b)) || (b.status === 'Awaiting Payment' && b.payMethod === 'online') || (b.status === 'Cancelled' && !b.rider && (b.history || []).every(function (h) { return h.status !== 'New' && h.status !== 'Accepted'; })))); });
     if (who.role === 'staff') list = list.filter(function (b) { return Rules.CLOSED.indexOf(b.status) < 0 || b.created.slice(0, 10) === td || String(b.updated || '').slice(0, 10) === td; });
-    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } return c; }) };
+    var Sb = Rules.stampsOf(biz(await catalog(), who.bizId)), stByEmail = {};
+    if (Sb.enabled) (await env.db.all(T.cust)).forEach(function (cu) { var s0 = (cu.stamps || {})[who.bizId]; if (s0) stByEmail[cu.email] = s0.count || 0; });
+    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
   };
   A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
   A.mUpdate = async function (p) {

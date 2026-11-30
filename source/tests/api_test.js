@@ -966,6 +966,10 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   for (let i = 0; i < 2; i++) await stDone(await stOrd([{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }]));
   const stCap = await stOrd([{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }], { useStamp: true });
   assert(stCap.stamp.amount === 100, 'with a P100 limit, the free item is worth up to P100');
+  const stRep = (await ok('mRewardsReport', { token: pm2 })), stBen = stRep.customers.find(c => c.email === 'ben@mail.com' || /Ben/.test(c.name || ''));
+  assert(stRep.stampCard.name === 'Kape Card' && stBen && stBen.stamps === 0 && stBen.stampsEarned >= 6 && stBen.stampsUsed === 2, 'merchant report: each customer\'s stamps now (' + stBen.stamps + '), earned (' + stBen.stampsEarned + ') and free items used (' + stBen.stampsUsed + ')');
+  const stMb = await ok('mBookings', { token: pm2 }), stCard = stMb.bookings.find(b => b.ref === stCap.ref);
+  assert(stMb.stampCard && stMb.stampCard.need === 3 && stCard.custStamps === 0, 'order cards carry the customer\'s stamp count for the merchant');
   await ok('setStatus', { token: pm2, ref: stCap.ref, status: 'Cancelled' });
   await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', stamps: Object.assign({}, stCfg, { enabled: false }) } });
   await fails('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', useStamp: true, lines: [{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }] }, /no stamp card/);
