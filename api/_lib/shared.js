@@ -722,7 +722,7 @@ function createCore(env) {
       if (Rules.r2(+amount) !== exp) note = (note ? note + ' · ' : '') + 'Cash received P' + Rules.r2(+amount) + ' (expected P' + exp + ')';
     }
     b.status = status; b.payStatus = Rules.payStatusFor(b, status);
-    if (b.change && ['pending', 'awaiting_payment'].indexOf(b.change.status) >= 0 && !canEditItems(b)) { if (b.change.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(b.change.hitpayId); b.change.status = 'expired'; }
+    var lapsed = false; if (b.change && ['pending', 'awaiting_payment'].indexOf(b.change.status) >= 0 && !canEditItems(b)) { if (b.change.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(b.change.hitpayId); b.change.status = 'expired'; lapsed = Rules.EXCEPTIONS.indexOf(status) < 0; }
     if (status === 'Completed') await awardPoints(b, cat0);
     if (b.rider && (Rules.delivered(Object.assign({}, b, { status: status })) || Rules.CLOSED.indexOf(status) >= 0)) {
       var others = (await allBookings()).filter(function (x) { return x.ref !== b.ref && x.rider === b.rider && liveFor(x); });
@@ -732,6 +732,7 @@ function createCore(env) {
     b.history = (b.history || []).concat([{ at: now(), status: status, by: who.name || who.email || 'System', role: who.role, note: note || '' }]);
     b.updated = now(); await env.db.put(T.book, b);
     var cat = await catalog(), bn = bizName(cat, b.bizId), txt = b.ref + ' (' + bn + '): ' + prev + ' to ' + status;
+    if (lapsed) await event('change', b.ref + ': ' + bn + ' went ahead with your original order (the change you had not confirmed was dropped). Nothing more to pay.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', who.email);
     if (prev === 'Finding Rider') { if (b.offer) b.offer.closed = now(), await env.db.put(T.book, b); await event('status', txt, ['cust:' + b.email, 'super'].concat(((b.offer && b.offer.riders) || []).map(function (e) { return 'rider:' + e; })), b.ref, b.bizId, mailStatus(status) ? ['cust:' + b.email] : [], 'Update on ' + b.ref + ': ' + status, 'Your order ' + b.ref + ' is now: ' + status + (note ? '\nNote: ' + note : ''), who.email); return b; }
     var mailTo = ['cust:' + b.email]; if (who.role === 'super' || who.role === 'system' || who.role === 'rider') mailTo.push('biz:' + b.bizId);
     if (b.rider && ['Cancelled', 'Rejected'].indexOf(status) >= 0) mailTo.push('rider:' + b.rider);
@@ -1231,6 +1232,21 @@ function createCore(env) {
     b.updated = now(); await env.db.put(T.book, b);
     await event('change', b.ref + ': ' + bn + ' wants to change your order' + (why ? ' (' + why + ')' : '') + '. New total P' + newPay + ' (P' + diff + ' more). Open the app to confirm' + (b.change.pay ? ' and pay the balance' : '') + '.', ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], 'Please confirm the change to order ' + b.ref, bn + ' wants to change your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nNew items: ' + itemsText(d.lines) + '\nNew total: P' + newPay + ' (P' + diff + ' more)' + (b.change.pay ? '\nYou can confirm and pay the P' + diff + ' balance in the app.' : '\nYou pay the new total ' + (b.payMethod === 'cod' ? 'on delivery' : 'at pick-up') + '.') + '\n\nIf you keep your original order, nothing changes.', who.email);
     return { booking: strip(b), pending: true };
+  };
+  /* Merchant Admin / staff: take back a change that is still waiting for the customer; the customer is told the original order stays */
+  A.mWithdrawChange = async function (p) {
+    var who = await auth(p.token, 'merchant'), b = await getB(p.ref), ch = b.change;
+    if (b.bizId !== who.bizId) err('Not allowed.');
+    if (!ch || ['pending', 'awaiting_payment'].indexOf(ch.status) < 0) err('There is no change waiting for the customer.');
+    if (ch.status === 'awaiting_payment' && ch.hitpayId && (await env.hitpay.status(ch.hitpayId)) === 'completed') { await changePaid(b); err('The customer has just paid for this change, so it is now applied.'); }
+    if (ch.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(ch.hitpayId);
+    ch.status = 'withdrawn'; ch.decidedAt = now(); ch.withdrawnBy = who.name || who.email; b.updated = now();
+    b.history = (b.history || []).concat([{ at: now(), status: b.status, by: who.name || who.email, role: who.role, note: 'Change withdrawn by the store; original order kept' + (p.reason ? ' (' + str(p.reason, 200) + ')' : '') }]);
+    await env.db.put(T.book, b);
+    var bn = bizName(await catalog(), b.bizId), why = str(p.reason, 200);
+    await event('change', b.ref + ': ' + bn + ' withdrew the change' + (why ? ' (' + why + ')' : '') + '. Your original order stays: ' + itemsText(b.lines) + ' (total P' + Rules.payable(b) + '). Nothing more to pay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Change withdrawn for order ' + b.ref, bn + ' withdrew the change to your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nYour original order stays: ' + itemsText(b.lines) + '\nTotal: P' + Rules.payable(b) + '\n\nYou don\'t need to pay anything more.', who.email);
+    await event('change', b.ref + ': change withdrawn by ' + (who.name || who.email) + '; original order kept.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
+    return { booking: strip(b) };
   };
   /* change waiting for the customer: confirm (paying the balance if the order was paid online) or keep the original */
   async function changePaid(b) {

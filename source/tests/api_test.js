@@ -907,8 +907,15 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('custChange', { token: cust, ref: edRef, accept: false });
   assert(edB(edRef).change.status === 'declined' && edB(edRef).lines[0].qty === 1 && DB.events.some(r => r.data.ref === edRef && r.data.aud.includes('biz:pahuway') && /kept the original order/.test(r.data.text)), 'declined: the original order stays and the store is told');
   await ok('mEditOrder', { token: edSt, ref: edRef, lines: [{ keep: 0, qty: 3 }, { keep: 1, qty: 1 }] });
+  await fails('mWithdrawChange', { token: await staffLogin('mgr@hiraya.ph', 'merchant'), ref: edRef }, /Not allowed/);
+  await ok('custChange', { token: cust, ref: edRef, accept: true }); const edWm = MAILS.length;
+  await ok('mWithdrawChange', { token: edSt, ref: edRef, reason: 'Americano machine is down' });
+  assert(edB(edRef).change.status === 'withdrawn' && edB(edRef).lines[0].qty === 1 && DB.events.some(r => r.data.ref === edRef && r.data.aud.join() === 'cust:ana@mail.com' && /withdrew the change \(Americano machine is down\)\. Your original order stays/.test(r.data.text)) && MAILS.slice(edWm).some(m => m.to[0] === 'ana@mail.com' && /Change withdrawn/.test(m.subject)), 'merchant withdraws the change (even after the customer opened the payment link): customer notified by app and email; original order kept');
+  await fails('custChange', { token: cust, ref: edRef, accept: true }, /no longer waiting/); await fails('mWithdrawChange', { token: edSt, ref: edRef }, /no change waiting/);
+  await ok('mEditOrder', { token: edSt, ref: edRef, lines: [{ keep: 0, qty: 3 }, { keep: 1, qty: 1 }] });
   for (const st of ['Accepted', 'Preparing', 'Ready for Pick-up']) await ok('setStatus', { token: edSt, ref: edRef, status: st });
   assert(edB(edRef).change.status === 'expired', 'an unanswered change lapses once the order is ready for pick-up');
+  assert(DB.events.some(r => r.data.ref === edRef && r.data.aud.join() === 'cust:ana@mail.com' && /went ahead with your original order/.test(r.data.text)), 'the customer is told when an unconfirmed change lapses');
   await fails('custChange', { token: cust, ref: edRef, accept: true }, /no longer waiting/);
   await fails('mEditOrder', { token: edSt, ref: edRef, lines: [{ keep: 0, qty: 1 }] }, /until the order is ready/);
   /* cash orders: no money moves now */

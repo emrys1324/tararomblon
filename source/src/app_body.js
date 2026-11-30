@@ -961,7 +961,7 @@ async function refreshActive() { if (!session) return; try { window._myB = (awai
 /* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */
 /* the store changed the items and the new total is higher: the customer confirms (and pays the balance if they paid online) or keeps the original */
 const changeWaiting = b => b.change && ['pending', 'awaiting_payment'].includes(b.change.status);
-function changeBanner(b) { return changeWaiting(b) ? `<div class="warn chgb">${ic('info', 14)} <b>${esc(bizName(b.bizId))} changed your order.</b> New total ${peso(b.change.newTotal)} (${peso(b.change.diff)} more). <button class="btn sm" onclick="changePopup('${esc(b.ref)}')">Review change</button></div>` : ''; }
+function changeBanner(b) { if (b.change && b.change.status === 'withdrawn' && isActiveB(b)) return `<div class="hint" style="margin:8px 0">${ic('info', 14)} ${esc(bizName(b.bizId))} withdrew its change. Your original order stays; nothing more to pay.</div>`; return changeWaiting(b) ? `<div class="warn chgb">${ic('info', 14)} <b>${esc(bizName(b.bizId))} changed your order.</b> New total ${peso(b.change.newTotal)} (${peso(b.change.diff)} more). <button class="btn sm" onclick="changePopup('${esc(b.ref)}')">Review change</button></div>` : ''; }
 function checkChanges() {
   if (!session || !window._myB || document.getElementById('chgOv')) return;
   const key = 'tr_chg_' + session.profile.email, seen = store(key) || {}, b = window._myB.find(x => changeWaiting(x) && !seen[x.change.id]);

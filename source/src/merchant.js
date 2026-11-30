@@ -130,7 +130,8 @@ function lvPanel(v) {
 const canEditItems = b => b.kind === 'food' && ['New', 'Payment Confirmed', 'Accepted', 'Preparing'].includes(b.status) && !(b.dispatch && !b.rider) && !(b.payMethod === 'online' && b.payStatus !== 'Paid');
 function changeLine(b) {
   const c = b.change; if (!c) return '';
-  if (c.status === 'pending' || c.status === 'awaiting_payment') return `<div class="warn">${ic('clock', 14)} Waiting for the customer to ${c.pay ? 'confirm and pay' : 'confirm'} the change: new total ${peso(c.newTotal)} (${peso(c.diff)} more)${c.status === 'awaiting_payment' ? ' · payment link opened' : ''}. Until then, the original order stands.</div>`;
+  if (c.status === 'pending' || c.status === 'awaiting_payment') return `<div class="warn">${ic('clock', 14)} Waiting for the customer to ${c.pay ? 'confirm and pay' : 'confirm'} the change: new total ${peso(c.newTotal)} (${peso(c.diff)} more)${c.status === 'awaiting_payment' ? ' · payment link opened' : ''}. Until then, the original order stands. <button class="btn ghost sm" data-wdraw="${esc(b.ref)}" type="button">Withdraw change</button></div>`;
+  if (c.status === 'withdrawn') return `<div class="hint">${ic('info', 14)} You withdrew the change; the customer was told the original order stays.</div>`;
   if (c.status === 'declined') return `<div class="hint">${ic('info', 14)} The customer kept the original order (your change for ${peso(c.newTotal)} was declined).</div>`;
   if (c.status === 'applied' && (c.decidedAt || c.paidAt) && !Rules.CLOSED.includes(b.status)) return `<div class="okbox">${ic('check', 14)} <b>Customer confirmed the change</b> at ${new Date(c.paidAt || c.decidedAt).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}${c.paidAt ? ` and paid the ${peso(c.diff)} balance` : ''}. The items above are the updated order.</div>`;
   return '';
@@ -194,6 +195,8 @@ function refundRequest(ref) {
 function wireCards(root) {
   root.querySelectorAll('[data-rfreq]').forEach(btn => btn.onclick = () => refundRequest(btn.dataset.rfreq));
   root.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => editItems(btn.dataset.edit));
+  root.querySelectorAll('[data-wdraw]').forEach(btn => btn.onclick = async () => { const why = prompt('Withdraw the change? The customer keeps the original order and is notified.\n\nReason (optional, shown to the customer):', ''); if (why === null) return;
+    loading(true, 'Withdrawing…'); try { await api('mWithdrawChange', { token: MP.token, ref: btn.dataset.wdraw, reason: why.trim() }); loading(false); toast('Change withdrawn. The customer was notified.'); await reload(true); render(); } catch (x) { loading(false); toast(x.message); await reload(true); render(); } });
   root.querySelectorAll('[data-asgn]').forEach(btn => btn.onclick = () => { const s = root.querySelector(`[data-rsel="${btn.dataset.asgn}"]`); if (s) { s.hidden = false; btn.hidden = true; s.focus(); } });
   wireStatus(root, () => MP.token, async () => { await reload(true); render(); }, ref => MP.bookings.find(b => b.ref === ref));
   root.querySelectorAll('[data-rsel]').forEach(s => s.onchange = async () => {
