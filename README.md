@@ -35,6 +35,11 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: pick stay dates on a calendar
+
+- The stay booking sheet now has a month calendar instead of two date boxes: tap the **check-in** date, then the **check-out** date. The nights in between are highlighted and the price summary updates.
+- Booked nights (including Airbnb-synced ones) are greyed out and can't be picked or crossed; a booked night can still be the check-out day. Tapping again starts a new selection. Use ‹ › to change months.
+
 ## New: estimated delivery time for everyone; fewer emails
 
 - **Estimated delivery** shows under the progress bar on every active delivery order in the Customer, Merchant and Rider apps (clock-time window + minutes). It updates as the order moves: preparing (typical prep time minus time already spent), ready for pick-up, out for delivery (ride time minus time on the road), and "The rider is at the customer's location" at Rider Arrived. Prep time: Super Admin → Settings → Rider dispatch.

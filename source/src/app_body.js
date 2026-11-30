@@ -87,13 +87,46 @@ function renderStays() {
   $('#homeStays').innerHTML = list.map(stayCard).join('') || emptyTown('stays');
   setTxt('#hStays', list.length ? 'from ' + peso(Math.min(...list.map(s => s.rate))) + ' / night' : '');
 }
+/* Date-range calendar: tap the check-in date, then the check-out date. Booked nights can't be picked or crossed. */
+function rangePicker(el, o) {
+  let a = o.from && o.from >= today ? o.from : '', b = a && o.to > a ? o.to : '', m = (a || today).slice(0, 7), hint = '';
+  const ok = (x, y) => { for (let d = x; d < y; d = addDays(d, 1)) if (o.busy(d)) return false; return true; };
+  if (a && b && !ok(a, b)) { a = ''; b = ''; }
+  const mAdd = (ym, n) => { const [y, mm] = ym.split('-').map(Number), d = new Date(y, mm - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const draw = () => {
+    const [y, mm] = m.split('-').map(Number), first = new Date(y, mm - 1, 1), lead = first.getDay(), days = new Date(y, mm, 0).getDate();
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<span></span>';
+    for (let i = 1; i <= days; i++) {
+      const d = m + '-' + String(i).padStart(2, '0'), past = d < today, busy = !past && o.busy(d);
+      const coBusy = busy && a && !b && d > a && ok(a, d);   /* a booked night can still be the check-out day */
+      const cls = [past ? 'past' : '', busy && !coBusy ? 'busy' : '', d === a ? (b ? 'start' : 'start solo') : '', d === b ? 'end' : '', a && b && d > a && d < b ? 'in' : '', d === today ? 'td' : ''].filter(Boolean).join(' ');
+      cells += `<button type="button" class="${cls}" data-d="${d}" ${past || (busy && !coBusy) ? 'disabled' : ''} aria-label="${fmtD(d)}${busy ? ' (booked)' : ''}">${i}</button>`;
+    }
+    const nights = a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 864e5) : 0;
+    el.innerHTML = `<div class="rpsel"><div class="${a && !b ? 'on' : ''}"><small>Check-in</small><b>${a ? fmtD(a) : 'Tap a date'}</b></div><div class="${!a || b ? '' : 'on'}"><small>Check-out</small><b>${b ? fmtD(b) : a ? 'Tap a date' : '—'}</b></div></div>
+      <div class="rphead"><button type="button" class="link" data-mv="-1" ${m <= today.slice(0, 7) ? 'disabled' : ''} aria-label="Previous month">‹</button><b>${first.toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}</b><button type="button" class="link" data-mv="1" aria-label="Next month">›</button></div>
+      <div class="rpgrid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<i>${x}</i>`).join('')}${cells}</div>
+      <div class="hint rphint">${hint || (!a ? 'Tap your check-in date, then your check-out date.' : !b ? 'Now tap your check-out date.' : nights + ' night' + (nights > 1 ? 's' : '') + ' · tap a date to start over.')} <span class="rpkey"><span class="k busy"></span> booked</span></div>`;
+    el.querySelectorAll('[data-mv]').forEach(x => x.onclick = () => { m = mAdd(m, +x.dataset.mv); draw(); });
+    el.querySelectorAll('[data-d]').forEach(x => x.onclick = () => {
+      const d = x.dataset.d; hint = '';
+      if (!a || b || d <= a) { if (o.busy(d)) return; a = d; b = ''; }
+      else if (ok(a, d)) b = d;
+      else { hint = 'Some nights in between are already booked. Pick an earlier check-out, or tap a new check-in date.'; }
+      draw(); o.onChange(a, b);
+    });
+  };
+  draw();
+}
 function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
     <span class="brandl">${esc(st.location)}</span><h2>${esc(st.name)}</h2>
     <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc(st.checkInTime)} · check-out ${esc(st.checkOutTime)}</p>
     <div class="amen"><b style="display:block;margin-bottom:4px">Amenities</b>${esc(st.amenities)}</div>
-    <div class="row2"><div class="field"><label>Check-in</label><input type="date" id="bIn" min="${today}" value="${S.sIn}"></div><div class="field"><label>Check-out</label><input type="date" id="bOut" value="${S.sOut}"></div></div>
+    <input type="hidden" id="bIn" value="${S.sIn}"><input type="hidden" id="bOut" value="${S.sOut}">
+    <div class="rpick" id="bPick"></div>
     <div class="field mt"><label>Number of guests</label><select id="bG">${Array.from({ length: st.maxGuests }, (_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(+S.guests, st.maxGuests) ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('')}</select></div>
     <div class="sum" id="bSum"></div><div class="err" id="bErr"></div>
     <button class="btn full mt" id="bAdd">Add to cart</button>
@@ -111,7 +144,10 @@ function openStay(id) {
       <div class="l due"><span>Downpayment (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div>
       <div class="l"><span>Balance on check-in</span><span>${peso(q.total - due)}</span></div>`;
   };
-  ['bIn', 'bOut', 'bG'].forEach(i => $('#' + i).addEventListener('change', calc)); calc();
+  ['bIn', 'bOut', 'bG'].forEach(i => $('#' + i).addEventListener('change', calc));
+  rangePicker($('#bPick'), { from: $('#bIn').value, to: $('#bOut').value, busy: d => isBusy('stay', id, d, addDays(d, 1)),
+    onChange: (a, b) => { $('#bIn').value = a || ''; $('#bOut').value = b || ''; calc(); } });
+  calc();
   $('#bAdd').onclick = () => {
     cart.booking.push({ uid: uid(), type: 'stay', itemId: id, checkin: $('#bIn').value, checkout: $('#bOut').value, guests: +$('#bG').value });
     S.sIn = $('#bIn').value; S.sOut = $('#bOut').value; saveCart(); closeSheet(); renderStays(); toast('Stay added to cart');
