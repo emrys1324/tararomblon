@@ -45,9 +45,10 @@ function statusActions(b, actor) {
   const side = allowed.filter(s => s !== main && (!isAdmin ? true : s === 'Rejected' && ['New', 'Payment Confirmed'].indexOf(b.status) >= 0));
   const flow = Rules.flow(b), others = isAdmin ? allowed.filter(s => s !== main && side.indexOf(s) < 0) : [];
   let h = `<div class="sact">`;
+  if (b.payMethod === 'online' && b.status === 'Awaiting Payment' && actor.role !== 'super' && actor.role !== 'customer') h += `<span class="hint">${ic('clock', 14)} Waiting for HitPay to confirm payment. It updates on its own.</span>`;
   if (main) h += `<button class="btn sbtn" data-ss="${esc(b.ref)}" data-st="${esc(main)}">${ic('arrow')} ${esc(actionLabel(b, main))}</button>`;
   side.forEach(s => h += `<button class="btn ghost sbtn ${Rules.EXCEPTIONS.indexOf(s) >= 0 ? 'danger' : ''}" data-ss="${esc(b.ref)}" data-st="${esc(s)}">${esc(actionLabel(b, s))}</button>`);
-  if (!main && !side.length && !others.length) h += `<span class="hint">${Rules.CLOSED.indexOf(b.status) >= 0 ? 'This transaction is closed.' : actor.role === 'staff' && Rules.next(b) === 'Payment Confirmed' ? 'Waiting for HitPay to confirm payment.' : actor.role === 'rider' ? 'Waiting for the store to prepare the order. You will be notified when it is ready.' : 'No action needed from you right now.'}</span>`;
+  if (!main && !side.length && !others.length && !(b.payMethod === 'online' && b.status === 'Awaiting Payment' && actor.role !== 'super')) h += `<span class="hint">${Rules.CLOSED.indexOf(b.status) >= 0 ? 'This transaction is closed.' : actor.role === 'staff' && Rules.next(b) === 'Payment Confirmed' ? 'Waiting for HitPay to confirm payment.' : actor.role === 'rider' ? 'Waiting for the store to prepare the order. You will be notified when it is ready.' : 'No action needed from you right now.'}</span>`;
   h += `</div>`;
   if (others.length) h += `<details class="ovr"><summary>Override status</summary><div class="ovrb">${flow.concat(Rules.EXCEPTIONS).filter((s, i, a) => a.indexOf(s) === i && others.indexOf(s) >= 0).map(s => `<button class="btn ghost sm ${Rules.EXCEPTIONS.indexOf(s) >= 0 ? 'danger' : ''}" data-ss="${esc(b.ref)}" data-st="${esc(s)}" data-ovr="1">${esc(s)}</button>`).join('')}</div></details>`;
   return h;
