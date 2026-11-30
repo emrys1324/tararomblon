@@ -45,13 +45,43 @@ async function reload(quiet) {
 function render() {
   const unread = MP.threads.filter(t => Chat.unread(t)).length;
   const cal = hasCal() ? [['calendar', 'cal', 'Calendar']] : [];
-  const tabs = isAdm() ? [['orders', 'receipt', 'Orders & bookings'], ['today', 'sun', 'Today'], ...cal, ['messages', 'chat', 'Messages'], ['reports', 'chart', 'Reports'], ['listings', 'box', 'Listings & prices'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ['store', 'store', 'Store settings'], ['team', 'users', 'Team']]
+  const tabs = isAdm() ? [['orders', 'receipt', 'Orders & bookings'], ['today', 'sun', 'Today'], ...cal, ['messages', 'chat', 'Messages'], ['reports', 'chart', 'Reports'], ['listings', 'box', 'Listings & prices'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ['ads', 'star', 'Ads'], ['store', 'store', 'Store settings'], ['team', 'users', 'Team']]
     : [['today', 'sun', 'Today'], ['orders', 'receipt', 'Orders'], ...cal, ['messages', 'chat', 'Messages'], ['listings', 'box', 'Availability']];
   if (!tabs.some(t => t[0] === MP.tab)) MP.tab = tabs[0][0];
   $('#root').innerHTML = `<div class="ptabs">${tabs.map(t => `<button class="${MP.tab === t[0] ? 'on' : ''}" onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${t[0] === 'messages' && unread ? ` <i>${unread}</i>` : ''}</button>`).join('')}</div><div id="pbody"></div>`;
-  ({ orders: vOrders, today: vToday, calendar: vCalendar, messages: vMessages, reports: vReports, listings: vListings, delivery: vDelivery, store: vStore, team: vTeam })[MP.tab]();
+  ({ orders: vOrders, today: vToday, calendar: vCalendar, messages: vMessages, reports: vReports, listings: vListings, delivery: vDelivery, store: vStore, team: vTeam, ads: vAds })[MP.tab]();
 }
 
+/* ---- Ads: pictures shown in the carousel on the customer home screen ---- */
+async function vAds() {
+  $('#pbody').innerHTML = '<p class="meta">Loading…</p>';
+  let r; try { r = await api('mAds', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const st = a => a.active === false ? ['Paused', 'wait'] : a.status === 'pending' ? ['Waiting for approval', 'wait'] : a.status === 'rejected' ? ['Not approved', 'bad'] : a.status === 'hidden' ? ['Taken down', 'bad'] : a.end && a.end < today ? ['Ended', 'wait'] : a.start && a.start > today ? ['Starts ' + fmtD(a.start), 'wait'] : ['Showing now', 'done'];
+  $('#pbody').innerHTML = `<div class="acard"><div class="calhead"><h3>${ic('star')} Ads on the Tara Romblon home screen</h3><button class="btn sm" id="adNew">${ic('plus', 14)} New ad</button></div>
+    <p class="hint">Your ad appears in the carousel in the middle of the customer app. Tapping it opens your store (or one item). Up to ${r.perStore} ads at a time.${r.needApproval ? ' New and edited ads are checked by Tara Romblon before they show.' : ''} Use a wide picture (about 2:1), clear text and no prices you can't honour.</p></div>
+    ${r.ads.map(a => { const [t, tone] = st(a); return `<div class="acard adrow"><img src="${esc(a.image)}" alt=""><div><b>${esc(a.title)}</b> <span class="schip ${tone}">${t}</span><br><span class="hint">${esc(a.text || '')}</span><br><span class="hint">${a.link && a.link.type === 'item' ? 'Opens: ' + esc((Pricing.find((Pricing.store(CAT, MP.me.bizId) || { items: [] }).items, a.link.itemId) || {}).name || 'item') : 'Opens: your store'}${a.start || a.end ? ' · ' + (a.start ? fmtD(a.start) : 'now') + ' – ' + (a.end ? fmtD(a.end) : 'no end') : ''}</span>${a.note ? `<div class="warn">${esc(a.note)}</div>` : ''}
+      <div class="rowbtns" style="margin:8px 0 0"><button class="btn ghost sm" data-aded="${esc(a.id)}">Edit</button><button class="btn ghost sm" data-adtog="${esc(a.id)}">${a.active === false ? 'Switch on' : 'Pause'}</button><button class="link danger" data-addel="${esc(a.id)}">Delete</button></div></div></div>`; }).join('') || '<div class="empty">No ads yet. Tap New ad to promote your store.</div>'}`;
+  $('#adNew').onclick = () => adForm(null);
+  document.querySelectorAll('[data-aded]').forEach(b => b.onclick = () => adForm(r.ads.find(a => a.id === b.dataset.aded)));
+  document.querySelectorAll('[data-adtog]').forEach(b => b.onclick = async () => { const a = r.ads.find(x => x.id === b.dataset.adtog); loading(true, 'Saving…'); try { await api('mSaveAd', { token: MP.token, ad: Object.assign({}, a, { image: '', active: a.active === false }) }); loading(false); vAds(); } catch (x) { loading(false); toast(x.message); } });
+  document.querySelectorAll('[data-addel]').forEach(b => b.onclick = async () => { if (!confirm('Delete this ad?')) return; try { await api('mDeleteAd', { token: MP.token, id: b.dataset.addel }); toast('Ad deleted'); vAds(); } catch (x) { toast(x.message); } });
+}
+function adForm(a) {
+  const F = Pricing.store(CAT, MP.me.bizId), items = F ? F.items : []; let img = '';
+  openSheet(`<div class="sbody"><h2>${ic('star', 22)} ${a ? 'Edit ad' : 'New ad'}</h2>
+    <div class="adprev" id="adPrev">${a ? `<img src="${esc(a.image)}" alt="">` : '<span>Ad picture (wide, about 2:1)</span>'}</div>
+    <div class="field mt"><label>Picture *</label><input type="file" id="adImg" accept="image/*"></div>
+    <div class="field mt"><label>Title * (up to 60 characters)</label><input id="adT" maxlength="60" value="${esc(a ? a.title : '')}" placeholder="e.g. Iced coffee season is here"></div>
+    <div class="field mt"><label>Short text (up to 140)</label><input id="adX" maxlength="140" value="${esc(a ? a.text : '')}" placeholder="e.g. Buy 2 iced drinks, get free cookies until Sunday"></div>
+    <div class="row2 mt"><div class="field"><label>Opens</label><select id="adL"><option value="">Your store</option>${items.map(i => `<option value="${esc(i.id)}" ${a && a.link && a.link.itemId === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></div><div class="field"><label>Button text</label><input id="adC" maxlength="24" value="${esc(a ? a.cta || '' : '')}" placeholder="Order now"></div></div>
+    <div class="row2 mt"><div class="field"><label>Start (optional)</label><input type="date" id="adS" value="${esc(a ? a.start || '' : '')}"></div><div class="field"><label>End (optional)</label><input type="date" id="adE" value="${esc(a ? a.end || '' : '')}"></div></div>
+    <div class="err" id="adErr"></div><button class="btn full mt" id="adGo">${a ? 'Save ad' : 'Submit ad'}</button></div>`);
+  $('#adImg').onchange = async () => { const f = $('#adImg').files[0]; if (!f) return; img = await resizeImage(f, 1400); $('#adPrev').innerHTML = `<img src="${img}" alt="">`; };
+  $('#adGo').onclick = async () => { const L = $('#adL').value;
+    if (!$('#adT').value.trim()) { $('#adErr').textContent = 'Give the ad a title.'; return; } if (!a && !img) { $('#adErr').textContent = 'Add a picture.'; return; }
+    loading(true, 'Saving…'); try { const r = await api('mSaveAd', { token: MP.token, ad: { id: a ? a.id : '', title: $('#adT').value.trim(), text: $('#adX').value.trim(), cta: $('#adC').value.trim(), link: L ? { type: 'item', itemId: L } : { type: 'store' }, start: $('#adS').value, end: $('#adE').value, image: img, active: a ? a.active !== false : true } });
+      loading(false); closeSheet(); toast(r.ad.status === 'pending' ? 'Sent to Tara Romblon for approval' : 'Ad saved'); vAds(); } catch (x) { loading(false); $('#adErr').textContent = x.message; } };
+}
 /* ---- Orders ---- */
 function vOrders() {
   const q = MP.q.toLowerCase(), td = today;

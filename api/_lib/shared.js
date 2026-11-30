@@ -460,7 +460,7 @@ var Rules = {
 var DEFAULT_SETTINGS = {
   requireIdVerification: true, idUploadAtCheckout: 'optional', proofUpload: 'required', transferEnabled: true,
   transferInstructions: 'Send your payment to GCash 0917 000 0000 (Beyond Tech Solutions) or BPI 0000-0000-00 (Beyond Tech Solutions), then upload a screenshot of your receipt.',
-  riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, email: { customers: true, merchants: true, admins: true, riders: true },
+  riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, adsNeedApproval: true, adsPerStore: 3, email: { customers: true, merchants: true, admins: true, riders: true },
   /* Stays and Things to do show "Coming soon" until a Super Admin opens them in Settings */
   staysLive: false, toursLive: false
 };
@@ -1208,6 +1208,42 @@ function createCore(env) {
     var c = await env.db.get(T.cust, parts[0]); if (!c || c.deleted) err('Please log in to see your order.');
     var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t);
     return { token: t, profile: pubCust(c) };
+  };
+  /* ---------- ads carousel on the customer home screen (merchants create, Super Admin approves) ---------- */
+  async function adsAll() { return (await env.db.kvGet('ads')) || []; }
+  function adLiveNow(a) { var d = env.today(); return a.status === 'live' && a.active !== false && (!a.start || a.start <= d) && (!a.end || a.end >= d); }
+  function adPublic(a, cat) { return { id: a.id, bizId: a.bizId, store: bizName(cat, a.bizId), title: a.title, text: a.text, image: a.image, link: a.link || { type: 'store' }, cta: a.cta || '' }; }
+  /* public: the ads to show right now (approved, switched on, within their dates) */
+  A.ads = async function () { var cat = await catalog(); return { ads: (await adsAll()).filter(adLiveNow).filter(function (a) { return biz(cat, a.bizId); }).sort(function (x, y) { return String(y.approvedAt || y.created).localeCompare(String(x.approvedAt || x.created)); }).slice(0, 12).map(function (a) { return adPublic(a, cat); }) }; };
+  A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
+  A.mSaveAd = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), st = settings(cat), all = await adsAll(), f = p.ad || {}, F = Pricing.store(cat, who.bizId);
+    var a = f.id ? all.filter(function (x) { return x.id === f.id && x.bizId === who.bizId; })[0] : null; if (f.id && !a) err('Ad not found.');
+    var title = str(f.title, 60), text = str(f.text, 140); if (!title) err('Give the ad a title.');
+    var link = f.link && f.link.type === 'item' && F && Pricing.find(F.items, f.link.itemId) ? { type: 'item', itemId: f.link.itemId } : { type: 'store' };
+    var start = /^\d{4}-\d{2}-\d{2}$/.test(f.start || '') ? f.start : '', end = /^\d{4}-\d{2}-\d{2}$/.test(f.end || '') ? f.end : ''; if (start && end && end < start) err('The end date is before the start date.');
+    var image = a ? a.image : ''; if (f.image) image = (await env.files.save(f.image, who.bizId + '-ad', false)).url; if (!image) err('Add a picture for the ad.');
+    var changed = !a || a.title !== title || a.text !== text || a.image !== image || JSON.stringify(a.link) !== JSON.stringify(link);
+    var max = +st.adsPerStore || 3, active = f.active !== false, mine = all.filter(function (x) { return x.bizId === who.bizId && x.id !== (a && a.id) && x.active !== false && ['live', 'pending'].indexOf(x.status) >= 0 && (!x.end || x.end >= env.today()); });
+    if (active && mine.length >= max) err('You can have up to ' + max + ' ads running or waiting for approval. Switch one off first.');
+    var need = st.adsNeedApproval !== false;
+    if (!a) { a = { id: env.uuid(), bizId: who.bizId, created: now(), by: who.name || who.email }; all.push(a); }
+    Object.assign(a, { title: title, text: text, image: image, link: link, cta: str(f.cta, 24), start: start, end: end, active: active, updated: now() });
+    if (changed) { a.status = need ? 'pending' : 'live'; a.note = ''; if (!need) a.approvedAt = now(); }
+    await env.db.kvPut('ads', all);
+    if (changed && need) await event('ad', bizName(cat, who.bizId) + ' submitted an ad for approval: "' + title + '"', ['super'], '', who.bizId, ['super'], 'Ad to approve: ' + bizName(cat, who.bizId), title + (text ? '\n' + text : '') + '\n\nApprove or reject it in Super Admin > Ads.', who.email);
+    return { ad: a };
+  };
+  A.mDeleteAd = async function (p) { var who = await auth(p.token, 'manager'), all = await adsAll(), n = all.length; all = all.filter(function (a) { return !(a.id === p.id && a.bizId === who.bizId); }); if (all.length === n) err('Ad not found.'); await env.db.kvPut('ads', all); return { ok: true }; };
+  A.adminAds = async function (p) { await auth(p.token, 'super'); var cat = await catalog(); return { ads: (await adsAll()).map(function (a) { return Object.assign({}, a, { store: bizName(cat, a.bizId) }); }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || String(y.updated).localeCompare(String(x.updated)); }) }; };
+  A.adminAdStatus = async function (p) {
+    var who = await auth(p.token, 'super'), all = await adsAll(), a = all.filter(function (x) { return x.id === p.id; })[0], cat = await catalog();
+    if (!a) err('Ad not found.'); if (['live', 'rejected', 'hidden'].indexOf(p.status) < 0) err('Unknown status.');
+    if (p.status === 'rejected' && !str(p.note, 200)) err('Tell the merchant why the ad was rejected.');
+    a.status = p.status; a.note = str(p.note, 200); a.reviewedBy = who.name || who.email; if (p.status === 'live') a.approvedAt = now(); a.updated = now();
+    await env.db.kvPut('ads', all);
+    await event('ad', 'Your ad "' + a.title + '" was ' + ({ live: 'approved and is now showing', rejected: 'not approved', hidden: 'taken down' })[p.status] + (a.note ? ': ' + a.note : '') + '.', ['biz:' + a.bizId], '', a.bizId, [], '', '', who.email);
+    return { ad: a };
   };
   /* ---------- merchants change the items of an order ---------- */
   var ITEM_EDITABLE = ['New', 'Payment Confirmed', 'Accepted', 'Preparing'];

@@ -401,6 +401,12 @@ input::placeholder,textarea::placeholder{color:#9aa0aa}
 #edAdd .chips{display:flex;flex-wrap:wrap;gap:6px}#edAdd .chips label{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-size:14px;font-weight:600}#edAdd .chips input{width:16px!important;height:16px;min-width:0;padding:0;margin:0;border:0;flex:none}
 .stlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;max-height:220px;overflow:auto;padding:6px 2px}.stlist label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}.stlist input{width:16px!important;height:16px;flex:none;padding:0;margin:0}
 .stcard{border:1.5px dashed var(--sun);border-radius:14px;padding:12px;margin:8px 0;background:#fffaf4}.sthead{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}.sthead b{color:var(--navy);font-size:16px}.stdots{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0;max-width:300px}.stdots span{aspect-ratio:1;border-radius:50%;border:2px dashed #e7c9a8;display:grid;place-items:center;color:#fff;background:#fff}.stdots span.on{background:var(--sun);border:2px solid var(--sun)}.stdots span.gift{border-color:var(--sun);color:var(--sun)}.stdots span.gift.on{color:#fff}
+.adrow{display:flex;gap:12px;align-items:flex-start}.adrow img{width:150px;aspect-ratio:2/1;object-fit:cover;border-radius:10px;flex:none}@media(max-width:520px){.adrow{flex-direction:column}.adrow img{width:100%}}.adprev{aspect-ratio:2.2/1;border-radius:14px;background:#eef1f6;display:grid;place-items:center;overflow:hidden;color:var(--mute);font-size:14px}.adprev img{width:100%;height:100%;object-fit:cover}
+.adcar{margin:14px 0 4px}.adtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:18px;gap:0}.adtrack::-webkit-scrollbar{display:none}
+.adslide{flex:0 0 100%;scroll-snap-align:start;position:relative;border:0;padding:0;background:#13305a;aspect-ratio:2.2/1;min-height:150px;max-height:260px;overflow:hidden;border-radius:18px;cursor:pointer;text-align:left;color:#fff}
+.adslide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.adslide .adtx{position:absolute;inset:auto 0 0 0;padding:28px 16px 14px;background:linear-gradient(transparent,rgba(10,22,40,.82));display:flex;flex-direction:column;gap:2px}
+.adtx small{font-size:12px;opacity:.85;font-weight:600;text-transform:uppercase;letter-spacing:.04em}.adtx b{font-size:20px;line-height:1.2}.adtx span{font-size:14px;opacity:.92}.adtx i{font-style:normal;font-weight:700;color:#ffd7b0;margin-top:4px;font-size:14px}
+.adtag{position:absolute;top:10px;right:10px;font-style:normal;font-size:11px;font-weight:700;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:99px}.addots{display:flex;justify-content:center;gap:6px;margin-top:8px}.addots span{width:7px;height:7px;border-radius:50%;background:#d6dbe3;cursor:pointer}.addots span.on{background:var(--sun);width:18px;border-radius:99px}
 .okbox{margin:10px 0 4px;padding:9px 12px;border-radius:12px;background:#eef8f0;border:1px solid #cfe3d4;color:#1d5c33;font-size:14px}.okbox svg{vertical-align:-2px}
 .edrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--marble-2);flex-wrap:wrap}.edrow>div:first-child{flex:1;min-width:160px}.edq{display:flex;align-items:center;gap:8px}.edq b{min-width:22px;text-align:center}.link.danger{color:#b33}
 .rpick{margin-top:12px}.rpsel{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rpsel>div{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}.rpsel>div.on{border-color:var(--sun);box-shadow:0 0 0 3px rgba(232,116,44,.15)}.rpsel small{display:block;color:var(--mute);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}.rpsel b{color:var(--navy);font-size:14.5px}
@@ -725,7 +731,7 @@ footer .fown span{display:inline}
         <button data-go="tours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V10M12 10C10 6 6 5 3 7M12 10c2-4 6-5 9-3M12 10c-3-1-6 1-7 4M12 10c3-1 6 1 7 4"/></svg>Things to do<span class="soonb" data-soonb="tours">Soon</span></button>
       </div>
     </div>
-    <button class="lbstrip" data-go="list"><span><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 5.5 4h13L20 9M4 9h16v11H4zM4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M10 20v-5h4v5"/></svg></span><span><b>Own a business in Romblon?</b><br>List your stay, rental, food or tour — apply in 5 minutes</span><span class="arr">→</span></button>
+    <div class="adcar" id="homeAds" hidden aria-label="Promotions" aria-roledescription="carousel"></div>
   </div>
   <section><div class="wrap">
     <div class="shead"><h2 id="homeFoodT">Where to eat</h2><button class="link" data-go="food">See all →</button></div>
@@ -743,6 +749,7 @@ footer .fown span{display:inline}
     <div class="lbcta"><div><span class="eyebrow2">List Business</span><h2>Grow your business with travellers to Romblon</h2><p>Resorts, homestays, rentals, restaurants, tour and boat operators from all 17 towns are welcome. Get online bookings, e-wallet payments and your own merchant portal.</p></div>
       <div class="lbsteps"><div><b>1</b>Apply online</div><div><b>2</b>We verify & set up your listing</div><div><b>3</b>Start receiving bookings</div></div>
       <button class="btn" data-go="list">Apply to list your business</button></div>
+    <button class="lbstrip" data-go="list" style="margin-top:14px"><span><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 5.5 4h13L20 9M4 9h16v11H4zM4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M10 20v-5h4v5"/></svg></span><span><b>Own a business in Romblon?</b><br>List your stay, rental, food or tour — apply in 5 minutes</span><span class="arr">→</span></button>
       <button class="lbstrip" data-go="rider" style="margin-top:14px"><span><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-2-8h3M13 9l-2-3H8"/></svg></span><span><b>Ride with us</b><br>Apply as a delivery rider and earn per delivery</span><span>→</span></button>
   </div></section>
 </div>
@@ -1292,7 +1299,7 @@ var Rules = {
 var DEFAULT_SETTINGS = {
   requireIdVerification: true, idUploadAtCheckout: 'optional', proofUpload: 'required', transferEnabled: true,
   transferInstructions: 'Send your payment to GCash 0917 000 0000 (Beyond Tech Solutions) or BPI 0000-0000-00 (Beyond Tech Solutions), then upload a screenshot of your receipt.',
-  riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, email: { customers: true, merchants: true, admins: true, riders: true },
+  riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, adsNeedApproval: true, adsPerStore: 3, email: { customers: true, merchants: true, admins: true, riders: true },
   /* Stays and Things to do show "Coming soon" until a Super Admin opens them in Settings */
   staysLive: false, toursLive: false
 };
@@ -2040,6 +2047,42 @@ function createCore(env) {
     var c = await env.db.get(T.cust, parts[0]); if (!c || c.deleted) err('Please log in to see your order.');
     var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t);
     return { token: t, profile: pubCust(c) };
+  };
+  /* ---------- ads carousel on the customer home screen (merchants create, Super Admin approves) ---------- */
+  async function adsAll() { return (await env.db.kvGet('ads')) || []; }
+  function adLiveNow(a) { var d = env.today(); return a.status === 'live' && a.active !== false && (!a.start || a.start <= d) && (!a.end || a.end >= d); }
+  function adPublic(a, cat) { return { id: a.id, bizId: a.bizId, store: bizName(cat, a.bizId), title: a.title, text: a.text, image: a.image, link: a.link || { type: 'store' }, cta: a.cta || '' }; }
+  /* public: the ads to show right now (approved, switched on, within their dates) */
+  A.ads = async function () { var cat = await catalog(); return { ads: (await adsAll()).filter(adLiveNow).filter(function (a) { return biz(cat, a.bizId); }).sort(function (x, y) { return String(y.approvedAt || y.created).localeCompare(String(x.approvedAt || x.created)); }).slice(0, 12).map(function (a) { return adPublic(a, cat); }) }; };
+  A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
+  A.mSaveAd = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), st = settings(cat), all = await adsAll(), f = p.ad || {}, F = Pricing.store(cat, who.bizId);
+    var a = f.id ? all.filter(function (x) { return x.id === f.id && x.bizId === who.bizId; })[0] : null; if (f.id && !a) err('Ad not found.');
+    var title = str(f.title, 60), text = str(f.text, 140); if (!title) err('Give the ad a title.');
+    var link = f.link && f.link.type === 'item' && F && Pricing.find(F.items, f.link.itemId) ? { type: 'item', itemId: f.link.itemId } : { type: 'store' };
+    var start = /^\d{4}-\d{2}-\d{2}$/.test(f.start || '') ? f.start : '', end = /^\d{4}-\d{2}-\d{2}$/.test(f.end || '') ? f.end : ''; if (start && end && end < start) err('The end date is before the start date.');
+    var image = a ? a.image : ''; if (f.image) image = (await env.files.save(f.image, who.bizId + '-ad', false)).url; if (!image) err('Add a picture for the ad.');
+    var changed = !a || a.title !== title || a.text !== text || a.image !== image || JSON.stringify(a.link) !== JSON.stringify(link);
+    var max = +st.adsPerStore || 3, active = f.active !== false, mine = all.filter(function (x) { return x.bizId === who.bizId && x.id !== (a && a.id) && x.active !== false && ['live', 'pending'].indexOf(x.status) >= 0 && (!x.end || x.end >= env.today()); });
+    if (active && mine.length >= max) err('You can have up to ' + max + ' ads running or waiting for approval. Switch one off first.');
+    var need = st.adsNeedApproval !== false;
+    if (!a) { a = { id: env.uuid(), bizId: who.bizId, created: now(), by: who.name || who.email }; all.push(a); }
+    Object.assign(a, { title: title, text: text, image: image, link: link, cta: str(f.cta, 24), start: start, end: end, active: active, updated: now() });
+    if (changed) { a.status = need ? 'pending' : 'live'; a.note = ''; if (!need) a.approvedAt = now(); }
+    await env.db.kvPut('ads', all);
+    if (changed && need) await event('ad', bizName(cat, who.bizId) + ' submitted an ad for approval: "' + title + '"', ['super'], '', who.bizId, ['super'], 'Ad to approve: ' + bizName(cat, who.bizId), title + (text ? '\n' + text : '') + '\n\nApprove or reject it in Super Admin > Ads.', who.email);
+    return { ad: a };
+  };
+  A.mDeleteAd = async function (p) { var who = await auth(p.token, 'manager'), all = await adsAll(), n = all.length; all = all.filter(function (a) { return !(a.id === p.id && a.bizId === who.bizId); }); if (all.length === n) err('Ad not found.'); await env.db.kvPut('ads', all); return { ok: true }; };
+  A.adminAds = async function (p) { await auth(p.token, 'super'); var cat = await catalog(); return { ads: (await adsAll()).map(function (a) { return Object.assign({}, a, { store: bizName(cat, a.bizId) }); }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || String(y.updated).localeCompare(String(x.updated)); }) }; };
+  A.adminAdStatus = async function (p) {
+    var who = await auth(p.token, 'super'), all = await adsAll(), a = all.filter(function (x) { return x.id === p.id; })[0], cat = await catalog();
+    if (!a) err('Ad not found.'); if (['live', 'rejected', 'hidden'].indexOf(p.status) < 0) err('Unknown status.');
+    if (p.status === 'rejected' && !str(p.note, 200)) err('Tell the merchant why the ad was rejected.');
+    a.status = p.status; a.note = str(p.note, 200); a.reviewedBy = who.name || who.email; if (p.status === 'live') a.approvedAt = now(); a.updated = now();
+    await env.db.kvPut('ads', all);
+    await event('ad', 'Your ad "' + a.title + '" was ' + ({ live: 'approved and is now showing', rejected: 'not approved', hidden: 'taken down' })[p.status] + (a.note ? ': ' + a.note : '') + '.', ['biz:' + a.bizId], '', a.bizId, [], '', '', who.email);
+    return { ad: a };
   };
   /* ---------- merchants change the items of an order ---------- */
   var ITEM_EDITABLE = ['New', 'Payment Confirmed', 'Accepted', 'Preparing'];
@@ -3824,6 +3867,22 @@ function storeCard(F) {
   const photo = F.photo || (F.items.find(i => i.photo) || {}).photo, n = F.items.filter(i => i.available).length;
   return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${n} item${n === 1 ? '' : 's'} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${F.open ? 'Open' : 'Closed'}</span></div></button>`;
 }
+/* ===== Ads carousel on the home screen (merchant ads approved by Tara Romblon) ===== */
+let ADS = [], adTimer = null;
+async function loadAds() { try { ADS = (await api('ads')).ads || []; } catch (e) { ADS = []; } renderAds(); }
+function renderAds() {
+  const el = $('#homeAds'); if (!el) return; clearInterval(adTimer);
+  if (!ADS.length) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.innerHTML = `<div class="adtrack" id="adTrack">${ADS.map((a, i) => `<button class="adslide" data-ad="${i}" aria-label="${esc(a.store + ': ' + a.title)}"><img src="${esc(a.image)}" alt="" loading="${i ? 'lazy' : 'eager'}"><span class="adtx"><small>${esc(a.store)}</small><b>${esc(a.title)}</b>${a.text ? `<span>${esc(a.text)}</span>` : ''}<i>${esc(a.cta || (a.link && a.link.type === 'item' ? 'Order now' : 'View store'))} →</i></span><em class="adtag">Ad</em></button>`).join('')}</div>
+    ${ADS.length > 1 ? `<div class="addots">${ADS.map((_, i) => `<span data-dot="${i}" class="${i ? '' : 'on'}"></span>`).join('')}</div>` : ''}`;
+  const tr = $('#adTrack'), dots = [...el.querySelectorAll('[data-dot]')], cur = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+  tr.onscroll = () => { const k = cur(); dots.forEach((d, i) => d.classList.toggle('on', i === k)); };
+  dots.forEach(d => d.onclick = () => tr.scrollTo({ left: +d.dataset.dot * tr.clientWidth, behavior: 'smooth' }));
+  el.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { const a = ADS[+b.dataset.ad]; openStore(a.bizId); if (a.link && a.link.type === 'item') setTimeout(() => openItem(a.link.itemId, a.bizId), 150); });
+  if (ADS.length > 1) { let hold = 0; ['touchstart', 'pointerdown', 'mouseenter'].forEach(ev => tr.addEventListener(ev, () => { hold = Date.now(); }, { passive: true }));
+    adTimer = setInterval(() => { if (document.hidden || currentView !== 'home' || Date.now() - hold < 8000) return; const k = (cur() + 1) % ADS.length; tr.scrollTo({ left: k * tr.clientWidth, behavior: 'smooth' }); }, 5000); }
+}
 function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else renderFood(); window.scrollTo(0, 0); }
 function renderFood() {
   const stores = Pricing.stores(CAT), here = stores.filter(f => inTown(townOf(f)));
@@ -4864,6 +4923,7 @@ function showInstall() {
   window.catalogReady = loadCatalog(); /* settings from the server (incl. Google sign-in) */
   go(location.hash.slice(1) || 'home', false);
   await window.catalogReady; renderAll(); if (currentView === 'cart') renderCart();
+  loadAds();
   startCustomerNotif();
   checkReturnFromPayment();
   setTimeout(showInstall, 1500);

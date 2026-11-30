@@ -242,6 +242,22 @@ function storeCard(F) {
   const photo = F.photo || (F.items.find(i => i.photo) || {}).photo, n = F.items.filter(i => i.available).length;
   return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${n} item${n === 1 ? '' : 's'} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${F.open ? 'Open' : 'Closed'}</span></div></button>`;
 }
+/* ===== Ads carousel on the home screen (merchant ads approved by Tara Romblon) ===== */
+let ADS = [], adTimer = null;
+async function loadAds() { try { ADS = (await api('ads')).ads || []; } catch (e) { ADS = []; } renderAds(); }
+function renderAds() {
+  const el = $('#homeAds'); if (!el) return; clearInterval(adTimer);
+  if (!ADS.length) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.innerHTML = `<div class="adtrack" id="adTrack">${ADS.map((a, i) => `<button class="adslide" data-ad="${i}" aria-label="${esc(a.store + ': ' + a.title)}"><img src="${esc(a.image)}" alt="" loading="${i ? 'lazy' : 'eager'}"><span class="adtx"><small>${esc(a.store)}</small><b>${esc(a.title)}</b>${a.text ? `<span>${esc(a.text)}</span>` : ''}<i>${esc(a.cta || (a.link && a.link.type === 'item' ? 'Order now' : 'View store'))} →</i></span><em class="adtag">Ad</em></button>`).join('')}</div>
+    ${ADS.length > 1 ? `<div class="addots">${ADS.map((_, i) => `<span data-dot="${i}" class="${i ? '' : 'on'}"></span>`).join('')}</div>` : ''}`;
+  const tr = $('#adTrack'), dots = [...el.querySelectorAll('[data-dot]')], cur = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+  tr.onscroll = () => { const k = cur(); dots.forEach((d, i) => d.classList.toggle('on', i === k)); };
+  dots.forEach(d => d.onclick = () => tr.scrollTo({ left: +d.dataset.dot * tr.clientWidth, behavior: 'smooth' }));
+  el.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { const a = ADS[+b.dataset.ad]; openStore(a.bizId); if (a.link && a.link.type === 'item') setTimeout(() => openItem(a.link.itemId, a.bizId), 150); });
+  if (ADS.length > 1) { let hold = 0; ['touchstart', 'pointerdown', 'mouseenter'].forEach(ev => tr.addEventListener(ev, () => { hold = Date.now(); }, { passive: true }));
+    adTimer = setInterval(() => { if (document.hidden || currentView !== 'home' || Date.now() - hold < 8000) return; const k = (cur() + 1) % ADS.length; tr.scrollTo({ left: k * tr.clientWidth, behavior: 'smooth' }); }, 5000); }
+}
 function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else renderFood(); window.scrollTo(0, 0); }
 function renderFood() {
   const stores = Pricing.stores(CAT), here = stores.filter(f => inTown(townOf(f)));
@@ -1282,6 +1298,7 @@ function showInstall() {
   window.catalogReady = loadCatalog(); /* settings from the server (incl. Google sign-in) */
   go(location.hash.slice(1) || 'home', false);
   await window.catalogReady; renderAll(); if (currentView === 'cart') renderCart();
+  loadAds();
   startCustomerNotif();
   checkReturnFromPayment();
   setTimeout(showInstall, 1500);

@@ -401,6 +401,12 @@ input::placeholder,textarea::placeholder{color:#9aa0aa}
 #edAdd .chips{display:flex;flex-wrap:wrap;gap:6px}#edAdd .chips label{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-size:14px;font-weight:600}#edAdd .chips input{width:16px!important;height:16px;min-width:0;padding:0;margin:0;border:0;flex:none}
 .stlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;max-height:220px;overflow:auto;padding:6px 2px}.stlist label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}.stlist input{width:16px!important;height:16px;flex:none;padding:0;margin:0}
 .stcard{border:1.5px dashed var(--sun);border-radius:14px;padding:12px;margin:8px 0;background:#fffaf4}.sthead{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}.sthead b{color:var(--navy);font-size:16px}.stdots{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0;max-width:300px}.stdots span{aspect-ratio:1;border-radius:50%;border:2px dashed #e7c9a8;display:grid;place-items:center;color:#fff;background:#fff}.stdots span.on{background:var(--sun);border:2px solid var(--sun)}.stdots span.gift{border-color:var(--sun);color:var(--sun)}.stdots span.gift.on{color:#fff}
+.adrow{display:flex;gap:12px;align-items:flex-start}.adrow img{width:150px;aspect-ratio:2/1;object-fit:cover;border-radius:10px;flex:none}@media(max-width:520px){.adrow{flex-direction:column}.adrow img{width:100%}}.adprev{aspect-ratio:2.2/1;border-radius:14px;background:#eef1f6;display:grid;place-items:center;overflow:hidden;color:var(--mute);font-size:14px}.adprev img{width:100%;height:100%;object-fit:cover}
+.adcar{margin:14px 0 4px}.adtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:18px;gap:0}.adtrack::-webkit-scrollbar{display:none}
+.adslide{flex:0 0 100%;scroll-snap-align:start;position:relative;border:0;padding:0;background:#13305a;aspect-ratio:2.2/1;min-height:150px;max-height:260px;overflow:hidden;border-radius:18px;cursor:pointer;text-align:left;color:#fff}
+.adslide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.adslide .adtx{position:absolute;inset:auto 0 0 0;padding:28px 16px 14px;background:linear-gradient(transparent,rgba(10,22,40,.82));display:flex;flex-direction:column;gap:2px}
+.adtx small{font-size:12px;opacity:.85;font-weight:600;text-transform:uppercase;letter-spacing:.04em}.adtx b{font-size:20px;line-height:1.2}.adtx span{font-size:14px;opacity:.92}.adtx i{font-style:normal;font-weight:700;color:#ffd7b0;margin-top:4px;font-size:14px}
+.adtag{position:absolute;top:10px;right:10px;font-style:normal;font-size:11px;font-weight:700;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:99px}.addots{display:flex;justify-content:center;gap:6px;margin-top:8px}.addots span{width:7px;height:7px;border-radius:50%;background:#d6dbe3;cursor:pointer}.addots span.on{background:var(--sun);width:18px;border-radius:99px}
 .okbox{margin:10px 0 4px;padding:9px 12px;border-radius:12px;background:#eef8f0;border:1px solid #cfe3d4;color:#1d5c33;font-size:14px}.okbox svg{vertical-align:-2px}
 .edrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--marble-2);flex-wrap:wrap}.edrow>div:first-child{flex:1;min-width:160px}.edq{display:flex;align-items:center;gap:8px}.edq b{min-width:22px;text-align:center}.link.danger{color:#b33}
 .rpick{margin-top:12px}.rpsel{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rpsel>div{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}.rpsel>div.on{border-color:var(--sun);box-shadow:0 0 0 3px rgba(232,116,44,.15)}.rpsel small{display:block;color:var(--mute);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}.rpsel b{color:var(--navy);font-size:14.5px}
@@ -1171,7 +1177,7 @@ var Rules = {
 var DEFAULT_SETTINGS = {
   requireIdVerification: true, idUploadAtCheckout: 'optional', proofUpload: 'required', transferEnabled: true,
   transferInstructions: 'Send your payment to GCash 0917 000 0000 (Beyond Tech Solutions) or BPI 0000-0000-00 (Beyond Tech Solutions), then upload a screenshot of your receipt.',
-  riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, email: { customers: true, merchants: true, admins: true, riders: true },
+  riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, adsNeedApproval: true, adsPerStore: 3, email: { customers: true, merchants: true, admins: true, riders: true },
   /* Stays and Things to do show "Coming soon" until a Super Admin opens them in Settings */
   staysLive: false, toursLive: false
 };
@@ -1919,6 +1925,42 @@ function createCore(env) {
     var c = await env.db.get(T.cust, parts[0]); if (!c || c.deleted) err('Please log in to see your order.');
     var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t);
     return { token: t, profile: pubCust(c) };
+  };
+  /* ---------- ads carousel on the customer home screen (merchants create, Super Admin approves) ---------- */
+  async function adsAll() { return (await env.db.kvGet('ads')) || []; }
+  function adLiveNow(a) { var d = env.today(); return a.status === 'live' && a.active !== false && (!a.start || a.start <= d) && (!a.end || a.end >= d); }
+  function adPublic(a, cat) { return { id: a.id, bizId: a.bizId, store: bizName(cat, a.bizId), title: a.title, text: a.text, image: a.image, link: a.link || { type: 'store' }, cta: a.cta || '' }; }
+  /* public: the ads to show right now (approved, switched on, within their dates) */
+  A.ads = async function () { var cat = await catalog(); return { ads: (await adsAll()).filter(adLiveNow).filter(function (a) { return biz(cat, a.bizId); }).sort(function (x, y) { return String(y.approvedAt || y.created).localeCompare(String(x.approvedAt || x.created)); }).slice(0, 12).map(function (a) { return adPublic(a, cat); }) }; };
+  A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
+  A.mSaveAd = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), st = settings(cat), all = await adsAll(), f = p.ad || {}, F = Pricing.store(cat, who.bizId);
+    var a = f.id ? all.filter(function (x) { return x.id === f.id && x.bizId === who.bizId; })[0] : null; if (f.id && !a) err('Ad not found.');
+    var title = str(f.title, 60), text = str(f.text, 140); if (!title) err('Give the ad a title.');
+    var link = f.link && f.link.type === 'item' && F && Pricing.find(F.items, f.link.itemId) ? { type: 'item', itemId: f.link.itemId } : { type: 'store' };
+    var start = /^\d{4}-\d{2}-\d{2}$/.test(f.start || '') ? f.start : '', end = /^\d{4}-\d{2}-\d{2}$/.test(f.end || '') ? f.end : ''; if (start && end && end < start) err('The end date is before the start date.');
+    var image = a ? a.image : ''; if (f.image) image = (await env.files.save(f.image, who.bizId + '-ad', false)).url; if (!image) err('Add a picture for the ad.');
+    var changed = !a || a.title !== title || a.text !== text || a.image !== image || JSON.stringify(a.link) !== JSON.stringify(link);
+    var max = +st.adsPerStore || 3, active = f.active !== false, mine = all.filter(function (x) { return x.bizId === who.bizId && x.id !== (a && a.id) && x.active !== false && ['live', 'pending'].indexOf(x.status) >= 0 && (!x.end || x.end >= env.today()); });
+    if (active && mine.length >= max) err('You can have up to ' + max + ' ads running or waiting for approval. Switch one off first.');
+    var need = st.adsNeedApproval !== false;
+    if (!a) { a = { id: env.uuid(), bizId: who.bizId, created: now(), by: who.name || who.email }; all.push(a); }
+    Object.assign(a, { title: title, text: text, image: image, link: link, cta: str(f.cta, 24), start: start, end: end, active: active, updated: now() });
+    if (changed) { a.status = need ? 'pending' : 'live'; a.note = ''; if (!need) a.approvedAt = now(); }
+    await env.db.kvPut('ads', all);
+    if (changed && need) await event('ad', bizName(cat, who.bizId) + ' submitted an ad for approval: "' + title + '"', ['super'], '', who.bizId, ['super'], 'Ad to approve: ' + bizName(cat, who.bizId), title + (text ? '\n' + text : '') + '\n\nApprove or reject it in Super Admin > Ads.', who.email);
+    return { ad: a };
+  };
+  A.mDeleteAd = async function (p) { var who = await auth(p.token, 'manager'), all = await adsAll(), n = all.length; all = all.filter(function (a) { return !(a.id === p.id && a.bizId === who.bizId); }); if (all.length === n) err('Ad not found.'); await env.db.kvPut('ads', all); return { ok: true }; };
+  A.adminAds = async function (p) { await auth(p.token, 'super'); var cat = await catalog(); return { ads: (await adsAll()).map(function (a) { return Object.assign({}, a, { store: bizName(cat, a.bizId) }); }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || String(y.updated).localeCompare(String(x.updated)); }) }; };
+  A.adminAdStatus = async function (p) {
+    var who = await auth(p.token, 'super'), all = await adsAll(), a = all.filter(function (x) { return x.id === p.id; })[0], cat = await catalog();
+    if (!a) err('Ad not found.'); if (['live', 'rejected', 'hidden'].indexOf(p.status) < 0) err('Unknown status.');
+    if (p.status === 'rejected' && !str(p.note, 200)) err('Tell the merchant why the ad was rejected.');
+    a.status = p.status; a.note = str(p.note, 200); a.reviewedBy = who.name || who.email; if (p.status === 'live') a.approvedAt = now(); a.updated = now();
+    await env.db.kvPut('ads', all);
+    await event('ad', 'Your ad "' + a.title + '" was ' + ({ live: 'approved and is now showing', rejected: 'not approved', hidden: 'taken down' })[p.status] + (a.note ? ': ' + a.note : '') + '.', ['biz:' + a.bizId], '', a.bizId, [], '', '', who.email);
+    return { ad: a };
   };
   /* ---------- merchants change the items of an order ---------- */
   var ITEM_EDITABLE = ['New', 'Payment Confirmed', 'Accepted', 'Preparing'];
@@ -3621,7 +3663,7 @@ $('#root').addEventListener('click', e => { const c = e.target.dataset.clearphot
 /* ================= SUPER ADMIN APP (Beyond Tech Solutions) ================= */
 let ADM = { token: null, me: null, draft: null, dirty: false, edited: false, tab: 'stays' };
 const AD = { tab: 'dash', data: null, staff: null, extra: {}, rq: '', po: { party: '', sel: {}, adj: '', adjNote: '', method: 'Bank transfer', reference: '', note: '' }, f: { biz: '', kind: '', status: '', q: '', from: '', to: '' }, r: { from: '', to: '', biz: '' }, cq: '', cv: '' };
-const TABS = [['dash', 'chart', 'Dashboard'], ['bookings', 'receipt', 'Transactions'], ['messages', 'chat', 'Messages'], ['customers', 'users', 'Customers'], ['apps', 'doc', 'Business applications'], ['riderapps', 'id', 'Rider applications'], ['riders', 'bike', 'Riders'], ['biz', 'store', 'Businesses & users'], ['listings', 'box', 'Listings & rates'], ['payouts', 'wallet', 'Payouts'], ['discounts', 'tag', 'Discounts'], ['settings', 'gear', 'Settings'], ['reports', 'chart', 'Reports']];
+const TABS = [['dash', 'chart', 'Dashboard'], ['bookings', 'receipt', 'Transactions'], ['messages', 'chat', 'Messages'], ['customers', 'users', 'Customers'], ['apps', 'doc', 'Business applications'], ['riderapps', 'id', 'Rider applications'], ['riders', 'bike', 'Riders'], ['biz', 'store', 'Businesses & users'], ['listings', 'box', 'Listings & rates'], ['payouts', 'wallet', 'Payouts'], ['discounts', 'tag', 'Discounts'], ['ads', 'star', 'Ads'], ['settings', 'gear', 'Settings'], ['reports', 'chart', 'Reports']];
 const ST = () => Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {});
 const riderList = () => AD.data.staff.filter(s => s.role === 'rider');
 const typeLabel = t => (Rules.BIZ_TYPES.find(x => x[0] === t) || [t, t])[1];
@@ -3656,10 +3698,21 @@ const newApps = () => (AD.data && bizApps().filter(a => a.status === 'New').leng
 const newRiderApps = () => (AD.data && riderApps().filter(a => a.status === 'New').length) || 0;
 const pendingLic = () => (AD.data && riderList().filter(r => r.licenseStatus === 'pending').length) || 0;
 const pendingIds = () => (AD.data && AD.data.customers.filter(c => c.verify && c.verify.status === 'pending').length) || 0;
+/* Ads carousel: approve, reject (with a reason) or take down merchant ads */
+async function vAdsAdmin() {
+  $('#pbody').innerHTML = '<p class="meta">Loading…</p>'; let r; try { r = await api('adminAds', { token: ADM.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const chip = a => a.status === 'pending' ? '<span class="schip wait">Waiting for approval</span>' : a.status === 'live' ? `<span class="schip done">${a.active === false ? 'Approved · paused by merchant' : a.end && a.end < today ? 'Approved · ended' : 'Showing'}</span>` : a.status === 'rejected' ? '<span class="schip bad">Rejected</span>' : '<span class="schip bad">Taken down</span>';
+  $('#pbody').innerHTML = `<div class="acard"><h3>${ic('star')} Ads carousel</h3><p class="hint">Merchant ads shown in the middle of the customer home screen. ${ST().adsNeedApproval !== false ? 'New and edited ads wait for your approval (change this in Settings).' : 'Ads go live without approval (change this in Settings).'}</p></div>
+    ${r.ads.map(a => `<div class="acard adrow"><img src="${esc(a.image)}" alt=""><div><b>${esc(a.title)}</b> ${chip(a)}<br><span class="hint">${esc(a.store)} · ${esc(a.text || '')}</span><br><span class="hint">${a.start || a.end ? (a.start ? fmtD(a.start) : 'now') + ' – ' + (a.end ? fmtD(a.end) : 'no end') + ' · ' : ''}by ${esc(a.by || '')}${a.note ? ' · note: ' + esc(a.note) : ''}</span>
+      <div class="rowbtns" style="margin:8px 0 0">${a.status !== 'live' ? `<button class="btn sm" data-adst="${esc(a.id)}|live">Approve</button>` : `<button class="btn ghost sm danger" data-adst="${esc(a.id)}|hidden">Take down</button>`}${a.status === 'pending' ? `<button class="btn ghost sm danger" data-adst="${esc(a.id)}|rejected">Reject</button>` : ''}</div></div></div>`).join('') || '<div class="empty">No ads yet.</div>'}`;
+  document.querySelectorAll('[data-adst]').forEach(b => b.onclick = async () => { const [id, status] = b.dataset.adst.split('|'); let note = '';
+    if (status !== 'live') { note = prompt(status === 'rejected' ? 'Why is it not approved? (sent to the merchant)' : 'Reason for taking it down (sent to the merchant)', ''); if (note === null) return; if (status === 'rejected' && !note.trim()) return toast('Add a reason.'); }
+    try { await api('adminAdStatus', { token: ADM.token, id, status, note: note.trim() }); toast(status === 'live' ? 'Ad approved' : 'Done'); vAdsAdmin(); } catch (x) { toast(x.message); } });
+}
 function renderPortal() {
   const badge = { apps: newApps(), riderapps: newRiderApps(), riders: pendingLic(), customers: pendingIds(), messages: AD.data.threads.filter(t => Chat.unread(t)).length };
   $('#root').innerHTML = `<div class="ptabs">${TABS.map(t => `<button class="${AD.tab === t[0] ? 'on' : ''}" onclick="setTab('${t[0]}')">${ic(t[1])} ${t[2]}${badge[t[0]] ? ` <i>${badge[t[0]]}</i>` : ''}</button>`).join('')}</div><div id="pbody"></div>`;
-  ({ dash: vDash, bookings: vBookings, messages: vMessages, customers: vCustomers, apps: vApps, riderapps: vRiderApps, riders: vRiders, biz: vBiz, listings: vListings, payouts: vPayouts, discounts: vDiscounts, settings: vSettings, reports: vReports })[AD.tab]();
+  ({ dash: vDash, bookings: vBookings, messages: vMessages, customers: vCustomers, apps: vApps, riderapps: vRiderApps, riders: vRiders, biz: vBiz, listings: vListings, payouts: vPayouts, discounts: vDiscounts, settings: vSettings, reports: vReports, ads: vAdsAdmin })[AD.tab]();
 }
 const P = h => $('#pbody').innerHTML = h;
 function inRange(b, from, to) { const d = dayOf(b.created); return (!from || d >= from) && (!to || d <= to); }
@@ -4113,7 +4166,7 @@ function vSettings() {
     <div class="acard"><h3><span class="hl">${ic('wallet')} Payments</span></h3>${aIn('settings.transferEnabled', 'Offer bank / e-wallet transfer with proof (in addition to HitPay)', 'bool')}${aIn('settings.transferInstructions', 'Transfer instructions shown to customers', 'textarea', 3)}<div class="agrid mt">${aIn('business.downpaymentPct', 'Downpayment for stays & rentals (%)', 'num')}</div></div>
     <div class="acard"><h3><span class="hl">${ic('bike')} Rider dispatch</span></h3>${aIn('settings.riderDispatch', 'Nearby riders accept delivery orders first; the merchant gets the order once a rider accepts', 'bool')}<div class="agrid">${aIn('settings.dispatchKm', 'Send requests to online riders within (km of the store)', 'num')}${aIn('settings.dispatchMerchantSec', 'If no rider accepts, alert the merchant and let them assign a rider after (seconds)', 'num')}${aIn('settings.prepMin', 'Typical food preparation time used for customer estimates (minutes)', 'num')}${aIn('settings.dispatchWidenMin', 'If nobody accepts, send to all online riders after (minutes)', 'num')}${aIn('settings.dispatchAlertMin', 'Alert Super Admin and the customer after (minutes)', 'num')}</div><p class="hint">Riders without a recent location get requests from stores in their town. Off: merchants assign riders themselves (older behaviour). You can always send a waiting order to a specific rider from Transactions.</p></div>
     <div class="acard"><h3><span class="hl">${ic('bike')} Riders</span></h3><div class="agrid">${aIn('settings.riderSharePct', 'Rider share of the delivery fee for older orders only (%)', 'num')}${aIn('settings.riderPayoutDays', 'Pay riders their earnings every (days)', 'num')}</div>
-      <div class="agrid">${aIn('settings.codMinCompleted', 'Cash on delivery unlocks after this many completed orders or bookings', 'num')}${aIn('settings.codMax', 'Cash on delivery ceiling per order (₱, total incl. delivery fee; 0 = no limit)', 'num')}</div>
+      <div class="agrid">${aIn('settings.adsNeedApproval', 'Merchant ads need my approval before they show', 'bool')}${aIn('settings.adsPerStore', 'Ads each store can run at a time', 'num')}${aIn('settings.codMinCompleted', 'Cash on delivery unlocks after this many completed orders or bookings', 'num')}${aIn('settings.codMax', 'Cash on delivery ceiling per order (₱, total incl. delivery fee; 0 = no limit)', 'num')}</div>
       <div class="field mt"><label>Cash collected by riders on COD orders goes to</label></div><div class="seg">${[['rider', 'Rider pays the store at pick-up'], ['tara', 'Tara Romblon'], ['merchant', 'The merchant']].map(o => `<button type="button" class="${(st.codCashTo || 'rider') === o[0] ? 'on' : ''}" data-set="settings.codCashTo" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>
       <p class="hint">Rider pays the store at pick-up: the rider pays the food amount to the store when picking up, collects everything from the customer and keeps the customer's delivery fee (the Rider app shows both amounts). The merchant: the rider hands all cash to the merchant after delivery. Tara Romblon: the rider remits all COD cash to Tara Romblon, which then pays the merchant through Payouts.</p></div>
     <div class="acard"><h3><span class="hl">${ic('bell')} Email notifications</span></h3><p class="hint">In-app notifications are always on. Email copies go to:</p>${aIn('settings.email.customers', 'Customers (bookings, status updates, messages, verification)', 'bool')}${aIn('settings.email.merchants', 'Merchants (new orders, payments, messages)', 'bool')}${aIn('settings.email.admins', 'Super Admins (new transactions, applications, ID reviews)', 'bool')}${aIn('settings.email.riders', 'Riders (assignments, ready for pick-up)', 'bool')}

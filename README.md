@@ -35,6 +35,12 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: ads carousel on the home screen (merchant ads)
+
+- **Home screen:** the "Own a business in Romblon?" strip moved to the bottom, next to "Ride with us". Its old spot in the middle of the screen is now an **ads carousel**: wide picture, store name, title, short text and a button ("Order now" / "View store"). It swipes, auto-advances every 5 seconds (pauses while the customer is touching it), shows dots, and each slide is marked "Ad". Tapping opens the store or the chosen item. Hidden when there are no live ads.
+- **Merchant app → Ads** (Merchant Admin): **New ad** with picture (resized to 1400 px), title (60), short text (140), what it opens (the store or one item), button text, optional start / end dates. Edit, Pause / Switch on, Delete. Up to 3 ads running or waiting at a time (Super Admin → Settings: "Ads each store can run at a time").
+- **Approval:** new and edited ads wait for **Super Admin → Ads** (Approve / Reject with a reason / Take down). Super Admin is emailed when an ad is submitted; the merchant is notified in the app. Turn approval off in Super Admin → Settings ("Merchant ads need my approval"). Customers only ever receive approved, switched-on ads within their dates.
+
 ## New: digital stamp cards (merchant promo)
 
 - **Merchant (Store settings → Digital stamp card):** turn it on, name the card (e.g. "Kape Card"), set how many stamps make a free item (2–30), tick the **items that earn a stamp** (none = every item), optionally the **items that can be the free reward** (none = the same items), a **minimum order** to earn stamps, and a **maximum value** for the free item.
