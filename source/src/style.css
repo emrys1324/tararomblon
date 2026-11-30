@@ -688,3 +688,9 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .hbar>*{min-width:0}.hright{min-width:0;flex-shrink:1}.logo{min-width:0;flex-shrink:1}.logo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:380px){.loginpill{max-width:108px;padding:7px 12px;font-size:14px}.hbar{gap:8px}}
 .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{flex:none}
+
+.sback{position:absolute;top:12px;left:12px;height:36px;padding:0 14px 0 8px;border-radius:999px;background:rgba(255,255,255,.95);display:inline-flex;align-items:center;gap:2px;z-index:5;font-weight:700;font-size:14px;color:var(--navy);box-shadow:var(--sh)}
+.sback+.sx+.sbody,.sback+.sx+.sbody.confirm{padding-top:58px}
+#navBack.backbtn{display:inline-grid}#navBack[hidden]{display:none}
+.phead .hbar>*{min-width:0}.phead .logo{flex-shrink:1;overflow:hidden}.phead .logo>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who{flex:none}
+@media(max-width:380px){.phead .hbar{gap:6px}.phead .logo{font-size:16px}.phead #navBack{width:36px;height:36px;margin-right:0}.who{gap:8px}}

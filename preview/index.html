@@ -701,12 +701,18 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 @media(max-width:380px){.loginpill{max-width:108px;padding:7px 12px;font-size:14px}.hbar{gap:8px}}
 .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{flex:none}
 
+.sback{position:absolute;top:12px;left:12px;height:36px;padding:0 14px 0 8px;border-radius:999px;background:rgba(255,255,255,.95);display:inline-flex;align-items:center;gap:2px;z-index:5;font-weight:700;font-size:14px;color:var(--navy);box-shadow:var(--sh)}
+.sback+.sx+.sbody,.sback+.sx+.sbody.confirm{padding-top:58px}
+#navBack.backbtn{display:inline-grid}#navBack[hidden]{display:none}
+.phead .hbar>*{min-width:0}.phead .logo{flex-shrink:1;overflow:hidden}.phead .logo>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who{flex:none}
+@media(max-width:380px){.phead .hbar{gap:6px}.phead .logo{font-size:16px}.phead #navBack{width:36px;height:36px;margin-right:0}.who{gap:8px}}
+
 </style>
 </head>
 <body>
 <header>
   <div class="wrap hbar">
-    <button class="backbtn" id="backBtn" type="button" aria-label="Back to home" onclick="goHome()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button class="backbtn" id="backBtn" type="button" aria-label="Back" onclick="goBack()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
     <button class="logo" data-go="home" aria-label="Home">
       <svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="15" fill="#1d3461"/><circle cx="21" cy="12" r="5" fill="#f29e4c"/><path d="M4 21c3-2 5-2 8 0s5 2 8 0 5-2 8 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
       <span id="brandName">Tara Romblon</span>
@@ -3177,8 +3183,43 @@ function squareIcon(file, size, bg) {
     const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); if (bg) { x.fillStyle = bg; x.fillRect(0, 0, size, size); }
     const k = Math.min(size / im.width, size / im.height), w = im.width * k, h = im.height * k; x.drawImage(im, (size - w) / 2, (size - h) / 2, w, h); ok(c.toDataURL('image/png')); }; im.src = r.result; }; r.readAsDataURL(file); });
 }
-function openSheet(html) { $('#sheet').innerHTML = `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html; $('#ov').classList.add('show'); $('#sheet').scrollTop = 0; }
-function closeSheet() { $('#ov').classList.remove('show'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; } }
+/* ===== Back navigation: every screen change (page, tab, store, pop-up) is a step the phone's Back button and the in-app
+   Back buttons undo, in order. A pop-up opened from another pop-up keeps the first one (with what was typed) to return to. ===== */
+const NAVS = []; let NAV_RESTORING = false; const _navCur = {};
+try { if (!history.state || history.state.nav == null) history.replaceState({ nav: 0 }, '', location.href); } catch (e) { }
+function navPush(entry, url) { NAVS.push(entry); try { history.pushState({ nav: NAVS.length }, '', url || location.href); } catch (e) { } navUi(); }
+function navLive() { return NAVS.some(x => !x.dead); }
+function navBack(fallback) { if (navLive()) history.back(); else if (typeof fallback === 'function') fallback(); }
+function navUi() { const b = document.getElementById('navBack'); if (b) b.hidden = !navLive(); }
+/* remember a screen value (tab, page…); when it changes, Back returns to the previous value */
+function navTrack(key, val, apply) {
+  const prev = _navCur[key]; _navCur[key] = val;
+  if (prev === undefined || prev === val || NAV_RESTORING) return;
+  navPush({ undo: () => { _navCur[key] = prev; apply(prev); } });
+}
+window.addEventListener('popstate', e => {
+  if (!e.state || e.state.nav == null) { if (typeof window.navHash === 'function') window.navHash(); return; }   /* address typed by hand */
+  const d = e.state.nav; let changed = false;
+  if (d > NAVS.length) { try { history.replaceState({ nav: NAVS.length }, '', location.href); } catch (x) { } return; }   /* browser Forward: nothing to redo */
+  NAV_RESTORING = true;
+  try { while (NAVS.length > d) { const x = NAVS.pop(); if (!x.dead) { changed = true; try { x.undo(); } catch (er) { console.warn(er); } } } }
+  finally { NAV_RESTORING = false; }
+  navUi(); if (!changed && d > 0) history.back();   /* skip steps whose screen was already closed */
+});
+function openSheet(html, opt) {
+  opt = opt || {}; const sh = $('#sheet'), ov = $('#ov'), open = ov.classList.contains('show');
+  let nested = false;
+  if (!open) { if (!NAV_RESTORING) navPush({ sheet: true, undo: () => closeSheet(true) }); }
+  else if (opt.replace) { const top = NAVS[NAVS.length - 1]; nested = !!(top && top.sheet && top.back); }
+  else if (!NAV_RESTORING) { const keep = document.createDocumentFragment(), y = sh.scrollTop; while (sh.firstChild) keep.appendChild(sh.firstChild); nested = true;
+    navPush({ sheet: true, back: true, undo: () => { sh.innerHTML = ''; sh.appendChild(keep); ov.classList.add('show'); sh.scrollTop = y; } }); }
+  sh.innerHTML = (nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : '') + `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html;
+  ov.classList.add('show'); sh.scrollTop = 0;
+}
+function closeSheet(fromBack) {
+  $('#ov').classList.remove('show'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
+  if (!fromBack) { for (let i = NAVS.length - 1; i >= 0 && NAVS[i].sheet; i--) NAVS[i].dead = true; navUi(); }
+}
 document.addEventListener('click', e => { if (e.target.id === 'ov') closeSheet(); });
 const bizName = id => ((CAT.businesses || []).find(b => b.id === id) || {}).name || id;
 function csvOf(rows) { return rows.map(r => r.map(v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n'); }
@@ -3288,6 +3329,7 @@ const ICONS = {
   cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   locate: '<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
+  chevL: '<path d="m15 18-6-6 6-6"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   home: '<path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/>',
   bed: '<path d="M3 18V7M3 13h18v5M21 18v-3a3 3 0 0 0-3-3h-7v1"/><circle cx="7" cy="10.5" r="1.5"/>',
@@ -3899,7 +3941,7 @@ function renderAds() {
   if (ADS.length > 1) { let hold = 0; ['touchstart', 'pointerdown', 'mouseenter'].forEach(ev => tr.addEventListener(ev, () => { hold = Date.now(); }, { passive: true }));
     adTimer = setInterval(() => { if (document.hidden || currentView !== 'home' || Date.now() - hold < 8000) return; const k = (cur() + 1) % ADS.length; tr.scrollTo({ left: k * tr.clientWidth, behavior: 'smooth' }); }, 5000); }
 }
-function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else renderFood(); window.scrollTo(0, 0); }
+function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else { navTrack('page', 'food|' + id, k => { const [pv, ps] = k.split('|'); S.store = ps || null; S.cat = 'all'; go(pv, false); renderFood(); }); renderFood(); } window.scrollTo(0, 0); }
 function renderFood() {
   const stores = Pricing.stores(CAT), here = stores.filter(f => inTown(townOf(f)));
   $('#homeFood').innerHTML = here.map(storeCard).join('') || emptyTown('restaurants');
@@ -4182,7 +4224,7 @@ function openProfileSheet(next, pre) {
   /* sign-up form values fill the blanks (they are saved with the address below) */
   const shown = Object.assign({}, p, { name: p.name || (pre && pre.name) || '', phone: p.phone || (pre && pre.phone) || '' });
   openSheet(`<div class="sbody"><h2>${p.name || p.phone ? 'Your details' : 'Almost done'}</h2><p class="meta" style="margin-top:4px">We need these for your bookings and deliveries.</p>${profileFields(shown)}
-    <div class="err" id="pfErr"></div><button class="btn navy full mt" id="pfBtn">Save and continue</button></div>`);
+    <div class="err" id="pfErr"></div><button class="btn navy full mt" id="pfBtn">Save and continue</button></div>`, { replace: true });
   $('#pfBtn').onclick = async () => { if (await saveProfileFromFields('#pfErr')) { closeSheet(); toast('Signed in as ' + session.profile.email); if (next) next(); else go('account'); } };
 }
 function startCustomerNotif() {
@@ -4509,7 +4551,7 @@ function demoPay(r) {
   openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>HitPay checkout (demo)</h2>
     <p class="meta" style="margin-top:6px">With HitPay connected, customers go to HitPay's secure page to pay ${peso(r.dueNow)} by GCash, Maya, other e-wallets, QR Ph or card.</p>
     <div class="ref">${esc(r.group)}</div>
-    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dpOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet();go('orders')">Pay later</button></div></div>`);
+    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dpOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet();go('orders')">Pay later</button></div></div>`, { replace: true });
   $('#dpOk').onclick = async () => { const v = await api('verifyPayment', { group: r.group, demoPaid: true }); showConfirm({ ...r, bookings: v.bookings }); refreshAvailability(); };
 }
 function showConfirm(r) {
@@ -4518,7 +4560,7 @@ function showConfirm(r) {
     <h2>${paid ? 'Payment received!' : transfer ? 'Booking received' : waiting ? 'Waiting for payment' : 'Order placed!'}</h2><div class="ref">${esc(r.group)}</div>
     <div class="sum" style="text-align:left">${bs.map(b => `<div class="l"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>`).join('')}</div>
     <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
-    <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`);
+    <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`, { replace: true });
 }
 /* return from HitPay: ?paid=<group>&h=<one-time code>. HitPay appends its own parameters (reference, status), sometimes with a second "?", so read our two values by pattern. */
 const PAY_RETURN = (() => { const h = location.href, g = /[?&]paid=([A-Za-z0-9-]+)/.exec(h), c = /[?&]h=([A-Za-z0-9]{20,64})/.exec(h); return { group: g ? g[1] : '', hand: c ? c[1] : '' }; })();
@@ -4530,7 +4572,7 @@ async function resumeFromPayment() {
 }
 async function checkReturnFromPayment() {
   const group = PAY_RETURN.group; if (!group) return;
-  history.replaceState(null, '', location.pathname + location.hash);
+  history.replaceState(history.state, '', location.pathname + location.hash);
   loading(true, 'Confirming your payment…');
   try { const v = await api('verifyPayment', { group }); loading(false); store('tr5_pending', null); if (v.change) { const cb = v.bookings[0]; toast(cb.change && cb.change.status === 'applied' ? 'Change confirmed and paid' : 'Payment not received yet. You can try again from your order.'); go('orders'); return; } showConfirm({ group, bookings: v.bookings, dueNow: v.bookings.reduce((t, b) => t + (+b.dueNow || 0), 0) }); }
   catch (x) { loading(false); toast(x.message); }
@@ -4683,7 +4725,7 @@ function changePopup(ref) {
 }
 function demoChangePay(r, amt) {
   openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>HitPay checkout (demo)</h2><p class="meta" style="margin-top:6px">Pay the ${peso(amt)} balance for the change.</p><div class="ref">${esc(r.payRef)}</div>
-    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dcOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet()">Pay later</button></div></div>`);
+    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dcOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet()">Pay later</button></div></div>`, { replace: true });
   $('#dcOk').onclick = async () => { await api('verifyPayment', { group: r.payRef, demoPaid: true }); closeSheet(); toast('Change confirmed and paid'); renderOrders(true); refreshActive(); };
 }
 function checkThanks() {
@@ -4911,18 +4953,21 @@ function go(v, push = true) {
   /* /#signup opens the Create account screen (shareable link) */
   if (v === 'signup') { v = 'account'; (window.catalogReady || Promise.resolve()).then(() => { if (!session) openSignUp(); }); }
   if (!VIEWS.includes(v)) v = 'home';
+  navTrack('page', v + '|' + (v === 'food' ? S.store || '' : ''), k => { const [pv, ps] = k.split('|'); S.store = ps || null; if (pv === 'food' || pv === 'home') S.cat = 'all'; go(pv, false); if (pv === 'food') renderFood(); });
   currentView = v;
   document.body.classList.toggle('subview', v !== 'home');
   document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + v));
   document.querySelectorAll('.nav [data-go],.bnav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();
   renderBadges(); window.scrollTo(0, 0);
-  if (push) { try { history.replaceState(null, '', '#' + v); } catch (e) { } }
+  if (push) { try { history.replaceState(history.state, '', '#' + v); } catch (e) { } }
 }
 /* Back button (top left): from any merchant page or tab straight back to the home screen */
 function goHome() { closeSheet(); S.store = null; S.cat = 'all'; go('home'); renderFood(); }
+/* top-left Back: the previous screen (or home when there is none) */
+function goBack() { if (navLive()) { if ($('#ov').classList.contains('show')) return navBack(closeSheet); return navBack(goHome); } goHome(); }
+window.navHash = () => { const v = location.hash.slice(1); if (v === 'food' || v === 'home') S.store = null; go(v, false); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); closeSheet(); if (b.dataset.go === 'food' || b.dataset.go === 'home') { S.store = null; S.cat = 'all'; } go(b.dataset.go); } });
-window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v === 'food' || v === 'home') S.store = null; go(v, false); });
 
 /* ===== Install the app: pop-up on every visit to the home page (not when already opened as the installed app) ===== */
 let INSTALL_EVT = null;

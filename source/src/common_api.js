@@ -107,8 +107,43 @@ function squareIcon(file, size, bg) {
     const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); if (bg) { x.fillStyle = bg; x.fillRect(0, 0, size, size); }
     const k = Math.min(size / im.width, size / im.height), w = im.width * k, h = im.height * k; x.drawImage(im, (size - w) / 2, (size - h) / 2, w, h); ok(c.toDataURL('image/png')); }; im.src = r.result; }; r.readAsDataURL(file); });
 }
-function openSheet(html) { $('#sheet').innerHTML = `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html; $('#ov').classList.add('show'); $('#sheet').scrollTop = 0; }
-function closeSheet() { $('#ov').classList.remove('show'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; } }
+/* ===== Back navigation: every screen change (page, tab, store, pop-up) is a step the phone's Back button and the in-app
+   Back buttons undo, in order. A pop-up opened from another pop-up keeps the first one (with what was typed) to return to. ===== */
+const NAVS = []; let NAV_RESTORING = false; const _navCur = {};
+try { if (!history.state || history.state.nav == null) history.replaceState({ nav: 0 }, '', location.href); } catch (e) { }
+function navPush(entry, url) { NAVS.push(entry); try { history.pushState({ nav: NAVS.length }, '', url || location.href); } catch (e) { } navUi(); }
+function navLive() { return NAVS.some(x => !x.dead); }
+function navBack(fallback) { if (navLive()) history.back(); else if (typeof fallback === 'function') fallback(); }
+function navUi() { const b = document.getElementById('navBack'); if (b) b.hidden = !navLive(); }
+/* remember a screen value (tab, page…); when it changes, Back returns to the previous value */
+function navTrack(key, val, apply) {
+  const prev = _navCur[key]; _navCur[key] = val;
+  if (prev === undefined || prev === val || NAV_RESTORING) return;
+  navPush({ undo: () => { _navCur[key] = prev; apply(prev); } });
+}
+window.addEventListener('popstate', e => {
+  if (!e.state || e.state.nav == null) { if (typeof window.navHash === 'function') window.navHash(); return; }   /* address typed by hand */
+  const d = e.state.nav; let changed = false;
+  if (d > NAVS.length) { try { history.replaceState({ nav: NAVS.length }, '', location.href); } catch (x) { } return; }   /* browser Forward: nothing to redo */
+  NAV_RESTORING = true;
+  try { while (NAVS.length > d) { const x = NAVS.pop(); if (!x.dead) { changed = true; try { x.undo(); } catch (er) { console.warn(er); } } } }
+  finally { NAV_RESTORING = false; }
+  navUi(); if (!changed && d > 0) history.back();   /* skip steps whose screen was already closed */
+});
+function openSheet(html, opt) {
+  opt = opt || {}; const sh = $('#sheet'), ov = $('#ov'), open = ov.classList.contains('show');
+  let nested = false;
+  if (!open) { if (!NAV_RESTORING) navPush({ sheet: true, undo: () => closeSheet(true) }); }
+  else if (opt.replace) { const top = NAVS[NAVS.length - 1]; nested = !!(top && top.sheet && top.back); }
+  else if (!NAV_RESTORING) { const keep = document.createDocumentFragment(), y = sh.scrollTop; while (sh.firstChild) keep.appendChild(sh.firstChild); nested = true;
+    navPush({ sheet: true, back: true, undo: () => { sh.innerHTML = ''; sh.appendChild(keep); ov.classList.add('show'); sh.scrollTop = y; } }); }
+  sh.innerHTML = (nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : '') + `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html;
+  ov.classList.add('show'); sh.scrollTop = 0;
+}
+function closeSheet(fromBack) {
+  $('#ov').classList.remove('show'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
+  if (!fromBack) { for (let i = NAVS.length - 1; i >= 0 && NAVS[i].sheet; i--) NAVS[i].dead = true; navUi(); }
+}
 document.addEventListener('click', e => { if (e.target.id === 'ov') closeSheet(); });
 const bizName = id => ((CAT.businesses || []).find(b => b.id === id) || {}).name || id;
 function csvOf(rows) { return rows.map(r => r.map(v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n'); }

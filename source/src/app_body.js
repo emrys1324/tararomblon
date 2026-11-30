@@ -258,7 +258,7 @@ function renderAds() {
   if (ADS.length > 1) { let hold = 0; ['touchstart', 'pointerdown', 'mouseenter'].forEach(ev => tr.addEventListener(ev, () => { hold = Date.now(); }, { passive: true }));
     adTimer = setInterval(() => { if (document.hidden || currentView !== 'home' || Date.now() - hold < 8000) return; const k = (cur() + 1) % ADS.length; tr.scrollTo({ left: k * tr.clientWidth, behavior: 'smooth' }); }, 5000); }
 }
-function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else renderFood(); window.scrollTo(0, 0); }
+function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else { navTrack('page', 'food|' + id, k => { const [pv, ps] = k.split('|'); S.store = ps || null; S.cat = 'all'; go(pv, false); renderFood(); }); renderFood(); } window.scrollTo(0, 0); }
 function renderFood() {
   const stores = Pricing.stores(CAT), here = stores.filter(f => inTown(townOf(f)));
   $('#homeFood').innerHTML = here.map(storeCard).join('') || emptyTown('restaurants');
@@ -541,7 +541,7 @@ function openProfileSheet(next, pre) {
   /* sign-up form values fill the blanks (they are saved with the address below) */
   const shown = Object.assign({}, p, { name: p.name || (pre && pre.name) || '', phone: p.phone || (pre && pre.phone) || '' });
   openSheet(`<div class="sbody"><h2>${p.name || p.phone ? 'Your details' : 'Almost done'}</h2><p class="meta" style="margin-top:4px">We need these for your bookings and deliveries.</p>${profileFields(shown)}
-    <div class="err" id="pfErr"></div><button class="btn navy full mt" id="pfBtn">Save and continue</button></div>`);
+    <div class="err" id="pfErr"></div><button class="btn navy full mt" id="pfBtn">Save and continue</button></div>`, { replace: true });
   $('#pfBtn').onclick = async () => { if (await saveProfileFromFields('#pfErr')) { closeSheet(); toast('Signed in as ' + session.profile.email); if (next) next(); else go('account'); } };
 }
 function startCustomerNotif() {
@@ -868,7 +868,7 @@ function demoPay(r) {
   openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>HitPay checkout (demo)</h2>
     <p class="meta" style="margin-top:6px">With HitPay connected, customers go to HitPay's secure page to pay ${peso(r.dueNow)} by GCash, Maya, other e-wallets, QR Ph or card.</p>
     <div class="ref">${esc(r.group)}</div>
-    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dpOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet();go('orders')">Pay later</button></div></div>`);
+    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dpOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet();go('orders')">Pay later</button></div></div>`, { replace: true });
   $('#dpOk').onclick = async () => { const v = await api('verifyPayment', { group: r.group, demoPaid: true }); showConfirm({ ...r, bookings: v.bookings }); refreshAvailability(); };
 }
 function showConfirm(r) {
@@ -877,7 +877,7 @@ function showConfirm(r) {
     <h2>${paid ? 'Payment received!' : transfer ? 'Booking received' : waiting ? 'Waiting for payment' : 'Order placed!'}</h2><div class="ref">${esc(r.group)}</div>
     <div class="sum" style="text-align:left">${bs.map(b => `<div class="l"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>`).join('')}</div>
     <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
-    <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`);
+    <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`, { replace: true });
 }
 /* return from HitPay: ?paid=<group>&h=<one-time code>. HitPay appends its own parameters (reference, status), sometimes with a second "?", so read our two values by pattern. */
 const PAY_RETURN = (() => { const h = location.href, g = /[?&]paid=([A-Za-z0-9-]+)/.exec(h), c = /[?&]h=([A-Za-z0-9]{20,64})/.exec(h); return { group: g ? g[1] : '', hand: c ? c[1] : '' }; })();
@@ -889,7 +889,7 @@ async function resumeFromPayment() {
 }
 async function checkReturnFromPayment() {
   const group = PAY_RETURN.group; if (!group) return;
-  history.replaceState(null, '', location.pathname + location.hash);
+  history.replaceState(history.state, '', location.pathname + location.hash);
   loading(true, 'Confirming your payment…');
   try { const v = await api('verifyPayment', { group }); loading(false); store('tr5_pending', null); if (v.change) { const cb = v.bookings[0]; toast(cb.change && cb.change.status === 'applied' ? 'Change confirmed and paid' : 'Payment not received yet. You can try again from your order.'); go('orders'); return; } showConfirm({ group, bookings: v.bookings, dueNow: v.bookings.reduce((t, b) => t + (+b.dueNow || 0), 0) }); }
   catch (x) { loading(false); toast(x.message); }
@@ -1042,7 +1042,7 @@ function changePopup(ref) {
 }
 function demoChangePay(r, amt) {
   openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>HitPay checkout (demo)</h2><p class="meta" style="margin-top:6px">Pay the ${peso(amt)} balance for the change.</p><div class="ref">${esc(r.payRef)}</div>
-    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dcOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet()">Pay later</button></div></div>`);
+    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dcOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet()">Pay later</button></div></div>`, { replace: true });
   $('#dcOk').onclick = async () => { await api('verifyPayment', { group: r.payRef, demoPaid: true }); closeSheet(); toast('Change confirmed and paid'); renderOrders(true); refreshActive(); };
 }
 function checkThanks() {
@@ -1270,18 +1270,21 @@ function go(v, push = true) {
   /* /#signup opens the Create account screen (shareable link) */
   if (v === 'signup') { v = 'account'; (window.catalogReady || Promise.resolve()).then(() => { if (!session) openSignUp(); }); }
   if (!VIEWS.includes(v)) v = 'home';
+  navTrack('page', v + '|' + (v === 'food' ? S.store || '' : ''), k => { const [pv, ps] = k.split('|'); S.store = ps || null; if (pv === 'food' || pv === 'home') S.cat = 'all'; go(pv, false); if (pv === 'food') renderFood(); });
   currentView = v;
   document.body.classList.toggle('subview', v !== 'home');
   document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + v));
   document.querySelectorAll('.nav [data-go],.bnav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();
   renderBadges(); window.scrollTo(0, 0);
-  if (push) { try { history.replaceState(null, '', '#' + v); } catch (e) { } }
+  if (push) { try { history.replaceState(history.state, '', '#' + v); } catch (e) { } }
 }
 /* Back button (top left): from any merchant page or tab straight back to the home screen */
 function goHome() { closeSheet(); S.store = null; S.cat = 'all'; go('home'); renderFood(); }
+/* top-left Back: the previous screen (or home when there is none) */
+function goBack() { if (navLive()) { if ($('#ov').classList.contains('show')) return navBack(closeSheet); return navBack(goHome); } goHome(); }
+window.navHash = () => { const v = location.hash.slice(1); if (v === 'food' || v === 'home') S.store = null; go(v, false); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); closeSheet(); if (b.dataset.go === 'food' || b.dataset.go === 'home') { S.store = null; S.cat = 'all'; } go(b.dataset.go); } });
-window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v === 'food' || v === 'home') S.store = null; go(v, false); });
 
 /* ===== Install the app: pop-up on every visit to the home page (not when already opened as the installed app) ===== */
 let INSTALL_EVT = null;

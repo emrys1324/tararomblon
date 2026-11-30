@@ -308,6 +308,10 @@ Example: 3.2 km → 2 started km → ₱20 fee: customer ₱14, store ₱6, ride
 - **Privacy:** only the customer, that store's users and Super Admins can see the location. It is only shared while the delivery is in progress, and it's cleared afterwards.
 - **Maps:** Google Maps is used when a key is set. Without one, the apps use OpenStreetMap, the same map as the delivery pin.
 
+### Back button and phone screens
+
+Every app (customer, merchant, rider, Super Admin) remembers each screen change: pages, tabs, the store you opened and pop-ups. The phone's Back button, the top-left Back button and a pop-up's **Back** button all return to the previous screen, in order. A pop-up opened from another pop-up shows **Back** (returns to the first, with anything typed still there) and **✕** (closes both). After an order or payment is finished, Back closes the confirmation instead of reopening the checkout. Screens and pop-ups are checked to fit phones from 320 px wide with no sideways scrolling.
+
 ### Google Maps setup (optional, recommended)
 
 With a key, food checkout uses a live Google map to pick the delivery location: search an address or landmark, tap the map or drag the pin, see the store and the delivery area, and the pinned address is shown. Riders' live tracking also uses Google Maps. Without a key, the free OpenStreetMap map is used.

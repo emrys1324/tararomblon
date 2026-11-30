@@ -53,6 +53,7 @@ async function reload(quiet) {
   loading(false);
 }
 function render() {
+  navTrack('rtab', RP.tab, t => { RP.tab = t; render(); });
   const act = RP.orders.filter(b => !Rules.CLOSED.includes(b.status) && !Rules.delivered(b));
   const unread = RP.threads.filter(t => Chat.unread(t)).length;
   const on = !!RP.me.available, n = act.length;

@@ -48,6 +48,7 @@ function render() {
   const tabs = isAdm() ? [['orders', 'receipt', 'Orders & bookings'], ['today', 'sun', 'Today'], ...cal, ['messages', 'chat', 'Messages'], ['reports', 'chart', 'Reports'], ['listings', 'box', 'Listings & prices'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ['ads', 'star', 'Ads'], ['store', 'store', 'Store settings'], ['team', 'users', 'Team']]
     : [['today', 'sun', 'Today'], ['orders', 'receipt', 'Orders'], ...cal, ['messages', 'chat', 'Messages'], ['listings', 'box', 'Availability']];
   if (!tabs.some(t => t[0] === MP.tab)) MP.tab = tabs[0][0];
+  navTrack('mtab', MP.tab, t => { MP.tab = t; render(); });
   $('#root').innerHTML = `<div class="ptabs">${tabs.map(t => `<button class="${MP.tab === t[0] ? 'on' : ''}" onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${t[0] === 'messages' && unread ? ` <i>${unread}</i>` : ''}</button>`).join('')}</div><div id="pbody"></div>`;
   ({ orders: vOrders, today: vToday, calendar: vCalendar, messages: vMessages, reports: vReports, listings: vListings, delivery: vDelivery, store: vStore, team: vTeam, ads: vAds })[MP.tab]();
 }

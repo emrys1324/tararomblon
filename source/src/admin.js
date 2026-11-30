@@ -48,6 +48,7 @@ async function vAdsAdmin() {
     try { await api('adminAdStatus', { token: ADM.token, id, status, note: note.trim() }); toast(status === 'live' ? 'Ad approved' : 'Done'); vAdsAdmin(); } catch (x) { toast(x.message); } });
 }
 function renderPortal() {
+  navTrack('atab', AD.tab, t => setTab(t));
   const badge = { apps: newApps(), riderapps: newRiderApps(), riders: pendingLic(), customers: pendingIds(), messages: AD.data.threads.filter(t => Chat.unread(t)).length };
   $('#root').innerHTML = `<div class="ptabs">${TABS.map(t => `<button class="${AD.tab === t[0] ? 'on' : ''}" onclick="setTab('${t[0]}')">${ic(t[1])} ${t[2]}${badge[t[0]] ? ` <i>${badge[t[0]]}</i>` : ''}</button>`).join('')}</div><div id="pbody"></div>`;
   ({ dash: vDash, bookings: vBookings, messages: vMessages, customers: vCustomers, apps: vApps, riderapps: vRiderApps, riders: vRiders, biz: vBiz, listings: vListings, payouts: vPayouts, discounts: vDiscounts, settings: vSettings, reports: vReports, ads: vAdsAdmin })[AD.tab]();
