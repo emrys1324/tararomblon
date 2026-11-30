@@ -839,7 +839,7 @@ async function checkReturnFromPayment() {
   const group = PAY_RETURN.group; if (!group) return;
   history.replaceState(null, '', location.pathname + location.hash);
   loading(true, 'Confirming your payment…');
-  try { const v = await api('verifyPayment', { group }); loading(false); store('tr5_pending', null); showConfirm({ group, bookings: v.bookings, dueNow: v.bookings.reduce((t, b) => t + (+b.dueNow || 0), 0) }); }
+  try { const v = await api('verifyPayment', { group }); loading(false); store('tr5_pending', null); if (v.change) { const cb = v.bookings[0]; toast(cb.change && cb.change.status === 'applied' ? 'Change confirmed and paid' : 'Payment not received yet. You can try again from your order.'); go('orders'); return; } showConfirm({ group, bookings: v.bookings, dueNow: v.bookings.reduce((t, b) => t + (+b.dueNow || 0), 0) }); }
   catch (x) { loading(false); toast(x.message); }
 }
 async function refreshAvailability() { try { const r = await api('availability'); BUSY = r.busy || []; renderStays(); renderRides(); } catch (e) { } }
@@ -879,7 +879,7 @@ function bookingCard(b) {
   const lines = b.lines.map(l => `<li>${l.type ? esc(l.label) + ' · ' + esc(bookingDates(l)) : l.qty + ' x ' + esc(l.name) + (l.addons && l.addons.length ? ' (' + esc(l.addons.join(', ')) + ')' : '')}</li>`).join('')
     + (b.kind === 'food' ? `<li>${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'} · ${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)}</li>` : '');
   return `<div class="trip"><div class="th"><span><span class="ref">${esc(b.ref)}</span><br><span class="hint">${kindIcon(b.kind)} ${esc(bizName(b.bizId))}</span></span>${statusChip(b.status)}</div>
-    ${progressBar(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
+    ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
     ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
@@ -931,7 +931,7 @@ async function renderOrders(quiet) {
   const el = $('#ordBody'); if (!el) return;
   if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><h2 style="color:var(--ink)">Your orders & bookings</h2><p style="margin:8px 0 16px">Log in to see the status of your orders and bookings and track your rider.</p><button class="btn navy" onclick="openSignIn()">Log in</button></div>`; return; }
   if (!quiet) el.innerHTML = `<div class="shead"><div><h2>My orders & bookings</h2><p>Status updates automatically</p></div></div><div class="empty">Loading…</div>`;
-  let list; try { list = (await api('myBookings', { token: session.token })).bookings; window._myB = list; activeBadges(); checkThanks(); }
+  let list; try { list = (await api('myBookings', { token: session.token })).bookings; window._myB = list; activeBadges(); checkThanks(); checkChanges(); }
   catch (x) { if (!quiet) el.innerHTML = `<div class="err">${esc(x.message)}</div>`; if (/sign in/i.test(x.message)) signOut(); return; }
   if (currentView !== 'orders') return;
   const open = [...document.querySelectorAll('#ordBody details.alog[open]')].map(d => d.dataset.ref);
@@ -957,8 +957,40 @@ function histCard(b) {
   const what = b.kind === 'food' ? b.lines.map(l => l.qty + '× ' + l.name).join(', ') : b.lines.map(l => l.label).join(', ');
   return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${kindIcon(b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
 }
-async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); } catch (x) { } }
+async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); checkChanges(); } catch (x) { } }
 /* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */
+/* the store changed the items and the new total is higher: the customer confirms (and pays the balance if they paid online) or keeps the original */
+const changeWaiting = b => b.change && ['pending', 'awaiting_payment'].includes(b.change.status);
+function changeBanner(b) { return changeWaiting(b) ? `<div class="warn chgb">${ic('info', 14)} <b>${esc(bizName(b.bizId))} changed your order.</b> New total ${peso(b.change.newTotal)} (${peso(b.change.diff)} more). <button class="btn sm" onclick="changePopup('${esc(b.ref)}')">Review change</button></div>` : ''; }
+function checkChanges() {
+  if (!session || !window._myB || document.getElementById('chgOv')) return;
+  const key = 'tr_chg_' + session.profile.email, seen = store(key) || {}, b = window._myB.find(x => changeWaiting(x) && !seen[x.change.id]);
+  if (!b) return; seen[b.change.id] = 1; store(key, seen); changePopup(b.ref);
+}
+function changePopup(ref) {
+  const b = (window._myB || []).find(x => x.ref === ref); if (!b || !changeWaiting(b)) return;
+  const c = b.change, list = ls => ls.map(l => `<div><span>${esc(l.qty + ' × ' + l.name)}${l.addons && l.addons.length ? ' <i>(' + esc(l.addons.join(', ')) + ')</i>' : ''}</span><span>${peso(l.total)}</span></div>`).join('');
+  openSheet(`<div class="sbody" id="chgOv"><h2>${ic('info', 22)} ${esc(bizName(b.bizId))} changed your order</h2><p class="meta" style="margin-top:4px">${esc(b.ref)}${c.reason ? ' · "' + esc(c.reason) + '"' : ''}</p>
+    <h4 class="mt" style="margin-bottom:4px">Your order now</h4><div class="coditems mitems">${list(b.lines)}<div class="ctot"><span>Total</span><b>${peso(c.oldTotal)}</b></div></div>
+    <h4 class="mt" style="margin-bottom:4px">Changed to</h4><div class="coditems mitems">${list(c.lines)}<div class="ctot"><span>New total</span><b>${peso(c.newTotal)}</b></div></div>
+    <div class="warn mt">${peso(c.diff)} more. ${c.pay ? 'You pay the balance now with GCash or other e-wallets through HitPay.' : `You pay the new total ${b.payMethod === 'cod' ? 'on delivery' : 'at pick-up'}.`}</div>
+    <div class="err" id="chgErr"></div>
+    <button class="btn full mt" id="chgYes">${c.pay ? 'Confirm and pay ' + peso(c.diff) : 'Confirm change'}</button><button class="btn ghost full mt" id="chgNo">Keep my original order</button></div>`);
+  $('#chgYes').onclick = async () => {
+    loading(true, c.pay ? 'Opening secure payment…' : 'Confirming…');
+    try { const r = await api('custChange', { token: session.token, ref, accept: true });
+      if (r.payUrl === 'demo') { loading(false); return demoChangePay(r, c.diff); }
+      if (r.payUrl) { store('tr5_pending', r.payRef); location.href = r.payUrl; return; }
+      loading(false); closeSheet(); toast('Change confirmed'); renderOrders(true); refreshActive(); }
+    catch (x) { loading(false); $('#chgErr').textContent = x.message; refreshActive(); }
+  };
+  $('#chgNo').onclick = async () => { loading(true, 'Saving…'); try { await api('custChange', { token: session.token, ref, accept: false }); loading(false); closeSheet(); toast('Your original order stays'); renderOrders(true); refreshActive(); } catch (x) { loading(false); $('#chgErr').textContent = x.message; } };
+}
+function demoChangePay(r, amt) {
+  openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>HitPay checkout (demo)</h2><p class="meta" style="margin-top:6px">Pay the ${peso(amt)} balance for the change.</p><div class="ref">${esc(r.payRef)}</div>
+    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dcOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet()">Pay later</button></div></div>`);
+  $('#dcOk').onclick = async () => { await api('verifyPayment', { group: r.payRef, demoPaid: true }); closeSheet(); toast('Change confirmed and paid'); renderOrders(true); refreshActive(); };
+}
 function checkThanks() {
   if (!session || !window._myB) return;
   const key = 'tr_thanks_' + session.profile.email, seen = store(key) || {}, now = Date.now();

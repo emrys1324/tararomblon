@@ -187,7 +187,7 @@ var Rules = {
     if (!b || Rules.REFUNDABLE.indexOf(b.status) < 0) return null;
     var paidStatus = b.payStatus === 'Paid' || b.payStatus === 'Refunded' || (b.history || []).some(function (h) { return h.status === 'Payment Confirmed' || h.status === 'Payment Collected'; });
     var paid = !paidStatus ? 0 : Rules.NONCASH.indexOf(b.payMethod) >= 0 ? +b.dueNow || 0 : b.cashCollected ? +b.cashCollected.amount || 0 : 0;
-    var r = b.refund || {}, done = (r.items || []).filter(function (x) { return x.status === 'done'; }).reduce(function (t, x) { return t + (+x.amount || 0); }, 0);
+    var r = b.refund || {}, done = (r.items || []).filter(function (x) { return x.status === 'done' && x.kind !== 'edit'; }).reduce(function (t, x) { return t + (+x.amount || 0); }, 0);
     if (!(paid > 0)) return null;
     return { paid: Rules.r2(paid), refunded: Rules.r2(done), left: Rules.r2(Math.max(0, paid - done)), full: done >= paid - 0.005, requested: r.requested || null, items: r.items || [], hitpay: b.payMethod === 'online' };
   },

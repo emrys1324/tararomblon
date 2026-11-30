@@ -35,6 +35,16 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: merchants can change the items of an order
+
+- **Who / when:** Merchant Admin and staff, on food orders that are New, Payment Confirmed, Accepted or Preparing (HitPay orders once paid; delivery orders once a rider accepted). Tap **Edit items** on the order card: change quantities, remove items, add items (with their add-ons), and give a reason the customer sees. The delivery fee stays the same.
+- **Same or lower total:** applied right away. HitPay orders get the difference **refunded automatically through HitPay** (back to GCash / card); cash orders (COD / pay at pick-up) simply pay less. The customer is emailed and notified.
+- **Higher total:** the customer gets a **pop-up** (plus email and push) comparing the original and changed order:
+  - HitPay orders: **Confirm and pay ₱X** opens a HitPay link for just the balance (they come back signed in); the change applies when HitPay confirms the payment.
+  - Cash orders: **Confirm change** (they pay the new total on delivery / at pick-up). COD orders cannot go over the ₱500 cash limit.
+  - **Keep my original order:** nothing changes and the store is told. Until the customer confirms, the original order stands; an unanswered change lapses once the order is Ready for pick-up.
+- Every change is logged in the order history. Bank-transfer orders that are already paid can't change their total in the app (message Tara Romblon).
+
 ## New: refunds for cancelled / rejected paid orders
 
 - **Merchant Admin:** on a cancelled or rejected order that was paid, tap **Request refund**, enter the amount (default: everything paid) and a reason. Tara Romblon (Super Admin) is emailed; the customer sees "Your refund is being processed".

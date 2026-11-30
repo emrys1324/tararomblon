@@ -89,6 +89,7 @@ function card(b) {
     ${refundSummary(b)}${(() => { const R = Rules.refundInfo(b); return R && !R.full && isAdm() ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn ghost sm" data-rfreq="${esc(b.ref)}">${ic('wallet', 14)} ${R.requested ? 'Change refund request' : 'Request refund'}</button></div>` : ''; })()}
     ${b.kind === 'food' && b.fulfillment === 'delivery' && !Rules.CLOSED.includes(b.status) ? `<div class="riderrow">${ic('bike')} <span>${rider ? `<b>${esc(rider.name)}</b> ${b.riderAccepted ? 'accepted this delivery' : 'has not accepted yet'}` : waitingRider(b) ? waitText(b) : b.dispatch ? 'Finding a new rider…' : 'No rider assigned'}</span>
       ${waitingRider(b) ? `<button class="btn sm" data-asgn="${esc(b.ref)}">${ic('bike', 14)} ${b.offer.assigned ? 'Assign another rider' : 'Assign rider'}</button>${riderSelect(b, 'Choose a rider…', true)}` : b.dispatch ? '' : riderSelect(b, rider ? 'Change rider…' : 'Assign a rider…')}</div>` : ''}
+    ${changeLine(b)}${canEditItems(b) ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn ghost sm" data-edit="${esc(b.ref)}">${ic('cup', 14)} Edit items</button></div>` : ''}
     ${statusActions(b, actor())}
     <div class="rowbtns" style="margin:10px 0 0"><button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message customer</button>${b.rider ? `<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}',chan:'rider'})">${ic('bike')} Message rider</button>` : ''}${Rules.trackable(b) ? `<button class="btn sm track" onclick="Track.open('${esc(b.ref)}',MP.token)">${ic('locate')} Track rider</button>` : ''}
       ${isAdm() ? `<button class="btn ghost sm" onclick="editDiscount('${esc(b.ref)}')">${ic('tag')} Discount</button>` : ''}
@@ -125,6 +126,53 @@ function lvPanel(v) {
   };
 }
 /* food order: each item with its price, discounts, and the items total (for COD deliveries: the cash the rider pays the store at pick-up) */
+/* items can be changed until Ready for pick-up (HitPay orders once paid; delivery orders once a rider accepted) */
+const canEditItems = b => b.kind === 'food' && ['New', 'Payment Confirmed', 'Accepted', 'Preparing'].includes(b.status) && !(b.dispatch && !b.rider) && !(b.payMethod === 'online' && b.payStatus !== 'Paid');
+function changeLine(b) {
+  const c = b.change; if (!c) return '';
+  if (c.status === 'pending' || c.status === 'awaiting_payment') return `<div class="warn">${ic('clock', 14)} Waiting for the customer to ${c.pay ? 'confirm and pay' : 'confirm'} the change: new total ${peso(c.newTotal)} (${peso(c.diff)} more)${c.status === 'awaiting_payment' ? ' · payment link opened' : ''}. Until then, the original order stands.</div>`;
+  if (c.status === 'declined') return `<div class="hint">${ic('info', 14)} The customer kept the original order (your change for ${peso(c.newTotal)} was declined).</div>`;
+  return '';
+}
+/* Merchant: change quantities, remove items, add items (with their add-ons) */
+function editItems(ref) {
+  const b = MP.bookings.find(x => x.ref === ref), F = Pricing.store(CAT, b.bizId); if (!b || !F) return;
+  const rows = b.lines.map((l, i) => ({ keep: i, name: l.name, addons: l.addons || [], unit: +l.unit || (+l.total / (+l.qty || 1)), qty: +l.qty || 1 }));
+  const items = F.items.filter(i => i.available !== false), R = Rules.reductions(b), oldPay = Rules.payable(b), paidOnline = b.payMethod === 'online' && b.payStatus === 'Paid';
+  const groupsHtml = it => Pricing.addonGroups(it).filter(g => g.active !== false).map(g => { const opts = g.options.filter(o => o.active !== false), multi = (+g.max || 1) > 1;
+    return `<div class="field mt"><label>${esc(g.name)}${g.required ? ' *' : ''}</label>${multi ? `<div class="chips">${opts.map(o => `<label><input type="checkbox" data-ad="${esc(g.id)}:${esc(o.id)}"> ${esc(o.name)}${+o.price ? ' +' + peso(o.price) : ''}</label>`).join('')}</div>` : `<select data-ads="${esc(g.id)}">${g.required ? '' : '<option value="">None</option>'}${opts.map(o => `<option value="${esc(g.id)}:${esc(o.id)}">${esc(o.name)}${+o.price ? ' +' + peso(o.price) : ''}</option>`).join('')}</select>`}</div>`; }).join('');
+  const draw = () => {
+    const sub = rows.reduce((t, r) => t + r.unit * r.qty, 0), cut = Math.min(R.total + (+b.discount || 0), sub), del = +b.quote.deliveryFee || 0, newPay = Pricing.round(Math.max(0, sub - cut) + del), diff = Pricing.round(newPay - oldPay);
+    $('#edRows').innerHTML = rows.map((r, i) => `<div class="edrow"><div><b>${esc(r.name)}</b>${r.addons.length ? `<span class="hint"> (${esc(r.addons.join(', '))})</span>` : ''}<span class="hint"> · ${peso(r.unit)} each</span></div>
+      <div class="edq"><button class="btn ghost sm" data-dq="${i}" type="button">−</button><b>${r.qty}</b><button class="btn ghost sm" data-iq="${i}" type="button">+</button><button class="link danger" data-rm="${i}" type="button">Remove</button></div></div>`).join('') || '<p class="hint">No items left.</p>';
+    $('#edSum').innerHTML = `<div class="l"><span>Original total</span><span>${peso(oldPay)}</span></div><div class="l t"><span>New total</span><span>${peso(newPay)}</span></div>
+      <p class="hint" style="margin-top:6px">${!rows.length ? 'An order needs at least one item; reject or cancel it instead.' : diff > 0 ? `${peso(diff)} more: the customer gets a pop-up to confirm${paidOnline ? ' and pay the balance with GCash / HitPay' : ` (they pay the new total ${b.payMethod === 'cod' ? 'on delivery' : 'at pick-up'})`}. Until they confirm, the original order stands.` : diff < 0 ? `${peso(-diff)} less: ${paidOnline ? 'refunded to the customer\'s GCash / card through HitPay right away' : 'the customer simply pays less'}. The customer is notified.` : 'Same total. The customer is notified.'}</p>`;
+    $('#edGo').disabled = !rows.length;
+    document.querySelectorAll('[data-dq]').forEach(x => x.onclick = () => { const r = rows[+x.dataset.dq]; if (r.qty > 1) r.qty--; draw(); });
+    document.querySelectorAll('[data-iq]').forEach(x => x.onclick = () => { rows[+x.dataset.iq].qty++; draw(); });
+    document.querySelectorAll('[data-rm]').forEach(x => x.onclick = () => { rows.splice(+x.dataset.rm, 1); draw(); });
+  };
+  openSheet(`<div class="sbody"><h2>${ic('cup', 22)} Edit items · ${esc(b.ref)}</h2><p class="meta" style="margin-top:4px">${esc(b.customer.name)} · ${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)}${b.payStatus === 'Paid' ? ' · paid' : ''}</p>
+    <div id="edRows" class="mt"></div>
+    <details class="mt"><summary><b>${ic('plus', 14)} Add an item</b></summary><div class="field mt"><label>Item</label><select id="edItem">${items.map(i => `<option value="${esc(i.id)}">${esc(i.name)} · ${peso(Pricing.off(+i.price, Pricing.promo(i)))}</option>`).join('')}</select></div><div id="edAdd"></div>
+      <div class="row2"><div class="field"><label>Quantity</label><input id="edQty" type="number" min="1" value="1"></div><div class="field" style="align-self:end"><button class="btn ghost" id="edAddBtn" type="button">Add to order</button></div></div><div class="err" id="edAddErr"></div></details>
+    <div class="field mt"><label>Reason (shown to the customer)</label><input id="edWhy" maxlength="200" placeholder="e.g. Caramel ran out, changed to vanilla"></div>
+    <div class="sum mt" id="edSum"></div><div class="err" id="edErr"></div><button class="btn full mt" id="edGo">Save changes</button></div>`);
+  const showAdd = () => { const it = items.find(i => i.id === $('#edItem').value); $('#edAdd').innerHTML = it ? groupsHtml(it) : ''; };
+  $('#edItem').onchange = showAdd; showAdd();
+  $('#edAddBtn').onclick = () => {
+    const it = items.find(i => i.id === $('#edItem').value), keys = [...document.querySelectorAll('#edAdd [data-ads]')].map(s => s.value).filter(Boolean).concat([...document.querySelectorAll('#edAdd [data-ad]:checked')].map(x => x.dataset.ad));
+    const ch = Pricing.addonCheck(it, keys); if (ch.error) { $('#edAddErr').textContent = ch.error; return; } $('#edAddErr').textContent = '';
+    rows.push({ itemId: it.id, addonKeys: keys, name: it.name, addons: ch.names, unit: Pricing.round(Pricing.off(+it.price, Pricing.promo(it)) + ch.sum), qty: Math.max(1, Math.floor(+$('#edQty').value || 1)) }); draw();
+  };
+  $('#edGo').onclick = async () => {
+    const lines = rows.map(r => r.keep != null ? { keep: r.keep, qty: r.qty } : { itemId: r.itemId, addons: r.addonKeys, qty: r.qty });
+    loading(true, 'Saving…');
+    try { const r = await api('mEditOrder', { token: MP.token, ref, lines, reason: $('#edWhy').value.trim() }); loading(false); closeSheet(); toast(r.pending ? 'Sent to the customer to confirm' : r.refund ? 'Order changed · ' + peso(r.refund) + ' refunded through HitPay' : 'Order changed'); await reload(true); render(); }
+    catch (x) { loading(false); $('#edErr').textContent = x.message; }
+  };
+  draw();
+}
 function foodItems(b) {
   const R = Rules.reductions(b), disc = Rules.r2(R.total + (+b.discount || 0)), a = Rules.codAmounts(b), pay = a && a.mode === 'payStore';
   const tot = pay ? a.payStore : Rules.r2(Math.max(0, Rules.gross(b) - disc));
@@ -144,6 +192,7 @@ function refundRequest(ref) {
 }
 function wireCards(root) {
   root.querySelectorAll('[data-rfreq]').forEach(btn => btn.onclick = () => refundRequest(btn.dataset.rfreq));
+  root.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => editItems(btn.dataset.edit));
   root.querySelectorAll('[data-asgn]').forEach(btn => btn.onclick = () => { const s = root.querySelector(`[data-rsel="${btn.dataset.asgn}"]`); if (s) { s.hidden = false; btn.hidden = true; s.focus(); } });
   wireStatus(root, () => MP.token, async () => { await reload(true); render(); }, ref => MP.bookings.find(b => b.ref === ref));
   root.querySelectorAll('[data-rsel]').forEach(s => s.onchange = async () => {

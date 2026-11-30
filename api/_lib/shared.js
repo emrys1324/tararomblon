@@ -387,7 +387,7 @@ var Rules = {
     if (!b || Rules.REFUNDABLE.indexOf(b.status) < 0) return null;
     var paidStatus = b.payStatus === 'Paid' || b.payStatus === 'Refunded' || (b.history || []).some(function (h) { return h.status === 'Payment Confirmed' || h.status === 'Payment Collected'; });
     var paid = !paidStatus ? 0 : Rules.NONCASH.indexOf(b.payMethod) >= 0 ? +b.dueNow || 0 : b.cashCollected ? +b.cashCollected.amount || 0 : 0;
-    var r = b.refund || {}, done = (r.items || []).filter(function (x) { return x.status === 'done'; }).reduce(function (t, x) { return t + (+x.amount || 0); }, 0);
+    var r = b.refund || {}, done = (r.items || []).filter(function (x) { return x.status === 'done' && x.kind !== 'edit'; }).reduce(function (t, x) { return t + (+x.amount || 0); }, 0);
     if (!(paid > 0)) return null;
     return { paid: Rules.r2(paid), refunded: Rules.r2(done), left: Rules.r2(Math.max(0, paid - done)), full: done >= paid - 0.005, requested: r.requested || null, items: r.items || [], hitpay: b.payMethod === 'online' };
   },
@@ -480,7 +480,7 @@ function createCore(env) {
   async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
   function pubCust(c) { return { email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google' }; }
-  function strip(b, keep) { var c = clone(b); delete c.hitpayId; if (!keep) { delete c.adminNotes; } return c; }
+  function strip(b, keep) { var c = clone(b); delete c.hitpayId; if (c.change) delete c.change.hitpayId; if (!keep) { delete c.adminNotes; delete c.payments; } return c; }
 
   /* ---------- auth ---------- */
   /* change a few fields on the latest copy of a record (never write back an older copy: it could drop a session created meanwhile on another device) */
@@ -722,6 +722,7 @@ function createCore(env) {
       if (Rules.r2(+amount) !== exp) note = (note ? note + ' · ' : '') + 'Cash received P' + Rules.r2(+amount) + ' (expected P' + exp + ')';
     }
     b.status = status; b.payStatus = Rules.payStatusFor(b, status);
+    if (b.change && ['pending', 'awaiting_payment'].indexOf(b.change.status) >= 0 && !canEditItems(b)) { if (b.change.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(b.change.hitpayId); b.change.status = 'expired'; }
     if (status === 'Completed') await awardPoints(b, cat0);
     if (b.rider && (Rules.delivered(Object.assign({}, b, { status: status })) || Rules.CLOSED.indexOf(status) >= 0)) {
       var others = (await allBookings()).filter(function (x) { return x.ref !== b.ref && x.rider === b.rider && liveFor(x); });
@@ -1129,6 +1130,8 @@ function createCore(env) {
   };
   A.createBooking = async function (p) { return await createBooking(await auth(p.token, 'customer'), p); };
   A.verifyPayment = async function (p) {
+    var cb = await changeByRef(p.group);
+    if (cb) { if (env.demo && p.demoPaid && cb.change.status === 'awaiting_payment') { var hs = env.hitpay.status; env.hitpay.status = function () { return 'completed'; }; try { await changePaid(cb); } finally { env.hitpay.status = hs; } } else await changePaid(cb); cb = await env.db.get(T.book, cb.ref); return { bookings: [strip(cb)], change: true }; }
     var bs = (await allBookings()).filter(function (b) { return b.group === p.group || b.ref === p.group; });
     if (!bs.length) err('Booking not found.');
     if (env.demo && p.demoPaid) await confirmGroup(bs[0].group); else await checkHitpay(bs[0].group);
@@ -1162,6 +1165,101 @@ function createCore(env) {
     var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t);
     return { token: t, profile: pubCust(c) };
   };
+  /* ---------- merchants change the items of an order ---------- */
+  var ITEM_EDITABLE = ['New', 'Payment Confirmed', 'Accepted', 'Preparing'];
+  function canEditItems(b) { return b.kind === 'food' && ITEM_EDITABLE.indexOf(b.status) >= 0 && !(b.dispatch && !b.rider) && !(b.payMethod === 'online' && b.payStatus !== 'Paid'); }
+  /* an order line back to what the menu understands (add-on names -> option keys) */
+  function lineInput(F, l) {
+    var it = Pricing.find(F.items, l.itemId), keys = [];
+    (l.addons || []).forEach(function (nm) { var hit = null; Pricing.addonGroups(it || {}).forEach(function (g) { (g.options || []).forEach(function (o) { if (!hit && o.name === nm) hit = g.id + ':' + o.id; }); }); if (hit) keys.push(hit); });
+    return { itemId: l.itemId, qty: l.qty, addons: keys, note: l.note || '' };
+  }
+  /* new items, same delivery fee: what the order looks like after the change */
+  function editedDraft(cat, b, input) {
+    var c2 = clone(cat), F = Pricing.store(c2, b.bizId); if (!F) err('This store is not available.');
+    F.open = true; (b.lines || []).forEach(function (l) { var it = Pricing.find(F.items, l.itemId); if (it) it.available = true; });   /* items already ordered can stay even if now out of stock */
+    var q = Pricing.food(c2, { bizId: b.bizId, lines: input, fulfillment: 'quote' }); if (q.error) err(q.error);
+    var quote = Object.assign({}, b.quote, { subtotal: q.subtotal, total: Rules.r2(q.subtotal + (+b.quote.deliveryFee || 0)) }), d = Object.assign(clone(b), { lines: q.lines, quote: quote });
+    if (d.code && d.code.amount > q.subtotal) d.code.amount = q.subtotal;
+    if (d.points && d.points.amount > q.subtotal - (d.code ? d.code.amount : 0)) { d.points.amount = Math.max(0, q.subtotal - (d.code ? d.code.amount : 0)); }
+    return d;
+  }
+  var itemsText = function (lines) { return (lines || []).map(function (l) { return l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : ''); }).join(', '); };
+  async function applyChange(b, d, who, note) {
+    var cat = await catalog(), was = itemsText(b.lines), oldPay = Rules.payable(b);
+    b.lines = d.lines; b.quote = d.quote; b.code = d.code; b.points = d.points; b.fee = Rules.feeFor(biz(cat, b.bizId), Rules.gross(b));
+    if (Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid') b.dueNow = Rules.payable(b);
+    b.history = (b.history || []).concat([{ at: now(), status: b.status, by: (who && (who.name || who.email)) || 'Customer', role: (who && who.role) || 'customer', note: 'Items changed (' + note + '): ' + itemsText(b.lines) + ' · total P' + oldPay + ' -> P' + Rules.payable(b) }]);
+    b.changes = (b.changes || []).concat([{ at: now(), from: was, to: itemsText(b.lines), oldTotal: oldPay, newTotal: Rules.payable(b), by: (who && (who.name || who.email)) || '' }]);
+    b.updated = now();
+  }
+  /* Merchant Admin / staff: change the items. Same or lower total: done now (HitPay orders get the difference back automatically). Higher total: the customer confirms (and pays the balance if they paid online). */
+  A.mEditOrder = async function (p) {
+    var who = await auth(p.token, 'merchant'), cat = await catalog(true), b = await getB(p.ref), st = settings(cat);
+    if (b.bizId !== who.bizId) err('Not allowed.');
+    if (!canEditItems(b)) err('Items can be changed until the order is ready for pick-up (and, for online payment, once it is paid).');
+    var F = Pricing.store(cat, b.bizId), input = (p.lines || []).map(function (l) { return l.keep != null ? Object.assign(lineInput(F, b.lines[l.keep] || {}), { qty: Math.max(1, Math.floor(+l.qty || 1)) }) : { itemId: l.itemId, qty: Math.max(1, Math.floor(+l.qty || 1)), addons: l.addons || [], note: str(l.note, 120) }; });
+    if (!input.length) err('An order needs at least one item. To drop everything, reject or cancel the order instead.');
+    var d = editedDraft(cat, b, input), oldPay = Rules.payable(b), newPay = Rules.payable(d), diff = Rules.r2(newPay - oldPay), why = str(p.reason, 200);
+    if (b.payMethod === 'cod' && +st.codMax > 0 && d.quote.total > +st.codMax + 1e-9) err('Cash on delivery is up to P' + st.codMax + '. Remove items to keep the order at P' + st.codMax + ' or less.');
+    if (b.payMethod === 'transfer' && b.payStatus === 'Paid' && diff !== 0) err('This order was paid by bank transfer. Changes that move the total need Tara Romblon; message us.');
+    var bn = bizName(cat, b.bizId);
+    if (diff <= 0) {
+      var refund = Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? -diff : 0, it = null;
+      if (refund > 0) {
+        if (!b.hitpayId) err('This order cannot be refunded automatically.');
+        it = { id: env.uuid(), method: 'hitpay', amount: refund, by: who.name || who.email, at: now(), note: 'Order changed', kind: 'edit' };
+        var pays = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).slice(), left = refund;
+        try { for (var i = pays.length - 1; i >= 0 && left > 0.004; i--) { var can = Rules.r2(pays[i].amount - (pays[i].refunded || 0)), take = Rules.r2(Math.min(can, left)); if (take <= 0) continue; var r = await env.hitpay.refund(pays[i].id, take); if (/fail|reject|cancel/i.test(r.status)) throw new Error('HitPay ' + r.status); pays[i].refunded = Rules.r2((pays[i].refunded || 0) + take); left = Rules.r2(left - take); it.reference = (it.reference ? it.reference + ', ' : '') + r.id; } }
+        catch (x) { err('The refund of P' + refund + ' through HitPay failed (' + String(x.message || x).slice(0, 120) + '). Nothing was changed.'); }
+        it.status = 'done'; b.payments = pays; b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]);
+      }
+      if (b.change && b.change.status === 'pending') b.change.status = 'replaced';
+      await applyChange(b, d, who, why || 'by the store'); await env.db.put(T.book, b);
+      await event('change', b.ref + ': ' + bn + ' changed your order' + (why ? ' (' + why + ')' : '') + '. New total P' + Rules.payable(b) + (refund ? '; P' + refund + ' is refunded to your GCash / card' : '') + '.', ['cust:' + b.email, 'biz:' + b.bizId].concat(b.rider ? ['rider:' + b.rider] : []), b.ref, b.bizId, ['cust:' + b.email], 'Your order ' + b.ref + ' was changed', bn + ' changed your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nNow: ' + itemsText(b.lines) + '\nNew total: P' + Rules.payable(b) + (refund ? '\nRefund: P' + refund + ' back to your GCash / card through HitPay (it can take a few days to appear).' : ''), who.email);
+      return { booking: strip(b), applied: true, refund: refund };
+    }
+    /* higher total: wait for the customer */
+    b.change = { id: env.uuid(), n: (b.changes || []).length + 1 + ((b.change && b.change.n) || 0), status: 'pending', lines: d.lines, quote: d.quote, code: d.code || null, points: d.points || null, oldTotal: oldPay, newTotal: newPay, diff: diff, reason: why, by: who.name || who.email, at: now(), pay: Rules.NONCASH.indexOf(b.payMethod) >= 0 };
+    b.updated = now(); await env.db.put(T.book, b);
+    await event('change', b.ref + ': ' + bn + ' wants to change your order' + (why ? ' (' + why + ')' : '') + '. New total P' + newPay + ' (P' + diff + ' more). Open the app to confirm' + (b.change.pay ? ' and pay the balance' : '') + '.', ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], 'Please confirm the change to order ' + b.ref, bn + ' wants to change your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nNew items: ' + itemsText(d.lines) + '\nNew total: P' + newPay + ' (P' + diff + ' more)' + (b.change.pay ? '\nYou can confirm and pay the P' + diff + ' balance in the app.' : '\nYou pay the new total ' + (b.payMethod === 'cod' ? 'on delivery' : 'at pick-up') + '.') + '\n\nIf you keep your original order, nothing changes.', who.email);
+    return { booking: strip(b), pending: true };
+  };
+  /* change waiting for the customer: confirm (paying the balance if the order was paid online) or keep the original */
+  async function changePaid(b) {
+    var ch = b.change; if (!ch || ch.status !== 'awaiting_payment' || !ch.hitpayId) return false;
+    if ((await env.hitpay.status(ch.hitpayId)) !== 'completed') return false;
+    b.payments = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).concat([{ id: ch.hitpayId, amount: ch.diff, refunded: 0 }]);
+    await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: 'Customer', role: 'customer' }, 'confirmed and paid by the customer');
+    ch.status = 'applied'; ch.paidAt = now(); await env.db.put(T.book, b);
+    await event('change', b.ref + ': the customer confirmed the change and paid P' + ch.diff + '. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId, 'cust:' + b.email].concat(b.rider ? ['rider:' + b.rider] : []), b.ref, b.bizId, [], '', '', '');
+    return true;
+  }
+  A.custChange = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref), cat = await catalog();
+    if (b.email !== who.email) err('Not allowed.');
+    var ch = b.change; if (!ch || ['pending', 'awaiting_payment'].indexOf(ch.status) < 0) err('This change is no longer waiting for you.');
+    if (!canEditItems(b)) { ch.status = 'expired'; await env.db.put(T.book, b); err('The store has already moved on with your original order.'); }
+    if (!p.accept) {
+      ch.status = 'declined'; ch.decidedAt = now(); b.updated = now(); await env.db.put(T.book, b);
+      await event('change', b.ref + ': the customer kept the original order (change declined).', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
+      return { booking: strip(b) };
+    }
+    if (!ch.pay) {
+      await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: who.rec.name || who.email, role: 'customer' }, 'confirmed by the customer');
+      ch.status = 'applied'; ch.decidedAt = now(); await env.db.put(T.book, b);
+      await event('change', b.ref + ': the customer confirmed the change. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId].concat(b.rider ? ['rider:' + b.rider] : []), b.ref, b.bizId, [], '', '', who.email);
+      return { booking: strip(b) };
+    }
+    if (ch.status === 'awaiting_payment' && ch.payUrl) { if (await changePaid(b)) return { booking: strip(b) }; return { booking: strip(b), payUrl: ch.payUrl, payRef: ch.payRef }; }
+    var ref = b.ref + '-C' + ch.n, hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, b.email + '|' + ref, 3 * 3600);
+    var hp = await env.hitpay.create({ handoff: hand, amount: ch.diff, ref: ref, email: b.email, name: b.customer.name, phone: b.customer.phone, purpose: 'Order change ' + b.ref + ' - ' + bizName(cat, b.bizId) });
+    if (!hp) err('Online payment is not available right now.');
+    ch.status = 'awaiting_payment'; ch.hitpayId = hp.id; ch.payUrl = hp.url; ch.payRef = ref; b.updated = now(); await env.db.put(T.book, b);
+    return { booking: strip(b), payUrl: hp.url, payRef: ref };
+  };
+  /* a change payment reference looks like TR-xxxx-C1 */
+  async function changeByRef(ref) { var m = /^(.+)-C\d+$/.exec(String(ref || '')); if (!m) return null; var b = await env.db.get(T.book, m[1]); return b && b.change && b.change.payRef === ref ? b : null; }
   /* ---------- refunds of cancelled / rejected paid orders ---------- */
   /* Merchant Admin: ask Tara Romblon to refund the customer (Tara Romblon holds HitPay money and issues refunds) */
   A.mRequestRefund = async function (p) {
@@ -1815,7 +1913,7 @@ function createCore(env) {
     icsFeed: icsFeed,
     handle: async function (action, p) { var h = A[action]; if (!h) err('Unknown action: ' + action); reqBiz = String((p && p.biz) || ''); return await h(p || {}); },
     /* Confirms HitPay payments found by the webhook or the daily check, and expires unpaid online bookings after 60 minutes */
-    paymentWebhook: async function (ref) { var bs = (await allBookings()).filter(function (b) { return b.group === ref || b.ref === ref; }); if (bs.length) return await checkHitpay(bs[0].group); return false; },
+    paymentWebhook: async function (ref) { var cb = await changeByRef(ref); if (cb) return await changePaid(cb); var bs = (await allBookings()).filter(function (b) { return b.group === ref || b.ref === ref; }); if (bs.length) return await checkHitpay(bs[0].group); return false; },
     reconcile: async function () {
       try { var md = (await merchantsDue()).filter(function (m) { return m.net > 0; }), mk = 'merchantsdue_' + env.today(); if (md.length && !(await env.cache.get(mk))) { await env.cache.put(mk, '1', 86400); var tot = Rules.r2(md.reduce(function (s, m) { return s + m.net; }, 0)); await event('payout', 'Merchant payouts due today: ' + md.map(function (m) { return m.name + ' P' + m.net; }).join(', ') + ' (total P' + tot + '). Download the CSV in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Merchant payouts due today (P' + tot + ')', md.map(function (m) { return m.name + ': P' + m.net + ' (' + m.n + ' transactions) -> ' + (m.bank.bank ? m.bank.bank + ' ' + m.bank.accountNo + ' (' + m.bank.accountName + ')' : 'NO PAYOUT ACCOUNT SAVED'); }).join('\n') + '\n\nOpen Super Admin → Payouts to download the CSV and record the payouts.', ''); } } catch (x) { }
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
