@@ -66,7 +66,7 @@ function demoSeed(d) {
     T('bookings', b); return b;
   };
   const day = k => addDays(today, k), [ana, mark] = custs;
-  const qs = (l) => Pricing.booking(cat, [l]), qf = p => Pricing.food(cat, p);
+  const qs = (l) => Pricing.booking(cat, [l]), qf = p => { if (p.band != null) { const b = Pricing.stores(cat).find(x => x.bizId === (p.bizId || 'pahuway')) || {}, k = [0.008, 0.016, 0.024][p.band] || 0.01; p = Object.assign({}, p, { lat: +b.lat + k, lng: +b.lng }); delete p.band; } return Pricing.food(cat, p); };
   const g1 = 'G-DEMO1';
   const b1 = mk(mark, 'stay', 'hiraya', qs({ type: 'stay', itemId: 'hiraya', checkin: day(6), checkout: day(9), guests: 6 }), { group: g1, created: at(-2, 15), pay: 'online', status: 'Accepted', payStatus: 'Paid', notes: 'Arriving on the 9 AM boat.' });
   mk(mark, 'rental', 'baybayin', qs({ type: 'rental', itemId: 'nmax', start: day(6) + 'T10:00', end: day(8) + 'T13:00', helmets: 2, pickup: 'hiraya', ret: 'hiraya' }), { group: g1, created: at(-2, 15), pay: 'online', status: 'Payment Confirmed', payStatus: 'Paid' });

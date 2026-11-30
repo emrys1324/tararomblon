@@ -327,6 +327,10 @@ With a key, food checkout uses a live Google map to pick the delivery location: 
 
 The browser key is visible in the page, which is normal for Google Maps. The website restriction is what protects it.
 
+**Automatic OpenStreetMap backup.** If Google Maps fails at checkout (the key is rejected, Google doesn't load within 15 seconds, or the map tiles don't appear within 12 seconds), the free OpenStreetMap map and search take over by themselves. Delivery always needs a map pin: there is no distance list or typed-address option, and the server refuses orders without a pin.
+
+**Customer details at checkout** come from the customer's account (name, phone, email). Checkout shows them under "Ordering as" with an Edit button that opens Account; there are no detail fields to fill in.
+
 **When the address locator misbehaves.** If Google's address search fails on a phone (for example the daily Places limit is reached, or Google cannot open a picked place), checkout switches to free OpenStreetMap search (Photon, then Nominatim as a backup) and keeps what the customer typed. Every such problem, plus a blocked or failed "Use my current location", is logged. Super Admin → Settings → **Map & location problems** shows the last 100 with the time and Google's message; "Google rejected the Maps key" means the key's website restrictions or billing need fixing in Google Cloud.
 
 ## What's new in v12.4

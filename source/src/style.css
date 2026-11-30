@@ -681,3 +681,4 @@ footer .fown span{display:inline}
 .coditems.mitems{margin:4px 0 2px;color:var(--ink,#1c2433);font-size:14px}
 .coditems{margin:2px 0 2px 14px;font-size:13.5px;color:#5b4636}.coditems>div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}.coditems i{font-style:normal;color:var(--mute)}.coditems .cdisc{color:#1d7a3e}.coditems .ctot{margin-top:4px;padding-top:6px;border-top:1px solid #f1d3bb;font-size:15px;color:var(--navy);font-weight:700}.coditems .ctot b{font-size:19px;color:var(--navy)}
 .codl.sub{color:#7a4a00;background:#fff1d6;margin:0 -6px;padding:6px;border-radius:8px;border:none}.codl.sub b{color:#7a4a00;font-size:16px}
+.acctline{margin-top:10px;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}.acctline>span{flex:1;min-width:0;display:flex;flex-direction:column}.acctline small{color:#6b6b6b;font-size:13px;overflow-wrap:anywhere}

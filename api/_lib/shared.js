@@ -186,7 +186,6 @@ var Pricing = {
     if (p.fulfillment === 'delivery') {
       if (!F.deliveryEnabled) return { error: 'Delivery is not available right now.' };
       if (p.lat != null && p.lng != null) km = Pricing.round(Pricing.km(+F.lat, +F.lng, +p.lat, +p.lng));
-      else if (p.band != null && Pricing.bands(F)[+p.band]) km = +Pricing.bands(F)[+p.band].upToKm;
       else return { error: 'Pin your delivery location.' };
       split = Pricing.deliverySplit(cat, F, km);
       if (!split) return { error: 'Sorry, that location is outside our delivery area.' };

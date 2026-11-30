@@ -521,6 +521,10 @@ function profileFields(p) {
     <div class="field mt"><label>Birthday (optional, for birthday reward points)</label><input id="pfB" type="date" max="${today}" value="${esc(p.birthday || '')}"></div>
     <div class="field mt"><label>Email (used to sign in)</label><input value="${esc(p.email)}" disabled></div>`;
 }
+/* checkout shows who is ordering from the account; details are changed in Account, not at checkout */
+function accountLine(p) {
+  return `<div class="acctline" data-acct>${ic('users', 16)} <span><b>${esc(p.name)}</b><small>${esc([p.phone, p.email].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn ghost sm" onclick="closeSheet();go('account')">Edit</button></div>`;
+}
 async function saveProfileFromFields(errSel) {
   const pr = { name: $('#pfN').value.trim(), phone: $('#pfP').value.trim(), address: $('#pfA').value.trim() };
   if ($('#pfB')) pr.birthday = $('#pfB').value;
@@ -652,7 +656,7 @@ function checkoutBooking() {
       <div class="sum">${q.lines.map(l => `<div class="l"><span>${esc(l.label)}<br><small>${esc(bizName(l.bizId))} · ${l.type === 'stay' ? fmtD(l.start) + ' to ' + fmtD(l.end) + ' · ' + l.nights + 'N' : l.type === 'tour' ? fmtDT(l.start) + ' · ' + l.pax + ' pax' : fmtDT(l.start) + ' to ' + fmtDT(l.end)}</small></span><span>${peso(l.total)}</span></div>`).join('')}
         <div id="bSum"></div></div>
       ${promoHtml()}
-      <h3 class="ck">Guest details</h3>${profileFields(p)}
+      <h3 class="ck">Guest</h3>${accountLine(p)}
       ${verified ? `<div class="okline">${ic('check', 16)} Your ID is verified. No need to upload it again; the host can see your verified ID.</div>` : uploadField('ckId', 'Photo of a valid ID for check-in / pick-up', st.idUploadAtCheckout)}
       <div class="field mt"><label>Notes (arrival time, requests)</label><textarea id="ckN" rows="2"></textarea></div>
       <h3 class="ck">Payment</h3>${payChoice('bpay', pays)}
@@ -677,7 +681,6 @@ function checkoutBooking() {
       if (!$('#ckAgree').checked) { $('#ckErr').textContent = 'Please agree to the cancellation & refund policy.'; return; }
       if (!verified && st.idUploadAtCheckout === 'required' && !UP.ckId) { $('#ckErr').textContent = 'Please add a photo of your ID.'; return; }
       if (pm() === 'transfer' && st.proofUpload === 'required' && !UP.ckProof) { $('#ckErr').textContent = 'Please upload your payment proof.'; return; }
-      if (!await saveProfileFromFields('#ckErr')) return;
       loading(true, 'Creating your booking…');
       try {
         const r = await api('createBooking', { token: session.token, kind: 'booking', lines: cart.booking, notes: $('#ckN').value.trim(), agree: true, rentalTerms: rentals ? RENTAL_OK : null, payMethod: pm(), idPhoto: UP.ckId || '', proofPhoto: pm() === 'transfer' ? UP.ckProof || '' : '', ...promoPayload() });
@@ -729,13 +732,17 @@ function osmSearch(F, setPin, initial) {
 }
 /* Google Maps location picker for delivery: address search (Places), tap or drag the pin, store marker, address of the pin */
 async function googlePicker(elId, F, setPin, fallback) {
-  window.gm_authFailure = () => { console.warn('Google Maps key rejected'); mapIssue('google-key', 'Google Maps rejected the key on ' + location.host); const m = $('#' + elId); if (m && fallback) { window._pinMove = null; const n = m.cloneNode(false); m.replaceWith(n); fallback(); } };
+  /* any Google failure switches this map to OpenStreetMap automatically (once) */
+  let gone = false; const toOsm = (kind, msg) => { if (gone) return; gone = true; mapIssue(kind, msg); const m = $('#' + elId); if (m && fallback) { window._pinMove = null; const ms = $('#mapSearch'); if (ms) ms.innerHTML = ''; const n = m.cloneNode(false); m.replaceWith(n); fallback(); } };
+  window.gm_authFailure = () => { console.warn('Google Maps key rejected'); toOsm('google-key', 'Google Maps rejected the key on ' + location.host); };
   await loadGoogle();
   const [{ Map, Circle }, { AdvancedMarkerElement }] = await Promise.all([google.maps.importLibrary('maps'), google.maps.importLibrary('marker')]);
   const el = $('#' + elId); if (!el) return;
   const store = { lat: +F.lat, lng: +F.lng };
   const map = new Map(el, { center: store, zoom: 15, mapId: MAPCFG.mapId || 'DEMO_MAP_ID', disableDefaultUI: true, zoomControl: true, fullscreenControl: true, gestureHandling: 'greedy', clickableIcons: false });
   const tag = (cls, html) => { const e = document.createElement('div'); e.className = 'tpin ' + cls; e.innerHTML = html; return e; };
+  let tiles = false; map.addListener('tilesloaded', () => { tiles = true; });
+  setTimeout(() => { if (!tiles && !gone && el.isConnected) toOsm('google-load', 'Google map tiles did not load in 12 seconds'); }, 12000);
   new AdvancedMarkerElement({ map, position: store, content: tag('store', ic('cup', 16)), title: F.storeName });
   const R = Pricing.deliveryRule(CAT), max = +F.maxKm || R.maxKm;
   try { new Circle({ map, center: store, radius: max * 1000, strokeColor: '#13305a', strokeOpacity: .35, strokeWeight: 1, fillColor: '#13305a', fillOpacity: .04, clickable: false }); } catch (e) { }
@@ -780,7 +787,7 @@ function checkoutFood() {
         <button class="btn ghost sm mt" id="geoBtn" type="button">${ic('nav')} Use my current location</button>
       </div>
       <div id="pickBox" class="warn" style="display:none">Pick up at ${esc(F.storeName)}, ${esc(F.address)}. We'll text you when your order is ready.</div>
-      <h3 style="margin:18px 0 0;font-size:18px">Your details</h3>${profileFields(p)}
+      <h3 style="margin:18px 0 0;font-size:18px">Ordering as</h3>${accountLine(p)}
       <div class="field mt"><label>Notes for the store and rider (optional)</label><input id="ckN" placeholder="e.g. blue gate, call when near"></div>
       ${promoHtml()}
       <h3 style="margin:18px 0 0;font-size:18px">Payment</h3><div class="opts one" id="payOpts"></div><div id="codWhy"></div>
@@ -840,7 +847,6 @@ function checkoutFood() {
     $('#ckBtn').onclick = async () => {
       const q = calc(); if (!q || q.error) return;
       if ((document.querySelector('input[name=pay]:checked') || {}).value === 'transfer' && SET().proofUpload === 'required' && !UP.fProof) { $('#ckErr').textContent = 'Please upload your payment proof.'; return; }
-      if (!await saveProfileFromFields('#ckErr')) return;
       const pay = (document.querySelector('input[name=pay]:checked') || {}).value;
       if (!pay) { $('#ckErr').textContent = 'Choose a payment option.'; return; }
       loading(true, 'Placing your order…');
