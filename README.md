@@ -48,6 +48,8 @@ Only customer data (and the shared points balance) is synced with Loyverse. Menu
 
 ## New: HitPay and email links use app.tararomblon.com
 
+- If `APP_URL` or `HITPAY_RETURN_URL` in Vercel still holds the old **app.tararomblon.app** (or a vercel.app address), the app corrects it to **https://app.tararomblon.com** automatically. It's still tidier to update or delete those variables in Vercel → Project → Settings → Environment Variables.
+
 - **tararomblon.vercel.app now forwards to app.tararomblon.com**, keeping the page and link (e.g. /rider, /merchant, ?paid=…). Before forwarding, the page checks that app.tararomblon.com responds; if it doesn't, visitors stay on vercel.app so the site never goes dark. Preview deployments and the API (HitPay webhook, daily cron) are not redirected. It is now also a server-side redirect in `vercel.json` (permanent, keeps the path and query; `/api/*` excluded so the HitPay webhook and cron keep working on vercel.app).
 
 - All links in emails ("Open the app", rider and merchant approval and invite emails) now point to **https://app.tararomblon.com** instead of the vercel.app address. Override with `APP_URL` in Vercel if the domain ever changes; `SITE_URL` is no longer used for links.

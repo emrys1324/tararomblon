@@ -155,6 +155,12 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const bk = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'online', lines: [stayLine] });
   assert(bk.payUrl && bk.payUrl.startsWith('https://pay.test/'), 'HitPay link created');
   const pr = Object.values(HP)[0];
+  { const envMod = require(V + '_lib/env.js'), saved = [process.env.HITPAY_RETURN_URL, process.env.APP_URL];
+    Object.assign(process.env, { HITPAY_RETURN_URL: 'https://app.tararomblon.app', APP_URL: 'https://app.tararomblon.app/' });
+    const hpA = envMod.createEnv().hitpay.returnBase(), siteA = envMod.createEnv().siteUrl;
+    process.env.HITPAY_RETURN_URL = 'https://tararomblon.vercel.app'; const hpV = envMod.createEnv().hitpay.returnBase();
+    if (saved[0] == null) delete process.env.HITPAY_RETURN_URL; else process.env.HITPAY_RETURN_URL = saved[0]; if (saved[1] == null) delete process.env.APP_URL; else process.env.APP_URL = saved[1];
+    assert(hpA === 'https://app.tararomblon.com' && siteA === 'https://app.tararomblon.com' && hpV === 'https://app.tararomblon.com', 'an old HITPAY_RETURN_URL / APP_URL setting with app.tararomblon.app (or vercel.app) is corrected to app.tararomblon.com'); }
   assert(pr.reference_number === bk.group && pr.redirect_url === 'https://app.tararomblon.com/?paid=' + encodeURIComponent(bk.group), 'HitPay request carries group ref and returns the customer to app.tararomblon.com (not the vercel.app address)');
   assert(Math.abs(+pr.amount - bk.dueNow) < 0.01, 'charges the 50% downpayment ' + bk.dueNow);
   const r401 = await hook({ reference_number: bk.group }, 'deadbeef'); assert(r401.code === 401, 'webhook rejects bad signature');

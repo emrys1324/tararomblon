@@ -116,10 +116,12 @@ function createEnv() {
     }
   };
 
-  const appUrl = () => (E('APP_URL') || 'https://app.tararomblon.com').replace(/\/+$/, '');
+  /* the app's public address. An old setting with the retired tararomblon.app domain (or a vercel.app address) is corrected to app.tararomblon.com. */
+  const fixHost = u => { u = String(u || '').trim().replace(/\/+$/, ''); return !u || /tararomblon\.app(\/|$)/i.test(u) || /\.vercel\.app(\/|$)/i.test(u) ? 'https://app.tararomblon.com' : u; };
+  const appUrl = () => fixHost(E('APP_URL'));
   const hitpay = {
     /* where HitPay sends the customer back after paying: always the app's own domain, never the *.vercel.app address (override with HITPAY_RETURN_URL) */
-    returnBase: () => (E('HITPAY_RETURN_URL') || appUrl()).replace(/\/+$/, ''),
+    returnBase: () => E('HITPAY_RETURN_URL') ? fixHost(E('HITPAY_RETURN_URL')) : appUrl(),
     base: () => (E('HITPAY_SANDBOX', 'true') === 'true' ? 'https://api.sandbox.hit-pay.com/v1/' : 'https://api.hit-pay.com/v1/'),
     async create(o) {
       const key = E('HITPAY_API_KEY'); if (!key) return null;
