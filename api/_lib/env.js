@@ -162,6 +162,15 @@ function createEnv() {
   const digits = x => String(x || '').replace(/\D/g, '').slice(-10);
   const loyverse = {
     async test(token) { await lv(token, 'customers?limit=1'); return true; },
+    /* every record of a list endpoint (stores, payment_types, discounts, items, customers), following the cursor */
+    async list(token, resource) {
+      let cursor = '', pages = 0, out = [];
+      do { const j = await lv(token, resource + '?limit=250' + (cursor ? '&cursor=' + enc(cursor) : '')); out = out.concat(j[resource] || []); cursor = j.cursor || ''; pages++; } while (cursor && pages < 40);
+      return out;
+    },
+    async customer(token, id) { return await lv(token, 'customers/' + enc(id)); },
+    /* records a sale in Loyverse; Loyverse applies its loyalty program to the receipt's customer */
+    async receipt(token, body) { return await lv(token, 'receipts', { method: 'POST', body }); },
     /* finds the Loyverse customer by registered mobile number first, then by email */
     async find(token, email, phone) {
       const e = String(email || '').toLowerCase(), ph = digits(phone);

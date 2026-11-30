@@ -58,7 +58,17 @@ global.fetch = async (url, opt = {}) => {
   }
   if (u.host === 'api.loyverse.com') {
     if (h.Authorization !== 'Bearer lvtok') return J({ errors: [{ code: 'UNAUTHORIZED' }] }, 401);
+    const seg = u.pathname.replace('/v1.0/', '').split('/');
+    if (m === 'GET' && seg[0] === 'customers' && seg[1]) { const c = LV.customers.find(x => x.id === seg[1]); return c ? J(c) : J({ errors: [{ code: 'NOT_FOUND' }] }, 404); }
+    if (m === 'GET' && ['stores', 'payment_types', 'discounts', 'items'].includes(seg[0])) return J({ [seg[0]]: LV[seg[0]] || [], cursor: null });
     if (m === 'GET') { const e = u.searchParams.get('email'); return J({ customers: LV.customers.filter(c => !e || c.email === e), cursor: null }); }
+    if (seg[0] === 'receipts') {   /* fake Loyverse: optionally refuses discounts by id; its loyalty program gives 5% of the paid amount as points */
+      const r = JSON.parse(opt.body); if (r.total_discounts && LV.rejectDiscount) return J({ errors: [{ code: 'BAD_REQUEST', details: 'total_discounts not accepted' }] }, 400);
+      if (r.line_items.some(l => !l.variant_id)) return J({ errors: [{ code: 'BAD_REQUEST', details: 'variant_id required' }] }, 400);
+      const pay = r.payments.reduce((t, x) => t + x.money_amount, 0), c = LV.customers.find(x => x.id === r.customer_id), pe = LV.loyalty && c ? Math.floor(pay * 0.05) : 0;
+      if (c) c.total_points = (+c.total_points || 0) + pe;
+      LV.receipts = (LV.receipts || []).concat([r]); return J(Object.assign({ receipt_number: '1-' + (1000 + LV.receipts.length) }, LV.omitPoints ? {} : { points_earned: pe }));
+    }
     const b = JSON.parse(opt.body); const i = LV.customers.findIndex(c => c.id === b.id); if (i >= 0) LV.customers[i] = Object.assign(LV.customers[i], b); else LV.customers.push(Object.assign({ id: 'lv' + (LV.customers.length + 1) }, b)); return J(b);
   }
   if (u.host === 'oauth2.googleapis.com' && u.pathname === '/tokeninfo') { const g = GTOK[u.searchParams.get('id_token')]; return g ? J(g) : J({ error_description: 'Invalid Value' }, 400); }
@@ -506,6 +516,53 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await fails('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', redeem: { pahuway: 40 }, lines: [{ itemId: 'caramel', qty: 2, addons: ['temp:hot'] }] }, /50 points or more/);
   await ok('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', redeem: { pahuway: 70 }, lines: [{ itemId: 'caramel', qty: 2, addons: ['temp:hot'] }] });
   assert(LV.customers.find(c => c.id === 'lvB').total_points === 5, 'redeemed 70 of 75 points from the counter balance');
+
+  console.log('Loyverse POS: discounts in the app, completed orders recorded as receipts');
+  Object.assign(LV, { stores: [{ id: 'st1', name: 'Pahuway Main' }], payment_types: [{ id: 'pt-cash', name: 'Cash', type: 'CASH' }, { id: 'pt-gc', name: 'GCash', type: 'NONCASH' }],
+    discounts: [{ id: 'd10', name: 'Loyal 10%', type: 'FIXED_PERCENT', discount_percent: 10 }, { id: 'd50', name: 'P50 off', type: 'FIXED_AMOUNT', discount_amount: 50 }, { id: 'dv', name: 'Manager', type: 'VARIABLE_PERCENT' }, { id: 'dold', name: 'Old', type: 'FIXED_AMOUNT', discount_amount: 5, deleted_at: '2026-01-01' }],
+    items: [{ id: 'li-car', item_name: 'Caramel Macchiato', variants: [{ variant_id: 'v-car-hot', option1_value: 'Hot' }, { variant_id: 'v-car-ice', option1_value: 'Iced' }] }, { id: 'li-lat', item_name: 'Cafe Latte (house)', variants: [{ variant_id: 'v-lat', option1_value: null }] }], loyalty: true, receipts: [] });
+  await ok('mSaveLoyverse', { token: pm2, loyverseToken: '' }); await fails('mLoyverseSync', { token: pm2 }, /Connect Loyverse first/);
+  await ok('mSaveLoyverse', { token: pm2, loyverseToken: 'lvtok' });
+  let lvv = await ok('mLoyverseSync', { token: pm2 });
+  assert(lvv.config.storeId === 'st1' && lvv.config.payCash === 'pt-cash' && lvv.config.payOnline === 'pt-gc' && lvv.data.discounts.map(d => d.id).join() === 'd10,d50' && /Manager/.test(lvv.data.skipped.join()), 'sync reads stores, payment types and fixed discounts (variable and deleted ones are not offered in the app)');
+  assert(lvv.links.find(l => l.itemId === 'caramel').lvItemId === 'li-car' && lvv.links.find(l => l.itemId === 'caramel').auto && !lvv.links.find(l => l.itemId === 'latte').lvItemId, 'items with the same name link automatically; others show as not linked');
+  assert(!(Pricing.store((await ok('getCatalog')).catalog, 'pahuway').lvDiscounts || []).length, 'no discount is offered in the app until the merchant picks it');
+  await fails('mSaveLoyverseCfg', { token: pstaff, config: {} }, /Merchant Admin|Not allowed|manager/i);
+  lvv = await ok('mSaveLoyverseCfg', { token: pm2, config: Object.assign({}, lvv.config, { receipts: true, discounts: ['d10', 'dv'], itemMap: { latte: 'li-lat' } }) });
+  const lvPub = Pricing.store((await ok('getCatalog')).catalog, 'pahuway').lvDiscounts;
+  assert(lvPub.length === 1 && lvPub[0].id === 'd10' && lvPub[0].value === 10 && lvv.links.find(l => l.itemId === 'latte').lvItemId === 'li-lat', 'the chosen Loyverse discount is offered at checkout; latte linked by hand');
+  const lvLine = [{ itemId: 'caramel', qty: 2, addons: ['temp:iced'] }];
+  await fails('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lvDiscount: 'd50', lines: lvLine }, /no longer available/);
+  const lvHasCode = !!(await ok('checkCode', { token: ben, code: 'KAPE20', amounts: { pahuway: 300 } }).catch(() => null));
+  if (lvHasCode) await fails('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', code: 'KAPE20', lvDiscount: 'd10', lines: lvLine }, /not both/);
+  const lvB1 = (await ok('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lvDiscount: 'd10', lines: lvLine })).bookings[0];
+  const lvGross = Rules.gross(lvB1);
+  assert(lvB1.lvDiscount.amount === Rules.r2(lvGross * 0.1) && Rules.payable(lvB1) === Rules.r2(lvB1.quote.total - lvGross * 0.1) && Rules.money(Object.assign({}, lvB1, { status: 'Completed' })).discount >= lvB1.lvDiscount.amount, 'Loyal 10% takes 10% off the items (P' + lvB1.lvDiscount.amount + '), from the store\'s sales');
+  const benLv = () => LV.customers.find(c => c.id === 'lvB').total_points, lvP0 = benLv();
+  const doneLv = async (b) => { for (const st of ['Accepted', 'Preparing', 'Ready for Pick-up', 'Order Picked Up']) await ok('setStatus', { token: pstaff, ref: b.ref, status: st }); await ok('setStatus', { token: pstaff, ref: b.ref, status: 'Payment Collected', amount: Rules.payable(b) }); await ok('setStatus', { token: pstaff, ref: b.ref, status: 'Completed' }); return DB.bookings.find(r => r.id === b.ref).data; };
+  let lvDone = await doneLv(lvB1), lvRc = LV.receipts[LV.receipts.length - 1];
+  assert(lvRc.store_id === 'st1' && lvRc.customer_id === 'lvB' && lvRc.payments[0].payment_type_id === 'pt-cash' && lvRc.payments[0].money_amount === Rules.r2(lvGross * 0.9) && lvRc.line_items[0].variant_id === 'v-car-ice' && lvRc.line_items[0].quantity === 2 && lvRc.total_discounts[0].id === 'd10', 'completed order recorded in Loyverse: store, customer, iced variant, Loyal 10% and the cash paid (delivery fee left out)');
+  const lvEarn = Math.floor(lvRc.payments[0].money_amount * 0.05), lvSignup = (DB.points || []).map(r => r.data).filter(x => x.ref === lvB1.ref && x.type === 'signup').reduce((t, x) => t + x.points, 0);
+  assert(lvDone.loyverseReceipt.status === 'sent' && lvDone.loyverseReceipt.number === '1-' + (1000 + LV.receipts.length) && lvDone.loyverseReceipt.pointsBy === 'loyverse' && lvDone.pointsAwarded === lvEarn && benLv() === lvP0 + lvEarn + lvSignup, 'Loyverse gave ' + lvEarn + ' points with its own loyalty rule, and the app added no earned points (only the one-time ' + lvSignup + '-point app sign-up bonus)');
+  LV.loyalty = false; LV.omitPoints = true; LV.rejectDiscount = true; const lvP1 = benLv();
+  const lvB2 = (await ok('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lvDiscount: 'd10', lines: [{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }, { itemId: 'latte', qty: 1, addons: ['temp:hot'] }] })).bookings[0];
+  lvDone = await doneLv(lvB2); lvRc = LV.receipts[LV.receipts.length - 1];
+  const lvSum = lvRc.line_items.reduce((t, l) => t + l.price * l.quantity, 0), appEarn = Math.floor(Rules.payable(lvB2) / 20);
+  assert(!lvRc.total_discounts && Math.abs(lvSum - Rules.payable(lvB2)) < 0.02 && lvRc.line_items.map(l => l.variant_id).join() === 'v-car-hot,v-lat' && /Loyal 10%/.test(lvRc.note) && /item prices/.test(lvDone.loyverseReceipt.note), 'if Loyverse refuses the discount, it is built into the item prices so the receipt still equals what was paid');
+  assert(lvDone.loyverseReceipt.pointsBy === 'app' && lvDone.pointsAwarded === appEarn && benLv() === lvP1 + appEarn, 'when Loyverse gives no points (loyalty off), the app adds them: ' + appEarn);
+  LV.loyalty = true; LV.omitPoints = false; LV.rejectDiscount = false;
+  await ok('mSaveLoyverseCfg', { token: pm2, config: Object.assign({}, lvv.config, { itemMap: {} }) });
+  const lvB3 = (await ok('createBooking', { token: ben, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: 'latte', qty: 1, addons: ['temp:hot'] }] })).bookings[0];
+  const nR = LV.receipts.length; lvDone = await doneLv(lvB3);
+  assert(lvDone.status === 'Completed' && lvDone.loyverseReceipt.status === 'failed' && /Café Latte/.test(lvDone.loyverseReceipt.error) && LV.receipts.length === nR && !lvDone.pointsAwarded, 'an unlinked item: the order still completes, nothing is sent, the merchant sees why');
+  await fails('mLoyverseRetry', { token: pm2, ref: lvB3.ref }, /Not linked/);
+  await ok('mSaveLoyverseCfg', { token: pm2, config: Object.assign({}, lvv.config, { itemMap: { latte: 'li-lat' } }) });
+  const lvRtry = await ok('mLoyverseRetry', { token: pm2, ref: lvB3.ref });
+  assert(lvRtry.booking.loyverseReceipt.status === 'sent' && LV.receipts.length === nR + 1 && lvRtry.booking.pointsAwarded > 0, 'after linking the item, Retry records it and gives the points');
+  await ok('mLoyverseRetry', { token: pm2, ref: lvB3.ref }); assert(LV.receipts.length === nR + 1, 'retrying a recorded order does not send it twice');
+  const pmH2 = await staffLogin('mgr@hiraya.ph', 'merchant'); await fails('mLoyverseRetry', { token: pmH2, ref: lvB3.ref }, /Not allowed/);
+  await ok('mSaveLoyverse', { token: pm2, loyverseToken: '' });
+  assert(!(Pricing.store((await ok('getCatalog')).catalog, 'pahuway').lvDiscounts || []).length, 'disconnecting Loyverse removes its discounts from checkout');
   await ok('mSaveLoyverse', { token: pm2, loyverseToken: '' });
 
   console.log('Add-on groups and photos');

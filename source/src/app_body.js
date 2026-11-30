@@ -562,22 +562,28 @@ function verifyGate(next) {
   };
 }
 /* ================= DISCOUNT CODES & REWARD POINTS AT CHECKOUT ================= */
-const PROMO = { code: null, split: {}, redeem: {}, rewards: [] };
+const PROMO = { code: null, split: {}, redeem: {}, rewards: [], lv: {} };
 async function loadRewards() { PROMO.rewards = []; if (!session) return []; try { const r = await api('myRewards', { token: session.token }); PROMO.rewards = r.rewards; PROMO.mobile = r.mobile; } catch (e) { } return PROMO.rewards; }
 const bizRec = id => (CAT.businesses || []).find(b => b.id === id);
 const earnText = (id, amount) => { const n = Rules.pointsEstimate(bizRec(id), amount); return n > 0 ? n : 0; };
 const rwRule = p => `1 point for every ${peso(p.pesoPerPoint)} spent · 1 point = ${peso(p.pointValue)} off · redeem from ${p.minRedeem} points in steps of ${p.redeemStep}`;
-const promoFor = id => { const r = PROMO.rewards.find(x => x.bizId === id), pts = +PROMO.redeem[id] || 0; return Pricing.round((PROMO.split[id] || 0) + (r ? pts * r.program.pointValue : 0)); };
-const promoTotal = () => Object.keys(Object.assign({}, PROMO.split, PROMO.redeem)).reduce((t, id) => t + promoFor(id), 0);
+const promoFor = id => { const r = PROMO.rewards.find(x => x.bizId === id), pts = +PROMO.redeem[id] || 0; return Pricing.round((PROMO.split[id] || 0) + (PROMO.lv[id] ? PROMO.lv[id].amount : 0) + (r ? pts * r.program.pointValue : 0)); };
+const promoTotal = () => Object.keys(Object.assign({}, PROMO.split, PROMO.redeem, PROMO.lv)).reduce((t, id) => t + promoFor(id), 0);
 function promoHtml() {
-  return `<h3 class="ck">Discount code & reward points</h3><div class="pcrow"><input id="pcIn" placeholder="Discount code" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="pcBtn" type="button">Apply</button></div><div id="pcMsg" class="hint"></div><div id="ptBox"></div>`;
+  return `<h3 class="ck">Discounts & reward points</h3><div class="pcrow"><input id="pcIn" placeholder="Discount code" autocapitalize="characters" autocomplete="off"><button class="btn ghost" id="pcBtn" type="button">Apply</button></div><div id="pcMsg" class="hint"></div><div id="ptBox"></div>`;
 }
 /* amounts(): { bizId: amount before discounts }; onChange(): recompute the summary */
 async function wirePromo(amounts, onChange) {
-  Object.assign(PROMO, { code: null, split: {}, redeem: {} });
+  Object.assign(PROMO, { code: null, split: {}, redeem: {}, lv: {} });
   const pts = () => {
     const a = amounts(), list = PROMO.rewards.filter(r => a[r.bizId] > 0);
-    $('#ptBox').innerHTML = list.map(r => { const P = r.program, room = a[r.bizId] - (PROMO.split[r.bizId] || 0), opts = Rules.redeemOptions(P, r.balance, room);
+    /* store discounts set up in Loyverse POS (one per order, not together with a discount code) */
+    const lvStores = Object.keys(a).filter(id => a[id] > 0 && ((Pricing.store(CAT, id) || {}).lvDiscounts || []).length);
+    lvStores.forEach(id => { const cur = PROMO.lv[id]; if (cur) { const d = Pricing.store(CAT, id).lvDiscounts.find(x => x.id === cur.id); if (!d || PROMO.code) delete PROMO.lv[id]; else cur.amount = Rules.lvDiscountAmount(d, a[id]); } });
+    const lvHtml = lvStores.map(id => { const F = Pricing.store(CAT, id), cur = PROMO.lv[id];
+      return `<div class="ptrow">${ic('tag')}<div><b>${esc(F.storeName)} discounts</b><span class="hint">${PROMO.code ? 'Remove the discount code to use a store discount instead.' : 'One store discount per order (not together with a discount code).'}</span></div>
+        <select data-lvd="${esc(id)}" ${PROMO.code ? 'disabled' : ''}><option value="">No store discount</option>${F.lvDiscounts.map(d => `<option value="${esc(d.id)}" ${cur && cur.id === d.id ? 'selected' : ''}>${esc(d.name)} (-${d.type === 'FIXED_PERCENT' ? d.value + '%' : peso(d.value)})</option>`).join('')}</select></div>`; }).join('');
+    $('#ptBox').innerHTML = lvHtml + list.map(r => { const P = r.program, room = a[r.bizId] - (PROMO.split[r.bizId] || 0) - (PROMO.lv[r.bizId] ? PROMO.lv[r.bizId].amount : 0), opts = Rules.redeemOptions(P, r.balance, room);
       if (PROMO.redeem[r.bizId] && opts.indexOf(PROMO.redeem[r.bizId]) < 0) PROMO.redeem[r.bizId] = 0;
       const short = Math.max(0, P.minRedeem - r.balance), earn = earnText(r.bizId, Math.max(0, room - (+PROMO.redeem[r.bizId] || 0) * P.pointValue));
       return `<div class="ptrow">${ic('star')}<div><b>${esc(r.name)} reward points: ${r.balance}</b>
@@ -585,6 +591,8 @@ async function wirePromo(amounts, onChange) {
         ${PROMO.mobile ? `<span class="hint">Points are linked to your mobile number ${esc(PROMO.mobile)}.</span>` : ''}</div>
         <select data-redeem="${esc(r.bizId)}" ${opts.length ? '' : 'disabled'}><option value="0">${opts.length ? "Don't redeem points" : 'Redeem points (from ' + P.minRedeem + ' points)'}</option>${opts.map(o => `<option value="${o}" ${+PROMO.redeem[r.bizId] === o ? 'selected' : ''}>Redeem ${o} points (-${peso(o * P.pointValue)})</option>`).join('')}</select></div>`; }).join('');
     document.querySelectorAll('[data-redeem]').forEach(x => x.onchange = () => { PROMO.redeem[x.dataset.redeem] = +x.value; pts(); onChange(); });
+    document.querySelectorAll('[data-lvd]').forEach(x => x.onchange = () => { const id = x.dataset.lvd, d = (Pricing.store(CAT, id).lvDiscounts || []).find(y => y.id === x.value);
+      if (d) PROMO.lv[id] = { id: d.id, name: d.name, amount: Rules.lvDiscountAmount(d, amounts()[id]) }; else delete PROMO.lv[id]; pts(); onChange(); });
   };
   $('#pcBtn').onclick = async () => {
     if (PROMO.code) { PROMO.code = null; PROMO.split = {}; $('#pcIn').value = ''; $('#pcIn').disabled = false; $('#pcBtn').textContent = 'Apply'; $('#pcMsg').textContent = ''; pts(); onChange(); return; }
@@ -598,7 +606,7 @@ async function wirePromo(amounts, onChange) {
   $('#pcIn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#pcBtn').click(); } };
   await loadRewards(); pts(); onChange();
 }
-const promoPayload = () => ({ code: PROMO.code || undefined, redeem: Object.keys(PROMO.redeem).some(k => PROMO.redeem[k]) ? PROMO.redeem : undefined });
+const promoPayload = () => ({ code: PROMO.code || undefined, redeem: Object.keys(PROMO.redeem).some(k => PROMO.redeem[k]) ? PROMO.redeem : undefined, lvDiscount: (Object.values(PROMO.lv)[0] || {}).id || undefined });
 
 /* Rentals: the customer reads and accepts the Rental Terms and Conditions before the checkout page opens */
 let RENTAL_OK = null;
@@ -765,9 +773,9 @@ function checkoutFood() {
       const pay = (document.querySelector('input[name=pay]:checked') || {}).value, red = promoTotal(), tot = Pricing.round(q.total - red);
       $('#fSum').innerHTML = `${q.lines.map(l => `<div class="l"><span>${l.qty}× ${esc(l.name)}${l.addons.length ? '<br><small>' + esc(l.addons.join(', ')) + '</small>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
         <div class="l"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div>
-        ${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(PROMO.split[F.bizId] || 0)}</span></div>` : ''}${PROMO.redeem[F.bizId] ? `<div class="l ok"><span>${PROMO.redeem[F.bizId]} reward points</span><span>-${peso(promoFor(F.bizId) - (PROMO.split[F.bizId] || 0))}</span></div>` : ''}
+        ${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(PROMO.split[F.bizId] || 0)}</span></div>` : ''}${PROMO.lv[F.bizId] ? `<div class="l ok"><span>${esc(PROMO.lv[F.bizId].name)}</span><span>-${peso(PROMO.lv[F.bizId].amount)}</span></div>` : ''}${PROMO.redeem[F.bizId] ? `<div class="l ok"><span>${PROMO.redeem[F.bizId]} reward points</span><span>-${peso(promoFor(F.bizId) - (PROMO.split[F.bizId] || 0) - (PROMO.lv[F.bizId] ? PROMO.lv[F.bizId].amount : 0))}</span></div>` : ''}
         ${st.ful === 'delivery' ? `<div class="l"><span>Delivery fee${q.km != null ? ' (' + q.km + ' km)' : ''}</span><span>${q.deliveryFee ? peso(q.deliveryFee) : 'Free'}</span></div><div class="hint" style="margin:-2px 0 6px" data-delrule>${esc(Pricing.deliveryText(CAT, F))}</div>` : ''}
-        <div class="l t"><span>Total</span><span>${peso(tot)}</span></div>${(e => e ? `<div class="l earn"><span>${ic('star', 14)} Points you'll earn when completed</span><span>+${e}</span></div>` : '')(earnText(F.bizId, q.subtotal - promoFor(F.bizId)))}`;
+        <div class="l t"><span>Total</span><span>${peso(tot)}</span></div>${(e => e ? `<div class="l earn"><span>${ic('star', 14)} Points you'll earn when completed${F.lvReceipts ? ' (about; set by the store)' : ''}</span><span>+${e}</span></div>` : '')(earnText(F.bizId, q.subtotal - promoFor(F.bizId)))}`;
       $('#ckBtn').textContent = pay === 'online' ? 'Pay ' + peso(tot) + ' online' : pay === 'transfer' ? 'Submit order · ' + peso(tot) : 'Place order · ' + peso(tot);
       return q;
     };
@@ -872,7 +880,7 @@ function bookingCard(b) {
     + (b.kind === 'food' ? `<li>${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'} · ${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)}</li>` : '');
   return `<div class="trip"><div class="th"><span><span class="ref">${esc(b.ref)}</span><br><span class="hint">${kindIcon(b.kind)} ${esc(bizName(b.bizId))}</span></span>${statusChip(b.status)}</div>
     ${progressBar(b)}${riderBlock(b)}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
-    ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
+    ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}

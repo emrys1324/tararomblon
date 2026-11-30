@@ -35,6 +35,21 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: Loyverse POS — discounts in the app and app orders recorded in Loyverse (Pahuway Café)
+
+**Set up (Merchant app → Store settings, as Merchant Admin):**
+1. Reward points: turn on **Sync points with Loyverse**, paste the Loyverse access token (Loyverse Back Office → Settings → Access tokens) and tap Connect. Save settings.
+2. In the new **Loyverse POS: discounts & app orders** card tap **Sync from Loyverse** (reads stores, payment types, discounts and items; tap again after changing them in Loyverse).
+3. Tick **Record completed app orders in Loyverse**, check the store and the payment types (cash orders / HitPay or transfer), tick the **discounts customers can choose in the app**, check the **menu item links**, then **Save Loyverse settings**.
+
+**Discounts:** fixed-% and fixed-₱ discounts from Loyverse can be offered at Pahuway checkout ("Pahuway Café discounts"). One per order, not together with a discount code; it comes from the store's sales like reward points. Discounts that need an amount typed at the counter (variable) are not offered.
+
+**Receipts:** when a Pahuway food order is **Completed**, it is recorded in Loyverse as a receipt: store, customer (matched by mobile, then email; added if new), items with the right variant (hot/iced, sizes follow the customer's add-ons), the Loyverse discount, and the amount paid with the chosen payment type. Delivery fees are the rider's and are left out. App discount codes, redeemed points and manual discounts are built into the item prices so the receipt total equals what the store was paid. If Loyverse refuses the discount by id, it is built into the prices too.
+
+**Points:** with receipts on, **Loyverse gives the points** using its own loyalty settings; the app adds no earned points of its own (the one-time sign-up and birthday bonuses still come from the app). If Loyverse gives none (e.g. its loyalty program is off), the app adds them, so customers never get points twice or not at all. Checkout shows the points as an estimate.
+
+**If something goes wrong:** the order still completes; the order card says "Not recorded in Loyverse: …" (e.g. an item not linked) with a **Retry** button. A recorded order is never sent twice. Each customer's Loyverse id is remembered after the first match, so later lookups are one request.
+
 ## New: HitPay and email links use app.tararomblon.com
 
 - **tararomblon.vercel.app now forwards to app.tararomblon.com**, keeping the page and link (e.g. /rider, /merchant, ?paid=…). Before forwarding, the page checks that app.tararomblon.com responds; if it doesn't, visitors stay on vercel.app so the site never goes dark. Preview deployments and the API (HitPay webhook, daily cron) are not redirected. It is now also a server-side redirect in `vercel.json` (permanent, keeps the path and query; `/api/*` excluded so the HitPay webhook and cron keep working on vercel.app).
