@@ -68,5 +68,18 @@
       "source": "/favicon.ico",
       "destination": "/api/icon"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/((?!api/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "tararomblon.vercel.app"
+        }
+      ],
+      "destination": "https://app.tararomblon.com/$1",
+      "permanent": true
+    }
   ]
 }
