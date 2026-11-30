@@ -4297,8 +4297,10 @@ async function refreshActive() { if (!session) return; try { window._myB = (awai
 function checkThanks() {
   if (!session || !window._myB) return;
   const key = 'tr_thanks_' + session.profile.email, seen = store(key) || {}, now = Date.now();
-  const isDone = b => b.status === 'Completed' || (b.kind === 'food' && b.fulfillment === 'delivery' && Rules.delivered(b));   /* deliveries: as soon as the rider or store marks Delivered */
-  const doneAt = b => { const h = (b.history || []).filter(x => x.status === 'Completed' || x.status === 'Delivered').pop(); return Date.parse((h && h.at) || b.updated || b.created); };
+  /* only once the rider or the store has tapped "Mark delivered" (not on Completed, pick-ups or bookings) */
+  const markedDelivered = b => (b.history || []).filter(x => x.status === 'Delivered' && ['rider', 'manager', 'staff'].indexOf(x.role) >= 0).pop();
+  const isDone = b => !!markedDelivered(b) && !Rules.EXCEPTIONS.includes(b.status);
+  const doneAt = b => { const h = markedDelivered(b); return Date.parse((h && h.at) || b.updated || b.created); };
   const fresh = window._myB.filter(b => isDone(b) && !seen[b.ref]);
   if (!fresh.length) return;
   fresh.forEach(b => { seen[b.ref] = 1; }); store(key, seen);
