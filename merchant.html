@@ -1893,6 +1893,12 @@ function createCore(env) {
     return d;
   }
   var itemsText = function (lines) { return (lines || []).map(function (l) { return l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : ''); }).join(', '); };
+  /* the rider of the order hears about every applied change, in their own words (in-app + push) */
+  async function notifyRiderChange(b) {
+    if (!b.rider || b.kind !== 'food') return;
+    var a = Rules.codAmounts(b), cash = a && a.mode === 'payStore' ? ' Cash on delivery: pay the store P' + a.payStore + ', collect P' + a.collect + ' from the customer.' : a ? ' Collect P' + a.collect + ' from the customer.' : ' Already paid online.';
+    await event('change', b.ref + ': the order items were changed. Now: ' + itemsText(b.lines) + '.' + cash, ['rider:' + b.rider], b.ref, b.bizId, [], '', '', '');
+  }
   async function applyChange(b, d, who, note) {
     var cat = await catalog(), was = itemsText(b.lines), oldPay = Rules.payable(b);
     b.lines = d.lines; b.quote = d.quote; b.code = d.code; b.points = d.points; b.fee = Rules.feeFor(biz(cat, b.bizId), Rules.gross(b));
@@ -1924,7 +1930,8 @@ function createCore(env) {
       }
       if (b.change && b.change.status === 'pending') b.change.status = 'replaced';
       await applyChange(b, d, who, why || 'by the store'); await env.db.put(T.book, b);
-      await event('change', b.ref + ': ' + bn + ' changed your order' + (why ? ' (' + why + ')' : '') + '. New total P' + Rules.payable(b) + (refund ? '; P' + refund + ' is refunded to your GCash / card' : '') + '.', ['cust:' + b.email, 'biz:' + b.bizId].concat(b.rider ? ['rider:' + b.rider] : []), b.ref, b.bizId, ['cust:' + b.email], 'Your order ' + b.ref + ' was changed', bn + ' changed your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nNow: ' + itemsText(b.lines) + '\nNew total: P' + Rules.payable(b) + (refund ? '\nRefund: P' + refund + ' back to your GCash / card through HitPay (it can take a few days to appear).' : ''), who.email);
+      await event('change', b.ref + ': ' + bn + ' changed your order' + (why ? ' (' + why + ')' : '') + '. New total P' + Rules.payable(b) + (refund ? '; P' + refund + ' is refunded to your GCash / card' : '') + '.', ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], 'Your order ' + b.ref + ' was changed', bn + ' changed your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nNow: ' + itemsText(b.lines) + '\nNew total: P' + Rules.payable(b) + (refund ? '\nRefund: P' + refund + ' back to your GCash / card through HitPay (it can take a few days to appear).' : ''), who.email);
+      await notifyRiderChange(b);
       return { booking: strip(b), applied: true, refund: refund };
     }
     /* higher total: wait for the customer */
@@ -1940,7 +1947,8 @@ function createCore(env) {
     b.payments = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).concat([{ id: ch.hitpayId, amount: ch.diff, refunded: 0 }]);
     await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: 'Customer', role: 'customer' }, 'confirmed and paid by the customer');
     ch.status = 'applied'; ch.paidAt = now(); await env.db.put(T.book, b);
-    await event('change', b.ref + ': the customer confirmed the change and paid P' + ch.diff + '. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId, 'cust:' + b.email].concat(b.rider ? ['rider:' + b.rider] : []), b.ref, b.bizId, [], '', '', '');
+    await event('change', b.ref + ': the customer confirmed the change and paid P' + ch.diff + '. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId, 'cust:' + b.email], b.ref, b.bizId, [], '', '', '');
+    await notifyRiderChange(b);
     return true;
   }
   A.custChange = async function (p) {
@@ -1956,7 +1964,8 @@ function createCore(env) {
     if (!ch.pay) {
       await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: who.rec.name || who.email, role: 'customer' }, 'confirmed by the customer');
       ch.status = 'applied'; ch.decidedAt = now(); await env.db.put(T.book, b);
-      await event('change', b.ref + ': the customer confirmed the change. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId].concat(b.rider ? ['rider:' + b.rider] : []), b.ref, b.bizId, [], '', '', who.email);
+      await event('change', b.ref + ': the customer confirmed the change. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
+      await notifyRiderChange(b);
       return { booking: strip(b) };
     }
     if (ch.status === 'awaiting_payment' && ch.payUrl) { if (await changePaid(b)) return { booking: strip(b) }; return { booking: strip(b), payUrl: ch.payUrl, payRef: ch.payRef }; }

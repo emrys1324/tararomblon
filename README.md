@@ -43,6 +43,7 @@ There are no npm packages to install. The functions use Node's built-in `fetch` 
   - HitPay orders: **Confirm and pay ₱X** opens a HitPay link for just the balance (they come back signed in); the change applies when HitPay confirms the payment.
   - Cash orders: **Confirm change** (they pay the new total on delivery / at pick-up). COD orders cannot go over the ₱500 cash limit.
   - **Keep my original order:** nothing changes and the store is told. Until the customer confirms, the original order stands; an unanswered change lapses once the order is Ready for pick-up.
+- **The rider** (if one has accepted) gets an in-app / push notice whenever a change is applied — "the order items were changed. Now: …" with the new cash to pay the store and collect for COD — and the order card shows **Items changed at {time}: was …** until pick-up. Changes still waiting for the customer are not sent to the rider.
 - Every change is logged in the order history. Bank-transfer orders that are already paid can't change their total in the app (message Tara Romblon).
 
 ## New: refunds for cancelled / rejected paid orders
