@@ -35,6 +35,12 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: "Finding a rider" notice with estimated times
+
+- While we search for a rider, the customer's order shows **Finding a nearby rider…** with how long we have been searching, **Rider found in about 1–3 min** (5–15 min when no riders are online near the store), and an **Estimated delivery** time window (clock time and minutes).
+- Delivery estimate = food preparation (Super Admin → Settings → Rider dispatch → "Typical food preparation time", default 15 min) + 5 min for the rider to reach the store + ride time from the delivery distance, with a 10-minute range. If the search runs longer than expected, the notice says so and the times move forward.
+- The customer app no longer receives the list of riders a request was sent to (it only gets the search summary).
+
 ## New: merchants can assign a rider when nobody accepts within 30 seconds
 
 - If no rider accepts a delivery request within **30 seconds** (Super Admin → Settings → Rider dispatch, "alert the merchant … after (seconds)"), the store gets a notification and email: "Open order … is waiting for a rider to accept".

@@ -594,6 +594,8 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   console.log('No rider after 30 seconds: the merchant is alerted and can assign a rider; the search continues');
   const o4 = (await dOrd()).refs[0]; await ok('setStatus', { token: admin, ref: o4, status: 'Payment Confirmed' });
   assert(!(await ok('mBookings', { token: pm2 })).bookings.some(b => b.ref === o4), 'first 30 seconds: only riders see the request');
+  const o4c = (await ok('myBookings', { token: cTok })).bookings.find(b => b.ref === o4);
+  assert(o4c.search && o4c.search.riders > 0 && o4c.search.findMin.join() === '1,3' && o4c.search.deliverMin[0] >= 20 && !o4c.offer, 'while searching, the customer gets the search time and estimates (find a rider ' + (o4c.search && o4c.search.findMin.join('-')) + ' min, delivery ' + (o4c.search && o4c.search.deliverMin.join('-')) + ' min after) but no rider details');
   await fails('assignRider', { token: pm2, ref: o4, rider: 'rider@tara.ph' }, /within 30 seconds/);
   B(o4).offer.at = new Date(Date.now() - 31e3).toISOString(); const o4m = MAILS.length;
   await ok('feed', { token: pm2 });

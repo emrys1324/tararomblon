@@ -824,10 +824,22 @@ function bookingCard(b) {
 /* done for the customer: closed, or a food order already delivered / picked up, or a stay / rental already finished */
 const isActiveB = b => !Rules.CLOSED.includes(b.status) && !(b.kind === 'food' && (Rules.delivered(b) || b.status === 'Order Picked Up')) && !['Checked Out', 'Returned'].includes(b.status);
 const canTrack = b => b.kind === 'food' && b.fulfillment === 'delivery' && !!b.rider && !Rules.CLOSED.includes(b.status) && !Rules.delivered(b);
+/* still searching for a rider: a clear notice with how long we have searched and the estimated times */
+function searchNotice(b) {
+  const s = b.search || { since: b.created, riders: 1, findMin: [1, 3], deliverMin: [25, 35] }, mins = Math.max(0, Math.floor((Date.now() - Date.parse(s.since)) / 6e4));
+  const t = m => new Date(Date.now() + m * 6e4).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
+  const over = mins >= s.findMin[1], f = over ? [1, 5] : [Math.max(1, s.findMin[0] - mins), s.findMin[1] - mins];
+  const d = [f[0] + s.deliverMin[0], f[1] + s.deliverMin[1]];
+  return `<div class="rcard wait finding" data-search><span class="spin"></span><div><b>Finding a nearby rider…</b>
+    <span class="hint">Searching for ${mins < 1 ? 'less than a minute' : mins + ' min'}${s.riders ? '' : ' · no riders are online near the store right now, we keep looking'}.</span>
+    <div class="sest"><span>${ic('bike', 14)} Rider found in about <b>${f[0] === f[1] ? f[0] : f[0] + '–' + f[1]} min</b>${over ? ' (taking longer than usual)' : ''}</span>
+    <span>${ic('clock', 14)} Estimated delivery <b>${t(d[0])}–${t(d[1])}</b> (about ${d[0]}–${d[1]} min)</span></div>
+    <span class="hint">Your order goes to ${esc(bizName(b.bizId))} as soon as a rider accepts. Estimates only; you can keep waiting or cancel below.</span></div></div>`;
+}
 function riderBlock(b) {
   if (b.kind !== 'food' || b.fulfillment !== 'delivery' || Rules.CLOSED.includes(b.status) && b.status !== 'Completed') return '';
   const r = b.riderInfo;
-  if (!b.rider) return Rules.delivered(b) ? '' : b.status === 'Finding Rider' ? `<div class="rcard wait finding"><span class="spin"></span><div><b>Finding a nearby rider…</b><span class="hint">Your order goes to ${esc(bizName(b.bizId))} as soon as a rider accepts.</span></div></div>` : b.status === 'Awaiting Payment' ? '' : `<div class="rcard wait">${ic('bike', 18)}<div><b>Rider</b><span class="hint">Finding a rider…</span></div></div>`;
+  if (!b.rider) return Rules.delivered(b) ? '' : b.status === 'Finding Rider' ? searchNotice(b) : b.status === 'Awaiting Payment' ? '' : `<div class="rcard wait">${ic('bike', 18)}<div><b>Rider</b><span class="hint">Finding a rider…</span></div></div>`;
   const veh = [r && r.vehicle, r && r.plate].filter(Boolean).join(' · ');
   const st = Rules.delivered(b) ? 'Delivered your order' : !b.riderAccepted ? 'Waiting for the rider to accept' : b.status === 'Rider Arrived' ? 'Has arrived with your order. Please meet your rider.' : b.status === 'Out for Delivery' ? 'On the way to you' : b.status === 'Ready for Pick-up' ? 'Picking up your order' : 'Heading to the store';
   return `<div class="rcard">${ic('bike', 18)}<div><b>${esc(r ? r.name : 'Your rider')}</b><span class="hint">${esc(st)}${veh ? ' · ' + esc(veh) : ''}</span></div>${r && r.phone && canTrack(b) ? `<a class="btn ghost sm" href="tel:${esc(String(r.phone).replace(/\s/g, ''))}">${ic('phone', 14)} Call</a>` : ''}</div>`;

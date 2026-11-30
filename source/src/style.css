@@ -569,6 +569,7 @@ input,select,textarea,button{font-family:inherit}
 .offers h3{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px;font-size:17px}
 .offer{background:#fff;border-radius:12px;padding:12px;border:1px solid var(--marble-2);margin-top:8px}
 .oftop{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.ofearn{font-size:26px;color:var(--navy)}.oftop span{color:var(--mute);font-size:14px}
+.sest{display:flex;flex-direction:column;gap:4px;margin:8px 0 6px;font-size:13.5px;color:var(--navy)}.sest span{display:block;line-height:1.45}.sest span svg{vertical-align:-2px;margin-right:5px}.sest b{display:inline!important}
 .rcard.finding .spin{flex:none;width:18px;height:18px;border-radius:50%;border:3px solid #dbe5f3;border-top-color:var(--navy);animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .osmsearch{position:relative}.osmsearch input{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff}
