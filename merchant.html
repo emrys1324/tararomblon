@@ -1136,7 +1136,7 @@ var DEFAULT_SETTINGS = {
    db.all(table) · db.get(table, id) · db.byToken(table, token) (optional) · db.put(table, obj) · db.tail(table, n) · db.replaceAll(table, list) · db.kvGet(key) · db.kvPut(key, value)
    cache.get(key) · cache.put(key, value, seconds) · cache.remove(key)
    files.save(dataUrl, name, isPrivate) -> {id, url} · files.read(id) -> url or data URL
-   hitpay.create({amount, ref, email, name, phone, purpose}) -> {id, url} | null · hitpay.status(id) -> 'completed' | other
+   hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
 function createCore(env) {
@@ -1503,7 +1503,9 @@ function createCore(env) {
     });
     var due = out.reduce(function (t, b) { return t + (+b.dueNow || 0); }, 0);
     if (out[0].payMethod === 'online' && due > 0) {
-      var hp = await env.hitpay.create({ amount: due, ref: group, email: me.email, name: me.name, phone: me.phone, purpose: (out[0].kind === 'food' ? 'Food order ' : 'Downpayment ') + group + ' - ' + out.map(function (b) { return bizName(cat, b.bizId); }).join(', ') });
+      /* one-time code in HitPay's return link: GCash often reopens the link in another browser (or outside the home-screen app), so the customer is signed back in there */
+      var hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, me.email + '|' + group, 3 * 3600);
+      var hp = await env.hitpay.create({ handoff: hand, amount: due, ref: group, email: me.email, name: me.name, phone: me.phone, purpose: (out[0].kind === 'food' ? 'Food order ' : 'Downpayment ') + group + ' - ' + out.map(function (b) { return bizName(cat, b.bizId); }).join(', ') });
       if (hp) out.forEach(function (b) { b.hitpayId = hp.id; b.payUrl = hp.url; });
     }
     for (var i = 0; i < out.length; i++) {
@@ -1835,6 +1837,16 @@ function createCore(env) {
     var find = pending ? [1, 3] : [5, 15], lo = prep + 5 + ride;   /* store preparing + rider to the store + ride to the customer */
     return { since: o.at || b.created, riders: pending, wide: (o.round || 1) >= 2, findMin: find, deliverMin: [lo, lo + 10] };
   }
+  /* back from HitPay in a browser without the session: trade the one-time code from the return link for a session (single use, 3 hours, tied to that payment) */
+  A.resumeSession = async function (p) {
+    var code = String(p.code || ''), v = /^[a-z0-9]{20,64}$/i.test(code) ? await env.cache.get('hand:' + code) : null;
+    if (!v) err('Please log in to see your order.');
+    var parts = String(v).split('|'); if (p.group && parts[1] !== p.group) err('Please log in to see your order.');
+    if (env.cache.remove) await env.cache.remove('hand:' + code); else await env.cache.put('hand:' + code, '', 1);
+    var c = await env.db.get(T.cust, parts[0]); if (!c || c.deleted) err('Please log in to see your order.');
+    var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t);
+    return { token: t, profile: pubCust(c) };
+  };
   A.myBookings = async function (p) {
     var who = await auth(p.token, 'customer'); await sweepOffers(); var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};
     for (var i = 0; i < mine.length; i++) { var e = mine[i].rider; if (e && !riders[e]) { var r = await env.db.get(T.staff, e) || {}; riders[e] = { name: r.name || 'Your rider', phone: r.phone || '', vehicle: r.vehicle || '', plate: r.plate || '' }; } }

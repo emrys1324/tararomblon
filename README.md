@@ -35,6 +35,11 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: customers stay signed in after paying with GCash / HitPay
+
+- Paying with GCash hands the customer from HitPay to the GCash app, and GCash often reopens the return link in the phone's default browser (not the home-screen app or the Facebook/Messenger browser where they were signed in), so they used to land signed out.
+- HitPay's return link now carries a **one-time sign-in code** (`&h=…`). If the page opens without a session, the app swaps the code for a session for the same customer and shows the order confirmation. The code works once, only for that payment, expires after 3 hours, and is removed from the address right away. If the customer is already signed in, nothing changes.
+
 ## New: no Payment Collected button on HitPay orders
 
 - Orders and bookings paid through HitPay no longer show **Payment collected / Balance collected** to merchants (main button or Override status). Food goes straight to **Complete**; stays go Checked Out → Complete; rentals go Returned → Complete.

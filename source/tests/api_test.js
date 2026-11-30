@@ -155,13 +155,20 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const bk = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'online', lines: [stayLine] });
   assert(bk.payUrl && bk.payUrl.startsWith('https://pay.test/'), 'HitPay link created');
   const pr = Object.values(HP)[0];
+  const hpHand = new URL(pr.redirect_url).searchParams.get('h');
+  assert(hpHand && hpHand.length >= 20 && new URL(pr.redirect_url).searchParams.get('paid') === bk.group, 'HitPay return link carries a one-time sign-in code');
+  await fails('resumeSession', { code: hpHand, group: 'G-OTHER' }, /log in/);
+  const hpRs = await ok('resumeSession', { code: hpHand, group: bk.group });
+  assert(hpRs.token && hpRs.profile.email === 'ana@mail.com' && (await ok('myBookings', { token: hpRs.token })).bookings.some(b => b.group === bk.group), 'back from GCash/HitPay in another browser: the code signs the same customer in and shows the order');
+  await fails('resumeSession', { code: hpHand, group: bk.group }, /log in/); await fails('resumeSession', { code: 'nope' }, /log in/);
+  assert(true, 'the code works only once (and not for another payment)');
   { const envMod = require(V + '_lib/env.js'), saved = [process.env.HITPAY_RETURN_URL, process.env.APP_URL];
     Object.assign(process.env, { HITPAY_RETURN_URL: 'https://app.tararomblon.app', APP_URL: 'https://app.tararomblon.app/' });
     const hpA = envMod.createEnv().hitpay.returnBase(), siteA = envMod.createEnv().siteUrl;
     process.env.HITPAY_RETURN_URL = 'https://tararomblon.vercel.app'; const hpV = envMod.createEnv().hitpay.returnBase();
     if (saved[0] == null) delete process.env.HITPAY_RETURN_URL; else process.env.HITPAY_RETURN_URL = saved[0]; if (saved[1] == null) delete process.env.APP_URL; else process.env.APP_URL = saved[1];
     assert(hpA === 'https://app.tararomblon.com' && siteA === 'https://app.tararomblon.com' && hpV === 'https://app.tararomblon.com', 'an old HITPAY_RETURN_URL / APP_URL setting with app.tararomblon.app (or vercel.app) is corrected to app.tararomblon.com'); }
-  assert(pr.reference_number === bk.group && pr.redirect_url === 'https://app.tararomblon.com/?paid=' + encodeURIComponent(bk.group), 'HitPay request carries group ref and returns the customer to app.tararomblon.com (not the vercel.app address)');
+  assert(pr.reference_number === bk.group && pr.redirect_url.split('&h=')[0] === 'https://app.tararomblon.com/?paid=' + encodeURIComponent(bk.group), 'HitPay request carries group ref and returns the customer to app.tararomblon.com (not the vercel.app address)');
   assert(Math.abs(+pr.amount - bk.dueNow) < 0.01, 'charges the 50% downpayment ' + bk.dueNow);
   const r401 = await hook({ reference_number: bk.group }, 'deadbeef'); assert(r401.code === 401, 'webhook rejects bad signature');
   let res = await hook({ reference_number: bk.group, payment_request_id: pr.id, status: 'completed' });

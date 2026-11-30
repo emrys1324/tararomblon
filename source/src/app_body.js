@@ -828,9 +828,11 @@ function showConfirm(r) {
     <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`);
 }
 async function checkReturnFromPayment() {
-  const u = new URL(location.href), group = u.searchParams.get('paid'); if (!group) return;
+  const u = new URL(location.href), group = u.searchParams.get('paid'), hand = u.searchParams.get('h'); if (!group) return;
   history.replaceState(null, '', location.pathname + location.hash);
   loading(true, 'Confirming your payment…');
+  /* GCash may reopen this page in another browser or outside the home-screen app: sign the customer back in with the one-time code */
+  if (hand && !session) { try { const r = await api('resumeSession', { code: hand, group }); session = { token: r.token, profile: r.profile }; store('tr4_session', session); renderBadges(); startCustomerNotif(); refreshActive(); } catch (x) { } }
   try { const v = await api('verifyPayment', { group }); loading(false); store('tr5_pending', null); showConfirm({ group, bookings: v.bookings, dueNow: v.bookings.reduce((t, b) => t + (+b.dueNow || 0), 0) }); }
   catch (x) { loading(false); toast(x.message); }
 }
