@@ -35,20 +35,17 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
-## New: Loyverse POS — discounts in the app and app orders recorded in Loyverse (Pahuway Café)
+## New: Loyverse POS — all customers synced, discounts in the app (Pahuway Café)
+
+Menu items and orders are **not** sent to Loyverse; only customer data (and the shared points balance) is synced, plus the discounts you choose.
 
 **Set up (Merchant app → Store settings, as Merchant Admin):**
-1. Reward points: turn on **Sync points with Loyverse**, paste the Loyverse access token (Loyverse Back Office → Settings → Access tokens) and tap Connect. Save settings.
-2. In the new **Loyverse POS: discounts & app orders** card tap **Sync from Loyverse** (reads stores, payment types, discounts and items; tap again after changing them in Loyverse).
-3. Tick **Record completed app orders in Loyverse**, check the store and the payment types (cash orders / HitPay or transfer), tick the **discounts customers can choose in the app**, check the **menu item links**, then **Save Loyverse settings**.
+1. Reward points: turn on **Sync points with Loyverse**, paste the Loyverse access token (Loyverse Back Office → Settings → Access tokens), tap Connect, then Save settings.
+2. In the **Loyverse POS: customers & discounts** card tap **Sync all customers**. Every Tara Romblon customer is added to Loyverse or updated (name, mobile number, email), matched by mobile number first, then email, so counter customers are not duplicated. New Loyverse customers start with the points they had in the app; existing Loyverse balances are kept. It runs in batches of 40 and can be re-run any time (unchanged customers are skipped).
+3. After that, customers sync automatically whenever they save their profile (sign-up completes the profile before the first order).
+4. **Discounts:** tap **Sync discounts**, tick the fixed-% / fixed-₱ discounts customers may pick at Pahuway checkout, and **Save discounts**. One per order, not together with a discount code; it comes from the store's sales like reward points. Variable discounts (amount typed at the counter) are not offered.
 
-**Discounts:** fixed-% and fixed-₱ discounts from Loyverse can be offered at Pahuway checkout ("Pahuway Café discounts"). One per order, not together with a discount code; it comes from the store's sales like reward points. Discounts that need an amount typed at the counter (variable) are not offered.
-
-**Receipts:** when a Pahuway food order is **Completed**, it is recorded in Loyverse as a receipt: store, customer (matched by mobile, then email; added if new), items with the right variant (hot/iced, sizes follow the customer's add-ons), the Loyverse discount, and the amount paid with the chosen payment type. Delivery fees are the rider's and are left out. App discount codes, redeemed points and manual discounts are built into the item prices so the receipt total equals what the store was paid. If Loyverse refuses the discount by id, it is built into the prices too.
-
-**Points:** with receipts on, **Loyverse gives the points** using its own loyalty settings; the app adds no earned points of its own (the one-time sign-up and birthday bonuses still come from the app). If Loyverse gives none (e.g. its loyalty program is off), the app adds them, so customers never get points twice or not at all. Checkout shows the points as an estimate.
-
-**If something goes wrong:** the order still completes; the order card says "Not recorded in Loyverse: …" (e.g. an item not linked) with a **Retry** button. A recorded order is never sent twice. Each customer's Loyverse id is remembered after the first match, so later lookups are one request.
+**Points:** the app gives points when an order is Completed and they go into the customer's Loyverse balance, the same balance used at the counter. Points redeemed in the app come off that balance.
 
 ## New: HitPay and email links use app.tararomblon.com
 

@@ -11,7 +11,7 @@ var DEFAULT_SETTINGS = {
    cache.get(key) · cache.put(key, value, seconds) · cache.remove(key)
    files.save(dataUrl, name, isPrivate) -> {id, url} · files.read(id) -> url or data URL
    hitpay.create({amount, ref, email, name, phone, purpose}) -> {id, url} | null · hitpay.status(id) -> 'completed' | other
-   loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id) · receipt(token, body)
+   loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
 function createCore(env) {
   var T = { cust: 'customers', staff: 'staff', book: 'bookings', thr: 'threads', msg: 'messages', ev: 'events', app: 'applications', pay: 'payouts', pts: 'points' };
@@ -284,7 +284,7 @@ function createCore(env) {
       if (Rules.r2(+amount) !== exp) note = (note ? note + ' · ' : '') + 'Cash received P' + Rules.r2(+amount) + ' (expected P' + exp + ')';
     }
     b.status = status; b.payStatus = Rules.payStatusFor(b, status);
-    if (status === 'Completed') { await awardPoints(b, cat0); await lvSendReceipt(b, cat0); }
+    if (status === 'Completed') await awardPoints(b, cat0);
     if (b.rider && (Rules.delivered(Object.assign({}, b, { status: status })) || Rules.CLOSED.indexOf(status) >= 0)) {
       var others = (await allBookings()).filter(function (x) { return x.ref !== b.ref && x.rider === b.rider && liveFor(x); });
       if (!others.length) { var rr = await env.db.get(T.staff, b.rider); if (rr && rr.loc && !rr.available) { delete rr.loc; await env.db.put(T.staff, rr); } }
@@ -477,7 +477,6 @@ function createCore(env) {
     var bz = biz(cat, b.bizId), prog = Rules.rewardsOf(bz); if (!prog.enabled || b.pointsAwarded != null) return;
     var m = member({ email: b.email, phone: b.customer.phone, name: b.customer.name }), rows = await pointsRows(m, b.bizId), earned = Rules.pointsFor(prog, Rules.payable(b) - (b.kind === 'food' ? +b.quote.deliveryFee || 0 : 0));
     if (!rows.some(function (x) { return x.type === 'signup'; }) && prog.signupBonus > 0) await addPoints(cat, m, b.bizId, +prog.signupBonus, 'signup', b.ref, 'Welcome bonus');
-    if (lvReceiptsOn(bz) && b.kind === 'food') { b.pointsAwarded = 0; return; }   /* Loyverse awards the points on the receipt (lvSendReceipt) */
     if (earned > 0) await addPoints(cat, m, b.bizId, earned, 'earn', b.ref, 'Earned on ' + b.ref);
     b.pointsAwarded = earned;
     if (earned > 0 || prog.signupBonus > 0) await event('points', 'You earned ' + earned + ' points with ' + bizName(cat, b.bizId), ['cust:' + b.email], b.ref, b.bizId, []);
@@ -684,7 +683,7 @@ function createCore(env) {
     if ((await env.db.all(T.cust)).some(function (x) { return x.email !== c.email && Rules.mobile(x.phone) === mob; })) err('This mobile number is already registered to another account. Sign in with that account, or use a different number.');
     c.name = String(pr.name).slice(0, 120); c.phone = mob; c.address = String(pr.address).slice(0, 300); c.updated = now();
     if (pr.birthday != null) { if (pr.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(pr.birthday)) err('Enter a valid birthday.'); c.birthday = pr.birthday || ''; }
-    await env.db.put(T.cust, c); return { profile: pubCust(c) };
+    await env.db.put(T.cust, c); await lvProfileSync(c); return { profile: pubCust(c) };
   };
   A.submitId = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec;
@@ -782,119 +781,73 @@ function createCore(env) {
     if (!tok) { var st0 = Pricing.store(cat, z.id); if (st0 && st0.lvDiscounts) { st0.lvDiscounts = []; await env.db.kvPut('catalog', cat); } }
     return { loyverseConnected: !!tok };
   };
-  /* ---------- Loyverse POS: discounts offered in the app, and completed app orders recorded as Loyverse receipts ---------- */
+  /* ---------- Loyverse POS: customers (one shared points balance) and discounts offered in the app. Menu items and orders stay in the app. ---------- */
   var LV_DISC = ['FIXED_PERCENT', 'FIXED_AMOUNT'];
-  var lvNorm = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
   function lvCfg(z) { return (z && z.loyverse) || {}; }
   async function lvData(bizId) { return (await env.db.kvGet('lv:' + bizId)) || null; }
-  /* app item -> Loyverse item: the saved link, else the Loyverse item with the same name */
-  function lvItemFor(cfg, data, it) {
-    var id = (cfg.itemMap || {})[it.id]; if (id === '-') return null;
-    var items = (data && data.items) || [];
-    return (id && items.filter(function (x) { return x.id === id; })[0]) || items.filter(function (x) { return lvNorm(x.name) === lvNorm(it.name); })[0] || null;
-  }
-  /* the variant whose option values (e.g. Iced, Large) are all among the chosen add-ons; else the first one */
-  function lvVariantFor(item, addons) {
-    var a = (addons || []).map(lvNorm), vs = item.variants || [];
-    var hit = vs.filter(function (v) { return v.options.length && v.options.every(function (o) { return a.some(function (x) { return x === lvNorm(o) || x.indexOf(lvNorm(o)) >= 0; }); }); });
-    return (hit.sort(function (x, y) { return y.options.length - x.options.length; })[0]) || vs[0] || null;
-  }
   /* public list of the Loyverse discounts this store offers in the app (shown at checkout) */
   function lvPublish(cat, z, data) {
     var st = Pricing.store(cat, z.id); if (!st) return;
     var on = Rules.rewardsOf(z).loyverse ? (lvCfg(z).discounts || []) : [];
-    st.lvReceipts = lvReceiptsOn(z);   /* points then come from Loyverse's own rule, so checkout shows an estimate */
     st.lvDiscounts = ((data && data.discounts) || []).filter(function (d) { return on.indexOf(d.id) >= 0; }).map(function (d) { return { id: d.id, name: d.name, type: d.type, value: d.value }; });
   }
+  /* one app customer -> Loyverse: added if new (with any points they earned in the app before), name / mobile / email kept up to date. Points stay Loyverse's. */
+  async function lvUpsert(tok, bizId, c, known) {
+    var m = member(c); if (!m.email && !m.phone) return 'skipped';
+    var x = known !== undefined ? known : await lvFind(tok, m, bizId), want = { name: c.name || m.email, email: m.email || null, phone_number: m.phone || null };
+    if (!x) {
+      var pts = (await pointsRows(m, bizId)).filter(function (r) { return !r.loyverse; }).reduce(function (t, r) { return t + r.points; }, 0);
+      var made = await env.loyverse.save(tok, Object.assign({ total_points: Math.max(0, pts) }, want)); await lvRemember(bizId, m, made); return 'added';
+    }
+    var dg = function (v) { return String(v || '').replace(/\D/g, '').slice(-10); };
+    if ((want.name && x.name !== want.name) || (want.email && String(x.email || '').toLowerCase() !== want.email) || (want.phone_number && dg(x.phone_number) !== dg(want.phone_number))) {
+      await env.loyverse.save(tok, Object.assign({}, x, { name: want.name || x.name, email: want.email || x.email, phone_number: want.phone_number || x.phone_number })); await lvRemember(bizId, m, x); return 'updated';
+    }
+    await lvRemember(bizId, m, x); return 'same';
+  }
+  /* a customer saved their profile: keep them in sync with every Loyverse-linked business */
+  async function lvProfileSync(c) {
+    try { var cat = await catalog(); for (var i = 0; i < cat.businesses.length; i++) { var z = cat.businesses[i], tok = await lvToken(cat, z.id); if (tok) { try { await lvUpsert(tok, z.id, c); } catch (x) { } } } } catch (x) { }
+  }
+  /* Merchant: bring discounts in from Loyverse */
   A.mLoyverseSync = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId), tok = await lvToken(cat, who.bizId);
     if (!tok) err('Connect Loyverse first: turn on "Sync points with Loyverse" and save your access token.');
-    var L = env.loyverse, got = await Promise.all(['stores', 'payment_types', 'discounts', 'items'].map(function (r) { return L.list(tok, r).catch(function (x) { err('Loyverse: could not read ' + r.replace('_', ' ') + ' (' + x.message + ')'); }); }));
-    var data = { at: now(),
-      stores: got[0].filter(function (s) { return !s.deleted_at; }).map(function (s) { return { id: s.id, name: s.name || 'Store' }; }),
-      paymentTypes: got[1].filter(function (t) { return !t.deleted_at; }).map(function (t) { return { id: t.id, name: t.name || t.type, type: t.type || '' }; }),
-      discounts: got[2].filter(function (d) { return !d.deleted_at && LV_DISC.indexOf(d.type) >= 0; }).map(function (d) { return { id: d.id, name: d.name || 'Discount', type: d.type, value: d.type === 'FIXED_PERCENT' ? +d.discount_percent || 0 : +d.discount_amount || 0, restricted: !!d.restricted_access }; }),
-      skipped: got[2].filter(function (d) { return !d.deleted_at && LV_DISC.indexOf(d.type) < 0; }).map(function (d) { return d.name + ' (' + String(d.type || '').toLowerCase().replace(/_/g, ' ') + ')'; }),
-      items: got[3].filter(function (x) { return !x.deleted_at; }).map(function (x) { return { id: x.id, name: x.item_name || x.name || '', variants: (x.variants || []).map(function (v) { return { id: v.variant_id || v.id, options: [v.option1_value, v.option2_value, v.option3_value].filter(Boolean) }; }) }; }) };
+    var got = await env.loyverse.list(tok, 'discounts').catch(function (x) { err('Loyverse: could not read discounts (' + x.message + ')'); });
+    var prev = (await lvData(z.id)) || {}, data = Object.assign(prev, { at: now(),
+      discounts: got.filter(function (d) { return !d.deleted_at && LV_DISC.indexOf(d.type) >= 0; }).map(function (d) { return { id: d.id, name: d.name || 'Discount', type: d.type, value: d.type === 'FIXED_PERCENT' ? +d.discount_percent || 0 : +d.discount_amount || 0, restricted: !!d.restricted_access }; }),
+      skipped: got.filter(function (d) { return !d.deleted_at && LV_DISC.indexOf(d.type) < 0; }).map(function (d) { return d.name + ' (' + String(d.type || '').toLowerCase().replace(/_/g, ' ') + ')'; }) });
     await env.db.kvPut('lv:' + z.id, data);
-    var cfg = z.loyverse = lvCfg(z);
-    if (!cfg.storeId && data.stores[0]) cfg.storeId = data.stores[0].id;
-    var pick = function (re, type) { var t = data.paymentTypes.filter(function (x) { return re.test(x.name); })[0] || data.paymentTypes.filter(function (x) { return x.type === type; })[0] || data.paymentTypes[0]; return t ? t.id : ''; };
-    if (!cfg.payCash) cfg.payCash = pick(/cash/i, 'CASH');
-    if (!cfg.payOnline) cfg.payOnline = pick(/gcash|hitpay|e-?wallet|online|card/i, 'NONCASH');
     lvPublish(cat, z, data); await env.db.kvPut('catalog', cat);
-    return lvView(cat, z, data);
+    return lvView(z, data);
   };
-  function lvView(cat, z, data) {
-    var F = Pricing.store(cat, z.id), cfg = lvCfg(z);
-    return { config: cfg, data: data, links: ((F && F.items) || []).map(function (it) { var m = data ? lvItemFor(cfg, data, it) : null; return { itemId: it.id, name: it.name, lvItemId: m ? m.id : '', auto: !!m && !(cfg.itemMap || {})[it.id] }; }) };
-  }
-  function lvReceiptsOn(z) { return Rules.rewardsOf(z).loyverse && !!lvCfg(z).receipts; }
-  /* Completed food order -> Loyverse receipt. Delivery fees are the rider's, so only the items are recorded.
-     Loyverse awards the points; if it adds none (e.g. its loyalty program is off) the app adds them, so customers never get them twice or not at all. */
-  async function lvSendReceipt(b, cat, force) {
-    var z = biz(cat, b.bizId);
-    if (b.kind !== 'food' || !z || !lvReceiptsOn(z) || (b.loyverseReceipt && b.loyverseReceipt.status === 'sent') || (b.loyverseReceipt && !force)) return;
-    var cfg = lvCfg(z), tok = await lvToken(cat, b.bizId), data = await lvData(b.bizId), F = Pricing.store(cat, b.bizId), out = { at: now() };
-    var fail = function (msg) { out.status = 'failed'; out.error = msg; b.loyverseReceipt = out; };
-    try {
-      if (!tok) return fail('Loyverse is not connected.');
-      if (!data || !cfg.storeId) return fail('Open Store settings and tap "Sync from Loyverse".');
-      var lines = [], missing = [];
-      (b.lines || []).forEach(function (l) {
-        var it = Pricing.find(F.items, l.itemId) || { id: l.itemId, name: l.name }, li = lvItemFor(cfg, data, it), v = li && lvVariantFor(li, l.addons);
-        if (!v) missing.push(l.name); else lines.push({ v: v.id, qty: +l.qty || 1, unit: +l.unit || 0, note: (l.addons || []).join(', ') + (l.note ? (l.addons && l.addons.length ? ' · ' : '') + l.note : '') });
-      });
-      if (missing.length) return fail('Not linked to a Loyverse item: ' + missing.join(', ') + '. Link it in Store settings → Loyverse, then retry.');
-      var R = Rules.reductions(b), gross = Rules.gross(b), other = Rules.r2(R.code + R.points + (+b.discount || 0)), lvAmt = R.lv;
-      var pay = Rules.r2(Math.max(0, gross - other - lvAmt)), cust = null, m = member({ email: b.email, phone: b.customer.phone, name: b.customer.name });
-      try { cust = await lvFind(tok, m, b.bizId); if (!cust) { cust = await env.loyverse.save(tok, { name: m.name || m.email, email: m.email, phone_number: m.phone || null, total_points: 0 }); await lvRemember(b.bizId, m, cust); } } catch (x) { cust = null; }
-      var before = cust ? +cust.total_points || 0 : null;
-      /* app discounts (code, points, manual) are spread over the item prices so the receipt total equals what the store was paid */
-      var priced = function (cut) { var left = cut, base = gross || 1; return lines.map(function (x, i) { var share = i === lines.length - 1 ? left : Rules.r2(cut * x.unit * x.qty / base); left = Rules.r2(left - share);
-        return { variant_id: x.v, quantity: x.qty, price: Rules.r2(Math.max(0, x.unit - share / x.qty)), line_note: x.note || undefined }; }); };
-      var body = { store_id: cfg.storeId, customer_id: cust ? cust.id : undefined, receipt_date: b.updated || now(), source: 'Tara Romblon app',
-        note: b.ref + ' · ' + (b.fulfillment === 'delivery' ? 'delivery' : 'pick-up') + ' · ' + (Rules.PAY_LABEL[b.payMethod] || b.payMethod),
-        payments: [{ payment_type_id: Rules.NONCASH.indexOf(b.payMethod) >= 0 ? cfg.payOnline : cfg.payCash, money_amount: pay }] };
-      var res;
-      if (b.lvDiscount) {
-        try { res = await env.loyverse.receipt(tok, Object.assign({}, body, { line_items: priced(other), total_discounts: [{ id: b.lvDiscount.id }] })); }
-        catch (x) { out.note = 'Store discount recorded in the item prices (' + String(x.message).slice(0, 60) + ')'; }
-      }
-      if (!res) res = await env.loyverse.receipt(tok, Object.assign({}, body, { line_items: priced(Rules.r2(other + lvAmt)), note: body.note + (b.lvDiscount ? ' · ' + b.lvDiscount.name + ' -P' + lvAmt : '') }));
-      out.status = 'sent'; out.number = res.receipt_number || res.number || ''; out.total = pay;
-      /* points: what Loyverse added for this receipt; the app adds them only if Loyverse added none */
-      var lvEarned = res.points_earned != null ? +res.points_earned || 0 : null;
-      if (lvEarned == null && cust && before != null) { try { var after = await env.loyverse.customer(tok, cust.id); lvEarned = Math.max(0, (+after.total_points || 0) - before); } catch (x) { } }
-      var prog = Rules.rewardsOf(z), expect = prog.enabled ? Rules.pointsFor(prog, pay) : 0;
-      if (lvEarned > 0) { out.points = lvEarned; out.pointsBy = 'loyverse'; await env.db.put(T.pts, { id: env.uuid(), at: now(), email: m.email, phone: m.phone, name: m.name, bizId: b.bizId, points: lvEarned, type: 'earn', ref: b.ref, note: 'Earned on ' + b.ref + ' (Loyverse)', loyverse: 'counted' }); }
-      else if (expect > 0) { await addPoints(cat, m, b.bizId, expect, 'earn', b.ref, 'Earned on ' + b.ref); out.points = expect; out.pointsBy = 'app'; }
-      if (out.points) { b.pointsAwarded = out.points; await event('points', 'You earned ' + out.points + ' points with ' + bizName(cat, b.bizId), ['cust:' + b.email], b.ref, b.bizId, []); }
-      b.loyverseReceipt = out;
-    } catch (x) { fail('Loyverse: ' + String(x.message || x).slice(0, 140)); }
-  }
-  A.mLoyverseRetry = async function (p) {
-    var who = await auth(p.token, 'merchant'), cat = await catalog(true), b = await getB(p.ref);
-    if (b.bizId !== who.bizId) err('Not allowed.');
-    if (b.status !== 'Completed') err('Only completed orders are recorded in Loyverse.');
-    if (b.loyverseReceipt && b.loyverseReceipt.status === 'sent') return { booking: strip(b) };
-    await lvSendReceipt(b, cat, true); b.updated = now(); await env.db.put(T.book, b);
-    if (b.loyverseReceipt.status !== 'sent') err(b.loyverseReceipt.error);
-    return { booking: strip(b) };
+  /* Merchant: send every app customer to Loyverse, a batch at a time (the page keeps calling until done) */
+  A.mLoyverseCustomers = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId), tok = await lvToken(cat, who.bizId);
+    if (!tok) err('Connect Loyverse first: turn on "Sync points with Loyverse" and save your access token.');
+    var all = (await env.db.all(T.cust)).filter(function (c) { return c.email || Rules.mobile(c.phone); }).sort(function (a, b) { return String(a.created || '').localeCompare(String(b.created || '')); });
+    var from = Math.max(0, Math.floor(+p.from || 0)), size = 40, part = all.slice(from, from + size), res = { added: 0, updated: 0, same: 0, skipped: 0, failed: 0, errors: [] };
+    /* one read of the Loyverse customer list per batch, matched by mobile number then email */
+    var list = await env.loyverse.list(tok, 'customers').catch(function (x) { err('Loyverse: could not read customers (' + x.message + ')'); });
+    var dg = function (v) { return String(v || '').replace(/\D/g, '').slice(-10); }, byPh = {}, byEm = {};
+    list.forEach(function (x) { if (x.deleted_at) return; if (dg(x.phone_number)) byPh[dg(x.phone_number)] = byPh[dg(x.phone_number)] || x; if (x.email) byEm[String(x.email).toLowerCase()] = byEm[String(x.email).toLowerCase()] || x; });
+    for (var i = 0; i < part.length; i++) {
+      var c = part[i], m = member(c), known = (m.phone && byPh[dg(m.phone)]) || (m.email && byEm[m.email]) || null;
+      try { var r = await lvUpsert(tok, z.id, c, known); res[r] = (res[r] || 0) + 1; } catch (x) { res.failed++; if (res.errors.length < 5) res.errors.push((c.name || c.email) + ': ' + String(x.message || x).slice(0, 80)); }
+    }
+    var next = from + part.length, data = (await lvData(z.id)) || {};
+    if (next >= all.length) { data.customersAt = now(); data.customers = all.length; await env.db.kvPut('lv:' + z.id, data); }
+    return Object.assign(res, { from: from, next: next, total: all.length, done: next >= all.length });
   };
-  A.mLoyverse = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); return lvView(cat, z, await lvData(z.id)); };
+  function lvView(z, data) { return { config: lvCfg(z), data: data }; }
+  A.mLoyverse = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); return lvView(z, await lvData(z.id)); };
   A.mSaveLoyverseCfg = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId), data = await lvData(z.id), c = p.config || {};
-    if (!data) err('Tap "Sync from Loyverse" first.');
-    var has = function (list, id) { return !id || list.some(function (x) { return x.id === id; }); };
-    if (!has(data.stores, c.storeId)) err('Choose a Loyverse store.');
-    if (!has(data.paymentTypes, c.payCash) || !has(data.paymentTypes, c.payOnline)) err('Choose Loyverse payment types.');
-    var map = {}; Object.keys(c.itemMap || {}).forEach(function (k) { var v = c.itemMap[k]; if (v === '-' || data.items.some(function (x) { return x.id === v; })) map[k] = v; });
-    z.loyverse = { storeId: c.storeId || '', payCash: c.payCash || '', payOnline: c.payOnline || '', receipts: !!c.receipts,
-      discounts: (c.discounts || []).filter(function (id) { return data.discounts.some(function (d) { return d.id === id; }); }), itemMap: map };
+    if (!data || !data.discounts) err('Tap "Sync discounts" first.');
+    z.loyverse = { discounts: (c.discounts || []).filter(function (id) { return data.discounts.some(function (d) { return d.id === id; }); }) };
     lvPublish(cat, z, data); await env.db.kvPut('catalog', cat);
-    await event('listing', who.name + ' updated the Loyverse settings for ' + z.name, ['super', 'biz:' + z.id], '', z.id, [], '', '', who.email);
-    return lvView(cat, z, data);
+    await event('listing', who.name + ' updated the Loyverse discounts for ' + z.name, ['super', 'biz:' + z.id], '', z.id, [], '', '', who.email);
+    return lvView(z, data);
   };
   A.mSaveTeam = async function (p) {
     var who = await auth(p.token, 'manager'), all = await staffAll(), bid = who.bizId;
