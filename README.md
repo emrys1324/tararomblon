@@ -35,7 +35,9 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
-## New: HitPay returns customers to app.tararomblon.app
+## New: HitPay and email links use app.tararomblon.app
+
+- All links in emails ("Open the app", rider and merchant approval and invite emails) now point to **https://app.tararomblon.app** instead of the vercel.app address. Override with `APP_URL` in Vercel if the domain ever changes; `SITE_URL` is no longer used for links.
 
 - After paying online, HitPay now sends customers back to **https://app.tararomblon.app/?paid=…** (not the vercel.app address), where the payment is confirmed. It no longer depends on `SITE_URL`.
 - To change it, set `HITPAY_RETURN_URL` in Vercel → Project → Settings → Environment Variables. The HitPay webhook (`/api/hitpay-webhook`) is unchanged.

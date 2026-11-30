@@ -770,5 +770,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(JSON.stringify(Rules.flow({ kind: 'food', fulfillment: 'delivery', payMethod: 'cod', payAtPickup: true }).slice(-5)) === JSON.stringify(['Payment Collected', 'Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed']), 'COD flow includes Rider Arrived');
   await ok('rAvailable', { token: sub_rTok, value: false });
 
+  const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
+  assert(appLinks.length && appLinks.every(m => m.text.includes('Open the app: https://app.tararomblon.app')) && !MAILS.some(m => /vercel\.app|tara\.test\//.test(m.text || '')), 'email links point to app.tararomblon.app (' + appLinks.length + ' emails checked), never the vercel.app address');
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

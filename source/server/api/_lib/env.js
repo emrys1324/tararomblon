@@ -116,9 +116,10 @@ function createEnv() {
     }
   };
 
+  const appUrl = () => (E('APP_URL') || 'https://app.tararomblon.app').replace(/\/+$/, '');
   const hitpay = {
     /* where HitPay sends the customer back after paying: always the app's own domain, never the *.vercel.app address (override with HITPAY_RETURN_URL) */
-    returnBase: () => (E('HITPAY_RETURN_URL') || 'https://app.tararomblon.app').replace(/\/+$/, ''),
+    returnBase: () => (E('HITPAY_RETURN_URL') || appUrl()).replace(/\/+$/, ''),
     base: () => (E('HITPAY_SANDBOX', 'true') === 'true' ? 'https://api.sandbox.hit-pay.com/v1/' : 'https://api.hit-pay.com/v1/'),
     async create(o) {
       const key = E('HITPAY_API_KEY'); if (!key) return null;
@@ -226,7 +227,7 @@ function createEnv() {
   }
   const ph = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); // Philippine date
   return {
-    demo: false, defaultCatalog: null, siteUrl: E('SITE_URL'), notifyEmail: E('NOTIFY_EMAIL').toLowerCase(),
+    demo: false, defaultCatalog: null, siteUrl: appUrl(),   /* links in emails: the app's own domain, never the *.vercel.app address (override with APP_URL) */ notifyEmail: E('NOTIFY_EMAIL').toLowerCase(),
     now: () => new Date().toISOString(), today: ph, uuid: () => crypto.randomUUID(),
     db, cache, files, hitpay, mail, loyverse, loyverseToken: E('LOYVERSE_TOKEN'),
     /* public OAuth client ID for "Continue with Google" (not a secret) */
