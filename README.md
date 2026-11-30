@@ -35,6 +35,11 @@ source/                  editable source + build.py + tests
 
 There are no npm packages to install. The functions use Node's built-in `fetch` and `crypto`.
 
+## New: no Payment Collected button on HitPay orders
+
+- Orders and bookings paid through HitPay no longer show **Payment collected / Balance collected** to merchants (main button or Override status). Food goes straight to **Complete**; stays go Checked Out → Complete; rentals go Returned → Complete.
+- For stays and rentals where HitPay took only the downpayment, the balance paid at the venue is assumed collected in full in the reports. Cash and bank-transfer orders keep the button. Super Admin can still set it as an override.
+
 ## New: Loyverse POS — customers only (Pahuway Café)
 
 Only customer data (and the shared points balance) is synced with Loyverse. Menu items, orders and discounts are **not** sent to or read from Loyverse.

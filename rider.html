@@ -917,7 +917,9 @@ var Rules = {
   ROLE_LABEL: { super: 'Super Admin', manager: 'Merchant Admin', staff: 'Merchant Staff', rider: 'Delivery Rider' },
 
   /* The step-by-step flow for a transaction, based on what it is and how it's paid */
-  flow: function (b) {
+  /* HitPay orders: no Payment Collected step for the merchant (paid online; any balance at the venue is assumed collected in the reports) */
+  flow: function (b) { var f = Rules._flow(b); return f && b.payMethod === 'online' ? f.filter(function (s) { return s !== 'Payment Collected'; }) : f; },
+  _flow: function (b) {
     var pre = b.payMethod === 'online' || b.payMethod === 'transfer' ? ['Awaiting Payment', 'Payment Confirmed', 'Accepted'] : ['New', 'Accepted'];
     if (b.kind === 'stay') return pre.concat(['Checked In', 'Checked Out', 'Payment Collected', 'Completed']);
     if (b.kind === 'rental') return pre.concat(['Order Picked Up', 'Returned', 'Payment Collected', 'Completed']);
@@ -950,7 +952,7 @@ var Rules = {
     if (!actor) return [];
     if (actor.role === 'super') return Rules.STATUSES.filter(function (s) { return s !== b.status; });
     if ((actor.role === 'manager' || actor.role === 'staff') && b.status === 'Finding Rider') return actor.bizId === b.bizId ? ['Rejected'] : [];
-    if (actor.role === 'manager') return actor.bizId === b.bizId ? Rules.STATUSES.filter(function (s) { return s !== b.status && !(b.payAtPickup && !b.cashCollected && ['Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed'].indexOf(s) >= 0); }) : [];   /* COD paid at pick-up: record the rider's payment first */
+    if (actor.role === 'manager') return actor.bizId === b.bizId ? Rules.STATUSES.filter(function (s) { return s !== b.status && !(s === 'Payment Collected' && b.payMethod === 'online') && !(b.payAtPickup && !b.cashCollected && ['Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed'].indexOf(s) >= 0); }) : [];   /* COD paid at pick-up: record the rider's payment first */
     var nx = Rules.next(b), out = [];
     if (actor.role === 'staff' && actor.bizId === b.bizId) {
       if (nx && !(nx === 'Payment Confirmed' && b.payMethod === 'online') && !(nx === 'Payment Collected' && b.codToRider)) out.push(nx);   // HitPay confirms itself; riders record COD cash they keep
