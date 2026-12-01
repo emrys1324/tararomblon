@@ -105,7 +105,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('
 /* catalog from the app source */
 const { Rules, Pricing } = require(V + '_lib/shared.js');
 const ctx = { document: {}, localStorage: {}, window: {}, ic: () => '' }; vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/core.js'), 'utf8') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
+vm.runInContext(['_head.js', 'shared.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
 const CATALOG = JSON.parse(JSON.stringify(ctx.CAT));
 const IMG = 'data:image/png;base64,' + Buffer.from('fakepng-bytes').toString('base64');
 const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slice(0, 10);

@@ -1,0 +1,232 @@
+  /* ===== core module: Super Admin actions (catalog, settings, applications, staff, payouts, refunds) ===== */
+  /* Super Admin: calendar links per stay (import from Airbnb etc., export to them) */
+  A.adminIcal = async function (p) {
+    await auth(p.token, 'super'); var cat = await catalog(), d = p.sync ? await icalData(p.sync === true ? true : String(p.sync)) : ((await env.db.kvGet('ical')) || {});
+    return { live: !!env.fetchText, stays: cat.stays.map(function (s) { var x = d[s.id] || {}; return { id: s.id, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
+  };
+  A.adminSaveIcal = async function (p) {
+    await auth(p.token, 'super'); var cat = await catalog(); if (!cat.stays.some(function (s) { return s.id === p.stayId; })) err('Stay not found.');
+    var urls = (p.urls || []).map(function (u) { return String(u || '').trim(); }).filter(Boolean).slice(0, 5);
+    urls.forEach(function (u) { if (!/^(https?|webcal):\/\/[^\s]+$/i.test(u)) err('Paste the full calendar link (it starts with https://).'); });
+    urls = urls.map(function (u) { return u.replace(/^webcal:/i, 'https:'); });
+    var d = (await env.db.kvGet('ical')) || {}; d[p.stayId] = Object.assign(d[p.stayId] || {}, { urls: urls, synced: '' }); if (!urls.length) d[p.stayId].events = [];
+    await env.db.kvPut('ical', d); await icalData(p.stayId);
+    return await A.adminIcal({ token: p.token });
+  };
+  A.adminIssues = async function (p) { await auth(p.token, 'super'); if (p.clear) await env.db.kvPut('issues', []); return { issues: p.clear ? [] : ((await env.db.kvGet('issues')) || []) }; };
+  A.adminAds = async function (p) { await auth(p.token, 'super'); var cat = await catalog(); return { ads: (await adsAll()).map(function (a) { return Object.assign({}, a, { store: bizName(cat, a.bizId) }); }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || String(y.updated).localeCompare(String(x.updated)); }) }; };
+  A.adminAdStatus = async function (p) {
+    var who = await auth(p.token, 'super'), all = await adsAll(), a = all.filter(function (x) { return x.id === p.id; })[0], cat = await catalog();
+    if (!a) err('Ad not found.'); if (['live', 'rejected', 'hidden'].indexOf(p.status) < 0) err('Unknown status.');
+    if (p.status === 'rejected' && !str(p.note, 200)) err('Tell the merchant why the ad was rejected.');
+    a.status = p.status; a.note = str(p.note, 200); a.reviewedBy = who.name || who.email; if (p.status === 'live') a.approvedAt = now(); a.updated = now();
+    await env.db.kvPut('ads', all);
+    await event('ad', 'Your ad "' + a.title + '" was ' + ({ live: 'approved and is now showing', rejected: 'not approved', hidden: 'taken down' })[p.status] + (a.note ? ': ' + a.note : '') + '.', ['biz:' + a.bizId], '', a.bizId, [], '', '', who.email);
+    return { ad: a };
+  };
+  /* Super Admin: refund via HitPay (back to GCash / card) or record a manual GCash / bank transfer. Full or partial. */
+  A.adminRefund = async function (p) {
+    var who = await auth(p.token, 'super'), b = await getB(p.ref), info = Rules.refundInfo(b), cat = await catalog();
+    if (!info) err('Only cancelled or rejected orders that were paid can be refunded.');
+    if (info.full) err('This order is already fully refunded.');
+    var amt = Rules.r2(+p.amount); if (!(amt > 0) || amt > info.left + 0.005) err('Enter an amount from P1 to P' + info.left + '.');
+    var it = { id: env.uuid(), method: p.method === 'hitpay' ? 'hitpay' : 'manual', amount: amt, by: who.name || who.email, at: now(), note: str(p.note, 300) };
+    if (it.method === 'hitpay') {
+      if (!info.hitpay || !b.hitpayId) err('This order was not paid through HitPay. Record a manual refund instead.');
+      try { var r = await env.hitpay.refund(b.hitpayId, amt); it.status = /fail|reject|cancel/i.test(r.status) ? 'failed' : 'done'; it.reference = r.id; it.hitpayStatus = r.status; }
+      catch (x) { it.status = 'failed'; it.error = String(x.message || x).slice(0, 200); }
+    } else {
+      it.channel = ['GCash', 'Bank transfer', 'Maya', 'Other'].indexOf(p.channel) >= 0 ? p.channel : 'GCash';
+      it.reference = str(p.reference, 80); if (!it.reference) err('Enter the reference number of the ' + it.channel + ' transfer.');
+      it.status = 'done';
+    }
+    b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]);
+    if (it.status === 'done') b.refund.requested = null;
+    b.updated = now(); await env.db.put(T.book, b);
+    if (it.status !== 'done') err('Refund failed: ' + (it.error || it.hitpayStatus) + '. Nothing was refunded; you can try again or record a manual refund.');
+    var after = Rules.refundInfo(b), how = it.method === 'hitpay' ? 'to your GCash / card through HitPay' : 'by ' + it.channel + ' (ref ' + it.reference + ')';
+    if (after.full && b.status !== 'Refunded') b = await setStatus(who, b.ref, 'Refunded', 'Refunded P' + after.refunded + ' ' + how);
+    else await event('refund', b.ref + ': P' + amt + ' refunded ' + how + (after.full ? '' : ' (P' + after.left + ' of P' + after.paid + ' not refunded)'), ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, ['cust:' + b.email], 'Refund for ' + b.ref, 'We refunded P' + amt + ' ' + how + ' for ' + b.ref + ' (' + bizName(cat, b.bizId) + ').' + (it.method === 'hitpay' ? ' It can take a few days to appear, depending on your bank or e-wallet.' : ''), who.email);
+    return { booking: strip(await getB(b.ref), true) };
+  };
+  /* super admin */
+  A.saveCatalog = async function (p) { await auth(p.token, 'super'); if (!p.catalog || !p.catalog.businesses) err('Catalog is incomplete.'); await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
+  A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
+  A.adminData = async function (p) {
+    await auth(p.token, 'super');
+    return { bookings: (await allBookings()).map(function (b) { return strip(b, true); }), customers: (await env.db.all(T.cust)).map(pubCust), applications: (await env.db.all(T.app)).map(function (a) { var c = clone(a); delete c.pw; return c; }), staff: staffRows(await staffAll()),
+      threads: await env.db.all(T.thr), events: await env.db.tail(T.ev, 100), payees: await payees(), payouts: await env.db.all(T.pay), discounts: await discounts() };
+  };
+  A.adminUpdate = async function (p) {
+    await auth(p.token, 'super'); var b = await getB(p.ref), f = p.fields || {};
+    if (f.discount != null) { var d = +f.discount; if (!(d >= 0) || d > Rules.gross(b)) err('Discount must be between 0 and the booking amount.'); b.discount = d; }
+    if (f.fee != null) { var fe = +f.fee; if (!(fe >= 0)) err('Invalid platform fee.'); b.fee = fe; }
+    if (f.payStatus && Rules.PAY_STATUSES.indexOf(f.payStatus) >= 0) b.payStatus = f.payStatus;
+    if (f.adminNotes != null) b.adminNotes = String(f.adminNotes).slice(0, 2000);
+    if (f.customer) ['name', 'phone', 'address'].forEach(function (k) { if (f.customer[k] != null) b.customer[k] = String(f.customer[k]).slice(0, 300); });
+    b.updated = now(); await env.db.put(T.book, b); return { booking: strip(b, true) };
+  };
+  A.adminVerify = async function (p) {
+    var who = await auth(p.token, 'super'), c = await env.db.get(T.cust, low(p.email)); if (!c || !c.verify) err('Customer not found.');
+    if (['verified', 'rejected'].indexOf(p.decision) < 0) err('Choose approve or reject.');
+    c.verify.status = p.decision; c.verify.note = String(p.note || '').slice(0, 300); c.verify.decided = now(); c.verify.by = who.email; await env.db.put(T.cust, c);
+    await event('verification', 'ID ' + (p.decision === 'verified' ? 'approved' : 'not approved') + ' for ' + (c.name || c.email), ['cust:' + c.email, 'super'], '', '', ['cust:' + c.email],
+      p.decision === 'verified' ? 'Your account is verified' : 'We could not verify your ID', p.decision === 'verified' ? 'Hi ' + c.name + ', your ID has been approved. You can now book stays and rentals.' : 'Hi ' + c.name + ', we could not verify the ID you uploaded' + (c.verify.note ? ' (' + c.verify.note + ')' : '') + '. Please upload a clear photo of a valid government ID in the app.', who.email);
+    return { profile: pubCust(c) };
+  };
+  A.adminUpdateApplication = async function (p) {
+    await auth(p.token, 'super'); var a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
+    if (p.status) { if (Rules.APP_STATUSES.indexOf(p.status) < 0) err('Unknown status.'); a.status = p.status; }
+    if (p.adminNotes != null) a.adminNotes = String(p.adminNotes).slice(0, 2000);
+    if (p.platformFee) a.platformFee = { type: p.platformFee.type === 'fixed' ? 'fixed' : 'percent', value: Math.max(0, +p.platformFee.value || 0) };
+    await env.db.put(T.app, a); return { application: a };
+  };
+  A.adminSaveStaff = async function (p) {
+    var me = await auth(p.token, 'super');
+    var rows = (p.staff || []).map(function (s) { return { email: low(s.email), name: String(s.name || '').slice(0, 80), role: s.role, bizId: s.role === 'super' || s.role === 'rider' ? '' : String(s.bizId || ''), phone: String(s.phone || '').slice(0, 30) }; });
+    var e = Rules.staffCheck(rows); if (e) err(e);
+    if (!rows.some(function (s) { return s.email === me.email && s.role === 'super'; })) err('You can\'t remove your own Super Admin access.');
+    var old = {}; (await staffAll()).forEach(function (s) { old[s.email] = s; });
+    var merged = {}, order = [];
+    rows.forEach(function (r) {
+      var m = merged[r.email];
+      if (!m) { m = merged[r.email] = { id: r.email, email: r.email, name: r.name, role: r.role, bizId: r.bizId, phone: r.phone, access: [] }; order.push(r.email); }
+      if (!m.name && r.name) m.name = r.name;
+      if (isMerchantRole(r.role)) m.access.push({ bizId: r.bizId, role: r.role });
+    });
+    await env.db.replaceAll(T.staff, order.map(function (k) {
+      var s = merged[k], o = old[k];
+      if (isMerchantRole(s.role)) setAccess(s, s.access); else delete s.access;
+      var sameKind = o && (isMerchantRole(o.role) ? isMerchantRole(s.role) : o.role === s.role);
+      s.tokens = sameKind ? o.tokens || [] : []; s.sessEpoch = o ? (o.sessEpoch || 0) + (sameKind ? 0 : 1) : Date.parse(now()); if (o && sameKind) ['pw', 'push', 'loc', 'vehicle', 'plate'].forEach(function (f) { if (o[f] != null && s[f] == null) s[f] = o[f]; }); s.available = o ? !!o.available : false; s.lastSeen = o ? o.lastSeen || '' : '';
+      if (o && s.role === 'rider') RIDER_FIELDS.forEach(function (f) { if (o[f] != null) s[f] = o[f]; });
+      return s;
+    }));
+    return {};
+  };
+  A.adminRiderActive = async function (p) {
+    var who = await auth(p.token, 'super'), e = low(p.email), r = await env.db.get(T.staff, e); if (!r || r.role !== 'rider') err('Rider not found.');
+    r.active = !!p.active; if (!r.active) { r.available = false; r.tokens = []; r.sessEpoch = (r.sessEpoch || 0) + 1; delete r.loc; }
+    await env.db.put(T.staff, r);
+    await event('rider', (r.name || e) + ' was ' + (r.active ? 'reactivated' : 'deactivated') + ' by ' + who.name, ['super', 'rider:' + e], '', '', r.active ? ['rider:' + e] : [], 'Your rider account is active again', 'Hi ' + (r.name || '') + ',\n\nYour rider account is active again. Sign in to the Rider app to receive deliveries.', who.email);
+    return { rider: adminStaff(r) };
+  };
+  A.adminRemoveRider = async function (p) {
+    var who = await auth(p.token, 'super'), e = low(p.email), staff = await staffAll(), r = staff.filter(function (s) { return s.email === e; })[0];
+    if (!r || r.role !== 'rider') err('Rider not found.');
+    var c = await riderChecks(e);
+    if (c.active.length) err((r.name || e) + ' still has ' + c.active.length + ' active deliver' + (c.active.length === 1 ? 'y' : 'ies') + ' (' + c.active.map(function (b) { return b.ref; }).join(', ') + '). Reassign or finish them first.');
+    if (c.net && !p.force) err('UNSETTLED: ' + (r.name || e) + ' has an unsettled balance of P' + Math.abs(c.net) + (c.net > 0 ? ' to pay them' : ' to collect from them') + '. Settle it in Payouts first, or remove anyway.');
+    /* take them off any open delivery requests */
+    for (var i = 0; i < c.all.length; i++) { var b = c.all[i]; if (b.offer && (b.offer.riders || []).indexOf(e) >= 0 && !b.offer.closed) { b.offer.riders = b.offer.riders.filter(function (x) { return x !== e; }); await env.db.put(T.book, b); } }
+    await env.db.replaceAll(T.staff, staff.filter(function (s) { return s.email !== e; }));
+    await event('rider', 'Rider ' + (r.name || e) + ' was removed by ' + who.name + (c.net ? ' (unsettled P' + c.net + ')' : ''), ['super'], '', '', [], '', '', who.email);
+    try { await env.mail(e, 'Your rider account was removed', 'Hi ' + (r.name || '') + ',\n\nYour Tara Romblon rider account has been removed. Your past deliveries stay on record. If you think this is a mistake, contact Beyond Tech Solutions.'); } catch (x) { }
+    return { removed: e, net: c.net };
+  };
+  /* Riders: profile, driver's license and payout account */
+  A.adminSaveRider = async function (p) {
+    var who = await auth(p.token, 'super'), r = p.rider || {}, e = low(r.email);
+    if (!validEmail(e)) err('Enter a valid email for the rider.');
+    if (!str(r.name)) err('Enter the rider\'s name.');
+    var all = await staffAll(), old = all.filter(function (s) { return s.email === e; })[0];
+    if (old && old.role !== 'rider') err(e + ' already has a ' + (Rules.ROLE_LABEL[old.role] || old.role) + ' account.');
+    var rec = old || { id: e, email: e, role: 'rider', bizId: '', tokens: [], sessEpoch: Date.parse(now()), available: false, lastSeen: '', joined: now(), licenseStatus: 'pending' };
+    rec.name = str(r.name, 80); rec.phone = str(r.phone, 30);
+    ['address', 'town', 'vehicle', 'plate', 'licenseNo', 'licenseExpiry'].forEach(function (k) { if (r[k] != null) rec[k] = str(r[k], 120); });
+    if (r.active != null) rec.active = !!r.active; else if (rec.active == null) rec.active = true;
+    if (p.licensePhoto) { rec.licenseFile = (await env.files.save(p.licensePhoto, 'license-' + e, true)).id; rec.licenseStatus = 'pending'; }
+    if (r.licenseStatus && ['pending', 'verified', 'rejected'].indexOf(r.licenseStatus) >= 0 && r.licenseStatus !== rec.licenseStatus) {
+      rec.licenseStatus = r.licenseStatus; rec.licenseNote = str(r.licenseNote, 200); rec.licenseBy = who.email; rec.licenseAt = now();
+      await event('rider', "Driver's license " + (rec.licenseStatus === 'verified' ? 'verified' : rec.licenseStatus === 'rejected' ? 'not approved' : 'pending') + ' for ' + rec.name, ['rider:' + e, 'super'], '', '', ['rider:' + e],
+        rec.licenseStatus === 'verified' ? 'Your driver\'s license is verified' : 'Update on your driver\'s license', 'Hi ' + rec.name + ', your driver\'s license status is now: ' + rec.licenseStatus + (rec.licenseNote ? ' (' + rec.licenseNote + ')' : '') + '.', who.email);
+    }
+    await env.db.put(T.staff, rec);
+    if (p.bank) await savePayee('rider:' + e, p.bank);
+    return { rider: adminStaff(rec) };
+  };
+  A.adminSaveDiscounts = async function (p) {
+    await auth(p.token, 'super'); var seen = {};
+    var list = (p.discounts || []).map(function (d) {
+      var code = str(d.code, 30).toUpperCase().replace(/\s+/g, '');
+      if (!/^[A-Z0-9_-]{3,30}$/.test(code)) err('Codes need 3 to 30 letters or numbers (no spaces): ' + (d.code || '(blank)'));
+      if (seen[code]) err(code + ' is listed twice.'); seen[code] = 1;
+      var v = +d.value; if (!(v > 0)) err(code + ': enter the discount amount.'); if (d.type !== 'fixed' && v > 100) err(code + ': a percentage can be at most 100.');
+      return { id: d.id || env.uuid(), code: code, name: str(d.name, 80), desc: str(d.desc, 240), bizIds: (d.bizIds || []).map(String), type: d.type === 'fixed' ? 'fixed' : 'percent', value: v,
+        minOrder: Math.max(0, +d.minOrder || 0), maxDiscount: Math.max(0, +d.maxDiscount || 0), maxUses: Math.max(0, Math.floor(+d.maxUses || 0)), onePerCustomer: !!d.onePerCustomer,
+        fundedBy: d.fundedBy === 'tara' ? 'tara' : 'merchant', validFrom: /^\d{4}-\d{2}-\d{2}$/.test(d.validFrom) ? d.validFrom : '', validTo: /^\d{4}-\d{2}-\d{2}$/.test(d.validTo) ? d.validTo : '', active: d.active !== false, created: d.created || now() };
+    });
+    await env.db.kvPut('discounts', list); return { discounts: list };
+  };
+  A.adminSavePayee = async function (p) {
+    await auth(p.token, 'super'); var party = String(p.party || '');
+    if (!/^(biz|rider):.+/.test(party)) err('Choose a business or rider.');
+    return { payee: await savePayee(party, p.bank) };
+  };
+  /* Approve a business (creates it, its listings and its Merchant Admin) or a rider application */
+  A.adminApproveApplication = async function (p) {
+    var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
+    if (a.status === 'Approved') err('Already approved.');
+    if (a.appType === 'rider') {
+      var e = a.email, all = await staffAll(), ex = all.filter(function (s) { return s.email === e; })[0];
+      if (ex && ex.role !== 'rider') err(e + ' already has a ' + (Rules.ROLE_LABEL[ex.role] || ex.role) + ' account.');
+      var rec = ex || { id: e, email: e, role: 'rider', bizId: '', tokens: [], sessEpoch: Date.parse(now()), available: false, lastSeen: '' };
+      Object.assign(rec, { name: a.name, phone: a.phone, address: a.address, town: a.town, vehicle: a.vehicle, plate: a.plate, licenseNo: a.licenseNo, licenseExpiry: a.licenseExpiry || '', licenseFile: a.licenseFile, licenseStatus: p.licenseVerified === false ? 'pending' : 'verified', licenseBy: who.email, licenseAt: now(), active: true, joined: now(), appId: a.id });
+      if (a.pw) rec.pw = a.pw;
+      await env.db.put(T.staff, rec);
+      if (a.bank) await savePayee('rider:' + e, a.bank);
+      a.status = 'Approved'; a.decided = now(); a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as rider'; await env.db.put(T.app, a);
+      await event('application', 'Rider approved: ' + a.name, ['super', 'rider:' + e], '', '', ['rider:' + e], 'You are now a delivery rider', 'Hi ' + a.name + ',\n\nYour rider application is approved. Sign in to the Rider app with ' + e + ' and the password you created to start receiving deliveries.' + (env.siteUrl ? '\n\n' + env.siteUrl.replace(/\/+$/, '') + '/rider' : ''), who.email);
+      return { rider: adminStaff(rec) };
+    }
+    var cat = await catalog(true), bid = slug(p.bizId || a.businessName) || env.uuid().slice(0, 8);
+    if (cat.businesses.some(function (b) { return b.id === bid; })) err('Business ID "' + bid + '" is already used. Choose another.');
+    var type = Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(p.type) >= 0 ? p.type : 'Stay';
+    var pf = p.platformFee || a.platformFee || { type: 'percent', value: 10 }; pf = { type: pf.type === 'fixed' ? 'fixed' : 'percent', value: Math.max(0, +pf.value || 0) };
+    var mgrEmail = low(p.managerEmail || a.email), staff = await staffAll();
+    if (!validEmail(mgrEmail)) err('Enter a valid Merchant Admin email.');
+    var existing = staff.filter(function (s) { return s.email === mgrEmail; })[0];
+    if (existing && !isMerchantRole(existing.role)) err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
+    cat.businesses.push({ id: bid, name: a.businessName, type: type, town: a.town, email: a.email, phone: a.phone, active: true, platformFee: pf });
+    var town = a.town || 'San Agustin', base = { bizId: bid, town: town, photo: '', promoPct: 0 }, cap = Math.max(1, parseInt(a.capacity, 10) || 0);
+    if (type === 'Stay') cat.stays.push(Object.assign({ id: bid, name: a.businessName, location: a.address || town + ', Romblon', rate: 0, maxGuests: cap > 1 ? cap : 2, deposit: 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', amenities: a.description, active: false }, base));
+    if (type === 'Rental') cat.rentals.units.push(Object.assign({ id: bid + '-1', name: a.businessName + ' (Unit 1)', desc: '', dailyRate: 0, hourlyRate: 0, deposit: 0, active: false }, base));
+    if (type === 'Food') cat.foods.push({ bizId: bid, storeName: a.businessName, town: town, address: a.address || town + ', Romblon', hours: '', lat: p.lat || 12.57, lng: p.lng || 122.13, open: false,
+      deliveryEnabled: true, pickupEnabled: true, codEnabled: true, onlineEnabled: true, matrix: clone((cat.foods[0] && cat.foods[0].matrix) || [{ upToKm: 3, fee: 50 }]), categories: [{ id: 'menu', name: 'Menu' }], items: [] });
+    if (type === 'Tour' || type === 'Service') cat.tours.push(Object.assign({ id: bid, category: type === 'Service' ? 'service' : 'tour', name: a.businessName, location: a.address || town + ', Romblon', desc: a.description, rate: 0, rateUnit: 'person', maxPax: cap > 1 ? cap : 10, durationHours: type === 'Service' ? 1 : 4, times: '08:00', deposit: 0, active: false }, base));
+    await env.db.kvPut('catalog', cat);
+    if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
+    else await env.db.put(T.staff, setAccess({ id: mgrEmail, email: mgrEmail, name: str(p.managerName || a.contactName, 80), phone: a.phone || '', tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: 'manager' }]));
+    if (a.bank) await savePayee('biz:' + bid, a.bank);
+    a.status = 'Approved'; a.platformFee = pf; a.bizId = bid; a.decided = now(); a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as ' + bid; await env.db.put(T.app, a);
+    await event('application', 'Business approved: ' + a.businessName + ' (' + type + ')', ['super', 'biz:' + bid], '', bid, ['biz:' + bid], 'Welcome to ' + ((cat.business && cat.business.name) || 'Tara Romblon'),
+      'Hi ' + (a.contactName || '') + ',\n\n' + a.businessName + ' is approved. Sign in to the Merchant app with ' + mgrEmail + ' to manage your listings, prices and bookings.' + (env.siteUrl ? '\n\n' + env.siteUrl.replace(/\/+$/, '') + '/merchant' : ''), who.email);
+    return { bizId: bid, catalog: cat };
+  };
+  /* Payouts: net = non-cash collected for the party − platform fees − cash they kept, ± adjustment */
+  A.adminPayout = async function (p) {
+    var who = await auth(p.token, 'super'), party = String(p.party || ''), cat = await catalog(true), st = settings(cat);
+    var isBiz = party.indexOf('biz:') === 0, id = party.slice(party.indexOf(':') + 1);
+    if (!/^(biz|rider):.+/.test(party)) err('Choose a business or rider.');
+    var refs = p.refs || [], list = (await allBookings()).filter(function (b) { return refs.indexOf(b.ref) >= 0; });
+    if (!list.length && !+p.adjustment) err('Choose at least one transaction or enter an adjustment.');
+    var lines = [], gross = 0, fees = 0, nonCash = 0, cash = 0, earned = 0, net = 0;
+    list.forEach(function (b) {
+      var L = Rules.ledger(b, st);
+      if (isBiz) { if (b.bizId !== id || !Rules.bizPayable(b)) err(b.ref + ' is not ready for payout.'); gross += L.gross - L.discount; fees += L.fee; nonCash += L.taraBiz; cash += L.cashBiz; net += L.bizNet; lines.push({ ref: b.ref, net: L.bizNet }); }
+      else { if (b.rider !== id || !Rules.riderPayable(b)) err(b.ref + ' is not ready for payout.'); earned += L.riderShare; cash += L.riderCash; net += L.riderNet; lines.push({ ref: b.ref, net: L.riderNet }); }
+    });
+    var adj = Math.round((+p.adjustment || 0) * 100) / 100; net = Math.round((net + adj) * 100) / 100;
+    var bank = (await payees())[party] || {}, at = now();
+    var po = { id: 'PO-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase(), party: party, name: isBiz ? bizName(cat, id) : (((await env.db.get(T.staff, id)) || {}).name || id),
+      at: at, by: who.email, refs: list.map(function (b) { return b.ref; }), lines: lines, gross: Rules.r2(gross), fees: Rules.r2(fees), nonCash: Rules.r2(nonCash), cash: Rules.r2(cash), earned: Rules.r2(earned), adjustment: adj, adjustmentNote: str(p.adjustmentNote, 200),
+      net: net, direction: net >= 0 ? 'pay' : 'collect', bank: cleanBank(bank), method: str(p.method, 60), reference: str(p.reference, 80), note: str(p.note, 300) };
+    await env.db.put(T.pay, po);
+    for (var i = 0; i < list.length; i++) { var b = list[i]; if (isBiz) { b.bizPaidAt = at; b.bizPayout = po.id; } else { b.riderPaidAt = at; b.riderPayout = po.id; } await env.db.put(T.book, b); }
+    var aud = isBiz ? 'biz:' + id : 'rider:' + id, msg = net >= 0 ? 'Payout ' + po.id + ': P' + net + ' sent' + (bank.bank ? ' to ' + bank.bank + ' ' + bank.accountNo : '') : 'Payout ' + po.id + ': P' + (-net) + ' cash collections to remit to ' + ((cat.business && cat.business.name) || 'Tara Romblon');
+    await event('payout', msg + ' (' + list.length + ' transaction/s)', [aud, 'super'], '', isBiz ? id : '', [aud], 'Payout statement ' + po.id, msg + '\n\nTransactions: ' + po.refs.join(', ') + (adj ? '\nAdjustment: P' + adj + (po.adjustmentNote ? ' (' + po.adjustmentNote + ')' : '') : '') + (po.reference ? '\nReference: ' + po.reference : ''), who.email);
+    return { payout: po };
+  };
+
+  A.merchantsDue = async function (p) { await auth(p.token, 'super'); return { due: await merchantsDue(), today: env.today() }; };
+  A.ridersDue = async function (p) { await auth(p.token, 'super'); return { due: await ridersDue() }; };
