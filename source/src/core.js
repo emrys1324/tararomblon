@@ -266,10 +266,10 @@ function createCore(env) {
   function mailStatus(status) { return status === 'Completed' || Rules.EXCEPTIONS.indexOf(status) >= 0; }
   function audFor(b) { var a = ['cust:' + b.email, 'biz:' + b.bizId, 'super']; if (b.rider) a.push('rider:' + b.rider); return a; }
   /* food orders paid online are only kept when delivered / picked up: a cancelled or rejected one is refunded in full through HitPay automatically */
-  async function autoRefund(b) {
-    if (b.kind !== 'food' || settings(await catalog()).autoRefundFood === false) return null;
+  async function autoRefund(b, force) {
+    if (!force && (b.kind !== 'food' || settings(await catalog()).autoRefundFood === false)) return null;
     var info = Rules.refundInfo(b); if (!info || info.full || !info.hitpay || !b.hitpayId) return null;
-    var it = { id: env.uuid(), method: 'hitpay', amount: info.left, by: 'Automatic (order not delivered)', at: now(), auto: true };
+    var it = { id: env.uuid(), method: 'hitpay', amount: info.left, by: force ? 'Automatic (paid after the order was closed)' : 'Automatic (order not delivered)', at: now(), auto: true };
     try { var r = await env.hitpay.refund(b.hitpayId, info.left); it.status = /fail|reject|cancel/i.test(r.status) ? 'failed' : 'done'; it.reference = r.id; it.hitpayStatus = r.status; }
     catch (x) { it.status = 'failed'; it.error = String(x.message || x).slice(0, 200); }
     b = await getB(b.ref); b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]); if (it.status === 'done') b.refund.requested = null;
@@ -281,6 +281,14 @@ function createCore(env) {
     return b;
   }
   async function setStatus(who, ref, status, note, amount) {
+    if (['Cancelled', 'Rejected', 'Expired'].indexOf(status) >= 0 && who.name !== 'HitPay') {
+      var ub = await getB(ref);
+      if (ub.status === 'Awaiting Payment' && ub.payMethod === 'online' && ub.hitpayId) {
+        var hs = null; try { hs = await env.hitpay.status(ub.hitpayId); } catch (x) { }
+        if (hs === 'completed') { await confirmGroup(ub.group); }   /* paid after all: confirm, then close below (and refund) */
+        else if (env.hitpay.cancel && !(await allBookings()).some(function (x) { return x.group === ub.group && x.ref !== ub.ref && x.status === 'Awaiting Payment'; })) { try { await env.hitpay.cancel(ub.hitpayId); } catch (x) { } }
+      }
+    }
     var b = await getB(ref), actor = { role: who.role === 'system' ? 'super' : who.role, bizId: who.bizId, email: who.email };
     if (Rules.STATUSES.indexOf(status) < 0) err('Unknown status.');
     /* a paid delivery order goes to nearby riders first; the merchant gets it once a rider accepts */
@@ -430,9 +438,26 @@ function createCore(env) {
     for (var i = 0; i < bs.length; i++) await setStatus({ role: 'system', name: 'HitPay', email: '' }, bs[i].ref, 'Payment Confirmed');
     return bs.length;
   }
+  /* HitPay confirmed a payment for an order that was already cancelled / rejected / expired (e.g. the store rejected it while the
+     customer was still paying): record the payment and refund it in full automatically, whatever kind of order it is */
+  async function latePaid(b) {
+    b = await getB(b.ref); if (b.payStatus === 'Paid' || b.payStatus === 'Refunded' || b.latePaid) return b;
+    var was = b.status; b.payStatus = 'Paid'; b.latePaid = now(); if (was === 'Expired') b.status = 'Cancelled';
+    b.history = (b.history || []).concat([{ at: now(), status: b.status, by: 'HitPay', role: 'system', note: 'Payment of P' + b.dueNow + ' received after the order was ' + was.toLowerCase() }]);
+    b.updated = now(); await env.db.put(T.book, b);
+    await event('refund', b.ref + ': your payment of P' + b.dueNow + ' arrived after the order was ' + was.toLowerCase() + ', so we are refunding it in full to your GCash / card.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
+    return (await autoRefund(b, true)) || b;
+  }
+  async function checkLate(group) {
+    var late = (await allBookings()).filter(function (b) { return b.group === group && ['Cancelled', 'Rejected', 'Expired'].indexOf(b.status) >= 0 && b.payMethod === 'online' && b.hitpayId && b.payStatus !== 'Paid' && b.payStatus !== 'Refunded' && !b.latePaid; });
+    if (!late.length || (await env.hitpay.status(late[0].hitpayId)) !== 'completed') return 0;
+    for (var i = 0; i < late.length; i++) await latePaid(late[i]);
+    return late.length;
+  }
   async function checkHitpay(group) {
     var bs = (await allBookings()).filter(function (b) { return b.group === group && b.status === 'Awaiting Payment' && b.hitpayId; });
-    if (bs.length && (await env.hitpay.status(bs[0].hitpayId)) === 'completed') { await confirmGroup(group); return true; }
+    if (!bs.length) { await checkLate(group); return false; }
+    if ((await env.hitpay.status(bs[0].hitpayId)) === 'completed') { await confirmGroup(group); return true; }
     return false;
   }
 
@@ -1651,6 +1676,9 @@ function createCore(env) {
     reconcile: async function () {
       try { var md = (await merchantsDue()).filter(function (m) { return m.net > 0; }), mk = 'merchantsdue_' + env.today(); if (md.length && !(await env.cache.get(mk))) { await env.cache.put(mk, '1', 86400); var tot = Rules.r2(md.reduce(function (s, m) { return s + m.net; }, 0)); await event('payout', 'Merchant payouts due today: ' + md.map(function (m) { return m.name + ' P' + m.net; }).join(', ') + ' (total P' + tot + '). Download the CSV in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Merchant payouts due today (P' + tot + ')', md.map(function (m) { return m.name + ': P' + m.net + ' (' + m.n + ' transactions) -> ' + (m.bank.bank ? m.bank.bank + ' ' + m.bank.accountNo + ' (' + m.bank.accountName + ')' : 'NO PAYOUT ACCOUNT SAVED'); }).join('\n') + '\n\nOpen Super Admin → Payouts to download the CSV and record the payouts.', ''); } } catch (x) { }
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
+      /* closed in the last 3 days without payment: a payment may still have gone through (and must be refunded) */
+      var seenL = {}, closed = (await allBookings()).filter(function (b) { return ['Cancelled', 'Rejected', 'Expired'].indexOf(b.status) >= 0 && b.payMethod === 'online' && b.hitpayId && b.payStatus !== 'Paid' && b.payStatus !== 'Refunded' && !b.latePaid && Date.parse(now()) - Date.parse(b.updated) < 3 * 864e5; });
+      for (var c = 0; c < closed.length; c++) { if (seenL[closed[c].group]) continue; seenL[closed[c].group] = 1; try { await checkLate(closed[c].group); } catch (x) { console.error('late payment check', x.message); } }
       var seen = {}, list = (await allBookings()).filter(function (b) { return b.status === 'Awaiting Payment' && b.payMethod === 'online'; });
       for (var i = 0; i < list.length; i++) {
         var b = list[i]; if (seen[b.group]) continue; seen[b.group] = 1;

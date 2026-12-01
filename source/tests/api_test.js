@@ -66,6 +66,7 @@ global.fetch = async (url, opt = {}) => {
       if (!pr) return J({ message: 'Payment not found' }, 404); if (HPREF.fail) return J({ message: 'Refund declined by issuer' }, 422);
       HPREF.calls.push({ pid, amount: +f.get('amount') }); return J({ id: 'rf_' + HPREF.calls.length, payment_id: pid, amount_refunded: +f.get('amount'), status: 'succeeded' }); }
     if (m === 'POST') { const f = new URLSearchParams(opt.body.toString()); const id = 'pr_' + (Object.keys(HP).length + 1); HP[id] = { id, status: 'pending', reference_number: f.get('reference_number'), amount: f.get('amount'), redirect_url: f.get('redirect_url'), phone: f.get('phone') }; return J({ id, url: 'https://pay.test/' + id, status: 'pending' }); }
+    if (m === 'DELETE') { const id = u.pathname.split('/').pop(); if (HP[id]) HP[id].deleted = true; return J({}); }
     const id = u.pathname.split('/').pop(); return J(HP[id] ? Object.assign({}, HP[id], HP[id].status === 'completed' ? { payments: [{ id: 'pay_' + id, status: 'succeeded' }] } : {}) : {}, HP[id] ? 200 : 404);
   }
   if (u.host === 'api.loyverse.com') {
@@ -863,6 +864,20 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const ar2B = () => DB.bookings.find(r => r.id === ar2.refs[0]).data; HP[ar2B().hitpayId].status = 'completed'; await ok('verifyPayment', { group: ar2.group });
   await ok('setStatus', { token: pm2, ref: ar2.refs[0], status: 'Rejected' }); HPREF.fail = false;
   assert(ar2B().status === 'Rejected' && !Rules.refundInfo(ar2B()).refunded && DB.events.some(r => r.data.ref === ar2.refs[0] && r.data.aud.includes('super') && /automatic refund .* failed/.test(r.data.text)), 'a failed automatic refund leaves the order for Super Admin to refund');
+  // the store rejects an unpaid HitPay order: the payment link is closed so it can't be paid any more
+  const nb = async () => { const o = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'online', lines: [{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }] }); return [o, () => DB.bookings.find(r => r.id === o.refs[0]).data]; };
+  const [lo1, lb1] = await nb(); await ok('setStatus', { token: pm2, ref: lo1.refs[0], status: 'Rejected', note: 'Closed' });
+  assert(lb1().status === 'Rejected' && HP[lb1().hitpayId].deleted && !Rules.refundInfo(lb1()), 'rejecting an unpaid order closes its HitPay link (nothing to refund)');
+  // the customer paid a moment before the store rejected (webhook not in yet): HitPay is checked first, so it is refunded
+  const [lo2, lb2] = await nb(); HP[lb2().hitpayId].status = 'completed'; const lc2 = HPREF.calls.length;
+  await ok('setStatus', { token: pm2, ref: lo2.refs[0], status: 'Rejected' });
+  assert(lb2().status === 'Refunded' && HPREF.calls.length === lc2 + 1 && HPREF.calls[lc2].amount === lb2().dueNow, 'paid just before it was rejected: refunded in full automatically');
+  // payment arrives after the order was closed (expired / rejected): recorded and refunded in full, even with auto-refund off
+  const [lo3, lb3] = await nb(); lb3().status = 'Expired'; lb3().payStatus = 'Expired'; HP[lb3().hitpayId].status = 'completed'; const lc3 = HPREF.calls.length;
+  kvCat().settings = Object.assign(kvCat().settings || {}, { autoRefundFood: false });
+  await ok('verifyPayment', { group: lo3.group });
+  assert(lb3().status === 'Refunded' && lb3().latePaid && HPREF.calls.length === lc3 + 1 && DB.events.some(r => r.data.ref === lo3.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /arrived after the order was expired/.test(r.data.text)), 'late payment for a closed order: refunded in full and the customer is told');
+  await ok('verifyPayment', { group: lo3.group }); assert(HPREF.calls.length === lc3 + 1, 'a late payment is refunded only once');
   kvCat().settings = Object.assign(kvCat().settings || {}, { autoRefundFood: false });   // the manual refund flow below
   HPREF.calls.length = 0;
   const rfO = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'online', lines: [{ itemId: 'caramel', qty: 2, addons: ['temp:hot'] }] });
