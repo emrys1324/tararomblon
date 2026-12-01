@@ -310,7 +310,7 @@ Example: 3.2 km → 2 started km → ₱20 fee: customer ₱14, store ₱6, ride
 
 ### Automatic refunds for food orders not delivered
 
-Food orders paid online (HitPay: GCash, Maya, card) are charged at checkout. If such an order ends **Cancelled** or **Rejected** (by the store, Super Admin, the customer or the system), the full amount is refunded through HitPay right away and the order becomes **Refunded**; the customer gets an in-app notice and email. If HitPay refuses the refund, Super Admin is notified and refunds it in Transactions. Customers see "You pay now. If your order is not delivered (cancelled or rejected), the full amount is refunded automatically" at checkout, on the payment confirmation and in a notification once paid. Switch: Super Admin → Settings → Payments → "Refund cancelled / rejected food orders paid online automatically". Stays and rentals keep their own refund policy (Super Admin refunds).
+Food orders paid online (HitPay: GCash, Maya, card) are charged at checkout. If such an order ends **Cancelled** or **Rejected** (by the store, Super Admin, the customer or the system), the full amount is refunded through HitPay right away and the order becomes **Refunded**; the customer gets an in-app notice and email. If HitPay refuses the refund, Super Admin is notified and refunds it in Transactions. Customers see "You pay now. If your order is not delivered, the full amount is refunded automatically to your GCash / card" at checkout, on the payment confirmation and in a notification once paid. Switch: Super Admin → Settings → Payments → "Refund cancelled / rejected food orders paid online automatically". Stays and rentals keep their own refund policy (Super Admin refunds).
 
 ### Customer GCash account
 

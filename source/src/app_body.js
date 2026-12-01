@@ -560,7 +560,7 @@ function gcashCard(edit) {
   };
 }
 /* checkout: a note under the payment options when online payment is picked */
-const AUTO_REFUND_TXT = 'You pay now. If your order is not delivered (cancelled or rejected), the full amount is refunded automatically to your GCash / card.';
+const AUTO_REFUND_TXT = 'You pay now. If your order is not delivered, the full amount is refunded automatically to your GCash / card.';
 const autoRefundOn = () => (CAT.settings || {}).autoRefundFood !== false;
 function gcashNote(pay, food) {
   const g = session && session.profile.gcash; if (pay !== 'online') return '';
@@ -922,7 +922,7 @@ function showConfirm(r) {
     <h2>${paid ? 'Payment received!' : transfer ? 'Booking received' : waiting ? 'Waiting for payment' : 'Order placed!'}</h2><div class="ref">${esc(r.group)}</div>
     <div class="sum" style="text-align:left">${bs.map(b => `<div class="l"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>`).join('')}</div>
     <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
-    ${paid && bs.some(b => b.kind === 'food') && autoRefundOn() ? `<div class="okline arnote" style="text-align:left;max-width:400px;margin:12px auto 0">${ic('shield', 14)} If your order is not delivered (cancelled or rejected), the full ${peso(r.dueNow || 0)} is refunded automatically to your GCash / card.</div>` : ''}
+    ${paid && bs.some(b => b.kind === 'food') && autoRefundOn() ? `<div class="okline arnote" style="text-align:left;max-width:400px;margin:12px auto 0">${ic('shield', 14)} If your order is not delivered, the full ${peso(r.dueNow || 0)} is refunded automatically to your GCash / card.</div>` : ''}
     <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`, { replace: true });
 }
 /* return from HitPay: ?paid=<group>&h=<one-time code>. HitPay appends its own parameters (reference, status), sometimes with a second "?", so read our two values by pattern. */
