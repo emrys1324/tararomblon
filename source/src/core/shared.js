@@ -23,6 +23,8 @@
   function adminStaff(s) { var o = pubStaff(s); if (s.role === 'rider') RIDER_FIELDS.forEach(function (k) { if (s[k] != null) o[k] = s[k]; }); return o; }
   function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n || 200); }
   function cleanBank(b) { b = b || {}; return { accountName: str(b.accountName, 120), bank: str(b.bank, 80), accountNo: str(b.accountNo, 40), notes: str(b.notes, 200) }; }
+  /* preparation minutes for delivery estimates: the store's own (Merchant → Settings) or the platform default */
+  function prepFor(cat, bizId) { var z = biz(cat, bizId), st = settings(cat); return z && z.prepMin != null ? +z.prepMin : st.prepMin == null ? 15 : +st.prepMin; }
   async function payees() { return (await env.db.kvGet('payees')) || {}; }
   async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
@@ -87,7 +89,8 @@
     if (a.indexOf('cust:') === 0 || a.indexOf('rider:') === 0) return [a.slice(a.indexOf(':') + 1)];
     var all = await staffAll();
     if (a === 'super') return all.filter(function (s) { return s.role === 'super'; }).map(function (s) { return s.email; }).concat(env.notifyEmail ? [env.notifyEmail] : []);
-    if (a.indexOf('biz:') === 0) { var id = a.slice(4), b = biz(cat, id); return all.filter(function (s) { return !!roleIn(s, id); }).map(function (s) { return s.email; }).concat(b && b.email ? [low(b.email)] : []); }
+    if (a.indexOf('biz:') === 0) { var id = a.slice(4), b = biz(cat, id), nt = (b && b.notify) || {}; if (nt.emails === false) return [];   /* the store's own email choices (Merchant → Settings → Notifications) */
+      return (nt.teamEmails === false ? [] : all.filter(function (s) { return !!roleIn(s, id); }).map(function (s) { return s.email; })).concat(b && b.email ? [low(b.email)] : []); }
     return [];
   }
   function emailOk(a, st) { return a.indexOf('cust:') === 0 ? st.email.customers : a.indexOf('biz:') === 0 ? st.email.merchants : a === 'super' ? st.email.admins : st.email.riders; }
@@ -620,9 +623,9 @@
   A.pushUnsubscribe = async function (p) { var who = await auth(p.token); await patch(who.kind === 'customer' ? T.cust : T.staff, who.rec.id || who.email, function (r) { r.push = (r.push || []).filter(function (x) { return x.endpoint !== p.endpoint; }); }); return {}; };
   A.me = async function (p) { var who = await auth(p.token, 'customer'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.cust, who.rec, p.token); return { profile: pubCust(who.rec) }; };
   /* what the customer sees while we look for a rider: how long we have searched and rough time estimates (no rider details) */
-  function searchInfo(b, st) {
+  function searchInfo(b, st, cat) {
     var o = b.offer || {}, dec = o.declined || [], pending = (o.riders || []).filter(function (e) { return dec.indexOf(e) < 0; }).length;
-    var km = +(b.quote && b.quote.km) || 0, ride = Math.max(3, Math.round(km * 1.3 / 25 * 60)), prep = st.prepMin == null ? 15 : +st.prepMin;
+    var km = +(b.quote && b.quote.km) || 0, ride = Math.max(3, Math.round(km * 1.3 / 25 * 60)), prep = cat ? prepFor(cat, b.bizId) : st.prepMin == null ? 15 : +st.prepMin;
     var find = pending ? [1, 3] : [5, 15], lo = prep + 5 + ride;   /* store preparing + rider to the store + ride to the customer */
     return { since: o.at || b.created, riders: pending, wide: (o.round || 1) >= 2, findMin: find, deliverMin: [lo, lo + 10] };
   }

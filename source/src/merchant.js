@@ -45,8 +45,9 @@ async function reload(quiet) {
 function render() {
   const unread = MP.threads.filter(t => Chat.unread(t)).length;
   const cal = hasCal() ? [['calendar', 'cal', 'Calendar']] : [];
-  const tabs = isAdm() ? [['orders', 'receipt', 'Orders & bookings'], ['today', 'sun', 'Today'], ...cal, ['messages', 'chat', 'Messages'], ['reports', 'chart', 'Reports'], ['listings', 'box', 'Listings & prices'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ['ads', 'star', 'Ads'], ['store', 'store', 'Store settings'], ['team', 'users', 'Team']]
+  const tabs = isAdm() ? [['orders', 'receipt', 'Orders & bookings'], ['today', 'sun', 'Today'], ...cal, ['messages', 'chat', 'Messages'], ['reports', 'chart', 'Reports'], ['listings', 'box', 'Listings & prices'], ['ads', 'star', 'Ads'], ['store', 'gear', 'Settings']]
     : [['today', 'sun', 'Today'], ['orders', 'receipt', 'Orders'], ...cal, ['messages', 'chat', 'Messages'], ['listings', 'box', 'Availability']];
+  if (MP.tab === 'delivery' || MP.tab === 'team') { MP.sset = MP.tab; MP.tab = 'store'; }   /* Delivery fees and Team now live in Settings */
   if (!tabs.some(t => t[0] === MP.tab)) MP.tab = tabs[0][0];
   navTrack('mtab', MP.tab, t => { MP.tab = t; render(); });
   $('#root').innerHTML = `<div class="ptabs">${tabs.map(t => `<button class="${MP.tab === t[0] ? 'on' : ''}" onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${t[0] === 'messages' && unread ? ` <i>${unread}</i>` : ''}</button>`).join('')}</div><div id="pbody"></div>`;
@@ -536,7 +537,22 @@ function vDelivery() {
   $('#pbody').innerHTML = `${set ? '' : `<div class="warn" style="margin-bottom:12px">You haven't set your own delivery fees yet, so customers are charged the Tara Romblon default (${esc(Pricing.deliveryText(CAT, Object.assign({}, F, { matrixFees: false })))}). Set your own below and tap Save.</div>`}${delFeeCard(F)}`;
   wireDelFees(F);
 }
+/* Settings: one section at a time (Business, Hours & ordering, Payments & payout, Delivery fees, Rewards, Notifications, Team) */
+const MSECS = () => [['business', 'store', 'Business'], ['hours', 'clock', 'Hours & ordering'], ['payments', 'wallet', 'Payments & payout'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ['rewards', 'star', 'Rewards'], ['notifications', 'bell', 'Notifications'], ['team', 'users', 'Team']];
+function msecBar() { MP.sset = MP.sset || 'business'; return `<div class="kpills ssecs">${MSECS().map(x => `<button type="button" class="${MP.sset === x[0] ? 'on' : ''}" data-msec="${x[0]}">${ic(x[1], 15)} ${x[2]}</button>`).join('')}</div>`; }
+function msecWire() {
+  document.querySelectorAll('#pbody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === MP.sset ? '' : 'none'; });
+  const FORM = ['business', 'hours', 'payments', 'rewards', 'notifications'];
+  document.querySelectorAll('[data-msec]').forEach(b => b.onclick = () => {
+    const from = MP.sset, to = b.dataset.msec; MP.sset = to; navTrack('msec', to, k => { const keep = FORM.includes(k) && FORM.includes(MP.sset) && $('#sfSave'); MP.sset = k; keep ? msecWire() : vStore(); });
+    if (FORM.includes(from) && FORM.includes(to) && $('#sfSave')) msecWire(); else vStore();   /* switching between form sections keeps what was typed */
+    window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-msec]').forEach(b => b.classList.toggle('on', b.dataset.msec === MP.sset));
+  const sb = $('#sfSaveBar'); if (sb) sb.style.display = ['business', 'hours', 'payments', 'rewards', 'notifications'].includes(MP.sset) ? '' : 'none';
+}
 async function vStore() {
+  if (isAdm()) { MP.sset = MP.sset || 'business'; navTrack('msec', MP.sset, k => { MP.sset = k; vStore(); });
+    if (MP.sset === 'delivery' || MP.sset === 'team') { await (MP.sset === 'delivery' ? vDelivery() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
   if (!isAdm()) { $('#pbody').innerHTML = '<div class="empty">Store settings are for the Merchant Admin.</div>'; return; }
   $('#pbody').innerHTML = '<div class="empty">Loading…</div>';
   let info; try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
@@ -544,31 +560,39 @@ async function vStore() {
   const fld = (id, label, v, type, ph) => `<div class="field"><label>${label}</label><input id="${id}" ${type ? 'type="' + type + '"' : ''} value="${esc(v || '')}" placeholder="${esc(ph || '')}"></div>`;
   const tsel = (id, v) => `<select id="${id}">${HALF.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select>`;
   const tog = (id, label, on) => `<label class="tog"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${label}</label>`;
-  $('#pbody').innerHTML = `<div class="acard"><h3><span class="hl">${ic('store')} Business information</span></h3>
+  $('#pbody').innerHTML = `${msecBar()}<div class="acard" data-sec="business"><h3><span class="hl">${ic('store')} Business information</span></h3>
       <div class="agrid">${fld('sfN', 'Name of business *', z.name)}${fld('sfT', 'Tagline', z.tagline, '', 'e.g. Specialty coffee by the sea')}${fld('sfP', 'Contact number', z.phone, 'tel')}${fld('sfE', 'Email for notifications', z.email, 'email')}${fld('sfF', 'Facebook page / website', z.facebook)}
         <div class="field"><label>Town</label><select id="sfTown">${TOWNS.map(t => `<option ${t === (z.town || 'San Agustin') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="mt">${fld('sfA', 'Address', z.address || (F && F.address))}</div><div class="mt">${fld('sfL', 'Landmark / directions', z.landmark)}</div>
       <div class="field mt"><label>About your business</label><textarea id="sfD" rows="3">${esc(z.description || '')}</textarea></div></div>
-    <div class="acard"><h3><span class="hl">${ic('clock')} Daily operating hours</span></h3><div class="hours">${DAYS.map(([d, l]) => { const h = H[d] || { open: '08:00', close: '20:00' }; return `<div class="hr"><b>${l}</b>${tsel('ho_' + d, h.open)}${tsel('hc_' + d, h.close)}<label class="tog"><input type="checkbox" id="hx_${d}" ${h.closed ? 'checked' : ''}> Closed</label></div>`; }).join('')}</div>
+    <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Ordering</span></h3><div class="agrid">${fld('sfPrep', 'Preparation time for an order (minutes)', z.prepMin != null ? z.prepMin : '', 'number', 'Platform default: ' + ((CAT.settings || {}).prepMin != null ? CAT.settings.prepMin : 15))}</div><p class="hint">Used for the delivery and pick-up time customers, riders and you see. Leave empty to use the platform default.</p></div>
+    <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Daily operating hours</span></h3><div class="hours">${DAYS.map(([d, l]) => { const h = H[d] || { open: '08:00', close: '20:00' }; return `<div class="hr"><b>${l}</b>${tsel('ho_' + d, h.open)}${tsel('hc_' + d, h.close)}<label class="tog"><input type="checkbox" id="hx_${d}" ${h.closed ? 'checked' : ''}> Closed</label></div>`; }).join('')}</div>
       <button class="link mt" type="button" id="hCopy">Copy Monday to all days</button></div>
-    <div class="acard"><h3><span class="hl">${ic('wallet')} Payment methods accepted</span></h3><div class="chips">${PAYS.map(m => `<label><input type="checkbox" data-pm="${esc(m)}" ${(z.paymentMethods || []).includes(m) ? 'checked' : ''}> ${esc(m)}</label>`).join('')}</div>
+    <div class="acard" data-sec="payments"><h3><span class="hl">${ic('wallet')} Payment methods accepted</span></h3><div class="chips">${PAYS.map(m => `<label><input type="checkbox" data-pm="${esc(m)}" ${(z.paymentMethods || []).includes(m) ? 'checked' : ''}> ${esc(m)}</label>`).join('')}</div>
       ${F ? `<div class="mt">${tog('sfDel', 'Offer delivery', F.deliveryEnabled)}${tog('sfPick', 'Offer pick-up', F.pickupEnabled)}${tog('sfCod', 'Accept cash on delivery', F.codEnabled)}${tog('sfOn', 'Accept online payment (HitPay)', F.onlineEnabled)}</div>` : ''}
       ${stays.length ? `<div class="row2 mt">${fld('sfIn', 'Check-in time', stays[0].checkInTime, '', '2:00 PM')}${fld('sfOut', 'Check-out time', stays[0].checkOutTime, '', '12:00 NN')}</div>` : ''}</div>
-    <div class="acard"><h3><span class="hl">${ic('star')} Reward points</span></h3>${tog('rwOn', 'Offer reward points to customers', R.enabled)}
+    <div class="acard" data-sec="payments"><h3><span class="hl">${ic('wallet')} Payout account</span>${info.bank ? '<span class="schip done">Saved</span>' : ''}</h3><p class="hint">Where Tara Romblon sends your earnings from online payments.</p>
+      <div class="agrid">${fld('pbN', 'Account name', info.bank && info.bank.accountName)}${fld('pbB', 'Bank or e-wallet', info.bank && info.bank.bank, '', 'e.g. GCash, BPI, BDO')}${fld('pbA', 'Account / mobile number', info.bank && info.bank.accountNo)}</div></div>
+    <div class="acard" data-sec="rewards"><h3><span class="hl">${ic('star')} Reward points</span></h3>${tog('rwOn', 'Offer reward points to customers', R.enabled)}
       <div class="agrid mt">${fld('rwP', 'Spend (P) for 1 point', R.pesoPerPoint, 'number')}${fld('rwV', 'Value of 1 point (P)', R.pointValue, 'number')}${fld('rwS', 'Sign-up bonus (points)', R.signupBonus, 'number')}${fld('rwB', 'Birthday bonus (points)', R.birthdayBonus, 'number')}${fld('rwM', 'Minimum points to redeem', R.minRedeem, 'number')}${fld('rwX', 'Redeem in blocks of', R.redeemStep, 'number')}</div>
       <p class="hint mt">Points are earned when an order or booking is Completed, and can be used as a discount at checkout. The discount comes from your sales.</p>
       ${info.loyverseAllowed ? `<div class="bankbox"><span class="lbl">Loyverse POS ${info.loyverseConnected ? '<span class="paidtag">Connected</span>' : ''}</span>${tog('rwLv', 'Sync points with Loyverse (in-store and app points share one balance)', R.loyverse)}
         <div class="row2 mt"><div class="field"><label>Loyverse access token</label><input id="lvTok" type="password" placeholder="${info.loyverseConnected ? 'Saved. Paste a new token to replace' : 'Back Office > Access tokens'}" autocomplete="off"></div><div class="field" style="align-self:end"><button class="btn ghost" id="lvSave" type="button">${info.loyverseConnected ? 'Replace token' : 'Connect'}</button>${info.loyverseConnected ? ' <button class="link danger" id="lvOff" type="button">Disconnect</button>' : ''}</div></div>
         <p class="hint">Customers are matched by email, then mobile number. New customers are added to Loyverse.</p></div>` : ''}</div>
-    ${info.loyverseConnected && R.loyverse ? `<div class="acard" id="lvCard"><h3><span class="hl">${ic('users')} Loyverse POS: customers</span></h3><div id="lvPanel" class="hint">Loading Loyverse settings…</div></div>` : ''}
+    ${info.loyverseConnected && R.loyverse ? `<div class="acard" data-sec="rewards" id="lvCard"><h3><span class="hl">${ic('users')} Loyverse POS: customers</span></h3><div id="lvPanel" class="hint">Loading Loyverse settings…</div></div>` : ''}
     ${F ? (() => { const S = Rules.stampsOf(z), chk = (attr, list) => `<div class="stlist">${F.items.map(it => `<label><input type="checkbox" ${attr}="${esc(it.id)}" ${list.includes(it.id) ? 'checked' : ''}> ${esc(it.name)}</label>`).join('')}</div>`;
-      return `<div class="acard"><h3><span class="hl">${ic('star')} Digital stamp card</span></h3>${tog('stOn', 'Offer a stamp card (1 stamp per qualifying item; a full card = 1 free item)', S.enabled)}
+      return `<div class="acard" data-sec="rewards"><h3><span class="hl">${ic('star')} Digital stamp card</span></h3>${tog('stOn', 'Offer a stamp card (1 stamp per qualifying item; a full card = 1 free item)', S.enabled)}
       <div class="agrid mt">${fld('stName', 'Card name (customers see this)', S.name, '', 'e.g. Kape Card')}${fld('stNeed', 'Stamps for a free item', S.need, 'number')}${fld('stMin', 'Minimum order to earn stamps (₱, 0 = none)', S.minOrder, 'number')}${fld('stMax', 'Free item worth up to (₱, 0 = no limit)', S.rewardMax, 'number')}</div>
       <div class="field mt"><label>Items that earn a stamp <span class="hint">(none ticked = every item)</span></label>${chk('data-ste', S.items)}</div>
       <div class="field mt"><label>Items that can be the free reward <span class="hint">(none ticked = the same items that earn)</span></label>${chk('data-str', S.rewardItems)}</div>
       <p class="hint">Stamps are given when an order is Completed. When the card is full, the customer taps "Use reward" at checkout and the cheapest qualifying item in that order is free (one item). The free item comes from your sales, like reward points, and does not earn a stamp itself. Cancelled orders give the stamps back.</p></div>`; })() : ''}
-    <div class="acard"><h3><span class="hl">${ic('tag')} Discount codes</span></h3>${tog('dcOn', 'Accept Tara Romblon discount codes for my business', z.acceptCodes !== false)}<p class="hint">Codes are created by Beyond Tech Solutions. When off, customers can't use codes on your listings.</p></div>
-    <div class="err" id="sfErr"></div><div class="savebar show"><span>Store settings</span><button class="btn sm" id="sfSave">Save settings</button></div>`;
+    <div class="acard" data-sec="notifications"><h3><span class="hl">${ic('bell')} Notifications</span></h3>
+      ${tog('ntOn', 'Send emails about orders and bookings (new orders, completed, cancelled)', !(z.notify && z.notify.emails === false))}
+      ${tog('ntTeam', 'Also email my team members (not only the business email)', !(z.notify && z.notify.teamEmails === false))}
+      <p class="hint">The business email is set in Business. In-app notifications are always on.</p><div class="field mt"><label>Phone notifications on this device</label></div><div id="pushBox2"></div></div>
+    <div class="acard" data-sec="payments"><h3><span class="hl">${ic('tag')} Discount codes</span></h3>${tog('dcOn', 'Accept Tara Romblon discount codes for my business', z.acceptCodes !== false)}<p class="hint">Codes are created by Beyond Tech Solutions. When off, customers can't use codes on your listings.</p></div>
+    <div class="err" id="sfErr"></div><div class="savebar show" id="sfSaveBar"><span>Settings</span><button class="btn sm" id="sfSave">Save settings</button></div>`;
+  msecWire(); if (typeof Push !== 'undefined' && $('#pushBox2')) Push.box('#pushBox2', () => MP.token);
   $('#hCopy').onclick = () => DAYS.slice(1).forEach(([d]) => { $('#ho_' + d).value = $('#ho_mon').value; $('#hc_' + d).value = $('#hc_mon').value; $('#hx_' + d).checked = $('#hx_mon').checked; });
   const saveTok = async tok => { loading(true, 'Connecting to Loyverse…'); try { const r = await api('mSaveLoyverse', { token: MP.token, loyverseToken: tok }); loading(false); toast(r.loyverseConnected ? 'Loyverse connected' : 'Loyverse disconnected'); vStore(); } catch (x) { loading(false); toast(x.message); } };
   if ($('#lvSave')) $('#lvSave').onclick = () => { const t = $('#lvTok').value.trim(); if (!t) { toast('Paste your Loyverse access token.'); return; } saveTok(t); };
@@ -579,12 +603,13 @@ async function vStore() {
     DAYS.forEach(([d]) => hours[d] = { open: $('#ho_' + d).value, close: $('#hc_' + d).value, closed: $('#hx_' + d).checked });
     const fields = { name: v('sfN'), tagline: v('sfT'), phone: v('sfP'), email: v('sfE'), facebook: v('sfF'), town: v('sfTown'), address: v('sfA'), landmark: v('sfL'), description: $('#sfD').value.trim(), hours,
       paymentMethods: [...document.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm), deliveryEnabled: c('sfDel'), pickupEnabled: c('sfPick'), codEnabled: c('sfCod'), onlineEnabled: c('sfOn'),
-      checkInTime: v('sfIn'), checkOutTime: v('sfOut'), acceptCodes: c('dcOn'),
+      checkInTime: v('sfIn'), checkOutTime: v('sfOut'), acceptCodes: c('dcOn'), prepMin: v('sfPrep'), notify: { emails: c('ntOn'), teamEmails: c('ntTeam') },
+      bank: v('pbA') || v('pbN') ? { accountName: v('pbN'), bank: v('pbB'), accountNo: v('pbA') } : undefined,
       stamps: $('#stOn') ? { enabled: c('stOn'), name: v('stName'), need: v('stNeed'), minOrder: v('stMin'), rewardMax: v('stMax'), items: [...document.querySelectorAll('[data-ste]:checked')].map(x => x.dataset.ste), rewardItems: [...document.querySelectorAll('[data-str]:checked')].map(x => x.dataset.str) } : undefined,
       rewards: { enabled: c('rwOn'), loyverse: !!c('rwLv'), pesoPerPoint: v('rwP'), pointValue: v('rwV'), signupBonus: v('rwS'), birthdayBonus: v('rwB'), minRedeem: v('rwM'), redeemStep: v('rwX') } };
     if (!fields.name) { $('#sfErr').textContent = 'Name of business is required.'; return; }
     loading(true, 'Saving…');
-    try { await api('mSaveStore', { token: MP.token, fields }); const cc = await api('getCatalog'); if (cc.catalog) CAT = Pricing.norm(cc.catalog); loading(false); toast('Store settings saved'); $('#ptitle').textContent = bizName(MP.me.bizId); vStore(); }
+    try { await api('mSaveStore', { token: MP.token, fields }); const cc = await api('getCatalog'); if (cc.catalog) CAT = Pricing.norm(cc.catalog); loading(false); toast('Settings saved'); $('#ptitle').textContent = bizName(MP.me.bizId); vStore(); }
     catch (x) { loading(false); $('#sfErr').textContent = x.message; }
   };
 }

@@ -77,7 +77,7 @@ function progressBar(b, staff) {
 }
 /* estimated delivery time window for a food delivery (customers, merchants and riders) */
 function etaLine(b) {
-  const e = Rules.deliveryEta(b, (typeof CAT !== 'undefined' && CAT && CAT.settings || {}).prepMin); if (!e) return '';
+  const z = typeof CAT !== 'undefined' && CAT && (CAT.businesses || []).find(x => x.id === b.bizId), e = Rules.deliveryEta(b, z && z.prepMin != null ? z.prepMin : (typeof CAT !== 'undefined' && CAT && CAT.settings || {}).prepMin); if (!e) return '';
   if (e.arrived) return `<div class="peta">${ic('home', 14)} The rider is at the customer's location</div>`;
   const t = m => new Date(Date.now() + m * 6e4).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
   return `<div class="peta" data-eta>${ic('clock', 14)} Estimated delivery <b>${t(e.lo)}–${t(e.hi)}</b> <span>(about ${e.lo}–${e.hi} min)</span></div>`;

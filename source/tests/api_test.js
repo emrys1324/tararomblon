@@ -1047,6 +1047,17 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const gcB = (await ok('myBookings', { token: cust })).bookings.find(b => b.group === gcOrd.group);
   assert(gcB.customer.gcash && gcB.customer.gcash.number === '09172223333', 'the order keeps the GCash account for refunds');
   assert((await ok('saveGcash', { token: cust, gcash: null })).profile.gcash === null, 'customer unlinks GCash');
+  // merchant Settings: preparation time, payout account, email choices
+  await fails('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', prepMin: 500 } }, /0 to 180/);
+  await fails('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', bank: { accountNo: '0917' } } }, /account name, bank/);
+  await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', prepMin: 25, bank: { accountName: 'Pahuway Cafe', bank: 'GCash', accountNo: '09170001111' }, notify: { emails: true, teamEmails: false } } });
+  const msI = await ok('mStore', { token: pm2 });
+  assert(msI.business.prepMin === 25 && msI.bank.accountNo === '09170001111' && msI.business.notify.teamEmails === false, 'merchant saves preparation time, payout account and email choices');
+  await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', notify: { emails: false } } });
+  const msO = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }] });
+  const msM = MAILS.length; await ok('setStatus', { token: admin, ref: msO.refs[0], status: 'Cancelled' });
+  assert(!MAILS.slice(msM).some(m => /pahuway/i.test(m.to[0]) || m.to[0] === 'mgr@pahuway.ph'), 'a store that turned emails off gets none');
+  await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', notify: { emails: true, teamEmails: true } } });
   // Super Admin setup checklist + approval queues
   const suChk = await ok('adminSetup', { token: admin });
   assert(suChk.checks.find(c => c.key === 'hitpay').ok && suChk.checks.find(c => c.key === 'gemini').ok && suChk.checks.find(c => c.key === 'catalog').ok && suChk.checks.every(c => c.label && (c.ok || c.hint)), 'setup checklist shows what is connected and how to fix the rest');

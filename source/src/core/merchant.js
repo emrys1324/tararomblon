@@ -85,7 +85,7 @@
   A.mStore = async function (p) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
     var tok = Rules.rewardsOf(z).loyverse ? ((await secrets())['loyverse:' + z.id] || (z.id === 'pahuway' && env.loyverseToken) || '') : '';
-    return { business: z, loyverseConnected: !!tok, loyverseAllowed: !!z.loyverseAllowed || z.id === 'pahuway' };
+    return { business: z, loyverseConnected: !!tok, loyverseAllowed: !!z.loyverseAllowed || z.id === 'pahuway', bank: (await payees())['biz:' + z.id] || null };
   };
   A.mSaveStore = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId), f = p.fields || {}; if (!z) err('Business not found.');
@@ -95,6 +95,9 @@
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' }; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
+    if (f.prepMin != null && f.prepMin !== '') { var pm = Math.round(+f.prepMin); if (!(pm >= 0 && pm <= 180)) err('Preparation time must be 0 to 180 minutes.'); z.prepMin = pm; }
+    if (f.notify) z.notify = { emails: f.notify.emails !== false, teamEmails: f.notify.teamEmails !== false };
+    if (f.bank) { var bk = cleanBank(f.bank); if (bk.accountNo || bk.accountName) { if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number for payouts.'); await savePayee('biz:' + z.id, bk); } }
     if (f.stamps) { var sf = f.stamps, Fm = Pricing.store(cat, z.id), ids = Fm ? Fm.items.map(function (x) { return x.id; }) : [];
       if (!Fm && sf.enabled) err('Stamp cards are for food stores.');
       var need = Math.floor(+sf.need || 0); if (sf.enabled && (need < 2 || need > 30)) err('Stamps for a free item must be 2 to 30.');
