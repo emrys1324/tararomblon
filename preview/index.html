@@ -3549,7 +3549,7 @@ const Notif = {
   },
   stop() { clearInterval(this.timer); this.token = null; },
   async poll() {
-    if (!this.token) return;
+    if (!this.token || document.hidden) return;   /* background tabs don't poll (saves server calls); it catches up when shown */
     try {
       const r = await api('feed', { token: this.token, since: this.since });
       const fresh = (r.events || []).filter(e => !this.items.some(x => x.id === e.id));
@@ -3689,7 +3689,7 @@ const Chat = {
     try {
       this.q = q; const r = await api('thread', { token: this.token(), ...q }); loading(false);
       this.cur = r.thread; this.render(r.messages, true); this.markSeen(r.thread);
-      clearInterval(this.timer); this.timer = setInterval(() => this.refresh(), DEMO ? 4000 : 8000);
+      clearInterval(this.timer); this.timer = setInterval(() => { if (!document.hidden) this.refresh(); }, DEMO ? 4000 : 8000);
     } catch (x) { loading(false); toast(x.message); }
   },
   async refresh() {
