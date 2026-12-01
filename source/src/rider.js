@@ -12,6 +12,7 @@ async function initPortal() {
   try { const r = await api('getCatalog'); if (r.catalog) CAT = r.catalog; } catch (e) { }
   const s = await restoreStaff('tr5_staff_rider', me => me.role === 'rider');
   if (s) { if (s.offline) toast('Weak connection. Showing your saved session; it will refresh automatically.'); return start(s.token, s.me); }
+  if (/signup/.test(location.hash)) return riderSignup();   /* links from the website: /rider#signup */
   staffLogin('rider', v => start(v.token, v.me));
 }
 async function start(token, me) {
@@ -65,10 +66,11 @@ function render() {
     <div id="rshare"></div>${offersHtml(on)}<div class="ptabs"><button class="${RP.tab === 'active' ? 'on' : ''}" onclick="RP.tab='active';render()">${ic('bike')} Active${act.length ? ` <i>${act.length}</i>` : ''}</button>
       <button class="${RP.tab === 'earn' ? 'on' : ''}" onclick="RP.tab='earn';render()">${ic('wallet')} Earnings</button>
       <button class="${RP.tab === 'messages' ? 'on' : ''}" onclick="RP.tab='messages';render()">${ic('chat')} Messages${unread ? ` <i>${unread}</i>` : ''}</button>
-      <button class="${RP.tab === 'history' ? 'on' : ''}" onclick="RP.tab='history';render()">${ic('clock')} History</button></div><div id="pbody"></div>`;
+      <button class="${RP.tab === 'history' ? 'on' : ''}" onclick="RP.tab='history';render()">${ic('clock')} History</button>
+      <button class="${RP.tab === 'settings' ? 'on' : ''}" onclick="RP.tab='settings';render()">${ic('gear')} Settings</button></div><div id="pbody"></div>`;
   $('#avT').onchange = async e => { if (!e.target.checked && act.length && !confirm('You still have ' + act.length + ' active deliver' + (act.length === 1 ? 'y' : 'ies') + '. Go offline anyway? You will keep them, but won\'t get new ones.')) { e.target.checked = true; return; } try { const r = await api('rAvailable', { token: RP.token, value: e.target.checked }); RP.me = r.me; toast(r.me.available ? 'You are now available' : 'You are now offline'); render(); } catch (x) { toast(x.message); e.target.checked = !e.target.checked; } };
   Share.sync(); banner(); wireOffers();
-  ({ active: () => vList(act, 'No active deliveries. Stay available to receive new ones.'), history: () => vList(RP.orders.filter(b => !act.includes(b)), 'No past deliveries yet.'), earn: vEarn, messages: vMsgs })[RP.tab]();
+  ({ active: () => vList(act, 'No active deliveries. Stay available to receive new ones.'), history: () => vList(RP.orders.filter(b => !act.includes(b)), 'No past deliveries yet.'), earn: vEarn, messages: vMsgs, settings: vRSettings })[RP.tab]();
 }
 /* Incoming delivery requests from nearby orders: the first rider to accept gets it, then the store is told */
 function offersHtml(on) {
@@ -166,3 +168,88 @@ function vMsgs() {
     <div class="xsec">Customers</div>${Chat.list(cu, { who: 'rider', empty: 'No customer chats yet.' })}<div class="xsec">Stores</div>${Chat.list(st, { who: 'rider', empty: 'No store chats yet.' })}`;
 }
 initPortal();
+
+/* ================= RIDER → SETTINGS ================= */
+const RDAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+async function vRSettings() {
+  const el = $('#pbody'); el.innerHTML = '<div class="empty">Loading…</div>';
+  let r; try { r = await api('rSettings', { token: RP.token }); } catch (x) { el.innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  if (RP.tab !== 'settings') return;
+  const S = r.settings, B = r.bank || {}, f = (id, label, v, type, ph) => `<div class="field"><label>${label}</label><input id="${id}" ${type ? 'type="' + type + '"' : ''} value="${esc(v || '')}" placeholder="${esc(ph || '')}"></div>`;
+  const lic = { verified: ['done', 'Verified'], pending: ['wait', 'Being checked'], rejected: ['bad', 'Not approved'] }[S.licenseStatus] || ['wait', 'Not checked yet'];
+  el.innerHTML = `<div class="acard"><h3><span class="hl">${ic('users')} Profile</span></h3><div class="agrid">${f('rsN', 'Full name', S.name)}${f('rsP', 'Mobile number', S.phone, 'tel')}<div class="field"><label>Home town</label><select id="rsTown">${TOWNS.map(t => `<option ${t === S.town ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div><p class="hint">Email: ${esc(S.email)}</p></div>
+    <div class="acard"><h3><span class="hl">${ic('bike')} Motorcycle</span></h3><div class="agrid">${f('rsV', 'Make and model', S.vehicle, '', 'e.g. Honda Click 125')}${f('rsPl', 'Plate number', S.plate)}</div></div>
+    <div class="acard"><h3><span class="hl">${ic('id')} Driver's license</span><span class="schip ${lic[0]}">${lic[1]}</span></h3>${S.licenseNote ? `<div class="warn">${esc(S.licenseNote)}</div>` : ''}
+      <div class="agrid">${f('rsL', 'License number', S.licenseNo)}${f('rsLx', 'Expiry date', S.licenseExpiry, 'date')}</div><div class="field mt"><label>New license photo (when you renew)</label><input type="file" id="rsLp" accept="image/*"><span class="hint">Tara Romblon checks it again before you get new deliveries.</span></div></div>
+    <div class="acard"><h3><span class="hl">${ic('pin')} Where you deliver</span></h3><p class="hint">Only get delivery requests from stores in these towns. None ticked = any town near you.</p>
+      <div class="chips rstowns">${TOWNS.map(t => `<label><input type="checkbox" data-rtown="${esc(t)}" ${S.towns.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div>
+      <div class="agrid mt">${f('rsK', 'Farthest store from you (km, 0 = no limit)', S.maxKm || '', 'number', '0')}</div></div>
+    <div class="acard"><h3><span class="hl">${ic('clock')} Preferred hours</span></h3><p class="hint">Your usual delivery hours, shown to Tara Romblon. You still go online with the switch at the top.</p>
+      <div class="hours">${RDAYS.map(([d, l]) => { const h = S.schedule[d] || {}; return `<div class="hrow"><label class="tog"><input type="checkbox" id="rs_on_${d}" ${h.on ? 'checked' : ''}> ${l}</label><input type="time" id="rs_f_${d}" value="${esc(h.from || '08:00')}"><span>to</span><input type="time" id="rs_t_${d}" value="${esc(h.to || '20:00')}"></div>`; }).join('')}</div></div>
+    <div class="acard"><h3><span class="hl">${ic('wallet')} Payout account</span></h3><div class="agrid">${f('rsBN', 'Account name', B.accountName)}${f('rsBB', 'Bank or e-wallet', B.bank, '', 'e.g. GCash')}${f('rsBA', 'Account / mobile number', B.accountNo)}</div></div>
+    <div class="acard"><h3><span class="hl">${ic('bell')} Notifications</span></h3><label class="tog"><input type="checkbox" id="rsEm" ${S.notify.emails ? 'checked' : ''}> Email me about my deliveries and payouts</label><div class="field mt"><label>Phone notifications on this device</label></div><div id="pushBox2"></div></div>
+    <div class="err" id="rsErr"></div><div class="savebar show"><span>Settings</span><button class="btn sm" id="rsSave">Save settings</button></div>`;
+  if (typeof Push !== 'undefined') Push.box('#pushBox2', () => RP.token);
+  $('#rsSave').onclick = async () => {
+    const v = id => $('#' + id).value.trim(), schedule = {}; RDAYS.forEach(([d]) => schedule[d] = { on: $('#rs_on_' + d).checked, from: $('#rs_f_' + d).value, to: $('#rs_t_' + d).value });
+    const data = { name: v('rsN'), phone: v('rsP'), town: v('rsTown'), vehicle: v('rsV'), plate: v('rsPl'), towns: [...document.querySelectorAll('[data-rtown]:checked')].map(x => x.dataset.rtown), maxKm: v('rsK') || 0, schedule, notify: { emails: $('#rsEm').checked } };
+    const lp = $('#rsLp').files[0] ? await resizeImage($('#rsLp').files[0], 1600) : '';
+    if (lp || v('rsL') !== (S.licenseNo || '') || v('rsLx') !== (S.licenseExpiry || '')) Object.assign(data, { licenseNo: v('rsL'), licenseExpiry: v('rsLx'), licensePhoto: lp || undefined });
+    const bank = { accountName: v('rsBN'), bank: v('rsBB'), accountNo: v('rsBA') }; if (bank.accountName || bank.accountNo) data.bank = bank;
+    loading(true, 'Saving…');
+    try { const x = await api('rSaveSettings', { token: RP.token, data }); RP.me = Object.assign({}, RP.me, x.me); store('tr5_staff_rider', { token: RP.token, me: RP.me }); loading(false); toast('Settings saved'); vRSettings(); }
+    catch (x) { loading(false); $('#rsErr').textContent = x.message; }
+  };
+}
+
+/* ================= RIDER SIGN-UP WIZARD (in the Rider app) ================= */
+const RS = { step: 0, d: {}, lic: '' };
+const RS_STEPS = [['account', 'users', 'Account'], ['license', 'id', 'Motorcycle & license'], ['area', 'pin', 'Area'], ['payout', 'wallet', 'Payout'], ['review', 'check', 'Submit']];
+function riderSignup() {
+  try { RS.d = JSON.parse(localStorage.getItem('tr_rider_draft') || '{}'); } catch (e) { RS.d = {}; } RS.step = RS.step || 0; $('#ptitle').textContent = 'Become a rider'; rsRender();
+}
+function rsKeep() { try { const c = Object.assign({}, RS.d); delete c.password; delete c.password2; localStorage.setItem('tr_rider_draft', JSON.stringify(c)); } catch (e) { } }
+function rsRender() {
+  const d = RS.d, k = RS_STEPS[RS.step][0], f = (id, label, type, ph, req) => `<div class="field"><label>${label}${req ? ' *' : ''}</label><input data-rs="${id}" ${type ? 'type="' + type + '"' : ''} value="${esc(d[id] || '')}" placeholder="${esc(ph || '')}"></div>`;
+  let body = '';
+  if (k === 'account') body = `<div class="acard"><h3><span class="hl">${ic('users')} Your account</span></h3><div class="agrid">${f('name', 'Full name', '', '', 1)}${f('phone', 'Mobile number', 'tel', '09XX XXX XXXX', 1)}${f('email', 'Email', 'email', '', 1)}</div>
+      <div class="agrid mt">${f('password', 'Create a password (8+ characters)', 'password', '', 1)}${f('password2', 'Confirm password', 'password', '', 1)}</div><p class="hint">You'll sign in to the Rider app with this email and password once you're approved.</p></div>`;
+  if (k === 'license') body = `<div class="acard"><h3><span class="hl">${ic('bike')} Motorcycle & driver's license</span></h3><div class="agrid">${f('vehicle', 'Motorcycle (make / model)', '', 'e.g. Honda Click 125', 1)}${f('plate', 'Plate number', '', '', 1)}${f('licenseNo', "Driver's license number", '', '', 1)}${f('licenseExpiry', 'License expiry', 'date')}</div>
+      <div class="field mt"><label>Photo of your driver's license *</label><input type="file" id="rsLic" accept="image/*">${RS.lic ? `<span class="hint okc">${ic('check', 12)} Photo added</span>` : '<span class="hint">Front side, clear and readable. Only Tara Romblon sees it.</span>'}</div></div>`;
+  if (k === 'area') body = `<div class="acard"><h3><span class="hl">${ic('pin')} Where you'll deliver</span></h3><div class="agrid"><div class="field"><label>Home town *</label><select data-rs="town"><option value="">Choose…</option>${TOWNS.map(t => `<option ${t === d.town ? 'selected' : ''}>${t}</option>`).join('')}</select></div>${f('address', 'Home address (barangay, street)', '', '', 1)}</div>
+      <div class="agrid mt">${f('availability', 'When can you deliver?', '', 'e.g. Weekdays 10 AM - 8 PM')}${f('heardFrom', 'How did you hear about us?')}</div>
+      <div class="field mt"><label>Delivery or riding experience</label><textarea data-rs="experience" rows="3">${esc(d.experience || '')}</textarea></div></div>`;
+  if (k === 'payout') body = `<div class="acard"><h3><span class="hl">${ic('wallet')} Where we pay your earnings</span></h3><div class="agrid">${f('bankName', 'Account name', '', '', 1)}${f('bankBank', 'Bank or e-wallet', '', 'e.g. GCash', 1)}${f('bankNo', 'Account / mobile number', '', '', 1)}</div></div>`;
+  if (k === 'review') body = `<div class="acard"><h3><span class="hl">${ic('check')} Check and send</span></h3><div class="kv">${[['Name', d.name], ['Mobile', d.phone], ['Email', d.email], ['Motorcycle', [d.vehicle, d.plate].filter(Boolean).join(' · ')], ["Driver's license", d.licenseNo + (RS.lic ? ' (photo added)' : ' (no photo yet)')], ['Town', d.town], ['Payout', [d.bankBank, d.bankName].filter(Boolean).join(' · ')]].map(x => `<div><span>${x[0]}</span><b>${esc(x[1] || '—')}</b></div>`).join('')}</div>
+      <p class="hint mt">Tara Romblon checks your details and driver's license within 3 working days and emails you when you can start.</p>
+      <label class="check mt"><input type="checkbox" id="rsAgree"><span>I confirm the details are true, and I agree that Tara Romblon may verify my driver's license and process this information to review my application.</span></label></div>`;
+  $('#root').innerHTML = `<div class="obhead"><h2>Become a delivery rider</h2><p class="meta">Earn from every delivery and choose when you work. Your answers are kept on this phone until you send them.</p>
+    <div class="obsteps">${RS_STEPS.map((x, i) => `<button type="button" class="${i === RS.step ? 'on' : ''} ${i < RS.step ? 'done' : ''}" data-rss="${i}"><span>${i < RS.step ? ic('check', 13) : i + 1}</span>${x[2]}</button>`).join('')}</div></div>
+    ${body}<div class="err" id="rsErr2"></div><div class="obnav"><button class="btn ghost" id="rsPrev">${RS.step ? 'Back' : 'Sign in instead'}</button><button class="btn" id="rsNext">${k === 'review' ? 'Send application' : 'Continue'}</button></div>`;
+  const grab = () => document.querySelectorAll('[data-rs]').forEach(i => { RS.d[i.dataset.rs] = i.value.trim(); });
+  const licIn = $('#rsLic'); if (licIn) licIn.onchange = async () => { if (licIn.files[0]) { RS.lic = await resizeImage(licIn.files[0], 1600); grab(); rsRender(); } };
+  document.querySelectorAll('[data-rss]').forEach(b => b.onclick = () => { grab(); rsKeep(); if (+b.dataset.rss <= RS.step || rsOk(true)) { RS.step = +b.dataset.rss; rsRender(); } });
+  $('#rsPrev').onclick = () => { grab(); rsKeep(); if (!RS.step) { history.replaceState(history.state, '', location.pathname); return staffLogin('rider', v => start(v.token, v.me)); } RS.step--; rsRender(); window.scrollTo(0, 0); };
+  $('#rsNext').onclick = async () => { grab(); rsKeep(); if (k === 'review') return rsSend(); if (rsOk()) { RS.step++; rsRender(); window.scrollTo(0, 0); } };
+}
+function rsOk(quiet) {
+  const d = RS.d, k = RS_STEPS[RS.step][0], bad = m => { if (!quiet) $('#rsErr2').textContent = m; return false; };
+  if (k === 'account') { if (!d.name || !d.phone || !d.email) return bad('Fill in the fields marked *.'); if (!validPhone(d.phone)) return bad('Enter a valid PH mobile number.'); if (!validEmail(d.email)) return bad('Enter a valid email address.');
+    if ((d.password || '').length < 8) return bad('Create a password of at least 8 characters.'); if (d.password !== d.password2) return bad('The passwords do not match.'); }
+  if (k === 'license') { if (!d.vehicle || !d.plate || !d.licenseNo) return bad('Fill in the fields marked *.'); if (!RS.lic) return bad("Add a photo of your driver's license."); }
+  if (k === 'area' && (!d.town || !d.address)) return bad('Choose your town and enter your address.');
+  if (k === 'payout' && (!d.bankName || !d.bankBank || !d.bankNo)) return bad('Enter the account name, bank / e-wallet and account number.');
+  return true;
+}
+async function rsSend() {
+  if (!$('#rsAgree').checked) { $('#rsErr2').textContent = 'Tick the box to confirm your details.'; return; }
+  for (let i = 0; i < 4; i++) { RS.step = i; if (!rsOk(true)) { rsRender(); rsOk(); return; } } RS.step = 4;
+  const d = RS.d, f = { appType: 'rider', name: d.name, phone: d.phone, email: d.email.toLowerCase(), password: d.password, town: d.town, address: d.address, vehicle: d.vehicle, plate: d.plate, licenseNo: d.licenseNo, licenseExpiry: d.licenseExpiry, availability: d.availability, heardFrom: d.heardFrom, experience: d.experience, licensePhoto: RS.lic, bank: { accountName: d.bankName, bank: d.bankBank, accountNo: d.bankNo } };
+  loading(true, 'Sending…');
+  try { await api('submitApplication', { application: f }); loading(false); try { localStorage.removeItem('tr_rider_draft'); } catch (e) { } RS.d = {}; RS.lic = ''; RS.step = 0;
+    $('#root').innerHTML = `<div class="acard obwait"><div class="lmark">${ic('check', 34)}</div><h2>Application sent!</h2><p class="meta">We review your details and driver's license within 3 working days and email <b>${esc(f.email)}</b>. Then sign in here with your email and password.</p>
+      <div class="chk mt">${[['Application sent', 1], ["License check by Tara Romblon", 0], ['Sign in and go online', 0]].map(x => `<div class="chkrow ${x[1] ? 'ok' : ''}"><span class="chkdot">${x[1] ? ic('check', 14) : ''}</span><div><b>${x[0]}</b></div></div>`).join('')}</div>
+      <button class="btn navy mt" onclick="history.replaceState(history.state,'',location.pathname);staffLogin('rider', v => start(v.token, v.me))">Go to sign in</button></div>`; }
+  catch (x) { loading(false); $('#rsErr2').textContent = x.message; }
+}
+

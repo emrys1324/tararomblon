@@ -3,7 +3,11 @@
   A.riderLogin = async function (p) {
     var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
     var n = await pwGate('rider:' + e), s = await env.db.get(T.staff, e);
-    if (!s || s.role !== 'rider') { await env.cache.put('lgn_rider:' + e, String(n + 1), 900); err('This email is not registered as a rider. Tap "Create rider account" to apply.'); }
+    if (!s || s.role !== 'rider') { await env.cache.put('lgn_rider:' + e, String(n + 1), 900);
+      var ap = (await env.db.all(T.app)).filter(function (x) { return x.appType === 'rider' && x.email === e; }).sort(function (x, y) { return String(y.created).localeCompare(String(x.created)); })[0];
+      if (ap && ap.status === 'Rejected') err('Your rider application was not approved. Message Tara Romblon for details, or apply again.');
+      if (ap && ap.status !== 'Approved') err('Your rider application (sent ' + String(ap.created).slice(0, 10) + ') is still being reviewed. We will email you once you are approved.');
+      err('This email is not registered as a rider. Tap "Create rider account" to apply.'); }
     if (s.active === false) err('Your rider account is not active. Contact Beyond Tech Solutions.');
     if (!s.pw) err('NO_PASSWORD: Your rider account has no password yet. Tap "Forgot password?" to set one.');
     if (!(await pwMatches(s, p.password))) await pwFail('rider:' + e, n);
@@ -54,3 +58,27 @@
     await patch(T.staff, who.rec.id || who.email, function (r) { r.loc = loc; r.lastSeen = now(); });
     return { sharing: true, area: !active.length, refs: active.map(function (b) { return b.ref; }) };
   };
+  /* ---------- Rider → Settings: profile, vehicle, license renewal, service towns, distance, preferred hours, payout, emails ---------- */
+  function riderSet(r) { return { name: r.name || '', phone: r.phone || '', email: r.email, town: r.town || '', vehicle: r.vehicle || '', plate: r.plate || '', licenseNo: r.licenseNo || '', licenseExpiry: r.licenseExpiry || '', licenseStatus: r.licenseStatus || '', licenseNote: r.licenseNote || '', towns: r.towns || [], maxKm: r.maxKm || 0, schedule: r.schedule || {}, notify: { emails: !(r.notify && r.notify.emails === false) } }; }
+  A.rSettings = async function (p) { var who = await auth(p.token); if (who.role !== 'rider') err('Riders only.'); return { settings: riderSet(who.rec), bank: (await payees())['rider:' + who.email] || null }; };
+  A.rSaveSettings = async function (p) {
+    var who = await auth(p.token); if (who.role !== 'rider') err('Riders only.'); var r = await env.db.get(T.staff, who.email), d = p.data || {};
+    if (d.name != null) { if (str(d.name, 120).length < 2) err('Enter your full name.'); r.name = str(d.name, 120); }
+    if (d.phone != null) { var mob = Rules.mobile(d.phone); if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).'); r.phone = mob; }
+    if (d.town != null && d.town) { if (!TOWNS_OK(d.town)) err('Choose your home town.'); r.town = d.town; }
+    ['vehicle', 'plate'].forEach(function (k) { if (d[k] != null) { if (!str(d[k], 80)) err(k === 'plate' ? 'Enter your plate number.' : 'Enter your motorcycle make and model.'); r[k] = str(d[k], 80); } });
+    if (d.towns) { if (!Array.isArray(d.towns) || d.towns.length > 17 || d.towns.some(function (t) { return !TOWNS_OK(t); })) err('Choose the towns you deliver in.'); r.towns = d.towns; }
+    if (d.maxKm != null && d.maxKm !== '') { var mk = +d.maxKm; if (!(mk >= 0 && mk <= 30)) err('Distance must be 0 to 30 km (0 = no limit).'); r.maxKm = mk; }
+    if (d.schedule) { var sc = {}; ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].forEach(function (k) { var x = d.schedule[k] || {}; sc[k] = { on: !!x.on, from: /^\d{2}:\d{2}$/.test(x.from) ? x.from : '08:00', to: /^\d{2}:\d{2}$/.test(x.to) ? x.to : '20:00' }; }); r.schedule = sc; }
+    if (d.notify) r.notify = { emails: d.notify.emails !== false };
+    if (d.licensePhoto || d.licenseNo || d.licenseExpiry) {   /* renewed license: back to Super Admin for checking */
+      if (d.licenseNo != null) { if (!str(d.licenseNo, 40)) err("Enter your driver's license number."); r.licenseNo = str(d.licenseNo, 40); }
+      if (d.licenseExpiry != null) r.licenseExpiry = /^\d{4}-\d{2}-\d{2}$/.test(d.licenseExpiry) ? d.licenseExpiry : '';
+      if (d.licensePhoto) { r.licenseFile = (await env.files.save(d.licensePhoto, 'license-' + r.email, true)).id; r.licenseStatus = 'pending'; r.licenseNote = '';
+        await event('rider', r.name + " uploaded a renewed driver's license. Check it in Riders.", ['super'], '', '', ['super'], 'Rider license to check: ' + r.name, r.name + " uploaded a new driver's license photo (" + (r.licenseNo || '') + '). Review it in Super Admin → Riders.', r.email); }
+    }
+    if (d.bank) { var bk = cleanBank(d.bank); if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number.'); await savePayee('rider:' + r.email, bk); }
+    r.updated = now(); await env.db.put(T.staff, r);
+    return { settings: riderSet(r), bank: (await payees())['rider:' + r.email] || null, me: pubStaff(r) };
+  };
+

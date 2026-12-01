@@ -734,6 +734,9 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .obnav{display:flex;justify-content:space-between;gap:10px;margin:16px 0 30px}.obnav .btn{min-width:120px}
 .obwait{text-align:center}.obwait .chk{text-align:left}
 .obrow input{border:1.5px solid var(--line);border-radius:10px;padding:10px 10px;background:#fff;font:inherit;font-size:15px}.obrow input:focus{outline:none;border-color:var(--navy)}.obrow input[type=number]{max-width:96px}
+.rstowns{display:flex;flex-wrap:wrap;gap:6px}.rstowns label{padding:6px 10px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-size:14px;display:inline-flex;gap:6px;align-items:center}.rstowns input{width:auto!important}
+.hrow input[type=time]{border:1.5px solid var(--line);border-radius:8px;padding:6px}
+.hours .hrow{display:grid;grid-template-columns:76px 1fr auto 1fr;gap:6px;align-items:center}.hours .hrow input[type=time]{min-width:0;width:100%}
 
 </style>
 </head>
@@ -1320,7 +1323,8 @@ function createCore(env) {
 
   /* ---------- notifications ---------- */
   async function audEmails(a, cat) {
-    if (a.indexOf('cust:') === 0 || a.indexOf('rider:') === 0) return [a.slice(a.indexOf(':') + 1)];
+    if (a.indexOf('cust:') === 0) return [a.slice(5)];
+    if (a.indexOf('rider:') === 0) { var rr = await env.db.get(T.staff, a.slice(6)); return rr && rr.notify && rr.notify.emails === false ? [] : [a.slice(6)]; }
     var all = await staffAll();
     if (a === 'super') return all.filter(function (s) { return s.role === 'super'; }).map(function (s) { return s.email; }).concat(env.notifyEmail ? [env.notifyEmail] : []);
     if (a.indexOf('biz:') === 0) { var id = a.slice(4), b = biz(cat, id), nt = (b && b.notify) || {}; if (nt.emails === false) return [];   /* the store's own email choices (Merchant → Settings → Notifications) */
@@ -1384,6 +1388,8 @@ function createCore(env) {
     return (await staffAll()).filter(function (r) {
       if (r.role !== 'rider' || r.active === false || !r.available || dec.indexOf(r.email) >= 0) return false;
       if (r.lastSeen && (Date.parse(now()) - Date.parse(r.lastSeen)) > 30 * 6e4) return false;   /* app not open for 30 min */
+      if (r.towns && r.towns.length && S.town && r.towns.indexOf(S.town) < 0) return false;   /* the rider's own service towns (Rider → Settings) */
+      if (+r.maxKm > 0) { var km2 = riderKm(r, S); if (km2 != null && km2 > +r.maxKm) return false; }
       if (wide) return true;
       var k = riderKm(r, S); return k != null ? k <= max : (!S.town || !r.town || r.town === S.town);
     });
@@ -2661,7 +2667,11 @@ function createCore(env) {
   A.riderLogin = async function (p) {
     var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
     var n = await pwGate('rider:' + e), s = await env.db.get(T.staff, e);
-    if (!s || s.role !== 'rider') { await env.cache.put('lgn_rider:' + e, String(n + 1), 900); err('This email is not registered as a rider. Tap "Create rider account" to apply.'); }
+    if (!s || s.role !== 'rider') { await env.cache.put('lgn_rider:' + e, String(n + 1), 900);
+      var ap = (await env.db.all(T.app)).filter(function (x) { return x.appType === 'rider' && x.email === e; }).sort(function (x, y) { return String(y.created).localeCompare(String(x.created)); })[0];
+      if (ap && ap.status === 'Rejected') err('Your rider application was not approved. Message Tara Romblon for details, or apply again.');
+      if (ap && ap.status !== 'Approved') err('Your rider application (sent ' + String(ap.created).slice(0, 10) + ') is still being reviewed. We will email you once you are approved.');
+      err('This email is not registered as a rider. Tap "Create rider account" to apply.'); }
     if (s.active === false) err('Your rider account is not active. Contact Beyond Tech Solutions.');
     if (!s.pw) err('NO_PASSWORD: Your rider account has no password yet. Tap "Forgot password?" to set one.');
     if (!(await pwMatches(s, p.password))) await pwFail('rider:' + e, n);
@@ -2712,6 +2722,30 @@ function createCore(env) {
     await patch(T.staff, who.rec.id || who.email, function (r) { r.loc = loc; r.lastSeen = now(); });
     return { sharing: true, area: !active.length, refs: active.map(function (b) { return b.ref; }) };
   };
+  /* ---------- Rider → Settings: profile, vehicle, license renewal, service towns, distance, preferred hours, payout, emails ---------- */
+  function riderSet(r) { return { name: r.name || '', phone: r.phone || '', email: r.email, town: r.town || '', vehicle: r.vehicle || '', plate: r.plate || '', licenseNo: r.licenseNo || '', licenseExpiry: r.licenseExpiry || '', licenseStatus: r.licenseStatus || '', licenseNote: r.licenseNote || '', towns: r.towns || [], maxKm: r.maxKm || 0, schedule: r.schedule || {}, notify: { emails: !(r.notify && r.notify.emails === false) } }; }
+  A.rSettings = async function (p) { var who = await auth(p.token); if (who.role !== 'rider') err('Riders only.'); return { settings: riderSet(who.rec), bank: (await payees())['rider:' + who.email] || null }; };
+  A.rSaveSettings = async function (p) {
+    var who = await auth(p.token); if (who.role !== 'rider') err('Riders only.'); var r = await env.db.get(T.staff, who.email), d = p.data || {};
+    if (d.name != null) { if (str(d.name, 120).length < 2) err('Enter your full name.'); r.name = str(d.name, 120); }
+    if (d.phone != null) { var mob = Rules.mobile(d.phone); if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).'); r.phone = mob; }
+    if (d.town != null && d.town) { if (!TOWNS_OK(d.town)) err('Choose your home town.'); r.town = d.town; }
+    ['vehicle', 'plate'].forEach(function (k) { if (d[k] != null) { if (!str(d[k], 80)) err(k === 'plate' ? 'Enter your plate number.' : 'Enter your motorcycle make and model.'); r[k] = str(d[k], 80); } });
+    if (d.towns) { if (!Array.isArray(d.towns) || d.towns.length > 17 || d.towns.some(function (t) { return !TOWNS_OK(t); })) err('Choose the towns you deliver in.'); r.towns = d.towns; }
+    if (d.maxKm != null && d.maxKm !== '') { var mk = +d.maxKm; if (!(mk >= 0 && mk <= 30)) err('Distance must be 0 to 30 km (0 = no limit).'); r.maxKm = mk; }
+    if (d.schedule) { var sc = {}; ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].forEach(function (k) { var x = d.schedule[k] || {}; sc[k] = { on: !!x.on, from: /^\d{2}:\d{2}$/.test(x.from) ? x.from : '08:00', to: /^\d{2}:\d{2}$/.test(x.to) ? x.to : '20:00' }; }); r.schedule = sc; }
+    if (d.notify) r.notify = { emails: d.notify.emails !== false };
+    if (d.licensePhoto || d.licenseNo || d.licenseExpiry) {   /* renewed license: back to Super Admin for checking */
+      if (d.licenseNo != null) { if (!str(d.licenseNo, 40)) err("Enter your driver's license number."); r.licenseNo = str(d.licenseNo, 40); }
+      if (d.licenseExpiry != null) r.licenseExpiry = /^\d{4}-\d{2}-\d{2}$/.test(d.licenseExpiry) ? d.licenseExpiry : '';
+      if (d.licensePhoto) { r.licenseFile = (await env.files.save(d.licensePhoto, 'license-' + r.email, true)).id; r.licenseStatus = 'pending'; r.licenseNote = '';
+        await event('rider', r.name + " uploaded a renewed driver's license. Check it in Riders.", ['super'], '', '', ['super'], 'Rider license to check: ' + r.name, r.name + " uploaded a new driver's license photo (" + (r.licenseNo || '') + '). Review it in Super Admin → Riders.', r.email); }
+    }
+    if (d.bank) { var bk = cleanBank(d.bank); if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number.'); await savePayee('rider:' + r.email, bk); }
+    r.updated = now(); await env.db.put(T.staff, r);
+    return { settings: riderSet(r), bank: (await payees())['rider:' + r.email] || null, me: pubStaff(r) };
+  };
+
   /* ===== core module: Super Admin actions (catalog, settings, applications, staff, payouts, refunds) ===== */
   /* Super Admin: calendar links per stay (import from Airbnb etc., export to them) */
   A.adminIcal = async function (p) {
@@ -3348,7 +3382,7 @@ function riderLogin(onDone, email) {
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Sign in</button>
     <button class="link" style="display:block;margin:12px auto 0" id="lgForgot">Forgot password? / Set my password</button>
-    <p class="meta swap">New rider? <a class="link" href="${DEMO ? 'index.html' : '/'}#rider">Create rider account</a></p>
+    <div class="lgnew"><span>New rider?</span><button class="btn ghost full" type="button" onclick="riderSignup()">${ic('bike', 16)} Create rider account</button></div>
     ${DEMO ? `<div class="warn mt"><b>Demo riders</b> (tap to fill; first set a password with "Set my password")<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${esc(s.name || '')}</small></button>`).join('')}</div></div>` : ''}</div>`;
   wireEyes();
   const go = async () => { const e = $('#lgE').value.trim().toLowerCase(), pw = $('#lgP').value;
@@ -3799,6 +3833,7 @@ async function initPortal() {
   try { const r = await api('getCatalog'); if (r.catalog) CAT = r.catalog; } catch (e) { }
   const s = await restoreStaff('tr5_staff_rider', me => me.role === 'rider');
   if (s) { if (s.offline) toast('Weak connection. Showing your saved session; it will refresh automatically.'); return start(s.token, s.me); }
+  if (/signup/.test(location.hash)) return riderSignup();   /* links from the website: /rider#signup */
   staffLogin('rider', v => start(v.token, v.me));
 }
 async function start(token, me) {
@@ -3852,10 +3887,11 @@ function render() {
     <div id="rshare"></div>${offersHtml(on)}<div class="ptabs"><button class="${RP.tab === 'active' ? 'on' : ''}" onclick="RP.tab='active';render()">${ic('bike')} Active${act.length ? ` <i>${act.length}</i>` : ''}</button>
       <button class="${RP.tab === 'earn' ? 'on' : ''}" onclick="RP.tab='earn';render()">${ic('wallet')} Earnings</button>
       <button class="${RP.tab === 'messages' ? 'on' : ''}" onclick="RP.tab='messages';render()">${ic('chat')} Messages${unread ? ` <i>${unread}</i>` : ''}</button>
-      <button class="${RP.tab === 'history' ? 'on' : ''}" onclick="RP.tab='history';render()">${ic('clock')} History</button></div><div id="pbody"></div>`;
+      <button class="${RP.tab === 'history' ? 'on' : ''}" onclick="RP.tab='history';render()">${ic('clock')} History</button>
+      <button class="${RP.tab === 'settings' ? 'on' : ''}" onclick="RP.tab='settings';render()">${ic('gear')} Settings</button></div><div id="pbody"></div>`;
   $('#avT').onchange = async e => { if (!e.target.checked && act.length && !confirm('You still have ' + act.length + ' active deliver' + (act.length === 1 ? 'y' : 'ies') + '. Go offline anyway? You will keep them, but won\'t get new ones.')) { e.target.checked = true; return; } try { const r = await api('rAvailable', { token: RP.token, value: e.target.checked }); RP.me = r.me; toast(r.me.available ? 'You are now available' : 'You are now offline'); render(); } catch (x) { toast(x.message); e.target.checked = !e.target.checked; } };
   Share.sync(); banner(); wireOffers();
-  ({ active: () => vList(act, 'No active deliveries. Stay available to receive new ones.'), history: () => vList(RP.orders.filter(b => !act.includes(b)), 'No past deliveries yet.'), earn: vEarn, messages: vMsgs })[RP.tab]();
+  ({ active: () => vList(act, 'No active deliveries. Stay available to receive new ones.'), history: () => vList(RP.orders.filter(b => !act.includes(b)), 'No past deliveries yet.'), earn: vEarn, messages: vMsgs, settings: vRSettings })[RP.tab]();
 }
 /* Incoming delivery requests from nearby orders: the first rider to accept gets it, then the store is told */
 function offersHtml(on) {
@@ -3953,6 +3989,91 @@ function vMsgs() {
     <div class="xsec">Customers</div>${Chat.list(cu, { who: 'rider', empty: 'No customer chats yet.' })}<div class="xsec">Stores</div>${Chat.list(st, { who: 'rider', empty: 'No store chats yet.' })}`;
 }
 initPortal();
+
+/* ================= RIDER → SETTINGS ================= */
+const RDAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+async function vRSettings() {
+  const el = $('#pbody'); el.innerHTML = '<div class="empty">Loading…</div>';
+  let r; try { r = await api('rSettings', { token: RP.token }); } catch (x) { el.innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  if (RP.tab !== 'settings') return;
+  const S = r.settings, B = r.bank || {}, f = (id, label, v, type, ph) => `<div class="field"><label>${label}</label><input id="${id}" ${type ? 'type="' + type + '"' : ''} value="${esc(v || '')}" placeholder="${esc(ph || '')}"></div>`;
+  const lic = { verified: ['done', 'Verified'], pending: ['wait', 'Being checked'], rejected: ['bad', 'Not approved'] }[S.licenseStatus] || ['wait', 'Not checked yet'];
+  el.innerHTML = `<div class="acard"><h3><span class="hl">${ic('users')} Profile</span></h3><div class="agrid">${f('rsN', 'Full name', S.name)}${f('rsP', 'Mobile number', S.phone, 'tel')}<div class="field"><label>Home town</label><select id="rsTown">${TOWNS.map(t => `<option ${t === S.town ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div><p class="hint">Email: ${esc(S.email)}</p></div>
+    <div class="acard"><h3><span class="hl">${ic('bike')} Motorcycle</span></h3><div class="agrid">${f('rsV', 'Make and model', S.vehicle, '', 'e.g. Honda Click 125')}${f('rsPl', 'Plate number', S.plate)}</div></div>
+    <div class="acard"><h3><span class="hl">${ic('id')} Driver's license</span><span class="schip ${lic[0]}">${lic[1]}</span></h3>${S.licenseNote ? `<div class="warn">${esc(S.licenseNote)}</div>` : ''}
+      <div class="agrid">${f('rsL', 'License number', S.licenseNo)}${f('rsLx', 'Expiry date', S.licenseExpiry, 'date')}</div><div class="field mt"><label>New license photo (when you renew)</label><input type="file" id="rsLp" accept="image/*"><span class="hint">Tara Romblon checks it again before you get new deliveries.</span></div></div>
+    <div class="acard"><h3><span class="hl">${ic('pin')} Where you deliver</span></h3><p class="hint">Only get delivery requests from stores in these towns. None ticked = any town near you.</p>
+      <div class="chips rstowns">${TOWNS.map(t => `<label><input type="checkbox" data-rtown="${esc(t)}" ${S.towns.includes(t) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div>
+      <div class="agrid mt">${f('rsK', 'Farthest store from you (km, 0 = no limit)', S.maxKm || '', 'number', '0')}</div></div>
+    <div class="acard"><h3><span class="hl">${ic('clock')} Preferred hours</span></h3><p class="hint">Your usual delivery hours, shown to Tara Romblon. You still go online with the switch at the top.</p>
+      <div class="hours">${RDAYS.map(([d, l]) => { const h = S.schedule[d] || {}; return `<div class="hrow"><label class="tog"><input type="checkbox" id="rs_on_${d}" ${h.on ? 'checked' : ''}> ${l}</label><input type="time" id="rs_f_${d}" value="${esc(h.from || '08:00')}"><span>to</span><input type="time" id="rs_t_${d}" value="${esc(h.to || '20:00')}"></div>`; }).join('')}</div></div>
+    <div class="acard"><h3><span class="hl">${ic('wallet')} Payout account</span></h3><div class="agrid">${f('rsBN', 'Account name', B.accountName)}${f('rsBB', 'Bank or e-wallet', B.bank, '', 'e.g. GCash')}${f('rsBA', 'Account / mobile number', B.accountNo)}</div></div>
+    <div class="acard"><h3><span class="hl">${ic('bell')} Notifications</span></h3><label class="tog"><input type="checkbox" id="rsEm" ${S.notify.emails ? 'checked' : ''}> Email me about my deliveries and payouts</label><div class="field mt"><label>Phone notifications on this device</label></div><div id="pushBox2"></div></div>
+    <div class="err" id="rsErr"></div><div class="savebar show"><span>Settings</span><button class="btn sm" id="rsSave">Save settings</button></div>`;
+  if (typeof Push !== 'undefined') Push.box('#pushBox2', () => RP.token);
+  $('#rsSave').onclick = async () => {
+    const v = id => $('#' + id).value.trim(), schedule = {}; RDAYS.forEach(([d]) => schedule[d] = { on: $('#rs_on_' + d).checked, from: $('#rs_f_' + d).value, to: $('#rs_t_' + d).value });
+    const data = { name: v('rsN'), phone: v('rsP'), town: v('rsTown'), vehicle: v('rsV'), plate: v('rsPl'), towns: [...document.querySelectorAll('[data-rtown]:checked')].map(x => x.dataset.rtown), maxKm: v('rsK') || 0, schedule, notify: { emails: $('#rsEm').checked } };
+    const lp = $('#rsLp').files[0] ? await resizeImage($('#rsLp').files[0], 1600) : '';
+    if (lp || v('rsL') !== (S.licenseNo || '') || v('rsLx') !== (S.licenseExpiry || '')) Object.assign(data, { licenseNo: v('rsL'), licenseExpiry: v('rsLx'), licensePhoto: lp || undefined });
+    const bank = { accountName: v('rsBN'), bank: v('rsBB'), accountNo: v('rsBA') }; if (bank.accountName || bank.accountNo) data.bank = bank;
+    loading(true, 'Saving…');
+    try { const x = await api('rSaveSettings', { token: RP.token, data }); RP.me = Object.assign({}, RP.me, x.me); store('tr5_staff_rider', { token: RP.token, me: RP.me }); loading(false); toast('Settings saved'); vRSettings(); }
+    catch (x) { loading(false); $('#rsErr').textContent = x.message; }
+  };
+}
+
+/* ================= RIDER SIGN-UP WIZARD (in the Rider app) ================= */
+const RS = { step: 0, d: {}, lic: '' };
+const RS_STEPS = [['account', 'users', 'Account'], ['license', 'id', 'Motorcycle & license'], ['area', 'pin', 'Area'], ['payout', 'wallet', 'Payout'], ['review', 'check', 'Submit']];
+function riderSignup() {
+  try { RS.d = JSON.parse(localStorage.getItem('tr_rider_draft') || '{}'); } catch (e) { RS.d = {}; } RS.step = RS.step || 0; $('#ptitle').textContent = 'Become a rider'; rsRender();
+}
+function rsKeep() { try { const c = Object.assign({}, RS.d); delete c.password; delete c.password2; localStorage.setItem('tr_rider_draft', JSON.stringify(c)); } catch (e) { } }
+function rsRender() {
+  const d = RS.d, k = RS_STEPS[RS.step][0], f = (id, label, type, ph, req) => `<div class="field"><label>${label}${req ? ' *' : ''}</label><input data-rs="${id}" ${type ? 'type="' + type + '"' : ''} value="${esc(d[id] || '')}" placeholder="${esc(ph || '')}"></div>`;
+  let body = '';
+  if (k === 'account') body = `<div class="acard"><h3><span class="hl">${ic('users')} Your account</span></h3><div class="agrid">${f('name', 'Full name', '', '', 1)}${f('phone', 'Mobile number', 'tel', '09XX XXX XXXX', 1)}${f('email', 'Email', 'email', '', 1)}</div>
+      <div class="agrid mt">${f('password', 'Create a password (8+ characters)', 'password', '', 1)}${f('password2', 'Confirm password', 'password', '', 1)}</div><p class="hint">You'll sign in to the Rider app with this email and password once you're approved.</p></div>`;
+  if (k === 'license') body = `<div class="acard"><h3><span class="hl">${ic('bike')} Motorcycle & driver's license</span></h3><div class="agrid">${f('vehicle', 'Motorcycle (make / model)', '', 'e.g. Honda Click 125', 1)}${f('plate', 'Plate number', '', '', 1)}${f('licenseNo', "Driver's license number", '', '', 1)}${f('licenseExpiry', 'License expiry', 'date')}</div>
+      <div class="field mt"><label>Photo of your driver's license *</label><input type="file" id="rsLic" accept="image/*">${RS.lic ? `<span class="hint okc">${ic('check', 12)} Photo added</span>` : '<span class="hint">Front side, clear and readable. Only Tara Romblon sees it.</span>'}</div></div>`;
+  if (k === 'area') body = `<div class="acard"><h3><span class="hl">${ic('pin')} Where you'll deliver</span></h3><div class="agrid"><div class="field"><label>Home town *</label><select data-rs="town"><option value="">Choose…</option>${TOWNS.map(t => `<option ${t === d.town ? 'selected' : ''}>${t}</option>`).join('')}</select></div>${f('address', 'Home address (barangay, street)', '', '', 1)}</div>
+      <div class="agrid mt">${f('availability', 'When can you deliver?', '', 'e.g. Weekdays 10 AM - 8 PM')}${f('heardFrom', 'How did you hear about us?')}</div>
+      <div class="field mt"><label>Delivery or riding experience</label><textarea data-rs="experience" rows="3">${esc(d.experience || '')}</textarea></div></div>`;
+  if (k === 'payout') body = `<div class="acard"><h3><span class="hl">${ic('wallet')} Where we pay your earnings</span></h3><div class="agrid">${f('bankName', 'Account name', '', '', 1)}${f('bankBank', 'Bank or e-wallet', '', 'e.g. GCash', 1)}${f('bankNo', 'Account / mobile number', '', '', 1)}</div></div>`;
+  if (k === 'review') body = `<div class="acard"><h3><span class="hl">${ic('check')} Check and send</span></h3><div class="kv">${[['Name', d.name], ['Mobile', d.phone], ['Email', d.email], ['Motorcycle', [d.vehicle, d.plate].filter(Boolean).join(' · ')], ["Driver's license", d.licenseNo + (RS.lic ? ' (photo added)' : ' (no photo yet)')], ['Town', d.town], ['Payout', [d.bankBank, d.bankName].filter(Boolean).join(' · ')]].map(x => `<div><span>${x[0]}</span><b>${esc(x[1] || '—')}</b></div>`).join('')}</div>
+      <p class="hint mt">Tara Romblon checks your details and driver's license within 3 working days and emails you when you can start.</p>
+      <label class="check mt"><input type="checkbox" id="rsAgree"><span>I confirm the details are true, and I agree that Tara Romblon may verify my driver's license and process this information to review my application.</span></label></div>`;
+  $('#root').innerHTML = `<div class="obhead"><h2>Become a delivery rider</h2><p class="meta">Earn from every delivery and choose when you work. Your answers are kept on this phone until you send them.</p>
+    <div class="obsteps">${RS_STEPS.map((x, i) => `<button type="button" class="${i === RS.step ? 'on' : ''} ${i < RS.step ? 'done' : ''}" data-rss="${i}"><span>${i < RS.step ? ic('check', 13) : i + 1}</span>${x[2]}</button>`).join('')}</div></div>
+    ${body}<div class="err" id="rsErr2"></div><div class="obnav"><button class="btn ghost" id="rsPrev">${RS.step ? 'Back' : 'Sign in instead'}</button><button class="btn" id="rsNext">${k === 'review' ? 'Send application' : 'Continue'}</button></div>`;
+  const grab = () => document.querySelectorAll('[data-rs]').forEach(i => { RS.d[i.dataset.rs] = i.value.trim(); });
+  const licIn = $('#rsLic'); if (licIn) licIn.onchange = async () => { if (licIn.files[0]) { RS.lic = await resizeImage(licIn.files[0], 1600); grab(); rsRender(); } };
+  document.querySelectorAll('[data-rss]').forEach(b => b.onclick = () => { grab(); rsKeep(); if (+b.dataset.rss <= RS.step || rsOk(true)) { RS.step = +b.dataset.rss; rsRender(); } });
+  $('#rsPrev').onclick = () => { grab(); rsKeep(); if (!RS.step) { history.replaceState(history.state, '', location.pathname); return staffLogin('rider', v => start(v.token, v.me)); } RS.step--; rsRender(); window.scrollTo(0, 0); };
+  $('#rsNext').onclick = async () => { grab(); rsKeep(); if (k === 'review') return rsSend(); if (rsOk()) { RS.step++; rsRender(); window.scrollTo(0, 0); } };
+}
+function rsOk(quiet) {
+  const d = RS.d, k = RS_STEPS[RS.step][0], bad = m => { if (!quiet) $('#rsErr2').textContent = m; return false; };
+  if (k === 'account') { if (!d.name || !d.phone || !d.email) return bad('Fill in the fields marked *.'); if (!validPhone(d.phone)) return bad('Enter a valid PH mobile number.'); if (!validEmail(d.email)) return bad('Enter a valid email address.');
+    if ((d.password || '').length < 8) return bad('Create a password of at least 8 characters.'); if (d.password !== d.password2) return bad('The passwords do not match.'); }
+  if (k === 'license') { if (!d.vehicle || !d.plate || !d.licenseNo) return bad('Fill in the fields marked *.'); if (!RS.lic) return bad("Add a photo of your driver's license."); }
+  if (k === 'area' && (!d.town || !d.address)) return bad('Choose your town and enter your address.');
+  if (k === 'payout' && (!d.bankName || !d.bankBank || !d.bankNo)) return bad('Enter the account name, bank / e-wallet and account number.');
+  return true;
+}
+async function rsSend() {
+  if (!$('#rsAgree').checked) { $('#rsErr2').textContent = 'Tick the box to confirm your details.'; return; }
+  for (let i = 0; i < 4; i++) { RS.step = i; if (!rsOk(true)) { rsRender(); rsOk(); return; } } RS.step = 4;
+  const d = RS.d, f = { appType: 'rider', name: d.name, phone: d.phone, email: d.email.toLowerCase(), password: d.password, town: d.town, address: d.address, vehicle: d.vehicle, plate: d.plate, licenseNo: d.licenseNo, licenseExpiry: d.licenseExpiry, availability: d.availability, heardFrom: d.heardFrom, experience: d.experience, licensePhoto: RS.lic, bank: { accountName: d.bankName, bank: d.bankBank, accountNo: d.bankNo } };
+  loading(true, 'Sending…');
+  try { await api('submitApplication', { application: f }); loading(false); try { localStorage.removeItem('tr_rider_draft'); } catch (e) { } RS.d = {}; RS.lic = ''; RS.step = 0;
+    $('#root').innerHTML = `<div class="acard obwait"><div class="lmark">${ic('check', 34)}</div><h2>Application sent!</h2><p class="meta">We review your details and driver's license within 3 working days and email <b>${esc(f.email)}</b>. Then sign in here with your email and password.</p>
+      <div class="chk mt">${[['Application sent', 1], ["License check by Tara Romblon", 0], ['Sign in and go online', 0]].map(x => `<div class="chkrow ${x[1] ? 'ok' : ''}"><span class="chkdot">${x[1] ? ic('check', 14) : ''}</span><div><b>${x[0]}</b></div></div>`).join('')}</div>
+      <button class="btn navy mt" onclick="history.replaceState(history.state,'',location.pathname);staffLogin('rider', v => start(v.token, v.me))">Go to sign in</button></div>`; }
+  catch (x) { loading(false); $('#rsErr2').textContent = x.message; }
+}
+
 
 </script>
 </body>

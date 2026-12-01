@@ -87,7 +87,8 @@
 
   /* ---------- notifications ---------- */
   async function audEmails(a, cat) {
-    if (a.indexOf('cust:') === 0 || a.indexOf('rider:') === 0) return [a.slice(a.indexOf(':') + 1)];
+    if (a.indexOf('cust:') === 0) return [a.slice(5)];
+    if (a.indexOf('rider:') === 0) { var rr = await env.db.get(T.staff, a.slice(6)); return rr && rr.notify && rr.notify.emails === false ? [] : [a.slice(6)]; }
     var all = await staffAll();
     if (a === 'super') return all.filter(function (s) { return s.role === 'super'; }).map(function (s) { return s.email; }).concat(env.notifyEmail ? [env.notifyEmail] : []);
     if (a.indexOf('biz:') === 0) { var id = a.slice(4), b = biz(cat, id), nt = (b && b.notify) || {}; if (nt.emails === false) return [];   /* the store's own email choices (Merchant → Settings → Notifications) */
@@ -151,6 +152,8 @@
     return (await staffAll()).filter(function (r) {
       if (r.role !== 'rider' || r.active === false || !r.available || dec.indexOf(r.email) >= 0) return false;
       if (r.lastSeen && (Date.parse(now()) - Date.parse(r.lastSeen)) > 30 * 6e4) return false;   /* app not open for 30 min */
+      if (r.towns && r.towns.length && S.town && r.towns.indexOf(S.town) < 0) return false;   /* the rider's own service towns (Rider → Settings) */
+      if (+r.maxKm > 0) { var km2 = riderKm(r, S); if (km2 != null && km2 > +r.maxKm) return false; }
       if (wide) return true;
       var k = riderKm(r, S); return k != null ? k <= max : (!S.town || !r.town || r.town === S.town);
     });

@@ -360,6 +360,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('submitApplication', { application: { appType: 'rider', name: 'Paolo', phone: '0920', email: 'paolo@r.ph', address: 'Cabolutan', town: 'San Agustin', vehicle: 'XRM', plate: '789', licenseNo: 'N03', licensePhoto: IMG, password: 'paolo-pass-1', bank: { accountName: 'P', bank: 'GCash', accountNo: '0920' } } });
   const rapp = (await ok('adminData', { token: admin })).applications.find(a => a.appType === 'rider');
   assert(rapp.licenseFile.startsWith('uploads/') && rapp.pw === undefined, 'license photo stored privately; password not shown to admins');
+  await fails('riderLogin', { email: 'paolo@r.ph', password: 'paolo-pass-1' }, /still being reviewed/);
   await ok('adminApproveApplication', { token: admin, id: rapp.id });
   const ad3 = await ok('adminData', { token: admin }), paolo = ad3.staff.find(s => s.email === 'paolo@r.ph');
   assert(paolo && paolo.role === 'rider' && paolo.licenseStatus === 'verified' && paolo.plate === '789' && ad3.payees['rider:paolo@r.ph'].bank === 'GCash', 'approved rider has profile, verified license and payout account');
@@ -1087,6 +1088,19 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(obMe.role === 'manager' && obMe.bizId === 'kape-sabang', 'once approved, the same sign-in becomes the Merchant Admin of the new store');
   const obCat = (await ok('getCatalog')).catalog, obF = obCat.foods.find(f => f.bizId === 'kape-sabang');
   assert(obF && obF.items.length === 2 && obF.items.some(i => i.name === 'Iced Latte' && i.price === 120) && obF.categories.map(c => c.name).join() === 'Coffee,Pastries' && obF.open === false, 'starter menu becomes the store menu (store stays closed until they go live)');
+  // Rider → Settings: profile, vehicle, renewed license, service towns, distance, schedule, payout, emails
+  const rsT = sub_rTok;
+  let rsS = await ok('rSettings', { token: rsT }); assert(rsS.settings.email && 'vehicle' in rsS.settings && 'towns' in rsS.settings, 'rider sees their settings');
+  await fails('rSaveSettings', { token: rsT, data: { maxKm: 99 } }, /0 to 30 km/);
+  await fails('rSaveSettings', { token: rsT, data: { phone: '123' } }, /valid PH mobile/);
+  await fails('rSettings', { token: pm2 }, /Riders only/);
+  rsS = await ok('rSaveSettings', { token: rsT, data: { vehicle: 'Honda Click 125', plate: 'ABC 1234', towns: ['Odiongan'], maxKm: 8, schedule: { mon: { on: true, from: '09:00', to: '17:00' } }, notify: { emails: false }, licenseNo: 'N03-NEW', licensePhoto: IMG } });
+  assert(rsS.settings.vehicle === 'Honda Click 125' && rsS.settings.towns.join() === 'Odiongan' && rsS.settings.maxKm === 8 && rsS.settings.schedule.mon.on && rsS.settings.licenseStatus === 'pending' && DB.events.some(r => r.data.aud.includes('super') && /renewed driver's license/.test(r.data.text)), 'rider saves settings; a renewed license goes back to Super Admin');
+  await ok('rAvailable', { token: rsT, value: true });
+  const rsO = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'delivery', payMethod: 'cod', lat: 12.5720, lng: 122.1330, lines: [{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }] }).catch(e => null);
+  const rsB = rsO && DB.bookings.find(r => r.id === rsO.refs[0]).data;
+  assert(!rsB || !rsB.offer || !(rsB.offer.riders || []).includes('paolo@r.ph'), 'a rider who only delivers in Odiongan is not offered a San Agustin order');
+  await ok('rAvailable', { token: rsT, value: false }); await ok('rSaveSettings', { token: rsT, data: { towns: [], maxKm: 0, notify: { emails: true } } });
   // Super Admin setup checklist + approval queues
   const suChk = await ok('adminSetup', { token: admin });
   assert(suChk.checks.find(c => c.key === 'hitpay').ok && suChk.checks.find(c => c.key === 'gemini').ok && suChk.checks.find(c => c.key === 'catalog').ok && suChk.checks.every(c => c.label && (c.ok || c.hint)), 'setup checklist shows what is connected and how to fix the rest');

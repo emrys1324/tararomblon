@@ -1281,39 +1281,9 @@ function renderRiderApply() {
     <div class="perks"><div class="perk"><b>${ic('wallet')} Earn per delivery</b><span>Your share of each delivery fee, paid out to your bank or e-wallet.</span></div>
       <div class="perk"><b>${ic('clock')} Your schedule</b><span>Switch yourself on or off in the Rider app any time.</span></div>
       <div class="perk"><b>${ic('nav')} Simple app</b><span>Pick-up and drop-off directions, customer contact and in-app chat.</span></div></div>
-    <form id="raForm" class="acard" novalidate><h3>Rider application</h3><p class="meta">Fields with * are required. Beyond Tech Solutions reviews every application and your driver's license before you can start.</p>
-      <div class="row2"><div class="field"><label>Full name *</label><input id="raName" autocomplete="name" maxlength="120"></div><div class="field"><label>Mobile number *</label><input id="raPhone" inputmode="tel" placeholder="09XX XXX XXXX"></div></div>
-      <div class="row2"><div class="field"><label>Email *</label><input id="raEmail" type="email" autocomplete="email"></div><div class="field"><label>Town *</label><select id="raTown">${townOpts}</select></div></div>
-      <div class="row2">${pwField('raPw', 'Create a password for the Rider app *', 'new-password')}${pwField('raPw2', 'Confirm password *', 'new-password')}</div><p class="hint">You'll sign in to the Rider app with your email and this password once you're approved.</p>
-      <div class="field mt"><label>Home address *</label><input id="raAddr" maxlength="200" placeholder="Barangay, street"></div>
-      <div class="row2"><div class="field"><label>Motorcycle (make / model) *</label><input id="raVeh" maxlength="80" placeholder="e.g. Honda Click 125"></div><div class="field"><label>Plate number *</label><input id="raPlate" maxlength="20"></div></div>
-      <div class="row2"><div class="field"><label>Driver's license number *</label><input id="raLic" maxlength="40"></div><div class="field"><label>License expiry</label><input type="date" id="raExp" min="${today}"></div></div>
-      ${uploadField('raLicPhoto', "Photo of your driver's license", 'required', 'Front side, clear and readable. Only Beyond Tech Solutions Super Admins can see it.')}
-      <div class="row2"><div class="field"><label>When can you deliver?</label><input id="raAvail" maxlength="120" placeholder="e.g. Weekdays 10 AM - 8 PM"></div><div class="field"><label>How did you hear about us?</label><select id="raHeard"><option></option><option>Facebook</option><option>Friend</option><option>Saw the app</option><option>Other</option></select></div></div>
-      <div class="field mt"><label>Delivery or riding experience</label><textarea id="raExp2" rows="3" maxlength="800"></textarea></div>
-      <div class="bankbox"><span class="lbl">Bank or e-wallet account for payouts *</span><div class="row2"><div class="field"><label>Account name *</label><input id="raBn" maxlength="120"></div><div class="field"><label>Bank / e-wallet *</label><input id="raBb" maxlength="80" placeholder="e.g. GCash, BPI" list="raBanks"></div></div><div class="field"><label>Account number *</label><input id="raBa" maxlength="40" inputmode="numeric"></div>
-        <datalist id="raBanks">${['GCash', 'Maya', 'BDO', 'BPI', 'Landbank', 'Metrobank', 'UnionBank'].map(x => `<option>${x}</option>`).join('')}</datalist></div>
-      <label class="check"><input type="checkbox" id="raConsent"><span>I confirm the details are true, and I agree that ${esc(CAT.business.name)} / Beyond Tech Solutions may verify my driver's license and process this information to review my application (Data Privacy Act, RA 10173).</span></label>
-      <div class="err" id="raErr"></div><button class="btn full mt" style="padding:15px">Submit rider application</button></form>`;
-  wireUpload('raLicPhoto'); wireEyes();
-  $('#raForm').onsubmit = async e => {
-    e.preventDefault(); const v = id => $('#' + id).value.trim(), err = $('#raErr');
-    const f = { appType: 'rider', name: v('raName'), phone: v('raPhone'), email: v('raEmail').toLowerCase(), town: v('raTown'), address: v('raAddr'), vehicle: v('raVeh'), plate: v('raPlate'), licenseNo: v('raLic'), licenseExpiry: v('raExp'),
-      availability: v('raAvail'), heardFrom: v('raHeard'), experience: v('raExp2'), licensePhoto: UP.raLicPhoto || '', bank: { accountName: v('raBn'), bank: v('raBb'), accountNo: v('raBa') } };
-    if (!f.name || !f.address || !f.vehicle || !f.plate || !f.licenseNo) { err.textContent = 'Please fill in all required fields.'; return; }
-    if (!validPhone(f.phone)) { err.textContent = 'Enter a valid PH mobile number.'; return; }
-    if (!validEmail(f.email)) { err.textContent = 'Enter a valid email address.'; return; }
-    f.password = $('#raPw').value; if (f.password.length < 8) { err.textContent = 'Create a password of at least 8 characters.'; return; } if (f.password !== $('#raPw2').value) { err.textContent = 'The passwords do not match.'; return; }
-    if (!f.licensePhoto) { err.textContent = "Upload a photo of your driver's license."; return; }
-    if (!f.bank.accountName || !f.bank.bank || !f.bank.accountNo) { err.textContent = 'Add your bank or e-wallet account for payouts.'; return; }
-    if (!$('#raConsent').checked) { err.textContent = 'Please tick the confirmation box.'; return; }
-    loading(true, 'Submitting…');
-    try {
-      await api('submitApplication', { application: f }); loading(false);
-      $('#riderBody').innerHTML = `<div class="empty"><div class="big">${ic('check', 40)}</div><h2 style="color:var(--navy)">Salamat, ${esc(f.name.split(' ')[0])}!</h2><p style="max-width:420px;margin:8px auto 0">We received your rider application. We'll check your driver's license and reach out at ${esc(f.phone)} or ${esc(f.email)} within 3 working days.</p><button class="btn navy mt" data-go="home">Back to home</button></div>`;
-      delete $('#riderBody').dataset.ready;
-    } catch (x) { loading(false); err.textContent = x.message; }
-  };
+    <div class="acard" style="text-align:center"><h3 style="justify-content:center">Ready to ride?</h3><p class="meta">Apply in the Rider app in 5 short steps: account, motorcycle & license, area, payout, submit. You can continue later on the same phone.</p>
+      <a class="btn full mt" style="padding:15px" href="${DEMO ? 'rider.html' : '/rider'}#signup">${ic('bike', 16)} Start my rider application</a>
+      <p class="hint mt">Already applied or approved? <a class="link" href="${DEMO ? 'rider.html' : '/rider'}">Sign in to the Rider app</a></p></div>`;
 }
 
 /* ================= SEARCH BARS ================= */
