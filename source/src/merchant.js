@@ -12,11 +12,12 @@ async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
   try { const r = await api('getCatalog'); if (r.catalog) CAT = r.catalog; } catch (e) { }
   CAT = Pricing.norm(CAT);
-  const s = await restoreStaff('tr5_staff_merchant', me => ['manager', 'staff'].includes(me.role));
+  const s = await restoreStaff('tr5_staff_merchant', me => ['manager', 'staff', 'applicant'].includes(me.role));
   if (s) return start(s.token, s.me);
   staffLogin('merchant', v => start(v.token, v.me));
 }
 async function start(token, me) {
+  if (me.role === 'applicant') return onboard(token, me);   /* new business: the sign-up wizard until Super Admin approves */
   /* one email can work for several businesses: pick the last one used on this device, else the first */
   const access = (me.access && me.access.length) ? me.access : [{ bizId: me.bizId, role: me.role }];
   const saved = store('tr5_merchant_biz'), cur = access.find(a => a.bizId === saved) || access[0];
@@ -96,7 +97,21 @@ function vOrders() {
     ${isAdm() ? '' : '<p class="meta" style="margin:-2px 0 12px">Merchant Staff see active orders and today\'s orders. Use the main button to move each order to its next step.</p>'}
     ${list.map(card).join('') || `<div class="empty"><div class="big">${ic('receipt', 40)}</div>Nothing here.</div>`}`;
   $('#mq').oninput = e => { MP.q = e.target.value; const p = e.target.selectionStart; vOrders(); $('#mq').focus(); $('#mq').setSelectionRange(p, p); };
-  wireCards($('#pbody'));
+  wireCards($('#pbody'));  goLiveCard();
+}
+/* new stores: what is left before customers can order (shown to the Merchant Admin until done or hidden) */
+async function goLiveCard() {
+  if (!isAdm() || $('#golive') || store('tr_golive_' + MP.me.bizId) === 'hide') return;
+  const id = MP.me.bizId, z = (CAT.businesses || []).find(b => b.id === id) || {}, F = Pricing.store(CAT, id);
+  const L = [...CAT.stays.filter(x => x.bizId === id), ...CAT.rentals.units.filter(x => x.bizId === id), ...CAT.tours.filter(x => x.bizId === id)];
+  let bank = null; try { bank = (await api('mStore', { token: MP.token })).bank; } catch (e) { }
+  const steps = F ? [['Add your logo or store photo', !!F.photo, "MP.tab='listings';render()"], ['Set your opening hours', !!z.hours, "MP.tab='store';MP.sset='hours';render()"], ['Check your menu and prices', F.items.some(i => +i.price > 0), "MP.tab='listings';render()"],
+      ['Set your delivery fees', !F.deliveryEnabled || Pricing.bands(F).length > 0, "MP.tab='store';MP.sset='delivery';render()"], ['Add your payout account', !!bank, "MP.tab='store';MP.sset='payments';render()"], ['Open your store to customers', !!F.open, "MP.tab='listings';render()"]]
+    : [['Add photos and prices to your listings', L.some(x => x.photo && (+x.rate || +x.dailyRate)), "MP.tab='listings';render()"], ['Add your payout account', !!bank, "MP.tab='store';MP.sset='payments';render()"], ['Turn on at least one listing', L.some(x => x.active), "MP.tab='listings';render()"]];
+  const left = steps.filter(x => !x[1]).length; if (!left || !$('#pbody') || MP.tab !== 'orders') return;
+  $('#pbody').insertAdjacentHTML('afterbegin', `<div class="acard golive" id="golive"><h3><span class="hl">${ic('check')} Finish setting up ${esc(z.name || '')}</span><button class="xbtn" id="glX" aria-label="Hide">${ic('x')}</button></h3>
+    <p class="hint">${steps.length - left} of ${steps.length} done. Customers can order once your store is open.</p><div class="chk">${steps.map(x => `<div class="chkrow ${x[1] ? 'ok' : ''}"><span class="chkdot">${x[1] ? ic('check', 14) : ''}</span><div><b>${x[0]}</b></div>${x[1] ? '' : `<button class="btn ghost sm" onclick="${x[2]}">Go</button>`}</div>`).join('')}</div></div>`);
+  $('#glX').onclick = () => { store('tr_golive_' + MP.me.bizId, 'hide'); $('#golive').remove(); };
 }
 function card(b) {
   const c = b.customer, m = Rules.money(b), subj = encodeURIComponent(`${bizName(b.bizId)} - your ${b.kind === 'food' ? 'order' : 'booking'} ${b.ref}`);
@@ -614,3 +629,92 @@ async function vStore() {
   };
 }
 initPortal();
+
+/* ================= MERCHANT SIGN-UP WIZARD (new businesses, until approved) ================= */
+const OB = { token: null, me: null, a: null, steps: {}, step: 0 };
+const OB_STEPS = [['business', 'store', 'Business'], ['documents', 'doc', 'Documents'], ['payout', 'wallet', 'Payout'], ['listings', 'box', 'First listings'], ['review', 'check', 'Review & submit']];
+const OB_TPL = {
+  Food: [['Coffee shop', [['Americano', 'Coffee', 100], ['Café Latte', 'Coffee', 120], ['Ensaymada', 'Pastries', 45]]], ['Restaurant', [['Chicken Adobo', 'Mains', 150], ['Pancit Canton', 'Mains', 130], ['Plain Rice', 'Sides', 20]]], ['Bakery', [['Pandesal (10 pcs)', 'Bread', 40], ['Ube Cheese Bread', 'Bread', 55], ['Banana Cake', 'Cakes', 180]]]],
+  Stay: [['Rooms', [['Standard Room', '', 1500, 2], ['Family Room', '', 2800, 4]]]], Rental: [['Scooters', [['Scooter 125cc', '', 500], ['Scooter 155cc', '', 700]]]],
+  Tour: [['Island hopping', [['Island Hopping (whole day)', '', 1200]]]], Service: [['Services', [['Service', '', 500]]]] };
+async function onboard(token, me) {
+  OB.token = token; OB.me = me; $('#ptitle').textContent = 'Set up your business';
+  $('#who').innerHTML = `<span>${esc(me.email)}</span><button class="link" onclick="signOutStaff()">Sign out</button>`;
+  $('#root').innerHTML = '<div class="empty">Loading…</div>';
+  try { const r = await api('mOnboard', { token }); OB.a = r.application; OB.steps = r.steps; } catch (x) { $('#root').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  if (['New', 'Contacted'].includes(OB.a.status)) return obWaiting();
+  OB.step = Math.max(0, OB_STEPS.findIndex(s => s[0] !== 'review' && !OB.steps[s[0]])); if (OB.step < 0 || OB.steps.ready) OB.step = 4;
+  obRender();
+}
+function obHead() {
+  return `<div class="obhead"><h2>${OB.a.businessName ? esc(OB.a.businessName) : 'Set up your business'}</h2><p class="meta">A few steps and you can start selling on ${esc(CAT.business.name || 'Tara Romblon')}. Your progress is saved at every step.</p>
+    ${OB.a.status === 'Rejected' ? '<div class="warn">Your earlier application was not approved. Update your details and send it again, or message us for help.</div>' : ''}
+    <div class="obsteps">${OB_STEPS.map((s, i) => `<button type="button" class="${i === OB.step ? 'on' : ''} ${s[0] !== 'review' && OB.steps[s[0]] ? 'done' : ''}" data-obs="${i}"><span>${s[0] !== 'review' && OB.steps[s[0]] ? ic('check', 13) : i + 1}</span>${s[2]}</button>`).join('')}</div></div>`;
+}
+function obRender() {
+  const a = OB.a, k = OB_STEPS[OB.step][0], f = (id, label, v, type, ph, req) => `<div class="field"><label>${label}${req ? ' *' : ''}</label><input id="${id}" ${type ? 'type="' + type + '"' : ''} value="${esc(v || '')}" placeholder="${esc(ph || '')}"></div>`;
+  const up = (id, label, have) => `<div class="field"><label>${label}</label><label class="btn ghost sm obup">${ic('upload', 14)} ${have ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/*" hidden id="${id}"></label>${have ? `<span class="hint okc">${ic('check', 12)} Uploaded</span>` : ''}</div>`;
+  let body = '';
+  if (k === 'business') body = `<div class="acard"><h3><span class=\"hl\">${ic('store')} About your business</span></h3>
+      <div class="field"><label>What kind of business? *</label><div class="obtypes">${Rules.BIZ_TYPES.map(t => `<label class="${a.type === t[0] ? 'on' : ''}"><input type="radio" name="obType" value="${t[0]}" ${a.type === t[0] ? 'checked' : ''}> ${ic({ Food: 'cup', Stay: 'bed', Rental: 'scooter', Tour: 'boat', Service: 'star' }[t[0]], 18)} ${t[0] === 'Service' ? 'Other service' : t[0]}</label>`).join('')}</div></div>
+      <div class="agrid mt">${f('obN', 'Business name', a.businessName, '', 'e.g. Kape Sabang', 1)}<div class="field"><label>Town *</label><select id="obTown"><option value="">Choose…</option>${TOWNS.map(t => `<option ${t === a.town ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+      <div class="mt">${f('obA', 'Address', a.address, '', 'Street, barangay')}</div>
+      <div class="field mt"><label>Describe your business *</label><textarea id="obD" rows="3" placeholder="What you offer, what makes it special">${esc(a.description || '')}</textarea></div>
+      <div class="agrid mt">${f('obC', 'Your name', a.contactName, '', '', 1)}${f('obPos', 'Your role', a.position, '', 'e.g. Owner')}${f('obP', 'Mobile number', a.phone, 'tel', '09XX XXX XXXX', 1)}${f('obW', 'Facebook page / website', a.website)}</div>
+      ${up('obPhoto', 'Logo or photo (optional)', (a.photos || []).length)}</div>`;
+  if (k === 'documents') body = `<div class="acard"><h3><span class=\"hl\">${ic('doc')} Business documents</span></h3><p class="hint">Needed to approve your store. Photos are seen only by Tara Romblon.</p>
+      <div class="agrid">${f('obReg', 'DTI / SEC / CDA registration number', a.registration, '', '', 1)}${f('obPer', "Mayor's / business permit number", a.permits, '', '', 1)}${f('obTin', 'TIN (optional)', a.tin)}</div>
+      ${up('obDocPermit', "Photo of your Mayor's / business permit *", a.docs && a.docs.permit)}${up('obDocReg', 'Photo of your DTI / SEC / CDA certificate (optional)', a.docs && a.docs.registration)}${up('obDocId', "Photo of the owner's valid ID (optional)", a.docs && a.docs.id)}</div>`;
+  if (k === 'payout') body = `<div class="acard"><h3><span class=\"hl\">${ic('wallet')} Where we send your earnings</span></h3><p class="hint">Online payments from customers are paid out to this account.</p>
+      <div class="agrid">${f('obBN', 'Account name', a.bank && a.bank.accountName, '', '', 1)}${f('obBB', 'Bank or e-wallet', a.bank && a.bank.bank, '', 'e.g. GCash, BPI, BDO', 1)}${f('obBA', 'Account / mobile number', a.bank && a.bank.accountNo, '', '', 1)}</div></div>`;
+  if (k === 'listings') { const T = a.type || 'Food', food = T === 'Food', stay = T === 'Stay', tour = T === 'Tour' || T === 'Service', S = a.starter && a.starter.length ? a.starter : [];
+    OB.rows = OB.rows || S.map(x => Object.assign({}, x)); if (!OB.rows.length) OB.rows = [{}];
+    body = `<div class="acard"><h3><span class=\"hl\">${ic('box')} Your first ${food ? 'menu items' : stay ? 'rooms' : tour ? 'tours / services' : 'units'}</span></h3><p class="hint">Start with a few; you can add photos, add-ons and more later in Listings. ${food ? 'Group them by category, e.g. Coffee, Pastries.' : ''}</p>
+      <div class="rowbtns">${(OB_TPL[T] || []).map((t, i) => `<button type="button" class="btn ghost sm" data-obtpl="${i}">Use sample: ${esc(t[0])}</button>`).join('')}</div>
+      <div id="obRows">${OB.rows.map((r, i) => `<div class="obrow"><input data-or="${i}|name" placeholder="${food ? 'Item name' : stay ? 'Room name' : tour ? 'Tour / service name' : 'Unit name'}" value="${esc(r.name || '')}">${food ? `<input data-or="${i}|cat" placeholder="Category" value="${esc(r.cat || '')}">` : ''}<input data-or="${i}|price" type="number" inputmode="decimal" placeholder="${stay ? '₱ / night' : T === 'Rental' ? '₱ / day' : '₱'}" value="${r.price || ''}">${stay || tour ? `<input data-or="${i}|guests" type="number" placeholder="${stay ? 'Guests' : 'Max people'}" value="${r.guests || ''}">` : ''}${stay || T === 'Rental' ? `<input data-or="${i}|deposit" type="number" placeholder="Deposit ₱" value="${r.deposit || ''}">` : ''}<button type="button" class="xbtn" data-ordel="${i}" aria-label="Remove">${ic('x')}</button></div>`).join('')}</div>
+      <button type="button" class="btn ghost sm mt" id="obAddRow">${ic('plus', 14)} Add another</button></div>`; }
+  if (k === 'review') { const s = OB.steps;
+    body = `<div class="acard"><h3><span class=\"hl\">${ic('check')} Ready to send?</span></h3><div class="chk">${OB_STEPS.slice(0, 4).map((x, i) => `<div class="chkrow ${s[x[0]] ? 'ok' : ''}"><span class="chkdot">${s[x[0]] ? ic('check', 14) : ''}</span><div><b>${x[2]}</b><span class="hint">${x[0] === 'business' ? esc([a.businessName, a.type, a.town].filter(Boolean).join(' · ')) : x[0] === 'documents' ? esc([a.registration && 'Registration ' + a.registration, a.permits && 'Permit ' + a.permits].filter(Boolean).join(' · ')) : x[0] === 'payout' ? esc(a.bank ? a.bank.bank + ' · ' + a.bank.accountName : '') : (a.starter || []).length + ' listing(s)'}</span></div>${s[x[0]] ? '' : `<button class="btn ghost sm" data-obs="${i}">Finish</button>`}</div>`).join('')}</div>
+      <p class="hint mt">Tara Romblon reviews your documents within 3 working days. Once approved you can open your store, add photos and start taking orders. A platform fee applies to each completed sale (10% unless agreed otherwise).</p>
+      <label class="check mt"><input type="checkbox" id="obAgree"><span>I confirm these details are true and agree to the Tara Romblon merchant terms.</span></label></div>`; }
+  $('#root').innerHTML = obHead() + body + `<div class="err" id="obErr"></div><div class="obnav">${OB.step ? '<button class="btn ghost" id="obPrev">Back</button>' : '<span></span>'}<button class="btn" id="obNext">${k === 'review' ? 'Send for approval' : 'Save and continue'}</button></div>`;
+  document.querySelectorAll('[data-obs]').forEach(b => b.onclick = async () => { if (k !== 'review' && !(await obSave(true))) return; OB.step = +b.dataset.obs; obRender(); window.scrollTo(0, 0); });
+  document.querySelectorAll('input[name=obType]').forEach(r => r.onchange = () => { document.querySelectorAll('.obtypes label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)); });
+  if ($('#obPrev')) $('#obPrev').onclick = async () => { if (k !== 'review' && !(await obSave(true))) return; OB.step--; obRender(); window.scrollTo(0, 0); };
+  $('#obNext').onclick = async () => { if (k === 'review') return obSubmit(); if (await obSave()) { OB.step = Math.min(4, OB.step + 1); obRender(); window.scrollTo(0, 0); } };
+  if (k === 'listings') { const sync = () => document.querySelectorAll('[data-or]').forEach(i => { const [n, key] = i.dataset.or.split('|'); OB.rows[+n][key] = i.value; });
+    $('#obAddRow').onclick = () => { sync(); OB.rows.push({}); obRender(); };
+    document.querySelectorAll('[data-ordel]').forEach(b => b.onclick = () => { sync(); OB.rows.splice(+b.dataset.ordel, 1); if (!OB.rows.length) OB.rows = [{}]; obRender(); });
+    document.querySelectorAll('[data-obtpl]').forEach(b => b.onclick = () => { const t = OB_TPL[OB.a.type || 'Food'][+b.dataset.obtpl][1]; OB.rows = t.map(x => ({ name: x[0], cat: x[1], price: x[2], guests: x[3] || '' })); obRender(); }); }
+}
+async function obPhoto(id) { const el = $('#' + id); return el && el.files && el.files[0] ? await resizeImage(el.files[0], 1600) : undefined; }
+async function obSave(quiet) {
+  const k = OB_STEPS[OB.step][0], v = id => $('#' + id) ? $('#' + id).value.trim() : undefined; let data = {};
+  if (k === 'business') data = { type: (document.querySelector('input[name=obType]:checked') || {}).value, businessName: v('obN'), town: v('obTown'), address: v('obA'), description: v('obD'), contactName: v('obC'), position: v('obPos'), phone: v('obP'), website: v('obW'), photo: await obPhoto('obPhoto') };
+  if (k === 'documents') data = { registration: v('obReg'), permits: v('obPer'), tin: v('obTin'), doc_permit: await obPhoto('obDocPermit'), doc_registration: await obPhoto('obDocReg'), doc_id: await obPhoto('obDocId') };
+  if (k === 'payout') { const b = { accountName: v('obBN'), bank: v('obBB'), accountNo: v('obBA') }; if (b.accountName || b.bank || b.accountNo || !quiet) data = { bank: b }; }
+  if (k === 'listings') { document.querySelectorAll('[data-or]').forEach(i => { const [n, key] = i.dataset.or.split('|'); OB.rows[+n][key] = i.value; });
+    const rows = OB.rows.filter(r => (r.name || '').trim() || r.price); if (rows.length || !quiet) data = { starter: rows }; }
+  if (!quiet) { if (k === 'business' && !data.type) { $('#obErr').textContent = 'Choose what kind of business it is.'; return false; }
+    if (k === 'business' && (!data.businessName || !data.town || !data.contactName || !data.phone || !data.description)) { $('#obErr').textContent = 'Fill in the fields marked *.'; return false; }
+    if (k === 'documents' && (!data.registration || !data.permits || !(data.doc_permit || (OB.a.docs && OB.a.docs.permit)))) { $('#obErr').textContent = 'Add both numbers and a photo of your permit.'; return false; }
+    if (k === 'listings' && !(data.starter || []).length) { $('#obErr').textContent = 'Add at least one listing with a price.'; return false; } }
+  Object.keys(data).forEach(x => data[x] === undefined && delete data[x]); if (!Object.keys(data).length) return true;
+  loading(true, 'Saving…');
+  try { const r = await api('mOnboardSave', { token: OB.token, data }); OB.a = r.application; OB.steps = r.steps; if (k === 'listings') OB.rows = null; loading(false); return true; }
+  catch (x) { loading(false); if ($('#obErr')) $('#obErr').textContent = x.message; return false; }
+}
+async function obSubmit() {
+  if (!$('#obAgree').checked) { $('#obErr').textContent = 'Tick the box to confirm your details.'; return; }
+  loading(true, 'Sending…');
+  try { const r = await api('mOnboardSubmit', { token: OB.token }); OB.a = r.application; OB.steps = r.steps; loading(false); obWaiting(); }
+  catch (x) { loading(false); $('#obErr').textContent = x.message; }
+}
+function obWaiting() {
+  $('#root').innerHTML = `<div class="acard obwait"><div class="lmark">${ic('clock', 34)}</div><h2>Thanks! We're reviewing ${esc(OB.a.businessName || 'your business')}</h2>
+    <p class="meta">We check your documents within 3 working days and email <b>${esc(OB.me.email)}</b> when your store is approved. Then sign in here to open your store.</p>
+    <div class="chk mt">${[['Account created', 1], ['Details and documents sent', 1], ['Approval by Tara Romblon', 0], ['Open your store', 0]].map(x => `<div class="chkrow ${x[1] ? 'ok' : ''}"><span class="chkdot">${x[1] ? ic('check', 14) : ''}</span><div><b>${x[0]}</b></div></div>`).join('')}</div>
+    <button class="btn ghost mt" id="obCheck">Check status</button></div>`;
+  $('#obCheck').onclick = async () => { loading(true, 'Checking…'); try { const r = await api('staffMe', { token: OB.token }); loading(false); if (r.me.role !== 'applicant') { store('tr5_staff_merchant', { token: OB.token, me: r.me }); location.reload(); } else toast('Still under review. We\'ll email you.'); } catch (x) { loading(false); toast(x.message); } };
+}
+

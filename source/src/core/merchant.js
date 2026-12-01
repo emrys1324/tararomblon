@@ -317,3 +317,47 @@
     return { listing: it };
   };
   A.mTeam = async function (p) { var who = await auth(p.token, 'merchant'); return { team: teamOf(await staffAll(), who.bizId) }; };
+  /* ---------- merchant self-signup: the onboarding wizard (Business → Documents → Payout → First listings → Review & submit).
+     Saved as a draft business application; Super Admin approves it in Business applications. ---------- */
+  var OB_FIELDS = ['businessName', 'type', 'town', 'address', 'contactName', 'position', 'phone', 'website', 'description', 'capacity', 'priceRange', 'registration', 'permits', 'tin'];
+  async function obApp(who) {
+    var apps = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && a.ownerEmail === who.email; }).sort(function (x, y) { return String(y.created).localeCompare(String(x.created)); });
+    var a = apps[0];
+    if (!a) { a = { id: env.uuid(), appType: 'business', created: now(), status: 'Draft', adminNotes: '', ownerEmail: who.email, email: who.email, contactName: who.name || '', photos: [], docs: {}, starter: [], platformFee: { type: 'percent', value: 10 } }; await env.db.put(T.app, a); }
+    return a;
+  }
+  function obPublic(a) { var c = clone(a); delete c.adminNotes; c.docs = Object.keys(a.docs || {}).reduce(function (o, k) { o[k] = !!a.docs[k]; return o; }, {}); return c; }
+  function obSteps(a) {
+    var biz = !!(a.businessName && a.type && a.town && a.contactName && a.phone && a.description), docs = !!(a.registration && a.permits && a.docs && a.docs.permit),
+      bank = !!(a.bank && a.bank.accountName && a.bank.bank && a.bank.accountNo), list = (a.starter || []).length > 0;
+    return { business: biz, documents: docs, payout: bank, listings: list, ready: biz && docs && bank && list };
+  }
+  A.mOnboard = async function (p) { var who = await auth(p.token, 'applicant'), a = await obApp(who); return { application: obPublic(a), steps: obSteps(a), types: Rules.BIZ_TYPES }; };
+  A.mOnboardSave = async function (p) {
+    var who = await auth(p.token, 'applicant'), a = await obApp(who), d = p.data || {};
+    if (['New', 'Contacted'].indexOf(a.status) >= 0) err('Your application was sent and is being reviewed. You can no longer change it here.');
+    OB_FIELDS.forEach(function (k) { if (d[k] != null) a[k] = str(d[k], k === 'description' ? 1500 : 200); });
+    if (d.type != null && Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(d.type) < 0) err('Choose what kind of business it is.');
+    if (d.town != null && d.town && !TOWNS_OK(d.town)) err('Choose a town in Romblon.');
+    if (d.phone && !Rules.mobile(d.phone)) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    if (d.bank) { var bk = cleanBank(d.bank); if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number.'); a.bank = bk; }
+    var DOCS = { permit: "Mayor's / business permit", registration: 'DTI / SEC / CDA certificate', id: "owner's valid ID" };
+    for (var k in DOCS) if (d['doc_' + k]) { a.docs = a.docs || {}; a.docs[k] = (await env.files.save(d['doc_' + k], 'onboard-' + k + '-' + a.id, true)).id; }
+    if (d.photo) { a.photos = [(await env.files.save(d.photo, 'onboard-photo-' + a.id, false)).url].concat((a.photos || []).slice(0, 2)); }
+    if (d.starter) { if (!Array.isArray(d.starter) || d.starter.length > 30) err('Up to 30 starter listings.');
+      a.starter = d.starter.map(function (x) { var o = { name: str(x.name, 80), price: Math.max(0, +x.price || 0), cat: str(x.cat, 40), unit: str(x.unit, 20), guests: Math.max(0, Math.round(+x.guests || 0)), deposit: Math.max(0, +x.deposit || 0), desc: str(x.desc, 200) }; if (!o.name) err('Every listing needs a name.'); if (!(o.price > 0)) err('Enter a price for ' + o.name + '.'); return o; }); }
+    if (d.contactName != null) { var sr = await env.db.get(T.staff, who.email); if (sr) { sr.name = a.contactName; if (a.phone) sr.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.staff, sr); } }
+    if (a.status === 'Rejected') a.status = 'Draft';
+    a.updated = now(); await env.db.put(T.app, a); return { application: obPublic(a), steps: obSteps(a) };
+  };
+  A.mOnboardSubmit = async function (p) {
+    var who = await auth(p.token, 'applicant'), a = await obApp(who), s = obSteps(a);
+    if (['New', 'Contacted'].indexOf(a.status) >= 0) return { application: obPublic(a), steps: s };
+    if (!s.ready) err('Finish every step first: ' + ['business', 'documents', 'payout', 'listings'].filter(function (k) { return !s[k]; }).join(', ') + '.');
+    a.status = 'New'; a.submitted = now(); a.selfServe = true; a.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.app, a);
+    await event('application', 'New business sign-up: ' + a.businessName + ' (' + a.type + ', ' + a.town + ') is ready for review', ['super'], '', '', ['super'], 'New business sign-up: ' + a.businessName,
+      a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n' + (a.starter || []).length + ' starter listings\n\nReview it in Super Admin → Business applications.');
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your documents within 3 working days and email you once your store is approved.\n\nBeyond Tech Solutions'); } catch (x) { }
+    return { application: obPublic(a), steps: obSteps(a) };
+  };
+

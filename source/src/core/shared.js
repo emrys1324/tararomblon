@@ -56,6 +56,7 @@
     if (!s) s = await fromSession(T.staff, token);
     if (!s) err('Please sign in again.');
     var who = { kind: 'staff', role: s.role, bizId: s.bizId || '', email: s.email, name: s.name || s.email, rec: s };
+    if (s.role === 'applicant' && need !== 'applicant' && need !== 'self') err('Your business is not approved yet.');   /* new merchants: onboarding only */
     if (isMerchantRole(s.role)) {
       var acc = accessOf(s), pick = acc.filter(function (a) { return a.bizId === reqBiz; })[0] || acc[0];
       if (reqBiz && pick.bizId !== reqBiz) err('You no longer have access to that business. Please sign in again.');
@@ -730,16 +731,20 @@
   };
   /* staff sign-in */
   A.staffSendOtp = async function (p) {
-    var e = low(p.email), s = await env.db.get(T.staff, e), roles = { admin: ['super'], merchant: ['manager', 'staff'], rider: ['rider'] }[p.portal] || [];
+    var e = low(p.email), s = await env.db.get(T.staff, e), roles = { admin: ['super'], merchant: ['manager', 'staff', 'applicant'], rider: ['rider'] }[p.portal] || [];
+    /* a new business owner creates their account here (Merchant app → Create a business account); the account exists once the code is confirmed */
+    if (p.portal === 'merchant' && p.signup) { if (!validEmail(e)) err('Enter a valid email address.'); if (s && roles.indexOf(s.role) < 0) err('This email already has a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.'); if (!s) await env.cache.put('signup:' + e, '1', 1800); return await code('staff:' + e, e, await catalog()); }
     if (!s || roles.indexOf(s.role) < 0) err(p.portal === 'admin' ? 'This email is not a Super Admin.' : p.portal === 'rider' ? 'This email is not registered as a rider. Ask Beyond Tech Solutions to add you.' : 'This email is not registered to a business. Ask your Merchant Admin or Beyond Tech Solutions to add you.');
     return await code('staff:' + e, e, await catalog());
   };
   A.staffVerifyOtp = async function (p) {
     var e = low(p.email); await check('staff:' + e, p.code);
-    var s = await env.db.get(T.staff, e); if (!s) err('Access removed.');
+    var s = await env.db.get(T.staff, e);
+    if (!s && (await env.cache.get('signup:' + e))) { s = { id: e, email: e, role: 'applicant', name: '', phone: '', tokens: [], sessEpoch: Date.parse(now()), created: now() }; await env.cache.put('signup:' + e, '', 1); }
+    if (!s) err('Access removed.');
     var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
   };
-  A.staffMe = async function (p) { var who = await auth(p.token); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: pubStaff(who.rec) }; };
+  A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: pubStaff(who.rec) }; };
   A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
   function findListing(cat, kind, id, bizId) {
     if (kind === 'stay') return cat.stays.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];

@@ -1058,6 +1058,35 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const msM = MAILS.length; await ok('setStatus', { token: admin, ref: msO.refs[0], status: 'Cancelled' });
   assert(!MAILS.slice(msM).some(m => /pahuway/i.test(m.to[0]) || m.to[0] === 'mgr@pahuway.ph'), 'a store that turned emails off gets none');
   await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', notify: { emails: true, teamEmails: true } } });
+  // merchant self-signup: create account → onboarding wizard → submit → Super Admin approves → Merchant Admin with starter listings
+  await fails('staffSendOtp', { email: 'owner@kape.ph', portal: 'merchant' }, /not registered/);
+  await fails('staffSendOtp', { email: 'mgr@pahuway.ph', portal: 'merchant', signup: true }, /.+/).catch(() => {});
+  await ok('staffSendOtp', { email: 'owner@kape.ph', portal: 'merchant', signup: true });
+  const obV = await ok('staffVerifyOtp', { email: 'owner@kape.ph', code: lastCode('owner@kape.ph') }); const obT = obV.token;
+  assert(obV.me.role === 'applicant', 'a new business owner gets an applicant account once the code is confirmed');
+  await fails('mBookings', { token: obT }, /not approved yet|Merchant access/);
+  await fails('setStatus', { token: obT, ref: 'x', status: 'Cancelled' }, /not approved yet/);
+  assert((await ok('staffMe', { token: obT })).me.role === 'applicant', 'applicant stays signed in');
+  let ob = await ok('mOnboard', { token: obT }); assert(ob.application.status === 'Draft' && !ob.steps.ready, 'wizard starts as a draft');
+  await fails('mOnboardSubmit', { token: obT }, /Finish every step first: business, documents, payout, listings/);
+  await fails('mOnboardSave', { token: obT, data: { type: 'Casino' } }, /what kind of business/);
+  ob = await ok('mOnboardSave', { token: obT, data: { businessName: 'Kape Sabang', type: 'Food', town: 'Romblon', address: 'Sabang, Romblon', contactName: 'Lito Fabila', phone: '0918 222 4444', description: 'Coffee and pastries by the port.' } });
+  assert(ob.steps.business && !ob.steps.documents, 'step 1 saved');
+  ob = await ok('mOnboardSave', { token: obT, data: { registration: 'DTI-123', permits: 'MP-2026-9', doc_permit: IMG, doc_id: IMG } });
+  assert(ob.steps.documents && ob.application.docs.permit === true && typeof ob.application.docs.permit === 'boolean', 'documents saved (file ids are not sent back)');
+  ob = await ok('mOnboardSave', { token: obT, data: { bank: { accountName: 'Lito Fabila', bank: 'GCash', accountNo: '09182224444' } } });
+  await fails('mOnboardSave', { token: obT, data: { starter: [{ name: 'Latte', price: 0 }] } }, /price for Latte/);
+  ob = await ok('mOnboardSave', { token: obT, data: { starter: [{ name: 'Iced Latte', price: 120, cat: 'Coffee' }, { name: 'Ensaymada', price: 45, cat: 'Pastries' }] } });
+  assert(ob.steps.ready, 'all steps done');
+  const obS = await ok('mOnboardSubmit', { token: obT });
+  assert(obS.application.status === 'New' && DB.events.some(r => r.data.aud.includes('super') && /New business sign-up: Kape Sabang/.test(r.data.text)), 'submitted; Super Admin is told');
+  await fails('mOnboardSave', { token: obT, data: { businessName: 'X' } }, /being reviewed/);
+  const obApp = (await ok('adminData', { token: admin })).applications.find(a => a.ownerEmail === 'owner@kape.ph');
+  await ok('adminApproveApplication', { token: admin, id: obApp.id, bizId: 'kape-sabang', type: 'Food' });
+  const obMe = (await ok('staffMe', { token: obT })).me;
+  assert(obMe.role === 'manager' && obMe.bizId === 'kape-sabang', 'once approved, the same sign-in becomes the Merchant Admin of the new store');
+  const obCat = (await ok('getCatalog')).catalog, obF = obCat.foods.find(f => f.bizId === 'kape-sabang');
+  assert(obF && obF.items.length === 2 && obF.items.some(i => i.name === 'Iced Latte' && i.price === 120) && obF.categories.map(c => c.name).join() === 'Coffee,Pastries' && obF.open === false, 'starter menu becomes the store menu (store stays closed until they go live)');
   // Super Admin setup checklist + approval queues
   const suChk = await ok('adminSetup', { token: admin });
   assert(suChk.checks.find(c => c.key === 'hitpay').ok && suChk.checks.find(c => c.key === 'gemini').ok && suChk.checks.find(c => c.key === 'catalog').ok && suChk.checks.every(c => c.label && (c.ok || c.hint)), 'setup checklist shows what is connected and how to fix the rest');

@@ -530,6 +530,7 @@ function createCore(env) {
     if (!s) s = await fromSession(T.staff, token);
     if (!s) err('Please sign in again.');
     var who = { kind: 'staff', role: s.role, bizId: s.bizId || '', email: s.email, name: s.name || s.email, rec: s };
+    if (s.role === 'applicant' && need !== 'applicant' && need !== 'self') err('Your business is not approved yet.');   /* new merchants: onboarding only */
     if (isMerchantRole(s.role)) {
       var acc = accessOf(s), pick = acc.filter(function (a) { return a.bizId === reqBiz; })[0] || acc[0];
       if (reqBiz && pick.bizId !== reqBiz) err('You no longer have access to that business. Please sign in again.');
@@ -1204,16 +1205,20 @@ function createCore(env) {
   };
   /* staff sign-in */
   A.staffSendOtp = async function (p) {
-    var e = low(p.email), s = await env.db.get(T.staff, e), roles = { admin: ['super'], merchant: ['manager', 'staff'], rider: ['rider'] }[p.portal] || [];
+    var e = low(p.email), s = await env.db.get(T.staff, e), roles = { admin: ['super'], merchant: ['manager', 'staff', 'applicant'], rider: ['rider'] }[p.portal] || [];
+    /* a new business owner creates their account here (Merchant app → Create a business account); the account exists once the code is confirmed */
+    if (p.portal === 'merchant' && p.signup) { if (!validEmail(e)) err('Enter a valid email address.'); if (s && roles.indexOf(s.role) < 0) err('This email already has a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.'); if (!s) await env.cache.put('signup:' + e, '1', 1800); return await code('staff:' + e, e, await catalog()); }
     if (!s || roles.indexOf(s.role) < 0) err(p.portal === 'admin' ? 'This email is not a Super Admin.' : p.portal === 'rider' ? 'This email is not registered as a rider. Ask Beyond Tech Solutions to add you.' : 'This email is not registered to a business. Ask your Merchant Admin or Beyond Tech Solutions to add you.');
     return await code('staff:' + e, e, await catalog());
   };
   A.staffVerifyOtp = async function (p) {
     var e = low(p.email); await check('staff:' + e, p.code);
-    var s = await env.db.get(T.staff, e); if (!s) err('Access removed.');
+    var s = await env.db.get(T.staff, e);
+    if (!s && (await env.cache.get('signup:' + e))) { s = { id: e, email: e, role: 'applicant', name: '', phone: '', tokens: [], sessEpoch: Date.parse(now()), created: now() }; await env.cache.put('signup:' + e, '', 1); }
+    if (!s) err('Access removed.');
     var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
   };
-  A.staffMe = async function (p) { var who = await auth(p.token); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: pubStaff(who.rec) }; };
+  A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: pubStaff(who.rec) }; };
   A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
   function findListing(cat, kind, id, bizId) {
     if (kind === 'stay') return cat.stays.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
@@ -1848,6 +1853,50 @@ function createCore(env) {
     return { listing: it };
   };
   A.mTeam = async function (p) { var who = await auth(p.token, 'merchant'); return { team: teamOf(await staffAll(), who.bizId) }; };
+  /* ---------- merchant self-signup: the onboarding wizard (Business → Documents → Payout → First listings → Review & submit).
+     Saved as a draft business application; Super Admin approves it in Business applications. ---------- */
+  var OB_FIELDS = ['businessName', 'type', 'town', 'address', 'contactName', 'position', 'phone', 'website', 'description', 'capacity', 'priceRange', 'registration', 'permits', 'tin'];
+  async function obApp(who) {
+    var apps = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && a.ownerEmail === who.email; }).sort(function (x, y) { return String(y.created).localeCompare(String(x.created)); });
+    var a = apps[0];
+    if (!a) { a = { id: env.uuid(), appType: 'business', created: now(), status: 'Draft', adminNotes: '', ownerEmail: who.email, email: who.email, contactName: who.name || '', photos: [], docs: {}, starter: [], platformFee: { type: 'percent', value: 10 } }; await env.db.put(T.app, a); }
+    return a;
+  }
+  function obPublic(a) { var c = clone(a); delete c.adminNotes; c.docs = Object.keys(a.docs || {}).reduce(function (o, k) { o[k] = !!a.docs[k]; return o; }, {}); return c; }
+  function obSteps(a) {
+    var biz = !!(a.businessName && a.type && a.town && a.contactName && a.phone && a.description), docs = !!(a.registration && a.permits && a.docs && a.docs.permit),
+      bank = !!(a.bank && a.bank.accountName && a.bank.bank && a.bank.accountNo), list = (a.starter || []).length > 0;
+    return { business: biz, documents: docs, payout: bank, listings: list, ready: biz && docs && bank && list };
+  }
+  A.mOnboard = async function (p) { var who = await auth(p.token, 'applicant'), a = await obApp(who); return { application: obPublic(a), steps: obSteps(a), types: Rules.BIZ_TYPES }; };
+  A.mOnboardSave = async function (p) {
+    var who = await auth(p.token, 'applicant'), a = await obApp(who), d = p.data || {};
+    if (['New', 'Contacted'].indexOf(a.status) >= 0) err('Your application was sent and is being reviewed. You can no longer change it here.');
+    OB_FIELDS.forEach(function (k) { if (d[k] != null) a[k] = str(d[k], k === 'description' ? 1500 : 200); });
+    if (d.type != null && Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(d.type) < 0) err('Choose what kind of business it is.');
+    if (d.town != null && d.town && !TOWNS_OK(d.town)) err('Choose a town in Romblon.');
+    if (d.phone && !Rules.mobile(d.phone)) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    if (d.bank) { var bk = cleanBank(d.bank); if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number.'); a.bank = bk; }
+    var DOCS = { permit: "Mayor's / business permit", registration: 'DTI / SEC / CDA certificate', id: "owner's valid ID" };
+    for (var k in DOCS) if (d['doc_' + k]) { a.docs = a.docs || {}; a.docs[k] = (await env.files.save(d['doc_' + k], 'onboard-' + k + '-' + a.id, true)).id; }
+    if (d.photo) { a.photos = [(await env.files.save(d.photo, 'onboard-photo-' + a.id, false)).url].concat((a.photos || []).slice(0, 2)); }
+    if (d.starter) { if (!Array.isArray(d.starter) || d.starter.length > 30) err('Up to 30 starter listings.');
+      a.starter = d.starter.map(function (x) { var o = { name: str(x.name, 80), price: Math.max(0, +x.price || 0), cat: str(x.cat, 40), unit: str(x.unit, 20), guests: Math.max(0, Math.round(+x.guests || 0)), deposit: Math.max(0, +x.deposit || 0), desc: str(x.desc, 200) }; if (!o.name) err('Every listing needs a name.'); if (!(o.price > 0)) err('Enter a price for ' + o.name + '.'); return o; }); }
+    if (d.contactName != null) { var sr = await env.db.get(T.staff, who.email); if (sr) { sr.name = a.contactName; if (a.phone) sr.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.staff, sr); } }
+    if (a.status === 'Rejected') a.status = 'Draft';
+    a.updated = now(); await env.db.put(T.app, a); return { application: obPublic(a), steps: obSteps(a) };
+  };
+  A.mOnboardSubmit = async function (p) {
+    var who = await auth(p.token, 'applicant'), a = await obApp(who), s = obSteps(a);
+    if (['New', 'Contacted'].indexOf(a.status) >= 0) return { application: obPublic(a), steps: s };
+    if (!s.ready) err('Finish every step first: ' + ['business', 'documents', 'payout', 'listings'].filter(function (k) { return !s[k]; }).join(', ') + '.');
+    a.status = 'New'; a.submitted = now(); a.selfServe = true; a.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.app, a);
+    await event('application', 'New business sign-up: ' + a.businessName + ' (' + a.type + ', ' + a.town + ') is ready for review', ['super'], '', '', ['super'], 'New business sign-up: ' + a.businessName,
+      a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n' + (a.starter || []).length + ' starter listings\n\nReview it in Super Admin → Business applications.');
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your documents within 3 working days and email you once your store is approved.\n\nBeyond Tech Solutions'); } catch (x) { }
+    return { application: obPublic(a), steps: obSteps(a) };
+  };
+
   /* ===== core module: rider actions (sign-in, offers, deliveries, location) ===== */
   /* Riders: sign in with email + password */
   A.riderLogin = async function (p) {
@@ -2096,6 +2145,20 @@ function createCore(env) {
     return { payee: await savePayee(party, p.bank) };
   };
   /* Approve a business (creates it, its listings and its Merchant Admin) or a rider application */
+  /* the listings a merchant entered in the onboarding wizard become their first (hidden until they go live) listings */
+  function seedStarter(cat, bid, type, a, town) {
+    var S = (a.starter || []).slice(0, 30); if (!S.length) return;
+    if (type === 'Food') { var F = cat.foods.filter(function (f) { return f.bizId === bid; })[0]; if (!F) return; var cats = {};
+      S.forEach(function (x) { var cn = x.cat || 'Menu', cid = slug(cn) || 'menu'; if (!F.categories.some(function (c) { return c.id === cid; })) F.categories.push({ id: cid, name: cn }); cats[cid] = 1;
+        F.items.push({ id: (slug(x.name) || env.uuid().slice(0, 6)) + '-' + env.uuid().slice(0, 4), catId: cid, name: x.name, desc: x.desc || '', price: x.price, promoPct: 0, photo: '', available: true, addonGroups: [] }); });
+      F.categories = F.categories.filter(function (c) { return cats[c.id] || F.items.some(function (i) { return i.catId === c.id; }); }); if (!F.categories.length) F.categories = [{ id: 'menu', name: 'Menu' }]; }
+    if (type === 'Stay') { cat.stays = cat.stays.filter(function (x) { return !(x.id === bid && x.bizId === bid); });
+      S.forEach(function (x, i) { cat.stays.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, town: town, name: x.name, location: a.address || town + ', Romblon', rate: x.price, maxGuests: x.guests || 2, deposit: x.deposit || 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', amenities: x.desc || '', photo: '', promoPct: 0, active: false }); }); }
+    if (type === 'Rental') { cat.rentals.units = cat.rentals.units.filter(function (u) { return u.bizId !== bid; });
+      S.forEach(function (x, i) { cat.rentals.units.push({ id: bid + '-' + (i + 1), bizId: bid, town: town, name: x.name, desc: x.desc || '', dailyRate: x.price, hourlyRate: 0, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false }); }); }
+    if (type === 'Tour' || type === 'Service') { cat.tours = cat.tours.filter(function (t) { return t.bizId !== bid; });
+      S.forEach(function (x, i) { cat.tours.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, category: type === 'Service' ? 'service' : 'tour', name: x.name, location: a.address || town + ', Romblon', desc: x.desc || '', rate: x.price, rateUnit: x.unit === 'group' ? 'group' : 'person', maxPax: x.guests || 10, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false, durationHours: 2 }); }); }
+  }
   A.adminApproveApplication = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
     if (a.status === 'Approved') err('Already approved.');
@@ -2118,7 +2181,8 @@ function createCore(env) {
     var mgrEmail = low(p.managerEmail || a.email), staff = await staffAll();
     if (!validEmail(mgrEmail)) err('Enter a valid Merchant Admin email.');
     var existing = staff.filter(function (s) { return s.email === mgrEmail; })[0];
-    if (existing && !isMerchantRole(existing.role)) err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
+    if (existing && existing.role === 'applicant') { existing.role = ''; existing.bizId = ''; existing.access = []; }
+    if (existing && existing.role && !isMerchantRole(existing.role)) err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
     cat.businesses.push({ id: bid, name: a.businessName, type: type, town: a.town, email: a.email, phone: a.phone, active: true, platformFee: pf });
     var town = a.town || 'San Agustin', base = { bizId: bid, town: town, photo: '', promoPct: 0 }, cap = Math.max(1, parseInt(a.capacity, 10) || 0);
     if (type === 'Stay') cat.stays.push(Object.assign({ id: bid, name: a.businessName, location: a.address || town + ', Romblon', rate: 0, maxGuests: cap > 1 ? cap : 2, deposit: 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', amenities: a.description, active: false }, base));
@@ -2126,6 +2190,7 @@ function createCore(env) {
     if (type === 'Food') cat.foods.push({ bizId: bid, storeName: a.businessName, town: town, address: a.address || town + ', Romblon', hours: '', lat: p.lat || 12.57, lng: p.lng || 122.13, open: false,
       deliveryEnabled: true, pickupEnabled: true, codEnabled: true, onlineEnabled: true, matrix: clone((cat.foods[0] && cat.foods[0].matrix) || [{ upToKm: 3, fee: 50 }]), categories: [{ id: 'menu', name: 'Menu' }], items: [] });
     if (type === 'Tour' || type === 'Service') cat.tours.push(Object.assign({ id: bid, category: type === 'Service' ? 'service' : 'tour', name: a.businessName, location: a.address || town + ', Romblon', desc: a.description, rate: 0, rateUnit: 'person', maxPax: cap > 1 ? cap : 10, durationHours: type === 'Service' ? 1 : 4, times: '08:00', deposit: 0, active: false }, base));
+    seedStarter(cat, bid, type, a, town);
     await env.db.kvPut('catalog', cat);
     if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
     else await env.db.put(T.staff, setAccess({ id: mgrEmail, email: mgrEmail, name: str(p.managerName || a.contactName, 80), phone: a.phone || '', tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: 'manager' }]));

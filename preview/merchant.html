@@ -722,6 +722,18 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .chkdot{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:#fff}.chkrow.ok .chkdot{background:#2e8b57;border-color:#2e8b57}
 .qn{min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--coral);color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
 .ssecs button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:14px;white-space:nowrap}.ssecs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.lgnew{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:8px;text-align:center}.lgnew span{color:var(--mute);font-size:14px}
+.obhead h2{margin:4px 0 2px}.obsteps{display:flex;gap:6px;overflow-x:auto;margin:14px 0 12px;scrollbar-width:none}.obsteps::-webkit-scrollbar{display:none}
+.obsteps button{flex:none;display:inline-flex;align-items:center;gap:6px;padding:7px 12px 7px 7px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13.5px;color:var(--navy)}
+.obsteps button span{width:22px;height:22px;border-radius:50%;background:var(--marble-2);display:grid;place-items:center;font-size:12px}
+.obsteps button.on{border-color:var(--navy)}.obsteps button.on span{background:var(--navy);color:#fff}.obsteps button.done span{background:#2e8b57;color:#fff}
+.obtypes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.obtypes label{display:flex;align-items:center;gap:8px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-weight:700;cursor:pointer}
+.obtypes label.on{border-color:var(--navy);background:#eef3fb}.obtypes input{width:auto!important}
+.obup{margin-top:4px}.okc{color:#2e8b57;margin-left:8px}
+.obrow{display:flex;gap:6px;margin-top:8px;align-items:center}.obrow input{flex:1;min-width:0}.obrow input[data-or$='|name']{flex:2}
+.obnav{display:flex;justify-content:space-between;gap:10px;margin:16px 0 30px}.obnav .btn{min-width:120px}
+.obwait{text-align:center}.obwait .chk{text-align:left}
+.obrow input{border:1.5px solid var(--line);border-radius:10px;padding:10px 10px;background:#fff;font:inherit;font-size:15px}.obrow input:focus{outline:none;border-color:var(--navy)}.obrow input[type=number]{max-width:96px}
 
 </style>
 </head>
@@ -1277,6 +1289,7 @@ function createCore(env) {
     if (!s) s = await fromSession(T.staff, token);
     if (!s) err('Please sign in again.');
     var who = { kind: 'staff', role: s.role, bizId: s.bizId || '', email: s.email, name: s.name || s.email, rec: s };
+    if (s.role === 'applicant' && need !== 'applicant' && need !== 'self') err('Your business is not approved yet.');   /* new merchants: onboarding only */
     if (isMerchantRole(s.role)) {
       var acc = accessOf(s), pick = acc.filter(function (a) { return a.bizId === reqBiz; })[0] || acc[0];
       if (reqBiz && pick.bizId !== reqBiz) err('You no longer have access to that business. Please sign in again.');
@@ -1951,16 +1964,20 @@ function createCore(env) {
   };
   /* staff sign-in */
   A.staffSendOtp = async function (p) {
-    var e = low(p.email), s = await env.db.get(T.staff, e), roles = { admin: ['super'], merchant: ['manager', 'staff'], rider: ['rider'] }[p.portal] || [];
+    var e = low(p.email), s = await env.db.get(T.staff, e), roles = { admin: ['super'], merchant: ['manager', 'staff', 'applicant'], rider: ['rider'] }[p.portal] || [];
+    /* a new business owner creates their account here (Merchant app → Create a business account); the account exists once the code is confirmed */
+    if (p.portal === 'merchant' && p.signup) { if (!validEmail(e)) err('Enter a valid email address.'); if (s && roles.indexOf(s.role) < 0) err('This email already has a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.'); if (!s) await env.cache.put('signup:' + e, '1', 1800); return await code('staff:' + e, e, await catalog()); }
     if (!s || roles.indexOf(s.role) < 0) err(p.portal === 'admin' ? 'This email is not a Super Admin.' : p.portal === 'rider' ? 'This email is not registered as a rider. Ask Beyond Tech Solutions to add you.' : 'This email is not registered to a business. Ask your Merchant Admin or Beyond Tech Solutions to add you.');
     return await code('staff:' + e, e, await catalog());
   };
   A.staffVerifyOtp = async function (p) {
     var e = low(p.email); await check('staff:' + e, p.code);
-    var s = await env.db.get(T.staff, e); if (!s) err('Access removed.');
+    var s = await env.db.get(T.staff, e);
+    if (!s && (await env.cache.get('signup:' + e))) { s = { id: e, email: e, role: 'applicant', name: '', phone: '', tokens: [], sessEpoch: Date.parse(now()), created: now() }; await env.cache.put('signup:' + e, '', 1); }
+    if (!s) err('Access removed.');
     var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
   };
-  A.staffMe = async function (p) { var who = await auth(p.token); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: pubStaff(who.rec) }; };
+  A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: pubStaff(who.rec) }; };
   A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
   function findListing(cat, kind, id, bizId) {
     if (kind === 'stay') return cat.stays.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
@@ -2595,6 +2612,50 @@ function createCore(env) {
     return { listing: it };
   };
   A.mTeam = async function (p) { var who = await auth(p.token, 'merchant'); return { team: teamOf(await staffAll(), who.bizId) }; };
+  /* ---------- merchant self-signup: the onboarding wizard (Business → Documents → Payout → First listings → Review & submit).
+     Saved as a draft business application; Super Admin approves it in Business applications. ---------- */
+  var OB_FIELDS = ['businessName', 'type', 'town', 'address', 'contactName', 'position', 'phone', 'website', 'description', 'capacity', 'priceRange', 'registration', 'permits', 'tin'];
+  async function obApp(who) {
+    var apps = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && a.ownerEmail === who.email; }).sort(function (x, y) { return String(y.created).localeCompare(String(x.created)); });
+    var a = apps[0];
+    if (!a) { a = { id: env.uuid(), appType: 'business', created: now(), status: 'Draft', adminNotes: '', ownerEmail: who.email, email: who.email, contactName: who.name || '', photos: [], docs: {}, starter: [], platformFee: { type: 'percent', value: 10 } }; await env.db.put(T.app, a); }
+    return a;
+  }
+  function obPublic(a) { var c = clone(a); delete c.adminNotes; c.docs = Object.keys(a.docs || {}).reduce(function (o, k) { o[k] = !!a.docs[k]; return o; }, {}); return c; }
+  function obSteps(a) {
+    var biz = !!(a.businessName && a.type && a.town && a.contactName && a.phone && a.description), docs = !!(a.registration && a.permits && a.docs && a.docs.permit),
+      bank = !!(a.bank && a.bank.accountName && a.bank.bank && a.bank.accountNo), list = (a.starter || []).length > 0;
+    return { business: biz, documents: docs, payout: bank, listings: list, ready: biz && docs && bank && list };
+  }
+  A.mOnboard = async function (p) { var who = await auth(p.token, 'applicant'), a = await obApp(who); return { application: obPublic(a), steps: obSteps(a), types: Rules.BIZ_TYPES }; };
+  A.mOnboardSave = async function (p) {
+    var who = await auth(p.token, 'applicant'), a = await obApp(who), d = p.data || {};
+    if (['New', 'Contacted'].indexOf(a.status) >= 0) err('Your application was sent and is being reviewed. You can no longer change it here.');
+    OB_FIELDS.forEach(function (k) { if (d[k] != null) a[k] = str(d[k], k === 'description' ? 1500 : 200); });
+    if (d.type != null && Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(d.type) < 0) err('Choose what kind of business it is.');
+    if (d.town != null && d.town && !TOWNS_OK(d.town)) err('Choose a town in Romblon.');
+    if (d.phone && !Rules.mobile(d.phone)) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    if (d.bank) { var bk = cleanBank(d.bank); if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number.'); a.bank = bk; }
+    var DOCS = { permit: "Mayor's / business permit", registration: 'DTI / SEC / CDA certificate', id: "owner's valid ID" };
+    for (var k in DOCS) if (d['doc_' + k]) { a.docs = a.docs || {}; a.docs[k] = (await env.files.save(d['doc_' + k], 'onboard-' + k + '-' + a.id, true)).id; }
+    if (d.photo) { a.photos = [(await env.files.save(d.photo, 'onboard-photo-' + a.id, false)).url].concat((a.photos || []).slice(0, 2)); }
+    if (d.starter) { if (!Array.isArray(d.starter) || d.starter.length > 30) err('Up to 30 starter listings.');
+      a.starter = d.starter.map(function (x) { var o = { name: str(x.name, 80), price: Math.max(0, +x.price || 0), cat: str(x.cat, 40), unit: str(x.unit, 20), guests: Math.max(0, Math.round(+x.guests || 0)), deposit: Math.max(0, +x.deposit || 0), desc: str(x.desc, 200) }; if (!o.name) err('Every listing needs a name.'); if (!(o.price > 0)) err('Enter a price for ' + o.name + '.'); return o; }); }
+    if (d.contactName != null) { var sr = await env.db.get(T.staff, who.email); if (sr) { sr.name = a.contactName; if (a.phone) sr.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.staff, sr); } }
+    if (a.status === 'Rejected') a.status = 'Draft';
+    a.updated = now(); await env.db.put(T.app, a); return { application: obPublic(a), steps: obSteps(a) };
+  };
+  A.mOnboardSubmit = async function (p) {
+    var who = await auth(p.token, 'applicant'), a = await obApp(who), s = obSteps(a);
+    if (['New', 'Contacted'].indexOf(a.status) >= 0) return { application: obPublic(a), steps: s };
+    if (!s.ready) err('Finish every step first: ' + ['business', 'documents', 'payout', 'listings'].filter(function (k) { return !s[k]; }).join(', ') + '.');
+    a.status = 'New'; a.submitted = now(); a.selfServe = true; a.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.app, a);
+    await event('application', 'New business sign-up: ' + a.businessName + ' (' + a.type + ', ' + a.town + ') is ready for review', ['super'], '', '', ['super'], 'New business sign-up: ' + a.businessName,
+      a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n' + (a.starter || []).length + ' starter listings\n\nReview it in Super Admin → Business applications.');
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your documents within 3 working days and email you once your store is approved.\n\nBeyond Tech Solutions'); } catch (x) { }
+    return { application: obPublic(a), steps: obSteps(a) };
+  };
+
   /* ===== core module: rider actions (sign-in, offers, deliveries, location) ===== */
   /* Riders: sign in with email + password */
   A.riderLogin = async function (p) {
@@ -2843,6 +2904,20 @@ function createCore(env) {
     return { payee: await savePayee(party, p.bank) };
   };
   /* Approve a business (creates it, its listings and its Merchant Admin) or a rider application */
+  /* the listings a merchant entered in the onboarding wizard become their first (hidden until they go live) listings */
+  function seedStarter(cat, bid, type, a, town) {
+    var S = (a.starter || []).slice(0, 30); if (!S.length) return;
+    if (type === 'Food') { var F = cat.foods.filter(function (f) { return f.bizId === bid; })[0]; if (!F) return; var cats = {};
+      S.forEach(function (x) { var cn = x.cat || 'Menu', cid = slug(cn) || 'menu'; if (!F.categories.some(function (c) { return c.id === cid; })) F.categories.push({ id: cid, name: cn }); cats[cid] = 1;
+        F.items.push({ id: (slug(x.name) || env.uuid().slice(0, 6)) + '-' + env.uuid().slice(0, 4), catId: cid, name: x.name, desc: x.desc || '', price: x.price, promoPct: 0, photo: '', available: true, addonGroups: [] }); });
+      F.categories = F.categories.filter(function (c) { return cats[c.id] || F.items.some(function (i) { return i.catId === c.id; }); }); if (!F.categories.length) F.categories = [{ id: 'menu', name: 'Menu' }]; }
+    if (type === 'Stay') { cat.stays = cat.stays.filter(function (x) { return !(x.id === bid && x.bizId === bid); });
+      S.forEach(function (x, i) { cat.stays.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, town: town, name: x.name, location: a.address || town + ', Romblon', rate: x.price, maxGuests: x.guests || 2, deposit: x.deposit || 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', amenities: x.desc || '', photo: '', promoPct: 0, active: false }); }); }
+    if (type === 'Rental') { cat.rentals.units = cat.rentals.units.filter(function (u) { return u.bizId !== bid; });
+      S.forEach(function (x, i) { cat.rentals.units.push({ id: bid + '-' + (i + 1), bizId: bid, town: town, name: x.name, desc: x.desc || '', dailyRate: x.price, hourlyRate: 0, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false }); }); }
+    if (type === 'Tour' || type === 'Service') { cat.tours = cat.tours.filter(function (t) { return t.bizId !== bid; });
+      S.forEach(function (x, i) { cat.tours.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, category: type === 'Service' ? 'service' : 'tour', name: x.name, location: a.address || town + ', Romblon', desc: x.desc || '', rate: x.price, rateUnit: x.unit === 'group' ? 'group' : 'person', maxPax: x.guests || 10, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false, durationHours: 2 }); }); }
+  }
   A.adminApproveApplication = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
     if (a.status === 'Approved') err('Already approved.');
@@ -2865,7 +2940,8 @@ function createCore(env) {
     var mgrEmail = low(p.managerEmail || a.email), staff = await staffAll();
     if (!validEmail(mgrEmail)) err('Enter a valid Merchant Admin email.');
     var existing = staff.filter(function (s) { return s.email === mgrEmail; })[0];
-    if (existing && !isMerchantRole(existing.role)) err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
+    if (existing && existing.role === 'applicant') { existing.role = ''; existing.bizId = ''; existing.access = []; }
+    if (existing && existing.role && !isMerchantRole(existing.role)) err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
     cat.businesses.push({ id: bid, name: a.businessName, type: type, town: a.town, email: a.email, phone: a.phone, active: true, platformFee: pf });
     var town = a.town || 'San Agustin', base = { bizId: bid, town: town, photo: '', promoPct: 0 }, cap = Math.max(1, parseInt(a.capacity, 10) || 0);
     if (type === 'Stay') cat.stays.push(Object.assign({ id: bid, name: a.businessName, location: a.address || town + ', Romblon', rate: 0, maxGuests: cap > 1 ? cap : 2, deposit: 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', amenities: a.description, active: false }, base));
@@ -2873,6 +2949,7 @@ function createCore(env) {
     if (type === 'Food') cat.foods.push({ bizId: bid, storeName: a.businessName, town: town, address: a.address || town + ', Romblon', hours: '', lat: p.lat || 12.57, lng: p.lng || 122.13, open: false,
       deliveryEnabled: true, pickupEnabled: true, codEnabled: true, onlineEnabled: true, matrix: clone((cat.foods[0] && cat.foods[0].matrix) || [{ upToKm: 3, fee: 50 }]), categories: [{ id: 'menu', name: 'Menu' }], items: [] });
     if (type === 'Tour' || type === 'Service') cat.tours.push(Object.assign({ id: bid, category: type === 'Service' ? 'service' : 'tour', name: a.businessName, location: a.address || town + ', Romblon', desc: a.description, rate: 0, rateUnit: 'person', maxPax: cap > 1 ? cap : 10, durationHours: type === 'Service' ? 1 : 4, times: '08:00', deposit: 0, active: false }, base));
+    seedStarter(cat, bid, type, a, town);
     await env.db.kvPut('catalog', cat);
     if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
     else await env.db.put(T.staff, setAccess({ id: mgrEmail, email: mgrEmail, name: str(p.managerName || a.contactName, 80), phone: a.phone || '', tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: 'manager' }]));
@@ -3307,13 +3384,15 @@ function staffLogin(portal, onDone) {
   let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => roles.indexOf(s.role) >= 0); }
   root.innerHTML = `<div class="acard login"><div class="lmark">${ic(portal === 'admin' ? 'shield' : portal === 'rider' ? 'bike' : 'store', 34)}</div><h2>${title}</h2><p class="meta">Sign in with your registered email. We'll send a 6-digit code.</p>
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email"></div><div class="err" id="lgErr"></div>
-    <button class="btn navy full mt" id="lgBtn">Send code</button>
+    <button class="btn navy full mt" id="lgBtn">Send code</button>${portal === 'merchant' ? `<div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button></div>` : ''}
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill)<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
+  let signup = false;
+  if ($('#lgNew')) $('#lgNew').onclick = () => { signup = true; root.querySelector('.login h2').textContent = 'Create a business account'; root.querySelector('.login .meta').textContent = 'Enter the email you will use for your business. We\'ll send a 6-digit code, then guide you through setting up your store.'; $('#lgBtn').textContent = 'Send code'; $('#lgNew').parentElement.remove(); $('#lgE').focus(); };
   $('#lgBtn').onclick = async () => {
     const email = $('#lgE').value.trim().toLowerCase(); if (!validEmail(email)) { $('#lgErr').textContent = 'Enter a valid email.'; return; }
     loading(true, 'Sending code…');
     try {
-      const r = await api('staffSendOtp', { email, portal }); loading(false);
+      const r = await api('staffSendOtp', { email, portal, signup }); loading(false);
       root.querySelector('.login').innerHTML = `<div class="lmark">${ic('mail', 34)}</div><h2>Enter your code</h2><p class="meta">Sent to <b>${esc(email)}</b>.</p>${r.demoCode ? `<div class="warn">Demo code: <b>${r.demoCode}</b></div>` : ''}
         <div class="field mt"><input id="lgC" class="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${r.demoCode || ''}"></div><div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgV">Verify</button>`;
       $('#lgV').onclick = async () => {
@@ -3720,11 +3799,12 @@ async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
   try { const r = await api('getCatalog'); if (r.catalog) CAT = r.catalog; } catch (e) { }
   CAT = Pricing.norm(CAT);
-  const s = await restoreStaff('tr5_staff_merchant', me => ['manager', 'staff'].includes(me.role));
+  const s = await restoreStaff('tr5_staff_merchant', me => ['manager', 'staff', 'applicant'].includes(me.role));
   if (s) return start(s.token, s.me);
   staffLogin('merchant', v => start(v.token, v.me));
 }
 async function start(token, me) {
+  if (me.role === 'applicant') return onboard(token, me);   /* new business: the sign-up wizard until Super Admin approves */
   /* one email can work for several businesses: pick the last one used on this device, else the first */
   const access = (me.access && me.access.length) ? me.access : [{ bizId: me.bizId, role: me.role }];
   const saved = store('tr5_merchant_biz'), cur = access.find(a => a.bizId === saved) || access[0];
@@ -3804,7 +3884,21 @@ function vOrders() {
     ${isAdm() ? '' : '<p class="meta" style="margin:-2px 0 12px">Merchant Staff see active orders and today\'s orders. Use the main button to move each order to its next step.</p>'}
     ${list.map(card).join('') || `<div class="empty"><div class="big">${ic('receipt', 40)}</div>Nothing here.</div>`}`;
   $('#mq').oninput = e => { MP.q = e.target.value; const p = e.target.selectionStart; vOrders(); $('#mq').focus(); $('#mq').setSelectionRange(p, p); };
-  wireCards($('#pbody'));
+  wireCards($('#pbody'));  goLiveCard();
+}
+/* new stores: what is left before customers can order (shown to the Merchant Admin until done or hidden) */
+async function goLiveCard() {
+  if (!isAdm() || $('#golive') || store('tr_golive_' + MP.me.bizId) === 'hide') return;
+  const id = MP.me.bizId, z = (CAT.businesses || []).find(b => b.id === id) || {}, F = Pricing.store(CAT, id);
+  const L = [...CAT.stays.filter(x => x.bizId === id), ...CAT.rentals.units.filter(x => x.bizId === id), ...CAT.tours.filter(x => x.bizId === id)];
+  let bank = null; try { bank = (await api('mStore', { token: MP.token })).bank; } catch (e) { }
+  const steps = F ? [['Add your logo or store photo', !!F.photo, "MP.tab='listings';render()"], ['Set your opening hours', !!z.hours, "MP.tab='store';MP.sset='hours';render()"], ['Check your menu and prices', F.items.some(i => +i.price > 0), "MP.tab='listings';render()"],
+      ['Set your delivery fees', !F.deliveryEnabled || Pricing.bands(F).length > 0, "MP.tab='store';MP.sset='delivery';render()"], ['Add your payout account', !!bank, "MP.tab='store';MP.sset='payments';render()"], ['Open your store to customers', !!F.open, "MP.tab='listings';render()"]]
+    : [['Add photos and prices to your listings', L.some(x => x.photo && (+x.rate || +x.dailyRate)), "MP.tab='listings';render()"], ['Add your payout account', !!bank, "MP.tab='store';MP.sset='payments';render()"], ['Turn on at least one listing', L.some(x => x.active), "MP.tab='listings';render()"]];
+  const left = steps.filter(x => !x[1]).length; if (!left || !$('#pbody') || MP.tab !== 'orders') return;
+  $('#pbody').insertAdjacentHTML('afterbegin', `<div class="acard golive" id="golive"><h3><span class="hl">${ic('check')} Finish setting up ${esc(z.name || '')}</span><button class="xbtn" id="glX" aria-label="Hide">${ic('x')}</button></h3>
+    <p class="hint">${steps.length - left} of ${steps.length} done. Customers can order once your store is open.</p><div class="chk">${steps.map(x => `<div class="chkrow ${x[1] ? 'ok' : ''}"><span class="chkdot">${x[1] ? ic('check', 14) : ''}</span><div><b>${x[0]}</b></div>${x[1] ? '' : `<button class="btn ghost sm" onclick="${x[2]}">Go</button>`}</div>`).join('')}</div></div>`);
+  $('#glX').onclick = () => { store('tr_golive_' + MP.me.bizId, 'hide'); $('#golive').remove(); };
 }
 function card(b) {
   const c = b.customer, m = Rules.money(b), subj = encodeURIComponent(`${bizName(b.bizId)} - your ${b.kind === 'food' ? 'order' : 'booking'} ${b.ref}`);
@@ -4322,6 +4416,95 @@ async function vStore() {
   };
 }
 initPortal();
+
+/* ================= MERCHANT SIGN-UP WIZARD (new businesses, until approved) ================= */
+const OB = { token: null, me: null, a: null, steps: {}, step: 0 };
+const OB_STEPS = [['business', 'store', 'Business'], ['documents', 'doc', 'Documents'], ['payout', 'wallet', 'Payout'], ['listings', 'box', 'First listings'], ['review', 'check', 'Review & submit']];
+const OB_TPL = {
+  Food: [['Coffee shop', [['Americano', 'Coffee', 100], ['Café Latte', 'Coffee', 120], ['Ensaymada', 'Pastries', 45]]], ['Restaurant', [['Chicken Adobo', 'Mains', 150], ['Pancit Canton', 'Mains', 130], ['Plain Rice', 'Sides', 20]]], ['Bakery', [['Pandesal (10 pcs)', 'Bread', 40], ['Ube Cheese Bread', 'Bread', 55], ['Banana Cake', 'Cakes', 180]]]],
+  Stay: [['Rooms', [['Standard Room', '', 1500, 2], ['Family Room', '', 2800, 4]]]], Rental: [['Scooters', [['Scooter 125cc', '', 500], ['Scooter 155cc', '', 700]]]],
+  Tour: [['Island hopping', [['Island Hopping (whole day)', '', 1200]]]], Service: [['Services', [['Service', '', 500]]]] };
+async function onboard(token, me) {
+  OB.token = token; OB.me = me; $('#ptitle').textContent = 'Set up your business';
+  $('#who').innerHTML = `<span>${esc(me.email)}</span><button class="link" onclick="signOutStaff()">Sign out</button>`;
+  $('#root').innerHTML = '<div class="empty">Loading…</div>';
+  try { const r = await api('mOnboard', { token }); OB.a = r.application; OB.steps = r.steps; } catch (x) { $('#root').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  if (['New', 'Contacted'].includes(OB.a.status)) return obWaiting();
+  OB.step = Math.max(0, OB_STEPS.findIndex(s => s[0] !== 'review' && !OB.steps[s[0]])); if (OB.step < 0 || OB.steps.ready) OB.step = 4;
+  obRender();
+}
+function obHead() {
+  return `<div class="obhead"><h2>${OB.a.businessName ? esc(OB.a.businessName) : 'Set up your business'}</h2><p class="meta">A few steps and you can start selling on ${esc(CAT.business.name || 'Tara Romblon')}. Your progress is saved at every step.</p>
+    ${OB.a.status === 'Rejected' ? '<div class="warn">Your earlier application was not approved. Update your details and send it again, or message us for help.</div>' : ''}
+    <div class="obsteps">${OB_STEPS.map((s, i) => `<button type="button" class="${i === OB.step ? 'on' : ''} ${s[0] !== 'review' && OB.steps[s[0]] ? 'done' : ''}" data-obs="${i}"><span>${s[0] !== 'review' && OB.steps[s[0]] ? ic('check', 13) : i + 1}</span>${s[2]}</button>`).join('')}</div></div>`;
+}
+function obRender() {
+  const a = OB.a, k = OB_STEPS[OB.step][0], f = (id, label, v, type, ph, req) => `<div class="field"><label>${label}${req ? ' *' : ''}</label><input id="${id}" ${type ? 'type="' + type + '"' : ''} value="${esc(v || '')}" placeholder="${esc(ph || '')}"></div>`;
+  const up = (id, label, have) => `<div class="field"><label>${label}</label><label class="btn ghost sm obup">${ic('upload', 14)} ${have ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/*" hidden id="${id}"></label>${have ? `<span class="hint okc">${ic('check', 12)} Uploaded</span>` : ''}</div>`;
+  let body = '';
+  if (k === 'business') body = `<div class="acard"><h3><span class=\"hl\">${ic('store')} About your business</span></h3>
+      <div class="field"><label>What kind of business? *</label><div class="obtypes">${Rules.BIZ_TYPES.map(t => `<label class="${a.type === t[0] ? 'on' : ''}"><input type="radio" name="obType" value="${t[0]}" ${a.type === t[0] ? 'checked' : ''}> ${ic({ Food: 'cup', Stay: 'bed', Rental: 'scooter', Tour: 'boat', Service: 'star' }[t[0]], 18)} ${t[0] === 'Service' ? 'Other service' : t[0]}</label>`).join('')}</div></div>
+      <div class="agrid mt">${f('obN', 'Business name', a.businessName, '', 'e.g. Kape Sabang', 1)}<div class="field"><label>Town *</label><select id="obTown"><option value="">Choose…</option>${TOWNS.map(t => `<option ${t === a.town ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+      <div class="mt">${f('obA', 'Address', a.address, '', 'Street, barangay')}</div>
+      <div class="field mt"><label>Describe your business *</label><textarea id="obD" rows="3" placeholder="What you offer, what makes it special">${esc(a.description || '')}</textarea></div>
+      <div class="agrid mt">${f('obC', 'Your name', a.contactName, '', '', 1)}${f('obPos', 'Your role', a.position, '', 'e.g. Owner')}${f('obP', 'Mobile number', a.phone, 'tel', '09XX XXX XXXX', 1)}${f('obW', 'Facebook page / website', a.website)}</div>
+      ${up('obPhoto', 'Logo or photo (optional)', (a.photos || []).length)}</div>`;
+  if (k === 'documents') body = `<div class="acard"><h3><span class=\"hl\">${ic('doc')} Business documents</span></h3><p class="hint">Needed to approve your store. Photos are seen only by Tara Romblon.</p>
+      <div class="agrid">${f('obReg', 'DTI / SEC / CDA registration number', a.registration, '', '', 1)}${f('obPer', "Mayor's / business permit number", a.permits, '', '', 1)}${f('obTin', 'TIN (optional)', a.tin)}</div>
+      ${up('obDocPermit', "Photo of your Mayor's / business permit *", a.docs && a.docs.permit)}${up('obDocReg', 'Photo of your DTI / SEC / CDA certificate (optional)', a.docs && a.docs.registration)}${up('obDocId', "Photo of the owner's valid ID (optional)", a.docs && a.docs.id)}</div>`;
+  if (k === 'payout') body = `<div class="acard"><h3><span class=\"hl\">${ic('wallet')} Where we send your earnings</span></h3><p class="hint">Online payments from customers are paid out to this account.</p>
+      <div class="agrid">${f('obBN', 'Account name', a.bank && a.bank.accountName, '', '', 1)}${f('obBB', 'Bank or e-wallet', a.bank && a.bank.bank, '', 'e.g. GCash, BPI, BDO', 1)}${f('obBA', 'Account / mobile number', a.bank && a.bank.accountNo, '', '', 1)}</div></div>`;
+  if (k === 'listings') { const T = a.type || 'Food', food = T === 'Food', stay = T === 'Stay', tour = T === 'Tour' || T === 'Service', S = a.starter && a.starter.length ? a.starter : [];
+    OB.rows = OB.rows || S.map(x => Object.assign({}, x)); if (!OB.rows.length) OB.rows = [{}];
+    body = `<div class="acard"><h3><span class=\"hl\">${ic('box')} Your first ${food ? 'menu items' : stay ? 'rooms' : tour ? 'tours / services' : 'units'}</span></h3><p class="hint">Start with a few; you can add photos, add-ons and more later in Listings. ${food ? 'Group them by category, e.g. Coffee, Pastries.' : ''}</p>
+      <div class="rowbtns">${(OB_TPL[T] || []).map((t, i) => `<button type="button" class="btn ghost sm" data-obtpl="${i}">Use sample: ${esc(t[0])}</button>`).join('')}</div>
+      <div id="obRows">${OB.rows.map((r, i) => `<div class="obrow"><input data-or="${i}|name" placeholder="${food ? 'Item name' : stay ? 'Room name' : tour ? 'Tour / service name' : 'Unit name'}" value="${esc(r.name || '')}">${food ? `<input data-or="${i}|cat" placeholder="Category" value="${esc(r.cat || '')}">` : ''}<input data-or="${i}|price" type="number" inputmode="decimal" placeholder="${stay ? '₱ / night' : T === 'Rental' ? '₱ / day' : '₱'}" value="${r.price || ''}">${stay || tour ? `<input data-or="${i}|guests" type="number" placeholder="${stay ? 'Guests' : 'Max people'}" value="${r.guests || ''}">` : ''}${stay || T === 'Rental' ? `<input data-or="${i}|deposit" type="number" placeholder="Deposit ₱" value="${r.deposit || ''}">` : ''}<button type="button" class="xbtn" data-ordel="${i}" aria-label="Remove">${ic('x')}</button></div>`).join('')}</div>
+      <button type="button" class="btn ghost sm mt" id="obAddRow">${ic('plus', 14)} Add another</button></div>`; }
+  if (k === 'review') { const s = OB.steps;
+    body = `<div class="acard"><h3><span class=\"hl\">${ic('check')} Ready to send?</span></h3><div class="chk">${OB_STEPS.slice(0, 4).map((x, i) => `<div class="chkrow ${s[x[0]] ? 'ok' : ''}"><span class="chkdot">${s[x[0]] ? ic('check', 14) : ''}</span><div><b>${x[2]}</b><span class="hint">${x[0] === 'business' ? esc([a.businessName, a.type, a.town].filter(Boolean).join(' · ')) : x[0] === 'documents' ? esc([a.registration && 'Registration ' + a.registration, a.permits && 'Permit ' + a.permits].filter(Boolean).join(' · ')) : x[0] === 'payout' ? esc(a.bank ? a.bank.bank + ' · ' + a.bank.accountName : '') : (a.starter || []).length + ' listing(s)'}</span></div>${s[x[0]] ? '' : `<button class="btn ghost sm" data-obs="${i}">Finish</button>`}</div>`).join('')}</div>
+      <p class="hint mt">Tara Romblon reviews your documents within 3 working days. Once approved you can open your store, add photos and start taking orders. A platform fee applies to each completed sale (10% unless agreed otherwise).</p>
+      <label class="check mt"><input type="checkbox" id="obAgree"><span>I confirm these details are true and agree to the Tara Romblon merchant terms.</span></label></div>`; }
+  $('#root').innerHTML = obHead() + body + `<div class="err" id="obErr"></div><div class="obnav">${OB.step ? '<button class="btn ghost" id="obPrev">Back</button>' : '<span></span>'}<button class="btn" id="obNext">${k === 'review' ? 'Send for approval' : 'Save and continue'}</button></div>`;
+  document.querySelectorAll('[data-obs]').forEach(b => b.onclick = async () => { if (k !== 'review' && !(await obSave(true))) return; OB.step = +b.dataset.obs; obRender(); window.scrollTo(0, 0); });
+  document.querySelectorAll('input[name=obType]').forEach(r => r.onchange = () => { document.querySelectorAll('.obtypes label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)); });
+  if ($('#obPrev')) $('#obPrev').onclick = async () => { if (k !== 'review' && !(await obSave(true))) return; OB.step--; obRender(); window.scrollTo(0, 0); };
+  $('#obNext').onclick = async () => { if (k === 'review') return obSubmit(); if (await obSave()) { OB.step = Math.min(4, OB.step + 1); obRender(); window.scrollTo(0, 0); } };
+  if (k === 'listings') { const sync = () => document.querySelectorAll('[data-or]').forEach(i => { const [n, key] = i.dataset.or.split('|'); OB.rows[+n][key] = i.value; });
+    $('#obAddRow').onclick = () => { sync(); OB.rows.push({}); obRender(); };
+    document.querySelectorAll('[data-ordel]').forEach(b => b.onclick = () => { sync(); OB.rows.splice(+b.dataset.ordel, 1); if (!OB.rows.length) OB.rows = [{}]; obRender(); });
+    document.querySelectorAll('[data-obtpl]').forEach(b => b.onclick = () => { const t = OB_TPL[OB.a.type || 'Food'][+b.dataset.obtpl][1]; OB.rows = t.map(x => ({ name: x[0], cat: x[1], price: x[2], guests: x[3] || '' })); obRender(); }); }
+}
+async function obPhoto(id) { const el = $('#' + id); return el && el.files && el.files[0] ? await resizeImage(el.files[0], 1600) : undefined; }
+async function obSave(quiet) {
+  const k = OB_STEPS[OB.step][0], v = id => $('#' + id) ? $('#' + id).value.trim() : undefined; let data = {};
+  if (k === 'business') data = { type: (document.querySelector('input[name=obType]:checked') || {}).value, businessName: v('obN'), town: v('obTown'), address: v('obA'), description: v('obD'), contactName: v('obC'), position: v('obPos'), phone: v('obP'), website: v('obW'), photo: await obPhoto('obPhoto') };
+  if (k === 'documents') data = { registration: v('obReg'), permits: v('obPer'), tin: v('obTin'), doc_permit: await obPhoto('obDocPermit'), doc_registration: await obPhoto('obDocReg'), doc_id: await obPhoto('obDocId') };
+  if (k === 'payout') { const b = { accountName: v('obBN'), bank: v('obBB'), accountNo: v('obBA') }; if (b.accountName || b.bank || b.accountNo || !quiet) data = { bank: b }; }
+  if (k === 'listings') { document.querySelectorAll('[data-or]').forEach(i => { const [n, key] = i.dataset.or.split('|'); OB.rows[+n][key] = i.value; });
+    const rows = OB.rows.filter(r => (r.name || '').trim() || r.price); if (rows.length || !quiet) data = { starter: rows }; }
+  if (!quiet) { if (k === 'business' && !data.type) { $('#obErr').textContent = 'Choose what kind of business it is.'; return false; }
+    if (k === 'business' && (!data.businessName || !data.town || !data.contactName || !data.phone || !data.description)) { $('#obErr').textContent = 'Fill in the fields marked *.'; return false; }
+    if (k === 'documents' && (!data.registration || !data.permits || !(data.doc_permit || (OB.a.docs && OB.a.docs.permit)))) { $('#obErr').textContent = 'Add both numbers and a photo of your permit.'; return false; }
+    if (k === 'listings' && !(data.starter || []).length) { $('#obErr').textContent = 'Add at least one listing with a price.'; return false; } }
+  Object.keys(data).forEach(x => data[x] === undefined && delete data[x]); if (!Object.keys(data).length) return true;
+  loading(true, 'Saving…');
+  try { const r = await api('mOnboardSave', { token: OB.token, data }); OB.a = r.application; OB.steps = r.steps; if (k === 'listings') OB.rows = null; loading(false); return true; }
+  catch (x) { loading(false); if ($('#obErr')) $('#obErr').textContent = x.message; return false; }
+}
+async function obSubmit() {
+  if (!$('#obAgree').checked) { $('#obErr').textContent = 'Tick the box to confirm your details.'; return; }
+  loading(true, 'Sending…');
+  try { const r = await api('mOnboardSubmit', { token: OB.token }); OB.a = r.application; OB.steps = r.steps; loading(false); obWaiting(); }
+  catch (x) { loading(false); $('#obErr').textContent = x.message; }
+}
+function obWaiting() {
+  $('#root').innerHTML = `<div class="acard obwait"><div class="lmark">${ic('clock', 34)}</div><h2>Thanks! We're reviewing ${esc(OB.a.businessName || 'your business')}</h2>
+    <p class="meta">We check your documents within 3 working days and email <b>${esc(OB.me.email)}</b> when your store is approved. Then sign in here to open your store.</p>
+    <div class="chk mt">${[['Account created', 1], ['Details and documents sent', 1], ['Approval by Tara Romblon', 0], ['Open your store', 0]].map(x => `<div class="chkrow ${x[1] ? 'ok' : ''}"><span class="chkdot">${x[1] ? ic('check', 14) : ''}</span><div><b>${x[0]}</b></div></div>`).join('')}</div>
+    <button class="btn ghost mt" id="obCheck">Check status</button></div>`;
+  $('#obCheck').onclick = async () => { loading(true, 'Checking…'); try { const r = await api('staffMe', { token: OB.token }); loading(false); if (r.me.role !== 'applicant') { store('tr5_staff_merchant', { token: OB.token, me: r.me }); location.reload(); } else toast('Still under review. We\'ll email you.'); } catch (x) { loading(false); toast(x.message); } };
+}
+
 
 </script>
 </body>

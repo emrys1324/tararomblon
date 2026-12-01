@@ -710,3 +710,15 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .chkdot{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:#fff}.chkrow.ok .chkdot{background:#2e8b57;border-color:#2e8b57}
 .qn{min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--coral);color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
 .ssecs button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:14px;white-space:nowrap}.ssecs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.lgnew{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:8px;text-align:center}.lgnew span{color:var(--mute);font-size:14px}
+.obhead h2{margin:4px 0 2px}.obsteps{display:flex;gap:6px;overflow-x:auto;margin:14px 0 12px;scrollbar-width:none}.obsteps::-webkit-scrollbar{display:none}
+.obsteps button{flex:none;display:inline-flex;align-items:center;gap:6px;padding:7px 12px 7px 7px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13.5px;color:var(--navy)}
+.obsteps button span{width:22px;height:22px;border-radius:50%;background:var(--marble-2);display:grid;place-items:center;font-size:12px}
+.obsteps button.on{border-color:var(--navy)}.obsteps button.on span{background:var(--navy);color:#fff}.obsteps button.done span{background:#2e8b57;color:#fff}
+.obtypes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.obtypes label{display:flex;align-items:center;gap:8px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-weight:700;cursor:pointer}
+.obtypes label.on{border-color:var(--navy);background:#eef3fb}.obtypes input{width:auto!important}
+.obup{margin-top:4px}.okc{color:#2e8b57;margin-left:8px}
+.obrow{display:flex;gap:6px;margin-top:8px;align-items:center}.obrow input{flex:1;min-width:0}.obrow input[data-or$='|name']{flex:2}
+.obnav{display:flex;justify-content:space-between;gap:10px;margin:16px 0 30px}.obnav .btn{min-width:120px}
+.obwait{text-align:center}.obwait .chk{text-align:left}
+.obrow input{border:1.5px solid var(--line);border-radius:10px;padding:10px 10px;background:#fff;font:inherit;font-size:15px}.obrow input:focus{outline:none;border-color:var(--navy)}.obrow input[type=number]{max-width:96px}

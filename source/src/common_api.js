@@ -205,13 +205,15 @@ function staffLogin(portal, onDone) {
   let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => roles.indexOf(s.role) >= 0); }
   root.innerHTML = `<div class="acard login"><div class="lmark">${ic(portal === 'admin' ? 'shield' : portal === 'rider' ? 'bike' : 'store', 34)}</div><h2>${title}</h2><p class="meta">Sign in with your registered email. We'll send a 6-digit code.</p>
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email"></div><div class="err" id="lgErr"></div>
-    <button class="btn navy full mt" id="lgBtn">Send code</button>
+    <button class="btn navy full mt" id="lgBtn">Send code</button>${portal === 'merchant' ? `<div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button></div>` : ''}
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill)<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
+  let signup = false;
+  if ($('#lgNew')) $('#lgNew').onclick = () => { signup = true; root.querySelector('.login h2').textContent = 'Create a business account'; root.querySelector('.login .meta').textContent = 'Enter the email you will use for your business. We\'ll send a 6-digit code, then guide you through setting up your store.'; $('#lgBtn').textContent = 'Send code'; $('#lgNew').parentElement.remove(); $('#lgE').focus(); };
   $('#lgBtn').onclick = async () => {
     const email = $('#lgE').value.trim().toLowerCase(); if (!validEmail(email)) { $('#lgErr').textContent = 'Enter a valid email.'; return; }
     loading(true, 'Sending code…');
     try {
-      const r = await api('staffSendOtp', { email, portal }); loading(false);
+      const r = await api('staffSendOtp', { email, portal, signup }); loading(false);
       root.querySelector('.login').innerHTML = `<div class="lmark">${ic('mail', 34)}</div><h2>Enter your code</h2><p class="meta">Sent to <b>${esc(email)}</b>.</p>${r.demoCode ? `<div class="warn">Demo code: <b>${r.demoCode}</b></div>` : ''}
         <div class="field mt"><input id="lgC" class="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${r.demoCode || ''}"></div><div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgV">Verify</button>`;
       $('#lgV').onclick = async () => {

@@ -190,6 +190,20 @@
     return { payee: await savePayee(party, p.bank) };
   };
   /* Approve a business (creates it, its listings and its Merchant Admin) or a rider application */
+  /* the listings a merchant entered in the onboarding wizard become their first (hidden until they go live) listings */
+  function seedStarter(cat, bid, type, a, town) {
+    var S = (a.starter || []).slice(0, 30); if (!S.length) return;
+    if (type === 'Food') { var F = cat.foods.filter(function (f) { return f.bizId === bid; })[0]; if (!F) return; var cats = {};
+      S.forEach(function (x) { var cn = x.cat || 'Menu', cid = slug(cn) || 'menu'; if (!F.categories.some(function (c) { return c.id === cid; })) F.categories.push({ id: cid, name: cn }); cats[cid] = 1;
+        F.items.push({ id: (slug(x.name) || env.uuid().slice(0, 6)) + '-' + env.uuid().slice(0, 4), catId: cid, name: x.name, desc: x.desc || '', price: x.price, promoPct: 0, photo: '', available: true, addonGroups: [] }); });
+      F.categories = F.categories.filter(function (c) { return cats[c.id] || F.items.some(function (i) { return i.catId === c.id; }); }); if (!F.categories.length) F.categories = [{ id: 'menu', name: 'Menu' }]; }
+    if (type === 'Stay') { cat.stays = cat.stays.filter(function (x) { return !(x.id === bid && x.bizId === bid); });
+      S.forEach(function (x, i) { cat.stays.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, town: town, name: x.name, location: a.address || town + ', Romblon', rate: x.price, maxGuests: x.guests || 2, deposit: x.deposit || 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', amenities: x.desc || '', photo: '', promoPct: 0, active: false }); }); }
+    if (type === 'Rental') { cat.rentals.units = cat.rentals.units.filter(function (u) { return u.bizId !== bid; });
+      S.forEach(function (x, i) { cat.rentals.units.push({ id: bid + '-' + (i + 1), bizId: bid, town: town, name: x.name, desc: x.desc || '', dailyRate: x.price, hourlyRate: 0, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false }); }); }
+    if (type === 'Tour' || type === 'Service') { cat.tours = cat.tours.filter(function (t) { return t.bizId !== bid; });
+      S.forEach(function (x, i) { cat.tours.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, category: type === 'Service' ? 'service' : 'tour', name: x.name, location: a.address || town + ', Romblon', desc: x.desc || '', rate: x.price, rateUnit: x.unit === 'group' ? 'group' : 'person', maxPax: x.guests || 10, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false, durationHours: 2 }); }); }
+  }
   A.adminApproveApplication = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
     if (a.status === 'Approved') err('Already approved.');
@@ -212,7 +226,8 @@
     var mgrEmail = low(p.managerEmail || a.email), staff = await staffAll();
     if (!validEmail(mgrEmail)) err('Enter a valid Merchant Admin email.');
     var existing = staff.filter(function (s) { return s.email === mgrEmail; })[0];
-    if (existing && !isMerchantRole(existing.role)) err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
+    if (existing && existing.role === 'applicant') { existing.role = ''; existing.bizId = ''; existing.access = []; }
+    if (existing && existing.role && !isMerchantRole(existing.role)) err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
     cat.businesses.push({ id: bid, name: a.businessName, type: type, town: a.town, email: a.email, phone: a.phone, active: true, platformFee: pf });
     var town = a.town || 'San Agustin', base = { bizId: bid, town: town, photo: '', promoPct: 0 }, cap = Math.max(1, parseInt(a.capacity, 10) || 0);
     if (type === 'Stay') cat.stays.push(Object.assign({ id: bid, name: a.businessName, location: a.address || town + ', Romblon', rate: 0, maxGuests: cap > 1 ? cap : 2, deposit: 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', amenities: a.description, active: false }, base));
@@ -220,6 +235,7 @@
     if (type === 'Food') cat.foods.push({ bizId: bid, storeName: a.businessName, town: town, address: a.address || town + ', Romblon', hours: '', lat: p.lat || 12.57, lng: p.lng || 122.13, open: false,
       deliveryEnabled: true, pickupEnabled: true, codEnabled: true, onlineEnabled: true, matrix: clone((cat.foods[0] && cat.foods[0].matrix) || [{ upToKm: 3, fee: 50 }]), categories: [{ id: 'menu', name: 'Menu' }], items: [] });
     if (type === 'Tour' || type === 'Service') cat.tours.push(Object.assign({ id: bid, category: type === 'Service' ? 'service' : 'tour', name: a.businessName, location: a.address || town + ', Romblon', desc: a.description, rate: 0, rateUnit: 'person', maxPax: cap > 1 ? cap : 10, durationHours: type === 'Service' ? 1 : 4, times: '08:00', deposit: 0, active: false }, base));
+    seedStarter(cat, bid, type, a, town);
     await env.db.kvPut('catalog', cat);
     if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
     else await env.db.put(T.staff, setAccess({ id: mgrEmail, email: mgrEmail, name: str(p.managerName || a.contactName, 80), phone: a.phone || '', tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: 'manager' }]));
