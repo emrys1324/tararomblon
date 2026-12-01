@@ -1359,7 +1359,7 @@ function goBack() { if (navLive()) { if ($('#ov').classList.contains('show')) re
 window.navHash = () => { const v = location.hash.slice(1); if (v === 'food' || v === 'home') S.store = null; go(v, false); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); closeSheet(); if (b.dataset.go === 'food' || b.dataset.go === 'home') { S.store = null; S.cat = 'all'; } go(b.dataset.go); } });
 
-/* ===== Install the app: pop-up on every visit to the home page (not when already opened as the installed app) ===== */
+/* ===== Install the app: the home-page pop-up is switched off (Dec 2026). Chrome's own install bar stays hidden too (beforeinstallprompt is held). ===== */
 let INSTALL_EVT = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; const b = $('#instGo'); if (b) installButtons(); });
 window.addEventListener('appinstalled', () => { INSTALL_EVT = null; markInstalled(); closeInstall(); toast('Tara Romblon app installed. Find it on your home screen.'); });
@@ -1409,6 +1409,5 @@ async function showInstall() {
   loadAds();
   startCustomerNotif();
   checkReturnFromPayment();
-  setTimeout(showInstall, 1500);
   refreshActive(); setInterval(() => { if (currentView === 'home' && document.visibilityState === 'visible') refreshActive(); }, 30000);
 })();
