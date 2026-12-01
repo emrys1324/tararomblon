@@ -1101,6 +1101,21 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const rsB = rsO && DB.bookings.find(r => r.id === rsO.refs[0]).data;
   assert(!rsB || !rsB.offer || !(rsB.offer.riders || []).includes('paolo@r.ph'), 'a rider who only delivers in Odiongan is not offered a San Agustin order');
   await ok('rAvailable', { token: rsT, value: false }); await ok('rSaveSettings', { token: rsT, data: { towns: [], maxKm: 0, notify: { emails: true } } });
+  // Customer → Account: saved places, email choice, delete account
+  await fails('saveAddresses', { token: cust, addresses: [{ label: 'Home', lat: 0, lng: 0 }] }, /Pin Home on the map/);
+  const caP = (await ok('saveAddresses', { token: cust, addresses: [{ label: 'Home', text: 'Sabang, Romblon', lat: 12.5774, lng: 122.2691 }, { label: 'Work', lat: 12.58, lng: 122.27 }] })).profile;
+  assert(caP.addresses.length === 2 && caP.addresses[0].id && caP.addresses[0].label === 'Home', 'customer saves places for checkout');
+  assert((await ok('custPrefs', { token: cust, notify: { emails: false } })).profile.notify.emails === false, 'customer turns emails off');
+  const caO = await ok('createBooking', { token: cust, kind: 'food', bizId: 'kusina', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: 'gyoza', qty: 1, addons: [] }] });
+  const caM = MAILS.length; await ok('setStatus', { token: admin, ref: caO.refs[0], status: 'Cancelled' });
+  assert(!MAILS.slice(caM).some(m => m.to[0] === 'ana@mail.com'), 'no emails once the customer turned them off');
+  await ok('custPrefs', { token: cust, notify: { emails: true } });
+  await ok('sendOtp', { email: 'gone@cust.ph' }); const gcT = (await ok('verifyOtp', { email: 'gone@cust.ph', code: lastCode('gone@cust.ph') })).token;
+  await ok('saveProfile', { token: gcT, profile: { name: 'Gone Soon', phone: '0919 555 0000', address: 'Somewhere, Romblon' } });
+  await fails('deleteAccount', { token: gcT, confirm: 'yes' }, /Type DELETE/);
+  await ok('deleteAccount', { token: gcT, confirm: 'delete' });
+  await fails('me', { token: gcT }, /sign in again/i);
+  assert(!DB.customers.find(r => r.id === 'gone@cust.ph').data.name && DB.customers.find(r => r.id === 'gone@cust.ph').data.deleted, 'deleting an account erases personal details and signs out');
   // Super Admin setup checklist + approval queues
   const suChk = await ok('adminSetup', { token: admin });
   assert(suChk.checks.find(c => c.key === 'hitpay').ok && suChk.checks.find(c => c.key === 'gemini').ok && suChk.checks.find(c => c.key === 'catalog').ok && suChk.checks.every(c => c.label && (c.ok || c.hint)), 'setup checklist shows what is connected and how to fix the rest');

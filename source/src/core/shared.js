@@ -28,7 +28,7 @@
   async function payees() { return (await env.db.kvGet('payees')) || {}; }
   async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
-  function pubCust(c) { return { email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null }; }
+  function pubCust(c) { return { email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null, addresses: c.addresses || [], notify: { emails: !(c.notify && c.notify.emails === false) } }; }
   function strip(b, keep) { var c = clone(b); delete c.hitpayId; if (c.change) delete c.change.hitpayId; if (!keep) { delete c.adminNotes; delete c.payments; } return c; }
 
   /* ---------- auth ---------- */
@@ -87,7 +87,7 @@
 
   /* ---------- notifications ---------- */
   async function audEmails(a, cat) {
-    if (a.indexOf('cust:') === 0) return [a.slice(5)];
+    if (a.indexOf('cust:') === 0) { var cr = await env.db.get(T.cust, a.slice(5)); return cr && (cr.deleted || (cr.notify && cr.notify.emails === false)) ? [] : [a.slice(5)]; }   /* the customer's email choice (Account → Notifications) */
     if (a.indexOf('rider:') === 0) { var rr = await env.db.get(T.staff, a.slice(6)); return rr && rr.notify && rr.notify.emails === false ? [] : [a.slice(6)]; }
     var all = await staffAll();
     if (a === 'super') return all.filter(function (s) { return s.role === 'super'; }).map(function (s) { return s.email; }).concat(env.notifyEmail ? [env.notifyEmail] : []);

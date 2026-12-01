@@ -559,6 +559,49 @@ function gcashCard(edit) {
     catch (x) { loading(false); $('#gcErr').textContent = x.message; }
   };
 }
+/* first visit: a short welcome on the home page (not a pop-up) until the visitor signs up, signs in or closes it */
+function renderWelcome() {
+  const el = $('#welcome'); if (!el) return;
+  let seen = false; try { seen = localStorage.getItem('tr_welcomed') === '1'; } catch (e) { }
+  if (session || seen) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="welcome"><button class="xbtn" id="wcX" aria-label="Close">${ic('x')}</button><b>Welcome to ${esc(CAT.business.name || 'Tara Romblon')}!</b>
+    <div class="wcpts"><span>${ic('cup', 16)} Food delivered by local riders</span><span>${ic('bed', 16)} Stays, scooters and tours across 17 towns</span><span>${ic('shield', 16)} Pay with GCash; not delivered = refunded automatically</span></div>
+    <div class="rowbtns"><button class="btn sm" id="wcUp">Create a free account</button><button class="btn ghost sm" id="wcIn">Log in</button></div></div>`;
+  const done = () => { try { localStorage.setItem('tr_welcomed', '1'); } catch (e) { } el.innerHTML = ''; };
+  $('#wcX').onclick = done; $('#wcUp').onclick = () => { done(); openSignUp(); }; $('#wcIn').onclick = () => { done(); openSignIn(); };
+}
+/* Account → Saved places: Home, Work… picked with one tap at checkout */
+function placesCard() {
+  const el = $('#plCard'); if (!el || !session) return; const L = session.profile.addresses || [];
+  el.innerHTML = `<h3><span class="hl">${ic('pin')} Saved places</span></h3><p class="meta">Save up to 5 places to set your delivery pin with one tap at checkout.</p>
+    ${L.map((a, i) => `<div class="gcline"><div class="gcicon" style="background:var(--navy)">${ic('pin', 16)}</div><div><b>${esc(a.label)}</b><span>${esc(a.text || a.lat.toFixed(5) + ', ' + a.lng.toFixed(5))}</span></div><button class="xbtn" data-pldel="${i}" aria-label="Remove">${ic('x')}</button></div>`).join('') || ''}
+    ${L.length < 5 ? `<button class="btn ghost sm mt" id="plAdd">${ic('plus', 14)} Add a place</button>` : ''}`;
+  document.querySelectorAll('[data-pldel]').forEach(b => b.onclick = () => savePlaces(L.filter((x, i) => i !== +b.dataset.pldel)));
+  if ($('#plAdd')) $('#plAdd').onclick = () => placePicker();
+}
+async function savePlaces(list, done) {
+  loading(true, 'Saving…');
+  try { const r = await api('saveAddresses', { token: session.token, addresses: list }); session.profile = r.profile; store('tr4_session', session); loading(false); placesCard(); toast('Saved places updated'); if (done) done(); return true; }
+  catch (x) { loading(false); toast(x.message); return false; }
+}
+function placePicker(pre) {
+  const P = { lat: pre ? pre.lat : null, lng: pre ? pre.lng : null, text: pre ? pre.text || '' : '' }, c = { lat: 12.5774, lng: 122.2691 };
+  openSheet(`<div class="sbody"><h2>${ic('pin', 22)} Save a place</h2><div class="field mt"><label>Name</label><div class="chips">${['Home', 'Work', 'Other'].map((l, i) => `<label><input type="radio" name="plL" value="${l}" ${i ? '' : 'checked'}> ${l}</label>`).join('')}</div><input id="plName" class="mt" placeholder="e.g. Lola's house" style="display:none"></div>
+    <p class="hint">Tap the map or use your current location to place the pin.</p><div class="map" id="plMap"></div><div class="hint" id="plTxt">${esc(P.text)}</div>
+    <button class="btn ghost sm mt" id="plGeo" type="button">${ic('locate')} Use my current location</button><div class="err" id="plErr"></div><button class="btn full mt" id="plSave">Save place</button></div>`);
+  document.querySelectorAll('input[name=plL]').forEach(r => r.onchange = () => { $('#plName').style.display = r.value === 'Other' && r.checked ? '' : 'none'; });
+  let mk = null; const put = (lat, lng, map) => { P.lat = +lat.toFixed(6); P.lng = +lng.toFixed(6); if (map) { if (!mk) mk = L.marker([lat, lng]).addTo(map); else mk.setLatLng([lat, lng]); map.setView([lat, lng], 16); }
+    $('#plTxt').textContent = 'Finding the address…'; revAddr(P.lat, P.lng).then(t => { P.text = t; if ($('#plTxt')) $('#plTxt').textContent = t || P.lat + ', ' + P.lng; }); };
+  let MAP = null; loadMap('plMap', P.lat || c.lat, P.lng || c.lng, map => { MAP = map; if (P.lat) put(P.lat, P.lng, map); map.on('click', e => put(e.latlng.lat, e.latlng.lng, map)); }, 'The map could not load. Use your current location instead.');
+  $('#plGeo').onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => put(p.coords.latitude, p.coords.longitude, MAP), () => { $('#plErr').textContent = 'Could not get your location. Tap the map instead.'; }, { enableHighAccuracy: true, timeout: 12000 }) : ($('#plErr').textContent = 'Location is not available on this device.');
+  $('#plSave').onclick = async () => { const sel = (document.querySelector('input[name=plL]:checked') || {}).value, label = sel === 'Other' ? $('#plName').value.trim() || 'Other' : sel;
+    if (P.lat == null) { $('#plErr').textContent = 'Place the pin first.'; return; }
+    const list = (session.profile.addresses || []).filter(a => a.label !== label).concat([{ label, text: P.text, lat: P.lat, lng: P.lng }]).slice(-5);
+    if (await savePlaces(list)) closeSheet(); };
+}
+/* address text for a pin (free lookup; same services as checkout) */
+async function revAddr(lat, lng) { try { const r = await fetch('https://photon.komoot.io/reverse?' + new URLSearchParams({ lat, lon: lng, lang: 'en' })); if (r.ok) { const t = _osmLabel((((await r.json()).features || [])[0] || {}).properties || {}); if (t) return t; } } catch (e) { }
+  try { const r = await fetch('https://nominatim.openstreetmap.org/reverse?' + new URLSearchParams({ lat, lon: lng, format: 'jsonv2', zoom: 18, 'accept-language': 'en' })); if (r.ok) return (await r.json()).display_name || ''; } catch (e) { } return ''; }
 /* checkout: a note under the payment options when online payment is picked */
 const AUTO_REFUND_TXT = 'You pay now. If your order is not delivered, the full amount is refunded automatically to your GCash / card.';
 const autoRefundOn = () => (CAT.settings || {}).autoRefundFood !== false;
@@ -827,7 +870,7 @@ function checkoutFood() {
     openSheet(`<div class="sbody"><h2>Checkout — ${esc(F.storeName)}</h2>
       <div class="opts" style="margin-top:12px">${F.deliveryEnabled ? `<label><input type="radio" name="ful" value="delivery" ${st.ful === 'delivery' ? 'checked' : ''}> ${ic('scooter')} Delivery</label>` : ''}${F.pickupEnabled ? `<label><input type="radio" name="ful" value="pickup" ${st.ful === 'pickup' ? 'checked' : ''}> ${ic('store')} Pick-up</label>` : ''}</div>
       <div id="delBox">
-        <div class="field mt"><label>Pin your delivery location</label><span class="hint">Search your address, tap the map or drag the pin. Fee is based on distance from ${esc(F.storeName)}.</span></div><div id="mapSearch"></div><div class="hint" id="pinAddr"></div>
+        <div class="field mt"><label>Pin your delivery location</label><span class="hint">Search your address, tap the map or drag the pin. Fee is based on distance from ${esc(F.storeName)}.</span></div><div id="mapSearch"></div><div id="savedPl"></div><div class="hint" id="pinAddr"></div>
         <div class="map" id="map"></div>
         <button class="btn ghost sm mt" id="geoBtn" type="button">${ic('nav')} Use my current location</button>
       </div>
@@ -879,6 +922,8 @@ function checkoutFood() {
         e => { $('#geoBtn').disabled = false; $('#geoBtn').innerHTML = ic('locate') + ' Use my current location'; mapIssue('geolocation', (e && e.code === 1 ? 'permission denied' : e && e.code === 3 ? 'timed out' : 'unavailable') + (e && e.message ? ': ' + e.message : '')); $('#ckErr').textContent = e && e.code === 1 ? 'Location is blocked. Turn on location services and allow this site, or tap the map to pin your location.' : 'Could not detect your location. Turn on Location / GPS and try again, or tap the map.'; }, { enableHighAccuracy: true, timeout: 12000 });
     };
     window._pinMove = null; window._pinAddr = '';
+    const pls = (session.profile.addresses || []); if (pls.length) $('#savedPl').innerHTML = `<div class="plchips">${pls.map((a, i) => `<button type="button" data-plgo="${i}">${ic('pin', 13)} ${esc(a.label)}</button>`).join('')}</div>`;
+    document.querySelectorAll('[data-plgo]').forEach(b => b.onclick = () => { const a = pls[+b.dataset.plgo]; setPin(a.lat, a.lng, true); if (a.text) setTimeout(() => setPinAddr(a.text), 50); document.querySelectorAll('[data-plgo]').forEach(x => x.classList.toggle('on', x === b)); });
     const osmMap = () => loadMap('map', F.lat, F.lng, (map) => {
       L.marker([F.lat, F.lng], { icon: L.divIcon({ html: ic('cup', 16), className: 'storepin', iconSize: [28, 28] }) }).addTo(map).bindTooltip(F.storeName);
       window._mk = L.marker([F.lat, F.lng], { draggable: true, opacity: .4 }).addTo(map);
@@ -947,16 +992,29 @@ async function renderAccount() {
   const el = $('#accountBody');
   if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('users', 40)}</div><h2 style="color:var(--ink)">Sign in to book</h2><p style="margin:8px 0 16px">You can browse and add to cart as a guest. Create a free account${window.GOOGLE_CLIENT ? ' with Google or your email' : ' with your email'} to check out.</p><div class="acbtns"><button class="btn navy" onclick="openSignUp()">Create account</button><button class="btn ghost" onclick="openSignIn()">Sign in</button></div></div>`; return; }
   const v = (session.profile.verify || {}).status || 'unverified';
+  S.asec = S.asec || 'overview';
   el.innerHTML = `<div class="shead"><div><h2>My account</h2><p>${esc(session.profile.email)}</p></div><button class="link" onclick="signOut()">Sign out</button></div>
-    <div class="acard vcard ${v}"><h3><span class="hl">${ic('id')} ID verification</span><span class="schip ${v === 'verified' ? 'done' : v === 'rejected' ? 'bad' : 'wait'}">${{ verified: 'Verified', pending: 'Under review', rejected: 'Not approved', unverified: 'Not yet verified' }[v]}</span></h3>
+    <div class="kpills ssecs">${[['overview', 'home', 'Overview'], ['profile', 'users', 'Profile'], ['places', 'pin', 'Saved places'], ['payment', 'wallet', 'GCash'], ['notifications', 'bell', 'Notifications'], ['security', 'shield', 'Security']].map(x => `<button type="button" class="${S.asec === x[0] ? 'on' : ''}" data-asec="${x[0]}">${ic(x[1], 15)} ${x[2]}</button>`).join('')}</div>
+    <div class="acard vcard ${v}" data-sec="overview"><h3><span class="hl">${ic('id')} ID verification</span><span class="schip ${v === 'verified' ? 'done' : v === 'rejected' ? 'bad' : 'wait'}">${{ verified: 'Verified', pending: 'Under review', rejected: 'Not approved', unverified: 'Not yet verified' }[v]}</span></h3>
       <p class="meta">${v === 'verified' ? 'You can book stays and rentals.' : v === 'pending' ? 'We are reviewing your ID. You will be notified once it is approved.' : 'Needed before your first stay or rental booking.'}</p>${v === 'unverified' || v === 'rejected' ? `<button class="btn sm mt" onclick="verifyGate(()=>{closeSheet();renderAccount()})">Upload ID</button>` : ''}</div>
-    <div class="acard"><h3><span class="hl">${ic('star')} Reward points</span></h3><div id="myRw"><p class="meta">Loading…</p></div></div>
-    <div class="acard" id="myStCard" style="display:none"><h3><span class="hl">${ic('check')} Stamp cards</span></h3><div id="mySt"></div></div>
-    <div class="acard" id="gcCard"></div>
-    <div class="acard"><h3>Profile</h3>${profileFields(session.profile)}<div class="err" id="acErr"></div><button class="btn navy mt" id="acSave">Save profile</button></div>
-    <div class="acard"><h3><span class="hl">${ic('bell')} Notifications</span></h3><p class="meta">Get alerts on this phone for order updates, your rider and messages, even when the app is closed.</p><div id="pushBox" class="mt"></div></div>
-    <div class="acard"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
-    <div class="acard"><h3><span class="hl">${ic('receipt')} My orders & bookings</span></h3><p class="meta" id="myBsum">Loading…</p><button class="btn sm mt" data-go="orders">View all orders & bookings</button></div>`;
+    <div class="acard" data-sec="overview"><h3><span class="hl">${ic('star')} Reward points</span></h3><div id="myRw"><p class="meta">Loading…</p></div></div>
+    <div class="acard" data-sec="overview" id="myStCard" style="display:none"><h3><span class="hl">${ic('check')} Stamp cards</span></h3><div id="mySt"></div></div>
+    <div class="acard" data-sec="payment" id="gcCard"></div>
+    <div class="acard" data-sec="places" id="plCard"></div>
+    <div class="acard" data-sec="profile"><h3>Profile</h3>${profileFields(session.profile)}<div class="err" id="acErr"></div><button class="btn navy mt" id="acSave">Save profile</button></div>
+    <div class="acard" data-sec="notifications"><h3><span class="hl">${ic('bell')} Notifications</span></h3><p class="meta">Get alerts on this phone for order updates, your rider and messages, even when the app is closed.</p><div id="pushBox" class="mt"></div>
+      <label class="tog mt"><input type="checkbox" id="acEm" ${session.profile.notify && session.profile.notify.emails === false ? '' : 'checked'}> Email me about my orders and bookings (new, completed, cancelled, refunds)</label></div>
+    <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
+    <div class="acard" data-sec="overview"><h3><span class="hl">${ic('receipt')} My orders & bookings</span></h3><p class="meta" id="myBsum">Loading…</p><button class="btn sm mt" data-go="orders">View all orders & bookings</button></div>
+    <div class="acard" data-sec="security"><h3><span class="hl">${ic('x')} Delete my account</span></h3><p class="meta">Erases your name, phone, address, saved places and GCash details and signs you out on every device. Past orders stay with the stores for their records. Finish or cancel open orders first.</p>
+      <div class="field mt"><label>Type DELETE to confirm</label><input id="delC" autocomplete="off"></div><div class="err" id="delErr"></div><button class="btn ghost sm danger mt" id="delGo">Delete my account</button></div>`;
+  const asecShow = () => { document.querySelectorAll('#accountBody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === S.asec && !(c.id === 'myStCard' && !c.dataset.has) ? '' : 'none'; }); document.querySelectorAll('[data-asec]').forEach(b => b.classList.toggle('on', b.dataset.asec === S.asec)); };
+  document.querySelectorAll('[data-asec]').forEach(b => b.onclick = () => { S.asec = b.dataset.asec; navTrack('asec', S.asec, k => { S.asec = k; asecShow(); }); asecShow(); window.scrollTo(0, 0); });
+  asecShow(); placesCard();
+  $('#acEm').onchange = async e => { try { const r = await api('custPrefs', { token: session.token, notify: { emails: e.target.checked } }); session.profile = r.profile; store('tr4_session', session); toast(e.target.checked ? 'Emails on' : 'Emails off'); } catch (x) { toast(x.message); e.target.checked = !e.target.checked; } };
+  $('#delGo').onclick = async () => { if (!confirm('Delete your account? This cannot be undone.')) return; loading(true, 'Deleting…');
+    try { await api('deleteAccount', { token: session.token, confirm: $('#delC').value }); loading(false); session = null; store('tr4_session', null); toast('Your account was deleted.'); go('home'); renderAll(); }
+    catch (x) { loading(false); $('#delErr').textContent = x.message; } };
   $('#acSave').onclick = async () => { if (await saveProfileFromFields('#acErr')) toast('Profile saved'); };
   gcashCard();
   wireEyes(); Push.box('#pushBox', () => session && session.token);
@@ -964,7 +1022,7 @@ async function renderAccount() {
     loading(true, 'Saving…'); try { await api('changePassword', { token: session.token, current: $('#cpOld') ? $('#cpOld').value : '', password: pw }); loading(false); session.profile.hasPassword = true; store('tr4_session', session); toast('Password saved'); renderAccount(); } catch (x) { loading(false); $('#cpErr').textContent = x.message; } };
   try { const m = await api('me', { token: session.token }); session.profile = m.profile; store('tr4_session', session); } catch (x) { if (/sign in/i.test(x.message)) return signOut(); }
   loadRewards().then(rw => { const el2 = $('#myRw'); if (!el2) return;
-    const sc = PROMO.stamps || []; if (sc.length && $('#mySt')) { $('#myStCard').style.display = ''; $('#mySt').innerHTML = sc.map(stampCardHtml).join(''); }
+    const sc = PROMO.stamps || []; if (sc.length && $('#mySt')) { $('#myStCard').dataset.has = 1; $('#myStCard').style.display = S.asec === 'overview' ? '' : 'none'; $('#mySt').innerHTML = sc.map(stampCardHtml).join(''); }
     el2.innerHTML = rw.length ? rw.map(r => `<div class="rwrow"><div class="rwbal"><b>${r.balance}</b><span>points</span></div><div><b>${esc(r.name)}</b><span class="hint">Worth ${peso(r.balance * r.program.pointValue)} · earned ${r.earned} · redeemed ${r.redeemed}${r.source === 'loyverse' ? ' · includes in-store points' : ''}</span>
       <span class="hint">${r.balance >= r.program.minRedeem ? 'Ready to redeem at checkout' : 'Redeem once you reach ' + r.program.minRedeem + ' points (' + (r.program.minRedeem - r.balance) + ' to go)'}</span>
       ${r.history.length ? `<details><summary class="link">History</summary>${r.history.map(h => `<div class="hint">${new Date(h.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${h.points > 0 ? '+' : ''}${h.points} · ${esc(h.note || h.type)}</div>`).join('')}</details>` : ''}</div></div>`).join('')
@@ -1308,7 +1366,7 @@ function setupSearch() {
 
 /* ================= ROUTER ================= */
 const VIEWS = ['home', 'explore', 'stays', 'rentals', 'food', 'tours', 'cart', 'orders', 'messages', 'account', 'list', 'rider'];
-function renderAll() { renderTours(); renderLocSlots(); renderStays(); renderRides(); renderFood(); renderBadges(); if (currentView === 'explore') renderExplore(); }
+function renderAll() { renderWelcome(); renderTours(); renderLocSlots(); renderStays(); renderRides(); renderFood(); renderBadges(); if (currentView === 'explore') renderExplore(); }
 function go(v, push = true) {
   /* /#signup opens the Create account screen (shareable link) */
   if (v === 'signup') { v = 'account'; (window.catalogReady || Promise.resolve()).then(() => { if (!session) openSignUp(); }); }
@@ -1376,7 +1434,7 @@ async function showInstall() {
   window.catalogReady = loadCatalog(); /* settings from the server (incl. Google sign-in) */
   go(location.hash.slice(1) || 'home', false);
   await window.catalogReady; renderAll(); if (currentView === 'cart') renderCart();
-  loadAds();
+  loadAds(); renderWelcome();
   startCustomerNotif();
   checkReturnFromPayment();
   refreshActive(); setInterval(() => { if (currentView === 'home' && document.visibilityState === 'visible') refreshActive(); }, 30000);

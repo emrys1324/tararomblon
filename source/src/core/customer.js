@@ -44,7 +44,7 @@
   A.verifyOtp = async function (p) {
     var e = low(p.email); await check('cust:' + e, p.code);
     var c = (await env.db.get(T.cust, e)) || { id: e, email: e, name: '', phone: '', address: '', created: now(), verify: { status: 'unverified' } };
-    var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    delete c.deleted; var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Customers: create an account with email + password, log in, reset a forgotten password */
   A.signUp = async function (p) {
@@ -63,7 +63,7 @@
     if (!c.pw) err('NO_PASSWORD: This account has no password yet' + (c.signup === 'google' ? ' (you signed up with Google; you can keep using Continue with Google)' : '') + '. Tap "Forgot password?" to set one.');
     if (!(await pwMatches(c, p.password))) await pwFail('cust:' + e, n);
     await env.cache.remove('lgn_cust:' + e);
-    var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    delete c.deleted; var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Forgot password (customers and riders): a one-time code by email, then a new password */
   A.pwResetSend = async function (p) {
@@ -261,5 +261,27 @@
       out.km = Pricing.round(km); out.eta = Math.max(1, Math.round(km * 1.3 / 25 * 60) + (b.status === 'Out for Delivery' || b.status === 'Rider Arrived' ? 0 : 5));
     }
     return out;
+  };
+  /* ---------- Account → Saved places, Notifications, Delete account ---------- */
+  A.saveAddresses = async function (p) {
+    var who = await auth(p.token, 'customer'), c = who.rec, L = p.addresses || [];
+    if (!Array.isArray(L) || L.length > 5) err('You can save up to 5 places.');
+    c.addresses = L.map(function (x) { var lat = +x.lat, lng = +x.lng, label = str(x.label, 30);
+      if (!label) err('Give each place a name, e.g. Home or Work.'); if (!(lat > 4 && lat < 22 && lng > 116 && lng < 127)) err('Pin ' + label + ' on the map first.');
+      return { id: str(x.id, 40) || env.uuid().slice(0, 8), label: label, text: str(x.text, 200), lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 }; });
+    c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) };
+  };
+  A.custPrefs = async function (p) { var who = await auth(p.token, 'customer'), c = who.rec; if (p.notify) c.notify = { emails: p.notify.emails !== false }; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) }; };
+  A.deleteAccount = async function (p) {
+    var who = await auth(p.token, 'customer'), c = who.rec;
+    if (String(p.confirm || '').trim().toUpperCase() !== 'DELETE') err('Type DELETE to confirm.');
+    var open = (await allBookings()).filter(function (b) { return b.email === c.email && Rules.CLOSED.indexOf(b.status) < 0; });
+    if (open.length) err('You still have ' + open.length + ' open order(s) or booking(s) (' + open.map(function (b) { return b.ref; }).slice(0, 3).join(', ') + '). Finish or cancel them first.');
+    /* personal details are erased and every session signed out; past orders stay for the stores' records */
+    ['name', 'phone', 'address', 'birthday', 'gcash', 'addresses', 'pw', 'push', 'signup', 'google', 'notify'].forEach(function (k) { delete c[k]; });
+    c.verify = { status: 'unverified' }; c.tokens = []; c.sessEpoch = Date.parse(now()); c.deleted = now(); await env.db.put(T.cust, c);
+    try { await env.cache.remove('sess:' + p.token); } catch (x) { }
+    await event('account', 'A customer deleted their account', ['super'], '', '', [], '', '', '');
+    return { ok: true };
   };
 
