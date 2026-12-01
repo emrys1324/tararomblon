@@ -308,6 +308,24 @@ Example: 3.2 km → 2 started km → ₱20 fee: customer ₱14, store ₱6, ride
 - **Privacy:** only the customer, that store's users and Super Admins can see the location. It is only shared while the delivery is in progress, and it's cleared afterwards.
 - **Maps:** Google Maps is used when a key is set. Without one, the apps use OpenStreetMap, the same map as the delivery pin.
 
+### Modules: Customer, Merchant, Rider, Super Admin
+
+Each module is its own app with its own settings and sign-up. The server code is split the same way: `source/src/core/` has `shared.js` (sign-in, orders, payments, notifications) and one file per module (`customer.js`, `merchant.js`, `rider.js`, `admin.js`); `build.py` joins them.
+
+| Module | Address | Sign-up / onboarding | Own settings |
+|---|---|---|---|
+| Customer | app.tararomblon.com | Sign up (email or Google); first-visit welcome card | Account → Overview, Profile, Saved places, GCash, Notifications (email on/off), Security (password, delete account) |
+| Merchant | merchant.tararomblon.com (or /merchant) | **Create a business account** on the sign-in screen → wizard: Business, Documents, Payout, First listings, Review → Super Admin approves → "Finish setting up" checklist | Settings → Business, Hours & ordering (preparation time), Payments & payout, Delivery fees, Rewards, Notifications, Team |
+| Rider | rider.tararomblon.com (or /rider) | **Create rider account** in the Rider app → wizard: Account, Motorcycle & license, Area, Payout, Submit → Super Admin approves | Settings tab → Profile, Motorcycle, Driver's license (renewals go back for checking), Where you deliver (towns, max distance; used by dispatch), Preferred hours, Payout, Notifications |
+| Super Admin | admin.tararomblon.com (or /admin) | Super Admins come from `SUPER_ADMINS` in Vercel | Settings → Setup (checklist of keys and basics + what's waiting for approval), Payments, Delivery & dispatch, Merchants, Riders, Customers, Notifications, Appearance, Integrations |
+
+**Separate web addresses (one-time setup):**
+1. Vercel → Project → Settings → **Domains** → add `merchant.tararomblon.com`, `rider.tararomblon.com` and `admin.tararomblon.com`.
+2. At your domain's DNS provider, add the record Vercel shows for each (usually a **CNAME** named `merchant` / `rider` / `admin` pointing to `cname.vercel-dns.com`).
+3. Vercel → Settings → Environment Variables: `MERCHANT_URL=https://merchant.tararomblon.com`, `RIDER_URL=https://rider.tararomblon.com`, `ADMIN_URL=https://admin.tararomblon.com` (emails then link there). Redeploy.
+4. Google Cloud → your Maps key → Website restrictions: add `https://*.tararomblon.com/*`.
+The old paths (/merchant, /rider, /admin) keep working. People sign in once on the new address (sign-ins are kept per address).
+
 ### Automatic refunds for food orders not delivered
 
 Food orders paid online (HitPay: GCash, Maya, card) are charged at checkout. If such an order ends **Cancelled** or **Rejected** (by the store, Super Admin, the customer or the system), the full amount is refunded through HitPay right away and the order becomes **Refunded**; the customer gets an in-app notice and email. If HitPay refuses the refund, Super Admin is notified and refunds it in Transactions. Payments that arrive after an order was already cancelled, rejected or expired (for example, the store rejected it while the customer was still paying) are recorded and refunded in full automatically, for any kind of order; they are caught by HitPay's webhook, by the customer returning to the app, and by the nightly check (orders closed in the last 3 days). Rejecting or cancelling an unpaid online order checks HitPay first and closes the payment link so it can't be paid afterwards. Customers see "You pay now. If your order is not delivered, the full amount is refunded automatically to your GCash / card" at checkout, on the payment confirmation and in a notification once paid. Switch: Super Admin → Settings → Payments → "Refund cancelled / rejected food orders paid online automatically". Stays and rentals keep their own refund policy (Super Admin refunds).
