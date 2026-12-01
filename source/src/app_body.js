@@ -530,6 +530,41 @@ function balanceLines(lines, balance) {
     const dep = lines.filter(l => l.type === k).reduce((t, l) => t + (+l.deposit || 0), 0);
     return `<div class="l" data-bal="${k}"><span>${BAL_TXT[k][0]}</span><span>${peso(bal)}</span></div>` + (dep ? `<div class="l" data-dep="${k}"><span>${BAL_TXT[k][1]}</span><span>${peso(dep)}</span></div>` : ''); }).join('');
 }
+/* Account → GCash account: the customer's own GCash name + number, for faster HitPay checkout and refunds */
+function gcashCard(edit) {
+  const el = $('#gcCard'); if (!el || !session) return; const g = session.profile.gcash;
+  if (g && !edit) {
+    el.innerHTML = `<h3><span class="hl">${ic('wallet')} GCash account</span><span class="schip done">Linked</span></h3>
+      <div class="gcline"><div class="gcicon">G</div><div><b>${esc(g.name)}</b><span>${esc(gcMask(g.number))}</span></div></div>
+      <p class="hint">Sent to HitPay when you pay online, and used for refunds sent to GCash. You still approve every payment in GCash; nothing is charged automatically.</p>
+      <div class="rowbtns mt"><button class="btn ghost sm" id="gcEdit">Change</button><button class="btn ghost sm danger" id="gcDel">Unlink</button></div>`;
+    $('#gcEdit').onclick = () => gcashCard(true);
+    $('#gcDel').onclick = async () => { if (!confirm('Unlink this GCash account?')) return; loading(true, 'Unlinking…');
+      try { const r = await api('saveGcash', { token: session.token, gcash: null }); session.profile = r.profile; store('tr4_session', session); loading(false); toast('GCash account unlinked'); gcashCard(); } catch (x) { loading(false); toast(x.message); } };
+    return;
+  }
+  el.innerHTML = `<h3><span class="hl">${ic('wallet')} ${g ? 'Change GCash account' : 'Link your GCash account'}</span></h3>
+    <p class="meta">Add the GCash account you pay with. It speeds up paying online and refunds go back to it.</p>
+    <div class="field mt"><label>Name on your GCash account</label><input id="gcN" autocomplete="name" maxlength="80" value="${esc(g ? g.name : session.profile.name || '')}"></div>
+    <div class="field mt"><label>GCash mobile number</label><input id="gcP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX" value="${esc(g ? gcFull(g.number) : gcFull(session.profile.phone || ''))}"></div>
+    <div class="err" id="gcErr"></div>
+    <div class="rowbtns mt"><button class="btn navy sm" id="gcSave">${ic('check', 14)} ${g ? 'Save' : 'Link GCash'}</button>${g ? '<button class="btn ghost sm" id="gcCancel">Cancel</button>' : ''}</div>`;
+  if ($('#gcCancel')) $('#gcCancel').onclick = () => gcashCard();
+  $('#gcSave').onclick = async () => {
+    const name = $('#gcN').value.trim(), number = $('#gcP').value.trim();
+    if (name.length < 2) { $('#gcErr').textContent = 'Enter the name on your GCash account.'; return; }
+    if (!validPhone(number)) { $('#gcErr').textContent = 'Enter your GCash mobile number (e.g. 0917 123 4567).'; return; }
+    loading(true, 'Saving…');
+    try { const r = await api('saveGcash', { token: session.token, gcash: { name, number } }); session.profile = r.profile; store('tr4_session', session); loading(false); toast('GCash account linked'); gcashCard(); }
+    catch (x) { loading(false); $('#gcErr').textContent = x.message; }
+  };
+}
+/* checkout: a note under the payment options when online payment is picked */
+function gcashNote(pay) {
+  const g = session && session.profile.gcash; if (pay !== 'online') return '';
+  return g ? `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Linked GCash: <b>${esc(g.name)}</b> · ${esc(gcMask(g.number))}. Refunds go back to this account.</div>`
+    : `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Tip: <a href="#account" onclick="closeSheet()">link your GCash</a> in Account for faster refunds.</div>`;
+}
 /* checkout shows who is ordering from the account; details are changed in Account, not at checkout */
 function accountLine(p) {
   return `<div class="acctline" data-acct>${ic('users', 16)} <span><b>${esc(p.name)}</b><small>${esc([p.phone, p.email].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn ghost sm" onclick="closeSheet();go('account')">Edit</button></div>`;
@@ -668,7 +703,7 @@ function checkoutBooking() {
       <h3 class="ck">Guest</h3>${accountLine(p)}
       ${verified ? `<div class="okline">${ic('check', 16)} Your ID is verified. No need to upload it again; the host can see your verified ID.</div>` : uploadField('ckId', 'Photo of a valid ID for check-in / pick-up', st.idUploadAtCheckout)}
       <div class="field mt"><label>Notes (arrival time, requests)</label><textarea id="ckN" rows="2"></textarea></div>
-      <h3 class="ck">Payment</h3>${payChoice('bpay', pays)}
+      <h3 class="ck">Payment</h3>${payChoice('bpay', pays)}<div id="gcB"></div>
       <div id="trBox" style="display:none"><div class="warn">${esc(st.transferInstructions)}</div>${uploadField('ckProof', 'Payment proof (receipt screenshot)', st.proofUpload)}</div>
       <div class="field mt"><label>Cancellation & refund policy</label></div><div class="policy">${esc(CAT.business.refundPolicy)}</div>
       ${rentals ? `<details class="okline"><summary>${ic('check', 16)} You accepted the Rental Terms and Conditions <span class="link">View</span></summary><div class="policy">${esc(CAT.business.rentalTerms || '')}</div></details>` : ''}
@@ -682,7 +717,7 @@ function checkoutBooking() {
       $('#bSum').innerHTML = `${red ? `<div class="l"><span>Subtotal</span><span>${peso(q.total)}</span></div>${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(Object.values(PROMO.split).reduce((t, v) => t + v, 0))}</span></div>` : ''}${Object.keys(PROMO.redeem).filter(k => PROMO.redeem[k]).map(k => `<div class="l ok"><span>${PROMO.redeem[k]} points · ${esc(bizName(k))}</span><span>-${peso(promoFor(k) - (PROMO.split[k] || 0))}</span></div>`).join('')}` : ''}
         <div class="l t"><span>Total</span><span>${peso(tot)}</span></div><div class="l due"><span>Pay now: ${q.pct}% downpayment</span><span>${peso(due)}</span></div>${balanceLines(q.lines, tot - due)}
         ${Object.keys(a).map(id => { const e = earnText(id, a[id] - promoFor(id)); return e ? `<div class="l earn"><span>${ic('star', 14)} ${esc(bizName(id))} points you'll earn when completed</span><span>+${e}</span></div>` : ''; }).join('')}`;
-      $('#ckBtn').textContent = pm() === 'transfer' ? 'Submit booking' : 'Pay ' + peso(due) + ' downpayment'; };
+      $('#ckBtn').textContent = pm() === 'transfer' ? 'Submit booking' : 'Pay ' + peso(due) + ' downpayment'; $('#gcB').innerHTML = gcashNote(pm()); };
     sum(); wirePromo(bizAmt, sum);
     document.querySelectorAll('input[name=bpay]').forEach(r => r.onchange = () => { $('#trBox').style.display = pm() === 'transfer' ? '' : 'none'; sum(); });
     $('#ckBtn').onclick = async () => {
@@ -814,7 +849,7 @@ function checkoutFood() {
       $('#payOpts').innerHTML = o.map((x, i) => `<label><input type="radio" name="pay" value="${x[0]}" ${(cur ? cur === x[0] : i === 0) ? 'checked' : ''}> ${ic(x[0] === 'online' ? 'card' : x[0] === 'transfer' ? 'wallet' : x[0] === 'cod' ? 'cash' : 'store')} ${x[1]}</label>`).join('');
       if (!document.querySelector('input[name=pay]:checked') && o.length) document.querySelector('input[name=pay]').checked = true;
       $('#ftrBox').style.display = (document.querySelector('input[name=pay]:checked') || {}).value === 'transfer' ? '' : 'none';
-      $('#codWhy').innerHTML = codWhy ? `<div class="hint" data-codwhy>${ic('cash', 14)} ${esc(codWhy)}</div>` : '';
+      $('#codWhy').innerHTML = (codWhy ? `<div class="hint" data-codwhy>${ic('cash', 14)} ${esc(codWhy)}</div>` : '') + gcashNote((document.querySelector('input[name=pay]:checked') || {}).value);
     };
     const quote = () => Pricing.food(CAT, { bizId: F.bizId, lines: cart.food, fulfillment: st.ful, lat: st.lat, lng: st.lng });
     const calc = () => {
@@ -914,11 +949,13 @@ async function renderAccount() {
       <p class="meta">${v === 'verified' ? 'You can book stays and rentals.' : v === 'pending' ? 'We are reviewing your ID. You will be notified once it is approved.' : 'Needed before your first stay or rental booking.'}</p>${v === 'unverified' || v === 'rejected' ? `<button class="btn sm mt" onclick="verifyGate(()=>{closeSheet();renderAccount()})">Upload ID</button>` : ''}</div>
     <div class="acard"><h3><span class="hl">${ic('star')} Reward points</span></h3><div id="myRw"><p class="meta">Loading…</p></div></div>
     <div class="acard" id="myStCard" style="display:none"><h3><span class="hl">${ic('check')} Stamp cards</span></h3><div id="mySt"></div></div>
+    <div class="acard" id="gcCard"></div>
     <div class="acard"><h3>Profile</h3>${profileFields(session.profile)}<div class="err" id="acErr"></div><button class="btn navy mt" id="acSave">Save profile</button></div>
     <div class="acard"><h3><span class="hl">${ic('bell')} Notifications</span></h3><p class="meta">Get alerts on this phone for order updates, your rider and messages, even when the app is closed.</p><div id="pushBox" class="mt"></div></div>
     <div class="acard"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
     <div class="acard"><h3><span class="hl">${ic('receipt')} My orders & bookings</span></h3><p class="meta" id="myBsum">Loading…</p><button class="btn sm mt" data-go="orders">View all orders & bookings</button></div>`;
   $('#acSave').onclick = async () => { if (await saveProfileFromFields('#acErr')) toast('Profile saved'); };
+  gcashCard();
   wireEyes(); Push.box('#pushBox', () => session && session.token);
   $('#cpBtn').onclick = async () => { const pw = $('#cpNew').value; if (pw.length < 8) { $('#cpErr').textContent = 'Your new password must be at least 8 characters.'; return; }
     loading(true, 'Saving…'); try { await api('changePassword', { token: session.token, current: $('#cpOld') ? $('#cpOld').value : '', password: pw }); loading(false); session.profile.hasPassword = true; store('tr4_session', session); toast('Password saved'); renderAccount(); } catch (x) { loading(false); $('#cpErr').textContent = x.message; } };

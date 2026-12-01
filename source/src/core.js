@@ -42,7 +42,7 @@ function createCore(env) {
   async function payees() { return (await env.db.kvGet('payees')) || {}; }
   async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
-  function pubCust(c) { return { email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google' }; }
+  function pubCust(c) { return { email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null }; }
   function strip(b, keep) { var c = clone(b); delete c.hitpayId; if (c.change) delete c.change.hitpayId; if (!keep) { delete c.adminNotes; delete c.payments; } return c; }
 
   /* ---------- auth ---------- */
@@ -379,7 +379,7 @@ function createCore(env) {
     var proofFile = needProof && p.proofPhoto ? (await env.files.save(p.proofPhoto, 'proof-' + me.email, true)).id : '';
     var group = newRef('G'), created = now(), out = [];
     drafts.forEach(function (d) {
-      var b = Object.assign(d, { id: '', ref: newRef('TR'), group: group, created: created, updated: created, email: me.email, customer: { name: me.name, phone: me.phone, address: me.address }, notes: String(p.notes || '').slice(0, 500),
+      var b = Object.assign(d, { id: '', ref: newRef('TR'), group: group, created: created, updated: created, email: me.email, customer: Object.assign({ name: me.name, phone: me.phone, address: me.address }, me.gcash ? { gcash: { name: me.gcash.name, number: me.gcash.number } } : {}), notes: String(p.notes || '').slice(0, 500),
         status: Rules.CASH.indexOf(d.payMethod) >= 0 ? 'New' : 'Awaiting Payment', payStatus: Rules.CASH.indexOf(d.payMethod) >= 0 ? 'Unpaid' : 'Pending',
         fee: Rules.feeFor(biz(cat, d.bizId), Rules.gross(d)), discount: 0, idFile: idFile, proofFile: proofFile, rider: '', riderAccepted: false, history: [] });
       if (b.kind === 'food' && b.fulfillment === 'delivery' && st.riderDispatch !== false) { b.dispatch = true; if (b.status === 'New') b.status = 'Finding Rider'; }
@@ -392,7 +392,7 @@ function createCore(env) {
     if (out[0].payMethod === 'online' && due > 0) {
       /* one-time code in HitPay's return link: GCash often reopens the link in another browser (or outside the home-screen app), so the customer is signed back in there */
       var hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, me.email + '|' + group, 3 * 3600);
-      var hp = await env.hitpay.create({ handoff: hand, amount: due, ref: group, email: me.email, name: me.name, phone: me.phone, purpose: (out[0].kind === 'food' ? 'Food order ' : 'Downpayment ') + group + ' - ' + out.map(function (b) { return bizName(cat, b.bizId); }).join(', ') });
+      var hp = await env.hitpay.create({ handoff: hand, amount: due, ref: group, email: me.email, name: me.name, phone: (me.gcash && me.gcash.number) || me.phone, purpose: (out[0].kind === 'food' ? 'Food order ' : 'Downpayment ') + group + ' - ' + out.map(function (b) { return bizName(cat, b.bizId); }).join(', ') });
       if (hp) out.forEach(function (b) { b.hitpayId = hp.id; b.payUrl = hp.url; });
     }
     for (var i = 0; i < out.length; i++) {
@@ -707,6 +707,16 @@ function createCore(env) {
     if (pr.birthday != null) { if (pr.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(pr.birthday)) err('Enter a valid birthday.'); c.birthday = pr.birthday || ''; }
     await env.db.put(T.cust, c); await lvProfileSync(c); return { profile: pubCust(c) };
   };
+  /* the customer's own GCash account (name + number): used as the HitPay contact number and shown to Super Admin / the store for refunds.
+     Not an auto-debit link: every payment is still approved by the customer in GCash. */
+  A.saveGcash = async function (p) {
+    var who = await auth(p.token, 'customer'), c = who.rec, g = p.gcash;
+    if (!g) { delete c.gcash; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) }; }
+    var name = String(g.name || '').replace(/\s+/g, ' ').trim(), num = Rules.mobile(g.number);
+    if (name.length < 2 || name.length > 80) err('Enter the name on your GCash account.');
+    if (!num) err('Enter your GCash mobile number (e.g. 0917 123 4567).');
+    c.gcash = { name: name, number: num, linked: now() }; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) };
+  };
   A.submitId = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec;
     if (!p.dataUrl) err('Choose a photo of your ID.');
@@ -946,7 +956,7 @@ function createCore(env) {
     }
     if (ch.status === 'awaiting_payment' && ch.payUrl) { if (await changePaid(b)) return { booking: strip(b) }; return { booking: strip(b), payUrl: ch.payUrl, payRef: ch.payRef }; }
     var ref = b.ref + '-C' + ch.n, hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, b.email + '|' + ref, 3 * 3600);
-    var hp = await env.hitpay.create({ handoff: hand, amount: ch.diff, ref: ref, email: b.email, name: b.customer.name, phone: b.customer.phone, purpose: 'Order change ' + b.ref + ' - ' + bizName(cat, b.bizId) });
+    var hp = await env.hitpay.create({ handoff: hand, amount: ch.diff, ref: ref, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Order change ' + b.ref + ' - ' + bizName(cat, b.bizId) });
     if (!hp) err('Online payment is not available right now.');
     ch.status = 'awaiting_payment'; ch.hitpayId = hp.id; ch.payUrl = hp.url; ch.payRef = ref; b.updated = now(); await env.db.put(T.book, b);
     return { booking: strip(b), payUrl: hp.url, payRef: ref };
@@ -1319,7 +1329,7 @@ function createCore(env) {
   };
   /* rider */
   /* the store's rider subsidy is shown to the rider only at the store (pick-up) and after delivery */
-  A.rOrders = async function (p) { var who = await auth(p.token, 'rider'); await sweepOffers(); var cat = await catalog(), all = await allBookings(); return { me: pubStaff(who.rec), offers: who.rec.available ? all.filter(function (b) { return b.dispatch && !b.rider && b.offer && !b.offer.closed && b.offer.riders.indexOf(who.email) >= 0 && (b.offer.declined || []).indexOf(who.email) < 0 && Rules.CLOSED.indexOf(b.status) < 0; }).map(function (b) { return offerView(b, cat, who.rec); }) : [], orders: (await allBookings()).filter(function (b) { return b.rider === who.email; }).map(function (b) { var c = strip(b); delete c.fee; delete c.discount; delete c.idFile; delete c.proofFile; return c; }) }; };
+  A.rOrders = async function (p) { var who = await auth(p.token, 'rider'); await sweepOffers(); var cat = await catalog(), all = await allBookings(); return { me: pubStaff(who.rec), offers: who.rec.available ? all.filter(function (b) { return b.dispatch && !b.rider && b.offer && !b.offer.closed && b.offer.riders.indexOf(who.email) >= 0 && (b.offer.declined || []).indexOf(who.email) < 0 && Rules.CLOSED.indexOf(b.status) < 0; }).map(function (b) { return offerView(b, cat, who.rec); }) : [], orders: (await allBookings()).filter(function (b) { return b.rider === who.email; }).map(function (b) { var c = strip(b); delete c.fee; delete c.discount; delete c.idFile; delete c.proofFile; if (c.customer) delete c.customer.gcash; return c; }) }; };
   A.rAvailable = async function (p) { var who = await auth(p.token, 'rider'), still = !p.value && (await allBookings()).some(function (b) { return b.rider === who.email && liveFor(b); }); who.rec = await patch(T.staff, who.rec.id || who.email, function (r) { r.available = !!p.value; r.lastSeen = now(); if (!p.value && !still) delete r.loc; }) || who.rec; await event('rider', who.name + ' is now ' + (p.value ? 'available' : 'offline'), ['super'], '', '', []); return { me: pubStaff(who.rec) }; };
   A.rOffer = async function (p) {
     var who = await auth(p.token, 'rider'), b = await getB(p.ref), cat = await catalog();

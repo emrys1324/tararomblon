@@ -217,6 +217,7 @@ function foodItems(b) {
 function refundRequest(ref) {
   const b = MP.bookings.find(x => x.ref === ref), R = b && Rules.refundInfo(b); if (!R) return;
   openSheet(`<div class="sbody"><h2>${ic('wallet', 22)} Request a refund</h2><p class="meta" style="margin-top:4px">${esc(b.ref)} · ${esc(b.customer.name)} paid ${peso(R.paid)}${R.refunded ? ', ' + peso(R.refunded) + ' already refunded' : ''}. Tara Romblon sends the refund (back to GCash / card through HitPay, or by GCash / bank transfer) and tells the customer.</p>
+    ${b.customer.gcash ? `<div class="okline">${ic('wallet', 14)} Customer's linked GCash: <b>${esc(b.customer.gcash.name)}</b> · ${esc(gcMask(b.customer.gcash.number))}</div>` : ''}
     <div class="field mt"><label>Amount to refund (₱) — up to ${peso(R.left)}</label><input id="rqAmt" type="number" min="1" max="${R.left}" step="any" inputmode="decimal" value="${R.requested ? R.requested.amount : R.left}"></div>
     <div class="field mt"><label>Reason</label><input id="rqWhy" maxlength="300" placeholder="e.g. Out of stock, store closed early" value="${esc(R.requested ? R.requested.reason : '')}"></div>
     <div class="err" id="rqErr"></div><button class="btn full mt" id="rqGo">Send refund request</button></div>`);

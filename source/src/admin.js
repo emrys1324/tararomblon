@@ -119,6 +119,7 @@ function refundSheet(ref) {
     <div class="field mt"><label>How to refund</label><div class="opts one" id="rfHow">
       ${hp ? `<label><input type="radio" name="rfm" value="hitpay" checked> ${ic('card')} Back to the customer's GCash / card through HitPay (automatic)</label>` : ''}
       <label><input type="radio" name="rfm" value="manual" ${hp ? '' : 'checked'}> ${ic('wallet')} I sent it myself (GCash / bank transfer) — record it</label></div></div>
+    ${b.customer.gcash ? `<div class="okline">${ic('wallet', 14)} Customer's GCash: <b>${esc(b.customer.gcash.name)}</b> · ${esc(gcFull(b.customer.gcash.number))}</div>` : `<p class="hint">No GCash account linked; contact ${esc(b.customer.phone || b.email)} for refund details.</p>`}
     <div class="field mt"><label>Amount to refund (₱) — up to ${peso(R.left)}</label><input id="rfAmt" type="number" min="1" max="${R.left}" step="any" inputmode="decimal" value="${amt}"></div>
     <div id="rfMan" class="row2" style="display:${hp ? 'none' : ''}"><div class="field"><label>Sent by</label><select id="rfCh"><option>GCash</option><option>Bank transfer</option><option>Maya</option><option>Other</option></select></div><div class="field"><label>Reference number *</label><input id="rfRef" maxlength="80" placeholder="e.g. 1009 234 567890"></div></div>
     <div class="field mt"><label>Note (optional, internal)</label><input id="rfNote" maxlength="300"></div>

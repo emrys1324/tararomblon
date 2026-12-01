@@ -65,7 +65,7 @@ global.fetch = async (url, opt = {}) => {
     if (m === 'POST' && u.pathname.endsWith('/refund')) { const f = new URLSearchParams(opt.body.toString()), pid = f.get('payment_id'), pr = Object.values(HP).find(x => ('pay_' + x.id) === pid);
       if (!pr) return J({ message: 'Payment not found' }, 404); if (HPREF.fail) return J({ message: 'Refund declined by issuer' }, 422);
       HPREF.calls.push({ pid, amount: +f.get('amount') }); return J({ id: 'rf_' + HPREF.calls.length, payment_id: pid, amount_refunded: +f.get('amount'), status: 'succeeded' }); }
-    if (m === 'POST') { const f = new URLSearchParams(opt.body.toString()); const id = 'pr_' + (Object.keys(HP).length + 1); HP[id] = { id, status: 'pending', reference_number: f.get('reference_number'), amount: f.get('amount'), redirect_url: f.get('redirect_url') }; return J({ id, url: 'https://pay.test/' + id, status: 'pending' }); }
+    if (m === 'POST') { const f = new URLSearchParams(opt.body.toString()); const id = 'pr_' + (Object.keys(HP).length + 1); HP[id] = { id, status: 'pending', reference_number: f.get('reference_number'), amount: f.get('amount'), redirect_url: f.get('redirect_url'), phone: f.get('phone') }; return J({ id, url: 'https://pay.test/' + id, status: 'pending' }); }
     const id = u.pathname.split('/').pop(); return J(HP[id] ? Object.assign({}, HP[id], HP[id].status === 'completed' ? { payments: [{ id: 'pay_' + id, status: 'succeeded' }] } : {}) : {}, HP[id] ? 200 : 404);
   }
   if (u.host === 'api.loyverse.com') {
@@ -1006,6 +1006,18 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(!(await ok('ads')).ads.length && (await ok('mAds', { token: pm2 })).ads.find(a => a.id === crAd1.id).note === 'Please use a real photo', 'Super Admin can take an ad down with a note for the merchant');
   await fails('mDeleteAd', { token: pmH, id: crAd1.id }, /not found/);
   await ok('mDeleteAd', { token: pm2, id: crAd1.id }); assert(!(await ok('mAds', { token: pm2 })).ads.some(a => a.id === crAd1.id), 'merchant deletes their ad (other stores cannot)');
+  // customer's GCash account (name + number; not auto-debit)
+  await fails('saveGcash', { token: cust, gcash: { name: 'Ana', number: '12345' } }, /GCash mobile number/);
+  await fails('saveGcash', { token: cust, gcash: { name: 'A', number: '0917 222 3333' } }, /name on your GCash/);
+  await fails('saveGcash', { gcash: { name: 'Ana Cruz', number: '0917 222 3333' } }, /.+/);
+  const gc1 = (await ok('saveGcash', { token: cust, gcash: { name: '  Ana   Cruz ', number: '+63 917 222 3333' } })).profile.gcash;
+  assert(gc1.name === 'Ana Cruz' && gc1.number === '09172223333' && gc1.linked, 'customer links a GCash account (number cleaned up)');
+  const gcOrd = await ok('createBooking', { token: cust, kind: 'food', bizId: 'kusina', fulfillment: 'pickup', payMethod: 'online', lines: [{ itemId: 'gyoza', qty: 1, addons: [] }] });
+  const gcHp = Object.values(HP).find(x => x.reference_number === gcOrd.group);
+  assert(gcHp && gcHp.phone === '09172223333', 'HitPay gets the linked GCash number');
+  const gcB = (await ok('myBookings', { token: cust })).bookings.find(b => b.group === gcOrd.group);
+  assert(gcB.customer.gcash && gcB.customer.gcash.number === '09172223333', 'the order keeps the GCash account for refunds');
+  assert((await ok('saveGcash', { token: cust, gcash: null })).profile.gcash === null, 'customer unlinks GCash');
   // Explore search with Gemini
   const cg = await ok('getCatalog'); assert(cg.ai === 'gemini-flash-latest', 'catalog tells the apps Gemini search is on (and which model)');
   const ai1 = await ok('aiSearch', { q: 'iced coffee', town: 'all' });

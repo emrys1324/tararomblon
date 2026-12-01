@@ -308,6 +308,10 @@ Example: 3.2 km → 2 started km → ₱20 fee: customer ₱14, store ₱6, ride
 - **Privacy:** only the customer, that store's users and Super Admins can see the location. It is only shared while the delivery is in progress, and it's cleared afterwards.
 - **Maps:** Google Maps is used when a key is set. Without one, the apps use OpenStreetMap, the same map as the delivery pin.
 
+### Customer GCash account
+
+Account → **GCash account**: customers save the name and number of the GCash account they pay with (Change / Unlink anytime). It is sent to HitPay as the payer's number for online payments, shown at checkout ("Refunds go back to this account"), and copied onto each order so Super Admin's refund screen and the store's refund request show where to send a GCash refund. Riders never see it. It is not an auto-debit link: every payment is still approved by the customer in GCash. True auto-debit needs HitPay's GCash recurring payments to be activated for the account (see the notes from Dec 2026).
+
 ### Explore search with Google Gemini
 
 When a customer taps **Search** on the Explore page (or searches from the home screen), the server sends their words and the live listings (names, towns, prices, short descriptions; no customer data) to Google Gemini. Gemini returns a short answer in the customer's language and up to 8 matching listings, shown in a **Tara AI** box above the normal results. Typing still shows the normal results instantly.

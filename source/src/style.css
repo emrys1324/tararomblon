@@ -699,3 +699,7 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .aibox{margin-top:14px;padding:12px 14px;border-radius:14px;background:linear-gradient(180deg,#f3f6fc,#fffdfa);border:1px solid #d9e2f2}
 .aihead{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--navy);font-size:14px}.aians{margin:6px 0 8px;font-size:15px;line-height:1.45;color:var(--ink,#223)}
 .aifoot{margin:8px 0 0;font-size:12px}.aithink{margin:6px 0 0;animation:aip 1.2s ease-in-out infinite alternate}@keyframes aip{from{opacity:.45}to{opacity:1}}
+.gcline{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.gcline>div:last-child{display:flex;flex-direction:column;min-width:0}.gcline span{color:var(--mute);font-size:14px}
+.gcicon{width:38px;height:38px;border-radius:50%;background:#0a5bd8;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.gcnote{margin:8px 0 0;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}

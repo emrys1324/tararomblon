@@ -153,3 +153,7 @@ function loading(on, txt) { $('#loading').classList.toggle('show', !!on); $('#lo
 const TIMES = (() => { const a = []; for (let h = 6; h <= 21; h++) { a.push(pad(h) + ':00'); a.push(pad(h) + ':30'); } return a; })();
 const timeOpts = sel => TIMES.map(t => `<option value="${t}" ${t === sel ? 'selected' : ''}>${fmtT(t)}</option>`).join('');
 const photoOr = (url, icon, cls) => url ? `<img src="${esc(url)}" alt="" loading="lazy">` : `<div class="${cls || 'ph'}">${ic(icon || 'box', 34)}</div>`;
+
+/* GCash number shown masked (0917 ••• 4567) */
+const gcMask = n => { n = String(n || ''); return n.length >= 8 ? n.slice(0, 4) + ' ••• ' + n.slice(-4) : n; };
+const gcFull = n => { n = String(n || ''); return n.length === 11 ? n.slice(0, 4) + ' ' + n.slice(4, 7) + ' ' + n.slice(7) : n; };
