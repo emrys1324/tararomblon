@@ -216,7 +216,7 @@
       await env.db.put(T.staff, rec);
       if (a.bank) await savePayee('rider:' + e, a.bank);
       a.status = 'Approved'; a.decided = now(); a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as rider'; await env.db.put(T.app, a);
-      await event('application', 'Rider approved: ' + a.name, ['super', 'rider:' + e], '', '', ['rider:' + e], 'You are now a delivery rider', 'Hi ' + a.name + ',\n\nYour rider application is approved. Sign in to the Rider app with ' + e + ' and the password you created to start receiving deliveries.' + (env.siteUrl ? '\n\n' + env.siteUrl.replace(/\/+$/, '') + '/rider' : ''), who.email);
+      await event('application', 'Rider approved: ' + a.name, ['super', 'rider:' + e], '', '', ['rider:' + e], 'You are now a delivery rider', 'Hi ' + a.name + ',\n\nYour rider application is approved. Sign in to the Rider app with ' + e + ' and the password you created to start receiving deliveries.' + (env.siteUrl ? '\n\n' + modUrl('rider') : ''), who.email);
       return { rider: adminStaff(rec) };
     }
     var cat = await catalog(true), bid = slug(p.bizId || a.businessName) || env.uuid().slice(0, 8);
@@ -242,7 +242,7 @@
     if (a.bank) await savePayee('biz:' + bid, a.bank);
     a.status = 'Approved'; a.platformFee = pf; a.bizId = bid; a.decided = now(); a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as ' + bid; await env.db.put(T.app, a);
     await event('application', 'Business approved: ' + a.businessName + ' (' + type + ')', ['super', 'biz:' + bid], '', bid, ['biz:' + bid], 'Welcome to ' + ((cat.business && cat.business.name) || 'Tara Romblon'),
-      'Hi ' + (a.contactName || '') + ',\n\n' + a.businessName + ' is approved. Sign in to the Merchant app with ' + mgrEmail + ' to manage your listings, prices and bookings.' + (env.siteUrl ? '\n\n' + env.siteUrl.replace(/\/+$/, '') + '/merchant' : ''), who.email);
+      'Hi ' + (a.contactName || '') + ',\n\n' + a.businessName + ' is approved. Sign in to the Merchant app with ' + mgrEmail + ' to manage your listings, prices and bookings.' + (env.siteUrl ? '\n\n' + modUrl('merchant') : ''), who.email);
     return { bizId: bid, catalog: cat };
   };
   /* Payouts: net = non-cash collected for the party − platform fees − cash they kept, ± adjustment */

@@ -25,6 +25,8 @@
   function cleanBank(b) { b = b || {}; return { accountName: str(b.accountName, 120), bank: str(b.bank, 80), accountNo: str(b.accountNo, 40), notes: str(b.notes, 200) }; }
   /* preparation minutes for delivery estimates: the store's own (Merchant → Settings) or the platform default */
   function prepFor(cat, bizId) { var z = biz(cat, bizId), st = settings(cat); return z && z.prepMin != null ? +z.prepMin : st.prepMin == null ? 15 : +st.prepMin; }
+  /* where each module lives: its own address when set (MERCHANT_URL, RIDER_URL, ADMIN_URL), else a path on the app's address */
+  function modUrl(m) { return (env.urls && env.urls[m]) || (env.siteUrl ? env.siteUrl.replace(/\/+$/, '') + '/' + m : '/' + m); }
   async function payees() { return (await env.db.kvGet('payees')) || {}; }
   async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }

@@ -159,7 +159,7 @@
     });
     team.forEach(function (u) { if (!byEmail[u.email]) { out.push(setAccess({ id: u.email, email: u.email, name: u.name, phone: u.phone, tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: u.role }])); added.push(u); } });
     await env.db.replaceAll(T.staff, out);
-    for (var i = 0; i < added.length; i++) { try { await env.mail(added[i].email, 'You have been added to ' + bizName(await catalog(), bid), 'Hi ' + (added[i].name || '') + ',\n\n' + who.name + ' added you as ' + Rules.ROLE_LABEL[added[i].role] + ' of ' + bizName(await catalog(), bid) + '. Sign in to the Merchant app with this email' + (byEmail[added[i].email] ? ' and pick the business at the top.' : '.') + (env.siteUrl ? '\n\n' + env.siteUrl.replace(/\/+$/, '') + '/merchant' : '')); } catch (x) { } }
+    for (var i = 0; i < added.length; i++) { try { await env.mail(added[i].email, 'You have been added to ' + bizName(await catalog(), bid), 'Hi ' + (added[i].name || '') + ',\n\n' + who.name + ' added you as ' + Rules.ROLE_LABEL[added[i].role] + ' of ' + bizName(await catalog(), bid) + '. Sign in to the Merchant app with this email' + (byEmail[added[i].email] ? ' and pick the business at the top.' : '.') + (env.siteUrl ? '\n\n' + modUrl('merchant') : '')); } catch (x) { } }
     return { team: teamOf(out, bid) };
   };
   A.mRewardsReport = async function (p) {
