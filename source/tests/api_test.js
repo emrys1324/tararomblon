@@ -1047,6 +1047,11 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const gcB = (await ok('myBookings', { token: cust })).bookings.find(b => b.group === gcOrd.group);
   assert(gcB.customer.gcash && gcB.customer.gcash.number === '09172223333', 'the order keeps the GCash account for refunds');
   assert((await ok('saveGcash', { token: cust, gcash: null })).profile.gcash === null, 'customer unlinks GCash');
+  // Super Admin setup checklist + approval queues
+  const suChk = await ok('adminSetup', { token: admin });
+  assert(suChk.checks.find(c => c.key === 'hitpay').ok && suChk.checks.find(c => c.key === 'gemini').ok && suChk.checks.find(c => c.key === 'catalog').ok && suChk.checks.every(c => c.label && (c.ok || c.hint)), 'setup checklist shows what is connected and how to fix the rest');
+  assert(typeof suChk.queues.bizApps === 'number' && typeof suChk.queues.refunds === 'number', 'setup shows what is waiting for approval');
+  await fails('adminSetup', { token: pmH }, /.+/);
   // Explore search with Gemini
   const cg = await ok('getCatalog'); assert(cg.ai === 'gemini-flash-latest', 'catalog tells the apps Gemini search is on (and which model)');
   const ai1 = await ok('aiSearch', { q: 'iced coffee', town: 'all' });

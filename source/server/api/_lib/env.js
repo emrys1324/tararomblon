@@ -265,6 +265,8 @@ function createEnv() {
     demo: false, defaultCatalog: null, siteUrl: appUrl(),   /* links in emails: the app's own domain, never the *.vercel.app address (override with APP_URL) */ notifyEmail: E('NOTIFY_EMAIL').toLowerCase(),
     now: () => new Date().toISOString(), today: ph, uuid: () => crypto.randomUUID(),
     db, cache, files, hitpay, mail, loyverse, gemini, loyverseToken: E('LOYVERSE_TOKEN'),
+    /* which services have their keys (for Super Admin's setup checklist; never the values) */
+    setup: { hitpay: !!E('HITPAY_API_KEY'), hitpayWebhook: !!E('HITPAY_SALT'), hitpaySandbox: /^(1|true|yes)$/i.test(E('HITPAY_SANDBOX')), email: !!E('RESEND_API_KEY'), maps: !!E('GOOGLE_MAPS_API_KEY'), mapId: !!E('GOOGLE_MAPS_MAP_ID'), googleSignIn: !!E('GOOGLE_CLIENT_ID'), gemini: !!E('GEMINI_API_KEY'), cron: !!E('CRON_SECRET'), superAdmins: E('SUPER_ADMINS').split(',').filter(Boolean).length },
     /* public OAuth client ID for "Continue with Google" (not a secret) */
     googleClientId: E('GOOGLE_CLIENT_ID') || null, verifyGoogle,
     /* passwords: scrypt with a random salt per account */

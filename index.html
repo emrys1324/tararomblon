@@ -716,6 +716,12 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .gcicon{width:38px;height:38px;border-radius:50%;background:#0a5bd8;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
 .gcnote{margin:8px 0 0;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}
 .arnote{display:flex;gap:6px;align-items:flex-start;font-size:13.5px;margin-top:8px}
+.ssecs{margin:0 0 12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.ssecs::-webkit-scrollbar{display:none}.ssecs button{flex:none}
+.chk{display:grid;gap:8px;margin-top:8px}.chkrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.chkrow>div{flex:1;min-width:0;display:flex;flex-direction:column}.chkrow .hint{margin-top:2px}
+.chkdot{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:#fff}.chkrow.ok .chkdot{background:#2e8b57;border-color:#2e8b57}
+.qn{min-width:28px;height:28px;padding:0 8px;border-radius:999px;background:var(--coral);color:#fff;font-weight:800;display:grid;place-items:center;flex:none}
+.ssecs button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:14px;white-space:nowrap}.ssecs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
 
 </style>
 </head>
@@ -1334,6 +1340,7 @@ var DEFAULT_SETTINGS = {
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
 function createCore(env) {
+  /* ===== core module: helpers shared by every module (auth, orders, payments, notifications) and common actions ===== */
   var T = { cust: 'customers', staff: 'staff', book: 'bookings', thr: 'threads', msg: 'messages', ev: 'events', app: 'applications', pay: 'payouts', pts: 'points' };
   function err(m) { throw new Error(m); }
   function now() { return env.now(); }
@@ -1940,20 +1947,189 @@ function createCore(env) {
   /* public */
   A.getCatalog = async function () { return { catalog: Pricing.norm(await env.db.kvGet('catalog')), maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null }; };
   A.availability = async function () { return { busy: await busy() }; };
-  /* Super Admin: calendar links per stay (import from Airbnb etc., export to them) */
-  A.adminIcal = async function (p) {
-    await auth(p.token, 'super'); var cat = await catalog(), d = p.sync ? await icalData(p.sync === true ? true : String(p.sync)) : ((await env.db.kvGet('ical')) || {});
-    return { live: !!env.fetchText, stays: cat.stays.map(function (s) { var x = d[s.id] || {}; return { id: s.id, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
+  A.changePassword = async function (p) {
+    var who = await auth(p.token); if (who.kind !== 'customer' && who.role !== 'rider') err('Not allowed.');
+    var rec = who.rec; if (rec.pw && !(await pwMatches(rec, p.current))) err('Your current password is incorrect.');
+    rec.pw = await makePw(p.password); rec.tokens = [p.token]; rec.sessEpoch = (rec.sessEpoch || 0) + 1; await env.db.put(who.kind === 'customer' ? T.cust : T.staff, rec); await remember(who.kind === 'customer' ? T.cust : T.staff, rec, p.token); return {};
   };
-  A.adminSaveIcal = async function (p) {
-    await auth(p.token, 'super'); var cat = await catalog(); if (!cat.stays.some(function (s) { return s.id === p.stayId; })) err('Stay not found.');
-    var urls = (p.urls || []).map(function (u) { return String(u || '').trim(); }).filter(Boolean).slice(0, 5);
-    urls.forEach(function (u) { if (!/^(https?|webcal):\/\/[^\s]+$/i.test(u)) err('Paste the full calendar link (it starts with https://).'); });
-    urls = urls.map(function (u) { return u.replace(/^webcal:/i, 'https:'); });
-    var d = (await env.db.kvGet('ical')) || {}; d[p.stayId] = Object.assign(d[p.stayId] || {}, { urls: urls, synced: '' }); if (!urls.length) d[p.stayId].events = [];
-    await env.db.kvPut('ical', d); await icalData(p.stayId);
-    return await A.adminIcal({ token: p.token });
+  /* Phone notifications: public key, subscribe and unsubscribe this device */
+  A.pushKey = async function () { return { key: env.pushKey ? await env.pushKey() : '' }; };
+  A.pushSubscribe = async function (p) {
+    var who = await auth(p.token), s = p.sub || {}; if (!s.endpoint || !/^https:\/\//.test(s.endpoint) || !s.keys || !s.keys.p256dh || !s.keys.auth) err('Notifications are not supported on this device.');
+    var sub = { endpoint: String(s.endpoint).slice(0, 800), keys: { p256dh: String(s.keys.p256dh).slice(0, 200), auth: String(s.keys.auth).slice(0, 100) }, at: now() };
+    await patch(who.kind === 'customer' ? T.cust : T.staff, who.rec.id || who.email, function (r) { r.push = [sub].concat((r.push || []).filter(function (x) { return x.endpoint !== sub.endpoint; })).slice(0, 6); }); return { ok: true };
   };
+  A.pushUnsubscribe = async function (p) { var who = await auth(p.token); await patch(who.kind === 'customer' ? T.cust : T.staff, who.rec.id || who.email, function (r) { r.push = (r.push || []).filter(function (x) { return x.endpoint !== p.endpoint; }); }); return {}; };
+  A.me = async function (p) { var who = await auth(p.token, 'customer'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.cust, who.rec, p.token); return { profile: pubCust(who.rec) }; };
+  /* what the customer sees while we look for a rider: how long we have searched and rough time estimates (no rider details) */
+  function searchInfo(b, st) {
+    var o = b.offer || {}, dec = o.declined || [], pending = (o.riders || []).filter(function (e) { return dec.indexOf(e) < 0; }).length;
+    var km = +(b.quote && b.quote.km) || 0, ride = Math.max(3, Math.round(km * 1.3 / 25 * 60)), prep = st.prepMin == null ? 15 : +st.prepMin;
+    var find = pending ? [1, 3] : [5, 15], lo = prep + 5 + ride;   /* store preparing + rider to the store + ride to the customer */
+    return { since: o.at || b.created, riders: pending, wide: (o.round || 1) >= 2, findMin: find, deliverMin: [lo, lo + 10] };
+  }
+  /* problems customers' phones hit with maps / address search (public, short, capped at the last 100) */
+  var ISSUE_KINDS = ['google-key', 'google-load', 'google-places', 'google-places-load', 'google-place-details', 'photon-search', 'photon-reverse', 'nominatim-search', 'geolocation'];
+  A.logIssue = async function (p) {
+    var kind = String(p.kind || ''); if (ISSUE_KINDS.indexOf(kind) < 0) return { logged: false };
+    var list = (await env.db.kvGet('issues')) || [], t = Date.parse(now()), recent = list.filter(function (x) { return t - Date.parse(x.at) < 60000; });
+    if (recent.length >= 20) return { logged: false };
+    list.unshift({ at: new Date(t).toISOString(), kind: kind, msg: String(p.msg || '').slice(0, 200), page: String(p.page || '').slice(0, 30) });
+    await env.db.kvPut('issues', list.slice(0, 100)); return { logged: true };
+  };
+  async function adsAll() { return (await env.db.kvGet('ads')) || []; }
+  function adLiveNow(a) { var d = env.today(); return a.status === 'live' && a.active !== false && (!a.start || a.start <= d) && (!a.end || a.end >= d); }
+  function adPublic(a, cat) { return { id: a.id, bizId: a.bizId, store: bizName(cat, a.bizId), title: a.title, text: a.text, image: a.image, link: a.link || { type: 'store' }, cta: a.cta || '' }; }
+  /* ---------- merchants change the items of an order ---------- */
+  var ITEM_EDITABLE = ['New', 'Payment Confirmed', 'Accepted', 'Preparing'];
+  function canEditItems(b) { return b.kind === 'food' && ITEM_EDITABLE.indexOf(b.status) >= 0 && !(b.dispatch && !b.rider) && !(b.payMethod === 'online' && b.payStatus !== 'Paid'); }
+  /* an order line back to what the menu understands (add-on names -> option keys) */
+  function lineInput(F, l) {
+    var it = Pricing.find(F.items, l.itemId), keys = [];
+    (l.addons || []).forEach(function (nm) { var hit = null; Pricing.addonGroups(it || {}).forEach(function (g) { (g.options || []).forEach(function (o) { if (!hit && o.name === nm) hit = g.id + ':' + o.id; }); }); if (hit) keys.push(hit); });
+    return { itemId: l.itemId, qty: l.qty, addons: keys, note: l.note || '' };
+  }
+  /* new items, same delivery fee: what the order looks like after the change */
+  function editedDraft(cat, b, input) {
+    var c2 = clone(cat), F = Pricing.store(c2, b.bizId); if (!F) err('This store is not available.');
+    F.open = true; (b.lines || []).forEach(function (l) { var it = Pricing.find(F.items, l.itemId); if (it) it.available = true; });   /* items already ordered can stay even if now out of stock */
+    var q = Pricing.food(c2, { bizId: b.bizId, lines: input, fulfillment: 'quote' }); if (q.error) err(q.error);
+    var quote = Object.assign({}, b.quote, { subtotal: q.subtotal, total: Rules.r2(q.subtotal + (+b.quote.deliveryFee || 0)) }), d = Object.assign(clone(b), { lines: q.lines, quote: quote });
+    if (d.stamp) { var rs = Rules.stampReward(Rules.stampsOf(biz(cat, b.bizId)), q.lines); d.stamp = Object.assign({}, d.stamp, rs ? { itemId: rs.itemId, name: rs.name, amount: rs.amount, earns: rs.earns } : { amount: 0 }); }
+    if (d.code && d.code.amount > q.subtotal) d.code.amount = q.subtotal;
+    if (d.points && d.points.amount > q.subtotal - (d.code ? d.code.amount : 0)) { d.points.amount = Math.max(0, q.subtotal - (d.code ? d.code.amount : 0)); }
+    return d;
+  }
+  var itemsText = function (lines) { return (lines || []).map(function (l) { return l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : ''); }).join(', '); };
+  /* the rider of the order hears about every applied change, in their own words (in-app + push) */
+  async function notifyRiderChange(b) {
+    if (!b.rider || b.kind !== 'food') return;
+    var a = Rules.codAmounts(b), cash = a && a.mode === 'payStore' ? ' Cash on delivery: pay the store P' + a.payStore + ', collect P' + a.collect + ' from the customer.' : a ? ' Collect P' + a.collect + ' from the customer.' : ' Already paid online.';
+    await event('change', b.ref + ': the order items were changed. Now: ' + itemsText(b.lines) + '.' + cash, ['rider:' + b.rider], b.ref, b.bizId, [], '', '', '');
+  }
+  async function applyChange(b, d, who, note) {
+    var cat = await catalog(), was = itemsText(b.lines), oldPay = Rules.payable(b);
+    b.lines = d.lines; b.quote = d.quote; b.code = d.code; b.points = d.points; b.fee = Rules.feeFor(biz(cat, b.bizId), Rules.gross(b));
+    if (Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid') b.dueNow = Rules.payable(b);
+    b.history = (b.history || []).concat([{ at: now(), status: b.status, by: (who && (who.name || who.email)) || 'Customer', role: (who && who.role) || 'customer', note: 'Items changed (' + note + '): ' + itemsText(b.lines) + ' · total P' + oldPay + ' -> P' + Rules.payable(b) }]);
+    b.changes = (b.changes || []).concat([{ at: now(), from: was, to: itemsText(b.lines), oldTotal: oldPay, newTotal: Rules.payable(b), by: (who && (who.name || who.email)) || '' }]);
+    b.updated = now();
+  }
+  /* change waiting for the customer: confirm (paying the balance if the order was paid online) or keep the original */
+  async function changePaid(b) {
+    var ch = b.change; if (!ch || ch.status !== 'awaiting_payment' || !ch.hitpayId) return false;
+    if ((await env.hitpay.status(ch.hitpayId)) !== 'completed') return false;
+    b.payments = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).concat([{ id: ch.hitpayId, amount: ch.diff, refunded: 0 }]);
+    await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: 'Customer', role: 'customer' }, 'confirmed and paid by the customer');
+    ch.status = 'applied'; ch.paidAt = now(); await env.db.put(T.book, b);
+    await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' confirmed your change and paid the P' + ch.diff + ' balance (HitPay). Prepare the updated order: ' + itemsText(b.lines) + '. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', '');
+    await event('change', b.ref + ': we received your P' + ch.diff + ' payment. Your order now: ' + itemsText(b.lines) + ' (total P' + Rules.payable(b) + ').', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
+    await notifyRiderChange(b);
+    return true;
+  }
+  /* a change payment reference looks like TR-xxxx-C1 */
+  async function changeByRef(ref) { var m = /^(.+)-C\d+$/.exec(String(ref || '')); if (!m) return null; var b = await env.db.get(T.book, m[1]); return b && b.change && b.change.payRef === ref ? b : null; }
+  /* merchant: store settings, team, rewards, Loyverse */
+  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['Cash', 'GCash', 'Maya', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
+  function TOWNS_OK(t) { return /^[A-Za-z .'-]{3,40}$/.test(t); }
+  function hoursText(h) { var fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); }, open = DAYS.filter(function (d) { return h[d] && !h[d].closed; });
+    if (!open.length) return 'Closed'; var same = open.every(function (d) { return h[d].open === h[open[0]].open && h[d].close === h[open[0]].close; });
+    return (same ? fmt(h[open[0]].open) + ' – ' + fmt(h[open[0]].close) : 'Hours vary by day') + (open.length < 7 ? ' (closed ' + DAYS.filter(function (d) { return open.indexOf(d) < 0; }).map(function (d) { return d.charAt(0).toUpperCase() + d.slice(1); }).join(', ') + ')' : ''); }
+  /* ---------- Loyverse POS: customers only (one shared points balance). Menu items, orders and discounts stay in the app. ---------- */
+  async function lvData(bizId) { return (await env.db.kvGet('lv:' + bizId)) || null; }
+  /* one app customer -> Loyverse: added if new (with any points they earned in the app before), name / mobile / email kept up to date. Points stay Loyverse's. */
+  async function lvUpsert(tok, bizId, c, known) {
+    var m = member(c); if (!m.email && !m.phone) return 'skipped';
+    var x = known !== undefined ? known : await lvFind(tok, m, bizId), want = { name: c.name || m.email, email: m.email || null, phone_number: m.phone || null };
+    if (!x) {
+      var pts = (await pointsRows(m, bizId)).filter(function (r) { return !r.loyverse; }).reduce(function (t, r) { return t + r.points; }, 0);
+      var made = await env.loyverse.save(tok, Object.assign({ total_points: Math.max(0, pts) }, want)); await lvRemember(bizId, m, made); return 'added';
+    }
+    var dg = function (v) { return String(v || '').replace(/\D/g, '').slice(-10); };
+    if ((want.name && x.name !== want.name) || (want.email && String(x.email || '').toLowerCase() !== want.email) || (want.phone_number && dg(x.phone_number) !== dg(want.phone_number))) {
+      await env.loyverse.save(tok, Object.assign({}, x, { name: want.name || x.name, email: want.email || x.email, phone_number: want.phone_number || x.phone_number })); await lvRemember(bizId, m, x); return 'updated';
+    }
+    await lvRemember(bizId, m, x); return 'same';
+  }
+  /* a customer saved their profile: keep them in sync with every Loyverse-linked business */
+  async function lvProfileSync(c) {
+    try { var cat = await catalog(); for (var i = 0; i < cat.businesses.length; i++) { var z = cat.businesses[i], tok = await lvToken(cat, z.id); if (tok) { try { await lvUpsert(tok, z.id, c); } catch (x) { } } } } catch (x) { }
+  }
+  /* messaging & notifications (all roles) */
+  A.threads = async function (p) { return { threads: await threadsFor(await auth(p.token)) }; };
+  A.thread = async function (p) {
+    var who = await auth(p.token), t = await threadFor(who, p);
+    return { thread: t, messages: (await env.db.all(T.msg)).filter(function (m) { return m.threadId === t.id; }).sort(function (a, b) { return a.at.localeCompare(b.at); }) };
+  };
+  A.send = async function (p) { return await sendMsg(await auth(p.token), p); };
+  A.feed = async function (p) {
+    var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers();
+    if (who.role === 'rider') await patch(T.staff, who.rec.id || who.email, function (r) { r.lastSeen = now(); });
+    return { now: now(), events: (await env.db.tail(T.ev, 400)).filter(function (e) { return e.at > since && e.aud.some(function (a) { return aud.indexOf(a) >= 0; }); }).slice(-60) };
+  };
+  /* staff sign-in */
+  A.staffSendOtp = async function (p) {
+    var e = low(p.email), s = await env.db.get(T.staff, e), roles = { admin: ['super'], merchant: ['manager', 'staff'], rider: ['rider'] }[p.portal] || [];
+    if (!s || roles.indexOf(s.role) < 0) err(p.portal === 'admin' ? 'This email is not a Super Admin.' : p.portal === 'rider' ? 'This email is not registered as a rider. Ask Beyond Tech Solutions to add you.' : 'This email is not registered to a business. Ask your Merchant Admin or Beyond Tech Solutions to add you.');
+    return await code('staff:' + e, e, await catalog());
+  };
+  A.staffVerifyOtp = async function (p) {
+    var e = low(p.email); await check('staff:' + e, p.code);
+    var s = await env.db.get(T.staff, e); if (!s) err('Access removed.');
+    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
+  };
+  A.staffMe = async function (p) { var who = await auth(p.token); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: pubStaff(who.rec) }; };
+  A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
+  function findListing(cat, kind, id, bizId) {
+    if (kind === 'stay') return cat.stays.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
+    if (kind === 'unit') return cat.rentals.units.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
+    if (kind === 'tour') return cat.tours.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
+    if (kind === 'item') { var st = Pricing.store(cat, bizId); return st ? st.items.filter(function (x) { return x.id === id; })[0] : null; }
+    return null;
+  }
+  /* Merchant Admin: prices, promo discount and security deposit of their own listings */
+  var EDITABLE = { stay: ['rate', 'deposit', 'promoPct'], unit: ['dailyRate', 'hourlyRate', 'deposit', 'promoPct'], tour: ['rate', 'deposit', 'promoPct'], item: ['price', 'promoPct'] };
+  function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId }); }); }
+  A.viewUpload = async function (p) {
+    var who = await auth(p.token), id = p.fileId, ok = who.role === 'super';
+    if (!ok && who.role === 'manager') ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && (b.idFile === id || b.proofFile === id); });
+    if (!ok) err('Not allowed.');
+    return { dataUrl: await env.files.read(id) };
+  };
+  /* ---------- live rider location (shared only while the rider has an active delivery) ---------- */
+  function liveFor(b) { return Rules.trackable(b); }
+  /* Super Admin: deactivate / reactivate a rider (signs them out, no new requests) or remove them for good */
+  async function riderChecks(e) {
+    var all = await allBookings(), st = settings(await catalog());
+    var active = all.filter(function (b) { return b.rider === e && b.kind === 'food' && !Rules.delivered(b) && Rules.CLOSED.indexOf(b.status) < 0; });
+    var net = Rules.r2(all.filter(function (b) { return b.rider === e && Rules.riderPayable(b); }).reduce(function (t, b) { return t + Rules.ledger(b, st).riderNet; }, 0));
+    return { active: active, net: net, all: all };
+  }
+  /* riders are paid by the platform every N days (Settings → riderPayoutDays): list who is due */
+  async function ridersDue() {
+    var cat = await catalog(), st = settings(cat), days = +st.riderPayoutDays || 3, t = Date.parse(now()), all = await allBookings(), pays = await env.db.all(T.pay), out = [];
+    (await staffAll()).filter(function (r) { return r.role === 'rider'; }).forEach(function (r) {
+      var un = all.filter(function (b) { return b.rider === r.email && Rules.riderPayable(b); }); if (!un.length) return;
+      var net = Rules.r2(un.reduce(function (s, b) { return s + Rules.ledger(b, st).riderNet; }, 0)); if (!net) return;
+      var last = pays.filter(function (p) { return p.party === 'rider:' + r.email; }).map(function (p) { return p.at || p.created || ''; }).sort().pop();
+      var from = last || un.map(function (b) { return b.updated || b.created; }).sort()[0];
+      if (t - Date.parse(from) >= days * 864e5) out.push({ email: r.email, name: r.name || r.email, net: net, n: un.length });
+    });
+    return out;
+  }
+  /* merchants are paid the next day: everything Completed before today (Philippine time) and not yet paid out */
+  async function merchantsDue() {
+    var cat = await catalog(), st = settings(cat), td = env.today(), pay = await payees(), all = await allBookings(), out = [];
+    var doneDay = function (b) { var h = (b.history || []).filter(function (x) { return x.status === 'Completed'; }).pop(); var at = (h && h.at) || b.updated || b.created; return new Date(Date.parse(at) + 8 * 3600e3).toISOString().slice(0, 10); };
+    cat.businesses.forEach(function (z) {
+      var l = all.filter(function (b) { return b.bizId === z.id && Rules.bizPayable(b) && doneDay(b) < td; }); if (!l.length) return;
+      var net = Rules.r2(l.reduce(function (s, b) { return s + Rules.ledger(b, st).bizNet; }, 0)); if (!net) return;
+      var bk = pay['biz:' + z.id] || {};
+      out.push({ bizId: z.id, name: z.name, net: net, n: l.length, refs: l.map(function (b) { return b.ref; }), from: l.map(doneDay).sort()[0], to: l.map(doneDay).sort().pop(), bank: { accountName: bk.accountName || '', bank: bk.bank || '', accountNo: bk.accountNo || '' } });
+    });
+    return out;
+  }
+  /* ===== core module: customer & public actions (sign-in, profile, booking, payments, rewards, search) ===== */
   A.submitApplication = async function (p) {
     var f = p.application || {}, rider = f.appType === 'rider';
     var need = rider ? ['name', 'phone', 'email', 'address', 'town', 'vehicle', 'plate', 'licenseNo'] : ['businessName', 'type', 'town', 'contactName', 'phone', 'email', 'description', 'registration', 'permits'];
@@ -2034,31 +2210,6 @@ function createCore(env) {
     rec.pw = pw; rec.tokens = []; rec.sessEpoch = (rec.sessEpoch || 0) + 1; var t = addToken(rec); await env.db.put(tb, rec); await remember(tb, rec, t); await env.cache.remove('lgn_' + kind + ':' + e);
     return kind === 'rider' ? { token: t, me: pubStaff(rec) } : { token: t, profile: pubCust(rec) };
   };
-  A.changePassword = async function (p) {
-    var who = await auth(p.token); if (who.kind !== 'customer' && who.role !== 'rider') err('Not allowed.');
-    var rec = who.rec; if (rec.pw && !(await pwMatches(rec, p.current))) err('Your current password is incorrect.');
-    rec.pw = await makePw(p.password); rec.tokens = [p.token]; rec.sessEpoch = (rec.sessEpoch || 0) + 1; await env.db.put(who.kind === 'customer' ? T.cust : T.staff, rec); await remember(who.kind === 'customer' ? T.cust : T.staff, rec, p.token); return {};
-  };
-  /* Riders: sign in with email + password */
-  A.riderLogin = async function (p) {
-    var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
-    var n = await pwGate('rider:' + e), s = await env.db.get(T.staff, e);
-    if (!s || s.role !== 'rider') { await env.cache.put('lgn_rider:' + e, String(n + 1), 900); err('This email is not registered as a rider. Tap "Create rider account" to apply.'); }
-    if (s.active === false) err('Your rider account is not active. Contact Beyond Tech Solutions.');
-    if (!s.pw) err('NO_PASSWORD: Your rider account has no password yet. Tap "Forgot password?" to set one.');
-    if (!(await pwMatches(s, p.password))) await pwFail('rider:' + e, n);
-    await env.cache.remove('lgn_rider:' + e);
-    var t = null; s = await patch(T.staff, s.id || e, function (r) { t = addToken(r); }); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
-  };
-  /* Phone notifications: public key, subscribe and unsubscribe this device */
-  A.pushKey = async function () { return { key: env.pushKey ? await env.pushKey() : '' }; };
-  A.pushSubscribe = async function (p) {
-    var who = await auth(p.token), s = p.sub || {}; if (!s.endpoint || !/^https:\/\//.test(s.endpoint) || !s.keys || !s.keys.p256dh || !s.keys.auth) err('Notifications are not supported on this device.');
-    var sub = { endpoint: String(s.endpoint).slice(0, 800), keys: { p256dh: String(s.keys.p256dh).slice(0, 200), auth: String(s.keys.auth).slice(0, 100) }, at: now() };
-    await patch(who.kind === 'customer' ? T.cust : T.staff, who.rec.id || who.email, function (r) { r.push = [sub].concat((r.push || []).filter(function (x) { return x.endpoint !== sub.endpoint; })).slice(0, 6); }); return { ok: true };
-  };
-  A.pushUnsubscribe = async function (p) { var who = await auth(p.token); await patch(who.kind === 'customer' ? T.cust : T.staff, who.rec.id || who.email, function (r) { r.push = (r.push || []).filter(function (x) { return x.endpoint !== p.endpoint; }); }); return {}; };
-  A.me = async function (p) { var who = await auth(p.token, 'customer'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.cust, who.rec, p.token); return { profile: pubCust(who.rec) }; };
   A.saveProfile = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec, pr = p.profile || {};
     if (!pr.name || !pr.phone || !pr.address) err('Name, contact number and address are required.');
@@ -2105,13 +2256,6 @@ function createCore(env) {
     }
     return {};
   };
-  /* what the customer sees while we look for a rider: how long we have searched and rough time estimates (no rider details) */
-  function searchInfo(b, st) {
-    var o = b.offer || {}, dec = o.declined || [], pending = (o.riders || []).filter(function (e) { return dec.indexOf(e) < 0; }).length;
-    var km = +(b.quote && b.quote.km) || 0, ride = Math.max(3, Math.round(km * 1.3 / 25 * 60)), prep = st.prepMin == null ? 15 : +st.prepMin;
-    var find = pending ? [1, 3] : [5, 15], lo = prep + 5 + ride;   /* store preparing + rider to the store + ride to the customer */
-    return { since: o.at || b.created, riders: pending, wide: (o.round || 1) >= 2, findMin: find, deliverMin: [lo, lo + 10] };
-  }
   /* back from HitPay in a browser without the session: trade the one-time code from the return link for a session (single use, 3 hours, tied to that payment) */
   A.resumeSession = async function (p) {
     var code = String(p.code || ''), v = /^[a-z0-9]{20,64}$/i.test(code) ? await env.cache.get('hand:' + code) : null;
@@ -2158,21 +2302,99 @@ function createCore(env) {
     cache[key] = { at: now(), res: res }; var ks = Object.keys(cache); if (ks.length > 300) ks.sort(function (a, b) { return cache[a].at < cache[b].at ? -1 : 1; }).slice(0, ks.length - 300).forEach(function (k) { delete cache[k]; });
     await env.db.kvPut('aicache', cache); return res;
   };
-  /* problems customers' phones hit with maps / address search (public, short, capped at the last 100) */
-  var ISSUE_KINDS = ['google-key', 'google-load', 'google-places', 'google-places-load', 'google-place-details', 'photon-search', 'photon-reverse', 'nominatim-search', 'geolocation'];
-  A.logIssue = async function (p) {
-    var kind = String(p.kind || ''); if (ISSUE_KINDS.indexOf(kind) < 0) return { logged: false };
-    var list = (await env.db.kvGet('issues')) || [], t = Date.parse(now()), recent = list.filter(function (x) { return t - Date.parse(x.at) < 60000; });
-    if (recent.length >= 20) return { logged: false };
-    list.unshift({ at: new Date(t).toISOString(), kind: kind, msg: String(p.msg || '').slice(0, 200), page: String(p.page || '').slice(0, 30) });
-    await env.db.kvPut('issues', list.slice(0, 100)); return { logged: true };
-  };
-  A.adminIssues = async function (p) { await auth(p.token, 'super'); if (p.clear) await env.db.kvPut('issues', []); return { issues: p.clear ? [] : ((await env.db.kvGet('issues')) || []) }; };
-  async function adsAll() { return (await env.db.kvGet('ads')) || []; }
-  function adLiveNow(a) { var d = env.today(); return a.status === 'live' && a.active !== false && (!a.start || a.start <= d) && (!a.end || a.end >= d); }
-  function adPublic(a, cat) { return { id: a.id, bizId: a.bizId, store: bizName(cat, a.bizId), title: a.title, text: a.text, image: a.image, link: a.link || { type: 'store' }, cta: a.cta || '' }; }
   /* public: the ads to show right now (approved, switched on, within their dates) */
   A.ads = async function () { var cat = await catalog(); return { ads: (await adsAll()).filter(adLiveNow).filter(function (a) { return biz(cat, a.bizId); }).sort(function (x, y) { return String(y.approvedAt || y.created).localeCompare(String(x.approvedAt || x.created)); }).slice(0, 12).map(function (a) { return adPublic(a, cat); }) }; };
+  A.custChange = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref), cat = await catalog();
+    if (b.email !== who.email) err('Not allowed.');
+    var ch = b.change; if (!ch || ['pending', 'awaiting_payment'].indexOf(ch.status) < 0) err('This change is no longer waiting for you.');
+    if (!canEditItems(b)) { ch.status = 'expired'; await env.db.put(T.book, b); err('The store has already moved on with your original order.'); }
+    if (!p.accept) {
+      ch.status = 'declined'; ch.decidedAt = now(); b.updated = now(); await env.db.put(T.book, b);
+      await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' declined your change and kept the original order: ' + itemsText(b.lines) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
+      return { booking: strip(b) };
+    }
+    if (!ch.pay) {
+      await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: who.rec.name || who.email, role: 'customer' }, 'confirmed by the customer');
+      ch.status = 'applied'; ch.decidedAt = now(); await env.db.put(T.book, b);
+      await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' confirmed your change. Prepare the updated order: ' + itemsText(b.lines) + '. New total P' + Rules.payable(b) + (b.payMethod === 'cod' ? ' (paid on delivery)' : ' (paid at pick-up)') + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
+      await notifyRiderChange(b);
+      return { booking: strip(b) };
+    }
+    if (ch.status === 'awaiting_payment' && ch.payUrl) { if (await changePaid(b)) return { booking: strip(b) }; return { booking: strip(b), payUrl: ch.payUrl, payRef: ch.payRef }; }
+    var ref = b.ref + '-C' + ch.n, hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, b.email + '|' + ref, 3 * 3600);
+    var hp = await env.hitpay.create({ handoff: hand, amount: ch.diff, ref: ref, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Order change ' + b.ref + ' - ' + bizName(cat, b.bizId) });
+    if (!hp) err('Online payment is not available right now.');
+    ch.status = 'awaiting_payment'; ch.hitpayId = hp.id; ch.payUrl = hp.url; ch.payRef = ref; b.updated = now(); await env.db.put(T.book, b);
+    return { booking: strip(b), payUrl: hp.url, payRef: ref };
+  };
+  A.myBookings = async function (p) {
+    var who = await auth(p.token, 'customer'); await sweepOffers(); var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};
+    for (var i = 0; i < mine.length; i++) { var e = mine[i].rider; if (e && !riders[e]) { var r = await env.db.get(T.staff, e) || {}; riders[e] = { name: r.name || 'Your rider', phone: r.phone || '', vehicle: r.vehicle || '', plate: r.plate || '' }; } }
+    var st = settings(await catalog());
+    return { bookings: mine.map(function (b) { var c = strip(b); delete c.fee; if (b.rider) c.riderInfo = riders[b.rider]; if (c.offer) { if (b.status === 'Finding Rider' && !b.offer.closed) c.search = searchInfo(b, st); delete c.offer; } return c; }).sort(function (a, b) { return b.created.localeCompare(a.created); }) };
+  };
+  /* discount codes and rewards (customer) */
+  A.checkCode = async function (p) {
+    var who = p.token ? await auth(p.token, 'customer') : null, cat = await catalog(true), d = await findCode(p.code, who && who.email);
+    return { code: pubCode(d), split: codeSplit(d, cat, p.amounts || {}) };
+  };
+  A.myRewards = async function (p) {
+    var who = await auth(p.token, 'customer'), cat = await catalog(true); await birthdayBonus(who.rec, cat);
+    var me = member(who.rec), rows = await pointsRows(me), out = [];
+    for (var i = 0; i < cat.businesses.length; i++) {
+      var z = cat.businesses[i], prog = Rules.rewardsOf(z); if (!prog.enabled) continue;
+      var mine = rows.filter(function (x) { return x.bizId === z.id; }), bal = await pointsBalance(cat, me, z.id);
+      out.push({ bizId: z.id, name: z.name, program: prog, balance: bal.balance, source: bal.source, earned: mine.filter(function (x) { return x.points > 0; }).reduce(function (t, x) { return t + x.points; }, 0),
+        redeemed: -mine.filter(function (x) { return x.type === 'redeem'; }).reduce(function (t, x) { return t + x.points; }, 0), history: mine.slice(-15).reverse() });
+    }
+    var cards = [], mineS = who.rec.stamps || {};
+    for (var j = 0; j < cat.businesses.length; j++) { var zz = cat.businesses[j], S = Rules.stampsOf(zz); if (!S.enabled && !(mineS[zz.id] && mineS[zz.id].count)) continue; var s0 = mineS[zz.id] || { count: 0, earned: 0, redeemed: 0, history: [] };
+      cards.push({ bizId: zz.id, name: zz.name, card: S, count: s0.count, earned: s0.earned, redeemed: s0.redeemed, history: (s0.history || []).slice(0, 10) }); }
+    return { rewards: out, mobile: me.phone, stamps: cards };
+  };
+  A.custCancel = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email) err('Booking not found.');
+    if (b.payMethod === 'online' && b.status === 'Awaiting Payment' && b.hitpayId && await checkHitpay(b.group)) err('We already received your payment for ' + b.ref + ', so it can no longer be cancelled here. Message the store.');
+    b = await getB(p.ref);
+    if (!Rules.custCanCancel(b)) err(b.payStatus === 'Paid' ? 'This is already paid, so it can no longer be cancelled here. Message the store about a refund.' : b.payMethod === 'transfer' && b.proofFile ? 'Your payment proof is being checked. Message the store to cancel.' : 'This can no longer be cancelled here (it is already being prepared or in progress). Message the store.');
+    /* an unpaid online payment link covers the whole group, so the whole group is cancelled */
+    var group = b.payMethod === 'online' && b.status === 'Awaiting Payment' ? (await allBookings()).filter(function (x) { return x.group === b.group && x.status === 'Awaiting Payment'; }) : [b];
+    if (b.hitpayId && b.status === 'Awaiting Payment' && env.hitpay.cancel) await env.hitpay.cancel(b.hitpayId);
+    var out = [];
+    for (var i = 0; i < group.length; i++) out.push(strip(await setStatus(who, group[i].ref, 'Cancelled', 'Cancelled by the customer' + (group[i].payStatus === 'Paid' ? '. Refund due.' : ''))));
+    return { booking: out.filter(function (x) { return x.ref === p.ref; })[0] || out[0], bookings: out };
+  };
+  A.track = async function (p) {
+    var who = await auth(p.token), b = await getB(p.ref), cat = await catalog(true);
+    var ok = who.role === 'super' || (who.kind === 'customer' && b.email === who.email) || ((who.role === 'manager' || who.role === 'staff') && b.bizId === who.bizId) || (who.role === 'rider' && b.rider === who.email);
+    if (!ok) err('Booking not found.');
+    if (b.kind !== 'food' || b.fulfillment !== 'delivery') err('Only deliveries can be tracked.');
+    var st = Pricing.store(cat, b.bizId) || { lat: 12.57, lng: 122.13, storeName: bizName(cat, b.bizId) };
+    var store = { lat: +st.lat, lng: +st.lng, name: st.storeName }, dest = { lat: b.lat != null ? +b.lat : null, lng: b.lng != null ? +b.lng : null, label: b.landmark || b.customer.address };
+    var out = { ref: b.ref, status: b.status, store: store, dest: dest, live: false, done: Rules.delivered(b) || Rules.CLOSED.indexOf(b.status) >= 0, rider: null, loc: null, eta: null };
+    if (!b.rider) return out;
+    var r = await env.db.get(T.staff, b.rider) || {};
+    out.rider = { name: r.name || 'Your rider', phone: r.phone || '', vehicle: r.vehicle || '', plate: r.plate || '', accepted: !!b.riderAccepted };
+    if (!liveFor(b)) return out;
+    var loc = r.loc && (Date.parse(now()) - Date.parse(r.loc.at)) < 15 * 6e4 ? r.loc : null;
+    if (!loc && env.demo) {   /* demo: simulate the ride from the store to the customer */
+      var to = dest.lat != null ? dest : { lat: store.lat + 0.012, lng: store.lng - 0.01 }, h = (b.history || []).filter(function (x) { return x.status === 'Out for Delivery'; }).pop();
+      var t = b.status === 'Rider Arrived' ? 1 : b.status === 'Out for Delivery' && h ? Math.min(0.95, (Date.parse(now()) - Date.parse(h.at)) / (8 * 6e4)) : 0;
+      loc = { lat: store.lat + (to.lat - store.lat) * t + (t ? 0 : 0.0006), lng: store.lng + (to.lng - store.lng) * t, acc: 10, at: now(), simulated: true };
+    }
+    if (loc) {
+      out.loc = loc; out.live = true;
+      var to2 = dest.lat != null ? dest : null, km = 0;
+      if (b.status === 'Rider Arrived') km = 0;
+      else if (b.status === 'Out for Delivery') km = to2 ? Pricing.km(loc.lat, loc.lng, to2.lat, to2.lng) : 0;
+      else km = Pricing.km(loc.lat, loc.lng, store.lat, store.lng) + (to2 ? Pricing.km(store.lat, store.lng, to2.lat, to2.lng) : 0);
+      out.km = Pricing.round(km); out.eta = Math.max(1, Math.round(km * 1.3 / 25 * 60) + (b.status === 'Out for Delivery' || b.status === 'Rider Arrived' ? 0 : 5));
+    }
+    return out;
+  };
+
+  /* ===== core module: merchant actions (orders, store, menu, team, ads, refunds requests) ===== */
   A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
   A.mSaveAd = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), st = settings(cat), all = await adsAll(), f = p.ad || {}, F = Pricing.store(cat, who.bizId);
@@ -2193,51 +2415,6 @@ function createCore(env) {
     return { ad: a };
   };
   A.mDeleteAd = async function (p) { var who = await auth(p.token, 'manager'), all = await adsAll(), n = all.length; all = all.filter(function (a) { return !(a.id === p.id && a.bizId === who.bizId); }); if (all.length === n) err('Ad not found.'); await env.db.kvPut('ads', all); return { ok: true }; };
-  A.adminAds = async function (p) { await auth(p.token, 'super'); var cat = await catalog(); return { ads: (await adsAll()).map(function (a) { return Object.assign({}, a, { store: bizName(cat, a.bizId) }); }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || String(y.updated).localeCompare(String(x.updated)); }) }; };
-  A.adminAdStatus = async function (p) {
-    var who = await auth(p.token, 'super'), all = await adsAll(), a = all.filter(function (x) { return x.id === p.id; })[0], cat = await catalog();
-    if (!a) err('Ad not found.'); if (['live', 'rejected', 'hidden'].indexOf(p.status) < 0) err('Unknown status.');
-    if (p.status === 'rejected' && !str(p.note, 200)) err('Tell the merchant why the ad was rejected.');
-    a.status = p.status; a.note = str(p.note, 200); a.reviewedBy = who.name || who.email; if (p.status === 'live') a.approvedAt = now(); a.updated = now();
-    await env.db.kvPut('ads', all);
-    await event('ad', 'Your ad "' + a.title + '" was ' + ({ live: 'approved and is now showing', rejected: 'not approved', hidden: 'taken down' })[p.status] + (a.note ? ': ' + a.note : '') + '.', ['biz:' + a.bizId], '', a.bizId, [], '', '', who.email);
-    return { ad: a };
-  };
-  /* ---------- merchants change the items of an order ---------- */
-  var ITEM_EDITABLE = ['New', 'Payment Confirmed', 'Accepted', 'Preparing'];
-  function canEditItems(b) { return b.kind === 'food' && ITEM_EDITABLE.indexOf(b.status) >= 0 && !(b.dispatch && !b.rider) && !(b.payMethod === 'online' && b.payStatus !== 'Paid'); }
-  /* an order line back to what the menu understands (add-on names -> option keys) */
-  function lineInput(F, l) {
-    var it = Pricing.find(F.items, l.itemId), keys = [];
-    (l.addons || []).forEach(function (nm) { var hit = null; Pricing.addonGroups(it || {}).forEach(function (g) { (g.options || []).forEach(function (o) { if (!hit && o.name === nm) hit = g.id + ':' + o.id; }); }); if (hit) keys.push(hit); });
-    return { itemId: l.itemId, qty: l.qty, addons: keys, note: l.note || '' };
-  }
-  /* new items, same delivery fee: what the order looks like after the change */
-  function editedDraft(cat, b, input) {
-    var c2 = clone(cat), F = Pricing.store(c2, b.bizId); if (!F) err('This store is not available.');
-    F.open = true; (b.lines || []).forEach(function (l) { var it = Pricing.find(F.items, l.itemId); if (it) it.available = true; });   /* items already ordered can stay even if now out of stock */
-    var q = Pricing.food(c2, { bizId: b.bizId, lines: input, fulfillment: 'quote' }); if (q.error) err(q.error);
-    var quote = Object.assign({}, b.quote, { subtotal: q.subtotal, total: Rules.r2(q.subtotal + (+b.quote.deliveryFee || 0)) }), d = Object.assign(clone(b), { lines: q.lines, quote: quote });
-    if (d.stamp) { var rs = Rules.stampReward(Rules.stampsOf(biz(cat, b.bizId)), q.lines); d.stamp = Object.assign({}, d.stamp, rs ? { itemId: rs.itemId, name: rs.name, amount: rs.amount, earns: rs.earns } : { amount: 0 }); }
-    if (d.code && d.code.amount > q.subtotal) d.code.amount = q.subtotal;
-    if (d.points && d.points.amount > q.subtotal - (d.code ? d.code.amount : 0)) { d.points.amount = Math.max(0, q.subtotal - (d.code ? d.code.amount : 0)); }
-    return d;
-  }
-  var itemsText = function (lines) { return (lines || []).map(function (l) { return l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : ''); }).join(', '); };
-  /* the rider of the order hears about every applied change, in their own words (in-app + push) */
-  async function notifyRiderChange(b) {
-    if (!b.rider || b.kind !== 'food') return;
-    var a = Rules.codAmounts(b), cash = a && a.mode === 'payStore' ? ' Cash on delivery: pay the store P' + a.payStore + ', collect P' + a.collect + ' from the customer.' : a ? ' Collect P' + a.collect + ' from the customer.' : ' Already paid online.';
-    await event('change', b.ref + ': the order items were changed. Now: ' + itemsText(b.lines) + '.' + cash, ['rider:' + b.rider], b.ref, b.bizId, [], '', '', '');
-  }
-  async function applyChange(b, d, who, note) {
-    var cat = await catalog(), was = itemsText(b.lines), oldPay = Rules.payable(b);
-    b.lines = d.lines; b.quote = d.quote; b.code = d.code; b.points = d.points; b.fee = Rules.feeFor(biz(cat, b.bizId), Rules.gross(b));
-    if (Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid') b.dueNow = Rules.payable(b);
-    b.history = (b.history || []).concat([{ at: now(), status: b.status, by: (who && (who.name || who.email)) || 'Customer', role: (who && who.role) || 'customer', note: 'Items changed (' + note + '): ' + itemsText(b.lines) + ' · total P' + oldPay + ' -> P' + Rules.payable(b) }]);
-    b.changes = (b.changes || []).concat([{ at: now(), from: was, to: itemsText(b.lines), oldTotal: oldPay, newTotal: Rules.payable(b), by: (who && (who.name || who.email)) || '' }]);
-    b.updated = now();
-  }
   /* Merchant Admin / staff: change the items. Same or lower total: done now (HitPay orders get the difference back automatically). Higher total: the customer confirms (and pays the balance if they paid online). */
   A.mEditOrder = async function (p) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), b = await getB(p.ref), st = settings(cat);
@@ -2286,44 +2463,6 @@ function createCore(env) {
     await event('change', b.ref + ': change withdrawn by ' + (who.name || who.email) + '; original order kept.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
     return { booking: strip(b) };
   };
-  /* change waiting for the customer: confirm (paying the balance if the order was paid online) or keep the original */
-  async function changePaid(b) {
-    var ch = b.change; if (!ch || ch.status !== 'awaiting_payment' || !ch.hitpayId) return false;
-    if ((await env.hitpay.status(ch.hitpayId)) !== 'completed') return false;
-    b.payments = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).concat([{ id: ch.hitpayId, amount: ch.diff, refunded: 0 }]);
-    await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: 'Customer', role: 'customer' }, 'confirmed and paid by the customer');
-    ch.status = 'applied'; ch.paidAt = now(); await env.db.put(T.book, b);
-    await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' confirmed your change and paid the P' + ch.diff + ' balance (HitPay). Prepare the updated order: ' + itemsText(b.lines) + '. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', '');
-    await event('change', b.ref + ': we received your P' + ch.diff + ' payment. Your order now: ' + itemsText(b.lines) + ' (total P' + Rules.payable(b) + ').', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
-    await notifyRiderChange(b);
-    return true;
-  }
-  A.custChange = async function (p) {
-    var who = await auth(p.token, 'customer'), b = await getB(p.ref), cat = await catalog();
-    if (b.email !== who.email) err('Not allowed.');
-    var ch = b.change; if (!ch || ['pending', 'awaiting_payment'].indexOf(ch.status) < 0) err('This change is no longer waiting for you.');
-    if (!canEditItems(b)) { ch.status = 'expired'; await env.db.put(T.book, b); err('The store has already moved on with your original order.'); }
-    if (!p.accept) {
-      ch.status = 'declined'; ch.decidedAt = now(); b.updated = now(); await env.db.put(T.book, b);
-      await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' declined your change and kept the original order: ' + itemsText(b.lines) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
-      return { booking: strip(b) };
-    }
-    if (!ch.pay) {
-      await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: who.rec.name || who.email, role: 'customer' }, 'confirmed by the customer');
-      ch.status = 'applied'; ch.decidedAt = now(); await env.db.put(T.book, b);
-      await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' confirmed your change. Prepare the updated order: ' + itemsText(b.lines) + '. New total P' + Rules.payable(b) + (b.payMethod === 'cod' ? ' (paid on delivery)' : ' (paid at pick-up)') + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email);
-      await notifyRiderChange(b);
-      return { booking: strip(b) };
-    }
-    if (ch.status === 'awaiting_payment' && ch.payUrl) { if (await changePaid(b)) return { booking: strip(b) }; return { booking: strip(b), payUrl: ch.payUrl, payRef: ch.payRef }; }
-    var ref = b.ref + '-C' + ch.n, hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, b.email + '|' + ref, 3 * 3600);
-    var hp = await env.hitpay.create({ handoff: hand, amount: ch.diff, ref: ref, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Order change ' + b.ref + ' - ' + bizName(cat, b.bizId) });
-    if (!hp) err('Online payment is not available right now.');
-    ch.status = 'awaiting_payment'; ch.hitpayId = hp.id; ch.payUrl = hp.url; ch.payRef = ref; b.updated = now(); await env.db.put(T.book, b);
-    return { booking: strip(b), payUrl: hp.url, payRef: ref };
-  };
-  /* a change payment reference looks like TR-xxxx-C1 */
-  async function changeByRef(ref) { var m = /^(.+)-C\d+$/.exec(String(ref || '')); if (!m) return null; var b = await env.db.get(T.book, m[1]); return b && b.change && b.change.payRef === ref ? b : null; }
   /* ---------- refunds of cancelled / rejected paid orders ---------- */
   /* Merchant Admin: ask Tara Romblon to refund the customer (Tara Romblon holds HitPay money and issues refunds) */
   A.mRequestRefund = async function (p) {
@@ -2339,58 +2478,6 @@ function createCore(env) {
     await event('refund', b.ref + ': a refund of P' + amt + ' is being processed.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', who.email);
     return { booking: strip(b) };
   };
-  /* Super Admin: refund via HitPay (back to GCash / card) or record a manual GCash / bank transfer. Full or partial. */
-  A.adminRefund = async function (p) {
-    var who = await auth(p.token, 'super'), b = await getB(p.ref), info = Rules.refundInfo(b), cat = await catalog();
-    if (!info) err('Only cancelled or rejected orders that were paid can be refunded.');
-    if (info.full) err('This order is already fully refunded.');
-    var amt = Rules.r2(+p.amount); if (!(amt > 0) || amt > info.left + 0.005) err('Enter an amount from P1 to P' + info.left + '.');
-    var it = { id: env.uuid(), method: p.method === 'hitpay' ? 'hitpay' : 'manual', amount: amt, by: who.name || who.email, at: now(), note: str(p.note, 300) };
-    if (it.method === 'hitpay') {
-      if (!info.hitpay || !b.hitpayId) err('This order was not paid through HitPay. Record a manual refund instead.');
-      try { var r = await env.hitpay.refund(b.hitpayId, amt); it.status = /fail|reject|cancel/i.test(r.status) ? 'failed' : 'done'; it.reference = r.id; it.hitpayStatus = r.status; }
-      catch (x) { it.status = 'failed'; it.error = String(x.message || x).slice(0, 200); }
-    } else {
-      it.channel = ['GCash', 'Bank transfer', 'Maya', 'Other'].indexOf(p.channel) >= 0 ? p.channel : 'GCash';
-      it.reference = str(p.reference, 80); if (!it.reference) err('Enter the reference number of the ' + it.channel + ' transfer.');
-      it.status = 'done';
-    }
-    b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]);
-    if (it.status === 'done') b.refund.requested = null;
-    b.updated = now(); await env.db.put(T.book, b);
-    if (it.status !== 'done') err('Refund failed: ' + (it.error || it.hitpayStatus) + '. Nothing was refunded; you can try again or record a manual refund.');
-    var after = Rules.refundInfo(b), how = it.method === 'hitpay' ? 'to your GCash / card through HitPay' : 'by ' + it.channel + ' (ref ' + it.reference + ')';
-    if (after.full && b.status !== 'Refunded') b = await setStatus(who, b.ref, 'Refunded', 'Refunded P' + after.refunded + ' ' + how);
-    else await event('refund', b.ref + ': P' + amt + ' refunded ' + how + (after.full ? '' : ' (P' + after.left + ' of P' + after.paid + ' not refunded)'), ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, ['cust:' + b.email], 'Refund for ' + b.ref, 'We refunded P' + amt + ' ' + how + ' for ' + b.ref + ' (' + bizName(cat, b.bizId) + ').' + (it.method === 'hitpay' ? ' It can take a few days to appear, depending on your bank or e-wallet.' : ''), who.email);
-    return { booking: strip(await getB(b.ref), true) };
-  };
-  A.myBookings = async function (p) {
-    var who = await auth(p.token, 'customer'); await sweepOffers(); var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};
-    for (var i = 0; i < mine.length; i++) { var e = mine[i].rider; if (e && !riders[e]) { var r = await env.db.get(T.staff, e) || {}; riders[e] = { name: r.name || 'Your rider', phone: r.phone || '', vehicle: r.vehicle || '', plate: r.plate || '' }; } }
-    var st = settings(await catalog());
-    return { bookings: mine.map(function (b) { var c = strip(b); delete c.fee; if (b.rider) c.riderInfo = riders[b.rider]; if (c.offer) { if (b.status === 'Finding Rider' && !b.offer.closed) c.search = searchInfo(b, st); delete c.offer; } return c; }).sort(function (a, b) { return b.created.localeCompare(a.created); }) };
-  };
-  /* discount codes and rewards (customer) */
-  A.checkCode = async function (p) {
-    var who = p.token ? await auth(p.token, 'customer') : null, cat = await catalog(true), d = await findCode(p.code, who && who.email);
-    return { code: pubCode(d), split: codeSplit(d, cat, p.amounts || {}) };
-  };
-  A.myRewards = async function (p) {
-    var who = await auth(p.token, 'customer'), cat = await catalog(true); await birthdayBonus(who.rec, cat);
-    var me = member(who.rec), rows = await pointsRows(me), out = [];
-    for (var i = 0; i < cat.businesses.length; i++) {
-      var z = cat.businesses[i], prog = Rules.rewardsOf(z); if (!prog.enabled) continue;
-      var mine = rows.filter(function (x) { return x.bizId === z.id; }), bal = await pointsBalance(cat, me, z.id);
-      out.push({ bizId: z.id, name: z.name, program: prog, balance: bal.balance, source: bal.source, earned: mine.filter(function (x) { return x.points > 0; }).reduce(function (t, x) { return t + x.points; }, 0),
-        redeemed: -mine.filter(function (x) { return x.type === 'redeem'; }).reduce(function (t, x) { return t + x.points; }, 0), history: mine.slice(-15).reverse() });
-    }
-    var cards = [], mineS = who.rec.stamps || {};
-    for (var j = 0; j < cat.businesses.length; j++) { var zz = cat.businesses[j], S = Rules.stampsOf(zz); if (!S.enabled && !(mineS[zz.id] && mineS[zz.id].count)) continue; var s0 = mineS[zz.id] || { count: 0, earned: 0, redeemed: 0, history: [] };
-      cards.push({ bizId: zz.id, name: zz.name, card: S, count: s0.count, earned: s0.earned, redeemed: s0.redeemed, history: (s0.history || []).slice(0, 10) }); }
-    return { rewards: out, mobile: me.phone, stamps: cards };
-  };
-  /* merchant: store settings, team, rewards, Loyverse */
-  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['Cash', 'GCash', 'Maya', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
   A.mStore = async function (p) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
     var tok = Rules.rewardsOf(z).loyverse ? ((await secrets())['loyverse:' + z.id] || (z.id === 'pahuway' && env.loyverseToken) || '') : '';
@@ -2420,10 +2507,6 @@ function createCore(env) {
     await event('listing', who.name + ' updated store settings for ' + z.name, ['super', 'biz:' + z.id], '', z.id, [], '', '', who.email);
     return { business: z };
   };
-  function TOWNS_OK(t) { return /^[A-Za-z .'-]{3,40}$/.test(t); }
-  function hoursText(h) { var fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); }, open = DAYS.filter(function (d) { return h[d] && !h[d].closed; });
-    if (!open.length) return 'Closed'; var same = open.every(function (d) { return h[d].open === h[open[0]].open && h[d].close === h[open[0]].close; });
-    return (same ? fmt(h[open[0]].open) + ' – ' + fmt(h[open[0]].close) : 'Hours vary by day') + (open.length < 7 ? ' (closed ' + DAYS.filter(function (d) { return open.indexOf(d) < 0; }).map(function (d) { return d.charAt(0).toUpperCase() + d.slice(1); }).join(', ') + ')' : ''); }
   A.mSaveLoyverse = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId);
     if (!z || !(z.loyverseAllowed || z.id === 'pahuway')) err('Loyverse is not enabled for this business. Ask Beyond Tech Solutions.');
@@ -2433,26 +2516,6 @@ function createCore(env) {
     await env.db.kvPut('secrets', sec);
     return { loyverseConnected: !!tok };
   };
-  /* ---------- Loyverse POS: customers only (one shared points balance). Menu items, orders and discounts stay in the app. ---------- */
-  async function lvData(bizId) { return (await env.db.kvGet('lv:' + bizId)) || null; }
-  /* one app customer -> Loyverse: added if new (with any points they earned in the app before), name / mobile / email kept up to date. Points stay Loyverse's. */
-  async function lvUpsert(tok, bizId, c, known) {
-    var m = member(c); if (!m.email && !m.phone) return 'skipped';
-    var x = known !== undefined ? known : await lvFind(tok, m, bizId), want = { name: c.name || m.email, email: m.email || null, phone_number: m.phone || null };
-    if (!x) {
-      var pts = (await pointsRows(m, bizId)).filter(function (r) { return !r.loyverse; }).reduce(function (t, r) { return t + r.points; }, 0);
-      var made = await env.loyverse.save(tok, Object.assign({ total_points: Math.max(0, pts) }, want)); await lvRemember(bizId, m, made); return 'added';
-    }
-    var dg = function (v) { return String(v || '').replace(/\D/g, '').slice(-10); };
-    if ((want.name && x.name !== want.name) || (want.email && String(x.email || '').toLowerCase() !== want.email) || (want.phone_number && dg(x.phone_number) !== dg(want.phone_number))) {
-      await env.loyverse.save(tok, Object.assign({}, x, { name: want.name || x.name, email: want.email || x.email, phone_number: want.phone_number || x.phone_number })); await lvRemember(bizId, m, x); return 'updated';
-    }
-    await lvRemember(bizId, m, x); return 'same';
-  }
-  /* a customer saved their profile: keep them in sync with every Loyverse-linked business */
-  async function lvProfileSync(c) {
-    try { var cat = await catalog(); for (var i = 0; i < cat.businesses.length; i++) { var z = cat.businesses[i], tok = await lvToken(cat, z.id); if (tok) { try { await lvUpsert(tok, z.id, c); } catch (x) { } } } } catch (x) { }
-  }
   /* Merchant: send every app customer to Loyverse, a batch at a time (the page keeps calling until done) */
   A.mLoyverseCustomers = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId), tok = await lvToken(cat, who.bizId);
@@ -2507,30 +2570,6 @@ function createCore(env) {
     if (Rules.rewardsOf(z).loyverse && await lvToken(cat, who.bizId)) for (var i = 0; i < list.length; i++) { try { var lc = await lvFind(await lvToken(cat, who.bizId), { email: list[i].email, phone: list[i].phone }, who.bizId); if (lc) list[i].loyverseBalance = +lc.total_points || 0; } catch (x) { } }
     return { customers: list, program: Rules.rewardsOf(z), acceptCodes: z.acceptCodes !== false, stampCard: Sz };
   };
-  /* messaging & notifications (all roles) */
-  A.threads = async function (p) { return { threads: await threadsFor(await auth(p.token)) }; };
-  A.thread = async function (p) {
-    var who = await auth(p.token), t = await threadFor(who, p);
-    return { thread: t, messages: (await env.db.all(T.msg)).filter(function (m) { return m.threadId === t.id; }).sort(function (a, b) { return a.at.localeCompare(b.at); }) };
-  };
-  A.send = async function (p) { return await sendMsg(await auth(p.token), p); };
-  A.feed = async function (p) {
-    var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers();
-    if (who.role === 'rider') await patch(T.staff, who.rec.id || who.email, function (r) { r.lastSeen = now(); });
-    return { now: now(), events: (await env.db.tail(T.ev, 400)).filter(function (e) { return e.at > since && e.aud.some(function (a) { return aud.indexOf(a) >= 0; }); }).slice(-60) };
-  };
-  /* staff sign-in */
-  A.staffSendOtp = async function (p) {
-    var e = low(p.email), s = await env.db.get(T.staff, e), roles = { admin: ['super'], merchant: ['manager', 'staff'], rider: ['rider'] }[p.portal] || [];
-    if (!s || roles.indexOf(s.role) < 0) err(p.portal === 'admin' ? 'This email is not a Super Admin.' : p.portal === 'rider' ? 'This email is not registered as a rider. Ask Beyond Tech Solutions to add you.' : 'This email is not registered to a business. Ask your Merchant Admin or Beyond Tech Solutions to add you.');
-    return await code('staff:' + e, e, await catalog());
-  };
-  A.staffVerifyOtp = async function (p) {
-    var e = low(p.email); await check('staff:' + e, p.code);
-    var s = await env.db.get(T.staff, e); if (!s) err('Access removed.');
-    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
-  };
-  A.staffMe = async function (p) { var who = await auth(p.token); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: pubStaff(who.rec) }; };
   A.riders = async function (p) { var who = await auth(p.token); if (['super', 'manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); return { riders: (await staffAll()).filter(function (s) { return s.role === 'rider' && (!s.bizId || s.bizId === who.bizId || who.role === 'super'); }).map(pubStaff) }; };
   /* merchant */
   A.mBookings = async function (p) {
@@ -2541,7 +2580,6 @@ function createCore(env) {
     if (Sb.enabled) (await env.db.all(T.cust)).forEach(function (cu) { var s0 = (cu.stamps || {})[who.bizId]; if (s0) stByEmail[cu.email] = s0.count || 0; });
     return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
   };
-  A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
   A.mUpdate = async function (p) {
     var who = await auth(p.token, 'manager'), b = await getB(p.ref); if (b.bizId !== who.bizId) err('Booking not found.');
     if (p.discount != null) { var d = +p.discount; if (!(d >= 0) || d > Rules.gross(b)) err('Discount must be between 0 and the booking amount.'); b.discount = d; }
@@ -2560,13 +2598,6 @@ function createCore(env) {
     if (old && old !== b.rider) await event('unassigned', 'Delivery ' + b.ref + ' was reassigned', ['rider:' + old], b.ref, b.bizId, [], '', '', who.email);
     return { booking: strip(b) };
   };
-  function findListing(cat, kind, id, bizId) {
-    if (kind === 'stay') return cat.stays.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
-    if (kind === 'unit') return cat.rentals.units.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
-    if (kind === 'tour') return cat.tours.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
-    if (kind === 'item') { var st = Pricing.store(cat, bizId); return st ? st.items.filter(function (x) { return x.id === id; })[0] : null; }
-    return null;
-  }
   A.mAvailability = async function (p) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), v = !!p.value;
     if (p.kind === 'store') { var st = Pricing.store(cat, who.bizId); if (!st) err('Listing not found.'); st.open = v; await env.db.kvPut('catalog', cat); return {}; }
@@ -2664,8 +2695,6 @@ function createCore(env) {
     await event('listing', who.name + ' updated delivery fees for ' + F.storeName + ': ' + bands.map(function (b, i) { return (i ? bands[i - 1].upToKm : 0) + '-' + b.upToKm + ' km P' + b.fee + (b.subsidy ? ' (+P' + b.subsidy + ' rider subsidy)' : ''); }).join(', '), ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { matrix: F.matrix };
   };
-  /* Merchant Admin: prices, promo discount and security deposit of their own listings */
-  var EDITABLE = { stay: ['rate', 'deposit', 'promoPct'], unit: ['dailyRate', 'hourlyRate', 'deposit', 'promoPct'], tour: ['rate', 'deposit', 'promoPct'], item: ['price', 'promoPct'] };
   A.mListing = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId), f = p.fields || {};
     if (!it || !EDITABLE[p.kind]) err('Listing not found.');
@@ -2680,13 +2709,18 @@ function createCore(env) {
     await event('listing', who.name + ' updated pricing for ' + (it.name || it.id), ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { listing: it };
   };
-  function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId }); }); }
   A.mTeam = async function (p) { var who = await auth(p.token, 'merchant'); return { team: teamOf(await staffAll(), who.bizId) }; };
-  A.viewUpload = async function (p) {
-    var who = await auth(p.token), id = p.fileId, ok = who.role === 'super';
-    if (!ok && who.role === 'manager') ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && (b.idFile === id || b.proofFile === id); });
-    if (!ok) err('Not allowed.');
-    return { dataUrl: await env.files.read(id) };
+  /* ===== core module: rider actions (sign-in, offers, deliveries, location) ===== */
+  /* Riders: sign in with email + password */
+  A.riderLogin = async function (p) {
+    var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
+    var n = await pwGate('rider:' + e), s = await env.db.get(T.staff, e);
+    if (!s || s.role !== 'rider') { await env.cache.put('lgn_rider:' + e, String(n + 1), 900); err('This email is not registered as a rider. Tap "Create rider account" to apply.'); }
+    if (s.active === false) err('Your rider account is not active. Contact Beyond Tech Solutions.');
+    if (!s.pw) err('NO_PASSWORD: Your rider account has no password yet. Tap "Forgot password?" to set one.');
+    if (!(await pwMatches(s, p.password))) await pwFail('rider:' + e, n);
+    await env.cache.remove('lgn_rider:' + e);
+    var t = null; s = await patch(T.staff, s.id || e, function (r) { t = addToken(r); }); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
   };
   /* rider */
   /* the store's rider subsidy is shown to the rider only at the store (pick-up) and after delivery */
@@ -2715,18 +2749,6 @@ function createCore(env) {
     var others = b.offer.riders.filter(function (e) { return e !== who.email; }); if (others.length) await event('unassigned', 'Delivery request ' + b.ref + ' was taken by another rider', others.map(function (e) { return 'rider:' + e; }), b.ref, b.bizId, [], '', '', who.email);
     return { booking: strip(b) };
   };
-  A.custCancel = async function (p) {
-    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email) err('Booking not found.');
-    if (b.payMethod === 'online' && b.status === 'Awaiting Payment' && b.hitpayId && await checkHitpay(b.group)) err('We already received your payment for ' + b.ref + ', so it can no longer be cancelled here. Message the store.');
-    b = await getB(p.ref);
-    if (!Rules.custCanCancel(b)) err(b.payStatus === 'Paid' ? 'This is already paid, so it can no longer be cancelled here. Message the store about a refund.' : b.payMethod === 'transfer' && b.proofFile ? 'Your payment proof is being checked. Message the store to cancel.' : 'This can no longer be cancelled here (it is already being prepared or in progress). Message the store.');
-    /* an unpaid online payment link covers the whole group, so the whole group is cancelled */
-    var group = b.payMethod === 'online' && b.status === 'Awaiting Payment' ? (await allBookings()).filter(function (x) { return x.group === b.group && x.status === 'Awaiting Payment'; }) : [b];
-    if (b.hitpayId && b.status === 'Awaiting Payment' && env.hitpay.cancel) await env.hitpay.cancel(b.hitpayId);
-    var out = [];
-    for (var i = 0; i < group.length; i++) out.push(strip(await setStatus(who, group[i].ref, 'Cancelled', 'Cancelled by the customer' + (group[i].payStatus === 'Paid' ? '. Refund due.' : ''))));
-    return { booking: out.filter(function (x) { return x.ref === p.ref; })[0] || out[0], bookings: out };
-  };
   A.rRespond = async function (p) {
     var who = await auth(p.token, 'rider'), b = await getB(p.ref); if (b.rider !== who.email) err('This delivery is not assigned to you.');
     if (p.accept) { b.riderAccepted = true; } else { b.rider = ''; b.riderAccepted = false; }
@@ -2735,8 +2757,6 @@ function createCore(env) {
     await event('rider', who.name + (p.accept ? ' accepted' : ' declined') + ' delivery ' + b.ref, ['biz:' + b.bizId, 'super'], b.ref, b.bizId, [], 'Rider declined ' + b.ref, who.name + ' declined delivery ' + b.ref + '. Please assign another rider.', who.email);
     return { booking: strip(b) };
   };
-  /* ---------- live rider location (shared only while the rider has an active delivery) ---------- */
-  function liveFor(b) { return Rules.trackable(b); }
   A.rLocation = async function (p) {
     var who = await auth(p.token, 'rider'), lat = +p.lat, lng = +p.lng;
     if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) err('Invalid location.');
@@ -2746,38 +2766,86 @@ function createCore(env) {
     await patch(T.staff, who.rec.id || who.email, function (r) { r.loc = loc; r.lastSeen = now(); });
     return { sharing: true, area: !active.length, refs: active.map(function (b) { return b.ref; }) };
   };
-  A.track = async function (p) {
-    var who = await auth(p.token), b = await getB(p.ref), cat = await catalog(true);
-    var ok = who.role === 'super' || (who.kind === 'customer' && b.email === who.email) || ((who.role === 'manager' || who.role === 'staff') && b.bizId === who.bizId) || (who.role === 'rider' && b.rider === who.email);
-    if (!ok) err('Booking not found.');
-    if (b.kind !== 'food' || b.fulfillment !== 'delivery') err('Only deliveries can be tracked.');
-    var st = Pricing.store(cat, b.bizId) || { lat: 12.57, lng: 122.13, storeName: bizName(cat, b.bizId) };
-    var store = { lat: +st.lat, lng: +st.lng, name: st.storeName }, dest = { lat: b.lat != null ? +b.lat : null, lng: b.lng != null ? +b.lng : null, label: b.landmark || b.customer.address };
-    var out = { ref: b.ref, status: b.status, store: store, dest: dest, live: false, done: Rules.delivered(b) || Rules.CLOSED.indexOf(b.status) >= 0, rider: null, loc: null, eta: null };
-    if (!b.rider) return out;
-    var r = await env.db.get(T.staff, b.rider) || {};
-    out.rider = { name: r.name || 'Your rider', phone: r.phone || '', vehicle: r.vehicle || '', plate: r.plate || '', accepted: !!b.riderAccepted };
-    if (!liveFor(b)) return out;
-    var loc = r.loc && (Date.parse(now()) - Date.parse(r.loc.at)) < 15 * 6e4 ? r.loc : null;
-    if (!loc && env.demo) {   /* demo: simulate the ride from the store to the customer */
-      var to = dest.lat != null ? dest : { lat: store.lat + 0.012, lng: store.lng - 0.01 }, h = (b.history || []).filter(function (x) { return x.status === 'Out for Delivery'; }).pop();
-      var t = b.status === 'Rider Arrived' ? 1 : b.status === 'Out for Delivery' && h ? Math.min(0.95, (Date.parse(now()) - Date.parse(h.at)) / (8 * 6e4)) : 0;
-      loc = { lat: store.lat + (to.lat - store.lat) * t + (t ? 0 : 0.0006), lng: store.lng + (to.lng - store.lng) * t, acc: 10, at: now(), simulated: true };
-    }
-    if (loc) {
-      out.loc = loc; out.live = true;
-      var to2 = dest.lat != null ? dest : null, km = 0;
-      if (b.status === 'Rider Arrived') km = 0;
-      else if (b.status === 'Out for Delivery') km = to2 ? Pricing.km(loc.lat, loc.lng, to2.lat, to2.lng) : 0;
-      else km = Pricing.km(loc.lat, loc.lng, store.lat, store.lng) + (to2 ? Pricing.km(store.lat, store.lng, to2.lat, to2.lng) : 0);
-      out.km = Pricing.round(km); out.eta = Math.max(1, Math.round(km * 1.3 / 25 * 60) + (b.status === 'Out for Delivery' || b.status === 'Rider Arrived' ? 0 : 5));
-    }
-    return out;
+  /* ===== core module: Super Admin actions (catalog, settings, applications, staff, payouts, refunds) ===== */
+  /* Super Admin: calendar links per stay (import from Airbnb etc., export to them) */
+  A.adminIcal = async function (p) {
+    await auth(p.token, 'super'); var cat = await catalog(), d = p.sync ? await icalData(p.sync === true ? true : String(p.sync)) : ((await env.db.kvGet('ical')) || {});
+    return { live: !!env.fetchText, stays: cat.stays.map(function (s) { var x = d[s.id] || {}; return { id: s.id, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
   };
-
+  A.adminSaveIcal = async function (p) {
+    await auth(p.token, 'super'); var cat = await catalog(); if (!cat.stays.some(function (s) { return s.id === p.stayId; })) err('Stay not found.');
+    var urls = (p.urls || []).map(function (u) { return String(u || '').trim(); }).filter(Boolean).slice(0, 5);
+    urls.forEach(function (u) { if (!/^(https?|webcal):\/\/[^\s]+$/i.test(u)) err('Paste the full calendar link (it starts with https://).'); });
+    urls = urls.map(function (u) { return u.replace(/^webcal:/i, 'https:'); });
+    var d = (await env.db.kvGet('ical')) || {}; d[p.stayId] = Object.assign(d[p.stayId] || {}, { urls: urls, synced: '' }); if (!urls.length) d[p.stayId].events = [];
+    await env.db.kvPut('ical', d); await icalData(p.stayId);
+    return await A.adminIcal({ token: p.token });
+  };
+  A.adminIssues = async function (p) { await auth(p.token, 'super'); if (p.clear) await env.db.kvPut('issues', []); return { issues: p.clear ? [] : ((await env.db.kvGet('issues')) || []) }; };
+  A.adminAds = async function (p) { await auth(p.token, 'super'); var cat = await catalog(); return { ads: (await adsAll()).map(function (a) { return Object.assign({}, a, { store: bizName(cat, a.bizId) }); }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || String(y.updated).localeCompare(String(x.updated)); }) }; };
+  A.adminAdStatus = async function (p) {
+    var who = await auth(p.token, 'super'), all = await adsAll(), a = all.filter(function (x) { return x.id === p.id; })[0], cat = await catalog();
+    if (!a) err('Ad not found.'); if (['live', 'rejected', 'hidden'].indexOf(p.status) < 0) err('Unknown status.');
+    if (p.status === 'rejected' && !str(p.note, 200)) err('Tell the merchant why the ad was rejected.');
+    a.status = p.status; a.note = str(p.note, 200); a.reviewedBy = who.name || who.email; if (p.status === 'live') a.approvedAt = now(); a.updated = now();
+    await env.db.kvPut('ads', all);
+    await event('ad', 'Your ad "' + a.title + '" was ' + ({ live: 'approved and is now showing', rejected: 'not approved', hidden: 'taken down' })[p.status] + (a.note ? ': ' + a.note : '') + '.', ['biz:' + a.bizId], '', a.bizId, [], '', '', who.email);
+    return { ad: a };
+  };
+  /* Super Admin: refund via HitPay (back to GCash / card) or record a manual GCash / bank transfer. Full or partial. */
+  A.adminRefund = async function (p) {
+    var who = await auth(p.token, 'super'), b = await getB(p.ref), info = Rules.refundInfo(b), cat = await catalog();
+    if (!info) err('Only cancelled or rejected orders that were paid can be refunded.');
+    if (info.full) err('This order is already fully refunded.');
+    var amt = Rules.r2(+p.amount); if (!(amt > 0) || amt > info.left + 0.005) err('Enter an amount from P1 to P' + info.left + '.');
+    var it = { id: env.uuid(), method: p.method === 'hitpay' ? 'hitpay' : 'manual', amount: amt, by: who.name || who.email, at: now(), note: str(p.note, 300) };
+    if (it.method === 'hitpay') {
+      if (!info.hitpay || !b.hitpayId) err('This order was not paid through HitPay. Record a manual refund instead.');
+      try { var r = await env.hitpay.refund(b.hitpayId, amt); it.status = /fail|reject|cancel/i.test(r.status) ? 'failed' : 'done'; it.reference = r.id; it.hitpayStatus = r.status; }
+      catch (x) { it.status = 'failed'; it.error = String(x.message || x).slice(0, 200); }
+    } else {
+      it.channel = ['GCash', 'Bank transfer', 'Maya', 'Other'].indexOf(p.channel) >= 0 ? p.channel : 'GCash';
+      it.reference = str(p.reference, 80); if (!it.reference) err('Enter the reference number of the ' + it.channel + ' transfer.');
+      it.status = 'done';
+    }
+    b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]);
+    if (it.status === 'done') b.refund.requested = null;
+    b.updated = now(); await env.db.put(T.book, b);
+    if (it.status !== 'done') err('Refund failed: ' + (it.error || it.hitpayStatus) + '. Nothing was refunded; you can try again or record a manual refund.');
+    var after = Rules.refundInfo(b), how = it.method === 'hitpay' ? 'to your GCash / card through HitPay' : 'by ' + it.channel + ' (ref ' + it.reference + ')';
+    if (after.full && b.status !== 'Refunded') b = await setStatus(who, b.ref, 'Refunded', 'Refunded P' + after.refunded + ' ' + how);
+    else await event('refund', b.ref + ': P' + amt + ' refunded ' + how + (after.full ? '' : ' (P' + after.left + ' of P' + after.paid + ' not refunded)'), ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, ['cust:' + b.email], 'Refund for ' + b.ref, 'We refunded P' + amt + ' ' + how + ' for ' + b.ref + ' (' + bizName(cat, b.bizId) + ').' + (it.method === 'hitpay' ? ' It can take a few days to appear, depending on your bank or e-wallet.' : ''), who.email);
+    return { booking: strip(await getB(b.ref), true) };
+  };
   /* super admin */
   A.saveCatalog = async function (p) { await auth(p.token, 'super'); if (!p.catalog || !p.catalog.businesses) err('Catalog is incomplete.'); await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
   A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
+  /* Super Admin → Settings → Setup: what is connected, what still needs doing, and what is waiting for approval */
+  A.adminSetup = async function (p) {
+    await auth(p.token, 'super'); var cat = await catalog(), st = settings(cat), S = env.setup || {}, demo = !!env.demo;
+    var apps = await env.db.all(T.app), staff = await staffAll(), custs = await env.db.all(T.cust), books = await allBookings(), ads = (await env.db.kvGet('ads')) || [];
+    var chk = function (key, label, ok, hint, tab) { return { key: key, label: label, ok: !!ok, hint: ok ? '' : hint, tab: tab || '' }; };
+    var checks = [
+      chk('hitpay', 'HitPay online payments', demo || S.hitpay, 'Add HITPAY_API_KEY in Vercel → Settings → Environment Variables (from HitPay → Settings → API keys).'),
+      chk('webhook', 'HitPay payment confirmations (webhook)', demo || S.hitpayWebhook, 'Add HITPAY_SALT in Vercel and set the webhook in HitPay to https://app.tararomblon.com/api/hitpay-webhook.'),
+      chk('live', 'HitPay is in live mode', demo || !S.hitpaySandbox, 'HITPAY_SANDBOX is on: payments are test payments. Remove it in Vercel to take real payments.'),
+      chk('email', 'Emails (Resend)', demo || S.email, 'Add RESEND_API_KEY in Vercel so customers and stores get emails.'),
+      chk('maps', 'Google Maps (delivery pin)', demo || S.maps, 'Optional: add GOOGLE_MAPS_API_KEY in Vercel. Without it the free OpenStreetMap is used.'),
+      chk('google', 'Continue with Google sign-in', demo || S.googleSignIn, 'Optional: add GOOGLE_CLIENT_ID in Vercel.'),
+      chk('gemini', 'Explore search with Gemini', demo || S.gemini, 'Optional: add GEMINI_API_KEY in Vercel (see README).', 'settings:integrations'),
+      chk('cron', 'Nightly checks (payouts, late payments)', demo || S.cron, 'Add CRON_SECRET in Vercel.'),
+      chk('catalog', 'Listings & rates saved', !!(await env.db.kvGet('catalog')), 'Open Listings & rates and tap Save once.', 'listings'),
+      chk('business', 'At least one business added', (cat.businesses || []).length > 0, 'Approve a business application or add one in Businesses & users.', 'biz'),
+      chk('transfer', 'Bank / e-wallet transfer details', !st.transferEnabled || !/0917 000 0000|0000-0000-00/.test(st.transferInstructions || ''), 'Replace the sample GCash / bank details in Payments, or turn transfers off.', 'settings:payments'),
+      chk('riders', 'At least one approved rider', staff.some(function (s) { return s.role === 'rider' && s.active !== false; }), 'Approve a rider application so delivery orders can be dispatched.', 'riderapps')
+    ];
+    return { checks: checks, queues: {
+      bizApps: apps.filter(function (a) { return a.appType !== 'rider' && (!a.status || a.status === 'New' || a.status === 'Contacted'); }).length,
+      riderApps: apps.filter(function (a) { return a.appType === 'rider' && (!a.status || a.status === 'New' || a.status === 'Contacted'); }).length,
+      ids: custs.filter(function (c) { return c.verify && c.verify.status === 'pending'; }).length,
+      ads: ads.filter(function (a) { return a.status === 'pending'; }).length,
+      refunds: books.filter(function (b) { return b.refund && b.refund.requested; }).length } };
+  };
   A.adminData = async function (p) {
     await auth(p.token, 'super');
     return { bookings: (await allBookings()).map(function (b) { return strip(b, true); }), customers: (await env.db.all(T.cust)).map(pubCust), applications: (await env.db.all(T.app)).map(function (a) { var c = clone(a); delete c.pw; return c; }), staff: staffRows(await staffAll()),
@@ -2830,13 +2898,6 @@ function createCore(env) {
     }));
     return {};
   };
-  /* Super Admin: deactivate / reactivate a rider (signs them out, no new requests) or remove them for good */
-  async function riderChecks(e) {
-    var all = await allBookings(), st = settings(await catalog());
-    var active = all.filter(function (b) { return b.rider === e && b.kind === 'food' && !Rules.delivered(b) && Rules.CLOSED.indexOf(b.status) < 0; });
-    var net = Rules.r2(all.filter(function (b) { return b.rider === e && Rules.riderPayable(b); }).reduce(function (t, b) { return t + Rules.ledger(b, st).riderNet; }, 0));
-    return { active: active, net: net, all: all };
-  }
   A.adminRiderActive = async function (p) {
     var who = await auth(p.token, 'super'), e = low(p.email), r = await env.db.get(T.staff, e); if (!r || r.role !== 'rider') err('Rider not found.');
     r.active = !!p.active; if (!r.active) { r.available = false; r.tokens = []; r.sessEpoch = (r.sessEpoch || 0) + 1; delete r.loc; }
@@ -2961,30 +3022,6 @@ function createCore(env) {
     return { payout: po };
   };
 
-  /* riders are paid by the platform every N days (Settings → riderPayoutDays): list who is due */
-  async function ridersDue() {
-    var cat = await catalog(), st = settings(cat), days = +st.riderPayoutDays || 3, t = Date.parse(now()), all = await allBookings(), pays = await env.db.all(T.pay), out = [];
-    (await staffAll()).filter(function (r) { return r.role === 'rider'; }).forEach(function (r) {
-      var un = all.filter(function (b) { return b.rider === r.email && Rules.riderPayable(b); }); if (!un.length) return;
-      var net = Rules.r2(un.reduce(function (s, b) { return s + Rules.ledger(b, st).riderNet; }, 0)); if (!net) return;
-      var last = pays.filter(function (p) { return p.party === 'rider:' + r.email; }).map(function (p) { return p.at || p.created || ''; }).sort().pop();
-      var from = last || un.map(function (b) { return b.updated || b.created; }).sort()[0];
-      if (t - Date.parse(from) >= days * 864e5) out.push({ email: r.email, name: r.name || r.email, net: net, n: un.length });
-    });
-    return out;
-  }
-  /* merchants are paid the next day: everything Completed before today (Philippine time) and not yet paid out */
-  async function merchantsDue() {
-    var cat = await catalog(), st = settings(cat), td = env.today(), pay = await payees(), all = await allBookings(), out = [];
-    var doneDay = function (b) { var h = (b.history || []).filter(function (x) { return x.status === 'Completed'; }).pop(); var at = (h && h.at) || b.updated || b.created; return new Date(Date.parse(at) + 8 * 3600e3).toISOString().slice(0, 10); };
-    cat.businesses.forEach(function (z) {
-      var l = all.filter(function (b) { return b.bizId === z.id && Rules.bizPayable(b) && doneDay(b) < td; }); if (!l.length) return;
-      var net = Rules.r2(l.reduce(function (s, b) { return s + Rules.ledger(b, st).bizNet; }, 0)); if (!net) return;
-      var bk = pay['biz:' + z.id] || {};
-      out.push({ bizId: z.id, name: z.name, net: net, n: l.length, refs: l.map(function (b) { return b.ref; }), from: l.map(doneDay).sort()[0], to: l.map(doneDay).sort().pop(), bank: { accountName: bk.accountName || '', bank: bk.bank || '', accountNo: bk.accountNo || '' } });
-    });
-    return out;
-  }
   A.merchantsDue = async function (p) { await auth(p.token, 'super'); return { due: await merchantsDue(), today: env.today() }; };
   A.ridersDue = async function (p) { await auth(p.token, 'super'); return { due: await ridersDue() }; };
   return {

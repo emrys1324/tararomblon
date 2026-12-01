@@ -52,6 +52,32 @@
   /* super admin */
   A.saveCatalog = async function (p) { await auth(p.token, 'super'); if (!p.catalog || !p.catalog.businesses) err('Catalog is incomplete.'); await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
   A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
+  /* Super Admin → Settings → Setup: what is connected, what still needs doing, and what is waiting for approval */
+  A.adminSetup = async function (p) {
+    await auth(p.token, 'super'); var cat = await catalog(), st = settings(cat), S = env.setup || {}, demo = !!env.demo;
+    var apps = await env.db.all(T.app), staff = await staffAll(), custs = await env.db.all(T.cust), books = await allBookings(), ads = (await env.db.kvGet('ads')) || [];
+    var chk = function (key, label, ok, hint, tab) { return { key: key, label: label, ok: !!ok, hint: ok ? '' : hint, tab: tab || '' }; };
+    var checks = [
+      chk('hitpay', 'HitPay online payments', demo || S.hitpay, 'Add HITPAY_API_KEY in Vercel → Settings → Environment Variables (from HitPay → Settings → API keys).'),
+      chk('webhook', 'HitPay payment confirmations (webhook)', demo || S.hitpayWebhook, 'Add HITPAY_SALT in Vercel and set the webhook in HitPay to https://app.tararomblon.com/api/hitpay-webhook.'),
+      chk('live', 'HitPay is in live mode', demo || !S.hitpaySandbox, 'HITPAY_SANDBOX is on: payments are test payments. Remove it in Vercel to take real payments.'),
+      chk('email', 'Emails (Resend)', demo || S.email, 'Add RESEND_API_KEY in Vercel so customers and stores get emails.'),
+      chk('maps', 'Google Maps (delivery pin)', demo || S.maps, 'Optional: add GOOGLE_MAPS_API_KEY in Vercel. Without it the free OpenStreetMap is used.'),
+      chk('google', 'Continue with Google sign-in', demo || S.googleSignIn, 'Optional: add GOOGLE_CLIENT_ID in Vercel.'),
+      chk('gemini', 'Explore search with Gemini', demo || S.gemini, 'Optional: add GEMINI_API_KEY in Vercel (see README).', 'settings:integrations'),
+      chk('cron', 'Nightly checks (payouts, late payments)', demo || S.cron, 'Add CRON_SECRET in Vercel.'),
+      chk('catalog', 'Listings & rates saved', !!(await env.db.kvGet('catalog')), 'Open Listings & rates and tap Save once.', 'listings'),
+      chk('business', 'At least one business added', (cat.businesses || []).length > 0, 'Approve a business application or add one in Businesses & users.', 'biz'),
+      chk('transfer', 'Bank / e-wallet transfer details', !st.transferEnabled || !/0917 000 0000|0000-0000-00/.test(st.transferInstructions || ''), 'Replace the sample GCash / bank details in Payments, or turn transfers off.', 'settings:payments'),
+      chk('riders', 'At least one approved rider', staff.some(function (s) { return s.role === 'rider' && s.active !== false; }), 'Approve a rider application so delivery orders can be dispatched.', 'riderapps')
+    ];
+    return { checks: checks, queues: {
+      bizApps: apps.filter(function (a) { return a.appType !== 'rider' && (!a.status || a.status === 'New' || a.status === 'Contacted'); }).length,
+      riderApps: apps.filter(function (a) { return a.appType === 'rider' && (!a.status || a.status === 'New' || a.status === 'Contacted'); }).length,
+      ids: custs.filter(function (c) { return c.verify && c.verify.status === 'pending'; }).length,
+      ads: ads.filter(function (a) { return a.status === 'pending'; }).length,
+      refunds: books.filter(function (b) { return b.refund && b.refund.requested; }).length } };
+  };
   A.adminData = async function (p) {
     await auth(p.token, 'super');
     return { bookings: (await allBookings()).map(function (b) { return strip(b, true); }), customers: (await env.db.all(T.cust)).map(pubCust), applications: (await env.db.all(T.app)).map(function (a) { var c = clone(a); delete c.pw; return c; }), staff: staffRows(await staffAll()),
