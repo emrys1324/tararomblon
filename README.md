@@ -308,6 +308,10 @@ Example: 3.2 km → 2 started km → ₱20 fee: customer ₱14, store ₱6, ride
 - **Privacy:** only the customer, that store's users and Super Admins can see the location. It is only shared while the delivery is in progress, and it's cleared afterwards.
 - **Maps:** Google Maps is used when a key is set. Without one, the apps use OpenStreetMap, the same map as the delivery pin.
 
+### Automatic refunds for food orders not delivered
+
+Food orders paid online (HitPay: GCash, Maya, card) are charged at checkout. If such an order ends **Cancelled** or **Rejected** (by the store, Super Admin, the customer or the system), the full amount is refunded through HitPay right away and the order becomes **Refunded**; the customer gets an in-app notice and email. If HitPay refuses the refund, Super Admin is notified and refunds it in Transactions. Customers see "You pay now. If your order is not delivered (cancelled or rejected), the full amount is refunded automatically" at checkout, on the payment confirmation and in a notification once paid. Switch: Super Admin → Settings → Payments → "Refund cancelled / rejected food orders paid online automatically". Stays and rentals keep their own refund policy (Super Admin refunds).
+
 ### Customer GCash account
 
 Account → **GCash account**: customers save the name and number of the GCash account they pay with (Change / Unlink anytime). It is sent to HitPay as the payer's number for online payments, shown at checkout ("Refunds go back to this account"), and copied onto each order so Super Admin's refund screen and the store's refund request show where to send a GCash refund. Riders never see it. It is not an auto-debit link: every payment is still approved by the customer in GCash. True auto-debit needs HitPay's GCash recurring payments to be activated for the account (see the notes from Dec 2026).

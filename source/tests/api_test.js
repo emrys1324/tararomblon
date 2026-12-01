@@ -851,6 +851,20 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('rAvailable', { token: sub_rTok, value: false });
 
   console.log('Refunds of cancelled paid orders');
+  const kvCat = () => DB.kv.find(r => r.key === 'catalog').value;
+  // automatic refund: a paid online food order that is rejected / cancelled (never delivered) is refunded in full right away
+  const arO = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'online', lines: [{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }] });
+  const arB = () => DB.bookings.find(r => r.id === arO.refs[0]).data; HP[arB().hitpayId].status = 'completed'; await ok('verifyPayment', { group: arO.group });
+  const arCalls = HPREF.calls.length, arM = MAILS.length; await ok('setStatus', { token: pm2, ref: arO.refs[0], status: 'Rejected', note: 'Closed early' });
+  assert(HPREF.calls.length === arCalls + 1 && HPREF.calls[arCalls].amount === arB().dueNow && arB().status === 'Refunded' && Rules.refundInfo(arB()).full && arB().refund.items[0].auto, 'rejected paid order: full refund through HitPay automatically, status Refunded');
+  assert(DB.events.some(r => r.data.ref === arO.refs[0] && r.data.aud.includes('cust:' + 'ana@mail.com') && /refunded automatically/.test(r.data.text)), 'customer is told about the automatic refund');
+  assert(DB.events.some(r => r.data.ref === arO.refs[0] && r.data.aud.join() === 'cust:ana@mail.com' && /payment of P\d+ received\. If your order is not delivered/.test(r.data.text)), 'when paid, the customer is told they get a full refund if the order is not delivered');
+  HPREF.fail = true; const ar2 = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'online', lines: [{ itemId: 'caramel', qty: 1, addons: ['temp:hot'] }] });
+  const ar2B = () => DB.bookings.find(r => r.id === ar2.refs[0]).data; HP[ar2B().hitpayId].status = 'completed'; await ok('verifyPayment', { group: ar2.group });
+  await ok('setStatus', { token: pm2, ref: ar2.refs[0], status: 'Rejected' }); HPREF.fail = false;
+  assert(ar2B().status === 'Rejected' && !Rules.refundInfo(ar2B()).refunded && DB.events.some(r => r.data.ref === ar2.refs[0] && r.data.aud.includes('super') && /automatic refund .* failed/.test(r.data.text)), 'a failed automatic refund leaves the order for Super Admin to refund');
+  kvCat().settings = Object.assign(kvCat().settings || {}, { autoRefundFood: false });   // the manual refund flow below
+  HPREF.calls.length = 0;
   const rfO = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'online', lines: [{ itemId: 'caramel', qty: 2, addons: ['temp:hot'] }] });
   const rfRef = rfO.refs[0], rfB = () => DB.bookings.find(r => r.id === rfRef).data;
   assert(!Rules.refundInfo(rfB()), 'nothing to refund while the order is active / unpaid');

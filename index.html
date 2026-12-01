@@ -715,6 +715,7 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .gcline>div:last-child{display:flex;flex-direction:column;min-width:0}.gcline span{color:var(--mute);font-size:14px}
 .gcicon{width:38px;height:38px;border-radius:50%;background:#0a5bd8;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
 .gcnote{margin:8px 0 0;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}
+.arnote{display:flex;gap:6px;align-items:flex-start;font-size:13.5px;margin-top:8px}
 
 </style>
 </head>
@@ -1318,7 +1319,7 @@ var Rules = {
 <script>
 /* ===== CORE BACKEND — one implementation, used by demo mode (browser) and by the Vercel + Supabase API ===== */
 var DEFAULT_SETTINGS = {
-  aiSearch: true, aiDailyLimit: 1000,
+  aiSearch: true, aiDailyLimit: 1000, autoRefundFood: true,
   requireIdVerification: true, idUploadAtCheckout: 'optional', proofUpload: 'required', transferEnabled: true,
   transferInstructions: 'Send your payment to GCash 0917 000 0000 (Beyond Tech Solutions) or BPI 0000-0000-00 (Beyond Tech Solutions), then upload a screenshot of your receipt.',
   riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, adsNeedApproval: true, adsPerStore: 3, email: { customers: true, merchants: true, admins: true, riders: true },
@@ -1583,6 +1584,21 @@ function createCore(env) {
   /* email only what matters: completed, or cancelled / rejected / refunded / expired. Every other status change stays in-app (bell + push). */
   function mailStatus(status) { return status === 'Completed' || Rules.EXCEPTIONS.indexOf(status) >= 0; }
   function audFor(b) { var a = ['cust:' + b.email, 'biz:' + b.bizId, 'super']; if (b.rider) a.push('rider:' + b.rider); return a; }
+  /* food orders paid online are only kept when delivered / picked up: a cancelled or rejected one is refunded in full through HitPay automatically */
+  async function autoRefund(b) {
+    if (b.kind !== 'food' || settings(await catalog()).autoRefundFood === false) return null;
+    var info = Rules.refundInfo(b); if (!info || info.full || !info.hitpay || !b.hitpayId) return null;
+    var it = { id: env.uuid(), method: 'hitpay', amount: info.left, by: 'Automatic (order not delivered)', at: now(), auto: true };
+    try { var r = await env.hitpay.refund(b.hitpayId, info.left); it.status = /fail|reject|cancel/i.test(r.status) ? 'failed' : 'done'; it.reference = r.id; it.hitpayStatus = r.status; }
+    catch (x) { it.status = 'failed'; it.error = String(x.message || x).slice(0, 200); }
+    b = await getB(b.ref); b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]); if (it.status === 'done') b.refund.requested = null;
+    b.updated = now(); await env.db.put(T.book, b);
+    if (it.status === 'done') { var rb = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Refunded', 'Order not delivered: P' + it.amount + ' refunded automatically to your GCash / card through HitPay');
+      await event('refund', b.ref + ': your order was not delivered, so P' + it.amount + ' was refunded automatically to your GCash / card through HitPay. It usually shows within 1-7 days depending on your bank or e-wallet.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
+      return rb; }
+    await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
+    return b;
+  }
   async function setStatus(who, ref, status, note, amount) {
     var b = await getB(ref), actor = { role: who.role === 'system' ? 'super' : who.role, bizId: who.bizId, email: who.email };
     if (Rules.STATUSES.indexOf(status) < 0) err('Unknown status.');
@@ -1620,6 +1636,8 @@ function createCore(env) {
     if (!mailStatus(status)) mailTo = [];
     if (status === 'Rider Arrived') { await event('status', txt + ' (at the customer)', audFor(b).filter(function (x) { return x.indexOf('cust:') !== 0; }), b.ref, b.bizId, [], '', '', who.email); await event('status', b.ref + ': your order has arrived. ' + (who.name || 'Your rider') + ' is at your location.', ['cust:' + b.email], b.ref, b.bizId, [], 'Your order ' + b.ref + ' has arrived', 'Your rider has arrived with your order ' + b.ref + ' from ' + bn + '. Please meet them at your location.' + (b.payMethod === 'cod' ? ' Please prepare ' + 'P' + Rules.payable(b) + ' in cash.' : ''), who.email); return b; }
     await event('status', txt, audFor(b), b.ref, b.bizId, mailTo, 'Update on ' + b.ref + ': ' + status, 'Your ' + (b.kind === 'food' ? 'order' : 'booking') + ' ' + b.ref + ' with ' + bn + ' is now: ' + status + (note ? '\nNote: ' + note : '') + '\n\n' + summary(b), who.email);
+    if (status === 'Payment Confirmed' && b.kind === 'food' && b.payMethod === 'online' && settings(cat).autoRefundFood !== false) await event('info', b.ref + ': payment of P' + b.dueNow + ' received. If your order is not delivered (cancelled or rejected), the full amount is refunded automatically to your GCash / card.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
+    if (status === 'Cancelled' || status === 'Rejected') return (await autoRefund(b)) || b;
     return b;
   }
   async function createBooking(who, p) {
@@ -4301,10 +4319,12 @@ function gcashCard(edit) {
   };
 }
 /* checkout: a note under the payment options when online payment is picked */
-function gcashNote(pay) {
+const AUTO_REFUND_TXT = 'You pay now. If your order is not delivered (cancelled or rejected), the full amount is refunded automatically to your GCash / card.';
+const autoRefundOn = () => (CAT.settings || {}).autoRefundFood !== false;
+function gcashNote(pay, food) {
   const g = session && session.profile.gcash; if (pay !== 'online') return '';
-  return g ? `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Linked GCash: <b>${esc(g.name)}</b> · ${esc(gcMask(g.number))}. Refunds go back to this account.</div>`
-    : `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Tip: <a href="#account" onclick="closeSheet()">link your GCash</a> in Account for faster refunds.</div>`;
+  return (food && autoRefundOn() ? `<div class="okline arnote" data-arnote>${ic('shield', 14)} ${AUTO_REFUND_TXT}</div>` : '') + (g ? `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Linked GCash: <b>${esc(g.name)}</b> · ${esc(gcMask(g.number))}. Refunds go back to this account.</div>`
+    : `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Tip: <a href="#account" onclick="closeSheet()">link your GCash</a> in Account for faster refunds.</div>`);
 }
 /* checkout shows who is ordering from the account; details are changed in Account, not at checkout */
 function accountLine(p) {
@@ -4590,7 +4610,7 @@ function checkoutFood() {
       $('#payOpts').innerHTML = o.map((x, i) => `<label><input type="radio" name="pay" value="${x[0]}" ${(cur ? cur === x[0] : i === 0) ? 'checked' : ''}> ${ic(x[0] === 'online' ? 'card' : x[0] === 'transfer' ? 'wallet' : x[0] === 'cod' ? 'cash' : 'store')} ${x[1]}</label>`).join('');
       if (!document.querySelector('input[name=pay]:checked') && o.length) document.querySelector('input[name=pay]').checked = true;
       $('#ftrBox').style.display = (document.querySelector('input[name=pay]:checked') || {}).value === 'transfer' ? '' : 'none';
-      $('#codWhy').innerHTML = (codWhy ? `<div class="hint" data-codwhy>${ic('cash', 14)} ${esc(codWhy)}</div>` : '') + gcashNote((document.querySelector('input[name=pay]:checked') || {}).value);
+      $('#codWhy').innerHTML = (codWhy ? `<div class="hint" data-codwhy>${ic('cash', 14)} ${esc(codWhy)}</div>` : '') + gcashNote((document.querySelector('input[name=pay]:checked') || {}).value, true);
     };
     const quote = () => Pricing.food(CAT, { bizId: F.bizId, lines: cart.food, fulfillment: st.ful, lat: st.lat, lng: st.lng });
     const calc = () => {
@@ -4661,6 +4681,7 @@ function showConfirm(r) {
     <h2>${paid ? 'Payment received!' : transfer ? 'Booking received' : waiting ? 'Waiting for payment' : 'Order placed!'}</h2><div class="ref">${esc(r.group)}</div>
     <div class="sum" style="text-align:left">${bs.map(b => `<div class="l"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>`).join('')}</div>
     <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
+    ${paid && bs.some(b => b.kind === 'food') && autoRefundOn() ? `<div class="okline arnote" style="text-align:left;max-width:400px;margin:12px auto 0">${ic('shield', 14)} If your order is not delivered (cancelled or rejected), the full ${peso(r.dueNow || 0)} is refunded automatically to your GCash / card.</div>` : ''}
     <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`, { replace: true });
 }
 /* return from HitPay: ?paid=<group>&h=<one-time code>. HitPay appends its own parameters (reference, status), sometimes with a second "?", so read our two values by pattern. */

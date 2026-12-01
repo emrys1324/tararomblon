@@ -560,10 +560,12 @@ function gcashCard(edit) {
   };
 }
 /* checkout: a note under the payment options when online payment is picked */
-function gcashNote(pay) {
+const AUTO_REFUND_TXT = 'You pay now. If your order is not delivered (cancelled or rejected), the full amount is refunded automatically to your GCash / card.';
+const autoRefundOn = () => (CAT.settings || {}).autoRefundFood !== false;
+function gcashNote(pay, food) {
   const g = session && session.profile.gcash; if (pay !== 'online') return '';
-  return g ? `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Linked GCash: <b>${esc(g.name)}</b> · ${esc(gcMask(g.number))}. Refunds go back to this account.</div>`
-    : `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Tip: <a href="#account" onclick="closeSheet()">link your GCash</a> in Account for faster refunds.</div>`;
+  return (food && autoRefundOn() ? `<div class="okline arnote" data-arnote>${ic('shield', 14)} ${AUTO_REFUND_TXT}</div>` : '') + (g ? `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Linked GCash: <b>${esc(g.name)}</b> · ${esc(gcMask(g.number))}. Refunds go back to this account.</div>`
+    : `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Tip: <a href="#account" onclick="closeSheet()">link your GCash</a> in Account for faster refunds.</div>`);
 }
 /* checkout shows who is ordering from the account; details are changed in Account, not at checkout */
 function accountLine(p) {
@@ -849,7 +851,7 @@ function checkoutFood() {
       $('#payOpts').innerHTML = o.map((x, i) => `<label><input type="radio" name="pay" value="${x[0]}" ${(cur ? cur === x[0] : i === 0) ? 'checked' : ''}> ${ic(x[0] === 'online' ? 'card' : x[0] === 'transfer' ? 'wallet' : x[0] === 'cod' ? 'cash' : 'store')} ${x[1]}</label>`).join('');
       if (!document.querySelector('input[name=pay]:checked') && o.length) document.querySelector('input[name=pay]').checked = true;
       $('#ftrBox').style.display = (document.querySelector('input[name=pay]:checked') || {}).value === 'transfer' ? '' : 'none';
-      $('#codWhy').innerHTML = (codWhy ? `<div class="hint" data-codwhy>${ic('cash', 14)} ${esc(codWhy)}</div>` : '') + gcashNote((document.querySelector('input[name=pay]:checked') || {}).value);
+      $('#codWhy').innerHTML = (codWhy ? `<div class="hint" data-codwhy>${ic('cash', 14)} ${esc(codWhy)}</div>` : '') + gcashNote((document.querySelector('input[name=pay]:checked') || {}).value, true);
     };
     const quote = () => Pricing.food(CAT, { bizId: F.bizId, lines: cart.food, fulfillment: st.ful, lat: st.lat, lng: st.lng });
     const calc = () => {
@@ -920,6 +922,7 @@ function showConfirm(r) {
     <h2>${paid ? 'Payment received!' : transfer ? 'Booking received' : waiting ? 'Waiting for payment' : 'Order placed!'}</h2><div class="ref">${esc(r.group)}</div>
     <div class="sum" style="text-align:left">${bs.map(b => `<div class="l"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>`).join('')}</div>
     <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
+    ${paid && bs.some(b => b.kind === 'food') && autoRefundOn() ? `<div class="okline arnote" style="text-align:left;max-width:400px;margin:12px auto 0">${ic('shield', 14)} If your order is not delivered (cancelled or rejected), the full ${peso(r.dueNow || 0)} is refunded automatically to your GCash / card.</div>` : ''}
     <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`, { replace: true });
 }
 /* return from HitPay: ?paid=<group>&h=<one-time code>. HitPay appends its own parameters (reference, status), sometimes with a second "?", so read our two values by pattern. */

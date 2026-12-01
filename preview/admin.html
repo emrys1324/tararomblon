@@ -715,6 +715,7 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .gcline>div:last-child{display:flex;flex-direction:column;min-width:0}.gcline span{color:var(--mute);font-size:14px}
 .gcicon{width:38px;height:38px;border-radius:50%;background:#0a5bd8;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
 .gcnote{margin:8px 0 0;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}
+.arnote{display:flex;gap:6px;align-items:flex-start;font-size:13.5px;margin-top:8px}
 
 </style>
 </head>
@@ -1197,7 +1198,7 @@ var Rules = {
 <script>
 /* ===== CORE BACKEND — one implementation, used by demo mode (browser) and by the Vercel + Supabase API ===== */
 var DEFAULT_SETTINGS = {
-  aiSearch: true, aiDailyLimit: 1000,
+  aiSearch: true, aiDailyLimit: 1000, autoRefundFood: true,
   requireIdVerification: true, idUploadAtCheckout: 'optional', proofUpload: 'required', transferEnabled: true,
   transferInstructions: 'Send your payment to GCash 0917 000 0000 (Beyond Tech Solutions) or BPI 0000-0000-00 (Beyond Tech Solutions), then upload a screenshot of your receipt.',
   riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, adsNeedApproval: true, adsPerStore: 3, email: { customers: true, merchants: true, admins: true, riders: true },
@@ -1462,6 +1463,21 @@ function createCore(env) {
   /* email only what matters: completed, or cancelled / rejected / refunded / expired. Every other status change stays in-app (bell + push). */
   function mailStatus(status) { return status === 'Completed' || Rules.EXCEPTIONS.indexOf(status) >= 0; }
   function audFor(b) { var a = ['cust:' + b.email, 'biz:' + b.bizId, 'super']; if (b.rider) a.push('rider:' + b.rider); return a; }
+  /* food orders paid online are only kept when delivered / picked up: a cancelled or rejected one is refunded in full through HitPay automatically */
+  async function autoRefund(b) {
+    if (b.kind !== 'food' || settings(await catalog()).autoRefundFood === false) return null;
+    var info = Rules.refundInfo(b); if (!info || info.full || !info.hitpay || !b.hitpayId) return null;
+    var it = { id: env.uuid(), method: 'hitpay', amount: info.left, by: 'Automatic (order not delivered)', at: now(), auto: true };
+    try { var r = await env.hitpay.refund(b.hitpayId, info.left); it.status = /fail|reject|cancel/i.test(r.status) ? 'failed' : 'done'; it.reference = r.id; it.hitpayStatus = r.status; }
+    catch (x) { it.status = 'failed'; it.error = String(x.message || x).slice(0, 200); }
+    b = await getB(b.ref); b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]); if (it.status === 'done') b.refund.requested = null;
+    b.updated = now(); await env.db.put(T.book, b);
+    if (it.status === 'done') { var rb = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Refunded', 'Order not delivered: P' + it.amount + ' refunded automatically to your GCash / card through HitPay');
+      await event('refund', b.ref + ': your order was not delivered, so P' + it.amount + ' was refunded automatically to your GCash / card through HitPay. It usually shows within 1-7 days depending on your bank or e-wallet.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
+      return rb; }
+    await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
+    return b;
+  }
   async function setStatus(who, ref, status, note, amount) {
     var b = await getB(ref), actor = { role: who.role === 'system' ? 'super' : who.role, bizId: who.bizId, email: who.email };
     if (Rules.STATUSES.indexOf(status) < 0) err('Unknown status.');
@@ -1499,6 +1515,8 @@ function createCore(env) {
     if (!mailStatus(status)) mailTo = [];
     if (status === 'Rider Arrived') { await event('status', txt + ' (at the customer)', audFor(b).filter(function (x) { return x.indexOf('cust:') !== 0; }), b.ref, b.bizId, [], '', '', who.email); await event('status', b.ref + ': your order has arrived. ' + (who.name || 'Your rider') + ' is at your location.', ['cust:' + b.email], b.ref, b.bizId, [], 'Your order ' + b.ref + ' has arrived', 'Your rider has arrived with your order ' + b.ref + ' from ' + bn + '. Please meet them at your location.' + (b.payMethod === 'cod' ? ' Please prepare ' + 'P' + Rules.payable(b) + ' in cash.' : ''), who.email); return b; }
     await event('status', txt, audFor(b), b.ref, b.bizId, mailTo, 'Update on ' + b.ref + ': ' + status, 'Your ' + (b.kind === 'food' ? 'order' : 'booking') + ' ' + b.ref + ' with ' + bn + ' is now: ' + status + (note ? '\nNote: ' + note : '') + '\n\n' + summary(b), who.email);
+    if (status === 'Payment Confirmed' && b.kind === 'food' && b.payMethod === 'online' && settings(cat).autoRefundFood !== false) await event('info', b.ref + ': payment of P' + b.dueNow + ' received. If your order is not delivered (cancelled or rejected), the full amount is refunded automatically to your GCash / card.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
+    if (status === 'Cancelled' || status === 'Rejected') return (await autoRefund(b)) || b;
     return b;
   }
   async function createBooking(who, p) {
@@ -4288,7 +4306,7 @@ function vSettings() {
     <div class="acard"><h3><span class="hl">${ic('id')} Customer verification</span></h3>${aIn('settings.requireIdVerification', 'Require an approved ID before a customer\'s first stay or rental booking', 'bool')}<p class="hint">Customers upload an ID once; Super Admins approve it in Customers.</p></div>
     <div class="acard"><h3><span class="hl">${ic('upload')} Photo uploads at checkout</span></h3><div class="field mt"><label>Valid ID photo (stays & rentals)</label></div>${three('settings.idUploadAtCheckout', st.idUploadAtCheckout)}
       <div class="field mt"><label>Payment proof (bank / e-wallet transfers)</label></div>${three('settings.proofUpload', st.proofUpload)}</div>
-    <div class="acard"><h3><span class="hl">${ic('wallet')} Payments</span></h3>${aIn('settings.transferEnabled', 'Offer bank / e-wallet transfer with proof (in addition to HitPay)', 'bool')}${aIn('settings.transferInstructions', 'Transfer instructions shown to customers', 'textarea', 3)}<div class="agrid mt">${aIn('business.downpaymentPct', 'Downpayment for stays & rentals (%)', 'num')}</div></div>
+    <div class="acard"><h3><span class="hl">${ic('wallet')} Payments</span></h3>${aIn('settings.autoRefundFood', 'Refund cancelled / rejected food orders paid online automatically (full amount, through HitPay)', 'bool')}${aIn('settings.transferEnabled', 'Offer bank / e-wallet transfer with proof (in addition to HitPay)', 'bool')}${aIn('settings.transferInstructions', 'Transfer instructions shown to customers', 'textarea', 3)}<div class="agrid mt">${aIn('business.downpaymentPct', 'Downpayment for stays & rentals (%)', 'num')}</div></div>
     <div class="acard"><h3><span class="hl">${ic('bike')} Rider dispatch</span></h3>${aIn('settings.riderDispatch', 'Nearby riders accept delivery orders first; the merchant gets the order once a rider accepts', 'bool')}<div class="agrid">${aIn('settings.dispatchKm', 'Send requests to online riders within (km of the store)', 'num')}${aIn('settings.dispatchMerchantSec', 'If no rider accepts, alert the merchant and let them assign a rider after (seconds)', 'num')}${aIn('settings.prepMin', 'Typical food preparation time used for customer estimates (minutes)', 'num')}${aIn('settings.dispatchWidenMin', 'If nobody accepts, send to all online riders after (minutes)', 'num')}${aIn('settings.dispatchAlertMin', 'Alert Super Admin and the customer after (minutes)', 'num')}</div><p class="hint">Riders without a recent location get requests from stores in their town. Off: merchants assign riders themselves (older behaviour). You can always send a waiting order to a specific rider from Transactions.</p></div>
     <div class="acard"><h3><span class="hl">${ic('bike')} Riders</span></h3><div class="agrid">${aIn('settings.riderSharePct', 'Rider share of the delivery fee for older orders only (%)', 'num')}${aIn('settings.riderPayoutDays', 'Pay riders their earnings every (days)', 'num')}</div>
       <div class="agrid">${aIn('settings.adsNeedApproval', 'Merchant ads need my approval before they show', 'bool')}${aIn('settings.adsPerStore', 'Ads each store can run at a time', 'num')}${aIn('settings.codMinCompleted', 'Cash on delivery unlocks after this many completed orders or bookings', 'num')}${aIn('settings.codMax', 'Cash on delivery ceiling per order (₱, total incl. delivery fee; 0 = no limit)', 'num')}</div>

@@ -703,3 +703,4 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .gcline>div:last-child{display:flex;flex-direction:column;min-width:0}.gcline span{color:var(--mute);font-size:14px}
 .gcicon{width:38px;height:38px;border-radius:50%;background:#0a5bd8;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
 .gcnote{margin:8px 0 0;display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}
+.arnote{display:flex;gap:6px;align-items:flex-start;font-size:13.5px;margin-top:8px}
