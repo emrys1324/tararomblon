@@ -3482,8 +3482,7 @@ const Push = {
     return s === 'on' ? `<div class="pushst on">${ic('bell', 16)} <b>Phone notifications are on</b> for this device.</div><div class="rowbtns mt"><button class="btn ghost sm" onclick="Push.test()">Send a test</button><button class="btn ghost sm" onclick="Push.disable()">Turn off</button></div>`
       : s === 'off' ? `<button class="btn sm" onclick="Push.enable()">${ic('bell', 14)} Turn on phone notifications</button><p class="hint" style="margin-top:6px">New orders, status updates and messages will pop up on this phone, even when the app is closed.</p>`
       : s === 'denied' ? `<p class="hint">Notifications are blocked for this site. Open your browser or phone settings → Notifications, allow this site, then reopen the app.</p>`
-      : s === 'install' ? `<p class="hint">On iPhone, first add this app to your Home Screen (Share → <b>Add to Home Screen</b>), open it from there, then turn on notifications here.</p>`
-      : `<p class="hint">${DEMO ? 'Phone notifications work on the live site.' : 'This browser does not support phone notifications. Try Chrome on Android or the home-screen app on iPhone.'} You still get updates here in the app and by email.</p>`;
+      : `<p class="hint">${DEMO ? 'Phone notifications work on the live site. ' : ''}You get updates here in the app and by email.</p>`;
   },
   async refresh() { for (const id of ['#pushBox', '#pushBox2']) { const el = $(id); if (el) el.innerHTML = await this.html(); } const n = $('#pushNudge'); if (n && (await this.state()) !== 'off') n.remove(); },
   box(sel, tokenFn) { if (tokenFn) this.tokenFn = tokenFn; const el = $(sel); if (el) this.html().then(h => { el.innerHTML = h; }); },
@@ -3492,9 +3491,9 @@ const Push = {
     this.tokenFn = tokenFn; const st = await this.state(), t = tokenFn();
     if (st === 'on' && t) { this.subscribe(t, true).catch(() => {}); return; }
     let dis = false; try { dis = sessionStorage.getItem('tr_push_nudge') === '1'; } catch (e) { }
-    if ((st === 'off' || st === 'install') && !dis && !$('#pushNudge')) {
+    if (st === 'off' && !dis && !$('#pushNudge')) {   /* iPhone "add to Home Screen" hints were removed (Dec 2026) */
       const d = document.createElement('div'); d.id = 'pushNudge'; d.className = 'pushnudge';
-      d.innerHTML = `${ic('bell', 18)}<span>${st === 'install' ? 'Add this app to your Home Screen to get notifications on your iPhone.' : 'Turn on notifications so you don\'t miss orders and updates.'}</span>${st === 'off' ? '<button class="btn sm" id="pnGo">Turn on</button>' : ''}<button class="xbtn" id="pnX" aria-label="Dismiss">${ic('x', 14)}</button>`;
+      d.innerHTML = `${ic('bell', 18)}<span>Turn on notifications so you don\'t miss orders and updates.</span><button class="btn sm" id="pnGo">Turn on</button><button class="xbtn" id="pnX" aria-label="Dismiss">${ic('x', 14)}</button>`;
       document.body.appendChild(d);
       if ($('#pnGo')) $('#pnGo').onclick = () => this.enable();
       $('#pnX').onclick = () => { d.remove(); try { sessionStorage.setItem('tr_push_nudge', '1'); } catch (e) { } };
