@@ -110,7 +110,7 @@
     var r;
     try { r = await env.gemini.json('You check photos of identity documents for a booking app. Read the document in the image and report exactly what is printed. Do not guess. If the image is not an identity document, or a field cannot be read, leave it empty and set readable to false.',
       'Expected document type: ' + t.name + (t.k === 'intl' ? ' (a passport)' : ' (Philippines)') + '. Report the document type, the ID / card / license / passport number, the full name, and the expiry date as YYYY-MM-DD (empty if none printed).',
-      { type: 'object', properties: { isIdDocument: { type: 'boolean' }, readable: { type: 'boolean' }, documentType: { type: 'string' }, number: { type: 'string' }, fullName: { type: 'string' }, expiry: { type: 'string' } }, required: ['isIdDocument', 'readable', 'number', 'fullName', 'expiry'] }, [dataUrl]); }
+      { type: 'object', properties: { isIdDocument: { type: 'boolean' }, readable: { type: 'boolean' }, documentType: { type: 'string' }, number: { type: 'string' }, fullName: { type: 'string' }, expiry: { type: 'string' } }, required: ['isIdDocument', 'readable', 'number', 'fullName', 'expiry'] }, [dataUrl], { timeoutMs: 15000 }); }
     catch (e) { await geminiFailed(e); out.reasons.push('Photo check failed: ' + String(e.message || e).slice(0, 120)); return out; }
     await geminiOk();
     out.read = { type: str(r.documentType, 80), number: Rules.idClean(r.number), name: str(r.fullName, 120), expiry: str(r.expiry, 20) };
@@ -130,6 +130,7 @@
     var fmt = Rules.idFormatError(t.k, num, exp, env.today()); if (fmt) err(fmt);
     var f = await env.files.save(p.dataUrl, 'verify-' + c.email, true);
     c.verify = { status: 'pending', idType: t.name, idKey: t.k, idNumber: num, idExpiry: exp, country: t.k === 'intl' ? str(p.country, 60) : 'Philippines', file: f.id, submitted: now() };
+    await env.db.put(T.cust, c);   /* saved as pending first: if the photo check is slow or fails, the ID still reaches the Super Admin review queue */
     /* automatic check: the number fits the format (above) AND Gemini reads the same number, the account holder's name and a valid date from the photo */
     var chk = await idPhotoCheck(c, t, num, exp, p.dataUrl); c.verify.check = chk;
     if (chk.ok) { c.verify.status = 'verified'; c.verify.decided = now(); c.verify.by = 'Automatic check'; }

@@ -1281,6 +1281,13 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(!(await ok('adminData', { token: admin })).customers.some(c => c.email === 'spam@mail.com'), 'removed customer no longer listed in Super Admin');
   await fails('adminDeleteCustomer', { token: admin, email: 'spam@mail.com', confirm: 'spam@mail.com' }, /not found/);
   await ok('sendOtp', { email: 'spam@mail.com' }); const spamAgain = await ok('verifyOtp', { email: 'spam@mail.com', code: lastCode('spam@mail.com') }); assert(spamAgain.token && !spamAgain.profile.name, 'the email can sign up again as a fresh account');
+
+  console.log('ID reaches the review queue even when the photo check fails');
+  await ok('sendOtp', { email: 'idq@mail.com' }); const idqTok = (await ok('verifyOtp', { email: 'idq@mail.com', code: lastCode('idq@mail.com') })).token;
+  await ok('saveProfile', { token: idqTok, profile: { name: 'Queue Tester', phone: '0917 444 5566' } });
+  GEM.fail = true; const idq = await ok('submitId', { token: idqTok, idType: 'passport', idNumber: 'P1112223A', idExpiry: ph(900), dataUrl: IMG }); GEM.fail = false;
+  const qd = (await ok('adminData', { token: admin })).customers.find(c => c.email === 'idq@mail.com');
+  assert(idq.profile.verify.status === 'pending' && qd && qd.verify.status === 'pending' && qd.verify.file && (qd.verify.check || {}).reasons.length > 0, 'ID is saved as pending and shows in the Super Admin queue with the reason');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

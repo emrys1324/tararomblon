@@ -258,13 +258,13 @@ function createEnv() {
     model: E('GEMINI_MODEL', 'gemini-3.5-flash'),   /* gemini-flash-latest was too slow (9s+ for a one-word reply) */
     /* keep the model's "thinking" short so answers come back in seconds; models that don't take a setting fall back to the next one */
     thinkModes: [{ thinkingLevel: 'low' }, { thinkingBudget: 0 }, null], thinkAt: 0,
-    async json(system, user, schema, images) {
-      for (;;) { try { return await this.call(system, user, schema, images, this.thinkModes[this.thinkAt]); }
+    async json(system, user, schema, images, opts) {
+      for (;;) { try { return await this.call(system, user, schema, images, this.thinkModes[this.thinkAt], opts); }
         catch (e) { if (/Gemini 400/.test(e.message) && /think/i.test(e.message) && this.thinkAt < this.thinkModes.length - 1) { this.thinkAt++; continue; } throw e; } }
     },
-    async call(system, user, schema, images, think) {   /* images: data URLs (e.g. an ID photo) sent with the text */
+    async call(system, user, schema, images, think, opts) {   /* images: data URLs (e.g. an ID photo) sent with the text */
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(this.model) + ':generateContent', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': E('GEMINI_API_KEY') }, signal: AbortSignal.timeout(this.timeoutMs || 25000),
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': E('GEMINI_API_KEY') }, signal: AbortSignal.timeout((opts && opts.timeoutMs) || this.timeoutMs || 25000),
         body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }].concat((images || []).map(d => { const m = /^data:([^;]+);base64,(.+)$/.exec(d || ''); return m ? { inlineData: { mimeType: m[1], data: m[2] } } : null; }).filter(Boolean)) }],
           generationConfig: Object.assign({ temperature: 0.2, maxOutputTokens: 4096, responseMimeType: 'application/json', responseJsonSchema: schema }, think ? { thinkingConfig: think } : {}) }) });
       const j = await r.json().catch(() => ({}));
