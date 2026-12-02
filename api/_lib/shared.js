@@ -1086,7 +1086,7 @@ function createCore(env) {
   /* ---------- actions ---------- */
   var A = {};
   /* public */
-  A.getCatalog = async function () { return { catalog: Pricing.norm(await env.db.kvGet('catalog')), maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null }; };
+  A.getCatalog = async function () { return { catalog: Pricing.norm(await env.db.kvGet('catalog')), maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null, apps: { merchant: modUrl('merchant'), rider: modUrl('rider'), admin: modUrl('admin') } }; };
   A.availability = async function () { return { busy: await busy() }; };
   A.changePassword = async function (p) {
     var who = await auth(p.token); if (who.kind !== 'customer' && who.role !== 'rider') err('Not allowed.');

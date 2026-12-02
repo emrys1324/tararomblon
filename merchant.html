@@ -1851,7 +1851,7 @@ function createCore(env) {
   /* ---------- actions ---------- */
   var A = {};
   /* public */
-  A.getCatalog = async function () { return { catalog: Pricing.norm(await env.db.kvGet('catalog')), maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null }; };
+  A.getCatalog = async function () { return { catalog: Pricing.norm(await env.db.kvGet('catalog')), maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null, apps: { merchant: modUrl('merchant'), rider: modUrl('rider'), admin: modUrl('admin') } }; };
   A.availability = async function () { return { busy: await busy() }; };
   A.changePassword = async function (p) {
     var who = await auth(p.token); if (who.kind !== 'customer' && who.role !== 'rider') err('Not allowed.');
@@ -3863,6 +3863,7 @@ async function initPortal() {
   const s = await restoreStaff('tr5_staff_merchant', me => ['manager', 'staff', 'applicant'].includes(me.role));
   if (s) return start(s.token, s.me);
   staffLogin('merchant', v => start(v.token, v.me));
+  if (/signup/.test(location.hash) && $('#lgNew')) $('#lgNew').click();   /* links from the website: /merchant#signup */
 }
 async function start(token, me) {
   if (me.role === 'applicant') return onboard(token, me);   /* new business: the sign-up wizard until Super Admin approves */

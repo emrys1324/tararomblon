@@ -1972,7 +1972,7 @@ function createCore(env) {
   /* ---------- actions ---------- */
   var A = {};
   /* public */
-  A.getCatalog = async function () { return { catalog: Pricing.norm(await env.db.kvGet('catalog')), maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null }; };
+  A.getCatalog = async function () { return { catalog: Pricing.norm(await env.db.kvGet('catalog')), maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null, apps: { merchant: modUrl('merchant'), rider: modUrl('rider'), admin: modUrl('admin') } }; };
   A.availability = async function () { return { busy: await busy() }; };
   A.changePassword = async function (p) {
     var who = await auth(p.token); if (who.kind !== 'customer' && who.role !== 'rider') err('Not allowed.');
@@ -4022,7 +4022,7 @@ const isBusy = (type, id, a, b) => BUSY.some(x => x.type === type && x.itemId ==
   cart.booking.some(x => { if (x.type !== type || x.itemId !== id) return false; const r = cartRange(x); return a < r[1] && b > r[0]; });
 
 async function loadCatalog() {
-  try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; if (r.catalog) CAT = r.catalog; } catch (e) { toast('Could not load latest rates: ' + e.message); }
+  try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) CAT = r.catalog; } catch (e) { toast('Could not load latest rates: ' + e.message); }
   try { const r = await api('availability'); BUSY = r.busy || []; } catch (e) { }
   $('#brandName').textContent = CAT.business.name; $('#footBrand').textContent = CAT.business.name;
   const c = [CAT.business.phone && 'Tel: ' + CAT.business.phone, CAT.business.facebook && CAT.business.facebook].filter(Boolean).join('\n');
@@ -4528,6 +4528,8 @@ function gcashCard(edit) {
     catch (x) { loading(false); $('#gcErr').textContent = x.message; }
   };
 }
+/* where the merchant / rider apps live (their own addresses when set in Vercel) */
+const appLink = m => DEMO ? m + '.html' : (window.APPS && APPS[m]) || '/' + m;
 /* first visit: a short welcome on the home page (not a pop-up) until the visitor signs up, signs in or closes it */
 function renderWelcome() {
   const el = $('#welcome'); if (!el) return;
@@ -5255,48 +5257,9 @@ function renderListBusiness() {
       <div class="perk"><b>${ic('card')} Online payments</b><span>Downpayments and orders paid by e-wallet or card through HitPay.</span></div>
       <div class="perk"><b>${ic('store')} Merchant app</b><span>See confirmed bookings and customer details for your business.</span></div></div>
     <button class="lbstrip" data-go="rider" style="margin:0 0 14px"><span>${ic('bike', 28)}</span><span><b>Want to deliver instead?</b><br>Apply as a delivery rider</span><span>${ic('arrow')}</span></button>
-    <form id="lbForm" class="acard" novalidate><h3>Application form</h3><p class="meta">Fields with * are required. We'll contact you within 3 working days.</p>
-      <div class="field mt"><label>What do you offer? *</label></div>
-      <div class="opts lbtype">${[['Stay', 'Stay'], ['Rental', 'Rental'], ['Food', 'Food'], ['Tour', 'Tour / activity'], ['Other services', 'Other services']].map((t, i) => `<label><input type="radio" name="lbType" value="${t[0]}" ${i ? '' : 'checked'}> ${ic(['home', 'scooter', 'cup', 'boat', 'star'][i])} ${t[1]}</label>`).join('')}</div>
-      <div class="field mt"><label>Business name *</label><input id="lbName" maxlength="120"></div>
-      <div class="row2"><div class="field"><label>Town *</label><select id="lbTown">${townOpts}</select></div><div class="field"><label>Barangay / street</label><input id="lbAddr" maxlength="200"></div></div>
-      <div class="row2"><div class="field"><label>Contact person *</label><input id="lbContact" autocomplete="name" maxlength="120"></div><div class="field"><label>Position</label><input id="lbPos" placeholder="Owner, manager…" maxlength="60"></div></div>
-      <div class="row2"><div class="field"><label>Mobile number *</label><input id="lbPhone" inputmode="tel" placeholder="09XX XXX XXXX"></div><div class="field"><label>Email *</label><input id="lbEmail" type="email" autocomplete="email"></div></div>
-      <div class="field mt"><label>Facebook page or website</label><input id="lbWeb" maxlength="200"></div>
-      <div class="row2"><div class="field"><label>DTI / SEC / CDA registration no. *</label><input id="lbReg" maxlength="60" placeholder="e.g. DTI 1234567"></div><div class="field"><label>Mayor's / Business permit no. *</label><input id="lbPermit" maxlength="60" placeholder="e.g. BP-2026-00123"></div></div>
-      <div class="row2"><div class="field"><label>Rooms / units / capacity</label><input id="lbCap" placeholder="e.g. 3 rooms, 10 guests" maxlength="120"></div><div class="field"><label>Price range</label><input id="lbPrice" placeholder="e.g. ₱1,500–₱3,000/night" maxlength="80"></div></div>
-      <div class="field mt"><label>Tell us about your business *</label><textarea id="lbDesc" rows="4" maxlength="1500" placeholder="What you offer, location highlights, amenities, menu, operating hours…"></textarea></div>
-      <div class="field mt"><label>Photos (up to 3)</label><input type="file" id="lbPhotos" accept="image/*" multiple><div class="lbpv" id="lbPv"></div></div>
-      <div class="bankbox"><span class="lbl">Bank or e-wallet account for payouts *</span><p class="hint" style="margin:0 0 8px">Where we send your earnings from online payments.</p><div class="row2"><div class="field"><label>Account name *</label><input id="lbBn" maxlength="120"></div><div class="field"><label>Bank / e-wallet *</label><input id="lbBb" maxlength="80" placeholder="e.g. BPI, BDO, GCash" list="lbBanks"></div></div><div class="field"><label>Account number *</label><input id="lbBa" maxlength="40" inputmode="numeric"></div>
-        <datalist id="lbBanks">${['BDO', 'BPI', 'Landbank', 'Metrobank', 'PNB', 'Security Bank', 'UnionBank', 'RCBC', 'China Bank', 'GCash', 'Maya'].map(x => `<option>${x}</option>`).join('')}</datalist></div>
-      <div class="row2"><div class="field"><label>Preferred start date</label><input type="date" id="lbStart" min="${today}"></div><div class="field"><label>How did you hear about us?</label><select id="lbHeard"><option></option><option>Facebook</option><option>Friend or another business</option><option>Tourism office</option><option>Saw the app</option><option>Other</option></select></div></div>
-      <label class="check"><input type="checkbox" id="lbConsent"><span>I confirm the details are true, and I agree that ${esc(CAT.business.name)} / Beyond Tech Solutions may contact me and process this information to review my application (Data Privacy Act, RA 10173).</span></label>
-      <div class="err" id="lbErr"></div><button class="btn full mt" style="padding:15px">Submit application</button></form>`;
-  const photos = [];
-  $('#lbPhotos').onchange = async e => {
-    for (const f of [...e.target.files].slice(0, 3 - photos.length)) { try { photos.push(await resizeImage(f, 900)); } catch (x) { } }
-    $('#lbPv').innerHTML = photos.map((p, i) => `<span><img src="${p}"><button type="button" onclick="this.parentNode.remove();window._lbPhotos.splice(${i},1)">×</button></span>`).join(''); e.target.value = '';
-  };
-  window._lbPhotos = photos;
-  $('#lbForm').onsubmit = async e => {
-    e.preventDefault(); const v = id => $('#' + id).value.trim(), err = $('#lbErr');
-    const f = { type: document.querySelector('input[name=lbType]:checked').value, businessName: v('lbName'), town: v('lbTown'), address: v('lbAddr'), contactName: v('lbContact'), position: v('lbPos'), phone: v('lbPhone'), email: v('lbEmail').toLowerCase(),
-      website: v('lbWeb'), registration: v('lbReg'), permits: v('lbPermit'), capacity: v('lbCap'), priceRange: v('lbPrice'), description: v('lbDesc'), startDate: v('lbStart'), heardFrom: v('lbHeard'), photos: window._lbPhotos.slice(0, 3),
-      bank: { accountName: v('lbBn'), bank: v('lbBb'), accountNo: v('lbBa') } };
-    if (!f.businessName || !f.contactName || !f.description) { err.textContent = 'Please fill in all required fields.'; return; }
-    if (!f.registration) { err.textContent = 'DTI / SEC / CDA registration number is required.'; return; }
-    if (!f.permits) { err.textContent = "Mayor's / Business permit number is required."; return; }
-    if (!f.bank.accountName || !f.bank.bank || !f.bank.accountNo) { err.textContent = 'Add your bank or e-wallet account for payouts.'; return; }
-    if (!validPhone(f.phone)) { err.textContent = 'Enter a valid PH mobile number.'; return; }
-    if (!validEmail(f.email)) { err.textContent = 'Enter a valid email address.'; return; }
-    if (!$('#lbConsent').checked) { err.textContent = 'Please tick the confirmation box.'; return; }
-    loading(true, 'Submitting…');
-    try {
-      await api('submitApplication', { application: f }); loading(false);
-      $('#listBody').innerHTML = `<div class="empty"><div class="big">${ic('check', 40)}</div><h2 style="color:var(--navy)">Salamat, ${esc(f.contactName.split(' ')[0])}!</h2><p style="max-width:420px;margin:8px auto 0">We received your application for <b>${esc(f.businessName)}</b> in ${esc(f.town)}. We'll reach out at ${esc(f.phone)} or ${esc(f.email)} within 3 working days.</p><button class="btn navy mt" data-go="home">Back to home</button></div>`;
-      delete $('#listBody').dataset.ready;
-    } catch (x) { loading(false); err.textContent = x.message; }
-  };
+    <div class="acard" style="text-align:center"><h3 style="justify-content:center">Ready to start?</h3><p class="meta">Create your business account in the Merchant app: business details, documents, payout account and your first listings. We review it within 3 working days, then you open your store.</p>
+      <a class="btn full mt" style="padding:15px" href="${appLink('merchant')}#signup">${ic('store', 16)} Create a business account</a>
+      <p class="hint mt">Already listed? <a class="link" href="${appLink('merchant')}">Sign in to the Merchant app</a></p></div>`;
 }
 
 /* ================= RIDER APPLICATION ================= */
@@ -5309,8 +5272,8 @@ function renderRiderApply() {
       <div class="perk"><b>${ic('clock')} Your schedule</b><span>Switch yourself on or off in the Rider app any time.</span></div>
       <div class="perk"><b>${ic('nav')} Simple app</b><span>Pick-up and drop-off directions, customer contact and in-app chat.</span></div></div>
     <div class="acard" style="text-align:center"><h3 style="justify-content:center">Ready to ride?</h3><p class="meta">Apply in the Rider app in 5 short steps: account, motorcycle & license, area, payout, submit. You can continue later on the same phone.</p>
-      <a class="btn full mt" style="padding:15px" href="${DEMO ? 'rider.html' : '/rider'}#signup">${ic('bike', 16)} Start my rider application</a>
-      <p class="hint mt">Already applied or approved? <a class="link" href="${DEMO ? 'rider.html' : '/rider'}">Sign in to the Rider app</a></p></div>`;
+      <a class="btn full mt" style="padding:15px" href="${appLink('rider')}#signup">${ic('bike', 16)} Start my rider application</a>
+      <p class="hint mt">Already applied or approved? <a class="link" href="${appLink('rider')}">Sign in to the Rider app</a></p></div>`;
 }
 
 /* ================= SEARCH BARS ================= */
