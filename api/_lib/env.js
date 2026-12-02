@@ -250,11 +250,17 @@ function createEnv() {
   /* Gemini (Google AI) for the Explore search: GEMINI_API_KEY from Google AI Studio; GEMINI_MODEL optional (default: Google's latest Flash) */
   const gemini = E('GEMINI_API_KEY') ? {
     model: E('GEMINI_MODEL', 'gemini-flash-latest'),
-    async json(system, user, schema, images) {   /* images: data URLs (e.g. an ID photo) sent with the text */
+    /* keep the model's "thinking" short so answers come back in seconds; models that don't take a setting fall back to the next one */
+    thinkModes: [{ thinkingLevel: 'minimal' }, { thinkingBudget: 0 }, null], thinkAt: 0,
+    async json(system, user, schema, images) {
+      for (;;) { try { return await this.call(system, user, schema, images, this.thinkModes[this.thinkAt]); }
+        catch (e) { if (/Gemini 400/.test(e.message) && /think/i.test(e.message) && this.thinkAt < this.thinkModes.length - 1) { this.thinkAt++; continue; } throw e; } }
+    },
+    async call(system, user, schema, images, think) {   /* images: data URLs (e.g. an ID photo) sent with the text */
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(this.model) + ':generateContent', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': E('GEMINI_API_KEY') }, signal: AbortSignal.timeout(25000),
         body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }].concat((images || []).map(d => { const m = /^data:([^;]+);base64,(.+)$/.exec(d || ''); return m ? { inlineData: { mimeType: m[1], data: m[2] } } : null; }).filter(Boolean)) }],
-          generationConfig: { temperature: 0.2, maxOutputTokens: 2048, responseMimeType: 'application/json', responseJsonSchema: schema } }) });
+          generationConfig: Object.assign({ temperature: 0.2, maxOutputTokens: 4096, responseMimeType: 'application/json', responseJsonSchema: schema }, think ? { thinkingConfig: think } : {}) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + String((j.error && j.error.message) || '').slice(0, 160));
       const text = (((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map(p => p.text || '').join('') : '';
