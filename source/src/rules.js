@@ -162,6 +162,22 @@ var Rules = {
     return o;
   },
   /* Philippine mobile number in one format (09XXXXXXXXX); reward points are tied to it */
+  /* Arrival guide for stays: "expect" parts show once booked; "checkin" parts only after the booking is paid / confirmed */
+  GUIDE: [
+    ['gettingThere', 'How to get there', 'expect', 'Boat or ferry to Romblon, then tricycle or van to the stay; travel times and fares'],
+    ['directions', 'Directions & landmarks', 'expect', 'Street, landmarks, what the gate or house looks like'],
+    ['mapLink', 'Google Maps link', 'expect', 'https://maps.app.goo.gl/…'],
+    ['parking', 'Parking', 'expect', 'Where to park a car or scooter'],
+    ['houseRules', 'House rules', 'expect', 'Quiet hours, smoking, visitors, pets'],
+    ['whatToBring', 'What to bring', 'expect', 'Toiletries, beach towels, cash for the balance…'],
+    ['nearby', 'Nearby', 'expect', 'Stores, restaurants, beaches, ATM'],
+    ['checkInSteps', 'Check-in steps', 'checkin', 'Who meets you, where to go, what to show'],
+    ['keyAccess', 'Key / door access', 'checkin', 'Lockbox or door code, where the key is'],
+    ['wifiName', 'Wi-Fi name', 'checkin', ''],
+    ['wifiPassword', 'Wi-Fi password', 'checkin', ''],
+    ['arrivalContact', 'Contact on arrival day', 'checkin', 'Name and mobile number of the caretaker'],
+    ['checkOutSteps', 'Check-out steps', 'checkin', 'Where to leave the key, what to do before leaving']],
+  GUIDE_OPEN: ['Payment Confirmed', 'Accepted', 'Checked In', 'Checked Out', 'Payment Collected', 'Completed'],
   /* IDs accepted for verification, with the number format printed on each (used to approve automatically) */
   ID_TYPES: [
     { k: 'philsys', name: 'PhilSys National ID', re: /^\d{16}$/, ex: '1234-5678-9012-3456', exp: false },

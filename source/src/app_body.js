@@ -997,7 +997,48 @@ function demoPay(r) {
     <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dpOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet();go('orders')">Pay later</button></div></div>`, { replace: true });
   $('#dpOk').onclick = async () => { const v = await api('verifyPayment', { group: r.group, demoPaid: true }); showConfirm({ ...r, bookings: v.bookings }); refreshAvailability(); };
 }
+/* stays: Booking details and Arrival guide, two tabs of one screen */
+async function openStayBooking(ref, tab) {
+  const b = (window._myB || []).find(x => x.ref === ref); if (!b) { toast('Open My Bookings first.'); return; }
+  const l = b.lines[0] || {}, st = CAT.stays.find(x => x.id === l.itemId) || {}, z = (CAT.businesses || []).find(x => x.id === b.bizId) || {};
+  const bal = Pricing.round(Rules.payable(b) - (+b.dueNow || 0)), paid = b.payStatus === 'Paid';
+  const details = `<div class="sum">
+      <div class="l"><span>Booking</span><b>${esc(b.ref)}</b></div><div class="l"><span>Status</span>${statusChip(b.status)}</div>
+      <div class="l"><span>Check-in</span><b>${fmtD(String(l.start).slice(0, 10))} · from ${esc(st.checkInTime || '2:00 PM')}</b></div>
+      <div class="l"><span>Check-out</span><b>${fmtD(String(l.end).slice(0, 10))} · by ${esc(st.checkOutTime || '12:00 NN')}</b></div>
+      <div class="l"><span>Guests · nights</span><b>${l.guests || ''} · ${l.nights || ''}</b></div>
+      <div class="l t"><span>Total</span><span>${peso(Rules.payable(b))}</span></div>
+      <div class="l ${paid ? 'ok' : 'due'}"><span>${paid ? 'Downpayment paid' : 'Downpayment due'}</span><span>${peso(b.dueNow)}</span></div>
+      <div class="l"><span>Balance on check-in</span><span>${peso(bal)}</span></div>${b.quote && b.quote.deposit ? `<div class="l"><span>Security deposit, refundable at check-out</span><span>${peso(b.quote.deposit)}</span></div>` : ''}</div>
+    <div class="gcline"><div class="gcicon" style="background:var(--navy)">${ic('home', 16)}</div><div><b>${esc(z.name || bizName(b.bizId))}</b><span>${esc([z.phone, z.address || st.location].filter(Boolean).join(' · '))}</span></div></div>
+    <div class="rowbtns mt"><button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message the host</button></div>`;
+  openSheet(`<div class="sbody"><span class="brandl">${esc(st.location || '')}</span><h2>${esc(st.name || 'Your stay')}</h2>
+    <div class="seg sbtabs mt"><button type="button" data-sbt="details" class="${tab !== 'guide' ? 'on' : ''}">Booking details</button><button type="button" data-sbt="guide" class="${tab === 'guide' ? 'on' : ''}">Arrival guide</button></div>
+    <div id="sbDetails" ${tab === 'guide' ? 'hidden' : ''}>${details}</div><div id="sbGuide" ${tab === 'guide' ? '' : 'hidden'}><p class="meta">Loading the arrival guide…</p></div></div>`);
+  document.querySelectorAll('[data-sbt]').forEach(x => x.onclick = () => { document.querySelectorAll('[data-sbt]').forEach(y => y.classList.toggle('on', y === x)); $('#sbDetails').hidden = x.dataset.sbt !== 'details'; $('#sbGuide').hidden = x.dataset.sbt !== 'guide'; });
+  try { const g = await api('myGuide', { token: session.token, ref }); if (!$('#sbGuide')) return; const G = g.guide;
+    const part = (kind, title) => { const rows = Rules.GUIDE.filter(f => f[2] === kind && G[f[0]]); return rows.length ? `<h3 class="ck">${title}</h3><div class="guide">${rows.map(f => `<div class="grow"><span class="lbl">${esc(f[1])}</span>${f[0] === 'mapLink' ? `<a class="link" href="${esc(G[f[0]])}" target="_blank" rel="noopener">Open in Google Maps</a>` : `<p>${esc(G[f[0]])}</p>`}</div>`).join('')}</div>` : ''; };
+    const exp = part('expect', 'What to expect'), chk = part('checkin', 'Check-in details');
+    $('#sbGuide').innerHTML = `<div class="sum"><div class="l"><span>Check-in</span><b>${fmtD(String(l.start).slice(0, 10))} · from ${esc(g.stay.checkInTime || '2:00 PM')}</b></div><div class="l"><span>Check-out</span><b>${fmtD(String(l.end).slice(0, 10))} · by ${esc(g.stay.checkOutTime || '12:00 NN')}</b></div><div class="l"><span>Address</span><b>${esc(g.host.address || '')}</b></div></div>
+      ${exp}${g.checkinOpen ? chk || '<p class="hint mt">The host has not added check-in details yet. Message them if you need anything.</p>' : `<div class="warn mt">${ic('shield', 14)} Check-in details (door or key access, Wi-Fi, arrival contact) appear here once your booking is confirmed.</div>`}
+      ${!exp && !chk && g.checkinOpen ? '' : ''}${!exp && !g.checkinOpen ? '<p class="hint mt">The host has not written an arrival guide yet.</p>' : ''}`; }
+  catch (x) { if ($('#sbGuide')) $('#sbGuide').innerHTML = `<div class="err">${esc(x.message)}</div>`; }
+}
+/* after paying for a stay: a full confirmation page */
+function stayConfirmed(r) {
+  const b = (r.bookings || []).find(x => x.kind === 'stay'), l = b.lines[0] || {}, st = CAT.stays.find(x => x.id === l.itemId) || {}, z = (CAT.businesses || []).find(x => x.id === b.bizId) || {}, bal = Pricing.round(Rules.payable(b) - (+b.dueNow || 0));
+  window._myB = (window._myB || []).filter(x => x.ref !== b.ref).concat([b]);
+  openSheet(`${Pricing.stayPhotos(st).length ? `<div class="thumb">${photoOr(Pricing.stayPhotos(st)[0])}</div>` : ''}<div class="sbody confirm" style="text-align:left"><div class="ok" style="margin:0 auto">${ic('check', 34)}</div><h2 style="text-align:center">Your stay is confirmed!</h2><div class="ref" style="margin:6px auto">${esc(b.ref)}</div>
+    <div class="sum"><div class="l"><span>Stay</span><b>${esc(st.name || bizName(b.bizId))}</b></div>
+      <div class="l"><span>Check-in</span><b>${fmtD(String(l.start).slice(0, 10))} · from ${esc(st.checkInTime || '2:00 PM')}</b></div><div class="l"><span>Check-out</span><b>${fmtD(String(l.end).slice(0, 10))} · by ${esc(st.checkOutTime || '12:00 NN')}</b></div>
+      <div class="l"><span>Guests · nights</span><b>${l.guests || ''} · ${l.nights || ''}</b></div>
+      <div class="l ok"><span>Downpayment paid</span><span>${peso(b.dueNow)}</span></div><div class="l"><span>Balance on check-in</span><span>${peso(bal)}</span></div>${b.quote && b.quote.deposit ? `<div class="l"><span>Security deposit, refundable at check-out</span><span>${peso(b.quote.deposit)}</span></div>` : ''}</div>
+    <div class="gcline"><div class="gcicon" style="background:var(--navy)">${ic('home', 16)}</div><div><b>${esc(z.name || '')}</b><span>${esc([z.phone, z.address || st.location].filter(Boolean).join(' · '))}</span></div></div>
+    <p class="meta mt">We emailed the confirmation to ${esc(session.profile.email)}. Your host's arrival guide has directions and check-in details.</p>
+    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" onclick="openStayBooking('${esc(b.ref)}','guide')">${ic('pin', 16)} View arrival guide</button><button class="btn ghost full" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat', 16)} Message the host</button><button class="btn ghost full" onclick="closeSheet();goBookings('bookings')">My Bookings</button></div></div>`, { replace: true });
+}
 function showConfirm(r) {
+  if ((r.bookings || []).length === 1 && r.bookings[0].kind === 'stay' && r.bookings[0].payStatus === 'Paid') return stayConfirmed(r);
   const bs = r.bookings || [], paid = bs.length && bs.every(b => b.payStatus === 'Paid'), transfer = r.payMethod === 'transfer', waiting = bs.some(b => b.status === 'Awaiting Payment');
   openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic(paid ? 'check' : transfer ? 'upload' : waiting ? 'clock' : 'receipt', 34)}</div>
     <h2>${paid ? 'Payment received!' : transfer ? 'Booking received' : waiting ? 'Waiting for payment' : 'Order placed!'}</h2><div class="ref">${esc(r.group)}</div>
@@ -1084,6 +1125,7 @@ function bookingCard(b) {
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}
       ${canTrack(b) ? `<button class="btn sm track" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate')} ${Rules.trackable(b) ? 'Track rider live' : 'Rider & map'}</button>` : ''}
+      ${b.kind === 'stay' && !Rules.FREE.includes(b.status) ? `<button class="btn sm" onclick="openStayBooking('${esc(b.ref)}','guide')">${ic('pin', 14)} Arrival guide</button><button class="btn ghost sm" onclick="openStayBooking('${esc(b.ref)}','details')">${ic('receipt', 14)} Booking details</button>` : ''}
       ${Rules.custCanCancel(b) ? `<button class="btn ghost sm dangerbtn2" onclick="custCancel('${esc(b.ref)}')">${ic('x', 14)} Cancel ${b.kind === 'food' ? 'order' : 'booking'}</button>` : ''}<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message ${esc(bizName(b.bizId))}</button>${b.rider && !Rules.CLOSED.includes(b.status) ? `<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}',chan:'rider'})">${ic('bike')} Message rider</button>` : ''}</div>
     ${activityLog(b)}</div>`;
 }

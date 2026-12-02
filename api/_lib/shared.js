@@ -361,6 +361,22 @@ var Rules = {
     return o;
   },
   /* Philippine mobile number in one format (09XXXXXXXXX); reward points are tied to it */
+  /* Arrival guide for stays: "expect" parts show once booked; "checkin" parts only after the booking is paid / confirmed */
+  GUIDE: [
+    ['gettingThere', 'How to get there', 'expect', 'Boat or ferry to Romblon, then tricycle or van to the stay; travel times and fares'],
+    ['directions', 'Directions & landmarks', 'expect', 'Street, landmarks, what the gate or house looks like'],
+    ['mapLink', 'Google Maps link', 'expect', 'https://maps.app.goo.gl/…'],
+    ['parking', 'Parking', 'expect', 'Where to park a car or scooter'],
+    ['houseRules', 'House rules', 'expect', 'Quiet hours, smoking, visitors, pets'],
+    ['whatToBring', 'What to bring', 'expect', 'Toiletries, beach towels, cash for the balance…'],
+    ['nearby', 'Nearby', 'expect', 'Stores, restaurants, beaches, ATM'],
+    ['checkInSteps', 'Check-in steps', 'checkin', 'Who meets you, where to go, what to show'],
+    ['keyAccess', 'Key / door access', 'checkin', 'Lockbox or door code, where the key is'],
+    ['wifiName', 'Wi-Fi name', 'checkin', ''],
+    ['wifiPassword', 'Wi-Fi password', 'checkin', ''],
+    ['arrivalContact', 'Contact on arrival day', 'checkin', 'Name and mobile number of the caretaker'],
+    ['checkOutSteps', 'Check-out steps', 'checkin', 'Where to leave the key, what to do before leaving']],
+  GUIDE_OPEN: ['Payment Confirmed', 'Accepted', 'Checked In', 'Checked Out', 'Payment Collected', 'Completed'],
   /* IDs accepted for verification, with the number format printed on each (used to approve automatically) */
   ID_TYPES: [
     { k: 'philsys', name: 'PhilSys National ID', re: /^\d{16}$/, ex: '1234-5678-9012-3456', exp: false },
@@ -826,6 +842,15 @@ function createCore(env) {
     if (status === 'Rider Arrived') { await event('status', txt + ' (at the customer)', audFor(b).filter(function (x) { return x.indexOf('cust:') !== 0; }), b.ref, b.bizId, [], '', '', who.email); await event('status', b.ref + ': your order has arrived. ' + (who.name || 'Your rider') + ' is at your location.', ['cust:' + b.email], b.ref, b.bizId, [], 'Your order ' + b.ref + ' has arrived', 'Your rider has arrived with your order ' + b.ref + ' from ' + bn + '. Please meet them at your location.' + (b.payMethod === 'cod' ? ' Please prepare ' + 'P' + Rules.payable(b) + ' in cash.' : ''), who.email); return b; }
     await event('status', txt, audFor(b), b.ref, b.bizId, mailTo, 'Update on ' + b.ref + ': ' + status, 'Your ' + (b.kind === 'food' ? 'order' : 'booking') + ' ' + b.ref + ' with ' + bn + ' is now: ' + status + (note ? '\nNote: ' + note : '') + '\n\n' + summary(b), who.email);
     if (status === 'Payment Confirmed' && b.kind === 'food' && b.payMethod === 'online' && settings(cat).autoRefundFood !== false) await event('info', b.ref + ': payment of P' + b.dueNow + ' received. If your order is not delivered, the full amount is refunded automatically to your GCash / card.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
+    if (status === 'Payment Confirmed' && b.kind === 'stay' && prev !== 'Payment Confirmed') {   /* stays: a confirmation email to the guest and the host once the downpayment is in */
+      var z0 = biz(cat0, b.bizId) || {}, l0 = b.lines[0] || {}, s0 = cat0.stays.filter(function (x) { return x.id === l0.itemId; })[0] || {}, bal = Rules.r2(Rules.payable(b) - (+b.dueNow || 0));
+      var body0 = summary(b) + '\n\nCheck-in: ' + String(l0.start).slice(0, 10) + ' from ' + (s0.checkInTime || '2:00 PM') + '\nCheck-out: ' + String(l0.end).slice(0, 10) + ' by ' + (s0.checkOutTime || '12:00 NN') + '\nGuests: ' + (l0.guests || '') +
+        '\nPaid: P' + b.dueNow + '\nBalance on check-in: P' + bal + (b.quote && b.quote.deposit ? '\nSecurity deposit (refundable at check-out): P' + b.quote.deposit : '') + '\n\nHost: ' + (z0.name || '') + (z0.phone ? ' | ' + z0.phone : '') + '\nAddress: ' + (z0.address || s0.location || '');
+      await event('booking', b.ref + ': booking confirmed - ' + summaryLine(b), ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Booking confirmed - ' + (s0.name || bizName(cat0, b.bizId)) + ' (' + b.ref + ')',
+        'Hi ' + b.customer.name + ', your stay is confirmed!\n\n' + body0 + '\n\nYour arrival guide (how to get there and check-in details) is in the app: My Bookings > ' + b.ref + ' > Arrival guide.', '');
+      await event('booking', b.ref + ': downpayment received - booking confirmed for ' + b.customer.name, ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'Booking confirmed - ' + b.customer.name + ' (' + b.ref + ')',
+        'A booking is confirmed (downpayment received).\n\nGuest: ' + b.customer.name + ' | ' + b.customer.phone + ' | ' + b.email + '\n\n' + body0 + '\n\nOpen the Merchant app to see the booking and message the guest.', '');
+    }
     if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Approved by the host: pay the P' + b.dueNow + ' downpayment within 24 hours to confirm your stay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + b.dueNow + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
     if (status === 'Cancelled' || status === 'Rejected') return (await autoRefund(b)) || b;
@@ -1640,6 +1665,15 @@ function createCore(env) {
     await event('account', 'A customer deleted their account', ['super'], '', '', [], '', '', '');
     return { ok: true };
   };
+  /* the guest's arrival guide for a stay booking: check-in details only once the booking is paid / confirmed */
+  A.myGuide = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (!b || b.email !== who.email || b.kind !== 'stay') err('Booking not found.');
+    if (['Cancelled', 'Rejected', 'Refunded', 'Expired'].indexOf(b.status) >= 0) err('This booking is no longer active.');
+    var cat = await catalog(), sid = (b.lines[0] || {}).itemId, st = cat.stays.filter(function (x) { return x.id === sid; })[0] || {}, g = ((await env.db.kvGet('guides')) || {})[sid] || {}, z = biz(cat, b.bizId) || {};
+    var open = Rules.GUIDE_OPEN.indexOf(b.status) >= 0, out = {};
+    Rules.GUIDE.forEach(function (f) { if (g[f[0]] && (f[2] === 'expect' || open)) out[f[0]] = g[f[0]]; });
+    return { guide: out, checkinOpen: open, stay: { name: st.name, location: st.location, checkInTime: st.checkInTime, checkOutTime: st.checkOutTime }, host: { name: z.name || '', phone: z.phone || '', address: z.address || st.location || '' }, updated: g.updated || '' };
+  };
 
   /* ===== core module: merchant actions (orders, store, menu, team, ads, refunds requests) ===== */
   A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
@@ -2003,6 +2037,18 @@ function createCore(env) {
       a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n' + (a.starter || []).length + ' starter listings\n\nReview it in Super Admin → Business applications.');
     try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your documents within 3 working days and email you once your store is approved.\n\nBeyond Tech Solutions'); } catch (x) { }
     return { application: obPublic(a), steps: obSteps(a) };
+  };
+  /* ---------- Arrival guide (stays): the host writes it per stay; guests see it from their booking ---------- */
+  async function guides() { return (await env.db.kvGet('guides')) || {}; }
+  A.mGuide = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(), G = await guides(), out = {};
+    cat.stays.filter(function (x) { return x.bizId === who.bizId; }).forEach(function (x) { out[x.id] = G[x.id] || {}; }); return { guides: out }; };
+  A.mSaveGuide = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(), st = cat.stays.filter(function (x) { return x.id === p.stayId && x.bizId === who.bizId; })[0]; if (!st) err('Stay not found.');
+    var g = p.guide || {}, G = await guides(), o = {};
+    Rules.GUIDE.forEach(function (f) { if (g[f[0]] != null) o[f[0]] = str(g[f[0]], f[0] === 'mapLink' || f[0].indexOf('wifi') === 0 ? 300 : 2000); });
+    if (o.mapLink && !/^https:\/\//.test(o.mapLink)) err('The map link must start with https://');
+    o.updated = now(); o.by = who.name || who.email; G[st.id] = o; await env.db.kvPut('guides', G);
+    return { guide: o };
   };
 
   /* ===== core module: rider actions (sign-in, offers, deliveries, location) ===== */

@@ -556,7 +556,7 @@ function vDelivery() {
   wireDelFees(F);
 }
 /* Settings: one section at a time (Business, Hours & ordering, Payments & payout, Delivery fees, Rewards, Notifications, Team) */
-const MSECS = () => [['business', 'store', 'Business'], ['hours', 'clock', 'Hours & ordering'], ['payments', 'wallet', 'Payments & payout'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ['rewards', 'star', 'Rewards'], ['notifications', 'bell', 'Notifications'], ['team', 'users', 'Team']];
+const MSECS = () => [['business', 'store', 'Business'], ['hours', 'clock', 'Hours & ordering'], ['payments', 'wallet', 'Payments & payout'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ...(CAT.stays.some(x => x.bizId === MP.me.bizId) ? [['guide', 'pin', 'Arrival guide']] : []), ['rewards', 'star', 'Rewards'], ['notifications', 'bell', 'Notifications'], ['team', 'users', 'Team']];
 function msecBar() { MP.sset = MP.sset || 'business'; return `<div class="kpills ssecs">${MSECS().map(x => `<button type="button" class="${MP.sset === x[0] ? 'on' : ''}" data-msec="${x[0]}">${ic(x[1], 15)} ${x[2]}</button>`).join('')}</div>`; }
 function msecWire() {
   document.querySelectorAll('#pbody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === MP.sset ? '' : 'none'; });
@@ -570,7 +570,7 @@ function msecWire() {
 }
 async function vStore() {
   if (isAdm()) { MP.sset = MP.sset || 'business'; navTrack('msec', MP.sset, k => { MP.sset = k; vStore(); });
-    if (MP.sset === 'delivery' || MP.sset === 'team') { await (MP.sset === 'delivery' ? vDelivery() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
+    if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
   if (!isAdm()) { $('#pbody').innerHTML = '<div class="empty">Store settings are for the Merchant Admin.</div>'; return; }
   $('#pbody').innerHTML = '<div class="empty">Loading…</div>';
   let info; try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
@@ -719,5 +719,21 @@ function obWaiting() {
     <div class="chk mt">${[['Account created', 1], ['Details and documents sent', 1], ['Approval by Tara Romblon', 0], ['Open your store', 0]].map(x => `<div class="chkrow ${x[1] ? 'ok' : ''}"><span class="chkdot">${x[1] ? ic('check', 14) : ''}</span><div><b>${x[0]}</b></div></div>`).join('')}</div>
     <button class="btn ghost mt" id="obCheck">Check status</button></div>`;
   $('#obCheck').onclick = async () => { loading(true, 'Checking…'); try { const r = await api('staffMe', { token: OB.token }); loading(false); if (r.me.role !== 'applicant') { store('tr5_staff_merchant', { token: OB.token, me: r.me }); location.reload(); } else toast('Still under review. We\'ll email you.'); } catch (x) { loading(false); toast(x.message); } };
+}
+
+/* ================= SETTINGS → ARRIVAL GUIDE (stays) ================= */
+async function vGuide() {
+  $('#pbody').innerHTML = '<div class="empty">Loading…</div>';
+  let r; try { r = await api('mGuide', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const stays = CAT.stays.filter(x => x.bizId === MP.me.bizId); MP.gStay = stays.some(x => x.id === MP.gStay) ? MP.gStay : (stays[0] || {}).id;
+  const G = r.guides[MP.gStay] || {}, st = stays.find(x => x.id === MP.gStay) || {};
+  const fld = f => `<div class="field mt"><label>${esc(f[1])}</label>${['mapLink', 'wifiName', 'wifiPassword'].includes(f[0]) ? `<input id="gd_${f[0]}" value="${esc(G[f[0]] || '')}" placeholder="${esc(f[3])}">` : `<textarea id="gd_${f[0]}" rows="3" placeholder="${esc(f[3])}">${esc(G[f[0]] || '')}</textarea>`}</div>`;
+  $('#pbody').innerHTML = `${stays.length > 1 ? `<div class="field"><label>Stay</label><select id="gdStay">${stays.map(x => `<option value="${esc(x.id)}" ${x.id === MP.gStay ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : ''}
+    <div class="acard"><h3><span class="hl">${ic('pin')} What to expect</span></h3><p class="hint">Guests see this as soon as they book (also while waiting for your approval). Check-in ${esc(st.checkInTime || '2:00 PM')}, check-out ${esc(st.checkOutTime || '12:00 NN')} (change these in Business / Listings).</p>${Rules.GUIDE.filter(f => f[2] === 'expect').map(fld).join('')}</div>
+    <div class="acard"><h3><span class="hl">${ic('shield')} Check-in details</span><span class="schip wait">Private</span></h3><p class="hint">Shown only to guests whose booking is paid and confirmed: door codes, Wi-Fi and the caretaker's number stay private until then.</p>${Rules.GUIDE.filter(f => f[2] === 'checkin').map(fld).join('')}</div>
+    <div class="err" id="gdErr"></div><div class="savebar show"><span>${G.updated ? 'Last saved ' + esc(new Date(G.updated).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })) : 'Arrival guide'}</span><button class="btn sm" id="gdSave">Save guide</button></div>`;
+  if ($('#gdStay')) $('#gdStay').onchange = e => { MP.gStay = e.target.value; vStore(); };
+  $('#gdSave').onclick = async () => { const guide = {}; Rules.GUIDE.forEach(f => guide[f[0]] = $('#gd_' + f[0]).value.trim());
+    loading(true, 'Saving…'); try { await api('mSaveGuide', { token: MP.token, stayId: MP.gStay, guide }); loading(false); toast('Arrival guide saved'); } catch (x) { loading(false); $('#gdErr').textContent = x.message; } };
 }
 

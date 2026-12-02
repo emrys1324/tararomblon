@@ -361,4 +361,16 @@
     try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your documents within 3 working days and email you once your store is approved.\n\nBeyond Tech Solutions'); } catch (x) { }
     return { application: obPublic(a), steps: obSteps(a) };
   };
+  /* ---------- Arrival guide (stays): the host writes it per stay; guests see it from their booking ---------- */
+  async function guides() { return (await env.db.kvGet('guides')) || {}; }
+  A.mGuide = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(), G = await guides(), out = {};
+    cat.stays.filter(function (x) { return x.bizId === who.bizId; }).forEach(function (x) { out[x.id] = G[x.id] || {}; }); return { guides: out }; };
+  A.mSaveGuide = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(), st = cat.stays.filter(function (x) { return x.id === p.stayId && x.bizId === who.bizId; })[0]; if (!st) err('Stay not found.');
+    var g = p.guide || {}, G = await guides(), o = {};
+    Rules.GUIDE.forEach(function (f) { if (g[f[0]] != null) o[f[0]] = str(g[f[0]], f[0] === 'mapLink' || f[0].indexOf('wifi') === 0 ? 300 : 2000); });
+    if (o.mapLink && !/^https:\/\//.test(o.mapLink)) err('The map link must start with https://');
+    o.updated = now(); o.by = who.name || who.email; G[st.id] = o; await env.db.kvPut('guides', G);
+    return { guide: o };
+  };
 

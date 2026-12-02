@@ -312,4 +312,13 @@
     await event('account', 'A customer deleted their account', ['super'], '', '', [], '', '', '');
     return { ok: true };
   };
+  /* the guest's arrival guide for a stay booking: check-in details only once the booking is paid / confirmed */
+  A.myGuide = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (!b || b.email !== who.email || b.kind !== 'stay') err('Booking not found.');
+    if (['Cancelled', 'Rejected', 'Refunded', 'Expired'].indexOf(b.status) >= 0) err('This booking is no longer active.');
+    var cat = await catalog(), sid = (b.lines[0] || {}).itemId, st = cat.stays.filter(function (x) { return x.id === sid; })[0] || {}, g = ((await env.db.kvGet('guides')) || {})[sid] || {}, z = biz(cat, b.bizId) || {};
+    var open = Rules.GUIDE_OPEN.indexOf(b.status) >= 0, out = {};
+    Rules.GUIDE.forEach(function (f) { if (g[f[0]] && (f[2] === 'expect' || open)) out[f[0]] = g[f[0]]; });
+    return { guide: out, checkinOpen: open, stay: { name: st.name, location: st.location, checkInTime: st.checkInTime, checkOutTime: st.checkOutTime }, host: { name: z.name || '', phone: z.phone || '', address: z.address || st.location || '' }, updated: g.updated || '' };
+  };
 

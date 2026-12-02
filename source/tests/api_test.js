@@ -724,7 +724,17 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await fails('createBooking', { token: cust, kind: 'stay', agree: true, request: true, lines: [{ type: 'stay', itemId: sid, checkin: ph(201), checkout: ph(203), guests: 2 }] }, /already booked/);
   await ok('setStatus', { token: hmgr, ref: rq.refs[0], status: 'Awaiting Payment' });
   assert(rqB().status === 'Awaiting Payment' && rqB().hitpayId && rqB().payUrl && rqB().payDeadline && DB.events.some(r => r.data.ref === rq.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /Approved by the host/.test(r.data.text)), 'host approves: guest gets a payment link with 24 hours to pay');
+  await fails('mSaveGuide', { token: hmgr, stayId: sid, guide: { mapLink: 'maps.google.com/x' } }, /must start with https/);
+  await ok('mSaveGuide', { token: hmgr, stayId: sid, guide: { gettingThere: 'Ferry to Romblon port, then a 20-minute tricycle ride (P150).', houseRules: 'Quiet hours 10 PM - 7 AM', keyAccess: 'Lockbox by the door, code 4821', wifiName: 'Hiraya', wifiPassword: 'beach2026' } });
+  await fails('mSaveGuide', { token: pm2, stayId: sid, guide: {} }, /Stay not found/);
+  let gd = await ok('myGuide', { token: cust, ref: rq.refs[0] });
+  assert(gd.guide.gettingThere && gd.guide.houseRules && !gd.guide.keyAccess && !gd.guide.wifiPassword && !gd.checkinOpen, 'before payment the guest sees what to expect, not the door code or Wi-Fi');
+  const cfM = MAILS.length;
   HP[rqB().hitpayId].status = 'completed'; await ok('verifyPayment', { group: rqB().group });
+  gd = await ok('myGuide', { token: cust, ref: rq.refs[0] });
+  assert(gd.checkinOpen && gd.guide.keyAccess === 'Lockbox by the door, code 4821' && gd.guide.wifiPassword === 'beach2026', 'once paid the guest sees the check-in details');
+  assert(MAILS.slice(cfM).some(m => m.to[0] === 'ana@mail.com' && /^Booking confirmed/.test(m.subject) && /Balance on check-in/.test(m.text)) && MAILS.slice(cfM).some(m => m.to[0] === 'mgr@hiraya.ph' && /^Booking confirmed/.test(m.subject)), 'booking confirmed email to the guest and the host when the downpayment arrives');
+  await fails('myGuide', { token: pm2, ref: rq.refs[0] }, /.+/);
   assert(rqB().status === 'Payment Confirmed' && rqB().payStatus === 'Paid' && Rules.next(rqB()) === 'Checked In', 'paid: booking confirmed (no second approval needed), next is check-in');
   const rq2 = await ok('createBooking', { token: cust, kind: 'stay', agree: true, request: true, lines: [{ type: 'stay', itemId: sid, checkin: ph(210), checkout: ph(211), guests: 1 }] });
   const rq2B = () => DB.bookings.find(r => r.id === rq2.refs[0]).data; rq2B().request.until = new Date(Date.now() - 1000).toISOString();
