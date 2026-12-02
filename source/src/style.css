@@ -774,3 +774,4 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
 .cal .ev.k-block{background:repeating-linear-gradient(135deg,var(--marble-2) 0 4px,transparent 4px 8px);color:var(--mute);border:1px dashed var(--line)}
 
 .upbox .upprev{display:flex;align-items:center;gap:10px}.upbox .upbtns{display:flex;flex-wrap:wrap;gap:8px}.upbox .upbtns .btn{flex:1 1 140px;justify-content:center}
+body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their buttons can be tapped */

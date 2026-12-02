@@ -304,14 +304,19 @@
     c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) };
   };
   A.custPrefs = async function (p) { var who = await auth(p.token, 'customer'), c = who.rec; if (p.notify) c.notify = { emails: p.notify.emails !== false }; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) }; };
+  /* personal details and the ID photo are erased and every session signed out; past orders stay for the stores' records */
+  async function eraseCustomer(c, by) {
+    var file = c.verify && c.verify.file; if (file && env.files.remove) { try { await env.files.remove(file); } catch (x) { console.error('remove ID photo', x.message); } }
+    ['name', 'phone', 'address', 'birthday', 'gcash', 'addresses', 'pw', 'push', 'signup', 'google', 'notify'].forEach(function (k) { delete c[k]; });
+    (c.tokens || []).forEach(function (t) { try { env.cache.remove('sess:' + t); } catch (x) { } });
+    c.verify = { status: 'unverified' }; c.tokens = []; c.sessEpoch = Date.parse(now()); c.deleted = now(); c.deletedBy = by; await env.db.put(T.cust, c);
+  }
   A.deleteAccount = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec;
     if (String(p.confirm || '').trim().toUpperCase() !== 'DELETE') err('Type DELETE to confirm.');
     var open = (await allBookings()).filter(function (b) { return b.email === c.email && Rules.CLOSED.indexOf(b.status) < 0; });
     if (open.length) err('You still have ' + open.length + ' open order(s) or booking(s) (' + open.map(function (b) { return b.ref; }).slice(0, 3).join(', ') + '). Finish or cancel them first.');
-    /* personal details are erased and every session signed out; past orders stay for the stores' records */
-    ['name', 'phone', 'address', 'birthday', 'gcash', 'addresses', 'pw', 'push', 'signup', 'google', 'notify'].forEach(function (k) { delete c[k]; });
-    c.verify = { status: 'unverified' }; c.tokens = []; c.sessEpoch = Date.parse(now()); c.deleted = now(); await env.db.put(T.cust, c);
+    await eraseCustomer(c, 'the customer');
     try { await env.cache.remove('sess:' + p.token); } catch (x) { }
     await event('account', 'A customer deleted their account', ['super'], '', '', [], '', '', '');
     return { ok: true };
@@ -326,3 +331,14 @@
     return { guide: out, checkinOpen: open, stay: { name: st.name, location: st.location, checkInTime: st.checkInTime, checkOutTime: st.checkOutTime }, host: { name: z.name || '', phone: z.phone || '', address: z.address || st.location || '' }, updated: g.updated || '' };
   };
 
+  /* Super Admin removes a customer (spam, duplicate or on request): same erasure as deleting their own account */
+  A.adminDeleteCustomer = async function (p) {
+    var who = await auth(p.token, 'super'), e = low(p.email), c = await env.db.get(T.cust, e); if (!c || c.deleted) err('Customer not found.');
+    if (low(p.confirm) !== e) err('Type the customer\'s email to confirm.');
+    var open = (await allBookings()).filter(function (b) { return b.email === e && Rules.CLOSED.indexOf(b.status) < 0; });
+    if (open.length) err('This customer has ' + open.length + ' open order(s) or booking(s): ' + open.map(function (b) { return b.ref; }).slice(0, 5).join(', ') + '. Cancel or complete them first.');
+    var nm = c.name || e; await eraseCustomer(c, 'Super Admin ' + (who.name || who.email));
+    var log = (await env.db.kvGet('custDeleted')) || []; log.unshift({ at: now(), by: who.email, reason: str(p.reason, 200) }); await env.db.kvPut('custDeleted', log.slice(0, 200));
+    await event('account', 'Customer account removed by ' + (who.name || who.email) + (p.reason ? ': ' + str(p.reason, 120) : ''), ['super'], '', '', [], '', '', who.email);
+    return { ok: true, name: nm };
+  };

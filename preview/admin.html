@@ -786,6 +786,7 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
 .cal .ev.k-block{background:repeating-linear-gradient(135deg,var(--marble-2) 0 4px,transparent 4px 8px);color:var(--mute);border:1px dashed var(--line)}
 
 .upbox .upprev{display:flex;align-items:center;gap:10px}.upbox .upbtns{display:flex;flex-wrap:wrap;gap:8px}.upbox .upbtns .btn{flex:1 1 140px;justify-content:center}
+body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their buttons can be tapped */
 
 </style>
 </head>
@@ -2476,14 +2477,19 @@ function createCore(env) {
     c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) };
   };
   A.custPrefs = async function (p) { var who = await auth(p.token, 'customer'), c = who.rec; if (p.notify) c.notify = { emails: p.notify.emails !== false }; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) }; };
+  /* personal details and the ID photo are erased and every session signed out; past orders stay for the stores' records */
+  async function eraseCustomer(c, by) {
+    var file = c.verify && c.verify.file; if (file && env.files.remove) { try { await env.files.remove(file); } catch (x) { console.error('remove ID photo', x.message); } }
+    ['name', 'phone', 'address', 'birthday', 'gcash', 'addresses', 'pw', 'push', 'signup', 'google', 'notify'].forEach(function (k) { delete c[k]; });
+    (c.tokens || []).forEach(function (t) { try { env.cache.remove('sess:' + t); } catch (x) { } });
+    c.verify = { status: 'unverified' }; c.tokens = []; c.sessEpoch = Date.parse(now()); c.deleted = now(); c.deletedBy = by; await env.db.put(T.cust, c);
+  }
   A.deleteAccount = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec;
     if (String(p.confirm || '').trim().toUpperCase() !== 'DELETE') err('Type DELETE to confirm.');
     var open = (await allBookings()).filter(function (b) { return b.email === c.email && Rules.CLOSED.indexOf(b.status) < 0; });
     if (open.length) err('You still have ' + open.length + ' open order(s) or booking(s) (' + open.map(function (b) { return b.ref; }).slice(0, 3).join(', ') + '). Finish or cancel them first.');
-    /* personal details are erased and every session signed out; past orders stay for the stores' records */
-    ['name', 'phone', 'address', 'birthday', 'gcash', 'addresses', 'pw', 'push', 'signup', 'google', 'notify'].forEach(function (k) { delete c[k]; });
-    c.verify = { status: 'unverified' }; c.tokens = []; c.sessEpoch = Date.parse(now()); c.deleted = now(); await env.db.put(T.cust, c);
+    await eraseCustomer(c, 'the customer');
     try { await env.cache.remove('sess:' + p.token); } catch (x) { }
     await event('account', 'A customer deleted their account', ['super'], '', '', [], '', '', '');
     return { ok: true };
@@ -2498,6 +2504,17 @@ function createCore(env) {
     return { guide: out, checkinOpen: open, stay: { name: st.name, location: st.location, checkInTime: st.checkInTime, checkOutTime: st.checkOutTime }, host: { name: z.name || '', phone: z.phone || '', address: z.address || st.location || '' }, updated: g.updated || '' };
   };
 
+  /* Super Admin removes a customer (spam, duplicate or on request): same erasure as deleting their own account */
+  A.adminDeleteCustomer = async function (p) {
+    var who = await auth(p.token, 'super'), e = low(p.email), c = await env.db.get(T.cust, e); if (!c || c.deleted) err('Customer not found.');
+    if (low(p.confirm) !== e) err('Type the customer\'s email to confirm.');
+    var open = (await allBookings()).filter(function (b) { return b.email === e && Rules.CLOSED.indexOf(b.status) < 0; });
+    if (open.length) err('This customer has ' + open.length + ' open order(s) or booking(s): ' + open.map(function (b) { return b.ref; }).slice(0, 5).join(', ') + '. Cancel or complete them first.');
+    var nm = c.name || e; await eraseCustomer(c, 'Super Admin ' + (who.name || who.email));
+    var log = (await env.db.kvGet('custDeleted')) || []; log.unshift({ at: now(), by: who.email, reason: str(p.reason, 200) }); await env.db.kvPut('custDeleted', log.slice(0, 200));
+    await event('account', 'Customer account removed by ' + (who.name || who.email) + (p.reason ? ': ' + str(p.reason, 120) : ''), ['super'], '', '', [], '', '', who.email);
+    return { ok: true, name: nm };
+  };
   /* ===== core module: merchant actions (orders, store, menu, team, ads, refunds requests) ===== */
   A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
   A.mSaveAd = async function (p) {
@@ -3148,7 +3165,7 @@ function createCore(env) {
   };
   A.adminData = async function (p) {
     await auth(p.token, 'super');
-    return { bookings: (await allBookings()).map(function (b) { return strip(b, true); }), customers: (await env.db.all(T.cust)).map(pubCust), applications: (await env.db.all(T.app)).map(function (a) { var c = clone(a); delete c.pw; return c; }), staff: staffRows(await staffAll()),
+    return { bookings: (await allBookings()).map(function (b) { return strip(b, true); }), customers: (await env.db.all(T.cust)).filter(function (c) { return !c.deleted; }).map(pubCust), applications: (await env.db.all(T.app)).map(function (a) { var c = clone(a); delete c.pw; return c; }), staff: staffRows(await staffAll()),
       threads: await env.db.all(T.thr), events: await env.db.tail(T.ev, 100), payees: await payees(), payouts: await env.db.all(T.pay), discounts: await discounts() };
   };
   A.adminUpdate = async function (p) {
@@ -3564,7 +3581,7 @@ function demoEnv() {
       kvGet: k => D().kv[k] || null, kvPut: (k, v) => { D().kv[k] = v; }
     },
     cache: { get: k => { const c = D().cache[k]; return c && c.exp > Date.now() ? c.v : null; }, put: (k, v, sec) => { D().cache[k] = { v, exp: Date.now() + sec * 1000 }; }, remove: k => { delete D().cache[k]; } },
-    files: { save: (dataUrl, name, priv) => { const id = 'file-' + uid() + uid(); D().files[id] = dataUrl; return { id, url: dataUrl }; }, read: id => D().files[id] || '' },
+    files: { save: (dataUrl, name, priv) => { const id = 'file-' + uid() + uid(); D().files[id] = dataUrl; return { id, url: dataUrl }; }, read: id => D().files[id] || '', remove: id => { delete D().files[id]; return true; } },
     hitpay: { create: o => ({ id: 'demo-' + o.ref, url: 'demo' }), status: () => 'pending', refund: (id, amount) => ({ id: 'demo-rf-' + Date.now(), status: 'succeeded', amount }) },
     mail: () => { }
   };
@@ -4515,10 +4532,23 @@ function vCustomers() {
       <div class="rowbtns"><button class="btn ghost sm" onclick="viewUpload('${esc(c.verify.file)}','ID - ${esc(c.name)}')">View ID</button><button class="btn sm" onclick="verifyCust('${esc(c.email)}','verified')">Approve</button><button class="btn ghost sm danger" onclick="verifyCust('${esc(c.email)}','rejected')">Reject</button></div></div>`).join('')}</div>` : ''}
     <div class="filters2"><input id="cq" placeholder="Search name, email, phone, address…" value="${esc(AD.cq)}"><div class="seg">${[['', 'All'], ['verified', 'Verified'], ['pending', 'Pending'], ['unverified', 'Not verified'], ['rejected', 'Rejected']].map(v => `<button class="${AD.cv === v[0] ? 'on' : ''}" onclick="AD.cv='${v[0]}';vCustomers()">${v[1]}</button>`).join('')}</div></div>
     <div class="rowbtns"><span class="meta">${list.length} customer${list.length === 1 ? '' : 's'}</span><button class="btn ghost sm" id="cDl">Download CSV</button></div>
-    <div class="acard"><div class="tscroll"><table class="btable"><tr><th>Customer</th><th>Contact</th><th>Address</th><th>ID</th><th>Bookings</th><th>Confirmed value</th><th>Last activity</th></tr>
-    ${list.map(c => `<tr><td><b>${esc(c.name || '-')}</b></td><td>${esc(c.email)}<br><span class="hint">${esc(c.phone)}</span></td><td>${esc(c.address)}</td><td>${statusChip({ verified: 'Verified', pending: 'Pending', rejected: 'Rejected' }[(c.verify || {}).status] || 'Not verified').replace('schip go', 'schip ' + ({ verified: 'done', pending: 'wait', rejected: 'bad' }[(c.verify || {}).status] || ''))}${(c.verify || {}).file ? `<br><button class="link" onclick="viewUpload('${esc(c.verify.file)}','ID - ${esc(c.name)}')">View</button>` : ''}</td><td>${c.n}</td><td>${peso(c.spent)}</td><td>${c.last ? dOnly(c.last) : '-'}</td></tr>`).join('')}</table></div></div>`);
+    <div class="acard"><div class="tscroll"><table class="btable"><tr><th>Customer</th><th>Contact</th><th>Address</th><th>ID</th><th>Bookings</th><th>Confirmed value</th><th>Last activity</th><th></th></tr>
+    ${list.map(c => `<tr><td><b>${esc(c.name || '-')}</b></td><td>${esc(c.email)}<br><span class="hint">${esc(c.phone)}</span></td><td>${esc(c.address)}</td><td>${statusChip({ verified: 'Verified', pending: 'Pending', rejected: 'Rejected' }[(c.verify || {}).status] || 'Not verified').replace('schip go', 'schip ' + ({ verified: 'done', pending: 'wait', rejected: 'bad' }[(c.verify || {}).status] || ''))}${(c.verify || {}).file ? `<br><button class="link" onclick="viewUpload('${esc(c.verify.file)}','ID - ${esc(c.name)}')">View</button>` : ''}</td><td>${c.n}</td><td>${peso(c.spent)}</td><td>${c.last ? dOnly(c.last) : '-'}</td><td><button class="btn ghost sm danger" onclick="delCust('${esc(c.email)}')">Delete</button></td></tr>`).join('')}</table></div></div>`);
   $('#cq').oninput = e => { AD.cq = e.target.value; const p = e.target.selectionStart; vCustomers(); $('#cq').focus(); $('#cq').setSelectionRange(p, p); };
   $('#cDl').onclick = () => downloadCSV('customers-' + today + '.csv', [['Name', 'Email', 'Phone', 'Address', 'ID status', 'ID type', 'Bookings', 'Confirmed value', 'Last activity', 'Signed up'], ...list.map(c => [c.name, c.email, c.phone, c.address, (c.verify || {}).status || 'unverified', (c.verify || {}).idType || '', c.n, c.spent, c.last || '', c.created || ''])]);
+}
+/* remove a customer: personal details and ID photo erased, signed out everywhere; past orders stay for the stores' records */
+function delCust(email) {
+  const c = AD.data.customers.find(x => x.email === email) || { email }, open = AD.data.bookings.filter(b => b.email === email && !Rules.CLOSED.includes(b.status));
+  openSheet(`<div class="sbody"><h2>Delete customer?</h2><p class="meta" style="margin-top:4px"><b>${esc(c.name || email)}</b> · ${esc(email)}${c.phone ? ' · ' + esc(c.phone) : ''}</p>
+    ${open.length ? `<div class="warn mt">This customer has ${open.length} open order${open.length > 1 ? 's' : ''} or booking${open.length > 1 ? 's' : ''} (${open.slice(0, 5).map(b => esc(b.ref)).join(', ')}). Cancel or complete ${open.length > 1 ? 'them' : 'it'} first.</div>` : `
+    <ul class="meta mt" style="padding-left:18px;margin-bottom:0"><li>Their name, contact number, addresses, birthday, password and ID photo are erased.</li><li>They are signed out on every device.</li><li>Past orders and bookings stay for the stores' records and reports.</li><li>The email can sign up again later as a new account.</li></ul>
+    <div class="field mt"><label>Reason (for the activity log, optional)</label><input id="dcR" maxlength="200" placeholder="e.g. Spam account, customer asked to be removed"></div>
+    <div class="field mt"><label>Type the customer's email to confirm</label><input id="dcC" autocomplete="off" autocapitalize="off" placeholder="${esc(email)}"></div>
+    <div class="err" id="dcErr"></div>`}
+    <div class="row2 mt"><button class="btn ghost" onclick="closeSheet()">Back</button>${open.length ? '' : '<button class="btn dangerbtn" id="dcGo">Delete customer</button>'}</div></div>`);
+  if ($('#dcGo')) $('#dcGo').onclick = async () => { if ($('#dcC').value.trim().toLowerCase() !== email) { $('#dcErr').textContent = "Type the customer's email exactly to confirm."; return; }
+    loading(true, 'Deleting…'); try { await api('adminDeleteCustomer', { token: ADM.token, email, confirm: $('#dcC').value, reason: $('#dcR').value }); loading(false); closeSheet(); toast('Customer deleted'); await reload(true); renderPortal(); } catch (x) { loading(false); $('#dcErr').textContent = x.message; } };
 }
 function verifyCust(email, decision) {
   openSheet(`<div class="sbody"><h2>${decision === 'verified' ? 'Approve' : 'Reject'} ID?</h2><p class="meta">${esc(email)} will be notified in the app and by email.</p>${decision === 'rejected' ? '<div class="field mt"><label>Reason (shown to the customer)</label><input id="vN" placeholder="e.g. Photo is blurry"></div>' : ''}

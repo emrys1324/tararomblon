@@ -105,6 +105,12 @@ function createEnv() {
       if (!r.ok) { console.error('Storage', r.status, await r.text()); throw new Error('Upload failed. Please try again.'); }
       return { id: bucket + '/' + path, url: priv ? '' : SB() + '/storage/v1/object/public/' + bucket + '/' + path };
     },
+    /* delete a stored file (e.g. a deleted customer's ID photo); missing files are fine */
+    async remove(id) {
+      need(); if (!/^(uploads|photos)\//.test(String(id || ''))) return false;
+      const r = await fetch(SB() + '/storage/v1/object/' + id, { method: 'DELETE', headers: { apikey: KEY(), Authorization: 'Bearer ' + KEY() } });
+      return r.ok;
+    },
     /* Private files are shown through a signed link that works for 10 minutes */
     async read(id) {
       need();

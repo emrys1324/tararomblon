@@ -50,6 +50,7 @@ global.fetch = async (url, opt = {}) => {
       if (m === 'DELETE') { DB[t] = rows.filter(r => !sel.includes(r)); return J(null, 204); }
     }
     if (u.pathname.startsWith('/storage/v1/object/sign/')) { const id = u.pathname.slice('/storage/v1/object/sign/'.length); if (!STORE[id]) return J({ message: 'nf' }, 404); return J({ signedURL: '/object/sign/' + id + '?token=abc' }); }
+    if (u.pathname.startsWith('/storage/v1/object/') && m === 'DELETE') { const id = u.pathname.slice('/storage/v1/object/'.length); const had = !!STORE[id]; delete STORE[id]; return had ? J([{ name: id }]) : J({ message: 'nf' }, 404); }
     if (u.pathname.startsWith('/storage/v1/object/') && m === 'POST') { STORE[u.pathname.slice('/storage/v1/object/'.length)] = { type: h['Content-Type'], size: opt.body.length }; return J({ Key: 'x' }); }
   }
   if (u.host === 'generativelanguage.googleapis.com') {
@@ -1263,6 +1264,23 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const rbk = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: { at: new Date().toISOString() }, lines: [{ type: 'rental', itemId: ru.id, start: ph(320) + 'T09:00', end: ph(321) + 'T09:00', helmets: 1 }] });
   const rbl = DB.bookings.find(r => r.id === rbk.refs[0]).data.lines[0]; assert(rbl.pickup === 'Baybayin shop, beside San Agustin port' && rbl.ret === 'Romblon port terminal', 'the booking records the shop\'s pick-up and return locations');
   const np = await ok('saveProfile', { token: cust, profile: { name: 'Ana Cruz', phone: '09171234567' } }); assert(np.profile.name === 'Ana Cruz', 'profile saves without an address');
+
+  console.log('Super Admin deletes a customer');
+  await ok('sendOtp', { email: 'spam@mail.com' }); const spamTok = (await ok('verifyOtp', { email: 'spam@mail.com', code: lastCode('spam@mail.com') })).token;
+  await ok('saveProfile', { token: spamTok, profile: { name: 'Spam Account', phone: '0917 999 8888' } });
+  await ok('submitId', { token: spamTok, idType: 'passport', idNumber: 'P7654321A', idExpiry: ph(900), dataUrl: IMG }).catch(() => {});
+  const spamFile = DB.customers.find(r => r.id === 'spam@mail.com').data.verify.file; assert(spamFile && STORE[spamFile], 'spam account uploaded an ID photo');
+  await fails('adminDeleteCustomer', { token: pmgr, email: 'spam@mail.com', confirm: 'spam@mail.com' }, /Super Admin/);
+  await fails('adminDeleteCustomer', { token: admin, email: 'spam@mail.com', confirm: 'nope' }, /Type the customer/);
+  await fails('adminDeleteCustomer', { token: admin, email: 'ana@mail.com', confirm: 'ana@mail.com' }, /open order/);
+  await ok('adminDeleteCustomer', { token: admin, email: 'spam@mail.com', confirm: 'SPAM@mail.com ', reason: 'Spam account' });
+  const spamRec = DB.customers.find(r => r.id === 'spam@mail.com').data;
+  assert(spamRec.deleted && !spamRec.name && !spamRec.phone && spamRec.verify.status === 'unverified' && !spamRec.verify.file && !(spamRec.tokens || []).length, 'personal details and ID photo erased, signed out');
+  assert(!STORE[spamFile], 'the ID photo file is deleted from storage');
+  await fails('me', { token: spamTok }, /sign in/i);
+  assert(!(await ok('adminData', { token: admin })).customers.some(c => c.email === 'spam@mail.com'), 'removed customer no longer listed in Super Admin');
+  await fails('adminDeleteCustomer', { token: admin, email: 'spam@mail.com', confirm: 'spam@mail.com' }, /not found/);
+  await ok('sendOtp', { email: 'spam@mail.com' }); const spamAgain = await ok('verifyOtp', { email: 'spam@mail.com', code: lastCode('spam@mail.com') }); assert(spamAgain.token && !spamAgain.profile.name, 'the email can sign up again as a fresh account');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');
