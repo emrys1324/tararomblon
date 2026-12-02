@@ -61,36 +61,6 @@
   ],
   "rewrites": [
     {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "merchant.tararomblon.com"
-        }
-      ],
-      "destination": "/merchant.html"
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "rider.tararomblon.com"
-        }
-      ],
-      "destination": "/rider.html"
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "admin.tararomblon.com"
-        }
-      ],
-      "destination": "/admin.html"
-    },
-    {
       "source": "/manifest.webmanifest",
       "destination": "/api/manifest"
     },
@@ -100,6 +70,39 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "merchant.tararomblon.com"
+        }
+      ],
+      "destination": "/merchant",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "rider.tararomblon.com"
+        }
+      ],
+      "destination": "/rider",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "admin.tararomblon.com"
+        }
+      ],
+      "destination": "/admin",
+      "permanent": false
+    },
     {
       "source": "/((?!api(?:/|$)).*)",
       "has": [

@@ -324,7 +324,7 @@ Each module is its own app with its own settings and sign-up. The server code is
 2. At your domain's DNS provider, add the record Vercel shows for each (usually a **CNAME** named `merchant` / `rider` / `admin` pointing to `cname.vercel-dns.com`).
 3. Vercel → Settings → Environment Variables: `MERCHANT_URL=https://merchant.tararomblon.com`, `RIDER_URL=https://rider.tararomblon.com`, `ADMIN_URL=https://admin.tararomblon.com` (emails then link there). Redeploy.
 4. Google Cloud → your Maps key → Website restrictions: add `https://*.tararomblon.com/*`.
-The old paths (/merchant, /rider, /admin) keep working. People sign in once on the new address (sign-ins are kept per address).
+Each subdomain's main page forwards to its app (merchant.tararomblon.com → /merchant, and so on); the old paths on app.tararomblon.com keep working. People sign in once on the new address (sign-ins are kept per address).
 
 ### Automatic refunds for food orders not delivered
 
