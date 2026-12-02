@@ -746,3 +746,19 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
   .snov{display:none}body.sn-open .snov{display:block;position:fixed;inset:0;background:rgba(10,20,40,.35);z-index:65}}
 @media(prefers-reduced-motion:reduce){.sidenav{transition:none!important}}
 @media(min-width:900px){body.has-sn header.phead .wrap{max-width:none;padding-left:24px;padding-right:28px}}
+
+/* phones: bottom tab bar for the Merchant, Rider and Super Admin apps (the side menu opens from More) */
+.pbnav{display:none}
+@media(max-width:899px){
+  body.has-sn .menubtn{display:none!important}
+  body.has-sn .pbnav{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--marble,#f6f3ee);border-top:1px solid var(--line);padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));box-shadow:0 -4px 18px rgba(19,48,90,.06)}
+  .pbnav button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;background:transparent;border:0;color:var(--mute);font-size:12px;font-weight:700;min-width:0}
+  .pbnav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pbnav button svg{width:22px;height:22px}
+  .pbnav button.on{color:var(--navy);background:rgba(19,48,90,.08)}
+  .pbnav button i{position:absolute;top:2px;left:calc(50% + 6px);font-style:normal;background:var(--coral);color:#fff;font-size:10.5px;padding:0 6px;border-radius:999px;line-height:16px}
+  .pbnav button i.dot{width:8px;height:8px;padding:0;left:calc(50% + 10px);top:6px}
+  body.has-sn main.wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+  body.has-sn .savebar{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+  body.sn-open .pbnav{z-index:75}
+}

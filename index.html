@@ -759,6 +759,22 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
 @media(prefers-reduced-motion:reduce){.sidenav{transition:none!important}}
 @media(min-width:900px){body.has-sn header.phead .wrap{max-width:none;padding-left:24px;padding-right:28px}}
 
+/* phones: bottom tab bar for the Merchant, Rider and Super Admin apps (the side menu opens from More) */
+.pbnav{display:none}
+@media(max-width:899px){
+  body.has-sn .menubtn{display:none!important}
+  body.has-sn .pbnav{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--marble,#f6f3ee);border-top:1px solid var(--line);padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));box-shadow:0 -4px 18px rgba(19,48,90,.06)}
+  .pbnav button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;background:transparent;border:0;color:var(--mute);font-size:12px;font-weight:700;min-width:0}
+  .pbnav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pbnav button svg{width:22px;height:22px}
+  .pbnav button.on{color:var(--navy);background:rgba(19,48,90,.08)}
+  .pbnav button i{position:absolute;top:2px;left:calc(50% + 6px);font-style:normal;background:var(--coral);color:#fff;font-size:10.5px;padding:0 6px;border-radius:999px;line-height:16px}
+  .pbnav button i.dot{width:8px;height:8px;padding:0;left:calc(50% + 10px);top:6px}
+  body.has-sn main.wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+  body.has-sn .savebar{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+  body.sn-open .pbnav{z-index:75}
+}
+
 </style>
 </head>
 <body>
@@ -3994,10 +4010,22 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
   const hh = () => { if (head) document.documentElement.style.setProperty('--hh', head.offsetHeight + 'px'); };
   const move = () => {
     const t = root.querySelector('.ptabs'), mb = document.getElementById('menuBtn');
-    if (!t) { if (!side.querySelector('.ptabs') || root.querySelector('.login, .obhead, .obwait')) { side.innerHTML = ''; document.body.classList.remove('has-sn', 'sn-open'); if (mb) mb.hidden = true; } return; }
+    if (!t) { if (!side.querySelector('.ptabs') || root.querySelector('.login, .obhead, .obwait')) { side.innerHTML = ''; const pb = document.getElementById('pbnav'); if (pb) pb.innerHTML = ''; document.body.classList.remove('has-sn', 'sn-open'); if (mb) mb.hidden = true; } return; }
     side.innerHTML = ''; side.appendChild(t); t.setAttribute('role', 'navigation');
     t.querySelectorAll('button').forEach(b => b.addEventListener('click', () => sideNav(false)));
-    document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh();
+    document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh(); bottomBar(t);
+  };
+  /* phones: a bottom bar with the first items (all of them when 5 or fewer) and More for the rest */
+  const short = s => { s = s.split(' & ')[0].trim(); return s.length > 11 ? s.split(' ')[0] : s; };
+  const bottomBar = t => {
+    const bar = document.getElementById('pbnav'); if (!bar) return; const all = [...t.querySelectorAll('button')], fit = all.length <= 5 ? all : all.slice(0, 4), more = all.length > 5;
+    const onMore = more && all.slice(4).some(b => b.classList.contains('on'));
+    bar.style.setProperty('--n', fit.length + (more ? 1 : 0));
+    bar.innerHTML = fit.map((b, i) => { const svg = b.querySelector('svg'), badge = b.querySelector('i'), lab = b.textContent.replace(badge ? badge.textContent : '', '').trim();
+      return `<button type="button" class="${b.classList.contains('on') ? 'on' : ''}" data-pb="${i}">${svg ? svg.outerHTML : ''}<span>${esc(short(lab))}</span>${badge ? `<i>${esc(badge.textContent)}</i>` : ''}</button>`; }).join('')
+      + (more ? `<button type="button" class="${onMore ? 'on' : ''}" data-pbmore aria-controls="sidenav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span>${all.slice(4).some(b => b.querySelector('i')) ? '<i class="dot"></i>' : ''}</button>` : '');
+    bar.querySelectorAll('[data-pb]').forEach(x => x.onclick = () => fit[+x.dataset.pb].click());
+    const m = bar.querySelector('[data-pbmore]'); if (m) m.onclick = () => sideNav(!document.body.classList.contains('sn-open'));
   };
   new MutationObserver(move).observe(root, { childList: true }); move();
   window.addEventListener('resize', hh); setTimeout(hh, 300);

@@ -364,10 +364,22 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
   const hh = () => { if (head) document.documentElement.style.setProperty('--hh', head.offsetHeight + 'px'); };
   const move = () => {
     const t = root.querySelector('.ptabs'), mb = document.getElementById('menuBtn');
-    if (!t) { if (!side.querySelector('.ptabs') || root.querySelector('.login, .obhead, .obwait')) { side.innerHTML = ''; document.body.classList.remove('has-sn', 'sn-open'); if (mb) mb.hidden = true; } return; }
+    if (!t) { if (!side.querySelector('.ptabs') || root.querySelector('.login, .obhead, .obwait')) { side.innerHTML = ''; const pb = document.getElementById('pbnav'); if (pb) pb.innerHTML = ''; document.body.classList.remove('has-sn', 'sn-open'); if (mb) mb.hidden = true; } return; }
     side.innerHTML = ''; side.appendChild(t); t.setAttribute('role', 'navigation');
     t.querySelectorAll('button').forEach(b => b.addEventListener('click', () => sideNav(false)));
-    document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh();
+    document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh(); bottomBar(t);
+  };
+  /* phones: a bottom bar with the first items (all of them when 5 or fewer) and More for the rest */
+  const short = s => { s = s.split(' & ')[0].trim(); return s.length > 11 ? s.split(' ')[0] : s; };
+  const bottomBar = t => {
+    const bar = document.getElementById('pbnav'); if (!bar) return; const all = [...t.querySelectorAll('button')], fit = all.length <= 5 ? all : all.slice(0, 4), more = all.length > 5;
+    const onMore = more && all.slice(4).some(b => b.classList.contains('on'));
+    bar.style.setProperty('--n', fit.length + (more ? 1 : 0));
+    bar.innerHTML = fit.map((b, i) => { const svg = b.querySelector('svg'), badge = b.querySelector('i'), lab = b.textContent.replace(badge ? badge.textContent : '', '').trim();
+      return `<button type="button" class="${b.classList.contains('on') ? 'on' : ''}" data-pb="${i}">${svg ? svg.outerHTML : ''}<span>${esc(short(lab))}</span>${badge ? `<i>${esc(badge.textContent)}</i>` : ''}</button>`; }).join('')
+      + (more ? `<button type="button" class="${onMore ? 'on' : ''}" data-pbmore aria-controls="sidenav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span>${all.slice(4).some(b => b.querySelector('i')) ? '<i class="dot"></i>' : ''}</button>` : '');
+    bar.querySelectorAll('[data-pb]').forEach(x => x.onclick = () => fit[+x.dataset.pb].click());
+    const m = bar.querySelector('[data-pbmore]'); if (m) m.onclick = () => sideNav(!document.body.classList.contains('sn-open'));
   };
   new MutationObserver(move).observe(root, { childList: true }); move();
   window.addEventListener('resize', hh); setTimeout(hh, 300);
