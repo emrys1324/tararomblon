@@ -779,6 +779,9 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
 .rqline{display:flex;gap:6px;align-items:flex-start;margin:8px 0}
 .sbtabs{display:grid;grid-template-columns:1fr 1fr;border-radius:12px}.sbtabs button{justify-content:center}
 .guide{display:grid;gap:10px;margin-top:8px}.grow{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}.grow p{margin:4px 0 0;white-space:pre-line}
+.kwrow{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.kwrow>.field,.kwrow>div{flex:1 1 220px;margin:0}
+.kwrow>button{align-self:center}
 
 </style>
 </head>
@@ -1954,7 +1957,7 @@ function createCore(env) {
     var t = await threadFor(who, p), text = String(p.text || '').trim().slice(0, 1500);
     if (text.length < 1) err('Type a message.');
     var key = 'msgn_' + who.email, n = +((await env.cache.get(key)) || 0); if (n >= 40) err('Too many messages. Please wait a moment.'); await env.cache.put(key, String(n + 1), 600);
-    var m = { id: env.uuid(), threadId: t.id, at: now(), role: who.role, name: who.name || who.email, email: who.email, text: text };
+    var m = { id: env.uuid(), threadId: t.id, at: now(), role: who.role, name: who.name || who.email, email: who.email, text: text }, first = !t.last;
     await env.db.put(T.msg, m);
     t.updated = m.at; t.last = { text: text.slice(0, 140), name: m.name, role: m.role, at: m.at }; await env.db.put(T.thr, t);
     var cat = await catalog(), bn = bizName(cat, t.bizId), aud = ['cust:' + t.email, 'biz:' + t.bizId, 'super'];
@@ -1963,6 +1966,7 @@ function createCore(env) {
     var throttle = 'mailthr_' + t.id + '_' + mine; if (await env.cache.get(throttle)) mailTo = []; else await env.cache.put(throttle, '1', 600);
     await event('message', (who.name || who.email) + ' (' + (Rules.ROLE_LABEL[who.role] || 'Customer') + ') - ' + (t.ref || 'Inquiry') + ' / ' + bn + ': ' + text.slice(0, 120), aud.filter(function (a) { return a !== mine; }), t.ref, t.bizId,
       mailTo, 'New message about ' + (t.ref || 'your inquiry') + ' - ' + bn, (who.name || who.email) + ' wrote:\n\n' + text + '\n\nReply in the app.', who.email);
+    if (who.kind === 'customer') { try { await autoReply(t, text, first); } catch (x) { console.error('autoReply', x.message); } }
     return { thread: t, message: m };
   }
 
@@ -2087,7 +2091,7 @@ function createCore(env) {
   };
   A.send = async function (p) { return await sendMsg(await auth(p.token), p); };
   A.feed = async function (p) {
-    var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers();
+    var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers(); try { await sweepSched(); } catch (x) { console.error('sweepSched', x.message); }
     if (who.role === 'rider') await patch(T.staff, who.rec.id || who.email, function (r) { r.lastSeen = now(); });
     return { now: now(), events: (await env.db.tail(T.ev, 400)).filter(function (e) { return e.at > since && e.aud.some(function (a) { return aud.indexOf(a) >= 0; }); }).slice(-60) };
   };
@@ -2385,7 +2389,7 @@ function createCore(env) {
     return { booking: strip(b), payUrl: hp.url, payRef: ref };
   };
   A.myBookings = async function (p) {
-    var who = await auth(p.token, 'customer'); await sweepOffers(); await sweepRequests(); var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};
+    var who = await auth(p.token, 'customer'); await sweepOffers(); await sweepRequests(); try { await sweepSched(); } catch (x) { } var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};
     for (var i = 0; i < mine.length; i++) { var e = mine[i].rider; if (e && !riders[e]) { var r = await env.db.get(T.staff, e) || {}; riders[e] = { name: r.name || 'Your rider', phone: r.phone || '', vehicle: r.vehicle || '', plate: r.plate || '' }; } }
     var mbCat = await catalog(), st = settings(mbCat);
     return { bookings: mine.map(function (b) { var c = strip(b); delete c.fee; if (b.rider) c.riderInfo = riders[b.rider]; if (c.offer) { if (b.status === 'Finding Rider' && !b.offer.closed) c.search = searchInfo(b, st, mbCat); delete c.offer; } return c; }).sort(function (a, b) { return b.created.localeCompare(a.created); }) };
@@ -2663,7 +2667,7 @@ function createCore(env) {
   A.riders = async function (p) { var who = await auth(p.token); if (['super', 'manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); return { riders: (await staffAll()).filter(function (s) { return s.role === 'rider' && (!s.bizId || s.bizId === who.bizId || who.role === 'super'); }).map(pubStaff) }; };
   /* merchant */
   A.mBookings = async function (p) {
-    var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers(); await sweepRequests();
+    var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers(); await sweepRequests(); try { await sweepSched(); } catch (x) { }
     var list = (await allBookings()).filter(function (b) { return b.bizId === who.bizId && !(b.dispatch && ((b.status === 'Finding Rider' && !bizCanAssign(b)) || (b.status === 'Awaiting Payment' && b.payMethod === 'online') || (b.status === 'Cancelled' && !b.rider && (b.history || []).every(function (h) { return h.status !== 'New' && h.status !== 'Accepted'; })))); });
     if (who.role === 'staff') list = list.filter(function (b) { return Rules.CLOSED.indexOf(b.status) < 0 || b.created.slice(0, 10) === td || String(b.updated || '').slice(0, 10) === td; });
     var Sb = Rules.stampsOf(biz(await catalog(), who.bizId)), stByEmail = {};
@@ -2857,6 +2861,91 @@ function createCore(env) {
     return { guide: o };
   };
 
+  /* ---------- auto-replies and scheduled messages ---------- */
+  var AUTO_STAY = { before: '08:00', checkin: '08:00', after: '13:00' };   /* earliest time of day (Manila) each stay message goes out */
+  function autoDefault() { return { away: { on: false, text: '' }, greet: { on: false, text: '' }, keywords: [], stay: { before: { on: false, days: 1, text: '' }, checkin: { on: false, text: '' }, after: { on: false, text: '' } } }; }
+  async function autoAll() { return (await env.db.kvGet('autoreply')) || {}; }
+  async function autoCfg(bizId) { var c = (await autoAll())[bizId] || {}, d = autoDefault(); return { away: Object.assign(d.away, c.away), greet: Object.assign(d.greet, c.greet), keywords: c.keywords || [], stay: { before: Object.assign(d.stay.before, (c.stay || {}).before), checkin: Object.assign(d.stay.checkin, (c.stay || {}).checkin), after: Object.assign(d.stay.after, (c.stay || {}).after) } }; }
+  function phClock() { var d = new Date(Date.parse(now()) + 8 * 36e5); return { day: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getUTCDay()], hm: d.toISOString().slice(11, 16), date: d.toISOString().slice(0, 10) }; }
+  /* outside the opening hours set in Settings → Hours (no hours saved = never "away") */
+  function closedNow(z) {
+    if (!z || !z.hours) return false; var c = phClock(), h = z.hours[c.day]; if (!h || h.closed) return true;
+    return h.close > h.open ? !(c.hm >= h.open && c.hm < h.close) : !(c.hm >= h.open || c.hm < h.close);
+  }
+  function dayAdd(d, n) { var x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+  function niceDate(d) { var x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); return isNaN(x) ? String(d || '') : x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); }
+  function fillTpl(text, ctx) { return String(text || '').replace(/\{(\w+)\}/g, function (m, k) { return ctx[k] != null && ctx[k] !== '' ? String(ctx[k]) : m; }); }
+  async function tplCtx(t, b) {
+    var cat = await catalog(), ctx = { name: String((b ? b.customer.name : t.name) || '').split(' ')[0] || 'there', business: bizName(cat, t.bizId), ref: (b && b.ref) || t.ref || '' };
+    if (b && b.kind === 'stay') { var l = b.lines[0] || {}, st = cat.stays.filter(function (x) { return x.id === l.itemId; })[0] || {};
+      Object.assign(ctx, { stay: st.name || l.name || '', checkin: niceDate(l.start), checkout: niceDate(l.end), checkinTime: st.checkInTime || '2:00 PM', checkoutTime: st.checkOutTime || '12:00 NN' }); }
+    return ctx;
+  }
+  /* a message the business sends without anyone typing it right now (auto-reply, timed stay message or scheduled message) */
+  async function postAuto(t, text, how, by, mail) {
+    var cat = await catalog(), bn = bizName(cat, t.bizId);
+    var m = { id: env.uuid(), threadId: t.id, at: now(), role: how === 'scheduled' ? 'manager' : 'auto', name: how === 'scheduled' && by ? by : bn, email: '', text: String(text).slice(0, 1500), auto: how };
+    await env.db.put(T.msg, m); t.updated = m.at; t.last = { text: m.text.slice(0, 140), name: m.name, role: m.role, at: m.at }; await env.db.put(T.thr, t);
+    await event('message', bn + ': ' + m.text.slice(0, 120), ['cust:' + t.email], t.ref, t.bizId, mail ? ['cust:' + t.email] : [], mail ? 'Message from ' + bn + (t.ref ? ' about ' + t.ref : '') : '', mail ? m.text + '\n\nReply in the app (My Bookings → Message host).' : '', '');
+    return m;
+  }
+  /* the conversation of a booking, or a saved conversation (no permission check: callers check) */
+  async function threadOf(ref, threadId) {
+    if (threadId) return await env.db.get(T.thr, threadId);
+    var b = await env.db.get(T.book, ref); if (!b) return null; var t = await env.db.get(T.thr, 'T-' + b.ref);
+    return t || { id: 'T-' + b.ref, type: 'order', ref: b.ref, bizId: b.bizId, email: b.email, name: b.customer.name, created: now(), updated: now(), last: null };
+  }
+  /* a customer just wrote: greeting (first message), away message (outside opening hours), keyword answers */
+  async function autoReply(t, text, first) {
+    if (!t || (t.type !== 'order' && t.type !== 'inquiry')) return;
+    var cfg = await autoCfg(t.bizId), cat = await catalog(), z = biz(cat, t.bizId), b = t.ref ? await env.db.get(T.book, t.ref) : null, ctx = await tplCtx(t, b), sent = 0;
+    if (!t.greeted && first && (cfg.greet.on || cfg.away.on)) {
+      if (cfg.away.on && cfg.away.text && closedNow(z)) { await postAuto(t, fillTpl(cfg.away.text, ctx), 'away'); await env.cache.put('aaway_' + t.id, '1', 6 * 3600); sent++; }
+      else if (cfg.greet.on && cfg.greet.text) { await postAuto(t, fillTpl(cfg.greet.text, ctx), 'greeting'); sent++; }
+      t.greeted = now(); await env.db.put(T.thr, t);
+    } else if (cfg.away.on && cfg.away.text && closedNow(z) && !(await env.cache.get('aaway_' + t.id))) { await env.cache.put('aaway_' + t.id, '1', 6 * 3600); await postAuto(t, fillTpl(cfg.away.text, ctx), 'away'); sent++; }
+    var low2 = ' ' + String(text).toLowerCase().replace(/[^a-z0-9ñ]+/g, ' ') + ' ';
+    for (var i = 0; i < cfg.keywords.length && sent < 3; i++) { var k = cfg.keywords[i];
+      var hit = String(k.words || '').toLowerCase().split(',').map(function (w) { return w.trim().replace(/[^a-z0-9ñ ]+/g, ' ').trim(); }).filter(Boolean).some(function (w) { return low2.indexOf(' ' + w + ' ') >= 0; });
+      if (hit && k.reply && !(await env.cache.get('akw_' + t.id + '_' + i))) { await env.cache.put('akw_' + t.id + '_' + i, '1', 600); await postAuto(t, fillTpl(k.reply, ctx), 'keyword'); sent++; break; } }
+  }
+  /* scheduled messages that are due, and the timed stay messages (before check-in, check-in day, after check-out) */
+  async function sweepSched(force) {
+    if (!force && (await env.cache.get('sweepsched'))) return; await env.cache.put('sweepsched', '1', 120);
+    var t0 = Date.parse(now()), S = (await env.db.kvGet('sched')) || [], changed = false;
+    for (var i = 0; i < S.length; i++) { var s = S[i]; if (s.status !== 'pending' || Date.parse(s.at) > t0) continue;
+      try { var th = await threadOf(s.ref, s.threadId); if (th) { await postAuto(th, s.text, 'scheduled', s.by, true); s.status = 'sent'; } else s.status = 'failed'; } catch (x) { s.status = 'failed'; console.error('sched', x.message); }
+      s.sentAt = now(); changed = true; }
+    if (changed) await env.db.kvPut('sched', S.filter(function (s) { return s.status === 'pending' || t0 - Date.parse(s.sentAt || s.at) < 30 * 864e5; }));
+    var A2 = await autoAll(), c = phClock(), today = env.today();
+    var list = (await allBookings()).filter(function (b) { var a = A2[b.bizId]; return b.kind === 'stay' && a && a.stay && Rules.GUIDE_OPEN.indexOf(b.status) >= 0; });
+    for (var j = 0; j < list.length; j++) { var b = list[j], cfg = await autoCfg(b.bizId), l = b.lines[0] || {}, ci = String(l.start).slice(0, 10), co = String(l.end).slice(0, 10), done = b.autoSent || {};
+      var due = { before: today >= dayAdd(ci, -Math.max(1, Math.min(14, +cfg.stay.before.days || 1))) && today < ci, checkin: today === ci && b.status !== 'Checked Out', after: today >= co && today <= dayAdd(co, 2) };
+      for (var k in due) { if (!due[k] || done[k] || !cfg.stay[k].on || !cfg.stay[k].text || c.hm < AUTO_STAY[k]) continue;
+        try { var tt = await threadOf(b.ref); await postAuto(tt, fillTpl(cfg.stay[k].text, await tplCtx(tt, b)), 'stay-' + k, '', true); await patch(T.book, b.ref, function (r) { r.autoSent = Object.assign(r.autoSent || {}, (function () { var o = {}; o[k] = now(); return o; })()); }); done[k] = 1; }
+        catch (x) { console.error('stay message', x.message); } }
+    }
+  }
+  A.mAuto = async function (p) { var who = await auth(p.token, 'manager'); return { auto: await autoCfg(who.bizId), scheduled: ((await env.db.kvGet('sched')) || []).filter(function (s) { return s.bizId === who.bizId; }).sort(function (a, b) { return a.at.localeCompare(b.at); }) }; };
+  A.mSaveAuto = async function (p) {
+    var who = await auth(p.token, 'manager'), a = p.auto || {}, o = autoDefault(), tx = function (v) { return str(v, 1000); };
+    o.away = { on: !!(a.away || {}).on, text: tx((a.away || {}).text) }; o.greet = { on: !!(a.greet || {}).on, text: tx((a.greet || {}).text) };
+    if (o.away.on && !o.away.text) err('Write your away message, or turn it off.'); if (o.greet.on && !o.greet.text) err('Write your greeting, or turn it off.');
+    o.keywords = (a.keywords || []).slice(0, 15).map(function (k) { return { words: str(k.words, 120), reply: tx(k.reply) }; }).filter(function (k) { return k.words || k.reply; });
+    o.keywords.forEach(function (k) { if (!k.words || !k.reply) err('Each keyword reply needs keywords and a reply.'); });
+    var s = a.stay || {}; ['before', 'checkin', 'after'].forEach(function (k) { var x = s[k] || {}; o.stay[k] = { on: !!x.on, text: tx(x.text) }; if (k === 'before') o.stay[k].days = Math.max(1, Math.min(14, Math.round(+x.days || 1))); if (o.stay[k].on && !o.stay[k].text) err('Write the ' + { before: 'before check-in', checkin: 'check-in day', after: 'after check-out' }[k] + ' message, or turn it off.'); });
+    var all = await autoAll(); o.updated = now(); all[who.bizId] = o; await env.db.kvPut('autoreply', all); return { auto: o };
+  };
+  A.mSchedule = async function (p) {
+    var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); var t = await threadFor(who, p.threadId ? { threadId: p.threadId } : { ref: p.ref }), text = String(p.text || '').trim().slice(0, 1500), at = Date.parse(p.at);
+    if (t.type === 'rider') err('Schedule messages to customers only.'); if (!text) err('Type the message.');
+    if (!(at > Date.parse(now()) + 60000)) err('Pick a time in the future.'); if (at > Date.parse(now()) + 180 * 864e5) err('Pick a time within the next 6 months.');
+    var S = (await env.db.kvGet('sched')) || []; if (S.filter(function (s) { return s.bizId === t.bizId && s.status === 'pending'; }).length >= 50) err('You have 50 scheduled messages waiting. Cancel some first.');
+    var s = { id: env.uuid(), bizId: t.bizId, threadId: t.created && (await env.db.get(T.thr, t.id)) ? t.id : '', ref: t.ref || '', to: t.name || t.email, at: new Date(at).toISOString(), text: text, by: who.name || who.email, status: 'pending', created: now() };
+    S.push(s); await env.db.kvPut('sched', S); return { scheduled: s };
+  };
+  A.mUnschedule = async function (p) { var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); var S = (await env.db.kvGet('sched')) || [], s = S.filter(function (x) { return x.id === p.id && x.bizId === who.bizId; })[0];
+    if (!s || s.status !== 'pending') err('This message was already sent or cancelled.'); s.status = 'cancelled'; s.sentAt = now(); await env.db.kvPut('sched', S); return {}; };
   /* ===== core module: rider actions (sign-in, offers, deliveries, location) ===== */
   /* Riders: sign in with email + password */
   A.riderLogin = async function (p) {
@@ -3224,6 +3313,7 @@ function createCore(env) {
       try { var md = (await merchantsDue()).filter(function (m) { return m.net > 0; }), mk = 'merchantsdue_' + env.today(); if (md.length && !(await env.cache.get(mk))) { await env.cache.put(mk, '1', 86400); var tot = Rules.r2(md.reduce(function (s, m) { return s + m.net; }, 0)); await event('payout', 'Merchant payouts due today: ' + md.map(function (m) { return m.name + ' P' + m.net; }).join(', ') + ' (total P' + tot + '). Download the CSV in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Merchant payouts due today (P' + tot + ')', md.map(function (m) { return m.name + ': P' + m.net + ' (' + m.n + ' transactions) -> ' + (m.bank.bank ? m.bank.bank + ' ' + m.bank.accountNo + ' (' + m.bank.accountName + ')' : 'NO PAYOUT ACCOUNT SAVED'); }).join('\n') + '\n\nOpen Super Admin → Payouts to download the CSV and record the payouts.', ''); } } catch (x) { }
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
       /* closed in the last 3 days without payment: a payment may still have gone through (and must be refunded) */
+      try { await sweepSched(true); } catch (x) { console.error('sweepSched', x.message); }
       try { await sweepRequests(true); } catch (x) { console.error('sweepRequests', x.message); }
       var seenL = {}, closed = (await allBookings()).filter(function (b) { return ['Cancelled', 'Rejected', 'Expired'].indexOf(b.status) >= 0 && b.payMethod === 'online' && b.hitpayId && b.payStatus !== 'Paid' && b.payStatus !== 'Refunded' && !b.latePaid && Date.parse(now()) - Date.parse(b.updated) < 3 * 864e5; });
       for (var c = 0; c < closed.length; c++) { if (seenL[closed[c].group]) continue; seenL[closed[c].group] = 1; try { await checkLate(closed[c].group); } catch (x) { console.error('late payment check', x.message); } }
@@ -3934,7 +4024,7 @@ const Chat = {
     const head = rider ? (role === 'rider' ? (t.with === 'customer' ? 'Customer · ' + t.name : bizName(t.bizId)) : 'Your rider') : bizName(t.bizId);
     const html = `<div class="sbody chat"><span class="brandl">${t.type === 'inquiry' ? 'Inquiry' : (rider ? 'Rider chat · ' : 'Order ') + esc(t.ref)}</span><h2>${esc(head)}</h2>
       <p class="hint">${rider ? 'Between the rider and ' + (t.with === 'customer' ? esc(t.name) : esc(bizName(t.bizId))) + ' only (Beyond Tech Solutions Super Admins can read it)' : esc(t.name) + ' · visible to the customer, ' + esc(bizName(t.bizId)) + ' and Beyond Tech Solutions Super Admins'}</p>
-      <div class="clog" id="chatLog">${msgs.map(m => `<div class="cm ${m.email && m.email === meEmail ? 'me' : ''}"><b>${esc(m.name)} <i>${esc(Rules.ROLE_LABEL[m.role] || (m.role === 'customer' ? 'Customer' : m.role))}</i></b>${esc(m.text)}<small>${new Date(m.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></div>`).join('') || '<div class="empty" style="padding:20px">Say hello. Messages are saved with this ' + (t.type === 'inquiry' ? 'inquiry' : 'order') + '.</div>'}</div>
+      <div class="clog" id="chatLog">${msgs.map(m => `<div class="cm ${m.email && m.email === meEmail ? 'me' : ''}"><b>${esc(m.name)} <i>${esc(m.auto ? (m.auto === 'scheduled' ? 'Scheduled message' : 'Automatic message') : Rules.ROLE_LABEL[m.role] || (m.role === 'customer' ? 'Customer' : m.role))}</i></b>${esc(m.text)}<small>${new Date(m.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></div>`).join('') || '<div class="empty" style="padding:20px">Say hello. Messages are saved with this ' + (t.type === 'inquiry' ? 'inquiry' : 'order') + '.</div>'}</div>
       <form class="cform" id="chatForm"><textarea id="chatT" rows="1" maxlength="1500" placeholder="Write a message…"></textarea><button class="btn" aria-label="Send">${ic('arrow')}</button></form></div>`;
     if (first || !$('#chatLog')) openSheet(html); else { const keep = $('#chatT').value; $('#sheet').innerHTML = `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html; $('#chatT').value = keep; }
     const log = $('#chatLog'); log.scrollTop = log.scrollHeight;
@@ -4605,7 +4695,7 @@ function vDelivery() {
   wireDelFees(F);
 }
 /* Settings: one section at a time (Business, Hours & ordering, Payments & payout, Delivery fees, Rewards, Notifications, Team) */
-const MSECS = () => [['business', 'store', 'Business'], ['hours', 'clock', 'Hours & ordering'], ['payments', 'wallet', 'Payments & payout'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ...(CAT.stays.some(x => x.bizId === MP.me.bizId) ? [['guide', 'pin', 'Arrival guide']] : []), ['rewards', 'star', 'Rewards'], ['notifications', 'bell', 'Notifications'], ['team', 'users', 'Team']];
+const MSECS = () => [['business', 'store', 'Business'], ['hours', 'clock', 'Hours & ordering'], ['payments', 'wallet', 'Payments & payout'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ...(CAT.stays.some(x => x.bizId === MP.me.bizId) ? [['guide', 'pin', 'Arrival guide']] : []), ['messages', 'chat', 'Auto-replies'], ['rewards', 'star', 'Rewards'], ['notifications', 'bell', 'Notifications'], ['team', 'users', 'Team']];
 function msecBar() { MP.sset = MP.sset || 'business'; return `<div class="kpills ssecs">${MSECS().map(x => `<button type="button" class="${MP.sset === x[0] ? 'on' : ''}" data-msec="${x[0]}">${ic(x[1], 15)} ${x[2]}</button>`).join('')}</div>`; }
 function msecWire() {
   document.querySelectorAll('#pbody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === MP.sset ? '' : 'none'; });
@@ -4619,7 +4709,7 @@ function msecWire() {
 }
 async function vStore() {
   if (isAdm()) { MP.sset = MP.sset || 'business'; navTrack('msec', MP.sset, k => { MP.sset = k; vStore(); });
-    if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
+    if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide' || MP.sset === 'messages') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : MP.sset === 'messages' ? vAuto() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
   if (!isAdm()) { $('#pbody').innerHTML = '<div class="empty">Store settings are for the Merchant Admin.</div>'; return; }
   $('#pbody').innerHTML = '<div class="empty">Loading…</div>';
   let info; try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
@@ -4786,6 +4876,49 @@ async function vGuide() {
     loading(true, 'Saving…'); try { await api('mSaveGuide', { token: MP.token, stayId: MP.gStay, guide }); loading(false); toast('Arrival guide saved'); } catch (x) { loading(false); $('#gdErr').textContent = x.message; } };
 }
 
+
+/* Settings → Auto-replies: away message, greeting, keyword replies, timed stay messages, scheduled messages */
+async function vAuto() {
+  $('#pbody').innerHTML = '<div class="empty">Loading…</div>';
+  let r; try { r = await api('mAuto', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const A = r.auto, hasStays = CAT.stays.some(x => x.bizId === MP.me.bizId), mgr = MP.me.role === 'manager' || MP.me.role === 'super';
+  MP.akw = MP.akw && MP.akwFor === A.updated ? MP.akw : A.keywords.map(k => ({ ...k })); MP.akwFor = A.updated;
+  const tog = (id, on, label) => `<label class="ibook"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> <b>${label}</b></label>`;
+  const tags = `<p class="hint">You can use {name} (guest's first name), {business}, {ref}${hasStays ? ', {stay}, {checkin}, {checkout}, {checkinTime}, {checkoutTime}' : ''}.</p>`;
+  const kwRows = () => MP.akw.map((k, i) => `<div class="kwrow"><div class="field"><label>When a message mentions</label><input data-kw="${i}" data-f="words" value="${esc(k.words || '')}" placeholder="wifi, password, internet"></div><div class="field"><label>Reply with</label><textarea data-kw="${i}" data-f="reply" rows="2" placeholder="The Wi-Fi details are in your Arrival guide (My Bookings → Arrival guide).">${esc(k.reply || '')}</textarea></div><button type="button" class="btn ghost sm" data-kwdel="${i}">Remove</button></div>`).join('') || '<p class="hint">No keyword replies yet.</p>';
+  const fmt = d => new Date(d).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const pend = r.scheduled.filter(s => s.status === 'pending'), past = r.scheduled.filter(s => s.status !== 'pending').slice(-5).reverse();
+  const targets = [...MP.threads.filter(t => t.type !== 'rider').map(t => ({ v: 'thr:' + t.id, l: (t.name || '') + ' · ' + (t.type === 'inquiry' ? 'Inquiry' : t.ref) })),
+    ...MP.bookings.filter(b => !Rules.CLOSED.includes(b.status) && !MP.threads.some(t => t.ref === b.ref)).map(b => ({ v: 'ref:' + b.ref, l: b.customer.name + ' · ' + b.ref }))];
+  const later = new Date(Date.now() + 864e5), dflt = new Date(later.getTime() - later.getTimezoneOffset() * 6e4).toISOString().slice(0, 11) + '09:00';
+  $('#pbody').innerHTML = `${mgr ? `<div class="acard"><h3><span class="hl">${ic('clock')} Away message</span></h3><p class="hint">Sent when a customer writes outside your opening hours (Settings → Hours & ordering). At most once every 6 hours per conversation.</p>${tog('auAwayOn', A.away.on, 'Send an away message')}<div class="field mt"><textarea id="auAway" rows="3" maxlength="1000" placeholder="Hi {name}! We're closed right now. We'll reply as soon as we open.">${esc(A.away.text)}</textarea></div></div>
+    <div class="acard"><h3><span class="hl">${ic('chat')} Greeting</span></h3><p class="hint">Sent once, right after a customer's first message in a new conversation.</p>${tog('auGreetOn', A.greet.on, 'Send a greeting')}<div class="field mt"><textarea id="auGreet" rows="3" maxlength="1000" placeholder="Hi {name}, thanks for your message! We usually reply within an hour.">${esc(A.greet.text)}</textarea></div></div>
+    <div class="acard"><h3><span class="hl">${ic('tag')} Keyword replies</span></h3><p class="hint">Instant answers to common questions. Separate keywords with commas; the first matching reply is sent.</p><div id="auKw">${kwRows()}</div><button type="button" class="btn ghost sm mt" id="auKwAdd">${ic('plus', 15)} Add keyword reply</button></div>
+    ${hasStays ? `<div class="acard"><h3><span class="hl">${ic('bed')} Stay messages</span></h3><p class="hint">Sent automatically to guests with a confirmed booking (in the app and by email).</p>
+      ${tog('auBeforeOn', A.stay.before.on, 'Before check-in')} <select id="auDays" style="width:auto;display:inline-block;margin-left:6px">${[1, 2, 3, 5, 7].map(d => `<option value="${d}" ${+A.stay.before.days === d ? 'selected' : ''}>${d} day${d > 1 ? 's' : ''} before, 8 AM</option>`).join('')}</select>
+      <div class="field mt"><textarea id="auBefore" rows="3" maxlength="1000" placeholder="Hi {name}! We're excited to host you at {stay} on {checkin}. Check-in is from {checkinTime}. Your Arrival guide has directions and check-in details.">${esc(A.stay.before.text)}</textarea></div>
+      ${tog('auCheckinOn', A.stay.checkin.on, 'On check-in day (8 AM)')}<div class="field mt"><textarea id="auCheckin" rows="3" maxlength="1000" placeholder="Good morning {name}! Your room at {stay} is ready from {checkinTime}. Message us when you're on your way.">${esc(A.stay.checkin.text)}</textarea></div>
+      ${tog('auAfterOn', A.stay.after.on, 'After check-out (1 PM)')}<div class="field mt"><textarea id="auAfter" rows="3" maxlength="1000" placeholder="Thank you for staying with us, {name}! We hope to see you again.">${esc(A.stay.after.text)}</textarea></div></div>` : ''}
+    ${tags}<div class="err" id="auErr"></div><div class="savebar show"><span>${A.updated ? 'Last saved ' + esc(fmt(A.updated)) : 'Auto-replies'}</span><button class="btn sm" id="auSave">Save auto-replies</button></div>` : ''}
+    <div class="acard"><h3><span class="hl">${ic('cal')} Scheduled messages</span></h3><p class="hint">Write a message now and send it later, to a customer you have a booking or conversation with.</p>
+      ${targets.length ? `<div class="field mt"><label>To</label><select id="scTo">${targets.map(t => `<option value="${esc(t.v)}">${esc(t.l)}</option>`).join('')}</select></div>
+      <div class="field"><label>Send on</label><input type="datetime-local" id="scAt" value="${dflt}"></div><div class="field"><label>Message</label><textarea id="scText" rows="3" maxlength="1500" placeholder="Hi! Just a reminder that…"></textarea></div><div class="err" id="scErr"></div><button type="button" class="btn sm" id="scGo">Schedule message</button>` : '<p class="hint">No customers to message yet. Customers you have bookings or conversations with appear here.</p>'}
+      <h3 class="mt">Waiting to send (${pend.length})</h3>${pend.map(s => `<div class="kwrow"><div><b>${esc(fmt(s.at))}</b> · to ${esc(s.to)}${s.ref ? ' · ' + esc(s.ref) : ''}<p class="hint" style="margin:4px 0">${esc(s.text)}</p></div><button type="button" class="btn ghost sm" data-scx="${esc(s.id)}">Cancel</button></div>`).join('') || '<p class="hint">Nothing scheduled.</p>'}
+      ${past.length ? `<h3 class="mt">Recent</h3>${past.map(s => `<p class="hint">${esc(fmt(s.sentAt || s.at))} · ${esc(s.to)} · ${s.status === 'sent' ? 'Sent' : s.status === 'cancelled' ? 'Cancelled' : 'Not sent'}: ${esc(s.text.slice(0, 80))}</p>`).join('')}` : ''}</div>`;
+  const syncKw = () => document.querySelectorAll('[data-kw]').forEach(e => { MP.akw[+e.dataset.kw][e.dataset.f] = e.value; });
+  const wireKw = () => { document.querySelectorAll('[data-kwdel]').forEach(b => b.onclick = () => { syncKw(); MP.akw.splice(+b.dataset.kwdel, 1); $('#auKw').innerHTML = kwRows(); wireKw(); }); };
+  if (mgr) { wireKw();
+    $('#auKwAdd').onclick = () => { syncKw(); if (MP.akw.length >= 15) return toast('Up to 15 keyword replies.'); MP.akw.push({ words: '', reply: '' }); $('#auKw').innerHTML = kwRows(); wireKw(); };
+    $('#auSave').onclick = async () => { syncKw(); const v = id => ($('#' + id) || {}).value || '', c = id => !!($('#' + id) || {}).checked;
+      const auto = { away: { on: c('auAwayOn'), text: v('auAway').trim() }, greet: { on: c('auGreetOn'), text: v('auGreet').trim() }, keywords: MP.akw.filter(k => (k.words || '').trim() || (k.reply || '').trim()),
+        stay: hasStays ? { before: { on: c('auBeforeOn'), days: +v('auDays') || 1, text: v('auBefore').trim() }, checkin: { on: c('auCheckinOn'), text: v('auCheckin').trim() }, after: { on: c('auAfterOn'), text: v('auAfter').trim() } } : A.stay };
+      loading(true, 'Saving…'); try { await api('mSaveAuto', { token: MP.token, auto }); loading(false); MP.akw = null; toast('Auto-replies saved'); vStore(); } catch (x) { loading(false); $('#auErr').textContent = x.message; } };
+  }
+  if ($('#scGo')) $('#scGo').onclick = async () => { const to = $('#scTo').value, at = new Date($('#scAt').value);
+    if (isNaN(at)) return ($('#scErr').textContent = 'Pick the date and time.');
+    loading(true, 'Scheduling…'); try { await api('mSchedule', { token: MP.token, [to.startsWith('thr:') ? 'threadId' : 'ref']: to.slice(4), at: at.toISOString(), text: $('#scText').value }); loading(false); toast('Message scheduled'); vStore(); } catch (x) { loading(false); $('#scErr').textContent = x.message; } };
+  document.querySelectorAll('[data-scx]').forEach(b => b.onclick = async () => { try { await api('mUnschedule', { token: MP.token, id: b.dataset.scx }); toast('Scheduled message cancelled'); vStore(); } catch (x) { toast(x.message); } });
+}
 
 </script>
 </body>

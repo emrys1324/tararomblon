@@ -767,3 +767,6 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
 .rqline{display:flex;gap:6px;align-items:flex-start;margin:8px 0}
 .sbtabs{display:grid;grid-template-columns:1fr 1fr;border-radius:12px}.sbtabs button{justify-content:center}
 .guide{display:grid;gap:10px;margin-top:8px}.grow{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}.grow p{margin:4px 0 0;white-space:pre-line}
+.kwrow{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.kwrow>.field,.kwrow>div{flex:1 1 220px;margin:0}
+.kwrow>button{align-self:center}

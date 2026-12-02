@@ -1191,6 +1191,47 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   for (let i = 0; i < 25; i++) await ok('logIssue', { kind: 'geolocation', msg: 'spam ' + i });
   const mpIss = (await ok('adminIssues', { token: admin })).issues; assert(mpIss.length === 20 && mpIss[mpIss.length - 1].kind === 'google-places', 'problem log is rate limited (20 a minute) and newest first');
   await fails('adminIssues', { token: pmH }, /.+/); assert(!(await ok('adminIssues', { token: admin, clear: true })).issues.length && !(await ok('adminIssues', { token: admin })).issues.length, 'only Super Admin reads and clears the map problem log');
+
+  console.log('Auto-replies and scheduled messages');
+  const RealDate = Date, freeze = iso => { const t = RealDate.parse(iso); global.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(t); } static now() { return t; } }; }, unfreeze = () => { global.Date = RealDate; };
+  const tMsgs = ref => DB.messages.map(r => r.data).filter(m => m.threadId === 'T-' + ref).sort((a, b) => a.at.localeCompare(b.at));
+  const aref = rq.refs[0];
+  await fails('mSaveAuto', { token: hmgr, auto: { away: { on: true, text: '' } } }, /away message/);
+  await fails('mSaveAuto', { token: hmgr, auto: { keywords: [{ words: 'wifi', reply: '' }] } }, /keywords and a reply/);
+  await fails('mSaveAuto', { token: cust, auto: {} }, /.+/);
+  await ok('mSaveAuto', { token: hmgr, auto: { away: { on: true, text: 'Hi {name}! We are closed right now and will reply when we open.' }, greet: { on: true, text: 'Hi {name}, thanks for messaging {business}!' },
+    keywords: [{ words: 'wifi, wi-fi, password', reply: 'The Wi-Fi details are in your Arrival guide for {ref}.' }],
+    stay: { before: { on: true, days: 2, text: 'Hi {name}! See you at {stay} on {checkin}, check-in from {checkinTime}.' }, checkin: { on: true, text: 'Today is the day, {name}!' }, after: { on: true, text: 'Thank you for staying, {name}!' } } } });
+  const au = await ok('mAuto', { token: hmgr }); assert(au.auto.greet.on && au.auto.keywords.length === 1 && au.auto.stay.before.days === 2, 'host saves auto-replies');
+  await ok('send', { token: cust, ref: aref, text: 'Hello! Is early check-in possible?' });
+  let am = tMsgs(aref); assert(am.length === 2 && am[1].auto === 'greeting' && /^Hi Ana, thanks for messaging Hiraya/.test(am[1].text) && !/\{/.test(am[1].text), 'first message: greeting sent with the guest name filled in');
+  await ok('send', { token: cust, ref: aref, text: 'Also what is the WiFi password?' }); am = tMsgs(aref);
+  assert(am.length === 4 && am[3].auto === 'keyword' && am[3].text === 'The Wi-Fi details are in your Arrival guide for ' + aref + '.', 'keyword reply answers the Wi-Fi question; no second greeting');
+  await ok('send', { token: cust, ref: aref, text: 'wifi password again?' }); assert(tMsgs(aref).length === 5, 'the same keyword reply is not repeated within 10 minutes');
+  await ok('send', { token: cust, ref: aref, text: 'I need a password reset for passwords' }); assert(tMsgs(aref).length === 6, 'keywords match whole words only');
+  const hz = (await ok('getCatalog')).catalog.businesses.find(z => z.id === 'hiraya'), closedAll = {}; ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].forEach(d => closedAll[d] = { closed: true });
+  await ok('mSaveStore', { token: hmgr, fields: { name: hz.name, hours: closedAll } });
+  await ok('send', { token: cust, ref: aref, text: 'Are you there?' }); am = tMsgs(aref); assert(am[am.length - 1].auto === 'away' && /closed right now/.test(am[am.length - 1].text), 'outside opening hours: away message');
+  await ok('send', { token: cust, ref: aref, text: 'Hello?' }); assert(tMsgs(aref).length === am.length + 1, 'away message at most once every 6 hours');
+  const openAll = {}; Object.keys(closedAll).forEach(d => openAll[d] = { open: '00:00', close: '23:59' }); await ok('mSaveStore', { token: hmgr, fields: { name: hz.name, hours: openAll } });
+  // scheduled messages
+  await fails('mSchedule', { token: hmgr, ref: aref, at: new Date(Date.now() - 6e4).toISOString(), text: 'x' }, /future/);
+  await fails('mSchedule', { token: hmgr, ref: aref, at: new Date(Date.now() + 36e5).toISOString(), text: '' }, /Type the message/);
+  await fails('mSchedule', { token: pm2, ref: aref, at: new Date(Date.now() + 36e5).toISOString(), text: 'hi' }, /.+/);
+  const sc1 = await ok('mSchedule', { token: hmgr, ref: aref, at: new Date(Date.now() + 5 * 6e4).toISOString(), text: 'Reminder: the ferry leaves at 6 AM.' });
+  const sc2 = await ok('mSchedule', { token: hmgr, ref: aref, at: new Date(Date.now() + 10 * 6e4).toISOString(), text: 'This one is cancelled' });
+  await ok('mUnschedule', { token: hmgr, id: sc2.scheduled.id }); await fails('mUnschedule', { token: hmgr, id: sc2.scheduled.id }, /already sent or cancelled/);
+  assert((await ok('mAuto', { token: hmgr })).scheduled.filter(s => s.status === 'pending').length === 1, 'host sees the waiting message; the cancelled one is not pending');
+  const scM = MAILS.length; await runCron(); assert(!tMsgs(aref).some(m => m.auto === 'scheduled'), 'not sent before its time');
+  freeze(new RealDate(RealDate.now() + 6 * 6e4).toISOString()); await runCron(); unfreeze();
+  am = tMsgs(aref); assert(am.filter(m => m.auto === 'scheduled').length === 1 && am.some(m => m.text === 'Reminder: the ferry leaves at 6 AM.') && !am.some(m => m.text === 'This one is cancelled') && MAILS.slice(scM).some(m => m.to[0] === 'ana@mail.com' && /Reminder: the ferry/.test(m.text)), 'scheduled message sent on time (in the app and by email); cancelled one never sent');
+  // timed stay messages (check-in ph(200), check-out ph(202))
+  const atPH = (d, hm) => new RealDate(ph(d) + 'T' + hm + ':00+08:00').toISOString(), nStay = k => tMsgs(aref).filter(m => m.auto === 'stay-' + k).length;
+  freeze(atPH(198, '07:30')); await runCron(); unfreeze(); assert(nStay('before') === 0, 'before check-in message waits until 8 AM');
+  freeze(atPH(198, '09:00')); await runCron(); await runCron(); unfreeze();
+  assert(nStay('before') === 1 && tMsgs(aref).find(m => m.auto === 'stay-before').text.includes('Hiraya') && !/\{/.test(tMsgs(aref).find(m => m.auto === 'stay-before').text), 'two days before check-in: message sent once, with the stay name and date');
+  freeze(atPH(200, '08:05')); await runCron(); unfreeze(); assert(nStay('checkin') === 1 && nStay('after') === 0, 'check-in day message');
+  freeze(atPH(202, '13:30')); await runCron(); unfreeze(); assert(nStay('after') === 1, 'after check-out message');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

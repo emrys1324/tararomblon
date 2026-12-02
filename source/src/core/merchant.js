@@ -180,7 +180,7 @@
   A.riders = async function (p) { var who = await auth(p.token); if (['super', 'manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); return { riders: (await staffAll()).filter(function (s) { return s.role === 'rider' && (!s.bizId || s.bizId === who.bizId || who.role === 'super'); }).map(pubStaff) }; };
   /* merchant */
   A.mBookings = async function (p) {
-    var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers(); await sweepRequests();
+    var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers(); await sweepRequests(); try { await sweepSched(); } catch (x) { }
     var list = (await allBookings()).filter(function (b) { return b.bizId === who.bizId && !(b.dispatch && ((b.status === 'Finding Rider' && !bizCanAssign(b)) || (b.status === 'Awaiting Payment' && b.payMethod === 'online') || (b.status === 'Cancelled' && !b.rider && (b.history || []).every(function (h) { return h.status !== 'New' && h.status !== 'Accepted'; })))); });
     if (who.role === 'staff') list = list.filter(function (b) { return Rules.CLOSED.indexOf(b.status) < 0 || b.created.slice(0, 10) === td || String(b.updated || '').slice(0, 10) === td; });
     var Sb = Rules.stampsOf(biz(await catalog(), who.bizId)), stByEmail = {};
@@ -374,3 +374,88 @@
     return { guide: o };
   };
 
+  /* ---------- auto-replies and scheduled messages ---------- */
+  var AUTO_STAY = { before: '08:00', checkin: '08:00', after: '13:00' };   /* earliest time of day (Manila) each stay message goes out */
+  function autoDefault() { return { away: { on: false, text: '' }, greet: { on: false, text: '' }, keywords: [], stay: { before: { on: false, days: 1, text: '' }, checkin: { on: false, text: '' }, after: { on: false, text: '' } } }; }
+  async function autoAll() { return (await env.db.kvGet('autoreply')) || {}; }
+  async function autoCfg(bizId) { var c = (await autoAll())[bizId] || {}, d = autoDefault(); return { away: Object.assign(d.away, c.away), greet: Object.assign(d.greet, c.greet), keywords: c.keywords || [], stay: { before: Object.assign(d.stay.before, (c.stay || {}).before), checkin: Object.assign(d.stay.checkin, (c.stay || {}).checkin), after: Object.assign(d.stay.after, (c.stay || {}).after) } }; }
+  function phClock() { var d = new Date(Date.parse(now()) + 8 * 36e5); return { day: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getUTCDay()], hm: d.toISOString().slice(11, 16), date: d.toISOString().slice(0, 10) }; }
+  /* outside the opening hours set in Settings → Hours (no hours saved = never "away") */
+  function closedNow(z) {
+    if (!z || !z.hours) return false; var c = phClock(), h = z.hours[c.day]; if (!h || h.closed) return true;
+    return h.close > h.open ? !(c.hm >= h.open && c.hm < h.close) : !(c.hm >= h.open || c.hm < h.close);
+  }
+  function dayAdd(d, n) { var x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+  function niceDate(d) { var x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); return isNaN(x) ? String(d || '') : x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); }
+  function fillTpl(text, ctx) { return String(text || '').replace(/\{(\w+)\}/g, function (m, k) { return ctx[k] != null && ctx[k] !== '' ? String(ctx[k]) : m; }); }
+  async function tplCtx(t, b) {
+    var cat = await catalog(), ctx = { name: String((b ? b.customer.name : t.name) || '').split(' ')[0] || 'there', business: bizName(cat, t.bizId), ref: (b && b.ref) || t.ref || '' };
+    if (b && b.kind === 'stay') { var l = b.lines[0] || {}, st = cat.stays.filter(function (x) { return x.id === l.itemId; })[0] || {};
+      Object.assign(ctx, { stay: st.name || l.name || '', checkin: niceDate(l.start), checkout: niceDate(l.end), checkinTime: st.checkInTime || '2:00 PM', checkoutTime: st.checkOutTime || '12:00 NN' }); }
+    return ctx;
+  }
+  /* a message the business sends without anyone typing it right now (auto-reply, timed stay message or scheduled message) */
+  async function postAuto(t, text, how, by, mail) {
+    var cat = await catalog(), bn = bizName(cat, t.bizId);
+    var m = { id: env.uuid(), threadId: t.id, at: now(), role: how === 'scheduled' ? 'manager' : 'auto', name: how === 'scheduled' && by ? by : bn, email: '', text: String(text).slice(0, 1500), auto: how };
+    await env.db.put(T.msg, m); t.updated = m.at; t.last = { text: m.text.slice(0, 140), name: m.name, role: m.role, at: m.at }; await env.db.put(T.thr, t);
+    await event('message', bn + ': ' + m.text.slice(0, 120), ['cust:' + t.email], t.ref, t.bizId, mail ? ['cust:' + t.email] : [], mail ? 'Message from ' + bn + (t.ref ? ' about ' + t.ref : '') : '', mail ? m.text + '\n\nReply in the app (My Bookings → Message host).' : '', '');
+    return m;
+  }
+  /* the conversation of a booking, or a saved conversation (no permission check: callers check) */
+  async function threadOf(ref, threadId) {
+    if (threadId) return await env.db.get(T.thr, threadId);
+    var b = await env.db.get(T.book, ref); if (!b) return null; var t = await env.db.get(T.thr, 'T-' + b.ref);
+    return t || { id: 'T-' + b.ref, type: 'order', ref: b.ref, bizId: b.bizId, email: b.email, name: b.customer.name, created: now(), updated: now(), last: null };
+  }
+  /* a customer just wrote: greeting (first message), away message (outside opening hours), keyword answers */
+  async function autoReply(t, text, first) {
+    if (!t || (t.type !== 'order' && t.type !== 'inquiry')) return;
+    var cfg = await autoCfg(t.bizId), cat = await catalog(), z = biz(cat, t.bizId), b = t.ref ? await env.db.get(T.book, t.ref) : null, ctx = await tplCtx(t, b), sent = 0;
+    if (!t.greeted && first && (cfg.greet.on || cfg.away.on)) {
+      if (cfg.away.on && cfg.away.text && closedNow(z)) { await postAuto(t, fillTpl(cfg.away.text, ctx), 'away'); await env.cache.put('aaway_' + t.id, '1', 6 * 3600); sent++; }
+      else if (cfg.greet.on && cfg.greet.text) { await postAuto(t, fillTpl(cfg.greet.text, ctx), 'greeting'); sent++; }
+      t.greeted = now(); await env.db.put(T.thr, t);
+    } else if (cfg.away.on && cfg.away.text && closedNow(z) && !(await env.cache.get('aaway_' + t.id))) { await env.cache.put('aaway_' + t.id, '1', 6 * 3600); await postAuto(t, fillTpl(cfg.away.text, ctx), 'away'); sent++; }
+    var low2 = ' ' + String(text).toLowerCase().replace(/[^a-z0-9ñ]+/g, ' ') + ' ';
+    for (var i = 0; i < cfg.keywords.length && sent < 3; i++) { var k = cfg.keywords[i];
+      var hit = String(k.words || '').toLowerCase().split(',').map(function (w) { return w.trim().replace(/[^a-z0-9ñ ]+/g, ' ').trim(); }).filter(Boolean).some(function (w) { return low2.indexOf(' ' + w + ' ') >= 0; });
+      if (hit && k.reply && !(await env.cache.get('akw_' + t.id + '_' + i))) { await env.cache.put('akw_' + t.id + '_' + i, '1', 600); await postAuto(t, fillTpl(k.reply, ctx), 'keyword'); sent++; break; } }
+  }
+  /* scheduled messages that are due, and the timed stay messages (before check-in, check-in day, after check-out) */
+  async function sweepSched(force) {
+    if (!force && (await env.cache.get('sweepsched'))) return; await env.cache.put('sweepsched', '1', 120);
+    var t0 = Date.parse(now()), S = (await env.db.kvGet('sched')) || [], changed = false;
+    for (var i = 0; i < S.length; i++) { var s = S[i]; if (s.status !== 'pending' || Date.parse(s.at) > t0) continue;
+      try { var th = await threadOf(s.ref, s.threadId); if (th) { await postAuto(th, s.text, 'scheduled', s.by, true); s.status = 'sent'; } else s.status = 'failed'; } catch (x) { s.status = 'failed'; console.error('sched', x.message); }
+      s.sentAt = now(); changed = true; }
+    if (changed) await env.db.kvPut('sched', S.filter(function (s) { return s.status === 'pending' || t0 - Date.parse(s.sentAt || s.at) < 30 * 864e5; }));
+    var A2 = await autoAll(), c = phClock(), today = env.today();
+    var list = (await allBookings()).filter(function (b) { var a = A2[b.bizId]; return b.kind === 'stay' && a && a.stay && Rules.GUIDE_OPEN.indexOf(b.status) >= 0; });
+    for (var j = 0; j < list.length; j++) { var b = list[j], cfg = await autoCfg(b.bizId), l = b.lines[0] || {}, ci = String(l.start).slice(0, 10), co = String(l.end).slice(0, 10), done = b.autoSent || {};
+      var due = { before: today >= dayAdd(ci, -Math.max(1, Math.min(14, +cfg.stay.before.days || 1))) && today < ci, checkin: today === ci && b.status !== 'Checked Out', after: today >= co && today <= dayAdd(co, 2) };
+      for (var k in due) { if (!due[k] || done[k] || !cfg.stay[k].on || !cfg.stay[k].text || c.hm < AUTO_STAY[k]) continue;
+        try { var tt = await threadOf(b.ref); await postAuto(tt, fillTpl(cfg.stay[k].text, await tplCtx(tt, b)), 'stay-' + k, '', true); await patch(T.book, b.ref, function (r) { r.autoSent = Object.assign(r.autoSent || {}, (function () { var o = {}; o[k] = now(); return o; })()); }); done[k] = 1; }
+        catch (x) { console.error('stay message', x.message); } }
+    }
+  }
+  A.mAuto = async function (p) { var who = await auth(p.token, 'manager'); return { auto: await autoCfg(who.bizId), scheduled: ((await env.db.kvGet('sched')) || []).filter(function (s) { return s.bizId === who.bizId; }).sort(function (a, b) { return a.at.localeCompare(b.at); }) }; };
+  A.mSaveAuto = async function (p) {
+    var who = await auth(p.token, 'manager'), a = p.auto || {}, o = autoDefault(), tx = function (v) { return str(v, 1000); };
+    o.away = { on: !!(a.away || {}).on, text: tx((a.away || {}).text) }; o.greet = { on: !!(a.greet || {}).on, text: tx((a.greet || {}).text) };
+    if (o.away.on && !o.away.text) err('Write your away message, or turn it off.'); if (o.greet.on && !o.greet.text) err('Write your greeting, or turn it off.');
+    o.keywords = (a.keywords || []).slice(0, 15).map(function (k) { return { words: str(k.words, 120), reply: tx(k.reply) }; }).filter(function (k) { return k.words || k.reply; });
+    o.keywords.forEach(function (k) { if (!k.words || !k.reply) err('Each keyword reply needs keywords and a reply.'); });
+    var s = a.stay || {}; ['before', 'checkin', 'after'].forEach(function (k) { var x = s[k] || {}; o.stay[k] = { on: !!x.on, text: tx(x.text) }; if (k === 'before') o.stay[k].days = Math.max(1, Math.min(14, Math.round(+x.days || 1))); if (o.stay[k].on && !o.stay[k].text) err('Write the ' + { before: 'before check-in', checkin: 'check-in day', after: 'after check-out' }[k] + ' message, or turn it off.'); });
+    var all = await autoAll(); o.updated = now(); all[who.bizId] = o; await env.db.kvPut('autoreply', all); return { auto: o };
+  };
+  A.mSchedule = async function (p) {
+    var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); var t = await threadFor(who, p.threadId ? { threadId: p.threadId } : { ref: p.ref }), text = String(p.text || '').trim().slice(0, 1500), at = Date.parse(p.at);
+    if (t.type === 'rider') err('Schedule messages to customers only.'); if (!text) err('Type the message.');
+    if (!(at > Date.parse(now()) + 60000)) err('Pick a time in the future.'); if (at > Date.parse(now()) + 180 * 864e5) err('Pick a time within the next 6 months.');
+    var S = (await env.db.kvGet('sched')) || []; if (S.filter(function (s) { return s.bizId === t.bizId && s.status === 'pending'; }).length >= 50) err('You have 50 scheduled messages waiting. Cancel some first.');
+    var s = { id: env.uuid(), bizId: t.bizId, threadId: t.created && (await env.db.get(T.thr, t.id)) ? t.id : '', ref: t.ref || '', to: t.name || t.email, at: new Date(at).toISOString(), text: text, by: who.name || who.email, status: 'pending', created: now() };
+    S.push(s); await env.db.kvPut('sched', S); return { scheduled: s };
+  };
+  A.mUnschedule = async function (p) { var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); var S = (await env.db.kvGet('sched')) || [], s = S.filter(function (x) { return x.id === p.id && x.bizId === who.bizId; })[0];
+    if (!s || s.status !== 'pending') err('This message was already sent or cancelled.'); s.status = 'cancelled'; s.sentAt = now(); await env.db.kvPut('sched', S); return {}; };

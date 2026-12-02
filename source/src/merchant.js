@@ -556,7 +556,7 @@ function vDelivery() {
   wireDelFees(F);
 }
 /* Settings: one section at a time (Business, Hours & ordering, Payments & payout, Delivery fees, Rewards, Notifications, Team) */
-const MSECS = () => [['business', 'store', 'Business'], ['hours', 'clock', 'Hours & ordering'], ['payments', 'wallet', 'Payments & payout'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ...(CAT.stays.some(x => x.bizId === MP.me.bizId) ? [['guide', 'pin', 'Arrival guide']] : []), ['rewards', 'star', 'Rewards'], ['notifications', 'bell', 'Notifications'], ['team', 'users', 'Team']];
+const MSECS = () => [['business', 'store', 'Business'], ['hours', 'clock', 'Hours & ordering'], ['payments', 'wallet', 'Payments & payout'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ...(CAT.stays.some(x => x.bizId === MP.me.bizId) ? [['guide', 'pin', 'Arrival guide']] : []), ['messages', 'chat', 'Auto-replies'], ['rewards', 'star', 'Rewards'], ['notifications', 'bell', 'Notifications'], ['team', 'users', 'Team']];
 function msecBar() { MP.sset = MP.sset || 'business'; return `<div class="kpills ssecs">${MSECS().map(x => `<button type="button" class="${MP.sset === x[0] ? 'on' : ''}" data-msec="${x[0]}">${ic(x[1], 15)} ${x[2]}</button>`).join('')}</div>`; }
 function msecWire() {
   document.querySelectorAll('#pbody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === MP.sset ? '' : 'none'; });
@@ -570,7 +570,7 @@ function msecWire() {
 }
 async function vStore() {
   if (isAdm()) { MP.sset = MP.sset || 'business'; navTrack('msec', MP.sset, k => { MP.sset = k; vStore(); });
-    if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
+    if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide' || MP.sset === 'messages') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : MP.sset === 'messages' ? vAuto() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
   if (!isAdm()) { $('#pbody').innerHTML = '<div class="empty">Store settings are for the Merchant Admin.</div>'; return; }
   $('#pbody').innerHTML = '<div class="empty">Loading…</div>';
   let info; try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
@@ -737,3 +737,46 @@ async function vGuide() {
     loading(true, 'Saving…'); try { await api('mSaveGuide', { token: MP.token, stayId: MP.gStay, guide }); loading(false); toast('Arrival guide saved'); } catch (x) { loading(false); $('#gdErr').textContent = x.message; } };
 }
 
+
+/* Settings → Auto-replies: away message, greeting, keyword replies, timed stay messages, scheduled messages */
+async function vAuto() {
+  $('#pbody').innerHTML = '<div class="empty">Loading…</div>';
+  let r; try { r = await api('mAuto', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const A = r.auto, hasStays = CAT.stays.some(x => x.bizId === MP.me.bizId), mgr = MP.me.role === 'manager' || MP.me.role === 'super';
+  MP.akw = MP.akw && MP.akwFor === A.updated ? MP.akw : A.keywords.map(k => ({ ...k })); MP.akwFor = A.updated;
+  const tog = (id, on, label) => `<label class="ibook"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> <b>${label}</b></label>`;
+  const tags = `<p class="hint">You can use {name} (guest's first name), {business}, {ref}${hasStays ? ', {stay}, {checkin}, {checkout}, {checkinTime}, {checkoutTime}' : ''}.</p>`;
+  const kwRows = () => MP.akw.map((k, i) => `<div class="kwrow"><div class="field"><label>When a message mentions</label><input data-kw="${i}" data-f="words" value="${esc(k.words || '')}" placeholder="wifi, password, internet"></div><div class="field"><label>Reply with</label><textarea data-kw="${i}" data-f="reply" rows="2" placeholder="The Wi-Fi details are in your Arrival guide (My Bookings → Arrival guide).">${esc(k.reply || '')}</textarea></div><button type="button" class="btn ghost sm" data-kwdel="${i}">Remove</button></div>`).join('') || '<p class="hint">No keyword replies yet.</p>';
+  const fmt = d => new Date(d).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const pend = r.scheduled.filter(s => s.status === 'pending'), past = r.scheduled.filter(s => s.status !== 'pending').slice(-5).reverse();
+  const targets = [...MP.threads.filter(t => t.type !== 'rider').map(t => ({ v: 'thr:' + t.id, l: (t.name || '') + ' · ' + (t.type === 'inquiry' ? 'Inquiry' : t.ref) })),
+    ...MP.bookings.filter(b => !Rules.CLOSED.includes(b.status) && !MP.threads.some(t => t.ref === b.ref)).map(b => ({ v: 'ref:' + b.ref, l: b.customer.name + ' · ' + b.ref }))];
+  const later = new Date(Date.now() + 864e5), dflt = new Date(later.getTime() - later.getTimezoneOffset() * 6e4).toISOString().slice(0, 11) + '09:00';
+  $('#pbody').innerHTML = `${mgr ? `<div class="acard"><h3><span class="hl">${ic('clock')} Away message</span></h3><p class="hint">Sent when a customer writes outside your opening hours (Settings → Hours & ordering). At most once every 6 hours per conversation.</p>${tog('auAwayOn', A.away.on, 'Send an away message')}<div class="field mt"><textarea id="auAway" rows="3" maxlength="1000" placeholder="Hi {name}! We're closed right now. We'll reply as soon as we open.">${esc(A.away.text)}</textarea></div></div>
+    <div class="acard"><h3><span class="hl">${ic('chat')} Greeting</span></h3><p class="hint">Sent once, right after a customer's first message in a new conversation.</p>${tog('auGreetOn', A.greet.on, 'Send a greeting')}<div class="field mt"><textarea id="auGreet" rows="3" maxlength="1000" placeholder="Hi {name}, thanks for your message! We usually reply within an hour.">${esc(A.greet.text)}</textarea></div></div>
+    <div class="acard"><h3><span class="hl">${ic('tag')} Keyword replies</span></h3><p class="hint">Instant answers to common questions. Separate keywords with commas; the first matching reply is sent.</p><div id="auKw">${kwRows()}</div><button type="button" class="btn ghost sm mt" id="auKwAdd">${ic('plus', 15)} Add keyword reply</button></div>
+    ${hasStays ? `<div class="acard"><h3><span class="hl">${ic('bed')} Stay messages</span></h3><p class="hint">Sent automatically to guests with a confirmed booking (in the app and by email).</p>
+      ${tog('auBeforeOn', A.stay.before.on, 'Before check-in')} <select id="auDays" style="width:auto;display:inline-block;margin-left:6px">${[1, 2, 3, 5, 7].map(d => `<option value="${d}" ${+A.stay.before.days === d ? 'selected' : ''}>${d} day${d > 1 ? 's' : ''} before, 8 AM</option>`).join('')}</select>
+      <div class="field mt"><textarea id="auBefore" rows="3" maxlength="1000" placeholder="Hi {name}! We're excited to host you at {stay} on {checkin}. Check-in is from {checkinTime}. Your Arrival guide has directions and check-in details.">${esc(A.stay.before.text)}</textarea></div>
+      ${tog('auCheckinOn', A.stay.checkin.on, 'On check-in day (8 AM)')}<div class="field mt"><textarea id="auCheckin" rows="3" maxlength="1000" placeholder="Good morning {name}! Your room at {stay} is ready from {checkinTime}. Message us when you're on your way.">${esc(A.stay.checkin.text)}</textarea></div>
+      ${tog('auAfterOn', A.stay.after.on, 'After check-out (1 PM)')}<div class="field mt"><textarea id="auAfter" rows="3" maxlength="1000" placeholder="Thank you for staying with us, {name}! We hope to see you again.">${esc(A.stay.after.text)}</textarea></div></div>` : ''}
+    ${tags}<div class="err" id="auErr"></div><div class="savebar show"><span>${A.updated ? 'Last saved ' + esc(fmt(A.updated)) : 'Auto-replies'}</span><button class="btn sm" id="auSave">Save auto-replies</button></div>` : ''}
+    <div class="acard"><h3><span class="hl">${ic('cal')} Scheduled messages</span></h3><p class="hint">Write a message now and send it later, to a customer you have a booking or conversation with.</p>
+      ${targets.length ? `<div class="field mt"><label>To</label><select id="scTo">${targets.map(t => `<option value="${esc(t.v)}">${esc(t.l)}</option>`).join('')}</select></div>
+      <div class="field"><label>Send on</label><input type="datetime-local" id="scAt" value="${dflt}"></div><div class="field"><label>Message</label><textarea id="scText" rows="3" maxlength="1500" placeholder="Hi! Just a reminder that…"></textarea></div><div class="err" id="scErr"></div><button type="button" class="btn sm" id="scGo">Schedule message</button>` : '<p class="hint">No customers to message yet. Customers you have bookings or conversations with appear here.</p>'}
+      <h3 class="mt">Waiting to send (${pend.length})</h3>${pend.map(s => `<div class="kwrow"><div><b>${esc(fmt(s.at))}</b> · to ${esc(s.to)}${s.ref ? ' · ' + esc(s.ref) : ''}<p class="hint" style="margin:4px 0">${esc(s.text)}</p></div><button type="button" class="btn ghost sm" data-scx="${esc(s.id)}">Cancel</button></div>`).join('') || '<p class="hint">Nothing scheduled.</p>'}
+      ${past.length ? `<h3 class="mt">Recent</h3>${past.map(s => `<p class="hint">${esc(fmt(s.sentAt || s.at))} · ${esc(s.to)} · ${s.status === 'sent' ? 'Sent' : s.status === 'cancelled' ? 'Cancelled' : 'Not sent'}: ${esc(s.text.slice(0, 80))}</p>`).join('')}` : ''}</div>`;
+  const syncKw = () => document.querySelectorAll('[data-kw]').forEach(e => { MP.akw[+e.dataset.kw][e.dataset.f] = e.value; });
+  const wireKw = () => { document.querySelectorAll('[data-kwdel]').forEach(b => b.onclick = () => { syncKw(); MP.akw.splice(+b.dataset.kwdel, 1); $('#auKw').innerHTML = kwRows(); wireKw(); }); };
+  if (mgr) { wireKw();
+    $('#auKwAdd').onclick = () => { syncKw(); if (MP.akw.length >= 15) return toast('Up to 15 keyword replies.'); MP.akw.push({ words: '', reply: '' }); $('#auKw').innerHTML = kwRows(); wireKw(); };
+    $('#auSave').onclick = async () => { syncKw(); const v = id => ($('#' + id) || {}).value || '', c = id => !!($('#' + id) || {}).checked;
+      const auto = { away: { on: c('auAwayOn'), text: v('auAway').trim() }, greet: { on: c('auGreetOn'), text: v('auGreet').trim() }, keywords: MP.akw.filter(k => (k.words || '').trim() || (k.reply || '').trim()),
+        stay: hasStays ? { before: { on: c('auBeforeOn'), days: +v('auDays') || 1, text: v('auBefore').trim() }, checkin: { on: c('auCheckinOn'), text: v('auCheckin').trim() }, after: { on: c('auAfterOn'), text: v('auAfter').trim() } } : A.stay };
+      loading(true, 'Saving…'); try { await api('mSaveAuto', { token: MP.token, auto }); loading(false); MP.akw = null; toast('Auto-replies saved'); vStore(); } catch (x) { loading(false); $('#auErr').textContent = x.message; } };
+  }
+  if ($('#scGo')) $('#scGo').onclick = async () => { const to = $('#scTo').value, at = new Date($('#scAt').value);
+    if (isNaN(at)) return ($('#scErr').textContent = 'Pick the date and time.');
+    loading(true, 'Scheduling…'); try { await api('mSchedule', { token: MP.token, [to.startsWith('thr:') ? 'threadId' : 'ref']: to.slice(4), at: at.toISOString(), text: $('#scText').value }); loading(false); toast('Message scheduled'); vStore(); } catch (x) { loading(false); $('#scErr').textContent = x.message; } };
+  document.querySelectorAll('[data-scx]').forEach(b => b.onclick = async () => { try { await api('mUnschedule', { token: MP.token, id: b.dataset.scx }); toast('Scheduled message cancelled'); vStore(); } catch (x) { toast(x.message); } });
+}

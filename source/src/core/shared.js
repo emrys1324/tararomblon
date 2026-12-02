@@ -634,7 +634,7 @@
     var t = await threadFor(who, p), text = String(p.text || '').trim().slice(0, 1500);
     if (text.length < 1) err('Type a message.');
     var key = 'msgn_' + who.email, n = +((await env.cache.get(key)) || 0); if (n >= 40) err('Too many messages. Please wait a moment.'); await env.cache.put(key, String(n + 1), 600);
-    var m = { id: env.uuid(), threadId: t.id, at: now(), role: who.role, name: who.name || who.email, email: who.email, text: text };
+    var m = { id: env.uuid(), threadId: t.id, at: now(), role: who.role, name: who.name || who.email, email: who.email, text: text }, first = !t.last;
     await env.db.put(T.msg, m);
     t.updated = m.at; t.last = { text: text.slice(0, 140), name: m.name, role: m.role, at: m.at }; await env.db.put(T.thr, t);
     var cat = await catalog(), bn = bizName(cat, t.bizId), aud = ['cust:' + t.email, 'biz:' + t.bizId, 'super'];
@@ -643,6 +643,7 @@
     var throttle = 'mailthr_' + t.id + '_' + mine; if (await env.cache.get(throttle)) mailTo = []; else await env.cache.put(throttle, '1', 600);
     await event('message', (who.name || who.email) + ' (' + (Rules.ROLE_LABEL[who.role] || 'Customer') + ') - ' + (t.ref || 'Inquiry') + ' / ' + bn + ': ' + text.slice(0, 120), aud.filter(function (a) { return a !== mine; }), t.ref, t.bizId,
       mailTo, 'New message about ' + (t.ref || 'your inquiry') + ' - ' + bn, (who.name || who.email) + ' wrote:\n\n' + text + '\n\nReply in the app.', who.email);
+    if (who.kind === 'customer') { try { await autoReply(t, text, first); } catch (x) { console.error('autoReply', x.message); } }
     return { thread: t, message: m };
   }
 
@@ -767,7 +768,7 @@
   };
   A.send = async function (p) { return await sendMsg(await auth(p.token), p); };
   A.feed = async function (p) {
-    var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers();
+    var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers(); try { await sweepSched(); } catch (x) { console.error('sweepSched', x.message); }
     if (who.role === 'rider') await patch(T.staff, who.rec.id || who.email, function (r) { r.lastSeen = now(); });
     return { now: now(), events: (await env.db.tail(T.ev, 400)).filter(function (e) { return e.at > since && e.aud.some(function (a) { return aud.indexOf(a) >= 0; }); }).slice(-60) };
   };
