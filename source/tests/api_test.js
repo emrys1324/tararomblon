@@ -1232,6 +1232,25 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(nStay('before') === 1 && tMsgs(aref).find(m => m.auto === 'stay-before').text.includes('Hiraya') && !/\{/.test(tMsgs(aref).find(m => m.auto === 'stay-before').text), 'two days before check-in: message sent once, with the stay name and date');
   freeze(atPH(200, '08:05')); await runCron(); unfreeze(); assert(nStay('checkin') === 1 && nStay('after') === 0, 'check-in day message');
   freeze(atPH(202, '13:30')); await runCron(); unfreeze(); assert(nStay('after') === 1, 'after check-out message');
+
+  console.log('Instant book: no Accept step; hosts block dates');
+  assert(Rules.next({ kind: 'stay', payMethod: 'online', status: 'Payment Confirmed' }) === 'Checked In' && !Rules.flow({ kind: 'stay', payMethod: 'online', status: 'Payment Confirmed' }).includes('Accepted'), 'instant-book stay: paid means confirmed, next is check-in');
+  assert(Rules.next({ kind: 'stay', payMethod: 'online', status: 'Accepted' }) === 'Checked In', 'stays already marked Accepted can still check in');
+  assert(Rules.flow({ kind: 'rental', payMethod: 'online', status: 'Payment Confirmed' }).includes('Accepted'), 'rentals keep their Accept step');
+  await fails('mBlock', { token: hmgr, stayId: sid, start: ph(301), end: ph(300) }, /first and last night/);
+  await fails('mBlock', { token: hmgr, stayId: sid, start: ph(-3), end: ph(-1) }, /today or later/);
+  await fails('mBlock', { token: hmgr, stayId: sid, start: ph(199), end: ph(201) }, /include a booking/);
+  await fails('mBlock', { token: pm2, stayId: sid, start: ph(300), end: ph(303) }, /Stay not found/);
+  await fails('mBlock', { token: cust, stayId: sid, start: ph(300), end: ph(303) }, /.+/);
+  const bkB = await ok('mBlock', { token: hmgr, stayId: sid, start: ph(300), end: ph(303), note: 'Roof repairs' });
+  await fails('mBlock', { token: hmgr, stayId: sid, start: ph(302), end: ph(304) }, /already blocked/);
+  assert((await ok('mBlocks', { token: hmgr })).blocks[sid].some(e => e.id === bkB.block.id && e.note === 'Roof repairs'), 'host sees the blocked nights');
+  assert((await ok('availability')).busy.some(x => x.itemId === sid && x.start === ph(300) && x.end === ph(303)), 'guests see blocked nights as unavailable');
+  await fails('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'online', lines: [{ type: 'stay', itemId: sid, checkin: ph(301), checkout: ph(302), guests: 1 }] }, /already booked/);
+  const bkI = mkRes(); bkI.send = function (t) { this.body = t; return this; }; await icalFn({ method: 'GET', query: Object.fromEntries(new URL('https://x' + st1.exportPath).searchParams), headers: {} }, bkI);
+  assert(bkI.body.includes('DTSTART;VALUE=DATE:' + ph(300).replace(/-/g, '')) && /Not available/.test(bkI.body), 'blocked nights go out in the calendar export (Airbnb / Booking.com)');
+  await ok('mUnblock', { token: hmgr, stayId: sid, id: bkB.block.id }); await fails('mUnblock', { token: hmgr, stayId: sid, id: bkB.block.id }, /already removed/);
+  assert(!(await ok('availability')).busy.some(x => x.itemId === sid && x.start === ph(300)), 'unblocked nights can be booked again');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

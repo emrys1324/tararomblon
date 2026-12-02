@@ -211,7 +211,8 @@
     var own = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; })
       .reduce(function (o, b) { return o.concat(b.lines.map(function (l) { return { type: l.type, itemId: l.itemId, start: l.start, end: l.end }; })); }, []);
     var ext = []; try { var d = await icalData(false); Object.keys(d).forEach(function (id) { (d[id].events || []).forEach(function (e) { ext.push({ type: 'stay', itemId: id, start: e.start, end: e.end, ext: true }); }); }); } catch (x) { }
-    return own.concat(ext);
+    var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { blk.push({ type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
+    return own.concat(ext, blk);
   }
   /* ---------- calendar sync (Airbnb, Booking.com, Vrbo, Google… any iCal link) ---------- */
   function parseIcs(txt) {
@@ -243,6 +244,7 @@
     var cat = await catalog(), s = cat.stays.filter(function (x) { return x.id === stayId; })[0]; if (!s) err('Not found.');
     var ymd = function (d) { return String(d).replace(/-/g, '').slice(0, 8); }, stamp = now().replace(/[-:]/g, '').replace(/\.\d+/, '');
     var ev = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; }).reduce(function (o, b) { return o.concat(b.lines.filter(function (l) { return l.type === 'stay' && l.itemId === stayId && l.end >= env.today(); }).map(function (l) { return ['BEGIN:VEVENT', 'UID:' + b.ref + '-' + l.itemId + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(l.start), 'DTEND;VALUE=DATE:' + ymd(l.end), 'SUMMARY:' + icsEsc('Reserved - Tara Romblon (' + b.ref + ')'), 'END:VEVENT'].join('\r\n'); })); }, []);
+    ((((await env.db.kvGet('blocks')) || {})[stayId]) || []).filter(function (e) { return e.end >= env.today(); }).forEach(function (e) { ev.push(['BEGIN:VEVENT', 'UID:block-' + e.id + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(e.start), 'DTEND;VALUE=DATE:' + ymd(e.end), 'SUMMARY:' + icsEsc('Not available - Tara Romblon'), 'END:VEVENT'].join('\r\n')); });
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tara Romblon//Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(s.name + ' - Tara Romblon')].concat(ev, ['END:VCALENDAR']).join('\r\n') + '\r\n';
   }
   function summaryLine(b) { var l = (b.lines || [])[0] || {}; return (l.label || '') + (l.start ? ', ' + String(l.start).slice(0, 10) + ' to ' + String(l.end || '').slice(0, 10) : '') + (l.guests ? ', ' + l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') + ' - P' + (b.quote && b.quote.total); }

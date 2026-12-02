@@ -222,6 +222,8 @@ var Rules = {
   flow: function (b) { var f = Rules._flow(b); return f && b.payMethod === 'online' ? f.filter(function (s) { return s !== 'Payment Collected'; }) : f; },
   _flow: function (b) {
     var pre = b.request ? ['Requested', 'Awaiting Payment', 'Payment Confirmed'] : b.payMethod === 'online' || b.payMethod === 'transfer' ? ['Awaiting Payment', 'Payment Confirmed', 'Accepted'] : ['New', 'Accepted'];   /* request to book: the host approves first, so paying confirms it */
+    /* instant book: a paid stay is confirmed, no separate Accept step (bookings already marked Accepted keep it so they can move on) */
+    if (b.kind === 'stay' && !b.request && pre[0] === 'Awaiting Payment' && b.status !== 'Accepted') pre = ['Awaiting Payment', 'Payment Confirmed'];
     if (b.kind === 'stay') return pre.concat(['Checked In', 'Checked Out', 'Payment Collected', 'Completed']);
     if (b.kind === 'rental') return pre.concat(['Order Picked Up', 'Returned', 'Payment Collected', 'Completed']);
     if (b.kind === 'tour') return pre.concat(['Checked In', 'Payment Collected', 'Completed']);
@@ -725,7 +727,8 @@ function createCore(env) {
     var own = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; })
       .reduce(function (o, b) { return o.concat(b.lines.map(function (l) { return { type: l.type, itemId: l.itemId, start: l.start, end: l.end }; })); }, []);
     var ext = []; try { var d = await icalData(false); Object.keys(d).forEach(function (id) { (d[id].events || []).forEach(function (e) { ext.push({ type: 'stay', itemId: id, start: e.start, end: e.end, ext: true }); }); }); } catch (x) { }
-    return own.concat(ext);
+    var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { blk.push({ type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
+    return own.concat(ext, blk);
   }
   /* ---------- calendar sync (Airbnb, Booking.com, Vrbo, Google… any iCal link) ---------- */
   function parseIcs(txt) {
@@ -757,6 +760,7 @@ function createCore(env) {
     var cat = await catalog(), s = cat.stays.filter(function (x) { return x.id === stayId; })[0]; if (!s) err('Not found.');
     var ymd = function (d) { return String(d).replace(/-/g, '').slice(0, 8); }, stamp = now().replace(/[-:]/g, '').replace(/\.\d+/, '');
     var ev = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; }).reduce(function (o, b) { return o.concat(b.lines.filter(function (l) { return l.type === 'stay' && l.itemId === stayId && l.end >= env.today(); }).map(function (l) { return ['BEGIN:VEVENT', 'UID:' + b.ref + '-' + l.itemId + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(l.start), 'DTEND;VALUE=DATE:' + ymd(l.end), 'SUMMARY:' + icsEsc('Reserved - Tara Romblon (' + b.ref + ')'), 'END:VEVENT'].join('\r\n'); })); }, []);
+    ((((await env.db.kvGet('blocks')) || {})[stayId]) || []).filter(function (e) { return e.end >= env.today(); }).forEach(function (e) { ev.push(['BEGIN:VEVENT', 'UID:block-' + e.id + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(e.start), 'DTEND;VALUE=DATE:' + ymd(e.end), 'SUMMARY:' + icsEsc('Not available - Tara Romblon'), 'END:VEVENT'].join('\r\n')); });
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tara Romblon//Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(s.name + ' - Tara Romblon')].concat(ev, ['END:VCALENDAR']).join('\r\n') + '\r\n';
   }
   function summaryLine(b) { var l = (b.lines || [])[0] || {}; return (l.label || '') + (l.start ? ', ' + String(l.start).slice(0, 10) + ' to ' + String(l.end || '').slice(0, 10) : '') + (l.guests ? ', ' + l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') + ' - P' + (b.quote && b.quote.total); }
@@ -2137,6 +2141,26 @@ function createCore(env) {
   };
   A.mUnschedule = async function (p) { var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); var S = (await env.db.kvGet('sched')) || [], s = S.filter(function (x) { return x.id === p.id && x.bizId === who.bizId; })[0];
     if (!s || s.status !== 'pending') err('This message was already sent or cancelled.'); s.status = 'cancelled'; s.sentAt = now(); await env.db.kvPut('sched', S); return {}; };
+  /* ---------- hosts block nights by hand (closed for repairs, private use…): treated like a booking everywhere ---------- */
+  async function blocksAll() { return (await env.db.kvGet('blocks')) || {}; }
+  function hostStay(cat, who, id) { var st = cat.stays.filter(function (x) { return x.id === id && x.bizId === who.bizId; })[0]; if (!st) err('Stay not found.'); return st; }
+  function hostOnly(who) { if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); }
+  A.mBlocks = async function (p) { var who = await auth(p.token, 'staff'); hostOnly(who); var cat = await catalog(), B = await blocksAll(), out = {};
+    cat.stays.filter(function (x) { return x.bizId === who.bizId; }).forEach(function (x) { out[x.id] = (B[x.id] || []).filter(function (e) { return e.end >= env.today(); }); }); return { blocks: out }; };
+  A.mBlock = async function (p) {
+    var who = await auth(p.token, 'staff'); hostOnly(who); var cat = await catalog(), st = hostStay(cat, who, p.stayId), re = /^\d{4}-\d{2}-\d{2}$/;
+    var start = String(p.start || ''), end = String(p.end || ''); if (!re.test(start) || !re.test(end) || end <= start) err('Choose the first and last night to block.');
+    if (start < env.today()) err('You can only block today or later.'); if (end > dayAdd(env.today(), 730)) err('You can block up to 2 years ahead.');
+    var clash = (await allBookings()).filter(function (b) { return b.kind === 'stay' && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(function (l) { return l.itemId === st.id && start < l.end && end > l.start; }); })[0];
+    if (clash) err('These dates include a booking (' + clash.ref + ', ' + clash.customer.name + '). Cancel or move it first, or block other dates.');
+    var B = await blocksAll(), list = B[st.id] || [];
+    if (list.some(function (e) { return start < e.end && end > e.start; })) err('Some of these nights are already blocked.');
+    var e = { id: env.uuid().slice(0, 8), start: start, end: end, note: str(p.note, 80), by: who.name || who.email, at: now() };
+    B[st.id] = list.concat([e]).filter(function (x) { return x.end >= env.today(); }).sort(function (a, b) { return a.start.localeCompare(b.start); }); await env.db.kvPut('blocks', B);
+    return { block: e, blocks: B[st.id] };
+  };
+  A.mUnblock = async function (p) { var who = await auth(p.token, 'staff'); hostOnly(who); var cat = await catalog(), st = hostStay(cat, who, p.stayId), B = await blocksAll(), list = B[st.id] || [];
+    if (!list.some(function (e) { return e.id === p.id; })) err('That block was already removed.'); B[st.id] = list.filter(function (e) { return e.id !== p.id; }); await env.db.kvPut('blocks', B); return { blocks: B[st.id] }; };
   /* ===== core module: rider actions (sign-in, offers, deliveries, location) ===== */
   /* Riders: sign in with email + password */
   A.riderLogin = async function (p) {
