@@ -92,6 +92,8 @@
     if (!str(f.name)) err('Business name is required.');
     ['name', 'tagline', 'description', 'phone', 'email', 'facebook', 'address', 'landmark', 'notes'].forEach(function (k) { if (f[k] != null) z[k] = str(f[k], k === 'description' || k === 'notes' ? 1000 : 160); });
     if (f.town && TOWNS_OK(f.town)) z.town = f.town;
+    if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
+    if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' }; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;

@@ -66,8 +66,7 @@ function admTabHtml() {
     const R = D.rentals;
     return `<div class="acard"><h3>Rental rules</h3><div class="agrid">${aIn('rentals.graceMinutes', 'Grace period before extra hour (minutes)', 'num')}${aIn('rentals.includedHelmets', 'Helmets included free', 'num')}${aIn('rentals.maxHelmets', 'Max helmets per scooter', 'num')}${aIn('rentals.extraHelmetFee', 'Fee per extra helmet (₱)', 'num')}</div>
       ${aIn('rentals.capExtraHoursAtDailyRate', 'Cap extra-hour charges at one daily rate', 'bool')}</div>
-      <div class="acard"><h3>Pick-up & return locations</h3><p class="hint">The first location is the default.</p>${R.locations.map((l, i) => `<div class="arow">${aIn(`rentals.locations.${i}.name`, 'Location')}${aIn(`rentals.locations.${i}.fee`, 'Fee (₱)', 'num')}<button class="xbtn" onclick="admDel('rentals.locations',${i})">${ic('x')}</button></div>`).join('')}
-      <button class="btn ghost sm mt" onclick="admAdd('rentals.locations',{id:uid(),name:'',fee:0})">+ Add location</button></div>`
+      <p class="hint mt">Pick-up and return locations are set by each rental shop in the Merchant app (Settings → Business).</p>`
       + R.units.map((u, i) => `<div class="acard"><h3>${esc(u.name || 'New scooter')}<button class="xbtn" onclick="admDel('rentals.units',${i})">${ic('x')}</button></h3>${aIn(`rentals.units.${i}.active`, 'Available for booking', 'bool')}
       <div class="agrid">${aIn(`rentals.units.${i}.name`, 'Name / unit')}${aBiz(`rentals.units.${i}.bizId`, 'Rental')}${aTown(`rentals.units.${i}.town`)}${aIn(`rentals.units.${i}.dailyRate`, 'Daily rate / 24 hrs (₱)', 'num')}${aIn(`rentals.units.${i}.hourlyRate`, 'Additional hour rate (₱)', 'num')}${aIn(`rentals.units.${i}.deposit`, 'Security deposit (₱)', 'num')}${aIn(`rentals.units.${i}.promoPct`, 'Discount (%)', 'num')}</div>
       <div class="mt">${aIn(`rentals.units.${i}.desc`, 'Short description')}</div><div class="field mt"><label>Photo</label></div>${aPhoto(`rentals.units.${i}.photo`)}</div>`).join('')
@@ -135,7 +134,6 @@ function admDelStore(i) { if (ADM.draft.foods[i].items.length) { toast('Remove i
 function admDiscard() { ADM.draft = clone(CAT); ADM.dirty = false; ADM.edited = false; renderPortal(); }
 async function admSave() {
   const D = ADM.draft;
-  if (!D.rentals.locations.length) { toast('Add at least one pick-up location.'); return; }
   loading(true, 'Saving…');
   try { await api('saveCatalog', { token: ADM.token, catalog: D }); CAT = clone(D); window.CAT_SAVED = true; ADM.dirty = false; ADM.edited = false; loading(false); toast('Saved — live for all customers'); renderPortal(); }
   catch (x) { loading(false); toast(x.message); }

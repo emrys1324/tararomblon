@@ -846,6 +846,9 @@ var Pricing = {
     return { ok: true, type: 'stay', bizId: st.bizId || 'hiraya', itemId: st.id, label: st.name, start: l.checkin, end: l.checkout, nights: n, rate: +st.rate, guests: g, promoPct: pr, listTotal: list, total: total, deposit: +st.deposit || 0 };
   },
 
+  /* where a rental shop's units are picked up and returned (Merchant → Settings → Business); falls back to the shop address */
+  rentalSpots: function (cat, bizId) { var z = (cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}, R = cat.rentals || {}, first = ((R.locations || [])[0] || {}).name || '';
+    var pick = String(z.rentalPickup || z.address || first || z.name || 'The rental shop'); return { pickup: pick, ret: String(z.rentalReturn || pick) }; },
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
@@ -862,14 +865,12 @@ var Pricing = {
     var helmets = +l.helmets || 1;
     if (helmets < 1 || helmets > +R.maxHelmets) return { error: 'Helmets must be between 1 and ' + R.maxHelmets + '.' };
     var helmetFee = Math.max(0, helmets - (+R.includedHelmets || 0)) * (+R.extraHelmetFee || 0);
-    var pick = Pricing.find(R.locations, l.pickup), ret = Pricing.find(R.locations, l.ret);
-    if (!pick || !ret) return { error: 'Choose pick-up and return locations.' };
-    var locFee = (+pick.fee || 0) + (+ret.fee || 0);
+    var spot = Pricing.rentalSpots(cat, u.bizId || 'baybayin'), locFee = 0;   /* the rental shop sets where units are picked up and returned */
     var base = days * +u.dailyRate, pr = Pricing.promo(u);
     var total = Pricing.off(base + extra, pr) + helmetFee + locFee;
     return { ok: true, type: 'rental', bizId: u.bizId || 'baybayin', itemId: u.id, label: u.name, start: l.start, end: l.end, days: days, extraHours: extraHours,
       dailyRate: +u.dailyRate, hourlyRate: +u.hourlyRate, base: base, extra: extra, capped: capped, helmets: helmets, helmetFee: helmetFee,
-      pickup: pick.name, ret: ret.name, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
+      pickup: spot.pickup, ret: spot.ret, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */
@@ -1675,7 +1676,7 @@ function createCore(env) {
   }
   async function createBooking(who, p) {
     var me = who.rec, cat = await catalog(true), st = settings(cat);
-    if (!me.name || !me.phone || !me.address) err('Please complete your profile first.');
+    if (!me.name || !me.phone) err('Please complete your profile first.');
     var drafts = [];
     if (p.kind === 'food') {
       var F = Pricing.store(cat, p.bizId), pm = p.payMethod;
@@ -1779,7 +1780,7 @@ function createCore(env) {
       if (b.request) { await event('request', 'New booking request ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - ' + summaryLine(b) + '. Approve or decline within 24 hours.', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
         ['biz:' + b.bizId], 'Booking request ' + b.ref + ' - approve within 24 hours', me.name + ' | ' + me.phone + ' | ' + me.email + '\n\n' + summary(b) + (b.request.message ? '\n\nMessage from the guest: ' + b.request.message : '') + '\n\nApprove or decline it in the Merchant app (Orders & bookings) within 24 hours. The guest pays the downpayment after you approve.'); continue; }
       await event('new', 'New ' + what + ' ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + b.status + ')', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
-        ['biz:' + b.bizId, 'super'], 'New ' + what + ' ' + b.ref + ' - ' + bn, me.name + ' | ' + me.phone + ' | ' + me.email + '\n' + me.address + '\n\n' + summary(b) + (b.code ? '\nDiscount code ' + b.code.code + ': -P' + b.code.amount : '') + (b.points ? '\nPoints redeemed: ' + b.points.points + ' (-P' + b.points.amount + ')' : ''), '');
+        ['biz:' + b.bizId, 'super'], 'New ' + what + ' ' + b.ref + ' - ' + bn, me.name + ' | ' + me.phone + ' | ' + me.email + (me.address ? '\n' + me.address : '') + '\n\n' + summary(b) + (b.code ? '\nDiscount code ' + b.code.code + ': -P' + b.code.amount : '') + (b.points ? '\nPoints redeemed: ' + b.points.points + ' (-P' + b.points.amount + ')' : ''), '');
     }
     if (p.request) { try { await env.mail(me.email, 'Booking request sent - ' + out[0].ref, 'Hi ' + me.name + ',\n\nWe sent your request to ' + bizName(cat, out[0].bizId) + '.\n\n' + summary(out[0]) + '\n\nThe host answers within 24 hours. If they approve, you will get a link to pay the ' + (+cat.business.downpaymentPct || 50) + '% downpayment (P' + out[0].dueNow + '). Nothing is charged until then.'); } catch (x) { }
       return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: 0, payUrl: null, request: true, payMethod: 'online', bookings: out.map(function (b) { return strip(b); }) }; }
@@ -2252,10 +2253,10 @@ function createCore(env) {
   };
   A.saveProfile = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec, pr = p.profile || {};
-    if (!pr.name || !pr.phone || !pr.address) err('Name, contact number and address are required.');
+    if (!pr.name || !pr.phone) err('Name and contact number are required.');
     var mob = Rules.mobile(pr.phone); if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
     if ((await env.db.all(T.cust)).some(function (x) { return x.email !== c.email && Rules.mobile(x.phone) === mob; })) err('This mobile number is already registered to another account. Sign in with that account, or use a different number.');
-    c.name = String(pr.name).slice(0, 120); c.phone = mob; c.address = String(pr.address).slice(0, 300); c.updated = now();
+    c.name = String(pr.name).slice(0, 120); c.phone = mob; if (pr.address != null) c.address = String(pr.address).slice(0, 300); c.updated = now();
     if (pr.birthday != null) { if (pr.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(pr.birthday)) err('Enter a valid birthday.'); c.birthday = pr.birthday || ''; }
     await env.db.put(T.cust, c); await lvProfileSync(c); return { profile: pubCust(c) };
   };
@@ -2591,6 +2592,8 @@ function createCore(env) {
     if (!str(f.name)) err('Business name is required.');
     ['name', 'tagline', 'description', 'phone', 'email', 'facebook', 'address', 'landmark', 'notes'].forEach(function (k) { if (f[k] != null) z[k] = str(f[k], k === 'description' || k === 'notes' ? 1000 : 160); });
     if (f.town && TOWNS_OK(f.town)) z.town = f.town;
+    if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
+    if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' }; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;

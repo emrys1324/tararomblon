@@ -124,7 +124,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('adminSaveStaff', { token: admin, staff: [
     { email: 'boss@mjv.ph', name: 'Boss', role: 'super' }, { email: 'ops@mjv.ph', name: 'Ops', role: 'super' },
     { email: 'mgr@hiraya.ph', name: 'Hiraya Admin', role: 'manager', bizId: 'hiraya' },
-    { email: 'mgr@pahuway.ph', name: 'Pahuway Admin', role: 'manager', bizId: 'pahuway' }, { email: 'staff@pahuway.ph', name: 'Pahuway Staff', role: 'staff', bizId: 'pahuway' },
+    { email: 'mgr@pahuway.ph', name: 'Pahuway Admin', role: 'manager', bizId: 'pahuway' }, { email: 'staff@pahuway.ph', name: 'Pahuway Staff', role: 'staff', bizId: 'pahuway' }, { email: 'mgr@baybayin.ph', name: 'Baybayin Admin', role: 'manager', bizId: 'baybayin' },
     { email: 'rider@tara.ph', name: 'Rider Rey', role: 'rider' }] });
   const admin2 = (await ok('staffMe', { token: admin })).me; assert(admin2.role === 'super', 'admin token survives staff save');
   await fails('adminSaveStaff', { token: admin, staff: [{ email: 'a@x.ph', role: 'super' }, { email: 'b@x.ph', role: 'super' }, { email: 'boss@mjv.ph', role: 'super' }] }, /2 Super Admins|super/i);
@@ -1251,6 +1251,18 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(bkI.body.includes('DTSTART;VALUE=DATE:' + ph(300).replace(/-/g, '')) && /Not available/.test(bkI.body), 'blocked nights go out in the calendar export (Airbnb / Booking.com)');
   await ok('mUnblock', { token: hmgr, stayId: sid, id: bkB.block.id }); await fails('mUnblock', { token: hmgr, stayId: sid, id: bkB.block.id }, /already removed/);
   assert(!(await ok('availability')).busy.some(x => x.itemId === sid && x.start === ph(300)), 'unblocked nights can be booked again');
+
+  console.log('Rental pick-up / return set by the shop; no customer address needed');
+  const bmgr = await staffLogin('mgr@baybayin.ph', 'merchant'), bz0 = (await ok('mStore', { token: bmgr })).business;
+  await fails('mSaveStore', { token: bmgr, fields: { name: bz0.name, rentalPickup: '' } }, /pick up your units/);
+  await ok('mSaveStore', { token: bmgr, fields: { name: bz0.name, rentalPickup: 'Baybayin shop, beside San Agustin port', rentalReturn: '' } });
+  const rcat = (await ok('getCatalog')).catalog, ru = rcat.rentals.units.find(u => u.bizId === 'baybayin');
+  const rq0 = Pricing.rental(rcat, { itemId: ru.id, start: ph(320) + 'T09:00', end: ph(321) + 'T09:00', helmets: 1, pickup: 'anything', ret: 'else' });
+  assert(rq0.ok && rq0.pickup === 'Baybayin shop, beside San Agustin port' && rq0.ret === rq0.pickup && rq0.locFee === 0, 'rental pick-up and return come from the shop (return defaults to pick-up); customers choose nothing');
+  await ok('mSaveStore', { token: bmgr, fields: { name: bz0.name, rentalPickup: 'Baybayin shop, beside San Agustin port', rentalReturn: 'Romblon port terminal' } });
+  const rbk = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: { at: new Date().toISOString() }, lines: [{ type: 'rental', itemId: ru.id, start: ph(320) + 'T09:00', end: ph(321) + 'T09:00', helmets: 1 }] });
+  const rbl = DB.bookings.find(r => r.id === rbk.refs[0]).data.lines[0]; assert(rbl.pickup === 'Baybayin shop, beside San Agustin port' && rbl.ret === 'Romblon port terminal', 'the booking records the shop\'s pick-up and return locations');
+  const np = await ok('saveProfile', { token: cust, profile: { name: 'Ana Cruz', phone: '09171234567' } }); assert(np.profile.name === 'Ana Cruz', 'profile saves without an address');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

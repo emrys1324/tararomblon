@@ -346,7 +346,7 @@
   }
   async function createBooking(who, p) {
     var me = who.rec, cat = await catalog(true), st = settings(cat);
-    if (!me.name || !me.phone || !me.address) err('Please complete your profile first.');
+    if (!me.name || !me.phone) err('Please complete your profile first.');
     var drafts = [];
     if (p.kind === 'food') {
       var F = Pricing.store(cat, p.bizId), pm = p.payMethod;
@@ -450,7 +450,7 @@
       if (b.request) { await event('request', 'New booking request ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - ' + summaryLine(b) + '. Approve or decline within 24 hours.', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
         ['biz:' + b.bizId], 'Booking request ' + b.ref + ' - approve within 24 hours', me.name + ' | ' + me.phone + ' | ' + me.email + '\n\n' + summary(b) + (b.request.message ? '\n\nMessage from the guest: ' + b.request.message : '') + '\n\nApprove or decline it in the Merchant app (Orders & bookings) within 24 hours. The guest pays the downpayment after you approve.'); continue; }
       await event('new', 'New ' + what + ' ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + b.status + ')', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
-        ['biz:' + b.bizId, 'super'], 'New ' + what + ' ' + b.ref + ' - ' + bn, me.name + ' | ' + me.phone + ' | ' + me.email + '\n' + me.address + '\n\n' + summary(b) + (b.code ? '\nDiscount code ' + b.code.code + ': -P' + b.code.amount : '') + (b.points ? '\nPoints redeemed: ' + b.points.points + ' (-P' + b.points.amount + ')' : ''), '');
+        ['biz:' + b.bizId, 'super'], 'New ' + what + ' ' + b.ref + ' - ' + bn, me.name + ' | ' + me.phone + ' | ' + me.email + (me.address ? '\n' + me.address : '') + '\n\n' + summary(b) + (b.code ? '\nDiscount code ' + b.code.code + ': -P' + b.code.amount : '') + (b.points ? '\nPoints redeemed: ' + b.points.points + ' (-P' + b.points.amount + ')' : ''), '');
     }
     if (p.request) { try { await env.mail(me.email, 'Booking request sent - ' + out[0].ref, 'Hi ' + me.name + ',\n\nWe sent your request to ' + bizName(cat, out[0].bizId) + '.\n\n' + summary(out[0]) + '\n\nThe host answers within 24 hours. If they approve, you will get a link to pay the ' + (+cat.business.downpaymentPct || 50) + '% downpayment (P' + out[0].dueNow + '). Nothing is charged until then.'); } catch (x) { }
       return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: 0, payUrl: null, request: true, payMethod: 'online', bookings: out.map(function (b) { return strip(b); }) }; }

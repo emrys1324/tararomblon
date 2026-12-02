@@ -36,6 +36,9 @@ var Pricing = {
     return { ok: true, type: 'stay', bizId: st.bizId || 'hiraya', itemId: st.id, label: st.name, start: l.checkin, end: l.checkout, nights: n, rate: +st.rate, guests: g, promoPct: pr, listTotal: list, total: total, deposit: +st.deposit || 0 };
   },
 
+  /* where a rental shop's units are picked up and returned (Merchant → Settings → Business); falls back to the shop address */
+  rentalSpots: function (cat, bizId) { var z = (cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}, R = cat.rentals || {}, first = ((R.locations || [])[0] || {}).name || '';
+    var pick = String(z.rentalPickup || z.address || first || z.name || 'The rental shop'); return { pickup: pick, ret: String(z.rentalReturn || pick) }; },
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
@@ -52,14 +55,12 @@ var Pricing = {
     var helmets = +l.helmets || 1;
     if (helmets < 1 || helmets > +R.maxHelmets) return { error: 'Helmets must be between 1 and ' + R.maxHelmets + '.' };
     var helmetFee = Math.max(0, helmets - (+R.includedHelmets || 0)) * (+R.extraHelmetFee || 0);
-    var pick = Pricing.find(R.locations, l.pickup), ret = Pricing.find(R.locations, l.ret);
-    if (!pick || !ret) return { error: 'Choose pick-up and return locations.' };
-    var locFee = (+pick.fee || 0) + (+ret.fee || 0);
+    var spot = Pricing.rentalSpots(cat, u.bizId || 'baybayin'), locFee = 0;   /* the rental shop sets where units are picked up and returned */
     var base = days * +u.dailyRate, pr = Pricing.promo(u);
     var total = Pricing.off(base + extra, pr) + helmetFee + locFee;
     return { ok: true, type: 'rental', bizId: u.bizId || 'baybayin', itemId: u.id, label: u.name, start: l.start, end: l.end, days: days, extraHours: extraHours,
       dailyRate: +u.dailyRate, hourlyRate: +u.hourlyRate, base: base, extra: extra, capped: capped, helmets: helmets, helmetFee: helmetFee,
-      pickup: pick.name, ret: ret.name, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
+      pickup: spot.pickup, ret: spot.ret, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */

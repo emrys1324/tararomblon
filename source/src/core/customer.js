@@ -81,10 +81,10 @@
   };
   A.saveProfile = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec, pr = p.profile || {};
-    if (!pr.name || !pr.phone || !pr.address) err('Name, contact number and address are required.');
+    if (!pr.name || !pr.phone) err('Name and contact number are required.');
     var mob = Rules.mobile(pr.phone); if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
     if ((await env.db.all(T.cust)).some(function (x) { return x.email !== c.email && Rules.mobile(x.phone) === mob; })) err('This mobile number is already registered to another account. Sign in with that account, or use a different number.');
-    c.name = String(pr.name).slice(0, 120); c.phone = mob; c.address = String(pr.address).slice(0, 300); c.updated = now();
+    c.name = String(pr.name).slice(0, 120); c.phone = mob; if (pr.address != null) c.address = String(pr.address).slice(0, 300); c.updated = now();
     if (pr.birthday != null) { if (pr.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(pr.birthday)) err('Enter a valid birthday.'); c.birthday = pr.birthday || ''; }
     await env.db.put(T.cust, c); await lvProfileSync(c); return { profile: pubCust(c) };
   };

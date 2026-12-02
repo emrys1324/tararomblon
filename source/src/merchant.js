@@ -599,7 +599,7 @@ async function vStore() {
   if (!isAdm()) { $('#pbody').innerHTML = '<div class="empty">Store settings are for the Merchant Admin.</div>'; return; }
   $('#pbody').innerHTML = '<div class="empty">Loading…</div>';
   let info; try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
-  const z = info.business, F = Pricing.store(CAT, z.id), stays = CAT.stays.filter(x => x.bizId === z.id), R = Rules.rewardsOf(z), H = z.hours || {};
+  const z = info.business, F = Pricing.store(CAT, z.id), stays = CAT.stays.filter(x => x.bizId === z.id), rents = CAT.rentals.units.filter(x => x.bizId === z.id), R = Rules.rewardsOf(z), H = z.hours || {};
   const fld = (id, label, v, type, ph) => `<div class="field"><label>${label}</label><input id="${id}" ${type ? 'type="' + type + '"' : ''} value="${esc(v || '')}" placeholder="${esc(ph || '')}"></div>`;
   const tsel = (id, v) => `<select id="${id}">${HALF.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select>`;
   const tog = (id, label, on) => `<label class="tog"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${label}</label>`;
@@ -608,6 +608,9 @@ async function vStore() {
         <div class="field"><label>Town</label><select id="sfTown">${TOWNS.map(t => `<option ${t === (z.town || 'San Agustin') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="mt">${fld('sfA', 'Address', z.address || (F && F.address))}</div><div class="mt">${fld('sfL', 'Landmark / directions', z.landmark)}</div>
       <div class="field mt"><label>About your business</label><textarea id="sfD" rows="3">${esc(z.description || '')}</textarea></div></div>
+    ${rents.length ? `<div class="acard" data-sec="business"><h3><span class="hl">${ic('pin')} Pick-up & return</span></h3><p class="hint">Where customers get and return your units. Customers see this when they book (no options to choose from).</p>
+      <div class="field mt"><label>Pick-up location *</label><input id="sfRP" maxlength="200" value="${esc(z.rentalPickup || z.address || '')}" placeholder="e.g. Baybayin shop, Poblacion, beside the port"></div>
+      <div class="field mt"><label>Return location</label><input id="sfRR" maxlength="200" value="${esc(z.rentalReturn || '')}" placeholder="Leave empty to use the pick-up location"></div></div>` : ''}
     <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Ordering</span></h3><div class="agrid">${fld('sfPrep', 'Preparation time for an order (minutes)', z.prepMin != null ? z.prepMin : '', 'number', 'Platform default: ' + ((CAT.settings || {}).prepMin != null ? CAT.settings.prepMin : 15))}</div><p class="hint">Used for the delivery and pick-up time customers, riders and you see. Leave empty to use the platform default.</p></div>
     <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Daily operating hours</span></h3><div class="hours">${DAYS.map(([d, l]) => { const h = H[d] || { open: '08:00', close: '20:00' }; return `<div class="hr"><b>${l}</b>${tsel('ho_' + d, h.open)}${tsel('hc_' + d, h.close)}<label class="tog"><input type="checkbox" id="hx_${d}" ${h.closed ? 'checked' : ''}> Closed</label></div>`; }).join('')}</div>
       <button class="link mt" type="button" id="hCopy">Copy Monday to all days</button></div>
@@ -646,7 +649,7 @@ async function vStore() {
     DAYS.forEach(([d]) => hours[d] = { open: $('#ho_' + d).value, close: $('#hc_' + d).value, closed: $('#hx_' + d).checked });
     const fields = { name: v('sfN'), tagline: v('sfT'), phone: v('sfP'), email: v('sfE'), facebook: v('sfF'), town: v('sfTown'), address: v('sfA'), landmark: v('sfL'), description: $('#sfD').value.trim(), hours,
       paymentMethods: [...document.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm), deliveryEnabled: c('sfDel'), pickupEnabled: c('sfPick'), codEnabled: c('sfCod'), onlineEnabled: c('sfOn'),
-      checkInTime: v('sfIn'), checkOutTime: v('sfOut'), acceptCodes: c('dcOn'), prepMin: v('sfPrep'), notify: { emails: c('ntOn'), teamEmails: c('ntTeam') },
+      checkInTime: v('sfIn'), checkOutTime: v('sfOut'), rentalPickup: $('#sfRP') ? v('sfRP') : undefined, rentalReturn: $('#sfRR') ? v('sfRR') : undefined, acceptCodes: c('dcOn'), prepMin: v('sfPrep'), notify: { emails: c('ntOn'), teamEmails: c('ntTeam') },
       bank: v('pbA') || v('pbN') ? { accountName: v('pbN'), bank: v('pbB'), accountNo: v('pbA') } : undefined,
       stamps: $('#stOn') ? { enabled: c('stOn'), name: v('stName'), need: v('stNeed'), minOrder: v('stMin'), rewardMax: v('stMax'), items: [...document.querySelectorAll('[data-ste]:checked')].map(x => x.dataset.ste), rewardItems: [...document.querySelectorAll('[data-str]:checked')].map(x => x.dataset.str) } : undefined,
       rewards: { enabled: c('rwOn'), loyverse: !!c('rwLv'), pesoPerPoint: v('rwP'), pointValue: v('rwV'), signupBonus: v('rwS'), birthdayBonus: v('rwB'), minRedeem: v('rwM'), redeemStep: v('rwX') } };

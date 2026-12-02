@@ -203,7 +203,7 @@ function requestStay(st, l, msg) {
 const rStart = () => S.rD + 'T' + S.rT, rEnd = () => S.rRD + 'T' + S.rRT;
 function rideCard(u) {
   const free = !isBusy('rental', u.id, rStart(), rEnd());
-  const q = Pricing.rental(CAT, { itemId: u.id, start: rStart(), end: rEnd(), helmets: 1, pickup: CAT.rentals.locations[0].id, ret: CAT.rentals.locations[0].id });
+  const q = Pricing.rental(CAT, { itemId: u.id, start: rStart(), end: rEnd(), helmets: 1 });
   return `<button class="card" onclick="openRide('${u.id}')"><div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt('ride'))}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked for these times'}</span></div>
   <div class="cbody"><span class="brandl">${esc(bizName(u.bizId || 'baybayin'))} · ${esc(townOf(u))}</span><h3>${esc(u.name)}</h3><span class="meta">${esc(u.desc)}</span>
   <span class="meta">${peso(u.hourlyRate)}/extra hour · ${peso(u.deposit)} deposit</span>
@@ -216,22 +216,20 @@ function renderRides() {
   setTxt('#hRides', list.length ? list.length + ' scooters · from ' + peso(Math.min(...list.map(u => u.dailyRate))) + '/day' : '');
 }
 function openRide(id) {
-  const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals;
-  const locOpts = R.locations.map((l, i) => `<option value="${l.id}" ${i === 0 ? 'selected' : ''}>${esc(l.name)}${l.fee ? ' (+' + peso(l.fee) + ')' : ''}</option>`).join('');
+  const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals, spot = Pricing.rentalSpots(CAT, u.bizId || 'baybayin');
   openSheet(`<div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt('ride'))}</div><div class="sbody">
-    <span class="brandl">Baybayin Vehicle Rental</span><h2>${esc(u.name)}</h2><p class="meta">${esc(u.desc)}</p>
+    <span class="brandl">${esc(bizName(u.bizId || 'baybayin'))}</span><h2>${esc(u.name)}</h2><p class="meta">${esc(u.desc)}</p>
     <div class="sum" style="margin-top:10px"><div class="l"><span>Daily rate (per 24 hours)</span><span>${peso(u.dailyRate)}</span></div><div class="l"><span>Each extra hour</span><span>${peso(u.hourlyRate)}</span></div><div class="l"><span>Security deposit (refundable)</span><span>${peso(u.deposit)}</span></div></div>
     <input type="hidden" id="kD" value="${S.rD}"><input type="hidden" id="kRD" value="${S.rRD}">
     <div class="rpick" id="kPick"></div>
     <div class="row2 mt"><div class="field"><label>Pick-up time</label><select id="kT">${timeOpts(S.rT)}</select></div><div class="field"><label>Return time</label><select id="kRT">${timeOpts(S.rRT)}</select></div></div>
     <div class="field mt"><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
-    <div class="field mt"><label>Pick-up location</label><select id="kP">${locOpts}</select></div>
-    <div class="field mt"><label>Return location</label><select id="kR">${locOpts}</select></div>
+    <div class="sum mt"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}</b></div></div>
     <label class="check"><input type="checkbox" id="kLic"><span>I have a valid driver's license with motorcycle restriction and will bring it with a valid ID at pick-up.</span></label>
     <div class="sum" id="kSum"></div><div class="err" id="kErr"></div>
     <button class="btn full mt" id="kAdd">Add to cart</button>
     <p class="note">Charged per 24 hours from pick-up (minimum 1 day). Time beyond each full 24 hours is charged per started hour${R.capExtraHoursAtDailyRate ? ', up to one extra day' : ''}${R.graceMinutes ? `, after a ${R.graceMinutes}-minute grace period` : ''}.</p></div>`);
-  const line = () => ({ itemId: id, start: $('#kD').value + 'T' + $('#kT').value, end: $('#kRD').value + 'T' + $('#kRT').value, helmets: +$('#kH').value, pickup: $('#kP').value, ret: $('#kR').value });
+  const line = () => ({ itemId: id, start: $('#kD').value + 'T' + $('#kT').value, end: $('#kRD').value + 'T' + $('#kRT').value, helmets: +$('#kH').value });
   const calc = () => {
     const l = line(), q = Pricing.rental(CAT, l);
     const err = q.error || (isBusy('rental', id, l.start, l.end) ? 'This scooter is already booked during those times.' : '');
@@ -441,7 +439,7 @@ function renderCart() {
 
 /* ================= SIGN-IN ================= */
 function requireSignIn(next) {
-  if (session && session.profile && session.profile.name && session.profile.phone && session.profile.address) return next();
+  if (session && session.profile && session.profile.name && session.profile.phone) return next();
   openSignIn(next);
 }
 function signedIn(r, next, pre, msg) { session = { token: r.token, profile: r.profile }; store('tr4_session', session); loading(false); renderBadges(); startCustomerNotif(); if (msg) toast(msg); openProfileSheet(next, pre); }
@@ -542,7 +540,6 @@ async function googleDone(credential, next) {
 function profileFields(p) {
   return `<div class="field mt"><label>Full name</label><input id="pfN" autocomplete="name" value="${esc(p.name)}"></div>
     <div class="field mt"><label>Contact number</label><input id="pfP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX" value="${esc(p.phone)}"></div>
-    <div class="field mt"><label>Address</label><textarea id="pfA" rows="2" autocomplete="street-address" placeholder="House no., street, barangay, town, province">${esc(p.address)}</textarea></div>
     <div class="field mt"><label>Birthday (optional, for birthday reward points)</label><input id="pfB" type="date" max="${today}" value="${esc(p.birthday || '')}"></div>
     <div class="field mt"><label>Email (used to sign in)</label><input value="${esc(p.email)}" disabled></div>`;
 }
@@ -642,19 +639,18 @@ function accountLine(p) {
   return `<div class="acctline" data-acct>${ic('users', 16)} <span><b>${esc(p.name)}</b><small>${esc([p.phone, p.email].filter(Boolean).join(' · '))}</small></span><button type="button" class="btn ghost sm" onclick="closeSheet();go('account')">Edit</button></div>`;
 }
 async function saveProfileFromFields(errSel) {
-  const pr = { name: $('#pfN').value.trim(), phone: $('#pfP').value.trim(), address: $('#pfA').value.trim() };
+  const pr = { name: $('#pfN').value.trim(), phone: $('#pfP').value.trim() };
   if ($('#pfB')) pr.birthday = $('#pfB').value;
   if (!pr.name) { $(errSel).textContent = 'Enter your full name.'; return false; }
   if (!validPhone(pr.phone)) { $(errSel).textContent = 'Enter a valid PH mobile number (e.g. 0917 123 4567).'; return false; }
-  if (pr.address.length < 5) { $(errSel).textContent = 'Enter your address.'; return false; }
   loading(true, 'Saving…');
   try { const r = await api('saveProfile', { token: session.token, profile: pr }); session.profile = r.profile; store('tr4_session', session); loading(false); return true; }
   catch (x) { loading(false); $(errSel).textContent = x.message; if (/sign in/i.test(x.message)) signOut(); return false; }
 }
 function openProfileSheet(next, pre) {
   const p = session.profile || {};
-  if (p.name && p.phone && p.address && next) { closeSheet(); return next(); }
-  /* sign-up form values fill the blanks (they are saved with the address below) */
+  if (p.name && p.phone && next) { closeSheet(); return next(); }
+  /* sign-up form values fill the blanks */
   const shown = Object.assign({}, p, { name: p.name || (pre && pre.name) || '', phone: p.phone || (pre && pre.phone) || '' });
   openSheet(`<div class="sbody"><h2>${p.name || p.phone ? 'Your details' : 'Almost done'}</h2><p class="meta" style="margin-top:4px">We need these for your bookings and deliveries.</p>${profileFields(shown)}
     <div class="err" id="pfErr"></div><button class="btn navy full mt" id="pfBtn">Save and continue</button></div>`, { replace: true });
