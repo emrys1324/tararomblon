@@ -1688,13 +1688,13 @@ function createCore(env) {
   A.aiDiag = async function () {
     if (!env.gemini || !env.gemini.call) return { off: true };
     var k = 'aidiag', n = +((await env.cache.get(k)) || 0); if (n >= 3) return { busy: true }; await env.cache.put(k, String(n + 1), 3600);
-    var models = [env.gemini.model, 'gemini-2.5-flash', 'gemini-2.5-flash-lite'], modes = [{ thinkingLevel: 'minimal' }, { thinkingBudget: 0 }, null], out = [], keep = env.gemini.model; env.gemini.timeoutMs = 7000;
+    var models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', env.gemini.model], modes = [{ thinkingLevel: 'low' }, null], out = [], keep = env.gemini.model; env.gemini.timeoutMs = 9000;
     var schema = { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'] };
     for (var i = 0; i < models.length; i++) for (var j = 0; j < modes.length; j++) {
       var t = Date.now(); env.gemini.model = models[i];
       try { var r = await env.gemini.call('Reply in JSON.', 'Say ok.', schema, [], modes[j]); out.push({ model: models[i], think: modes[j], ms: Date.now() - t, ok: !!(r && r.answer) }); }
       catch (e) { out.push({ model: models[i], think: modes[j], ms: Date.now() - t, err: String(e.message || e).slice(0, 140) }); }
-      env.gemini.model = keep; if (out.filter(function (x) { return x.ok; }).length >= 3) break;
+      env.gemini.model = keep; if (out.filter(function (x) { return x.ok; }).length >= 4) break;
     }
     env.gemini.timeoutMs = 0; return { results: out };
   };
