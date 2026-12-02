@@ -347,7 +347,7 @@ footer span{display:block;white-space:pre-line}
 .cm small{display:block;font-size:10.5px;opacity:.65;margin-top:3px}
 .cform{display:flex;gap:8px;margin-top:10px;align-items:flex-end}.cform textarea{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;resize:none;min-height:44px;max-height:120px}
 .cform .btn{padding:12px 14px}
-.upbox{display:flex;align-items:center;gap:10px;border:1.5px dashed var(--sun);border-radius:12px;padding:12px;background:#fffdfa;cursor:pointer;font-size:14px;color:var(--mute);margin-top:4px}
+.upbox{display:flex;flex-direction:column;align-items:stretch;gap:10px;border:1.5px dashed var(--sun);border-radius:12px;padding:12px;background:#fffdfa;cursor:pointer;font-size:14px;color:var(--mute);margin-top:4px}
 .upbox.done{border-style:solid;border-color:var(--navy)}.upbox img{width:64px;height:48px;object-fit:cover;border-radius:8px}
 h3.ck{margin:18px 0 0;font-size:18px}
 .vcard.pending{border-left:4px solid var(--sun)}.vcard.verified{border-left:4px solid var(--navy)}.vcard.rejected,.vcard.unverified{border-left:4px solid var(--coral)}
@@ -784,6 +784,8 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
 .kwrow>.field,.kwrow>div{flex:1 1 220px;margin:0}
 .kwrow>button{align-self:center}
 .cal .ev.k-block{background:repeating-linear-gradient(135deg,var(--marble-2) 0 4px,transparent 4px 8px);color:var(--mute);border:1px dashed var(--line)}
+
+.upbox .upprev{display:flex;align-items:center;gap:10px}.upbox .upbtns{display:flex;flex-wrap:wrap;gap:8px}.upbox .upbtns .btn{flex:1 1 140px;justify-content:center}
 
 </style>
 </head>
@@ -3916,6 +3918,7 @@ const ICONS = {
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>', card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
   bike: '<circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h5l4.5 8M9 9 7.5 5.5H5M14 9l1.5-3H18"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   id: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 16.5c.7-1.6 2-2.5 3.5-2.5s2.8.9 3.5 2.5M14 10h4M14 13h4"/>',
   wallet: '<path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7l12-4v4M17 13.5h.01"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', power: '<path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0"/>', nav: '<path d="m3 11 18-8-8 18-2-8z"/>',
@@ -4957,11 +4960,13 @@ const UP = {};
 function uploadField(id, label, mode, hint) {
   if (mode === 'off') return '';
   return `<div class="field mt"><label>${esc(label)}${mode === 'required' ? ' *' : ' (optional)'}</label>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}
-    <label class="upbox" id="${id}Box">${ic('upload', 22)}<span id="${id}Txt">Tap to take or choose a photo</span><input type="file" accept="image/*" capture="environment" id="${id}" hidden></label></div>`;
+    <div class="upbox" id="${id}Box"><div class="upprev" id="${id}Prev">${ic('upload', 22)}<span id="${id}Txt">Take a photo or choose one from your gallery</span></div>
+      <div class="upbtns"><label class="btn ghost sm">${ic('camera', 15)} Take a photo<input type="file" accept="image/*" capture="environment" id="${id}" hidden></label><label class="btn ghost sm">${ic('upload', 15)} Choose from gallery<input type="file" accept="image/*" id="${id}G" hidden></label></div></div></div>`;
 }
 function wireUpload(id) {
   const el = $('#' + id); if (!el) return; delete UP[id];
-  el.onchange = async () => { const f = el.files[0]; if (!f) return; try { UP[id] = await resizeImage(f, 1400); $('#' + id + 'Box').classList.add('done'); $('#' + id + 'Box').innerHTML = `<img src="${UP[id]}" alt=""><span>Photo added. Tap to change.</span>`; $('#' + id + 'Box').appendChild(el); } catch (x) { toast('That file is not an image.'); } };
+  /* camera or gallery: both fill the same photo */
+  [el, $('#' + id + 'G')].forEach(inp => { if (inp) inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { UP[id] = await resizeImage(f, 1400); $('#' + id + 'Box').classList.add('done'); $('#' + id + 'Prev').innerHTML = `<img src="${UP[id]}" alt=""><span>Photo added. Take or choose another to change it.</span>`; } catch (x) { toast('That file is not an image.'); } inp.value = ''; }; });
 }
 function payChoice(name, opts) { return `<div class="opts one">${opts.map((o, i) => `<label><input type="radio" name="${name}" value="${o[0]}" ${i ? '' : 'checked'}> ${ic(o[0] === 'online' ? 'card' : o[0] === 'transfer' ? 'wallet' : o[0] === 'cod' ? 'cash' : 'store')} ${o[1]}</label>`).join('')}</div>`; }
 /* First stay/rental booking needs a verified ID */

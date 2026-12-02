@@ -673,11 +673,13 @@ const UP = {};
 function uploadField(id, label, mode, hint) {
   if (mode === 'off') return '';
   return `<div class="field mt"><label>${esc(label)}${mode === 'required' ? ' *' : ' (optional)'}</label>${hint ? `<span class="hint">${esc(hint)}</span>` : ''}
-    <label class="upbox" id="${id}Box">${ic('upload', 22)}<span id="${id}Txt">Tap to take or choose a photo</span><input type="file" accept="image/*" capture="environment" id="${id}" hidden></label></div>`;
+    <div class="upbox" id="${id}Box"><div class="upprev" id="${id}Prev">${ic('upload', 22)}<span id="${id}Txt">Take a photo or choose one from your gallery</span></div>
+      <div class="upbtns"><label class="btn ghost sm">${ic('camera', 15)} Take a photo<input type="file" accept="image/*" capture="environment" id="${id}" hidden></label><label class="btn ghost sm">${ic('upload', 15)} Choose from gallery<input type="file" accept="image/*" id="${id}G" hidden></label></div></div></div>`;
 }
 function wireUpload(id) {
   const el = $('#' + id); if (!el) return; delete UP[id];
-  el.onchange = async () => { const f = el.files[0]; if (!f) return; try { UP[id] = await resizeImage(f, 1400); $('#' + id + 'Box').classList.add('done'); $('#' + id + 'Box').innerHTML = `<img src="${UP[id]}" alt=""><span>Photo added. Tap to change.</span>`; $('#' + id + 'Box').appendChild(el); } catch (x) { toast('That file is not an image.'); } };
+  /* camera or gallery: both fill the same photo */
+  [el, $('#' + id + 'G')].forEach(inp => { if (inp) inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { UP[id] = await resizeImage(f, 1400); $('#' + id + 'Box').classList.add('done'); $('#' + id + 'Prev').innerHTML = `<img src="${UP[id]}" alt=""><span>Photo added. Take or choose another to change it.</span>`; } catch (x) { toast('That file is not an image.'); } inp.value = ''; }; });
 }
 function payChoice(name, opts) { return `<div class="opts one">${opts.map((o, i) => `<label><input type="radio" name="${name}" value="${o[0]}" ${i ? '' : 'checked'}> ${ic(o[0] === 'online' ? 'card' : o[0] === 'transfer' ? 'wallet' : o[0] === 'cod' ? 'cash' : 'store')} ${o[1]}</label>`).join('')}</div>`; }
 /* First stay/rental booking needs a verified ID */
