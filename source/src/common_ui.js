@@ -355,3 +355,21 @@ const Track = {
     if (d.done) clearInterval(this.timer);
   }
 };
+
+/* ===== Left-side menu (Merchant, Rider, Super Admin): each app's tab buttons are moved into the side menu.
+   Wide screens: always open on the left. Phones: the ☰ button slides it out; it closes after a pick. ===== */
+function sideNav(open) { document.body.classList.toggle('sn-open', !!open); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { const f = document.querySelector('#sidenav button.on') || document.querySelector('#sidenav button'); if (f) f.focus(); } }
+(function () {
+  const root = document.getElementById('root'), side = document.getElementById('sidenav'), head = document.querySelector('header.phead'); if (!root || !side) return;
+  const hh = () => { if (head) document.documentElement.style.setProperty('--hh', head.offsetHeight + 'px'); };
+  const move = () => {
+    const t = root.querySelector('.ptabs'), mb = document.getElementById('menuBtn');
+    if (!t) { if (!side.querySelector('.ptabs') || root.querySelector('.login, .obhead, .obwait')) { side.innerHTML = ''; document.body.classList.remove('has-sn', 'sn-open'); if (mb) mb.hidden = true; } return; }
+    side.innerHTML = ''; side.appendChild(t); t.setAttribute('role', 'navigation');
+    t.querySelectorAll('button').forEach(b => b.addEventListener('click', () => sideNav(false)));
+    document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh();
+  };
+  new MutationObserver(move).observe(root, { childList: true }); move();
+  window.addEventListener('resize', hh); setTimeout(hh, 300);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('sn-open')) sideNav(false); });
+})();

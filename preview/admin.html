@@ -741,11 +741,30 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .welcome{position:relative;margin:12px 0 4px;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,#eef3fb,#fff6ec);border:1px solid #dfe6f2}.welcome>b{font-size:17px;color:var(--navy);display:block;padding-right:36px}.welcome .xbtn{position:absolute;top:10px;right:10px}
 .wcpts{display:grid;gap:6px;margin:10px 0 12px;font-size:14.5px;color:var(--ink,#223)}.wcpts span{display:flex;gap:8px;align-items:center}
 
+/* left-side menu for the Merchant, Rider and Super Admin apps */
+.menubtn{display:none;width:40px;height:40px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--navy);place-items:center;flex:none}
+.sidenav{display:none}
+body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;overflow-y:auto;background:var(--marble,#f6f3ee);border-right:1px solid var(--line);padding:14px 12px calc(14px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.sidenav .ptabs{flex-direction:column;align-items:stretch;gap:4px;overflow:visible;margin:0;padding:0}
+.sidenav .ptabs button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 12px;border-radius:12px;border:0;background:transparent;font-size:15px;color:var(--navy)}
+.sidenav .ptabs button:hover{background:rgba(19,48,90,.06)}
+.sidenav .ptabs button.on{background:var(--navy);color:#fff}
+.sidenav .ptabs button i{margin-left:auto}
+.sidenav .ptabs button:focus-visible{outline:2px solid var(--coral);outline-offset:1px}
+@media(min-width:900px){body.has-sn .sidenav{top:var(--hh,64px);width:232px}body.has-sn main.wrap{max-width:none;margin-left:232px;padding-left:28px;padding-right:28px}}
+@media(max-width:899px){body.has-sn .menubtn{display:inline-grid}
+  body.has-sn .sidenav{top:0;width:min(280px,82vw);padding-top:calc(18px + env(safe-area-inset-top,0px));transform:translateX(-105%);transition:transform .22s ease;box-shadow:0 0 40px rgba(0,0,0,.18);z-index:70}
+  body.sn-open .sidenav{transform:none}
+  .snov{display:none}body.sn-open .snov{display:block;position:fixed;inset:0;background:rgba(10,20,40,.35);z-index:65}}
+@media(prefers-reduced-motion:reduce){.sidenav{transition:none!important}}
+@media(min-width:900px){body.has-sn header.phead .wrap{max-width:none;padding-left:24px;padding-right:28px}}
+
 </style>
 </head>
 <body class="portal">
 <header class="phead">
   <div class="wrap hbar">
+    <button class="menubtn" id="menuBtn" type="button" aria-label="Open menu" aria-controls="sidenav" onclick="sideNav(true)" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <button class="backbtn" id="navBack" type="button" aria-label="Back" onclick="navBack()" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
     <div class="logo"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="15" fill="#13305a"/><circle cx="21" cy="12" r="5" fill="#f6a457"/><path d="M4 21c3-2 5-2 8 0s5 2 8 0 5-2 8 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
       <span>Tara Romblon <small class="prole">SUPER ADMIN</small></span></div>
@@ -755,6 +774,7 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
   <div class="bizbar" id="bizbar"></div>
   <div class="demobar">Demo mode — sample data on this device only. Connect the backend (see README) to go live.</div>
 </header>
+<aside class="sidenav" id="sidenav" aria-label="Menu"></aside><div class="snov" id="snov" onclick="sideNav(false)"></div>
 <main class="wrap" style="padding-top:18px;padding-bottom:40px"><div id="root"><div class="empty">Loading…</div></div></main>
 <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -3846,6 +3866,24 @@ const Track = {
     if (d.done) clearInterval(this.timer);
   }
 };
+
+/* ===== Left-side menu (Merchant, Rider, Super Admin): each app's tab buttons are moved into the side menu.
+   Wide screens: always open on the left. Phones: the ☰ button slides it out; it closes after a pick. ===== */
+function sideNav(open) { document.body.classList.toggle('sn-open', !!open); const b = document.getElementById('menuBtn'); if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { const f = document.querySelector('#sidenav button.on') || document.querySelector('#sidenav button'); if (f) f.focus(); } }
+(function () {
+  const root = document.getElementById('root'), side = document.getElementById('sidenav'), head = document.querySelector('header.phead'); if (!root || !side) return;
+  const hh = () => { if (head) document.documentElement.style.setProperty('--hh', head.offsetHeight + 'px'); };
+  const move = () => {
+    const t = root.querySelector('.ptabs'), mb = document.getElementById('menuBtn');
+    if (!t) { if (!side.querySelector('.ptabs') || root.querySelector('.login, .obhead, .obwait')) { side.innerHTML = ''; document.body.classList.remove('has-sn', 'sn-open'); if (mb) mb.hidden = true; } return; }
+    side.innerHTML = ''; side.appendChild(t); t.setAttribute('role', 'navigation');
+    t.querySelectorAll('button').forEach(b => b.addEventListener('click', () => sideNav(false)));
+    document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh();
+  };
+  new MutationObserver(move).observe(root, { childList: true }); move();
+  window.addEventListener('resize', hh); setTimeout(hh, 300);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('sn-open')) sideNav(false); });
+})();
 
 /* ===== Listings & rates editor (Super Admin) ===== */
 const getP = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
