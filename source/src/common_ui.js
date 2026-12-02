@@ -34,6 +34,8 @@ const kindIcon = k => ic(k === 'stay' ? 'bed' : k === 'rental' ? 'scooter' : k =
 const STATUS_TONE = s => Rules.EXCEPTIONS.indexOf(s) >= 0 ? 'bad' : s === 'Completed' ? 'done' : ['Awaiting Payment', 'New'].indexOf(s) >= 0 ? 'wait' : 'go';
 const statusChip = s => `<span class="schip ${STATUS_TONE(s)}">${esc(s)}</span>`;
 function actionLabel(b, s) {
+  if (b && b.status === 'Requested' && s === 'Awaiting Payment') return 'Approve request';
+  if (b && b.status === 'Requested' && s === 'Rejected') return 'Decline request';
   return ({ 'Accepted': 'Accept', 'Payment Confirmed': 'Confirm payment', 'Preparing': 'Start preparing', 'Ready for Pick-up': b.fulfillment === 'delivery' ? 'Ready for rider pick-up' : 'Ready for pick-up', 'Out for Delivery': 'Out for delivery', 'Rider Arrived': 'Arrived at customer',
     'Delivered': 'Mark delivered', 'Payment Collected': b.kind === 'food' ? 'Payment collected' : 'Balance collected', 'Completed': 'Complete', 'Checked In': 'Check in guest', 'Checked Out': 'Check out guest',
     'Order Picked Up': b.kind === 'rental' ? 'Scooter picked up' : 'Customer picked up', 'Returned': 'Scooter returned', 'Rejected': 'Reject', 'Cancelled': 'Cancel', 'Refunded': 'Refund', 'Expired': 'Expire',
@@ -59,7 +61,7 @@ function timeline(b) {
   return `<div class="tl">${f.map((s, j) => `<span class="${bad ? '' : j < i ? 'past' : j === i ? 'now' : ''}">${esc(s)}</span>`).join('')}${bad ? `<span class="now bad">${esc(b.status)}</span>` : ''}</div>`;
 }
 /* ===== order status as a moving progress bar (motorcycle for deliveries) ===== */
-const STEP_LABEL = { 'Finding Rider': 'Finding a rider', 'Awaiting Payment': 'Waiting for payment', 'Payment Confirmed': 'Payment confirmed', 'New': 'Order placed', 'Accepted': 'Accepted by the store', 'Preparing': 'Preparing your order', 'Ready for Pick-up': 'Ready for pick-up', 'Payment Collected': 'Rider at the store', 'Out for Delivery': 'On the way to you', 'Rider Arrived': 'Your order has arrived', 'Delivered': 'Delivered', 'Order Picked Up': 'Picked up', 'Checked In': 'Checked in', 'Checked Out': 'Checked out', 'Returned': 'Returned', 'Completed': 'Completed' };
+const STEP_LABEL = { 'Requested': 'Waiting for the host to approve', 'Finding Rider': 'Finding a rider', 'Awaiting Payment': 'Waiting for payment', 'Payment Confirmed': 'Payment confirmed', 'New': 'Order placed', 'Accepted': 'Accepted by the store', 'Preparing': 'Preparing your order', 'Ready for Pick-up': 'Ready for pick-up', 'Payment Collected': 'Rider at the store', 'Out for Delivery': 'On the way to you', 'Rider Arrived': 'Your order has arrived', 'Delivered': 'Delivered', 'Order Picked Up': 'Picked up', 'Checked In': 'Checked in', 'Checked Out': 'Checked out', 'Returned': 'Returned', 'Completed': 'Completed' };
 /* wording for riders and merchants (staff), where the customer's wording ("your order", "to you") does not fit */
 const STEP_LABEL_STAFF = { 'Finding Rider': 'Finding a rider', 'New': 'New order', 'Accepted': 'Accepted', 'Preparing': 'Preparing', 'Ready for Pick-up': 'Ready for pick-up', 'Out for Delivery': 'Out for delivery', 'Rider Arrived': 'Rider arrived at the customer', 'Delivered': 'Delivered' };
 function progressBar(b, staff) {
@@ -98,7 +100,7 @@ function wireStatus(root, getToken, onDone, lookup) {
       ${ovr ? '<div class="warn">This is an override. It skips the normal order flow and is recorded in the history.</div>' : ''}
       ${st === 'Payment Collected' && b ? `<div class="field mt"><label>Amount collected (P) * — required</label><input id="ssAmt" type="number" min="0" step="any" inputmode="decimal" required placeholder="Type the amount you received" value=""><span class="hint">Expected ${peso(Rules.cashExpected(b))}${b.payMethod === 'cod' ? (b.riderPaysStore ? ' from the rider at pick-up (the food amount; the rider keeps the delivery fee)' : b.codToRider ? ' from the customer. You keep this cash; it is settled against your earnings (not part of them)' : b.platformPaysRider ? ' from the rider (the whole amount the customer paid, incl. the delivery fee)' : ' from the rider (food amount; the rider keeps the delivery fee)') : b.payMethod === 'pickup' ? ' at pick-up' : ' balance at the venue'}. This goes to the Super Admin cash report.</span></div>` : ''}
       <div class="field mt"><label>Note (optional, shared in the history)</label><input id="ssNote" maxlength="200"></div><div class="err" id="ssErr"></div>
-      <div class="row2"><button class="btn ghost" onclick="closeSheet()">Back</button><button class="btn ${Rules.EXCEPTIONS.indexOf(st) >= 0 ? 'dangerbtn' : ''}" id="ssGo">Yes, ${esc(st)}</button></div></div>`);
+      <div class="row2"><button class="btn ghost" onclick="closeSheet()">Back</button><button class="btn ${Rules.EXCEPTIONS.indexOf(st) >= 0 ? 'dangerbtn' : ''}" id="ssGo">Yes, ${esc(b ? actionLabel(b, st).toLowerCase() : st)}</button></div></div>`);
     $('#ssGo').onclick = async () => {
       loading(true, 'Updating…');
       const amt = $('#ssAmt') ? $('#ssAmt').value : undefined;

@@ -226,7 +226,7 @@
     return { booking: strip(b), payUrl: hp.url, payRef: ref };
   };
   A.myBookings = async function (p) {
-    var who = await auth(p.token, 'customer'); await sweepOffers(); var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};
+    var who = await auth(p.token, 'customer'); await sweepOffers(); await sweepRequests(); var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};
     for (var i = 0; i < mine.length; i++) { var e = mine[i].rider; if (e && !riders[e]) { var r = await env.db.get(T.staff, e) || {}; riders[e] = { name: r.name || 'Your rider', phone: r.phone || '', vehicle: r.vehicle || '', plate: r.plate || '' }; } }
     var mbCat = await catalog(), st = settings(mbCat);
     return { bookings: mine.map(function (b) { var c = strip(b); delete c.fee; if (b.rider) c.riderInfo = riders[b.rider]; if (c.offer) { if (b.status === 'Finding Rider' && !b.offer.closed) c.search = searchInfo(b, st, mbCat); delete c.offer; } return c; }).sort(function (a, b) { return b.created.localeCompare(a.created); }) };

@@ -149,13 +149,16 @@ function openStay(id) {
     <div class="rpick" id="bPick"></div>
     <div class="field mt"><label>Number of guests</label><select id="bG">${Array.from({ length: st.maxGuests }, (_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(+S.guests, st.maxGuests) ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('')}</select></div>
     <div class="sum" id="bSum"></div><div class="err" id="bErr"></div>
-    <button class="btn full mt" id="bAdd">Add to cart</button>
-    <p class="note">${CAT.business.downpaymentPct}% downpayment confirms your booking. Balance is paid on check-in.</p></div>`);
+    ${st.instantBook === false ? `<div class="field mt"><label>Message to the host (optional)</label><textarea id="bMsg" rows="2" maxlength="500" placeholder="Who is coming, arrival time, any questions"></textarea></div>
+      <button class="btn full mt" id="bReq">${ic('chat', 16)} Request to book</button>
+      <p class="note">The host reviews your request within 24 hours. You pay the ${CAT.business.downpaymentPct}% downpayment only after they approve; the dates are held for you meanwhile.</p>`
+    : `<button class="btn full mt" id="bBook">${ic('check', 16)} Book now</button><button class="btn ghost full mt" id="bAdd">Add to cart</button>
+      <p class="note">Instant book: pay the ${CAT.business.downpaymentPct}% downpayment and your stay is confirmed. Balance is paid on check-in.</p>`}</div>`);
   const calc = () => {
     const a = $('#bIn').value, b = $('#bOut').value; $('#bOut').min = a ? addDays(a, 1) : today;
     const q = Pricing.stay(CAT, { itemId: id, checkin: a, checkout: b, guests: $('#bG').value });
     let err = q.error || (isBusy('stay', id, a, b) ? 'Sorry, these dates are already booked. Please choose other dates.' : '');
-    $('#bErr').textContent = err; $('#bAdd').disabled = !!err;
+    $('#bErr').textContent = err; ['bAdd', 'bBook', 'bReq'].forEach(x => { if ($('#' + x)) $('#' + x).disabled = !!err; });
     if (q.error) { $('#bSum').innerHTML = '<div class="l">Choose your dates</div>'; return; }
     const due = Math.round(q.total * CAT.business.downpaymentPct / 100);
     $('#bSum').innerHTML = `<div class="l"><span>${fmtD(a)} → ${fmtD(b)}</span></div>
@@ -168,9 +171,31 @@ function openStay(id) {
   rangePicker($('#bPick'), { from: $('#bIn').value, to: $('#bOut').value, busy: d => isBusy('stay', id, d, addDays(d, 1)),
     onChange: (a, b) => { $('#bIn').value = a || ''; $('#bOut').value = b || ''; calc(); } });
   calc();
-  $('#bAdd').onclick = () => {
-    cart.booking.push({ uid: uid(), type: 'stay', itemId: id, checkin: $('#bIn').value, checkout: $('#bOut').value, guests: +$('#bG').value });
-    S.sIn = $('#bIn').value; S.sOut = $('#bOut').value; saveCart(); closeSheet(); renderStays(); toast('Stay added to cart');
+  const line = () => ({ uid: uid(), type: 'stay', itemId: id, checkin: $('#bIn').value, checkout: $('#bOut').value, guests: +$('#bG').value });
+  if ($('#bAdd')) $('#bAdd').onclick = () => {
+    cart.booking.push(line()); S.sIn = $('#bIn').value; S.sOut = $('#bOut').value; saveCart(); closeSheet(); renderStays(); toast('Stay added to cart');
+  };
+  /* instant book: straight to checkout with just this stay (anything else stays in the cart) */
+  if ($('#bBook')) $('#bBook').onclick = () => { const l = line(); S.sIn = l.checkin; S.sOut = l.checkout; requireSignIn(() => { window._bookOnly = l; closeSheet(); checkoutBooking(); }); };
+  /* needs approval: send a request; payment comes after the host approves */
+  if ($('#bReq')) $('#bReq').onclick = () => { const l = line(), msg = $('#bMsg').value.trim(); requireSignIn(() => verifyGate(() => requestStay(st, l, msg))); };
+}
+function requestStay(st, l, msg) {
+  const q = Pricing.stay(CAT, l), due = Math.round(q.total * CAT.business.downpaymentPct / 100);
+  openSheet(`<div class="sbody"><h2>${ic('chat', 22)} Request to book</h2><p class="meta" style="margin-top:4px">${esc(st.name)} · ${fmtD(l.checkin)} → ${fmtD(l.checkout)} · ${q.nights} night${q.nights > 1 ? 's' : ''} · ${l.guests} guest${l.guests > 1 ? 's' : ''}</p>
+    <div class="sum"><div class="l t"><span>Total</span><span>${peso(q.total)}</span></div><div class="l"><span>Downpayment after approval (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div><div class="l"><span>Balance on check-in</span><span>${peso(q.total - due)}</span></div></div>
+    <h3 class="ck">Guest</h3>${accountLine(session.profile)}
+    ${msg ? `<div class="field mt"><label>Your message</label><div class="policy">${esc(msg)}</div></div>` : ''}
+    <div class="field mt"><label>Cancellation & refund policy</label></div><div class="policy">${esc(CAT.business.refundPolicy)}</div>
+    <label class="check mt"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
+    <div class="err" id="rqErr"></div><button class="btn full mt" id="rqGo">Send request</button>
+    <p class="note">Nothing is charged now. The host has 24 hours to answer; then you have 24 hours to pay with HitPay (GCash, Maya, card).</p></div>`);
+  $('#rqGo').onclick = async () => { if (!$('#rqAgree').checked) { $('#rqErr').textContent = 'Please agree to the cancellation & refund policy.'; return; }
+    loading(true, 'Sending your request…');
+    try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: msg, agree: true, payMethod: 'online' }); loading(false); refreshAvailability();
+      openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(st.bizId))} will answer within 24 hours. We'll notify you and email ${esc(session.profile.email)}. If they approve, you'll pay the ${peso(due)} downpayment to confirm.</p>
+        <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
+    catch (x) { loading(false); $('#rqErr').textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
   };
 }
 
@@ -403,7 +428,7 @@ function renderCart() {
     const q = Pricing.booking(CAT, cart.booking);
     h += `<div class="cgroup"><h3>Stays, rentals & tours</h3>${cart.booking.map(bookingLineHtml).join('')}
       ${q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Total</span><span>${peso(q.total)}</span></div><div class="l due"><span>Downpayment due now (${q.pct}%)</span><span>${peso(q.dueNow)}</span></div><div class="l"><span>Balance on check-in / pick-up</span><span>${peso(q.balance)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit at pick-up</span><span>${peso(q.deposit)}</span></div>` : ''}</div>` : ''}
-      <button class="btn full mt" onclick="checkoutBooking()" ${q.ok ? '' : 'disabled'}>Checkout · pay ${q.ok ? peso(q.dueNow) : ''} downpayment</button></div>`;
+      <button class="btn full mt" onclick="window._bookOnly=null;checkoutBooking()" ${q.ok ? '' : 'disabled'}>Checkout · pay ${q.ok ? peso(q.dueNow) : ''} downpayment</button></div>`;
   }
   if (hasF) {
     const q = Pricing.food(CAT, { bizId: cart.foodBiz, lines: cart.food, fulfillment: 'quote' });
@@ -747,7 +772,8 @@ function rentalTermsGate(next) {
 }
 function checkoutBooking() {
   requireSignIn(() => verifyGate(() => rentalTermsGate(() => {
-    const q = Pricing.booking(CAT, cart.booking); if (q.error) { toast(q.error); return; }
+    const only = window._bookOnly; window._bookOnly = null; const LINES = only ? [only] : cart.booking;   /* Book now: just this stay */
+    const q = Pricing.booking(CAT, LINES); if (q.error) { toast(q.error); return; }
     const p = session.profile, st = SET(), rentals = q.lines.some(l => l.type === 'rental'), verified = ((p.verify || {}).status === 'verified' && !!(p.verify || {}).file);
     const bizs = [...new Set(q.lines.map(l => l.bizId))];
     const pays = [['online', `Pay ${peso(q.dueNow)} now via HitPay — GCash, Maya & other e-wallets, QR Ph or card (recommended)`]].concat(st.transferEnabled ? [['transfer', `Bank or e-wallet transfer of ${peso(q.dueNow)} (upload proof)`]] : []);
@@ -781,8 +807,8 @@ function checkoutBooking() {
       if (pm() === 'transfer' && st.proofUpload === 'required' && !UP.ckProof) { $('#ckErr').textContent = 'Please upload your payment proof.'; return; }
       loading(true, 'Creating your booking…');
       try {
-        const r = await api('createBooking', { token: session.token, kind: 'booking', lines: cart.booking, notes: $('#ckN').value.trim(), agree: true, rentalTerms: rentals ? RENTAL_OK : null, payMethod: pm(), idPhoto: UP.ckId || '', proofPhoto: pm() === 'transfer' ? UP.ckProof || '' : '', ...promoPayload() });
-        cart.booking = []; saveCart(); loading(false); afterCreate(r);
+        const r = await api('createBooking', { token: session.token, kind: 'booking', lines: LINES, notes: $('#ckN').value.trim(), agree: true, rentalTerms: rentals ? RENTAL_OK : null, payMethod: pm(), idPhoto: UP.ckId || '', proofPhoto: pm() === 'transfer' ? UP.ckProof || '' : '', ...promoPayload() });
+        if (!only) cart.booking = []; saveCart(); loading(false); afterCreate(r);
       } catch (x) {
         loading(false);
         if (/^ID_(REQUIRED|PENDING)/.test(x.message)) { const m = await api('me', { token: session.token }); session.profile = m.profile; store('tr4_session', session); return verifyGate(checkoutBooking); }
@@ -1052,6 +1078,8 @@ function bookingCard(b) {
     ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
     ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ((b.code || b.points) ? ' · ' : '') + 'Free ' + esc(b.stamp.name) + ' (stamp card) -' + peso(b.stamp.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
+      ${b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for the host to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
+      ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by the host. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}

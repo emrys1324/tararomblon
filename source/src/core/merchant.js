@@ -180,7 +180,7 @@
   A.riders = async function (p) { var who = await auth(p.token); if (['super', 'manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); return { riders: (await staffAll()).filter(function (s) { return s.role === 'rider' && (!s.bizId || s.bizId === who.bizId || who.role === 'super'); }).map(pubStaff) }; };
   /* merchant */
   A.mBookings = async function (p) {
-    var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers();
+    var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers(); await sweepRequests();
     var list = (await allBookings()).filter(function (b) { return b.bizId === who.bizId && !(b.dispatch && ((b.status === 'Finding Rider' && !bizCanAssign(b)) || (b.status === 'Awaiting Payment' && b.payMethod === 'online') || (b.status === 'Cancelled' && !b.rider && (b.history || []).every(function (h) { return h.status !== 'New' && h.status !== 'Accepted'; })))); });
     if (who.role === 'staff') list = list.filter(function (b) { return Rules.CLOSED.indexOf(b.status) < 0 || b.created.slice(0, 10) === td || String(b.updated || '').slice(0, 10) === td; });
     var Sb = Rules.stampsOf(biz(await catalog(), who.bizId)), stByEmail = {};
@@ -305,6 +305,7 @@
   A.mListing = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId), f = p.fields || {};
     if (!it || !EDITABLE[p.kind]) err('Listing not found.');
+    if (p.kind === 'stay' && f.instantBook != null) it.instantBook = !!f.instantBook;   /* off = guests send a request the host approves first */
     EDITABLE[p.kind].forEach(function (k) {
       if (f[k] == null || f[k] === '') return;
       var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.');

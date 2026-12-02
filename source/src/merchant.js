@@ -363,7 +363,7 @@ function listingDraft() {
   CAT.stays.filter(x => x.bizId === id).forEach(x => o['stay|' + x.id] = x);
   CAT.rentals.units.filter(x => x.bizId === id).forEach(x => o['unit|' + x.id] = x);
   CAT.tours.filter(x => x.bizId === id).forEach(x => o['tour|' + x.id] = x);
-  const other = {}; for (const k in o) { const kind = k.split('|')[0], r = { active: o[k].active !== false }; LFIELDS[kind].forEach(f => r[f[0]] = o[k][f[0]] == null ? '' : o[k][f[0]]); other[k] = r; }
+  const other = {}; for (const k in o) { const kind = k.split('|')[0], r = { active: o[k].active !== false, instantBook: o[k].instantBook !== false }; LFIELDS[kind].forEach(f => r[f[0]] = o[k][f[0]] == null ? '' : o[k][f[0]]); other[k] = r; }
   return { cats: F ? F.categories.map(c => ({ id: c.id, name: c.name })) : [], items: F ? F.items.map(i => ({ id: i.id, name: i.name, desc: i.desc || '', catId: i.catId || '', price: i.price, promoPct: i.promoPct || '', available: i.available !== false })) : [], other };
 }
 const ldDirty = () => MP.ld && JSON.stringify(MP.ld) !== JSON.stringify(listingDraft());
@@ -380,7 +380,7 @@ function vListings() {
   const photoActs = (kind, it) => kind === 'stay' ? `<div class="acts"><button class="btn sm" onclick="galleryEditor('${esc(it.id)}', MP.token)">${ic('upload', 14)} Photos (${Pricing.stayPhotos(it).length})</button></div>` : `<div class="acts"><label class="btn ghost sm">${ic('upload', 14)} ${it.photo ? 'Change photo' : 'Add photo'}<input type="file" accept="image/*" hidden data-ph="${kind}|${esc(it.id)}"></label>${it.photo ? `<button class="btn ghost sm" data-phx="${kind}|${esc(it.id)}">Remove photo</button>` : ''}${kind === 'item' ? `<button class="btn ghost sm" data-addons="${esc(it.id)}">${ic('box', 14)} Add-ons (${Pricing.addonGroups(it).length})</button>` : ''}</div>`;
   const staffRow = (kind, it, label, sub) => `<div class="avrow"><div class="lphoto">${thumb(kind, it)}<div><b>${esc(label)}</b>${pr(it)}<span class="hint">${esc(sub)}</span></div></div>${tog(kind, it.id, kind === 'item' ? it.available : it.active)}</div>`;
   const otherRow = (kind, it, label, sub) => { const k = kind + '|' + it.id, r = D.other[k], fs = LFIELDS[kind];
-    return `<div class="lstedit"><div><div class="lphoto">${thumb(kind, it)}<div><b>${esc(label)}</b>${pr(it)}<span class="hint" style="display:block">${esc(sub)}</span></div></div>${photoActs(kind, it)}${tog(kind, it.id, r.active, k)}</div>${fs.map(f => `<div class="field"><label>${f[1]}</label><input type="number" min="0" step="any" data-dlp="${esc(k)}|${f[0]}" value="${esc(r[f[0]])}" placeholder="0"></div>`).join('')}${'<div></div>'.repeat(4 - fs.length)}<div></div></div>`; };
+    return `<div class="lstedit"><div><div class="lphoto">${thumb(kind, it)}<div><b>${esc(label)}</b>${pr(it)}<span class="hint" style="display:block">${esc(sub)}</span></div></div>${photoActs(kind, it)}${tog(kind, it.id, r.active, k)}</div>${fs.map(f => `<div class="field"><label>${f[1]}</label><input type="number" min="0" step="any" data-dlp="${esc(k)}|${f[0]}" value="${esc(r[f[0]])}" placeholder="0"></div>`).join('')}${'<div></div>'.repeat(4 - fs.length)}<div></div>${kind === 'stay' ? `<div class="ibook"><label class="tog"><input type="checkbox" data-ibook="${esc(k)}" ${r.instantBook ? 'checked' : ''}> <b>Instant book</b></label><span class="hint">${r.instantBook ? 'Guests book and pay right away.' : 'Guests send a request; you approve or decline within 24 hours, then they pay.'}</span></div>` : ''}</div>`; };
   const cats = D ? D.cats : (F ? F.categories : []);
   const itemRow = (d, i) => { const live = F.items.find(x => x.id === d.id);
     if (d.removed) return `<div class="mrow removed"><span class="lthumb">${ic('cup', 20)}</span><div><b>${esc(d.name || 'New item')}</b><span class="hint" style="display:block">Will be removed when you save</span></div><button class="btn ghost sm" data-mundo="${i}">Undo</button></div>`;
@@ -422,6 +422,7 @@ function vListings() {
   if (adm) {
     document.querySelectorAll('[data-dav]').forEach(cb => cb.onchange = () => { const v = cb.dataset.dav, on = cb.checked; if (v.startsWith('item|')) { D.items[+v.split('|')[1]].available = on; cb.closest('.mrow').classList.toggle('off', !on); } else D.other[v].active = on; cb.nextElementSibling.textContent = on ? 'Available' : 'Off'; mark(); });
     document.querySelectorAll('[data-m]').forEach(x => x.oninput = x.onchange = () => { const [i, k] = x.dataset.m.split('|'); if (k === 'catId' && x.value === '__new') { x.value = D.items[+i].catId; newCategory(id => { D.items[+i].catId = id; }); return; } D.items[+i][k] = (k === 'price' || k === 'promoPct') && x.value !== '' ? +x.value : x.value; mark(); });
+    document.querySelectorAll('[data-ibook]').forEach(x => x.onchange = () => { D.other[x.dataset.ibook].instantBook = x.checked; x.closest('.ibook').querySelector('.hint').textContent = x.checked ? 'Guests book and pay right away.' : 'Guests send a request; you approve or decline within 24 hours, then they pay.'; mark(); });
     document.querySelectorAll('[data-dlp]').forEach(x => x.oninput = () => { const v = x.dataset.dlp.split('|'); D.other[v[0] + '|' + v[1]][v[2]] = x.value === '' ? '' : +x.value; mark(); });
     document.querySelectorAll('[data-mdel]').forEach(x => x.onclick = () => { const i = +x.dataset.mdel; if (!D.items[i].id) D.items.splice(i, 1); else D.items[i].removed = true; vListings(); });
     document.querySelectorAll('[data-mundo]').forEach(x => x.onclick = () => { delete D.items[+x.dataset.mundo].removed; vListings(); });
@@ -456,6 +457,7 @@ function vListings() {
         for (const k in D.other) {
           const [kind, x] = k.split('|'), now = D.other[k], was = base.other[k]; if (!was) continue;
           const fields = {}; LFIELDS[kind].forEach(f => { if (now[f[0]] !== was[f[0]]) fields[f[0]] = now[f[0]]; });
+          if (kind === 'stay' && now.instantBook !== was.instantBook) fields.instantBook = now.instantBook;
           if (Object.keys(fields).length) await api('mListing', { token: MP.token, kind, id: x, fields });
           if (now.active !== was.active) await api('mAvailability', { token: MP.token, kind, id: x, value: now.active });
         }

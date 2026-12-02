@@ -1,7 +1,7 @@
 /* ===== RULES (shared by every app and the backend — keep identical) ===== */
 var Rules = {
   /* Every status used anywhere. Flows below pick the ones that apply to each kind of transaction. */
-  STATUSES: ['Finding Rider', 'New', 'Accepted', 'Awaiting Payment', 'Payment Confirmed', 'Preparing', 'Ready for Pick-up', 'Out for Delivery', 'Rider Arrived', 'Order Picked Up', 'Delivered',
+  STATUSES: ['Requested', 'Finding Rider', 'New', 'Accepted', 'Awaiting Payment', 'Payment Confirmed', 'Preparing', 'Ready for Pick-up', 'Out for Delivery', 'Rider Arrived', 'Order Picked Up', 'Delivered',
     'Checked In', 'Checked Out', 'Returned', 'Payment Collected', 'Completed', 'Cancelled', 'Rejected', 'Refunded', 'Expired'],
   EXCEPTIONS: ['Cancelled', 'Rejected', 'Refunded', 'Expired'],
   FREE: ['Cancelled', 'Rejected', 'Refunded', 'Expired'],          // these release dates/units and earn no platform fee
@@ -22,7 +22,7 @@ var Rules = {
   /* HitPay orders: no Payment Collected step for the merchant (paid online; any balance at the venue is assumed collected in the reports) */
   flow: function (b) { var f = Rules._flow(b); return f && b.payMethod === 'online' ? f.filter(function (s) { return s !== 'Payment Collected'; }) : f; },
   _flow: function (b) {
-    var pre = b.payMethod === 'online' || b.payMethod === 'transfer' ? ['Awaiting Payment', 'Payment Confirmed', 'Accepted'] : ['New', 'Accepted'];
+    var pre = b.request ? ['Requested', 'Awaiting Payment', 'Payment Confirmed'] : b.payMethod === 'online' || b.payMethod === 'transfer' ? ['Awaiting Payment', 'Payment Confirmed', 'Accepted'] : ['New', 'Accepted'];   /* request to book: the host approves first, so paying confirms it */
     if (b.kind === 'stay') return pre.concat(['Checked In', 'Checked Out', 'Payment Collected', 'Completed']);
     if (b.kind === 'rental') return pre.concat(['Order Picked Up', 'Returned', 'Payment Collected', 'Completed']);
     if (b.kind === 'tour') return pre.concat(['Checked In', 'Payment Collected', 'Completed']);
@@ -40,7 +40,7 @@ var Rules = {
   },
   completedCount: function (list, email) { return (list || []).filter(function (b) { return (!email || b.email === email) && b.status === 'Completed'; }).length; },
   /* Customers can cancel an order or booking that is not paid yet and not being prepared / in progress (or while still finding a rider) */
-  CUST_CANCEL: ['Awaiting Payment', 'Finding Rider', 'New', 'Accepted'],
+  CUST_CANCEL: ['Requested', 'Awaiting Payment', 'Finding Rider', 'New', 'Accepted'],
   custCanCancel: function (b) {
     if (!b || Rules.CUST_CANCEL.indexOf(b.status) < 0) return false;
     if (b.status === 'Finding Rider') return true;
@@ -54,6 +54,7 @@ var Rules = {
     if (!actor) return [];
     if (actor.role === 'super') return Rules.STATUSES.filter(function (s) { return s !== b.status; });
     if ((actor.role === 'manager' || actor.role === 'staff') && b.status === 'Finding Rider') return actor.bizId === b.bizId ? ['Rejected'] : [];
+    if ((actor.role === 'manager' || actor.role === 'staff') && b.status === 'Requested') return actor.bizId === b.bizId ? ['Awaiting Payment', 'Rejected'] : [];   /* approve (guest then pays) or decline */
     /* unpaid HitPay order: merchants can only cancel or reject it until HitPay confirms the payment */
     if ((actor.role === 'manager' || actor.role === 'staff') && b.payMethod === 'online' && b.status === 'Awaiting Payment') return actor.bizId === b.bizId && actor.role === 'manager' ? ['Cancelled', 'Rejected'] : [];
     if (actor.role === 'manager') return actor.bizId === b.bizId ? Rules.STATUSES.filter(function (s) { return s !== b.status && !((s === 'Payment Collected' || s === 'Payment Confirmed') && b.payMethod === 'online') && !(b.payAtPickup && !b.cashCollected && ['Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed'].indexOf(s) >= 0); }) : [];   /* COD paid at pick-up: record the rider's payment first */
