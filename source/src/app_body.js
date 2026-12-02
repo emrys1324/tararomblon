@@ -742,7 +742,7 @@ function checkoutBooking() {
     const q = Pricing.booking(CAT, cart.booking); if (q.error) { toast(q.error); return; }
     const p = session.profile, st = SET(), rentals = q.lines.some(l => l.type === 'rental'), verified = ((p.verify || {}).status === 'verified' && !!(p.verify || {}).file);
     const bizs = [...new Set(q.lines.map(l => l.bizId))];
-    const pays = [['online', `Pay ${peso(q.dueNow)} now via HitPay — GCash, Maya & other e-wallets, QR Ph or card`]].concat(st.transferEnabled ? [['transfer', `Bank or e-wallet transfer of ${peso(q.dueNow)} (upload proof)`]] : []);
+    const pays = [['online', `Pay ${peso(q.dueNow)} now via HitPay — GCash, Maya & other e-wallets, QR Ph or card (recommended)`]].concat(st.transferEnabled ? [['transfer', `Bank or e-wallet transfer of ${peso(q.dueNow)} (upload proof)`]] : []);
     openSheet(`<div class="sbody"><h2>Confirm your booking</h2>${bizs.length > 1 ? `<p class="hint" style="margin-top:4px">This creates ${bizs.length} bookings, one per business (${bizs.map(bizName).map(esc).join(', ')}), paid together.</p>` : ''}
       <div class="sum">${q.lines.map(l => `<div class="l"><span>${esc(l.label)}<br><small>${esc(bizName(l.bizId))} · ${l.type === 'stay' ? fmtD(l.start) + ' to ' + fmtD(l.end) + ' · ' + l.nights + 'N' : l.type === 'tour' ? fmtDT(l.start) + ' · ' + l.pax + ' pax' : fmtDT(l.start) + ' to ' + fmtDT(l.end)}</small></span><span>${peso(l.total)}</span></div>`).join('')}
         <div id="bSum"></div></div>
@@ -970,7 +970,7 @@ function showConfirm(r) {
     <div class="sum" style="text-align:left">${bs.map(b => `<div class="l"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>`).join('')}</div>
     <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
     ${paid && bs.some(b => b.kind === 'food') && autoRefundOn() ? `<div class="okline arnote" style="text-align:left;max-width:400px;margin:12px auto 0">${ic('shield', 14)} If your order is not delivered, the full ${peso(r.dueNow || 0)} is refunded automatically to your GCash / card.</div>` : ''}
-    <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();go('orders')">Track my order / booking</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`, { replace: true });
+    <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings(${bs.some(b => b.kind !== 'food') ? "'bookings'" : "'orders'"})">${bs.some(b => b.kind !== 'food') ? 'View my booking' : 'Track my order'}</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`, { replace: true });
 }
 /* return from HitPay: ?paid=<group>&h=<one-time code>. HitPay appends its own parameters (reference, status), sometimes with a second "?", so read our two values by pattern. */
 const PAY_RETURN = (() => { const h = location.href, g = /[?&]paid=([A-Za-z0-9-]+)/.exec(h), c = /[?&]h=([A-Za-z0-9]{20,64})/.exec(h); return { group: g ? g[1] : '', hand: c ? c[1] : '' }; })();
@@ -1007,7 +1007,7 @@ async function renderAccount() {
     <div class="acard" data-sec="notifications"><h3><span class="hl">${ic('bell')} Notifications</span></h3><p class="meta">Get alerts on this phone for order updates, your rider and messages, even when the app is closed.</p><div id="pushBox" class="mt"></div>
       <label class="tog mt"><input type="checkbox" id="acEm" ${session.profile.notify && session.profile.notify.emails === false ? '' : 'checked'}> Email me about my orders and bookings (new, completed, cancelled, refunds)</label></div>
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
-    <div class="acard" data-sec="overview"><h3><span class="hl">${ic('receipt')} My orders & bookings</span></h3><p class="meta" id="myBsum">Loading…</p><button class="btn sm mt" data-go="orders">View all orders & bookings</button></div>
+    <div class="acard" data-sec="overview"><h3><span class="hl">${ic('receipt')} My bookings & orders</span></h3><p class="meta" id="myBsum">Loading…</p><button class="btn sm mt" data-go="orders">View my bookings & orders</button></div>
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('x')} Delete my account</span></h3><p class="meta">Erases your name, phone, address, saved places and GCash details and signs you out on every device. Past orders stay with the stores for their records. Finish or cancel open orders first.</p>
       <div class="field mt"><label>Type DELETE to confirm</label><input id="delC" autocomplete="off"></div><div class="err" id="delErr"></div><button class="btn ghost sm danger mt" id="delGo">Delete my account</button></div>`;
   const asecShow = () => { document.querySelectorAll('#accountBody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === S.asec && !(c.id === 'myStCard' && !c.dataset.has) ? '' : 'none'; }); document.querySelectorAll('[data-asec]').forEach(b => b.classList.toggle('on', b.dataset.asec === S.asec)); };
@@ -1088,26 +1088,34 @@ function activeBadges() {
   const act = (window._myB || []).filter(isActiveB).slice(0, 3);
   h.innerHTML = act.map(b => `<div class="actbar"><span class="aic">${kindIcon(b.kind)}</span><div><b>${esc(bizName(b.bizId))} · ${esc(STEP_LABEL[b.status] || b.status)}</b><div class="minibar"><i style="width:${Math.round(Math.max(0, Rules.flow(b).indexOf(b.status)) / Math.max(1, Rules.flow(b).length - 1) * 100)}%"></i></div><span class="hint">${esc(b.ref)}${b.riderInfo && canTrack(b) ? ' · rider ' + esc(b.riderInfo.name) : ''}</span></div>${canTrack(b) ? `<button class="btn sm" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate', 14)} Track</button>` : `<button class="btn ghost sm" data-go="orders">View</button>`}</div>`).join('');
 }
-const ORD = { tab: 'active', f: 'all', timer: null };
+const ORD = { tab: 'active', f: 'all', timer: null, sec: null };
+/* My Bookings (stays, rentals, things to do) and My Orders (food) are two tabs of the same page */
+function goBookings(sec) { ORD.sec = sec || 'bookings'; ORD.tab = 'active'; ORD.f = 'all'; go('orders'); }
 async function renderOrders(quiet) {
   const el = $('#ordBody'); if (!el) return;
-  if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><h2 style="color:var(--ink)">Your orders & bookings</h2><p style="margin:8px 0 16px">Log in to see the status of your orders and bookings and track your rider.</p><button class="btn navy" onclick="openSignIn()">Log in</button></div>`; return; }
-  if (!quiet) el.innerHTML = `<div class="shead"><div><h2>My orders & bookings</h2><p>Status updates automatically</p></div></div><div class="empty">Loading…</div>`;
+  if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><h2 style="color:var(--ink)">My Bookings & Orders</h2><p style="margin:8px 0 16px">Log in to see the status of your orders and bookings and track your rider.</p><button class="btn navy" onclick="openSignIn()">Log in</button></div>`; return; }
+  const secTitle = () => ORD.sec === 'orders' ? 'My Orders' : 'My Bookings';
+  if (!quiet) el.innerHTML = `<div class="shead"><div><h2>${ORD.sec ? secTitle() : 'My Bookings'}</h2><p>Status updates automatically</p></div></div><div class="empty">Loading…</div>`;
   let list; try { list = (await api('myBookings', { token: session.token })).bookings; window._myB = list; activeBadges(); checkThanks(); checkChanges(); }
   catch (x) { if (!quiet) el.innerHTML = `<div class="err">${esc(x.message)}</div>`; if (/sign in/i.test(x.message)) signOut(); return; }
   if (currentView !== 'orders') return;
   const open = [...document.querySelectorAll('#ordBody details.alog[open]')].map(d => d.dataset.ref);
+  if (!ORD.sec) ORD.sec = list.some(b => b.kind !== 'food' && isActiveB(b)) || !list.some(b => b.kind === 'food' && isActiveB(b)) && list.some(b => b.kind !== 'food') ? 'bookings' : 'orders';
+  const inSec = b => ORD.sec === 'orders' ? b.kind === 'food' : b.kind !== 'food', nB = list.filter(b => b.kind !== 'food' && isActiveB(b)).length, nO = list.filter(b => b.kind === 'food' && isActiveB(b)).length;
+  list = list.filter(inSec);
   const act = list.filter(isActiveB), hist = list.filter(b => !isActiveB(b)).sort((a, b) => String(b.updated || b.created).localeCompare(String(a.updated || a.created)));
   const base = ORD.tab === 'history' ? hist : act;
-  const F = [['all', 'All'], ['food', 'Food'], ['rental', 'Rentals'], ['stay', 'Stays'], ['tour', 'Things to do']], cnt = k => base.filter(b => k === 'all' || b.kind === k).length;
+  const F = ORD.sec === 'orders' ? [['all', 'All']] : [['all', 'All'], ['stay', 'Stays'], ['rental', 'Rentals'], ['tour', 'Things to do']], cnt = k => base.filter(b => k === 'all' || b.kind === k).length;
   if (ORD.f !== 'all' && !cnt(ORD.f)) ORD.f = 'all';
   const pick = base.filter(b => ORD.f === 'all' || b.kind === ORD.f);
-  const empty = ORD.tab === 'history' ? 'No past orders or bookings yet. Delivered, completed and cancelled ones will appear here.' : `Nothing in progress right now.${hist.length ? ` <button class="link" data-ordtab="history">See your history (${hist.length})</button>` : ''}`;
-  el.innerHTML = `<div class="shead"><div><h2>My orders & bookings</h2><p>Status updates automatically</p></div></div>
+  const empty = ORD.tab === 'history' ? (ORD.sec === 'orders' ? 'No past orders yet. Delivered and cancelled orders appear here.' : 'No past bookings yet. Completed and cancelled stays, rentals and activities appear here.') : `Nothing in progress right now.${hist.length ? ` <button class="link" data-ordtab="history">See your history (${hist.length})</button>` : ''}`;
+  el.innerHTML = `<div class="shead"><div><h2>${secTitle()}</h2><p>Status updates automatically</p></div></div>
+    <div class="kpills ssecs ordsec"><button type="button" class="${ORD.sec === 'bookings' ? 'on' : ''}" data-ordsec="bookings">${ic('bed', 15)} My Bookings${nB ? ` <i>${nB}</i>` : ''}</button><button type="button" class="${ORD.sec === 'orders' ? 'on' : ''}" data-ordsec="orders">${ic('cup', 15)} My Orders${nO ? ` <i>${nO}</i>` : ''}</button></div>
     <div class="seg ordtabs"><button class="${ORD.tab === 'active' ? 'on' : ''}" data-ordtab="active">Active <span>${act.length}</span></button><button class="${ORD.tab === 'history' ? 'on' : ''}" data-ordtab="history">History <span>${hist.length}</span></button></div>
     ${F.filter(f => f[0] === 'all' || cnt(f[0])).length > 2 ? `<div class="chips ordf">${F.filter(f => f[0] === 'all' || cnt(f[0])).map(f => `<button class="${ORD.f === f[0] ? 'on' : ''}" data-ordf="${f[0]}">${f[1]} <span>${cnt(f[0])}</span></button>`).join('')}</div>` : ''}
     <div id="myB">${pick.length ? pick.map(b => ORD.tab === 'history' ? histCard(b) : bookingCard(b)).join('') : `<div class="empty">${empty}${list.length ? '' : `<p class="mt"><button class="btn" data-go="food">Order food</button> <button class="btn ghost" data-go="rentals">Rent a scooter</button></p>`}</div>`}</div>`;
   document.querySelectorAll('[data-ordtab]').forEach(x => x.onclick = () => { ORD.tab = x.dataset.ordtab; ORD.f = 'all'; renderOrders(true); });
+  document.querySelectorAll('[data-ordsec]').forEach(x => x.onclick = () => { ORD.sec = x.dataset.ordsec; ORD.tab = 'active'; ORD.f = 'all'; navTrack('ordsec', ORD.sec, k => { ORD.sec = k; renderOrders(true); }); renderOrders(true); });
   document.querySelectorAll('#ordBody details.alog').forEach((d, i) => { d.dataset.ref = pick[i] && pick[i].ref; if (open.includes(d.dataset.ref)) d.open = true; });
   document.querySelectorAll('[data-ordf]').forEach(x => x.onclick = () => { ORD.f = x.dataset.ordf; renderOrders(true); });
   wireMyBookings();
