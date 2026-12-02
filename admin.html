@@ -774,6 +774,7 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
   body.has-sn .savebar{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
   body.sn-open .pbnav{z-index:75}
 }
+.hint .bad{color:#b4412b}.hint .okc{color:#2e8b57}
 
 </style>
 </head>
@@ -1159,6 +1160,29 @@ var Rules = {
     return o;
   },
   /* Philippine mobile number in one format (09XXXXXXXXX); reward points are tied to it */
+  /* IDs accepted for verification, with the number format printed on each (used to approve automatically) */
+  ID_TYPES: [
+    { k: 'philsys', name: 'PhilSys National ID', re: /^\d{16}$/, ex: '1234-5678-9012-3456', exp: false },
+    { k: 'dl', name: "Driver's license (LTO)", re: /^[A-Z]\d{2}\d{2}\d{6}$/, ex: 'N01-12-345678', exp: true },
+    { k: 'passport', name: 'Philippine passport', re: /^(P\d{7}[A-Z]|[A-Z]{2}\d{7})$/, ex: 'P1234567A', exp: true },
+    { k: 'umid', name: 'UMID', re: /^\d{12}$/, ex: '0111-1234567-8', exp: false },
+    { k: 'sss', name: 'SSS ID', re: /^\d{10}$/, ex: '34-1234567-8', exp: false },
+    { k: 'tin', name: 'TIN ID', re: /^\d{9}(\d{3}|\d{5})?$/, ex: '123-456-789-000', exp: false },
+    { k: 'prc', name: 'PRC ID', re: /^\d{7}$/, ex: '0123456', exp: true },
+    { k: 'philhealth', name: 'PhilHealth ID', re: /^\d{12}$/, ex: '12-345678901-2', exp: false },
+    { k: 'postal', name: 'Postal ID', re: /^[A-Z0-9]{12}$/, ex: '100141234567', exp: true },
+    { k: 'voter', name: "Voter's ID", re: /^\d{4}[A-Z0-9]{15,20}$/, ex: '1234-5678A-B123ABC45678', exp: false },
+    { k: 'intl', name: 'Passport (other country)', re: /^[A-Z0-9]{6,9}$/, ex: 'X12345678', exp: true }],
+  idType: function (k) { return Rules.ID_TYPES.filter(function (t) { return t.k === k; })[0] || null; },
+  idClean: function (n) { return String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); },
+  /* null when the number fits the ID type's format, else what is wrong */
+  idFormatError: function (k, n, expiry, today) {
+    var t = Rules.idType(k); if (!t) return 'Choose the type of ID.';
+    if (!t.re.test(Rules.idClean(n))) return 'That number does not look like a ' + t.name + ' number (example: ' + t.ex + ').';
+    if (t.exp && !/^\d{4}-\d{2}-\d{2}$/.test(expiry || '')) return 'Enter the expiry date printed on your ' + t.name + '.';
+    if (expiry && today && expiry < today) return 'This ID has expired. Please use a valid ID.';
+    return null;
+  },
   mobile: function (p) { var d = String(p || '').replace(/\D/g, ''); if (d.length === 12 && d.indexOf('63') === 0) d = '0' + d.slice(2); if (d.length === 10 && d.charAt(0) === '9') d = '0' + d; return /^09\d{9}$/.test(d) ? d : ''; },
   /* points a customer earns on an amount paid for items (after discounts and points used, delivery fee excluded) */
   pointsEstimate: function (biz, amount) { var p = Rules.rewardsOf(biz); return p.enabled ? Rules.pointsFor(p, amount) : 0; },
@@ -1258,7 +1282,7 @@ var Rules = {
 <script>
 /* ===== CORE BACKEND — one implementation, used by demo mode (browser) and by the Vercel + Supabase API ===== */
 var DEFAULT_SETTINGS = {
-  aiSearch: true, aiDailyLimit: 1000, autoRefundFood: true,
+  aiSearch: true, aiDailyLimit: 1000, autoIdCheck: true, autoRefundFood: true,
   requireIdVerification: true, idUploadAtCheckout: 'optional', proofUpload: 'required', transferEnabled: true,
   transferInstructions: 'Send your payment to GCash 0917 000 0000 (Beyond Tech Solutions) or BPI 0000-0000-00 (Beyond Tech Solutions), then upload a screenshot of your receipt.',
   riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, adsNeedApproval: true, adsPerStore: 3, email: { customers: true, merchants: true, admins: true, riders: true },
@@ -2176,11 +2200,39 @@ function createCore(env) {
     if (!num) err('Enter your GCash mobile number (e.g. 0917 123 4567).');
     c.gcash = { name: name, number: num, linked: now() }; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) };
   };
+  /* compares the ID photo with what the guest typed and their account name (needs Gemini; otherwise Super Admin reviews) */
+  function nameKey(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1; }); }
+  async function idPhotoCheck(c, t, num, exp, dataUrl) {
+    var st = settings(await catalog()), out = { ok: false, format: true, reasons: [] };
+    if (st.autoIdCheck === false) { out.reasons.push('Automatic ID check is off'); return out; }
+    if (!env.gemini) { out.reasons.push('Photo check not available (Gemini not connected)'); return out; }
+    var r;
+    try { r = await env.gemini.json('You check photos of identity documents for a booking app. Read the document in the image and report exactly what is printed. Do not guess. If the image is not an identity document, or a field cannot be read, leave it empty and set readable to false.',
+      'Expected document type: ' + t.name + (t.k === 'intl' ? ' (a passport)' : ' (Philippines)') + '. Report the document type, the ID / card / license / passport number, the full name, and the expiry date as YYYY-MM-DD (empty if none printed).',
+      { type: 'object', properties: { isIdDocument: { type: 'boolean' }, readable: { type: 'boolean' }, documentType: { type: 'string' }, number: { type: 'string' }, fullName: { type: 'string' }, expiry: { type: 'string' } }, required: ['isIdDocument', 'readable', 'number', 'fullName', 'expiry'] }, [dataUrl]); }
+    catch (e) { out.reasons.push('Photo check failed: ' + String(e.message || e).slice(0, 120)); return out; }
+    out.read = { type: str(r.documentType, 80), number: Rules.idClean(r.number), name: str(r.fullName, 120), expiry: str(r.expiry, 20) };
+    if (!r.isIdDocument || !r.readable) out.reasons.push('The photo is not a clear ID');
+    if (out.read.number !== num) out.reasons.push('The number on the photo (' + (out.read.number || 'unreadable') + ') does not match what was typed');
+    var want = nameKey(c.name), got = nameKey(r.fullName); if (!want.length || want.filter(function (w) { return got.indexOf(w) >= 0; }).length < Math.min(2, want.length)) out.reasons.push('The name on the ID (' + (out.read.name || 'unreadable') + ') does not match the account name (' + (c.name || '') + ')');
+    var e2 = /^\d{4}-\d{2}-\d{2}$/.test(out.read.expiry) ? out.read.expiry : ''; if (t.exp && !e2) out.reasons.push('The expiry date could not be read');
+    if (e2 && e2 < env.today()) out.reasons.push('The ID on the photo has expired');
+    if (exp && e2 && exp !== e2) out.reasons.push('The expiry date typed (' + exp + ') differs from the photo (' + e2 + ')');
+    out.ok = !out.reasons.length; return out;
+  }
   A.submitId = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec;
     if (!p.dataUrl) err('Choose a photo of your ID.');
+    var t = Rules.idType(p.idType), num = Rules.idClean(p.idNumber), exp = /^\d{4}-\d{2}-\d{2}$/.test(p.idExpiry || '') ? p.idExpiry : '';
+    if (!t) err('Choose the type of ID.');
+    var fmt = Rules.idFormatError(t.k, num, exp, env.today()); if (fmt) err(fmt);
     var f = await env.files.save(p.dataUrl, 'verify-' + c.email, true);
-    c.verify = { status: 'pending', idType: String(p.idType || 'Valid ID').slice(0, 60), file: f.id, submitted: now() }; await env.db.put(T.cust, c);
+    c.verify = { status: 'pending', idType: t.name, idKey: t.k, idNumber: num, idExpiry: exp, country: t.k === 'intl' ? str(p.country, 60) : 'Philippines', file: f.id, submitted: now() };
+    /* automatic check: the number fits the format (above) AND Gemini reads the same number, the account holder's name and a valid date from the photo */
+    var chk = await idPhotoCheck(c, t, num, exp, p.dataUrl); c.verify.check = chk;
+    if (chk.ok) { c.verify.status = 'verified'; c.verify.decided = now(); c.verify.by = 'Automatic check'; }
+    await env.db.put(T.cust, c);
+    if (chk.ok) { await event('verification', 'ID verified automatically for ' + (c.name || c.email) + ' (' + t.name + ')', ['cust:' + c.email, 'super'], '', '', ['cust:' + c.email], 'Your account is verified', 'Hi ' + (c.name || '') + ', your ' + t.name + ' was checked and approved. You can now book stays and rentals.'); return { profile: pubCust(c), auto: true }; }
     await event('verification', (c.name || c.email) + ' submitted an ID for verification', ['super', 'cust:' + c.email], '', '', ['super'], 'ID verification request - ' + (c.name || c.email), (c.name || '') + ' (' + c.email + ', ' + (c.phone || '') + ') uploaded a ' + c.verify.idType + '. Review it in the Super Admin app > Customers.');
     return { profile: pubCust(c) };
   };
@@ -4252,7 +4304,7 @@ function vCustomers() {
   const list = AD.data.customers.map(c => { const mine = B.filter(b => b.email === c.email), conf = mine.filter(Rules.confirmed); return { ...c, n: mine.length, spent: conf.reduce((t, b) => t + b.quote.total, 0), last: mine.map(b => b.created).sort().pop() }; })
     .filter(c => (!q || [c.email, c.name, c.phone, c.address].join(' ').toLowerCase().includes(q)) && (!AD.cv || (c.verify || {}).status === AD.cv)).sort((a, b) => ((b.verify || {}).status === 'pending') - ((a.verify || {}).status === 'pending') || (b.last || '').localeCompare(a.last || ''));
   const pend = AD.data.customers.filter(c => (c.verify || {}).status === 'pending');
-  P(`${pend.length ? `<div class="acard"><h3><span class="hl">${ic('id')} ID verification queue</span><span class="schip wait">${pend.length} pending</span></h3>${pend.map(c => `<div class="vq"><div><b>${esc(c.name || c.email)}</b><span class="hint">${esc(c.email)} · ${esc(c.phone)} · ${esc(c.verify.idType || '')} · submitted ${dt(c.verify.submitted)}</span></div>
+  P(`${pend.length ? `<div class="acard"><h3><span class="hl">${ic('id')} ID verification queue</span><span class="schip wait">${pend.length} pending</span></h3>${pend.map(c => `<div class="vq"><div><b>${esc(c.name || c.email)}</b><span class="hint">${esc(c.email)} · ${esc(c.phone)} · ${esc(c.verify.idType || '')} · submitted ${dt(c.verify.submitted)}</span>${c.verify.idNumber ? `<span class="hint" style="display:block">${esc(c.verify.idType)} · ${esc(c.verify.idNumber)}${c.verify.idExpiry ? ' · expires ' + esc(c.verify.idExpiry) : ''}</span>` : ''}${c.verify.check && c.verify.check.reasons && c.verify.check.reasons.length ? `<span class="hint bad" style="display:block">Automatic check: ${esc(c.verify.check.reasons.join('; '))}</span>` : ''}</div>
       <div class="rowbtns"><button class="btn ghost sm" onclick="viewUpload('${esc(c.verify.file)}','ID - ${esc(c.name)}')">View ID</button><button class="btn sm" onclick="verifyCust('${esc(c.email)}','verified')">Approve</button><button class="btn ghost sm danger" onclick="verifyCust('${esc(c.email)}','rejected')">Reject</button></div></div>`).join('')}</div>` : ''}
     <div class="filters2"><input id="cq" placeholder="Search name, email, phone, address…" value="${esc(AD.cq)}"><div class="seg">${[['', 'All'], ['verified', 'Verified'], ['pending', 'Pending'], ['unverified', 'Not verified'], ['rejected', 'Rejected']].map(v => `<button class="${AD.cv === v[0] ? 'on' : ''}" onclick="AD.cv='${v[0]}';vCustomers()">${v[1]}</button>`).join('')}</div></div>
     <div class="rowbtns"><span class="meta">${list.length} customer${list.length === 1 ? '' : 's'}</span><button class="btn ghost sm" id="cDl">Download CSV</button></div>
@@ -4601,7 +4653,7 @@ function vSettings() {
           <label class="hint">Background <input type="color" id="iconBg" value="${esc(st.siteIconBg || '#13305a')}"></label></div></div></div>
       <p class="hint">Tap Save to apply. Phones that already installed the app may keep the old icon until it is reinstalled.</p></div>
     <div class="acard" data-sec="customers"><h3><span class="hl">${ic('home')} Open to customers</span></h3>${aIn('settings.staysLive', 'Stays are open for booking (off = shown as Coming soon)', 'bool')}${aIn('settings.toursLive', 'Things to do (tours & services) are open for booking (off = shown as Coming soon)', 'bool')}<p class="hint">Food and Rentals are always open. Turn these on when the listings are ready, then Save.</p></div>
-    <div class="acard" data-sec="customers"><h3><span class="hl">${ic('id')} Customer verification</span></h3>${aIn('settings.requireIdVerification', 'Require an approved ID before a customer\'s first stay or rental booking', 'bool')}<p class="hint">Customers upload an ID once; Super Admins approve it in Customers.</p></div>
+    <div class="acard" data-sec="customers"><h3><span class="hl">${ic('id')} Customer verification</span></h3>${aIn('settings.autoIdCheck', 'Approve IDs automatically when the number format and the photo match (photo check uses Google Gemini)', 'bool')}${aIn('settings.requireIdVerification', 'Require an approved ID before a customer\'s first stay or rental booking', 'bool')}<p class="hint">Customers upload an ID once; Super Admins approve it in Customers.</p></div>
     <div class="acard" data-sec="customers"><h3><span class="hl">${ic('upload')} Photo uploads at checkout</span></h3><div class="field mt"><label>Valid ID photo (stays & rentals)</label></div>${three('settings.idUploadAtCheckout', st.idUploadAtCheckout)}
       <div class="field mt"><label>Payment proof (bank / e-wallet transfers)</label></div>${three('settings.proofUpload', st.proofUpload)}</div>
     <div class="acard" data-sec="payments"><h3><span class="hl">${ic('wallet')} Payments</span></h3>${aIn('settings.autoRefundFood', 'Refund cancelled / rejected food orders paid online automatically (full amount, through HitPay)', 'bool')}${aIn('settings.transferEnabled', 'Offer bank / e-wallet transfer with proof (in addition to HitPay)', 'bool')}${aIn('settings.transferInstructions', 'Transfer instructions shown to customers', 'textarea', 3)}<div class="agrid mt">${aIn('business.downpaymentPct', 'Downpayment for stays & rentals (%)', 'num')}</div></div>

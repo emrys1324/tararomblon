@@ -54,6 +54,8 @@ global.fetch = async (url, opt = {}) => {
   }
   if (u.host === 'generativelanguage.googleapis.com') {
     if (h['x-goog-api-key'] !== 'gem-key') return J({ error: { message: 'API key not valid' } }, 400);
+    if (/identity documents/.test(JSON.parse(opt.body).systemInstruction.parts[0].text)) { const bd = JSON.parse(opt.body); GEM.idCalls = (GEM.idCalls || 0) + 1; GEM.lastIdImage = !!bd.contents[0].parts.some(x => x.inlineData);
+      return J({ candidates: [{ content: { parts: [{ text: JSON.stringify(GEM.id || { isIdDocument: false, readable: false, number: '', fullName: '', expiry: '' }) }] } }] }); }
     const body = JSON.parse(opt.body), user = body.contents[0].parts[0].text, L = JSON.parse(user.split('\nListings: ')[1]), q = JSON.parse(user.split('\nSearch: ')[1].split('\n')[0]);
     GEM.calls.push({ path: u.pathname, q, n: L.length, sys: body.systemInstruction.parts[0].text, cfg: body.generationConfig });
     if (GEM.fail) return J({ error: { message: 'Resource exhausted' } }, 429);
@@ -152,7 +154,11 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const stay = CATALOG.stays[0];
   const stayLine = { type: 'stay', itemId: stay.id, checkin: ph(3), checkout: ph(5), guests: 2 };
   await fails('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'online', lines: [stayLine] }, /^ID_REQUIRED/);
-  await ok('submitId', { token: cust, dataUrl: IMG, idType: 'Passport' });
+  await fails('submitId', { token: cust, dataUrl: IMG, idType: 'passport', idNumber: '12345', idExpiry: '2030-01-01' }, /does not look like a Philippine passport number/);
+  await fails('submitId', { token: cust, dataUrl: IMG, idType: 'passport', idNumber: 'P1234567A' }, /expiry date/);
+  await fails('submitId', { token: cust, dataUrl: IMG, idType: 'passport', idNumber: 'P1234567A', idExpiry: '2020-01-01' }, /expired/);
+  const sid0 = await ok('submitId', { token: cust, dataUrl: IMG, idType: 'passport', idNumber: 'p1234567a', idExpiry: '2030-01-01' });
+  assert(sid0.profile.verify.status === 'pending' && !sid0.auto, 'an ID whose photo can\'t be confirmed waits for Super Admin');
   const fileKey = Object.keys(STORE)[0]; assert(fileKey.startsWith('uploads/'), 'ID stored in private uploads bucket');
   await ok('adminVerify', { token: admin, email: 'ana@mail.com', decision: 'verified' });
 
@@ -1101,6 +1107,19 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const rsB = rsO && DB.bookings.find(r => r.id === rsO.refs[0]).data;
   assert(!rsB || !rsB.offer || !(rsB.offer.riders || []).includes('paolo@r.ph'), 'a rider who only delivers in Odiongan is not offered a San Agustin order');
   await ok('rAvailable', { token: rsT, value: false }); await ok('rSaveSettings', { token: rsT, data: { towns: [], maxKm: 0, notify: { emails: true } } });
+  // automatic ID check: format + Gemini reads the photo
+  await ok('sendOtp', { email: 'idguy@cust.ph' }); const idT = (await ok('verifyOtp', { email: 'idguy@cust.ph', code: lastCode('idguy@cust.ph') })).token;
+  await ok('saveProfile', { token: idT, profile: { name: 'Juan Miguel Dela Cruz', phone: '0918 777 1111', address: 'Romblon, Romblon' } });
+  GEM.id = { isIdDocument: true, readable: true, documentType: 'LTO Driver License', number: 'N01-12-345678', fullName: 'DELA CRUZ, JUAN MIGUEL S.', expiry: '2029-05-31' };
+  const idOk = await ok('submitId', { token: idT, dataUrl: IMG, idType: 'dl', idNumber: 'N01 12 345678', idExpiry: '2029-05-31' });
+  assert(idOk.auto && idOk.profile.verify.status === 'verified' && GEM.lastIdImage && DB.events.some(r => r.data.aud.includes('cust:idguy@cust.ph') && /verified automatically/.test(r.data.text)), 'matching format + photo (number, name, expiry): approved automatically');
+  GEM.id = { isIdDocument: true, readable: true, documentType: 'LTO Driver License', number: 'N01-12-999999', fullName: 'PEDRO SANTOS', expiry: '2029-05-31' };
+  await ok('sendOtp', { email: 'idguy2@cust.ph' }); const idT2 = (await ok('verifyOtp', { email: 'idguy2@cust.ph', code: lastCode('idguy2@cust.ph') })).token;
+  await ok('saveProfile', { token: idT2, profile: { name: 'Juan Miguel Dela Cruz', phone: '0918 777 2222', address: 'Romblon, Romblon' } });
+  const idBad = await ok('submitId', { token: idT2, dataUrl: IMG, idType: 'dl', idNumber: 'N01-12-345678', idExpiry: '2029-05-31' });
+  const idRec = DB.customers.find(r => r.id === 'idguy2@cust.ph').data.verify;
+  assert(!idBad.auto && idBad.profile.verify.status === 'pending' && idRec.check.reasons.length === 2 && /does not match what was typed/.test(idRec.check.reasons.join()) && /name on the ID/.test(idRec.check.reasons.join()), 'a different number or name on the photo goes to Super Admin with the reasons');
+  GEM.id = null;
   // Customer → Account: saved places, email choice, delete account
   await fails('saveAddresses', { token: cust, addresses: [{ label: 'Home', lat: 0, lng: 0 }] }, /Pin Home on the map/);
   const caP = (await ok('saveAddresses', { token: cust, addresses: [{ label: 'Home', text: 'Sabang, Romblon', lat: 12.5774, lng: 122.2691 }, { label: 'Work', lat: 12.58, lng: 122.27 }] })).profile;

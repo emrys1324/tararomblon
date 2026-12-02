@@ -762,3 +762,4 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
   body.has-sn .savebar{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
   body.sn-open .pbnav{z-index:75}
 }
+.hint .bad{color:#b4412b}.hint .okc{color:#2e8b57}

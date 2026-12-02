@@ -662,13 +662,21 @@ function verifyGate(next) {
   if (v === 'pending') return openSheet(`<div class="sbody confirm"><div class="ok">${ic('clock', 34)}</div><h2>ID under review</h2><p class="meta" style="max-width:380px;margin:6px auto 0">Thanks for uploading your ID. Our team will verify it shortly, and we'll notify you in the app and by email. Your cart is saved.</p><button class="btn navy mt" onclick="closeSheet()">OK</button></div>`);
   openSheet(`<div class="sbody"><h2>Verify your account</h2><p class="meta" style="margin-top:4px">Before your first stay or rental booking, please upload a valid government ID. This keeps bookings safe for guests and hosts. It is reviewed by Beyond Tech Solutions and kept private.</p>
     ${v === 'rejected' ? `<div class="warn">Your previous ID could not be verified${session.profile.verify.note ? ': ' + esc(session.profile.verify.note) : ''}. Please upload a clearer photo.</div>` : ''}
-    <div class="field mt"><label>ID type</label><select id="idType">${["Driver's license", 'Passport', 'UMID / SSS', 'PhilSys National ID', "Voter's ID", 'PRC ID', 'Postal ID', 'Other government ID'].map(t => `<option>${t}</option>`).join('')}</select></div>
-    ${uploadField('idUp', 'Photo of your ID', 'required', 'Make sure your name and photo are clear.')}<div class="err" id="idErr"></div><button class="btn full mt" id="idGo">Submit for verification</button></div>`);
+    <div class="field mt"><label>ID type</label><select id="idType">${Rules.ID_TYPES.map(t => `<option value="${t.k}">${esc(t.name)}</option>`).join('')}</select></div>
+    <div class="field mt"><label>ID number</label><input id="idNum" autocomplete="off" autocapitalize="characters"><span class="hint" id="idFmt"></span></div>
+    <div class="row2"><div class="field mt" id="idExpBox"><label>Expiry date</label><input id="idExp" type="date" min="${today}"></div><div class="field mt" id="idCtyBox" style="display:none"><label>Issuing country</label><input id="idCty" placeholder="e.g. Japan"></div></div>
+    ${uploadField('idUp', 'Photo of your ID', 'required', 'The whole ID, flat and readable. Your name must match your account name.')}
+    <p class="hint">IDs that match their official format and photo are approved in seconds. Others are checked by our team.</p><div class="err" id="idErr"></div><button class="btn full mt" id="idGo">Submit for verification</button></div>`);
   wireUpload('idUp');
+  const fmtShow = () => { const t = Rules.idType($('#idType').value), n = $('#idNum').value; $('#idNum').placeholder = 'e.g. ' + t.ex; $('#idExpBox').style.display = t.exp ? '' : 'none'; $('#idCtyBox').style.display = t.k === 'intl' ? '' : 'none';
+    const e = n.trim() ? Rules.idFormatError(t.k, n, t.exp ? ($('#idExp').value || '2999-01-01') : '', today) : null; $('#idFmt').innerHTML = !n.trim() ? 'Format: ' + esc(t.ex) : e ? `<span class="bad">${esc(e)}</span>` : `<span class="okc">${ic('check', 12)} Format looks right</span>`; };
+  ['idType', 'idNum', 'idExp'].forEach(id => { $('#' + id).addEventListener('input', fmtShow); $('#' + id).addEventListener('change', fmtShow); }); fmtShow();
   $('#idGo').onclick = async () => {
+    const t = Rules.idType($('#idType').value), e = Rules.idFormatError(t.k, $('#idNum').value, t.exp ? $('#idExp').value : '', today);
+    if (e) { $('#idErr').textContent = e; return; }
     if (!UP.idUp) { $('#idErr').textContent = 'Add a photo of your ID.'; return; }
-    loading(true, 'Uploading…');
-    try { const r = await api('submitId', { token: session.token, idType: $('#idType').value, dataUrl: UP.idUp }); session.profile = r.profile; store('tr4_session', session); loading(false); verifyGate(next); }
+    loading(true, 'Checking your ID…');
+    try { const r = await api('submitId', { token: session.token, idType: t.k, idNumber: $('#idNum').value, idExpiry: t.exp ? $('#idExp').value : '', country: $('#idCty').value, dataUrl: UP.idUp }); session.profile = r.profile; store('tr4_session', session); loading(false); if (r.auto) toast('Your ID is verified'); verifyGate(next); }
     catch (x) { loading(false); $('#idErr').textContent = x.message; }
   };
 }

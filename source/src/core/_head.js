@@ -1,6 +1,6 @@
 /* ===== CORE BACKEND — one implementation, used by demo mode (browser) and by the Vercel + Supabase API ===== */
 var DEFAULT_SETTINGS = {
-  aiSearch: true, aiDailyLimit: 1000, autoRefundFood: true,
+  aiSearch: true, aiDailyLimit: 1000, autoIdCheck: true, autoRefundFood: true,
   requireIdVerification: true, idUploadAtCheckout: 'optional', proofUpload: 'required', transferEnabled: true,
   transferInstructions: 'Send your payment to GCash 0917 000 0000 (Beyond Tech Solutions) or BPI 0000-0000-00 (Beyond Tech Solutions), then upload a screenshot of your receipt.',
   riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, adsNeedApproval: true, adsPerStore: 3, email: { customers: true, merchants: true, admins: true, riders: true },

@@ -250,10 +250,10 @@ function createEnv() {
   /* Gemini (Google AI) for the Explore search: GEMINI_API_KEY from Google AI Studio; GEMINI_MODEL optional (default: Google's latest Flash) */
   const gemini = E('GEMINI_API_KEY') ? {
     model: E('GEMINI_MODEL', 'gemini-flash-latest'),
-    async json(system, user, schema) {
+    async json(system, user, schema, images) {   /* images: data URLs (e.g. an ID photo) sent with the text */
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(this.model) + ':generateContent', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': E('GEMINI_API_KEY') }, signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': E('GEMINI_API_KEY') }, signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }].concat((images || []).map(d => { const m = /^data:([^;]+);base64,(.+)$/.exec(d || ''); return m ? { inlineData: { mimeType: m[1], data: m[2] } } : null; }).filter(Boolean)) }],
           generationConfig: { temperature: 0.2, maxOutputTokens: 2048, responseMimeType: 'application/json', responseJsonSchema: schema } }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + String((j.error && j.error.message) || '').slice(0, 160));

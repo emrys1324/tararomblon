@@ -98,11 +98,39 @@
     if (!num) err('Enter your GCash mobile number (e.g. 0917 123 4567).');
     c.gcash = { name: name, number: num, linked: now() }; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) };
   };
+  /* compares the ID photo with what the guest typed and their account name (needs Gemini; otherwise Super Admin reviews) */
+  function nameKey(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1; }); }
+  async function idPhotoCheck(c, t, num, exp, dataUrl) {
+    var st = settings(await catalog()), out = { ok: false, format: true, reasons: [] };
+    if (st.autoIdCheck === false) { out.reasons.push('Automatic ID check is off'); return out; }
+    if (!env.gemini) { out.reasons.push('Photo check not available (Gemini not connected)'); return out; }
+    var r;
+    try { r = await env.gemini.json('You check photos of identity documents for a booking app. Read the document in the image and report exactly what is printed. Do not guess. If the image is not an identity document, or a field cannot be read, leave it empty and set readable to false.',
+      'Expected document type: ' + t.name + (t.k === 'intl' ? ' (a passport)' : ' (Philippines)') + '. Report the document type, the ID / card / license / passport number, the full name, and the expiry date as YYYY-MM-DD (empty if none printed).',
+      { type: 'object', properties: { isIdDocument: { type: 'boolean' }, readable: { type: 'boolean' }, documentType: { type: 'string' }, number: { type: 'string' }, fullName: { type: 'string' }, expiry: { type: 'string' } }, required: ['isIdDocument', 'readable', 'number', 'fullName', 'expiry'] }, [dataUrl]); }
+    catch (e) { out.reasons.push('Photo check failed: ' + String(e.message || e).slice(0, 120)); return out; }
+    out.read = { type: str(r.documentType, 80), number: Rules.idClean(r.number), name: str(r.fullName, 120), expiry: str(r.expiry, 20) };
+    if (!r.isIdDocument || !r.readable) out.reasons.push('The photo is not a clear ID');
+    if (out.read.number !== num) out.reasons.push('The number on the photo (' + (out.read.number || 'unreadable') + ') does not match what was typed');
+    var want = nameKey(c.name), got = nameKey(r.fullName); if (!want.length || want.filter(function (w) { return got.indexOf(w) >= 0; }).length < Math.min(2, want.length)) out.reasons.push('The name on the ID (' + (out.read.name || 'unreadable') + ') does not match the account name (' + (c.name || '') + ')');
+    var e2 = /^\d{4}-\d{2}-\d{2}$/.test(out.read.expiry) ? out.read.expiry : ''; if (t.exp && !e2) out.reasons.push('The expiry date could not be read');
+    if (e2 && e2 < env.today()) out.reasons.push('The ID on the photo has expired');
+    if (exp && e2 && exp !== e2) out.reasons.push('The expiry date typed (' + exp + ') differs from the photo (' + e2 + ')');
+    out.ok = !out.reasons.length; return out;
+  }
   A.submitId = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec;
     if (!p.dataUrl) err('Choose a photo of your ID.');
+    var t = Rules.idType(p.idType), num = Rules.idClean(p.idNumber), exp = /^\d{4}-\d{2}-\d{2}$/.test(p.idExpiry || '') ? p.idExpiry : '';
+    if (!t) err('Choose the type of ID.');
+    var fmt = Rules.idFormatError(t.k, num, exp, env.today()); if (fmt) err(fmt);
     var f = await env.files.save(p.dataUrl, 'verify-' + c.email, true);
-    c.verify = { status: 'pending', idType: String(p.idType || 'Valid ID').slice(0, 60), file: f.id, submitted: now() }; await env.db.put(T.cust, c);
+    c.verify = { status: 'pending', idType: t.name, idKey: t.k, idNumber: num, idExpiry: exp, country: t.k === 'intl' ? str(p.country, 60) : 'Philippines', file: f.id, submitted: now() };
+    /* automatic check: the number fits the format (above) AND Gemini reads the same number, the account holder's name and a valid date from the photo */
+    var chk = await idPhotoCheck(c, t, num, exp, p.dataUrl); c.verify.check = chk;
+    if (chk.ok) { c.verify.status = 'verified'; c.verify.decided = now(); c.verify.by = 'Automatic check'; }
+    await env.db.put(T.cust, c);
+    if (chk.ok) { await event('verification', 'ID verified automatically for ' + (c.name || c.email) + ' (' + t.name + ')', ['cust:' + c.email, 'super'], '', '', ['cust:' + c.email], 'Your account is verified', 'Hi ' + (c.name || '') + ', your ' + t.name + ' was checked and approved. You can now book stays and rentals.'); return { profile: pubCust(c), auto: true }; }
     await event('verification', (c.name || c.email) + ' submitted an ID for verification', ['super', 'cust:' + c.email], '', '', ['super'], 'ID verification request - ' + (c.name || c.email), (c.name || '') + ' (' + c.email + ', ' + (c.phone || '') + ') uploaded a ' + c.verify.idType + '. Review it in the Super Admin app > Customers.');
     return { profile: pubCust(c) };
   };

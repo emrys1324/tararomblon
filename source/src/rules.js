@@ -161,6 +161,29 @@ var Rules = {
     return o;
   },
   /* Philippine mobile number in one format (09XXXXXXXXX); reward points are tied to it */
+  /* IDs accepted for verification, with the number format printed on each (used to approve automatically) */
+  ID_TYPES: [
+    { k: 'philsys', name: 'PhilSys National ID', re: /^\d{16}$/, ex: '1234-5678-9012-3456', exp: false },
+    { k: 'dl', name: "Driver's license (LTO)", re: /^[A-Z]\d{2}\d{2}\d{6}$/, ex: 'N01-12-345678', exp: true },
+    { k: 'passport', name: 'Philippine passport', re: /^(P\d{7}[A-Z]|[A-Z]{2}\d{7})$/, ex: 'P1234567A', exp: true },
+    { k: 'umid', name: 'UMID', re: /^\d{12}$/, ex: '0111-1234567-8', exp: false },
+    { k: 'sss', name: 'SSS ID', re: /^\d{10}$/, ex: '34-1234567-8', exp: false },
+    { k: 'tin', name: 'TIN ID', re: /^\d{9}(\d{3}|\d{5})?$/, ex: '123-456-789-000', exp: false },
+    { k: 'prc', name: 'PRC ID', re: /^\d{7}$/, ex: '0123456', exp: true },
+    { k: 'philhealth', name: 'PhilHealth ID', re: /^\d{12}$/, ex: '12-345678901-2', exp: false },
+    { k: 'postal', name: 'Postal ID', re: /^[A-Z0-9]{12}$/, ex: '100141234567', exp: true },
+    { k: 'voter', name: "Voter's ID", re: /^\d{4}[A-Z0-9]{15,20}$/, ex: '1234-5678A-B123ABC45678', exp: false },
+    { k: 'intl', name: 'Passport (other country)', re: /^[A-Z0-9]{6,9}$/, ex: 'X12345678', exp: true }],
+  idType: function (k) { return Rules.ID_TYPES.filter(function (t) { return t.k === k; })[0] || null; },
+  idClean: function (n) { return String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); },
+  /* null when the number fits the ID type's format, else what is wrong */
+  idFormatError: function (k, n, expiry, today) {
+    var t = Rules.idType(k); if (!t) return 'Choose the type of ID.';
+    if (!t.re.test(Rules.idClean(n))) return 'That number does not look like a ' + t.name + ' number (example: ' + t.ex + ').';
+    if (t.exp && !/^\d{4}-\d{2}-\d{2}$/.test(expiry || '')) return 'Enter the expiry date printed on your ' + t.name + '.';
+    if (expiry && today && expiry < today) return 'This ID has expired. Please use a valid ID.';
+    return null;
+  },
   mobile: function (p) { var d = String(p || '').replace(/\D/g, ''); if (d.length === 12 && d.indexOf('63') === 0) d = '0' + d.slice(2); if (d.length === 10 && d.charAt(0) === '9') d = '0' + d; return /^09\d{9}$/.test(d) ? d : ''; },
   /* points a customer earns on an amount paid for items (after discounts and points used, delivery fee excluded) */
   pointsEstimate: function (biz, amount) { var p = Rules.rewardsOf(biz); return p.enabled ? Rules.pointsFor(p, amount) : 0; },

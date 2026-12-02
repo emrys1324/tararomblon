@@ -774,6 +774,7 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
   body.has-sn .savebar{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
   body.sn-open .pbnav{z-index:75}
 }
+.hint .bad{color:#b4412b}.hint .okc{color:#2e8b57}
 
 </style>
 </head>
@@ -1278,6 +1279,29 @@ var Rules = {
     return o;
   },
   /* Philippine mobile number in one format (09XXXXXXXXX); reward points are tied to it */
+  /* IDs accepted for verification, with the number format printed on each (used to approve automatically) */
+  ID_TYPES: [
+    { k: 'philsys', name: 'PhilSys National ID', re: /^\d{16}$/, ex: '1234-5678-9012-3456', exp: false },
+    { k: 'dl', name: "Driver's license (LTO)", re: /^[A-Z]\d{2}\d{2}\d{6}$/, ex: 'N01-12-345678', exp: true },
+    { k: 'passport', name: 'Philippine passport', re: /^(P\d{7}[A-Z]|[A-Z]{2}\d{7})$/, ex: 'P1234567A', exp: true },
+    { k: 'umid', name: 'UMID', re: /^\d{12}$/, ex: '0111-1234567-8', exp: false },
+    { k: 'sss', name: 'SSS ID', re: /^\d{10}$/, ex: '34-1234567-8', exp: false },
+    { k: 'tin', name: 'TIN ID', re: /^\d{9}(\d{3}|\d{5})?$/, ex: '123-456-789-000', exp: false },
+    { k: 'prc', name: 'PRC ID', re: /^\d{7}$/, ex: '0123456', exp: true },
+    { k: 'philhealth', name: 'PhilHealth ID', re: /^\d{12}$/, ex: '12-345678901-2', exp: false },
+    { k: 'postal', name: 'Postal ID', re: /^[A-Z0-9]{12}$/, ex: '100141234567', exp: true },
+    { k: 'voter', name: "Voter's ID", re: /^\d{4}[A-Z0-9]{15,20}$/, ex: '1234-5678A-B123ABC45678', exp: false },
+    { k: 'intl', name: 'Passport (other country)', re: /^[A-Z0-9]{6,9}$/, ex: 'X12345678', exp: true }],
+  idType: function (k) { return Rules.ID_TYPES.filter(function (t) { return t.k === k; })[0] || null; },
+  idClean: function (n) { return String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); },
+  /* null when the number fits the ID type's format, else what is wrong */
+  idFormatError: function (k, n, expiry, today) {
+    var t = Rules.idType(k); if (!t) return 'Choose the type of ID.';
+    if (!t.re.test(Rules.idClean(n))) return 'That number does not look like a ' + t.name + ' number (example: ' + t.ex + ').';
+    if (t.exp && !/^\d{4}-\d{2}-\d{2}$/.test(expiry || '')) return 'Enter the expiry date printed on your ' + t.name + '.';
+    if (expiry && today && expiry < today) return 'This ID has expired. Please use a valid ID.';
+    return null;
+  },
   mobile: function (p) { var d = String(p || '').replace(/\D/g, ''); if (d.length === 12 && d.indexOf('63') === 0) d = '0' + d.slice(2); if (d.length === 10 && d.charAt(0) === '9') d = '0' + d; return /^09\d{9}$/.test(d) ? d : ''; },
   /* points a customer earns on an amount paid for items (after discounts and points used, delivery fee excluded) */
   pointsEstimate: function (biz, amount) { var p = Rules.rewardsOf(biz); return p.enabled ? Rules.pointsFor(p, amount) : 0; },
@@ -1377,7 +1401,7 @@ var Rules = {
 <script>
 /* ===== CORE BACKEND — one implementation, used by demo mode (browser) and by the Vercel + Supabase API ===== */
 var DEFAULT_SETTINGS = {
-  aiSearch: true, aiDailyLimit: 1000, autoRefundFood: true,
+  aiSearch: true, aiDailyLimit: 1000, autoIdCheck: true, autoRefundFood: true,
   requireIdVerification: true, idUploadAtCheckout: 'optional', proofUpload: 'required', transferEnabled: true,
   transferInstructions: 'Send your payment to GCash 0917 000 0000 (Beyond Tech Solutions) or BPI 0000-0000-00 (Beyond Tech Solutions), then upload a screenshot of your receipt.',
   riderSharePct: 100, codCashTo: 'rider', codMinCompleted: 3, codMax: 500, riderPayoutDays: 3, riderDispatch: true, dispatchKm: 5, dispatchWidenMin: 3, dispatchAlertMin: 15, dispatchMerchantSec: 30, prepMin: 15, adsNeedApproval: true, adsPerStore: 3, email: { customers: true, merchants: true, admins: true, riders: true },
@@ -2295,11 +2319,39 @@ function createCore(env) {
     if (!num) err('Enter your GCash mobile number (e.g. 0917 123 4567).');
     c.gcash = { name: name, number: num, linked: now() }; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) };
   };
+  /* compares the ID photo with what the guest typed and their account name (needs Gemini; otherwise Super Admin reviews) */
+  function nameKey(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1; }); }
+  async function idPhotoCheck(c, t, num, exp, dataUrl) {
+    var st = settings(await catalog()), out = { ok: false, format: true, reasons: [] };
+    if (st.autoIdCheck === false) { out.reasons.push('Automatic ID check is off'); return out; }
+    if (!env.gemini) { out.reasons.push('Photo check not available (Gemini not connected)'); return out; }
+    var r;
+    try { r = await env.gemini.json('You check photos of identity documents for a booking app. Read the document in the image and report exactly what is printed. Do not guess. If the image is not an identity document, or a field cannot be read, leave it empty and set readable to false.',
+      'Expected document type: ' + t.name + (t.k === 'intl' ? ' (a passport)' : ' (Philippines)') + '. Report the document type, the ID / card / license / passport number, the full name, and the expiry date as YYYY-MM-DD (empty if none printed).',
+      { type: 'object', properties: { isIdDocument: { type: 'boolean' }, readable: { type: 'boolean' }, documentType: { type: 'string' }, number: { type: 'string' }, fullName: { type: 'string' }, expiry: { type: 'string' } }, required: ['isIdDocument', 'readable', 'number', 'fullName', 'expiry'] }, [dataUrl]); }
+    catch (e) { out.reasons.push('Photo check failed: ' + String(e.message || e).slice(0, 120)); return out; }
+    out.read = { type: str(r.documentType, 80), number: Rules.idClean(r.number), name: str(r.fullName, 120), expiry: str(r.expiry, 20) };
+    if (!r.isIdDocument || !r.readable) out.reasons.push('The photo is not a clear ID');
+    if (out.read.number !== num) out.reasons.push('The number on the photo (' + (out.read.number || 'unreadable') + ') does not match what was typed');
+    var want = nameKey(c.name), got = nameKey(r.fullName); if (!want.length || want.filter(function (w) { return got.indexOf(w) >= 0; }).length < Math.min(2, want.length)) out.reasons.push('The name on the ID (' + (out.read.name || 'unreadable') + ') does not match the account name (' + (c.name || '') + ')');
+    var e2 = /^\d{4}-\d{2}-\d{2}$/.test(out.read.expiry) ? out.read.expiry : ''; if (t.exp && !e2) out.reasons.push('The expiry date could not be read');
+    if (e2 && e2 < env.today()) out.reasons.push('The ID on the photo has expired');
+    if (exp && e2 && exp !== e2) out.reasons.push('The expiry date typed (' + exp + ') differs from the photo (' + e2 + ')');
+    out.ok = !out.reasons.length; return out;
+  }
   A.submitId = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec;
     if (!p.dataUrl) err('Choose a photo of your ID.');
+    var t = Rules.idType(p.idType), num = Rules.idClean(p.idNumber), exp = /^\d{4}-\d{2}-\d{2}$/.test(p.idExpiry || '') ? p.idExpiry : '';
+    if (!t) err('Choose the type of ID.');
+    var fmt = Rules.idFormatError(t.k, num, exp, env.today()); if (fmt) err(fmt);
     var f = await env.files.save(p.dataUrl, 'verify-' + c.email, true);
-    c.verify = { status: 'pending', idType: String(p.idType || 'Valid ID').slice(0, 60), file: f.id, submitted: now() }; await env.db.put(T.cust, c);
+    c.verify = { status: 'pending', idType: t.name, idKey: t.k, idNumber: num, idExpiry: exp, country: t.k === 'intl' ? str(p.country, 60) : 'Philippines', file: f.id, submitted: now() };
+    /* automatic check: the number fits the format (above) AND Gemini reads the same number, the account holder's name and a valid date from the photo */
+    var chk = await idPhotoCheck(c, t, num, exp, p.dataUrl); c.verify.check = chk;
+    if (chk.ok) { c.verify.status = 'verified'; c.verify.decided = now(); c.verify.by = 'Automatic check'; }
+    await env.db.put(T.cust, c);
+    if (chk.ok) { await event('verification', 'ID verified automatically for ' + (c.name || c.email) + ' (' + t.name + ')', ['cust:' + c.email, 'super'], '', '', ['cust:' + c.email], 'Your account is verified', 'Hi ' + (c.name || '') + ', your ' + t.name + ' was checked and approved. You can now book stays and rentals.'); return { profile: pubCust(c), auto: true }; }
     await event('verification', (c.name || c.email) + ' submitted an ID for verification', ['super', 'cust:' + c.email], '', '', ['super'], 'ID verification request - ' + (c.name || c.email), (c.name || '') + ' (' + c.email + ', ' + (c.phone || '') + ') uploaded a ' + c.verify.idType + '. Review it in the Super Admin app > Customers.');
     return { profile: pubCust(c) };
   };
@@ -4696,13 +4748,21 @@ function verifyGate(next) {
   if (v === 'pending') return openSheet(`<div class="sbody confirm"><div class="ok">${ic('clock', 34)}</div><h2>ID under review</h2><p class="meta" style="max-width:380px;margin:6px auto 0">Thanks for uploading your ID. Our team will verify it shortly, and we'll notify you in the app and by email. Your cart is saved.</p><button class="btn navy mt" onclick="closeSheet()">OK</button></div>`);
   openSheet(`<div class="sbody"><h2>Verify your account</h2><p class="meta" style="margin-top:4px">Before your first stay or rental booking, please upload a valid government ID. This keeps bookings safe for guests and hosts. It is reviewed by Beyond Tech Solutions and kept private.</p>
     ${v === 'rejected' ? `<div class="warn">Your previous ID could not be verified${session.profile.verify.note ? ': ' + esc(session.profile.verify.note) : ''}. Please upload a clearer photo.</div>` : ''}
-    <div class="field mt"><label>ID type</label><select id="idType">${["Driver's license", 'Passport', 'UMID / SSS', 'PhilSys National ID', "Voter's ID", 'PRC ID', 'Postal ID', 'Other government ID'].map(t => `<option>${t}</option>`).join('')}</select></div>
-    ${uploadField('idUp', 'Photo of your ID', 'required', 'Make sure your name and photo are clear.')}<div class="err" id="idErr"></div><button class="btn full mt" id="idGo">Submit for verification</button></div>`);
+    <div class="field mt"><label>ID type</label><select id="idType">${Rules.ID_TYPES.map(t => `<option value="${t.k}">${esc(t.name)}</option>`).join('')}</select></div>
+    <div class="field mt"><label>ID number</label><input id="idNum" autocomplete="off" autocapitalize="characters"><span class="hint" id="idFmt"></span></div>
+    <div class="row2"><div class="field mt" id="idExpBox"><label>Expiry date</label><input id="idExp" type="date" min="${today}"></div><div class="field mt" id="idCtyBox" style="display:none"><label>Issuing country</label><input id="idCty" placeholder="e.g. Japan"></div></div>
+    ${uploadField('idUp', 'Photo of your ID', 'required', 'The whole ID, flat and readable. Your name must match your account name.')}
+    <p class="hint">IDs that match their official format and photo are approved in seconds. Others are checked by our team.</p><div class="err" id="idErr"></div><button class="btn full mt" id="idGo">Submit for verification</button></div>`);
   wireUpload('idUp');
+  const fmtShow = () => { const t = Rules.idType($('#idType').value), n = $('#idNum').value; $('#idNum').placeholder = 'e.g. ' + t.ex; $('#idExpBox').style.display = t.exp ? '' : 'none'; $('#idCtyBox').style.display = t.k === 'intl' ? '' : 'none';
+    const e = n.trim() ? Rules.idFormatError(t.k, n, t.exp ? ($('#idExp').value || '2999-01-01') : '', today) : null; $('#idFmt').innerHTML = !n.trim() ? 'Format: ' + esc(t.ex) : e ? `<span class="bad">${esc(e)}</span>` : `<span class="okc">${ic('check', 12)} Format looks right</span>`; };
+  ['idType', 'idNum', 'idExp'].forEach(id => { $('#' + id).addEventListener('input', fmtShow); $('#' + id).addEventListener('change', fmtShow); }); fmtShow();
   $('#idGo').onclick = async () => {
+    const t = Rules.idType($('#idType').value), e = Rules.idFormatError(t.k, $('#idNum').value, t.exp ? $('#idExp').value : '', today);
+    if (e) { $('#idErr').textContent = e; return; }
     if (!UP.idUp) { $('#idErr').textContent = 'Add a photo of your ID.'; return; }
-    loading(true, 'Uploading…');
-    try { const r = await api('submitId', { token: session.token, idType: $('#idType').value, dataUrl: UP.idUp }); session.profile = r.profile; store('tr4_session', session); loading(false); verifyGate(next); }
+    loading(true, 'Checking your ID…');
+    try { const r = await api('submitId', { token: session.token, idType: t.k, idNumber: $('#idNum').value, idExpiry: t.exp ? $('#idExp').value : '', country: $('#idCty').value, dataUrl: UP.idUp }); session.profile = r.profile; store('tr4_session', session); loading(false); if (r.auto) toast('Your ID is verified'); verifyGate(next); }
     catch (x) { loading(false); $('#idErr').textContent = x.message; }
   };
 }
