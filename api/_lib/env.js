@@ -258,7 +258,7 @@ function createEnv() {
     },
     async call(system, user, schema, images, think) {   /* images: data URLs (e.g. an ID photo) sent with the text */
       const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(this.model) + ':generateContent', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': E('GEMINI_API_KEY') }, signal: AbortSignal.timeout(25000),
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': E('GEMINI_API_KEY') }, signal: AbortSignal.timeout(this.timeoutMs || 25000),
         body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }].concat((images || []).map(d => { const m = /^data:([^;]+);base64,(.+)$/.exec(d || ''); return m ? { inlineData: { mimeType: m[1], data: m[2] } } : null; }).filter(Boolean)) }],
           generationConfig: Object.assign({ temperature: 0.2, maxOutputTokens: 4096, responseMimeType: 'application/json', responseJsonSchema: schema }, think ? { thinkingConfig: think } : {}) }) });
       const j = await r.json().catch(() => ({}));
