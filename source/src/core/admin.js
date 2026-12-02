@@ -57,6 +57,7 @@
     await auth(p.token, 'super'); var cat = await catalog(), st = settings(cat), S = env.setup || {}, demo = !!env.demo;
     var apps = await env.db.all(T.app), staff = await staffAll(), custs = await env.db.all(T.cust), books = await allBookings(), ads = (await env.db.kvGet('ads')) || [];
     var chk = function (key, label, ok, hint, tab) { return { key: key, label: label, ok: !!ok, hint: ok ? '' : hint, tab: tab || '' }; };
+    var gErr = await env.db.kvGet('geminiErr'); if (gErr && Date.parse(now()) - Date.parse(gErr.at) > 7 * 864e5) gErr = null;
     var checks = [
       chk('hitpay', 'HitPay online payments', demo || S.hitpay, 'Add HITPAY_API_KEY in Vercel → Settings → Environment Variables (from HitPay → Settings → API keys).'),
       chk('webhook', 'HitPay payment confirmations (webhook)', demo || S.hitpayWebhook, 'Add HITPAY_SALT in Vercel and set the webhook in HitPay to https://app.tararomblon.com/api/hitpay-webhook.'),
@@ -64,7 +65,7 @@
       chk('email', 'Emails (Resend)', demo || S.email, 'Add RESEND_API_KEY in Vercel so customers and stores get emails.'),
       chk('maps', 'Google Maps (delivery pin)', demo || S.maps, 'Optional: add GOOGLE_MAPS_API_KEY in Vercel. Without it the free OpenStreetMap is used.'),
       chk('google', 'Continue with Google sign-in', demo || S.googleSignIn, 'Optional: add GOOGLE_CLIENT_ID in Vercel.'),
-      chk('gemini', 'Explore search with Gemini', demo || S.gemini, 'Optional: add GEMINI_API_KEY in Vercel (see README).', 'settings:integrations'),
+      chk('gemini', 'Gemini (Explore search and ID photo check)', demo || (S.gemini && !gErr), gErr ? 'Gemini is connected but its last call failed (' + new Date(gErr.at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) + '): ' + gErr.msg + '. Check the GEMINI_API_KEY in Vercel and its quota in Google AI Studio.' : 'Optional: add GEMINI_API_KEY in Vercel (see README). Without it IDs are reviewed by hand.', 'settings:integrations'),
       chk('cron', 'Nightly checks (payouts, late payments)', demo || S.cron, 'Add CRON_SECRET in Vercel.'),
       chk('catalog', 'Listings & rates saved', !!(await env.db.kvGet('catalog')), 'Open Listings & rates and tap Save once.', 'listings'),
       chk('business', 'At least one business added', (cat.businesses || []).length > 0, 'Approve a business application or add one in Businesses & users.', 'biz'),
