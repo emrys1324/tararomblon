@@ -39,7 +39,8 @@ var Pricing = {
 
   /* where a rental shop's units are picked up and returned (Merchant → Settings → Business); falls back to the shop address */
   rentalSpots: function (cat, bizId) { var z = (cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}, R = cat.rentals || {}, first = ((R.locations || [])[0] || {}).name || '';
-    var pick = String(z.rentalPickup || z.address || first || z.name || 'The rental shop'); return { pickup: pick, ret: String(z.rentalReturn || pick) }; },
+    var pick = String(z.rentalPickup || z.address || first || z.name || 'The rental shop'), pAt = z.rentalPickupAt || null;
+    return { pickup: pick, ret: String(z.rentalReturn || pick), pickupAt: pAt, retAt: z.rentalReturn ? z.rentalReturnAt || null : pAt }; },
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
@@ -61,7 +62,7 @@ var Pricing = {
     var total = Pricing.off(base + extra, pr) + helmetFee + locFee;
     return { ok: true, type: 'rental', bizId: u.bizId || 'baybayin', itemId: u.id, label: u.name, start: l.start, end: l.end, days: days, extraHours: extraHours,
       dailyRate: +u.dailyRate, hourlyRate: +u.hourlyRate, base: base, extra: extra, capped: capped, helmets: helmets, helmetFee: helmetFee,
-      pickup: spot.pickup, ret: spot.ret, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
+      pickup: spot.pickup, ret: spot.ret, pickupAt: spot.pickupAt, retAt: spot.retAt, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */
@@ -769,7 +770,7 @@ function createCore(env) {
     var s = b.lines.map(function (l) {
       return l.type === 'stay' ? l.label + ': ' + l.start + ' to ' + l.end + ' (' + l.nights + ' night/s, ' + l.guests + ' guest/s) P' + l.total
         : l.type === 'tour' ? l.label + ': ' + l.start.replace('T', ' ') + ' (' + l.pax + ' ' + (l.category === 'service' ? 'person/s' : 'guest/s') + ') P' + l.total
-        : l.type === 'rental' ? l.label + ': ' + l.start.replace('T', ' ') + ' to ' + l.end.replace('T', ' ') + ' (' + l.days + 'd ' + l.extraHours + 'h, ' + l.helmets + ' helmet/s) ' + l.pickup + ' to ' + l.ret + ' P' + l.total
+        : l.type === 'rental' ? l.label + ': ' + l.start.replace('T', ' ') + ' to ' + l.end.replace('T', ' ') + ' (' + l.days + 'd ' + l.extraHours + 'h, ' + l.helmets + ' helmet/s) ' + l.pickup + ' to ' + l.ret + ' P' + l.total + (l.pickupAt ? '\n  Pick-up on the map: https://www.google.com/maps/search/?api=1&query=' + l.pickupAt.lat + ',' + l.pickupAt.lng : '') + (l.retAt && (!l.pickupAt || l.retAt.lat !== l.pickupAt.lat || l.retAt.lng !== l.pickupAt.lng) ? '\n  Return on the map: https://www.google.com/maps/search/?api=1&query=' + l.retAt.lat + ',' + l.retAt.lng : '')
         : l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : '') + (l.note ? ' "' + l.note + '"' : '') + ' P' + l.total;
     }).join('\n');
     if (b.kind === 'food') s += '\n' + (b.fulfillment === 'delivery' ? 'Delivery to ' + (b.landmark || b.customer.address) + (b.lat != null ? ' https://maps.google.com/?q=' + b.lat + ',' + b.lng : '') + ' (fee P' + b.quote.deliveryFee + ')' : 'Pick-up');
@@ -1798,6 +1799,9 @@ function createCore(env) {
     if (f.town && TOWNS_OK(f.town)) z.town = f.town;
     if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
     if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
+    var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
+    if (f.rentalPickupAt !== undefined) z.rentalPickupAt = geo(f.rentalPickupAt);
+    if (f.rentalReturnAt !== undefined) z.rentalReturnAt = geo(f.rentalReturnAt);
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' }; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;

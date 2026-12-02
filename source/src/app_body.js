@@ -224,7 +224,7 @@ function openRide(id) {
     <div class="rpick" id="kPick"></div>
     <div class="row2 mt"><div class="field"><label>Pick-up time</label><select id="kT">${timeOpts(S.rT)}</select></div><div class="field"><label>Return time</label><select id="kRT">${timeOpts(S.rRT)}</select></div></div>
     <div class="field mt"><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
-    <div class="sum mt"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}</b></div></div>
+    <div class="sum mt rspots"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}${spot.pickupAt ? `<a href="${mapsUrl(spot.pickupAt.lat, spot.pickupAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}${spot.retAt ? `<a href="${mapsUrl(spot.retAt.lat, spot.retAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div></div>
     <label class="check"><input type="checkbox" id="kLic"><span>I have a valid driver's license with motorcycle restriction and will bring it with a valid ID at pick-up.</span></label>
     <div class="sum" id="kSum"></div><div class="err" id="kErr"></div>
     <button class="btn full mt" id="kAdd">Add to cart</button>
@@ -817,18 +817,6 @@ function checkoutBooking() {
 }
 
 /* map / location problems are reported (once per kind per visit) so Super Admin can see what fails on customers' phones */
-const _mapLogged = {};
-function mapIssue(kind, msg) { if (_mapLogged[kind]) return; _mapLogged[kind] = 1; try { api('logIssue', { kind, msg: String(msg || '').slice(0, 200), page: currentView || '' }).catch(() => {}); } catch (e) { } }
-/* free address search: Photon first, then OpenStreetMap Nominatim; results as { name, label, lat, lng } */
-const _osmLabel = p => [p.name, p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.district || p.locality, p.city || p.county, p.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
-async function freeSearch(v, F) {
-  try { const r = await fetch('https://photon.komoot.io/api/?' + new URLSearchParams({ q: v, lat: F.lat, lon: F.lng, limit: 6, lang: 'en', bbox: '116.9,4.5,126.7,21.2' })); if (!r.ok) throw new Error('Photon ' + r.status); const j = await r.json();
-    return (j.features || []).filter(f => f.properties && f.properties.countrycode === 'PH').map(f => ({ name: f.properties.name || _osmLabel(f.properties), label: _osmLabel(f.properties), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] })); }
-  catch (e) { mapIssue('photon-search', e.message); }
-  const r2 = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: v, format: 'jsonv2', countrycodes: 'ph', limit: 6, viewbox: (F.lng - 0.6) + ',' + (F.lat + 0.6) + ',' + (+F.lng + 0.6) + ',' + (F.lat - 0.6), 'accept-language': 'en' }));
-  if (!r2.ok) { mapIssue('nominatim-search', 'Nominatim ' + r2.status); throw new Error('search unavailable'); }
-  return (await r2.json()).map(x => ({ name: x.name || String(x.display_name).split(',')[0], label: x.display_name, lat: +x.lat, lng: +x.lon }));
-}
 /* the delivery address comes from the map: search pick, or the address of the pinned spot */
 function setPinAddr(t) { window._pinAddr = String(t || ''); window._pinSeq = (window._pinSeq || 0) + 1; const a = $('#pinAddr'); if (a) a.textContent = t ? '📍 Deliver to: ' + t : '📍 Pin set — finding the address…'; }
 async function revGeocode(lat, lng) {

@@ -787,6 +787,10 @@ body.has-sn .sidenav{display:block;position:fixed;left:0;bottom:0;z-index:25;ove
 
 .upbox .upprev{display:flex;align-items:center;gap:10px}.upbox .upbtns{display:flex;flex-wrap:wrap;gap:8px}.upbox .upbtns .btn{flex:1 1 140px;justify-content:center}
 body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their buttons can be tapped */
+.placed{font-size:13px;margin-top:6px;color:var(--mute)}.placed a{font-weight:700}
+.rspots .l b{display:flex;flex-direction:column;align-items:flex-end;text-align:right}.rspots .l b a{font-size:12px;font-weight:700;margin-top:2px}
+.mapsearch .gpac{width:100%}
+.rspots .l>span{white-space:nowrap;flex:0 0 auto;margin-right:10px}
 
 </style>
 </head>
@@ -849,7 +853,8 @@ var Pricing = {
 
   /* where a rental shop's units are picked up and returned (Merchant → Settings → Business); falls back to the shop address */
   rentalSpots: function (cat, bizId) { var z = (cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}, R = cat.rentals || {}, first = ((R.locations || [])[0] || {}).name || '';
-    var pick = String(z.rentalPickup || z.address || first || z.name || 'The rental shop'); return { pickup: pick, ret: String(z.rentalReturn || pick) }; },
+    var pick = String(z.rentalPickup || z.address || first || z.name || 'The rental shop'), pAt = z.rentalPickupAt || null;
+    return { pickup: pick, ret: String(z.rentalReturn || pick), pickupAt: pAt, retAt: z.rentalReturn ? z.rentalReturnAt || null : pAt }; },
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
@@ -871,7 +876,7 @@ var Pricing = {
     var total = Pricing.off(base + extra, pr) + helmetFee + locFee;
     return { ok: true, type: 'rental', bizId: u.bizId || 'baybayin', itemId: u.id, label: u.name, start: l.start, end: l.end, days: days, extraHours: extraHours,
       dailyRate: +u.dailyRate, hourlyRate: +u.hourlyRate, base: base, extra: extra, capped: capped, helmets: helmets, helmetFee: helmetFee,
-      pickup: spot.pickup, ret: spot.ret, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
+      pickup: spot.pickup, ret: spot.ret, pickupAt: spot.pickupAt, retAt: spot.retAt, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */
@@ -1583,7 +1588,7 @@ function createCore(env) {
     var s = b.lines.map(function (l) {
       return l.type === 'stay' ? l.label + ': ' + l.start + ' to ' + l.end + ' (' + l.nights + ' night/s, ' + l.guests + ' guest/s) P' + l.total
         : l.type === 'tour' ? l.label + ': ' + l.start.replace('T', ' ') + ' (' + l.pax + ' ' + (l.category === 'service' ? 'person/s' : 'guest/s') + ') P' + l.total
-        : l.type === 'rental' ? l.label + ': ' + l.start.replace('T', ' ') + ' to ' + l.end.replace('T', ' ') + ' (' + l.days + 'd ' + l.extraHours + 'h, ' + l.helmets + ' helmet/s) ' + l.pickup + ' to ' + l.ret + ' P' + l.total
+        : l.type === 'rental' ? l.label + ': ' + l.start.replace('T', ' ') + ' to ' + l.end.replace('T', ' ') + ' (' + l.days + 'd ' + l.extraHours + 'h, ' + l.helmets + ' helmet/s) ' + l.pickup + ' to ' + l.ret + ' P' + l.total + (l.pickupAt ? '\n  Pick-up on the map: https://www.google.com/maps/search/?api=1&query=' + l.pickupAt.lat + ',' + l.pickupAt.lng : '') + (l.retAt && (!l.pickupAt || l.retAt.lat !== l.pickupAt.lat || l.retAt.lng !== l.pickupAt.lng) ? '\n  Return on the map: https://www.google.com/maps/search/?api=1&query=' + l.retAt.lat + ',' + l.retAt.lng : '')
         : l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : '') + (l.note ? ' "' + l.note + '"' : '') + ' P' + l.total;
     }).join('\n');
     if (b.kind === 'food') s += '\n' + (b.fulfillment === 'delivery' ? 'Delivery to ' + (b.landmark || b.customer.address) + (b.lat != null ? ' https://maps.google.com/?q=' + b.lat + ',' + b.lng : '') + ' (fee P' + b.quote.deliveryFee + ')' : 'Pick-up');
@@ -2612,6 +2617,9 @@ function createCore(env) {
     if (f.town && TOWNS_OK(f.town)) z.town = f.town;
     if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
     if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
+    var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
+    if (f.rentalPickupAt !== undefined) z.rentalPickupAt = geo(f.rentalPickupAt);
+    if (f.rentalReturnAt !== undefined) z.rentalReturnAt = geo(f.rentalReturnAt);
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' }; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
@@ -4097,6 +4105,52 @@ async function viewUpload(fileId, title) {
   try { const r = await api('viewUpload', { token: Chat.token(), fileId }); loading(false); openSheet(`<div class="sbody"><h2>${esc(title || 'Upload')}</h2><img src="${r.dataUrl}" alt="" style="width:100%;border-radius:12px;margin-top:10px;border:1px solid var(--line)"><p class="hint mt">Private file. Only Super Admins${title && /proof/i.test(title) ? ' and the Merchant Admin' : ''} can view it.</p></div>`); }
   catch (x) { loading(false); toast(x.message); }
 }
+
+const _mapLogged = {};
+function mapIssue(kind, msg) { if (_mapLogged[kind]) return; _mapLogged[kind] = 1; try { api('logIssue', { kind, msg: String(msg || '').slice(0, 200), page: (typeof currentView !== 'undefined' && currentView) || (window.MP && MP.tab) || '' }).catch(() => {}); } catch (e) { } }
+/* free address search: Photon first, then OpenStreetMap Nominatim; results as { name, label, lat, lng } */
+const _osmLabel = p => [p.name, p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.district || p.locality, p.city || p.county, p.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
+async function freeSearch(v, F) {
+  try { const r = await fetch('https://photon.komoot.io/api/?' + new URLSearchParams({ q: v, lat: F.lat, lon: F.lng, limit: 6, lang: 'en', bbox: '116.9,4.5,126.7,21.2' })); if (!r.ok) throw new Error('Photon ' + r.status); const j = await r.json();
+    return (j.features || []).filter(f => f.properties && f.properties.countrycode === 'PH').map(f => ({ name: f.properties.name || _osmLabel(f.properties), label: _osmLabel(f.properties), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] })); }
+  catch (e) { mapIssue('photon-search', e.message); }
+  const r2 = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: v, format: 'jsonv2', countrycodes: 'ph', limit: 6, viewbox: (F.lng - 0.6) + ',' + (F.lat + 0.6) + ',' + (+F.lng + 0.6) + ',' + (F.lat - 0.6), 'accept-language': 'en' }));
+  if (!r2.ok) { mapIssue('nominatim-search', 'Nominatim ' + r2.status); throw new Error('search unavailable'); }
+  return (await r2.json()).map(x => ({ name: x.name || String(x.display_name).split(',')[0], label: x.display_name, lat: +x.lat, lng: +x.lon }));
+}
+/* "Find a place" field: Google Maps address search (Places), falling back to free OpenStreetMap search when Google is not set up or fails.
+   onPick({ name, address, lat, lng }) gets the chosen place. Used for rental pick-up / return locations. */
+function placeSearch(boxId, opts) {
+  const box = document.getElementById(boxId); if (!box) return;
+  const near = opts.near || { lat: 12.3, lng: 122.3 }, ph = opts.placeholder || 'Search a place, address or landmark';
+  const pick = f => { opts.onPick({ name: f.name || '', address: f.address || f.name || '', lat: +(+f.lat).toFixed(6), lng: +(+f.lng).toFixed(6) }); };
+  const osm = initial => { box.innerHTML = `<div class="osmsearch"><input type="search" placeholder="${esc(ph)}" autocomplete="off" aria-label="Search a place"><div class="osmlist" role="listbox"></div></div>`;
+    const q = box.querySelector('input'), list = box.querySelector('.osmlist'); let t = null, seq = 0;
+    q.oninput = () => { clearTimeout(t); const v = q.value.trim(); if (v.length < 3) { list.innerHTML = ''; return; }
+      t = setTimeout(async () => { const my = ++seq;
+        try { const it = await freeSearch(v, near); if (my !== seq) return;
+          list.innerHTML = it.length ? it.map((f, i) => `<button type="button" role="option" data-osm="${i}">${ic('pin', 14)} <span><b>${esc(f.name)}</b><small>${esc(f.label)}</small></span></button>`).join('') : '<div class="hint" style="padding:8px">No matches. Try a landmark or barangay.</div>';
+          list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; list.innerHTML = ''; q.value = f.name; pick({ name: f.name, address: f.label, lat: f.lat, lng: f.lng }); });
+        } catch (e) { if (my === seq) list.innerHTML = '<div class="hint" style="padding:8px">Address search is unavailable right now. Type the location in the box below instead.</div>'; } }, 350); };
+    if (initial) { q.value = initial; q.oninput(); } };
+  if (!(window.MAPCFG && MAPCFG.key)) return osm();
+  let done = false; const toOsm = (kind, msg, text) => { if (done) return; done = true; mapIssue(kind, msg); osm(text); };
+  window.gm_authFailure = () => toOsm('google-key', 'Google Maps rejected the key on ' + location.host);
+  loadGoogle().then(async () => {
+    const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
+    const pac = new PlaceAutocompleteElement({ includedRegionCodes: ['ph'], locationBias: { center: near, radius: 30000 } });
+    pac.setAttribute('placeholder', ph); pac.className = 'gpac'; box.innerHTML = ''; box.appendChild(pac);
+    pac.addEventListener('gmp-requesterror', e => toOsm('google-places', (e && e.error && e.error.message) || 'request error'));
+    pac.addEventListener('gmp-error', e => toOsm('google-places', (e && e.error && e.error.message) || 'error'));
+    pac.addEventListener('gmp-select', async ev => {
+      const text = (ev.placePrediction && ev.placePrediction.text && (ev.placePrediction.text.text || String(ev.placePrediction.text))) || '';
+      try { const place = ev.placePrediction.toPlace(); await place.fetchFields({ fields: ['location', 'formattedAddress', 'displayName'] }); if (!place.location) throw new Error('no location');
+        pick({ name: place.displayName || text, address: place.formattedAddress || text, lat: place.location.lat(), lng: place.location.lng() }); }
+      catch (e) { mapIssue('google-place-details', e && e.message); toOsm('google-place-details', e && e.message, text); toast('Pick the place again from the list.'); }
+    });
+  }).catch(e => toOsm('google-load', e && e.message));
+}
+const mapsUrl = (lat, lng) => 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
 
 /* ================= LIVE RIDER TRACKING (Google Maps when a key is set, otherwise OpenStreetMap) ================= */
 function loadGoogle() {

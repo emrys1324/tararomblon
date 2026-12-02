@@ -1261,8 +1261,13 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const rq0 = Pricing.rental(rcat, { itemId: ru.id, start: ph(320) + 'T09:00', end: ph(321) + 'T09:00', helmets: 1, pickup: 'anything', ret: 'else' });
   assert(rq0.ok && rq0.pickup === 'Baybayin shop, beside San Agustin port' && rq0.ret === rq0.pickup && rq0.locFee === 0, 'rental pick-up and return come from the shop (return defaults to pick-up); customers choose nothing');
   await ok('mSaveStore', { token: bmgr, fields: { name: bz0.name, rentalPickup: 'Baybayin shop, beside San Agustin port', rentalReturn: 'Romblon port terminal' } });
+  await ok('mSaveStore', { token: bmgr, fields: { name: bz0.name, rentalPickup: 'Baybayin shop, beside San Agustin port', rentalPickupAt: { lat: 12.5712, lng: 122.1305 }, rentalReturn: 'Romblon port terminal', rentalReturnAt: { lat: 'x', lng: 1 } } });
+  const gz = (await ok('mStore', { token: bmgr })).business; assert(gz.rentalPickupAt.lat === 12.5712 && gz.rentalReturnAt === null, 'pinned pick-up saved; an invalid pin is ignored');
+  await ok('mSaveStore', { token: bmgr, fields: { name: bz0.name, rentalPickup: 'Baybayin shop, beside San Agustin port', rentalPickupAt: { lat: 12.5712, lng: 122.1305 }, rentalReturn: 'Romblon port terminal', rentalReturnAt: { lat: 12.5833, lng: 122.2702 } } });
+  const rMails = MAILS.length;
   const rbk = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: { at: new Date().toISOString() }, lines: [{ type: 'rental', itemId: ru.id, start: ph(320) + 'T09:00', end: ph(321) + 'T09:00', helmets: 1 }] });
   const rbl = DB.bookings.find(r => r.id === rbk.refs[0]).data.lines[0]; assert(rbl.pickup === 'Baybayin shop, beside San Agustin port' && rbl.ret === 'Romblon port terminal', 'the booking records the shop\'s pick-up and return locations');
+  assert(rbl.pickupAt.lat === 12.5712 && rbl.retAt.lng === 122.2702 && MAILS.slice(rMails).some(m => m.text.includes('Pick-up on the map: https://www.google.com/maps/search/?api=1&query=12.5712,122.1305') && m.text.includes('Return on the map:')), 'bookings and emails include Google Maps links for pick-up and return');
   const np = await ok('saveProfile', { token: cust, profile: { name: 'Ana Cruz', phone: '09171234567' } }); assert(np.profile.name === 'Ana Cruz', 'profile saves without an address');
 
   console.log('Super Admin deletes a customer');

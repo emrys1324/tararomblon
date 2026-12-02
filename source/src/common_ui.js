@@ -295,6 +295,52 @@ async function viewUpload(fileId, title) {
   catch (x) { loading(false); toast(x.message); }
 }
 
+const _mapLogged = {};
+function mapIssue(kind, msg) { if (_mapLogged[kind]) return; _mapLogged[kind] = 1; try { api('logIssue', { kind, msg: String(msg || '').slice(0, 200), page: (typeof currentView !== 'undefined' && currentView) || (window.MP && MP.tab) || '' }).catch(() => {}); } catch (e) { } }
+/* free address search: Photon first, then OpenStreetMap Nominatim; results as { name, label, lat, lng } */
+const _osmLabel = p => [p.name, p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.district || p.locality, p.city || p.county, p.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
+async function freeSearch(v, F) {
+  try { const r = await fetch('https://photon.komoot.io/api/?' + new URLSearchParams({ q: v, lat: F.lat, lon: F.lng, limit: 6, lang: 'en', bbox: '116.9,4.5,126.7,21.2' })); if (!r.ok) throw new Error('Photon ' + r.status); const j = await r.json();
+    return (j.features || []).filter(f => f.properties && f.properties.countrycode === 'PH').map(f => ({ name: f.properties.name || _osmLabel(f.properties), label: _osmLabel(f.properties), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] })); }
+  catch (e) { mapIssue('photon-search', e.message); }
+  const r2 = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: v, format: 'jsonv2', countrycodes: 'ph', limit: 6, viewbox: (F.lng - 0.6) + ',' + (F.lat + 0.6) + ',' + (+F.lng + 0.6) + ',' + (F.lat - 0.6), 'accept-language': 'en' }));
+  if (!r2.ok) { mapIssue('nominatim-search', 'Nominatim ' + r2.status); throw new Error('search unavailable'); }
+  return (await r2.json()).map(x => ({ name: x.name || String(x.display_name).split(',')[0], label: x.display_name, lat: +x.lat, lng: +x.lon }));
+}
+/* "Find a place" field: Google Maps address search (Places), falling back to free OpenStreetMap search when Google is not set up or fails.
+   onPick({ name, address, lat, lng }) gets the chosen place. Used for rental pick-up / return locations. */
+function placeSearch(boxId, opts) {
+  const box = document.getElementById(boxId); if (!box) return;
+  const near = opts.near || { lat: 12.3, lng: 122.3 }, ph = opts.placeholder || 'Search a place, address or landmark';
+  const pick = f => { opts.onPick({ name: f.name || '', address: f.address || f.name || '', lat: +(+f.lat).toFixed(6), lng: +(+f.lng).toFixed(6) }); };
+  const osm = initial => { box.innerHTML = `<div class="osmsearch"><input type="search" placeholder="${esc(ph)}" autocomplete="off" aria-label="Search a place"><div class="osmlist" role="listbox"></div></div>`;
+    const q = box.querySelector('input'), list = box.querySelector('.osmlist'); let t = null, seq = 0;
+    q.oninput = () => { clearTimeout(t); const v = q.value.trim(); if (v.length < 3) { list.innerHTML = ''; return; }
+      t = setTimeout(async () => { const my = ++seq;
+        try { const it = await freeSearch(v, near); if (my !== seq) return;
+          list.innerHTML = it.length ? it.map((f, i) => `<button type="button" role="option" data-osm="${i}">${ic('pin', 14)} <span><b>${esc(f.name)}</b><small>${esc(f.label)}</small></span></button>`).join('') : '<div class="hint" style="padding:8px">No matches. Try a landmark or barangay.</div>';
+          list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; list.innerHTML = ''; q.value = f.name; pick({ name: f.name, address: f.label, lat: f.lat, lng: f.lng }); });
+        } catch (e) { if (my === seq) list.innerHTML = '<div class="hint" style="padding:8px">Address search is unavailable right now. Type the location in the box below instead.</div>'; } }, 350); };
+    if (initial) { q.value = initial; q.oninput(); } };
+  if (!(window.MAPCFG && MAPCFG.key)) return osm();
+  let done = false; const toOsm = (kind, msg, text) => { if (done) return; done = true; mapIssue(kind, msg); osm(text); };
+  window.gm_authFailure = () => toOsm('google-key', 'Google Maps rejected the key on ' + location.host);
+  loadGoogle().then(async () => {
+    const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
+    const pac = new PlaceAutocompleteElement({ includedRegionCodes: ['ph'], locationBias: { center: near, radius: 30000 } });
+    pac.setAttribute('placeholder', ph); pac.className = 'gpac'; box.innerHTML = ''; box.appendChild(pac);
+    pac.addEventListener('gmp-requesterror', e => toOsm('google-places', (e && e.error && e.error.message) || 'request error'));
+    pac.addEventListener('gmp-error', e => toOsm('google-places', (e && e.error && e.error.message) || 'error'));
+    pac.addEventListener('gmp-select', async ev => {
+      const text = (ev.placePrediction && ev.placePrediction.text && (ev.placePrediction.text.text || String(ev.placePrediction.text))) || '';
+      try { const place = ev.placePrediction.toPlace(); await place.fetchFields({ fields: ['location', 'formattedAddress', 'displayName'] }); if (!place.location) throw new Error('no location');
+        pick({ name: place.displayName || text, address: place.formattedAddress || text, lat: place.location.lat(), lng: place.location.lng() }); }
+      catch (e) { mapIssue('google-place-details', e && e.message); toOsm('google-place-details', e && e.message, text); toast('Pick the place again from the list.'); }
+    });
+  }).catch(e => toOsm('google-load', e && e.message));
+}
+const mapsUrl = (lat, lng) => 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+
 /* ================= LIVE RIDER TRACKING (Google Maps when a key is set, otherwise OpenStreetMap) ================= */
 function loadGoogle() {
   if (window.google && google.maps && google.maps.importLibrary) return Promise.resolve();

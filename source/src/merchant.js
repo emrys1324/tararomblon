@@ -608,9 +608,12 @@ async function vStore() {
         <div class="field"><label>Town</label><select id="sfTown">${TOWNS.map(t => `<option ${t === (z.town || 'San Agustin') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="mt">${fld('sfA', 'Address', z.address || (F && F.address))}</div><div class="mt">${fld('sfL', 'Landmark / directions', z.landmark)}</div>
       <div class="field mt"><label>About your business</label><textarea id="sfD" rows="3">${esc(z.description || '')}</textarea></div></div>
-    ${rents.length ? `<div class="acard" data-sec="business"><h3><span class="hl">${ic('pin')} Pick-up & return</span></h3><p class="hint">Where customers get and return your units. Customers see this when they book (no options to choose from).</p>
-      <div class="field mt"><label>Pick-up location *</label><input id="sfRP" maxlength="200" value="${esc(z.rentalPickup || z.address || '')}" placeholder="e.g. Baybayin shop, Poblacion, beside the port"></div>
-      <div class="field mt"><label>Return location</label><input id="sfRR" maxlength="200" value="${esc(z.rentalReturn || '')}" placeholder="Leave empty to use the pick-up location"></div></div>` : ''}
+    ${rents.length ? `<div class="acard" data-sec="business"><h3><span class="hl">${ic('pin')} Pick-up & return</span></h3><p class="hint">Where customers get and return your units. Search the place on Google Maps, then adjust the name customers see.</p>
+      <div class="field mt"><label>Pick-up location *</label><div id="rpSearch" class="mapsearch"></div><div class="placed" id="rpShown"></div>
+        <input id="sfRP" class="mt" maxlength="200" value="${esc(z.rentalPickup || z.address || '')}" placeholder="Name customers see, e.g. Baybayin shop, beside the port"></div>
+      <label class="tog mt"><input type="checkbox" id="sfRSame" ${z.rentalReturn ? '' : 'checked'}> Return to the same place</label>
+      <div class="field mt" id="rrBox" style="${z.rentalReturn ? '' : 'display:none'}"><label>Return location</label><div id="rrSearch" class="mapsearch"></div><div class="placed" id="rrShown"></div>
+        <input id="sfRR" class="mt" maxlength="200" value="${esc(z.rentalReturn || '')}" placeholder="Name customers see"></div></div>` : ''}
     <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Ordering</span></h3><div class="agrid">${fld('sfPrep', 'Preparation time for an order (minutes)', z.prepMin != null ? z.prepMin : '', 'number', 'Platform default: ' + ((CAT.settings || {}).prepMin != null ? CAT.settings.prepMin : 15))}</div><p class="hint">Used for the delivery and pick-up time customers, riders and you see. Leave empty to use the platform default.</p></div>
     <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Daily operating hours</span></h3><div class="hours">${DAYS.map(([d, l]) => { const h = H[d] || { open: '08:00', close: '20:00' }; return `<div class="hr"><b>${l}</b>${tsel('ho_' + d, h.open)}${tsel('hc_' + d, h.close)}<label class="tog"><input type="checkbox" id="hx_${d}" ${h.closed ? 'checked' : ''}> Closed</label></div>`; }).join('')}</div>
       <button class="link mt" type="button" id="hCopy">Copy Monday to all days</button></div>
@@ -638,6 +641,16 @@ async function vStore() {
       <p class="hint">The business email is set in Business. In-app notifications are always on.</p><div class="field mt"><label>Phone notifications on this device</label></div><div id="pushBox2"></div></div>
     <div class="acard" data-sec="payments"><h3><span class="hl">${ic('tag')} Discount codes</span></h3>${tog('dcOn', 'Accept Tara Romblon discount codes for my business', z.acceptCodes !== false)}<p class="hint">Codes are created by Beyond Tech Solutions. When off, customers can't use codes on your listings.</p></div>
     <div class="err" id="sfErr"></div><div class="savebar show" id="sfSaveBar"><span>Settings</span><button class="btn sm" id="sfSave">Save settings</button></div>`;
+  if ($('#sfRP')) {   /* rental pick-up / return: Google Maps place search (OpenStreetMap if Google is unavailable) */
+    MP.rpGeo = z.rentalPickupAt || null; MP.rrGeo = z.rentalReturnAt || null;
+    const near = MP.rpGeo || { lat: 12.5714, lng: 122.1291 };
+    const shown = (id, g) => { $('#' + id).innerHTML = g ? `${ic('pin', 14)} Pinned on the map · <a href="${mapsUrl(g.lat, g.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : '<span class="hint">Not pinned on the map yet</span>'; };
+    shown('rpShown', MP.rpGeo); shown('rrShown', MP.rrGeo);
+    const label = f => f.address && !f.address.startsWith(f.name) ? f.name + ', ' + f.address.split(',').slice(0, 2).join(',').trim() : f.address || f.name;
+    placeSearch('rpSearch', { near, placeholder: 'Search the pick-up place on Google Maps', onPick: f => { MP.rpGeo = { lat: f.lat, lng: f.lng }; $('#sfRP').value = label(f).slice(0, 200); shown('rpShown', MP.rpGeo); } });
+    placeSearch('rrSearch', { near, placeholder: 'Search the return place on Google Maps', onPick: f => { MP.rrGeo = { lat: f.lat, lng: f.lng }; $('#sfRR').value = label(f).slice(0, 200); shown('rrShown', MP.rrGeo); } });
+    $('#sfRSame').onchange = e => { $('#rrBox').style.display = e.target.checked ? 'none' : ''; };
+  }
   msecWire(); if (typeof Push !== 'undefined' && $('#pushBox2')) Push.box('#pushBox2', () => MP.token);
   $('#hCopy').onclick = () => DAYS.slice(1).forEach(([d]) => { $('#ho_' + d).value = $('#ho_mon').value; $('#hc_' + d).value = $('#hc_mon').value; $('#hx_' + d).checked = $('#hx_mon').checked; });
   const saveTok = async tok => { loading(true, 'Connecting to Loyverse…'); try { const r = await api('mSaveLoyverse', { token: MP.token, loyverseToken: tok }); loading(false); toast(r.loyverseConnected ? 'Loyverse connected' : 'Loyverse disconnected'); vStore(); } catch (x) { loading(false); toast(x.message); } };
@@ -649,7 +662,7 @@ async function vStore() {
     DAYS.forEach(([d]) => hours[d] = { open: $('#ho_' + d).value, close: $('#hc_' + d).value, closed: $('#hx_' + d).checked });
     const fields = { name: v('sfN'), tagline: v('sfT'), phone: v('sfP'), email: v('sfE'), facebook: v('sfF'), town: v('sfTown'), address: v('sfA'), landmark: v('sfL'), description: $('#sfD').value.trim(), hours,
       paymentMethods: [...document.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm), deliveryEnabled: c('sfDel'), pickupEnabled: c('sfPick'), codEnabled: c('sfCod'), onlineEnabled: c('sfOn'),
-      checkInTime: v('sfIn'), checkOutTime: v('sfOut'), rentalPickup: $('#sfRP') ? v('sfRP') : undefined, rentalReturn: $('#sfRR') ? v('sfRR') : undefined, acceptCodes: c('dcOn'), prepMin: v('sfPrep'), notify: { emails: c('ntOn'), teamEmails: c('ntTeam') },
+      checkInTime: v('sfIn'), checkOutTime: v('sfOut'), rentalPickup: $('#sfRP') ? v('sfRP') : undefined, rentalPickupAt: $('#sfRP') ? MP.rpGeo || null : undefined, rentalReturn: $('#sfRR') ? ($('#sfRSame').checked ? '' : v('sfRR')) : undefined, rentalReturnAt: $('#sfRR') ? ($('#sfRSame').checked ? null : MP.rrGeo || null) : undefined, acceptCodes: c('dcOn'), prepMin: v('sfPrep'), notify: { emails: c('ntOn'), teamEmails: c('ntTeam') },
       bank: v('pbA') || v('pbN') ? { accountName: v('pbN'), bank: v('pbB'), accountNo: v('pbA') } : undefined,
       stamps: $('#stOn') ? { enabled: c('stOn'), name: v('stName'), need: v('stNeed'), minOrder: v('stMin'), rewardMax: v('stMax'), items: [...document.querySelectorAll('[data-ste]:checked')].map(x => x.dataset.ste), rewardItems: [...document.querySelectorAll('[data-str]:checked')].map(x => x.dataset.str) } : undefined,
       rewards: { enabled: c('rwOn'), loyverse: !!c('rwLv'), pesoPerPoint: v('rwP'), pointValue: v('rwV'), signupBonus: v('rwS'), birthdayBonus: v('rwB'), minRedeem: v('rwM'), redeemStep: v('rwX') } };
