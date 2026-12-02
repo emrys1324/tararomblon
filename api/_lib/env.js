@@ -249,9 +249,9 @@ function createEnv() {
   const ph = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); // Philippine date
   /* Gemini (Google AI) for the Explore search: GEMINI_API_KEY from Google AI Studio; GEMINI_MODEL optional (default: Google's latest Flash) */
   const gemini = E('GEMINI_API_KEY') ? {
-    model: E('GEMINI_MODEL', 'gemini-flash-latest'),
+    model: E('GEMINI_MODEL', 'gemini-3.5-flash'),   /* gemini-flash-latest was too slow (9s+ for a one-word reply) */
     /* keep the model's "thinking" short so answers come back in seconds; models that don't take a setting fall back to the next one */
-    thinkModes: [{ thinkingLevel: 'minimal' }, { thinkingBudget: 0 }, null], thinkAt: 0,
+    thinkModes: [{ thinkingLevel: 'low' }, { thinkingBudget: 0 }, null], thinkAt: 0,
     async json(system, user, schema, images) {
       for (;;) { try { return await this.call(system, user, schema, images, this.thinkModes[this.thinkAt]); }
         catch (e) { if (/Gemini 400/.test(e.message) && /think/i.test(e.message) && this.thinkAt < this.thinkModes.length - 1) { this.thinkAt++; continue; } throw e; } }

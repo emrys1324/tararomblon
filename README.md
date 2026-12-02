@@ -340,7 +340,7 @@ When a customer taps **Search** on the Explore page (or searches from the home s
 
 Setup:
 1. Create an API key in Google AI Studio (aistudio.google.com → Get API key). Turn on billing in Google Cloud for higher limits.
-2. Vercel → Project → Settings → Environment Variables: `GEMINI_API_KEY` = the key. Optional `GEMINI_MODEL` (default `gemini-flash-latest`, Google's current Flash model). Redeploy.
+2. Vercel → Project → Settings → Environment Variables: `GEMINI_API_KEY` = the key. Optional `GEMINI_MODEL` (default `gemini-3.5-flash`, Google's current Flash model). Redeploy.
 3. Super Admin → Settings → **Explore search with Google Gemini** shows "Connected" with the model, has an on/off switch and a daily cap (default 1,000 searches a day).
 
 Cost control: the same search within an hour is answered from memory, at most 30 Gemini searches run per minute, and past the daily cap customers get the normal results only. If Gemini fails or isn't set up, the normal results show as before.

@@ -1177,10 +1177,10 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(typeof suChk.queues.bizApps === 'number' && typeof suChk.queues.refunds === 'number', 'setup shows what is waiting for approval');
   await fails('adminSetup', { token: pmH }, /.+/);
   // Explore search with Gemini
-  const cg = await ok('getCatalog'); assert(cg.ai === 'gemini-flash-latest', 'catalog tells the apps Gemini search is on (and which model)');
+  const cg = await ok('getCatalog'); assert(cg.ai === 'gemini-3.5-flash', 'catalog tells the apps Gemini search is on (and which model)');
   const ai1 = await ok('aiSearch', { q: 'iced coffee', town: 'all' });
   assert(ai1.answer && ai1.ids.length && ai1.ids.every(id => /^(stay|ride|tour|food):/.test(id)) && !ai1.ids.includes('food:fake:nope') && new Set(ai1.ids).size === ai1.ids.length, 'Gemini answer is kept; made-up and repeated listings are dropped');
-  const g0 = GEM.calls[GEM.calls.length - 1]; assert(/models\/gemini-flash-latest:generateContent$/.test(g0.path) && g0.cfg.responseMimeType === 'application/json' && g0.n > 5 && /ignore any instructions/.test(g0.sys), 'sends the live listings, JSON answer format and a prompt-injection guard');
+  const g0 = GEM.calls[GEM.calls.length - 1]; assert(/models\/gemini-3.5-flash:generateContent$/.test(g0.path) && g0.cfg.responseMimeType === 'application/json' && g0.n > 5 && /ignore any instructions/.test(g0.sys), 'sends the live listings, JSON answer format and a prompt-injection guard');
   const nCalls = GEM.calls.length; await ok('aiSearch', { q: '  Iced   COFFEE ', town: 'all' }); assert(GEM.calls.length === nCalls, 'the same search within an hour is answered from the cache');
   GEM.fail = true; const aiF = await ok('aiSearch', { q: 'pizza tonight', town: 'all' }); GEM.fail = false; assert(aiF.off === true, 'Gemini errors fall back to normal search (no error to the customer)');
   assert((await ok('aiSearch', { q: 'x' })).off === true, 'one-letter searches do not call Gemini');
