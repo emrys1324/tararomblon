@@ -1555,7 +1555,7 @@ function createCore(env) {
     var user = 'Customer\'s preferred area: ' + (town === 'all' ? 'anywhere in Romblon' : town.replace(/^isl:/, '') ) + '\nSearch: ' + JSON.stringify(q) + '\nListings: ' + JSON.stringify(L);
     var out;
     try { out = await env.gemini.json(sys, user, { type: 'object', properties: { answer: { type: 'string' }, ids: { type: 'array', items: { type: 'string' } } }, required: ['answer', 'ids'] }); await geminiOk(); }
-    catch (e) { console.error('aiSearch', e.message); await geminiFailed(e); return { off: true, error: true, code: +((/Gemini (\d{3})/.exec(e.message) || [])[1]) || 0 }; }
+    catch (e) { console.error('aiSearch', e.message); await geminiFailed(e); return { off: true, error: true, code: +((/Gemini (\d{3})/.exec(e.message) || [])[1]) || 0, why: /abort|timeout/i.test(e.message) ? 'timeout' : /no answer/i.test(e.message) ? 'no-answer' : /JSON|Unexpected|Unterminated/i.test(e.message) ? 'bad-json' : String(e.name || 'error').slice(0, 30) }; }
     var ok = {}; L.forEach(function (x) { ok[x.id] = 1; });
     var res = { answer: short(out && out.answer, 300), ids: ((out && out.ids) || []).filter(function (id, i, a) { return ok[id] && a.indexOf(id) === i; }).slice(0, 8), model: env.gemini.model };
     cache[key] = { at: now(), res: res }; var ks = Object.keys(cache); if (ks.length > 300) ks.sort(function (a, b) { return cache[a].at < cache[b].at ? -1 : 1; }).slice(0, ks.length - 300).forEach(function (k) { delete cache[k]; });
