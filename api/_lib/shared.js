@@ -583,7 +583,8 @@ function createCore(env) {
       var list = await audEmails(a, cat);
       for (var j = 0; j < list.length; j++) {
         var m = list[j]; if (!m || sent[m] || m === actorEmail) continue; sent[m] = 1;
-        try { await env.mail(m, subject || text, (body || text) + (env.siteUrl ? '\n\nOpen the app: ' + env.siteUrl : '')); } catch (x) { }
+        var open = a.indexOf('cust:') === 0 ? env.siteUrl : modUrl(a.indexOf('rider:') === 0 ? 'rider' : a === 'super' ? 'admin' : 'merchant');   /* each person's own app */
+        try { await env.mail(m, subject || text, (body || text) + (env.siteUrl ? '\n\nOpen the app: ' + open : '')); } catch (x) { }
       }
     }
   }

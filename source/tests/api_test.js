@@ -2,7 +2,7 @@
    Run: node tests/api_test.js  (after python3 build.py) */
 const path = require('path'), crypto = require('crypto'), vm = require('vm'), fs = require('fs'), { Readable } = require('stream');
 const V = path.join(__dirname, '../out/vercel/api/');
-Object.assign(process.env, { SUPABASE_URL: 'https://sb.test', SUPABASE_SERVICE_ROLE_KEY: 'svc', SUPER_ADMINS: 'boss@mjv.ph,ops@mjv.ph', SITE_URL: 'https://tara.test', RESEND_API_KEY: 're_x', MAIL_FROM: 'bookings@tara.test', HITPAY_API_KEY: 'hp', HITPAY_SALT: 'salty', HITPAY_SANDBOX: 'true', CRON_SECRET: 'cron123', GOOGLE_MAPS_API_KEY: 'gm-key', GOOGLE_CLIENT_ID: 'cid-123.apps.googleusercontent.com', GEMINI_API_KEY: 'gem-key' });
+Object.assign(process.env, { SUPABASE_URL: 'https://sb.test', SUPABASE_SERVICE_ROLE_KEY: 'svc', SUPER_ADMINS: 'boss@mjv.ph,ops@mjv.ph', SITE_URL: 'https://tara.test', RESEND_API_KEY: 're_x', MAIL_FROM: 'bookings@tara.test', HITPAY_API_KEY: 'hp', HITPAY_SALT: 'salty', HITPAY_SANDBOX: 'true', CRON_SECRET: 'cron123', GOOGLE_MAPS_API_KEY: 'gm-key', GOOGLE_CLIENT_ID: 'cid-123.apps.googleusercontent.com', GEMINI_API_KEY: 'gem-key', MERCHANT_URL: 'https://merchant.tararomblon.com', RIDER_URL: 'https://rider.tararomblon.com', ADMIN_URL: 'https://admin.tararomblon.com' });
 const GEM = { calls: [], fail: false };
 const GTOK = {}; // fake Google ID tokens -> tokeninfo answers
 
@@ -1137,6 +1137,9 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const mpIss = (await ok('adminIssues', { token: admin })).issues; assert(mpIss.length === 20 && mpIss[mpIss.length - 1].kind === 'google-places', 'problem log is rate limited (20 a minute) and newest first');
   await fails('adminIssues', { token: pmH }, /.+/); assert(!(await ok('adminIssues', { token: admin, clear: true })).issues.length && !(await ok('adminIssues', { token: admin })).issues.length, 'only Super Admin reads and clears the map problem log');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
-  assert(appLinks.length && appLinks.every(m => m.text.includes('Open the app: https://app.tararomblon.com')) && !MAILS.some(m => /vercel\.app|tara\.test\//.test(m.text || '')), 'email links point to app.tararomblon.com (' + appLinks.length + ' emails checked), never the vercel.app address');
+  const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
+  assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');
+  assert(MAILS.filter(m => lk(m) && !staffMail(m.to[0]) && !/^(super|boss|ops)/.test(m.to[0])).every(m => lk(m) === 'https://app.tararomblon.com' || /tararomblon\.com$/.test(lk(m))), 'customer emails link to the customer app');
+  assert(appLinks.length && appLinks.every(m => /Open the app: https:\/\/(app|merchant|rider|admin)\.tararomblon\.com/.test(m.text)) && !MAILS.some(m => /vercel\.app|tara\.test\//.test(m.text || '')), 'email links point to app.tararomblon.com (' + appLinks.length + ' emails checked), never the vercel.app address');
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });
