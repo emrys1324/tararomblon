@@ -1347,6 +1347,14 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const hpw = await ok('pwReset', { email: 'mgr@hiraya.ph', code: lastCode('mgr@hiraya.ph'), password: 'hiraya2026!', kind: 'merchant' }); assert(hpw.me && hpw.me.bizId === 'hiraya', 'an existing merchant sets a password with an email code');
   assert((await ok('merchantLogin', { email: 'mgr@hiraya.ph', password: 'hiraya2026!' })).me.role === 'manager', 'and then logs in with it');
   await fails('pwResetSend', { email: 'rider@tara.ph', kind: 'merchant' }, /No business account/);
+
+  console.log('Messages of active bookings appear in My Bookings');
+  const mmB = DB.bookings.map(r => r.data).find(b => b.email === 'ana@mail.com' && !Rules.CLOSED.includes(b.status) && DB.threads.some(t => t.data.id === 'T-' + b.ref));
+  const mmR = await ok('myMessages', { token: cust });
+  assert(mmB && mmR.byRef[mmB.ref] && mmR.byRef[mmB.ref][0].msgs.length && mmR.byRef[mmB.ref][0].msgs.length <= 4 && mmR.byRef[mmB.ref][0].count >= mmR.byRef[mmB.ref][0].msgs.length, 'the latest messages of an active booking come with My Bookings');
+  assert(Object.keys(mmR.byRef).every(ref => { const b = DB.bookings.find(r => r.id === ref).data; return b.email === 'ana@mail.com' && !Rules.CLOSED.includes(b.status); }), 'only the customer\'s own active orders and bookings');
+  const mmH = await ok('myMessages', { token: await staffLogin('mgr@hiraya.ph', 'merchant') }); assert(Object.keys(mmH.byRef).length && Object.keys(mmH.byRef).every(ref => DB.bookings.find(r => r.id === ref).data.bizId === 'hiraya'), 'a merchant sees the messages of its own active bookings only');
+  await fails('myMessages', { token: rider }, /Not allowed/);
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

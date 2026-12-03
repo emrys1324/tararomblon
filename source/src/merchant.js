@@ -31,7 +31,7 @@ async function start(token, me) {
   if ($('#bizPick')) $('#bizPick').onchange = e => switchBiz(e.target.value);
   $('#ptitle').textContent = bizName(me.bizId); $('#bellSlot').innerHTML = bellBtn();
   await reload(); render();
-  Notif.start(token, 'm_' + me.email + (access.length > 1 ? '_' + cur.bizId : ''), async () => { await reload(true); render(); });
+  Notif.start(token, 'm_' + me.email + (access.length > 1 ? '_' + cur.bizId : ''), async () => { await reload(true); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel'); if (!typing) render(); });
 }
 /* switch to another business this user has access to */
 function switchBiz(id) { if (ldDirty() && !confirm('You have unsaved menu changes. Switch business and discard them?')) { const sel = document.querySelector('#bizbar select'); if (sel) sel.value = MP.me.bizId; return; } MP.ld = null; store('tr5_merchant_biz', id); Notif.stop(); location.reload(); }
@@ -39,7 +39,7 @@ function signOutStaff() { store('tr5_staff_merchant', null); Notif.stop(); locat
 async function reload(quiet) {
   if (!quiet) loading(true, 'Loading…');
   try {
-    const [b, t, team, rd, c] = await Promise.all([api('mBookings', { token: MP.token }), api('threads', { token: MP.token }), api('mTeam', { token: MP.token }), api('riders', { token: MP.token }), api('getCatalog')]);
+    const [b, t, team, rd, c, mm] = await Promise.all([api('mBookings', { token: MP.token }), api('threads', { token: MP.token }), api('mTeam', { token: MP.token }), api('riders', { token: MP.token }), api('getCatalog'), api('myMessages', { token: MP.token }).catch(() => ({ byRef: {} }))]); MP.msgs = mm.byRef || {};
     MP.blocks = null; MP.bookings = b.bookings.sort((x, y) => y.created.localeCompare(x.created)); MP.stampCard = b.stampCard || null; MP.threads = t.threads; MP.team = team.team; MP.riders = rd.riders; if (c.catalog) CAT = Pricing.norm(c.catalog);
   } catch (x) { toast(x.message); if (/sign in/i.test(x.message)) signOutStaff(); }
   loading(false);
@@ -136,7 +136,7 @@ function card(b) {
         ${b.idFile ? `<br><button class="link" onclick="viewUpload('${esc(b.idFile)}','Guest ID - ${esc(b.ref)}')">View ${b.kind === 'rental' ? 'customer' : 'guest'}'s ID</button>` : ''}${b.licenseFile ? `<br><button class="link" onclick="viewUpload('${esc(b.licenseFile)}','Driver license - ${esc(b.ref)}')">View driver's license</button>` : ''}</div></div>
     ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn">${ic('clock', 14)} Returned to the customer ${esc(dt(b.returned.at))}: "${esc(b.returned.reason)}". Waiting for a new license photo (until ${esc(dt(b.request.until))}).</div>` : b.status === 'Requested' && b.returned ? `<div class="okline">${ic('check', 14)} The customer uploaded a new license photo ${esc(dt(b.returned.resolvedAt))}. Check it, then approve or reject.</div>` : ''}
     ${b.status === 'Requested' && b.kind === 'rental' && b.licenseFile ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn ghost sm" data-rtn="${esc(b.ref)}">${ic('arrow', 14)} Return to customer</button></div>` : ''}
-    ${b.notes ? `<div class="warn">Customer note: ${esc(b.notes)}</div>` : ''}
+    ${b.notes ? `<div class="warn">Customer note: ${esc(b.notes)}</div>` : ''}${mMsgPanel(b)}
     ${refundSummary(b)}${(() => { const R = Rules.refundInfo(b); return R && !R.full && isAdm() ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn ghost sm" data-rfreq="${esc(b.ref)}">${ic('wallet', 14)} ${R.requested ? 'Change refund request' : 'Request refund'}</button></div>` : ''; })()}
     ${b.kind === 'food' && b.fulfillment === 'delivery' && !Rules.CLOSED.includes(b.status) ? `<div class="riderrow">${ic('bike')} <span>${rider ? `<b>${esc(rider.name)}</b> ${b.riderAccepted ? 'accepted this delivery' : 'has not accepted yet'}` : waitingRider(b) ? waitText(b) : b.dispatch ? 'Finding a new rider…' : 'No rider assigned'}</span>
       ${waitingRider(b) ? `<button class="btn sm" data-asgn="${esc(b.ref)}">${ic('bike', 14)} ${b.offer.assigned ? 'Assign another rider' : 'Assign rider'}</button>${riderSelect(b, 'Choose a rider…', true)}` : b.dispatch ? '' : riderSelect(b, rider ? 'Change rider…' : 'Assign a rider…')}</div>` : ''}
@@ -248,6 +248,10 @@ function wireCards(root) {
   root.querySelectorAll('[data-rfreq]').forEach(btn => btn.onclick = () => refundRequest(btn.dataset.rfreq));
   root.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => editItems(btn.dataset.edit));
   root.querySelectorAll('[data-rtn]').forEach(btn => btn.onclick = () => returnRequest(btn.dataset.rtn));
+  root.querySelectorAll('[data-mform]').forEach(f => { const ref = f.dataset.mform, inp = f.querySelector('[data-mtext]'); MP.drafts = MP.drafts || {};
+    inp.oninput = () => { MP.drafts[ref] = inp.value; };
+    f.onsubmit = async e => { e.preventDefault(); const text = inp.value.trim(); if (!text) return; const ch = f.querySelector('[data-mchan]'), chan = ch && ch.value === 'rider' ? 'rider' : undefined;
+      inp.disabled = true; try { await api('send', { token: MP.token, ref, text, chan }); MP.drafts[ref] = ''; await reload(true); render(); } catch (x) { toast(x.message); inp.disabled = false; } }; });
   root.querySelectorAll('[data-wdraw]').forEach(btn => btn.onclick = async () => { const why = prompt('Withdraw the change? The customer keeps the original order and is notified.\n\nReason (optional, shown to the customer):', ''); if (why === null) return;
     loading(true, 'Withdrawing…'); try { await api('mWithdrawChange', { token: MP.token, ref: btn.dataset.wdraw, reason: why.trim() }); loading(false); toast('Change withdrawn. The customer was notified.'); await reload(true); render(); } catch (x) { loading(false); toast(x.message); await reload(true); render(); } });
   root.querySelectorAll('[data-asgn]').forEach(btn => btn.onclick = () => { const s = root.querySelector(`[data-rsel="${btn.dataset.asgn}"]`); if (s) { s.hidden = false; btn.hidden = true; s.focus(); } });
@@ -283,6 +287,17 @@ function vToday() {
     <h3 style="margin:16px 0 10px;color:var(--navy)">Needs action</h3>
     ${MP.bookings.filter(b => !Rules.CLOSED.includes(b.status) && Rules.allowed(b, actor()).length).slice(0, 12).map(card).join('') || '<div class="empty">All caught up.</div>'}`;
   wireCards($('#pbody'));
+}
+
+/* messages of an active order / booking on its card: customer chat, rider chat, automatic messages, with a quick reply */
+function mMsgPanel(b) {
+  const T = (MP.msgs || {})[b.ref]; if (!T || !T.length || Rules.CLOSED.includes(b.status)) return '';
+  const all = [].concat(...T.map(t => t.msgs.map(m => ({ ...m, chan: t.chan, threadId: t.threadId })))).sort((x, y) => x.at.localeCompare(y.at)).slice(-4);
+  const total = T.reduce((n, t) => n + t.count, 0), hasRider = T.some(t => t.chan === 'rider'), last = all[all.length - 1];
+  const who = m => m.auto ? 'Automatic message' : m.mine ? esc(m.name) + ' · You' : m.chan === 'rider' ? esc(m.name) + ' · Rider' : esc(m.name) + ' · Customer';
+  return `<div class="mpanel"><div class="mhead"><b>${ic('chat', 15)} Messages</b>${total > all.length ? `<button class="link" type="button" onclick="Chat.open({threadId:'${esc(last.threadId)}'})">See all ${total}</button>` : ''}</div>
+    ${all.map(m => `<div class="mmsg ${m.mine ? 'me' : ''}"><span class="mwho">${who(m)}</span>${esc(m.text)}<small>${dt(m.at)}</small></div>`).join('')}
+    <form class="mreply" data-mform="${esc(b.ref)}">${hasRider ? `<select data-mchan aria-label="Send to"><option value="store">To the customer</option><option value="rider" ${last.chan === 'rider' ? 'selected' : ''}>To the rider</option></select>` : ''}<div class="mrow"><input data-mtext maxlength="1500" placeholder="Reply…" value="${esc((MP.drafts || {})[b.ref] || '')}" aria-label="Reply"><button class="btn sm" aria-label="Send">${ic('arrow', 16)}</button></div></form></div>`;
 }
 
 /* rental request: send it back so the customer uploads a new driver's license photo */

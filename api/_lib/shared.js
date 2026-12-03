@@ -1722,6 +1722,24 @@ function createCore(env) {
       'New license photo for ' + b.ref, (b.customer.name || '') + " uploaded a new photo of their driver's license for " + b.ref + ".\n\n" + summary(b) + "\n\nOpen the request in the Merchant app, tap View driver's license, then approve or reject it within 24 hours.", who.email);
     return { booking: strip(b) };
   };
+  /* the latest messages of every active order / booking (store chat, rider chat, automatic messages), for the Orders & Bookings tab */
+  A.myMessages = async function (p) {
+    var who = await auth(p.token), cust = who.kind === 'customer', biz0 = !cust && ['manager', 'staff'].indexOf(who.role) >= 0 ? who.bizId : '';
+    if (!cust && !biz0) err('Not allowed.');
+    var act = (await allBookings()).filter(function (b) { return (cust ? b.email === who.email : b.bizId === biz0) && Rules.CLOSED.indexOf(b.status) < 0; });
+    if (!act.length) return { byRef: {} };
+    var refs = {}; act.forEach(function (b) { refs[b.ref] = 1; });
+    var thr = (await env.db.all(T.thr)).filter(function (t) { return refs[t.ref] && (cust ? t.email === who.email && (t.type === 'order' || (t.type === 'rider' && t.with === 'customer')) : t.bizId === biz0 && (t.type === 'order' || (t.type === 'rider' && t.with === 'merchant'))); });
+    if (!thr.length) return { byRef: {} };
+    var tid = {}; thr.forEach(function (t) { tid[t.id] = t; });
+    var msgs = (await env.db.all(T.msg)).filter(function (m) { return tid[m.threadId]; }), out = {};
+    thr.forEach(function (t) {
+      var ms = msgs.filter(function (m) { return m.threadId === t.id; }).sort(function (a, b) { return a.at.localeCompare(b.at); });
+      if (!ms.length) return;
+      (out[t.ref] = out[t.ref] || []).push({ threadId: t.id, chan: t.type === 'rider' ? 'rider' : 'store', count: ms.length, msgs: ms.slice(-4).map(function (m) { return { id: m.id, at: m.at, name: m.name, role: m.role, text: m.text, auto: m.auto || '', mine: cust ? m.email === who.email : (m.role === 'manager' || m.role === 'staff' || m.role === 'auto') }; }) });
+    });
+    return { byRef: out };
+  };
   /* ===== core module: merchant actions (orders, store, menu, team, ads, refunds requests) ===== */
   A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
   A.mSaveAd = async function (p) {

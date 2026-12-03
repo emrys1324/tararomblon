@@ -1139,7 +1139,7 @@ function bookingCard(b) {
   const lines = b.lines.map(l => `<li>${l.type ? esc(l.label) + ' · ' + esc(bookingDates(l)) : l.qty + ' x ' + esc(l.name) + (l.addons && l.addons.length ? ' (' + esc(l.addons.join(', ')) + ')' : '')}</li>`).join('')
     + (b.kind === 'food' ? `<li>${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'} · ${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)}</li>` : '');
   return `<div class="trip"><div class="th"><span><span class="ref">${esc(b.ref)}</span><br><span class="hint">${kindIcon(b.kind)} ${esc(bizName(b.bizId))}</span></span>${statusChip(b.status)}</div>
-    ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
+    ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${msgPanel(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
     ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ((b.code || b.points) ? ' · ' : '') + 'Free ' + esc(b.stamp.name) + ' (stamp card) -' + peso(b.stamp.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
       ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn rqline rtnline">${ic('info', 14)} Returned by the shop: <b>${esc(b.returned.reason)}</b> Upload it by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 14)} Upload new license</button><button class="btn ghost sm" onclick="rebookRental('${esc(b.ref)}')">${ic('cal', 14)} Rebook</button></div></div>` : b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
@@ -1189,7 +1189,7 @@ function activeBadges() {
   const act = (window._myB || []).filter(isActiveB).slice(0, 3);
   h.innerHTML = act.map(b => `<div class="actbar"><span class="aic">${kindIcon(b.kind)}</span><div><b>${esc(bizName(b.bizId))} · ${esc(STEP_LABEL[b.status] || b.status)}</b><div class="minibar"><i style="width:${Math.round(Math.max(0, Rules.flow(b).indexOf(b.status)) / Math.max(1, Rules.flow(b).length - 1) * 100)}%"></i></div><span class="hint">${esc(b.ref)}${b.riderInfo && canTrack(b) ? ' · rider ' + esc(b.riderInfo.name) : ''}</span></div>${canTrack(b) ? `<button class="btn sm" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate', 14)} Track</button>` : `<button class="btn ghost sm" data-go="orders">View</button>`}</div>`).join('');
 }
-const ORD = { tab: 'active', f: 'all', timer: null, sec: null };
+const ORD = { tab: 'active', f: 'all', timer: null, sec: null, drafts: {} };
 /* My Bookings (stays, rentals, things to do) and My Orders (food) are two tabs of the same page */
 function goBookings(sec) { ORD.sec = sec || 'bookings'; ORD.tab = 'active'; ORD.f = 'all'; go('orders'); }
 async function renderOrders(quiet) {
@@ -1197,7 +1197,7 @@ async function renderOrders(quiet) {
   if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><h2 style="color:var(--ink)">My Bookings & Orders</h2><p style="margin:8px 0 16px">Log in to see the status of your orders and bookings and track your rider.</p><button class="btn navy" onclick="openSignIn()">Log in</button></div>`; return; }
   const secTitle = () => ORD.sec === 'orders' ? 'My Orders' : 'My Bookings';
   if (!quiet) el.innerHTML = `<div class="shead"><div><h2>${ORD.sec ? secTitle() : 'My Bookings'}</h2><p>Status updates automatically</p></div></div><div class="empty">Loading…</div>`;
-  let list; try { list = (await api('myBookings', { token: session.token })).bookings; window._myB = list; activeBadges(); checkThanks(); checkChanges(); checkReturned(); }
+  let list; try { const [rb, rm] = await Promise.all([api('myBookings', { token: session.token }), api('myMessages', { token: session.token }).catch(() => ({ byRef: {} }))]); list = rb.bookings; window._myB = list; window._myMsg = rm.byRef || {}; activeBadges(); checkThanks(); checkChanges(); checkReturned(); }
   catch (x) { if (!quiet) el.innerHTML = `<div class="err">${esc(x.message)}</div>`; if (/sign in/i.test(x.message)) signOut(); return; }
   if (currentView !== 'orders') return;
   const open = [...document.querySelectorAll('#ordBody details.alog[open]')].map(d => d.dataset.ref);
@@ -1219,8 +1219,27 @@ async function renderOrders(quiet) {
   document.querySelectorAll('[data-ordsec]').forEach(x => x.onclick = () => { ORD.sec = x.dataset.ordsec; ORD.tab = 'active'; ORD.f = 'all'; navTrack('ordsec', ORD.sec, k => { ORD.sec = k; renderOrders(true); }); renderOrders(true); });
   document.querySelectorAll('#ordBody details.alog').forEach((d, i) => { d.dataset.ref = pick[i] && pick[i].ref; if (open.includes(d.dataset.ref)) d.open = true; });
   document.querySelectorAll('[data-ordf]').forEach(x => x.onclick = () => { ORD.f = x.dataset.ordf; renderOrders(true); });
-  wireMyBookings();
-  clearTimeout(ORD.timer); ORD.timer = setTimeout(() => { if (currentView === 'orders' && !$('#ov').classList.contains('show')) renderOrders(true); else if (currentView === 'orders') ORD.timer = setTimeout(() => renderOrders(true), 15000); }, 15000);
+  wireMyBookings(); wireMsgPanels();
+  clearTimeout(ORD.timer); ORD.timer = setTimeout(() => { const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel'); if (currentView === 'orders' && !$('#ov').classList.contains('show') && !typing) renderOrders(true); else if (currentView === 'orders') ORD.timer = setTimeout(() => renderOrders(true), 15000); }, 15000);
+}
+/* messages of an active order / booking, shown right on its card (store chat, rider chat, automatic messages) with a quick reply */
+function msgPanel(b) {
+  const T = (window._myMsg || {})[b.ref]; if (!T || !T.length) return '';
+  const all = [].concat(...T.map(t => t.msgs.map(m => ({ ...m, chan: t.chan, threadId: t.threadId })))).sort((x, y) => x.at.localeCompare(y.at)).slice(-4);
+  const total = T.reduce((n, t) => n + t.count, 0), seenKey = 'tr_mseen_' + (session && session.profile.email), seen = (store(seenKey) || {})[b.ref] || '';
+  const who = m => m.mine ? 'You' : m.chan === 'rider' ? (m.name || 'Rider') + ' · Rider' : esc(m.name) + (m.auto ? ' · ' + (m.auto === 'scheduled' ? 'Scheduled' : 'Automatic') : '');
+  const hasRider = T.some(t => t.chan === 'rider'), last = all[all.length - 1];
+  return `<div class="mpanel" data-mref="${esc(b.ref)}"><div class="mhead"><b>${ic('chat', 15)} Messages</b>${total > all.length ? `<button class="link" type="button" onclick="Chat.open({threadId:'${esc(last.threadId)}'})">See all ${total}</button>` : ''}</div>
+    ${all.map(m => `<div class="mmsg ${m.mine ? 'me' : ''} ${!m.mine && m.at > seen ? 'new' : ''}"><span class="mwho">${who(m)}${!m.mine && m.at > seen ? ' <i>New</i>' : ''}</span>${esc(m.text)}<small>${new Date(m.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></div>`).join('')}
+    <form class="mreply" data-mform="${esc(b.ref)}">${hasRider ? `<select data-mchan aria-label="Send to"><option value="store">To ${esc(bizName(b.bizId))}</option><option value="rider" ${last.chan === 'rider' ? 'selected' : ''}>To rider</option></select>` : ''}<div class="mrow"><input data-mtext maxlength="1500" placeholder="Reply…" value="${esc(ORD.drafts[b.ref] || '')}" aria-label="Reply"><button class="btn sm" aria-label="Send">${ic('arrow', 16)}</button></div></form></div>`;
+}
+function wireMsgPanels() {
+  const seenKey = 'tr_mseen_' + (session && session.profile.email), seen = store(seenKey) || {};
+  document.querySelectorAll('.mpanel').forEach(p => { const ref = p.dataset.mref, T = (window._myMsg || {})[ref] || [], latest = T.map(t => t.msgs[t.msgs.length - 1].at).sort().pop(); if (latest) setTimeout(() => { const s2 = store(seenKey) || {}; s2[ref] = latest; store(seenKey, s2); }, 4000); });
+  document.querySelectorAll('[data-mform]').forEach(f => { const ref = f.dataset.mform, inp = f.querySelector('[data-mtext]');
+    inp.oninput = () => { ORD.drafts[ref] = inp.value; };
+    f.onsubmit = async e => { e.preventDefault(); const text = inp.value.trim(); if (!text) return; const ch = f.querySelector('[data-mchan]'), chan = ch && ch.value === 'rider' ? 'rider' : undefined;
+      inp.disabled = true; try { await api('send', { token: session.token, ref, text, chan }); ORD.drafts[ref] = ''; renderOrders(true); } catch (x) { toast(x.message); inp.disabled = false; } }; });
 }
 /* History: a compact card that opens the full details */
 function histCard(b) {

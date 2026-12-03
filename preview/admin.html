@@ -793,6 +793,14 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .rspots .l>span{white-space:nowrap;flex:0 0 auto;margin-right:10px}
 .lglinks{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin-top:12px}
 .rqline.rtnline{display:block}.rqline.rtnline b{display:inline}.rqline.rtnline .ic{vertical-align:-2px;margin-right:4px}
+.mpanel{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--marble,#f6f3ee)}
+.mpanel .mhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.mpanel .mhead b{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--navy)}
+.mmsg{background:#fff;border-radius:12px;padding:7px 10px;margin:6px 0;font-size:14px;max-width:92%;border:1px solid var(--line)}
+.mmsg.me{margin-left:auto;background:var(--navy-l,#e8eef7)}.mmsg.new{border-color:var(--sun,#f0a04b)}
+.mmsg .mwho{display:block;font-size:11.5px;font-weight:700;color:var(--mute);margin-bottom:2px}.mmsg .mwho i{font-style:normal;color:#fff;background:var(--coral,#e8743c);border-radius:999px;padding:0 6px;margin-left:4px;font-size:10.5px}
+.mmsg small{display:block;font-size:11px;color:var(--mute);margin-top:2px}
+.mreply{margin-top:8px;display:grid;gap:6px}.mreply select{border:1.5px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;background:#fff}
+.mreply .mrow{display:flex;gap:6px}.mreply input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;background:#fff}
 
 </style>
 </head>
@@ -2541,6 +2549,24 @@ function createCore(env) {
     await event('request', b.ref + ': ' + (b.customer.name || 'The customer') + " uploaded a new driver's license photo. Approve or reject within 24 hours.", ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['biz:' + b.bizId],
       'New license photo for ' + b.ref, (b.customer.name || '') + " uploaded a new photo of their driver's license for " + b.ref + ".\n\n" + summary(b) + "\n\nOpen the request in the Merchant app, tap View driver's license, then approve or reject it within 24 hours.", who.email);
     return { booking: strip(b) };
+  };
+  /* the latest messages of every active order / booking (store chat, rider chat, automatic messages), for the Orders & Bookings tab */
+  A.myMessages = async function (p) {
+    var who = await auth(p.token), cust = who.kind === 'customer', biz0 = !cust && ['manager', 'staff'].indexOf(who.role) >= 0 ? who.bizId : '';
+    if (!cust && !biz0) err('Not allowed.');
+    var act = (await allBookings()).filter(function (b) { return (cust ? b.email === who.email : b.bizId === biz0) && Rules.CLOSED.indexOf(b.status) < 0; });
+    if (!act.length) return { byRef: {} };
+    var refs = {}; act.forEach(function (b) { refs[b.ref] = 1; });
+    var thr = (await env.db.all(T.thr)).filter(function (t) { return refs[t.ref] && (cust ? t.email === who.email && (t.type === 'order' || (t.type === 'rider' && t.with === 'customer')) : t.bizId === biz0 && (t.type === 'order' || (t.type === 'rider' && t.with === 'merchant'))); });
+    if (!thr.length) return { byRef: {} };
+    var tid = {}; thr.forEach(function (t) { tid[t.id] = t; });
+    var msgs = (await env.db.all(T.msg)).filter(function (m) { return tid[m.threadId]; }), out = {};
+    thr.forEach(function (t) {
+      var ms = msgs.filter(function (m) { return m.threadId === t.id; }).sort(function (a, b) { return a.at.localeCompare(b.at); });
+      if (!ms.length) return;
+      (out[t.ref] = out[t.ref] || []).push({ threadId: t.id, chan: t.type === 'rider' ? 'rider' : 'store', count: ms.length, msgs: ms.slice(-4).map(function (m) { return { id: m.id, at: m.at, name: m.name, role: m.role, text: m.text, auto: m.auto || '', mine: cust ? m.email === who.email : (m.role === 'manager' || m.role === 'staff' || m.role === 'auto') }; }) });
+    });
+    return { byRef: out };
   };
   /* ===== core module: merchant actions (orders, store, menu, team, ads, refunds requests) ===== */
   A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
