@@ -4782,9 +4782,18 @@ const feeText = f => !f ? '0%' : f.type === 'fixed' ? peso(f.value) + ' per tran
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
   setTimeout(() => betaBanner('admin'), 800);
-  try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; window.AI_MODEL = r.ai || null; if (r.catalog) CAT = r.catalog; } catch (e) { }
-  CAT = Pricing.norm(CAT);
-  CAT.businesses = CAT.businesses || clone(DEFAULT_CATALOG.businesses); CAT.settings = Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {});
+  const fixCat = () => { CAT = Pricing.norm(CAT); CAT.businesses = CAT.businesses || clone(DEFAULT_CATALOG.businesses); CAT.settings = Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {}); };
+  /* listings saved on this device show at once; the server copy replaces them in the background */
+  const cc = snapGet('tr_cat_cache_a', 30 * 864e5); if (cc) { window.CAT_SAVED = !!cc.cat; window.AI_MODEL = cc.ai || null; if (cc.cat) CAT = cc.cat; }
+  const catP = api('getCatalog').then(r => { snapSet('tr_cat_cache_a', { cat: r.catalog || null, ai: r.ai || null }); return r; }).catch(() => null);
+  if (!cc) { const r = await catP; if (r) { window.CAT_SAVED = !!r.catalog; window.AI_MODEL = r.ai || null; if (r.catalog) CAT = r.catalog; } }
+  else catP.then(r => { if (!r || (JSON.stringify(r.catalog || null) === JSON.stringify(cc.cat || null) && (r.ai || null) === (cc.ai || null))) return;
+    window.CAT_SAVED = !!r.catalog; window.AI_MODEL = r.ai || null; if (r.catalog) CAT = r.catalog; fixCat();
+    if (!ADM.token) return; if (ADM.edited) { toast('Listings were changed elsewhere. Reload the page before saving.'); return; }
+    ADM.draft = clone(CAT); ADM.dirty = !window.CAT_SAVED; renderPortal(); });
+  fixCat();
+  const q = quickSession('tr5_staff_admin', me => me.role === 'super', me => 'tr5_ac_' + me.email);
+  if (q) return start(q.token, q.me);
   const s = await restoreStaff('tr5_staff_admin', me => me.role === 'super');
   if (s) return start(s.token, s.me);
   staffLogin('admin', v => start(v.token, v.me));
@@ -4793,11 +4802,14 @@ async function start(token, me) {
   ADM.token = token; ADM.me = me; ADM.draft = clone(CAT); if (!window.CAT_SAVED) ADM.dirty = true;
   Chat.token = () => ADM.token; Chat.me = { email: me.email, name: me.name || me.email, role: 'super' };
   $('#who').innerHTML = `<span>${esc(me.name || me.email)}</span><button class="link" onclick="signOutStaff()">Sign out</button>`; $('#bellSlot').innerHTML = bellBtn();
-  await reload(); renderPortal();
+  const snap = snapGet('tr5_ac_' + me.email);
+  if (snap && snap.r) { AD.data = snap.r; AD.staff = clone(snap.r.staff); AD.queues = snap.queues; AD.checks = snap.checks; renderPortal();
+    reload(true).then(() => { const a = document.activeElement, typing = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName), sheet = $('#ov') && $('#ov').classList.contains('show'); if (!ADM.edited && !typing && !sheet) renderPortal(); }); }
+  else { await reload(); renderPortal(); }
   Notif.start(token, 'a_' + me.email, async () => { if (!ADM.edited) { await reload(true); renderPortal(); } });
 }
-function signOutStaff() { store('tr5_staff_admin', null); Notif.stop(); location.reload(); }
-async function reload(quiet) { if (!quiet) loading(true, 'Loading data…'); try { const [r] = await Promise.all([api('adminData', { token: ADM.token }), loadQueues()]); AD.data = r; AD.staff = clone(r.staff); } catch (x) { toast(x.message); if (/sign in|Super Admin/i.test(x.message)) signOutStaff(); } loading(false); }
+function signOutStaff() { store('tr5_staff_admin', null); snapClear('tr5_ac_'); Notif.stop(); location.reload(); }
+async function reload(quiet) { if (!quiet) loading(true, 'Loading data…'); try { const [r] = await Promise.all([api('adminData', { token: ADM.token }), loadQueues()]); AD.data = r; if (!ADM.edited) AD.staff = clone(r.staff); snapSet('tr5_ac_' + ADM.me.email, { r, queues: AD.queues, checks: AD.checks }); } catch (x) { toast(x.message); if (/sign in|Super Admin/i.test(x.message)) signOutStaff(); } loading(false); }
 function setTab(t) { if (ADM.edited && ['listings', 'biz', 'settings', 'discounts'].includes(AD.tab) && t !== AD.tab && !(['listings', 'settings'].includes(AD.tab) && ['listings', 'settings'].includes(t))) { toast('Save or discard your changes first.'); return; } AD.tab = t; renderPortal(); scrollTo(0, 0); }
 const bizApps = () => AD.data.applications.filter(a => a.appType !== 'rider' && a.status !== 'Draft'),   /* drafts are sign-ups still filling in the wizard */
    riderApps = () => AD.data.applications.filter(a => a.appType === 'rider');
