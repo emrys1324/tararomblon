@@ -1384,6 +1384,19 @@ function createCore(env) {
   /* preparation minutes for delivery estimates: the store's own (Merchant → Settings) or the platform default */
   function prepFor(cat, bizId) { var z = biz(cat, bizId), st = settings(cat); return z && z.prepMin != null ? +z.prepMin : st.prepMin == null ? 15 : +st.prepMin; }
   /* where each module lives: its own address when set (MERCHANT_URL, RIDER_URL, ADMIN_URL), else a path on the app's address */
+  /* invite email for a user added to a business (or as Super Admin / rider): who added them, their role, how to log in the first time */
+  async function sendInvite(u, role, bizId, by, existing) {
+    try {
+      var cat = await catalog(), bn = bizId ? bizName(cat, bizId) : '', label = Rules.ROLE_LABEL[role] || role, app = role === 'super' ? 'admin' : role === 'rider' ? 'rider' : 'merchant';
+      var appName = { admin: 'Super Admin app', rider: 'Rider app', merchant: 'Merchant app' }[app], link = modUrl(app);
+      var how = app === 'admin' ? 'Sign in with this email address. We will send you a 6-digit code each time.'
+        : existing ? 'Log in as usual (with your password, or "Email me a code instead")' + (app === 'merchant' ? ', then pick the business (' + bn + ') at the top of the app.' : '.')
+        : 'First time: open the link, enter this email and tap "Forgot password? / Set my password". We will email you a code so you can choose your password.' + (app === 'merchant' ? ' You can also tap "Email me a code instead" to sign in without a password.' : '');
+      await env.mail(u.email, existing ? 'You now have access to ' + (bn || 'the ' + appName) : (bn ? 'You are invited to ' + bn + ' on Tara Romblon' : 'You are invited to the Tara Romblon ' + appName),
+        'Hi ' + (u.name || '') + ',\n\n' + (by || 'Tara Romblon') + ' added you as ' + label + (bn ? ' of ' + bn : '') + ' on Tara Romblon.\n\n' + how + '\n\nOpen the ' + appName + ': ' + link + '\n\nIf you were not expecting this, you can ignore this email.');
+      return true;
+    } catch (x) { console.error('invite', x.message); return false; }
+  }
   function modUrl(m) { return (env.urls && env.urls[m]) || (env.siteUrl ? env.siteUrl.replace(/\/+$/, '') + '/' + m : '/' + m); }
   async function payees() { return (await env.db.kvGet('payees')) || {}; }
   async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
@@ -2747,7 +2760,7 @@ function createCore(env) {
     });
     team.forEach(function (u) { if (!byEmail[u.email]) { out.push(setAccess({ id: u.email, email: u.email, name: u.name, phone: u.phone, tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: u.role }])); added.push(u); } });
     await env.db.replaceAll(T.staff, out);
-    for (var i = 0; i < added.length; i++) { try { await env.mail(added[i].email, 'You have been added to ' + bizName(await catalog(), bid), 'Hi ' + (added[i].name || '') + ',\n\n' + who.name + ' added you as ' + Rules.ROLE_LABEL[added[i].role] + ' of ' + bizName(await catalog(), bid) + '. Sign in to the Merchant app with this email' + (byEmail[added[i].email] ? ' and pick the business at the top.' : '.') + (env.siteUrl ? '\n\n' + modUrl('merchant') : '')); } catch (x) { } }
+    for (var i = 0; i < added.length; i++) await sendInvite(added[i], added[i].role, bid, who.name || who.email, !!byEmail[added[i].email]);
     return { team: teamOf(out, bid) };
   };
   A.mRewardsReport = async function (p) {
@@ -3341,7 +3354,13 @@ function createCore(env) {
       if (o && s.role === 'rider') RIDER_FIELDS.forEach(function (f) { if (o[f] != null) s[f] = o[f]; });
       return s;
     }));
-    return {};
+    /* email an invite to every new user, and to existing users given access to another business */
+    var invited = 0;
+    for (var k = 0; k < order.length; k++) { var s2 = merged[order[k]], o2 = old[order[k]];
+      if (isMerchantRole(s2.role)) { var had = o2 && isMerchantRole(o2.role) ? accessOf(o2).map(function (x) { return x.bizId; }) : [];
+        for (var a = 0; a < s2.access.length; a++) if (had.indexOf(s2.access[a].bizId) < 0 && await sendInvite(s2, s2.access[a].role, s2.access[a].bizId, me.name || me.email, !!(o2 && o2.pw))) invited++; }
+      else if ((!o2 || o2.role !== s2.role) && await sendInvite(s2, s2.role, '', me.name || me.email, false)) invited++; }
+    return { invited: invited };
   };
   A.adminRiderActive = async function (p) {
     var who = await auth(p.token, 'super'), e = low(p.email), r = await env.db.get(T.staff, e); if (!r || r.role !== 'rider') err('Rider not found.');
@@ -4959,7 +4978,7 @@ async function saveBiz() {
   const staff = readStaff(), err = Rules.staffCheck(staff); if (err) { toast(err); return; }
   if (!staff.some(s => s.role === 'super')) { toast('Keep at least one Super Admin.'); return; }
   loading(true, 'Saving…');
-  try { await api('saveCatalog', { token: ADM.token, catalog: ADM.draft }); await api('adminSaveStaff', { token: ADM.token, staff }); CAT = clone(ADM.draft); window.CAT_SAVED = true; ADM.dirty = false; ADM.edited = false; AD.extra = {}; await reload(true); loading(false); toast('Saved'); renderPortal(); }
+  try { await api('saveCatalog', { token: ADM.token, catalog: ADM.draft }); const sv = await api('adminSaveStaff', { token: ADM.token, staff }); CAT = clone(ADM.draft); window.CAT_SAVED = true; ADM.dirty = false; ADM.edited = false; AD.extra = {}; await reload(true); loading(false); toast(sv && sv.invited ? 'Saved. Invite emailed to ' + sv.invited + ' new user' + (sv.invited > 1 ? 's' : '') + '.' : 'Saved'); renderPortal(); }
   catch (x) { loading(false); toast(x.message); }
 }
 function admAddBiz() { let i = 1; while (ADM.draft.businesses.some(b => b.id === 'business-' + i)) i++; ADM.draft.businesses.push({ id: 'business-' + i, name: 'New business', type: 'Stay', town: 'San Agustin', email: '', phone: '', active: false, platformFee: { type: 'percent', value: 10 } }); admDirty(); vBiz(); }

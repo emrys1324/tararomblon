@@ -130,7 +130,13 @@
       if (o && s.role === 'rider') RIDER_FIELDS.forEach(function (f) { if (o[f] != null) s[f] = o[f]; });
       return s;
     }));
-    return {};
+    /* email an invite to every new user, and to existing users given access to another business */
+    var invited = 0;
+    for (var k = 0; k < order.length; k++) { var s2 = merged[order[k]], o2 = old[order[k]];
+      if (isMerchantRole(s2.role)) { var had = o2 && isMerchantRole(o2.role) ? accessOf(o2).map(function (x) { return x.bizId; }) : [];
+        for (var a = 0; a < s2.access.length; a++) if (had.indexOf(s2.access[a].bizId) < 0 && await sendInvite(s2, s2.access[a].role, s2.access[a].bizId, me.name || me.email, !!(o2 && o2.pw))) invited++; }
+      else if ((!o2 || o2.role !== s2.role) && await sendInvite(s2, s2.role, '', me.name || me.email, false)) invited++; }
+    return { invited: invited };
   };
   A.adminRiderActive = async function (p) {
     var who = await auth(p.token, 'super'), e = low(p.email), r = await env.db.get(T.staff, e); if (!r || r.role !== 'rider') err('Rider not found.');

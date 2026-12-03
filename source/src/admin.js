@@ -381,7 +381,7 @@ async function saveBiz() {
   const staff = readStaff(), err = Rules.staffCheck(staff); if (err) { toast(err); return; }
   if (!staff.some(s => s.role === 'super')) { toast('Keep at least one Super Admin.'); return; }
   loading(true, 'Saving…');
-  try { await api('saveCatalog', { token: ADM.token, catalog: ADM.draft }); await api('adminSaveStaff', { token: ADM.token, staff }); CAT = clone(ADM.draft); window.CAT_SAVED = true; ADM.dirty = false; ADM.edited = false; AD.extra = {}; await reload(true); loading(false); toast('Saved'); renderPortal(); }
+  try { await api('saveCatalog', { token: ADM.token, catalog: ADM.draft }); const sv = await api('adminSaveStaff', { token: ADM.token, staff }); CAT = clone(ADM.draft); window.CAT_SAVED = true; ADM.dirty = false; ADM.edited = false; AD.extra = {}; await reload(true); loading(false); toast(sv && sv.invited ? 'Saved. Invite emailed to ' + sv.invited + ' new user' + (sv.invited > 1 ? 's' : '') + '.' : 'Saved'); renderPortal(); }
   catch (x) { loading(false); toast(x.message); }
 }
 function admAddBiz() { let i = 1; while (ADM.draft.businesses.some(b => b.id === 'business-' + i)) i++; ADM.draft.businesses.push({ id: 'business-' + i, name: 'New business', type: 'Stay', town: 'San Agustin', email: '', phone: '', active: false, platformFee: { type: 'percent', value: 10 } }); admDirty(); vBiz(); }

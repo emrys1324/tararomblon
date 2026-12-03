@@ -576,7 +576,7 @@ function vTeam() {
   $('#tmSave').onclick = async () => {
     if (rows.some(u => !validEmail(u.email))) { $('#tmErr').textContent = 'Enter a valid email for each user.'; return; }
     loading(true, 'Saving…');
-    try { const r = await api('mSaveTeam', { token: MP.token, team: rows }); MP.team = r.team; MP.teamDraft = null; loading(false); toast('Team saved. New users can sign in with their email.'); vTeam(); }
+    try { const r = await api('mSaveTeam', { token: MP.token, team: rows }); MP.team = r.team; MP.teamDraft = null; loading(false); toast('Team saved. New users were emailed an invite.'); vTeam(); }
     catch (x) { loading(false); $('#tmErr').textContent = x.message; }
   };
 }

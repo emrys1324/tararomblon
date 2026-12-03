@@ -128,6 +128,11 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     { email: 'mgr@pahuway.ph', name: 'Pahuway Admin', role: 'manager', bizId: 'pahuway' }, { email: 'staff@pahuway.ph', name: 'Pahuway Staff', role: 'staff', bizId: 'pahuway' }, { email: 'mgr@baybayin.ph', name: 'Baybayin Admin', role: 'manager', bizId: 'baybayin' },
     { email: 'rider@tara.ph', name: 'Rider Rey', role: 'rider' }] });
   const admin2 = (await ok('staffMe', { token: admin })).me; assert(admin2.role === 'super', 'admin token survives staff save');
+  const inv = to => MAILS.filter(m => m.to[0] === to && /invited|now have access/.test(m.subject));
+  assert(inv('mgr@hiraya.ph').length === 1 && /Merchant Admin of Hiraya/.test(inv('mgr@hiraya.ph')[0].text) && /Set my password/.test(inv('mgr@hiraya.ph')[0].text) && /merchant/i.test(inv('mgr@hiraya.ph')[0].text), 'Super Admin adds a business user: invite email with how to log in and the Merchant app link');
+  assert(inv('staff@pahuway.ph').length === 1 && inv('rider@tara.ph').length === 1 && /Rider app/.test(inv('rider@tara.ph')[0].text) && inv('rider@tara.ph')[0].subject === 'You are invited to the Tara Romblon Rider app', 'every added user gets an invite for their own app (staff, rider)');
+  const invN = MAILS.length; await ok('adminSaveStaff', { token: admin, staff: (await ok('adminData', { token: admin })).staff.map(x => ({ email: x.email, name: x.name, role: x.role, bizId: x.bizId })) });
+  assert(!MAILS.slice(invN).some(m => /invited|now have access/.test(m.subject)), 'saving again does not re-send invites');
   await fails('adminSaveStaff', { token: admin, staff: [{ email: 'a@x.ph', role: 'super' }, { email: 'b@x.ph', role: 'super' }, { email: 'boss@mjv.ph', role: 'super' }] }, /2 Super Admins|super/i);
 
   console.log('Customer');

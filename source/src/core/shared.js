@@ -26,6 +26,19 @@
   /* preparation minutes for delivery estimates: the store's own (Merchant → Settings) or the platform default */
   function prepFor(cat, bizId) { var z = biz(cat, bizId), st = settings(cat); return z && z.prepMin != null ? +z.prepMin : st.prepMin == null ? 15 : +st.prepMin; }
   /* where each module lives: its own address when set (MERCHANT_URL, RIDER_URL, ADMIN_URL), else a path on the app's address */
+  /* invite email for a user added to a business (or as Super Admin / rider): who added them, their role, how to log in the first time */
+  async function sendInvite(u, role, bizId, by, existing) {
+    try {
+      var cat = await catalog(), bn = bizId ? bizName(cat, bizId) : '', label = Rules.ROLE_LABEL[role] || role, app = role === 'super' ? 'admin' : role === 'rider' ? 'rider' : 'merchant';
+      var appName = { admin: 'Super Admin app', rider: 'Rider app', merchant: 'Merchant app' }[app], link = modUrl(app);
+      var how = app === 'admin' ? 'Sign in with this email address. We will send you a 6-digit code each time.'
+        : existing ? 'Log in as usual (with your password, or "Email me a code instead")' + (app === 'merchant' ? ', then pick the business (' + bn + ') at the top of the app.' : '.')
+        : 'First time: open the link, enter this email and tap "Forgot password? / Set my password". We will email you a code so you can choose your password.' + (app === 'merchant' ? ' You can also tap "Email me a code instead" to sign in without a password.' : '');
+      await env.mail(u.email, existing ? 'You now have access to ' + (bn || 'the ' + appName) : (bn ? 'You are invited to ' + bn + ' on Tara Romblon' : 'You are invited to the Tara Romblon ' + appName),
+        'Hi ' + (u.name || '') + ',\n\n' + (by || 'Tara Romblon') + ' added you as ' + label + (bn ? ' of ' + bn : '') + ' on Tara Romblon.\n\n' + how + '\n\nOpen the ' + appName + ': ' + link + '\n\nIf you were not expecting this, you can ignore this email.');
+      return true;
+    } catch (x) { console.error('invite', x.message); return false; }
+  }
   function modUrl(m) { return (env.urls && env.urls[m]) || (env.siteUrl ? env.siteUrl.replace(/\/+$/, '') + '/' + m : '/' + m); }
   async function payees() { return (await env.db.kvGet('payees')) || {}; }
   async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
