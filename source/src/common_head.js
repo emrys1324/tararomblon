@@ -180,11 +180,12 @@ function openPrivacy() {
     <button class="btn full mt" onclick="closeSheet()">Close</button></div>`);
 }
 function consentBox(id) { return `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${esc(CONSENT_TEXT).replace('Privacy Notice', '<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a>')}</span></label>`; }
-/* beta banner: once per device until dismissed */
+/* beta banner: shown once per device */
 function betaBanner(key) {
   let seen = false; try { seen = localStorage.getItem('tr_beta_' + key) === PRIVACY_VERSION; } catch (e) { }
   if (seen || document.getElementById('betaBar')) return;
   const b = document.createElement('div'); b.id = 'betaBar'; b.className = 'betabar'; b.setAttribute('role', 'status');
   b.innerHTML = `<span class="betatag">BETA</span><span class="betatxt">${esc(BETA_TEXT)} <a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a></span><button type="button" aria-label="Close" onclick="try{localStorage.setItem('tr_beta_${key}','${PRIVACY_VERSION}')}catch(e){};this.parentNode.remove()">OK</button>`;
   document.body.appendChild(b);
+  try { localStorage.setItem('tr_beta_' + key, PRIVACY_VERSION); } catch (e) { }   /* shown once per device */
 }
