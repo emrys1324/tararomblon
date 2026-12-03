@@ -9,7 +9,7 @@ const GTOK = {}; // fake Google ID tokens -> tokeninfo answers
 /* ---------- fake services ---------- */
 const PUSHES = [];
 const DB = {}, STORE = {}, MAILS = [], HP = {}, HPREF = { calls: [], fail: false }, LV = { customers: [] }; let seq = 0, calls = 0;
-const HPPO = { ben: [], tr: {}, balanceLow: false };
+const HPPO = { ben: [], tr: {}, balanceLow: false, schemaCalls: [] };
 const tbl = t => (DB[t] = DB[t] || []);
 const J = (o, s = 200) => new Response(o == null || s === 204 ? null : JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
 function match(row, k, v) {
@@ -67,8 +67,10 @@ global.fetch = async (url, opt = {}) => {
   if (u.host === 'api.sandbox.hit-pay.com') {
     if (h['X-BUSINESS-API-KEY'] !== 'hp') return J({ message: 'bad key' }, 401);
     if (u.pathname.startsWith('/v1/beneficiaries') || u.pathname.startsWith('/v1/transfers')) { const bj = opt.body ? JSON.parse(opt.body) : {};
-      if (u.pathname === '/v1/beneficiaries/schema') return J({ data: [{ key: 'holder_name' }, { key: 'bank_id', options: [{ value: 'bdo', label: 'BDO Unibank' }, { value: 'gcash', label: 'GCash' }] }] });
-      if (u.pathname === '/v1/beneficiaries' && m === 'POST') { if (!bj.bank_id || !bj.account_number || !bj.holder_name || !bj.address || !bj.address.postcode || bj.country !== 'ph') return J({ message: 'Invalid beneficiary' }, 422); HPPO.ben.push(bj); return J({ id: 'ben_' + HPPO.ben.length, status: 'approved' }, 201); }
+      if (u.pathname === '/v1/beneficiaries/schema') { HPPO.schemaCalls.push(bj); if (bj.country !== 'ph') return J({ message: 'The selected Country is invalid.' }, 422);
+        const base = [{ key: 'country', options: [{ value: 'ph', label: 'Philippines' }], value: 'ph' }, { key: 'transfer_method', options: [{ value: 'bank_transfer', label: 'Bank transfer' }] }, { key: 'transfer_type', options: [{ value: 'instapay', label: 'InstaPay' }, { value: 'pesonet', label: 'PESONet' }] }, { key: 'holder_name' }];
+        return J(bj.transfer_type === 'instapay' ? base.concat([{ key: 'bank_swift_code', type: 'select', title: 'Bank Name', options: [{ value: 'bdo', label: 'BDO Unibank' }, { value: 'gcash', label: 'GCash' }] }]) : base); }
+      if (u.pathname === '/v1/beneficiaries' && m === 'POST') { if (!(bj.bank_swift_code || bj.bank_id) || bj.transfer_type !== 'instapay' || !bj.account_number || !bj.holder_name || !bj.address || !bj.address.postcode || bj.country !== 'ph') return J({ message: 'Invalid beneficiary' }, 422); HPPO.ben.push(bj); return J({ id: 'ben_' + HPPO.ben.length, status: 'approved' }, 201); }
       if (u.pathname === '/v1/transfers' && m === 'POST') { if (HPPO.balanceLow) return J({ message: 'Insufficient balance' }, 422); const id = 'tr_' + (Object.keys(HPPO.tr).length + 1); HPPO.tr[id] = { id, status: 'processing', source_amount: bj.source_amount, beneficiary_id: bj.beneficiary_id, reference: bj.reference, fee: { amount: 10, currency: 'php', paid_by: 'payer' } }; return J(HPPO.tr[id], 201); }
       const tid = u.pathname.split('/').pop(); return HPPO.tr[tid] ? J(HPPO.tr[tid]) : J({ message: 'nf' }, 404); }
     if (m === 'POST' && u.pathname.endsWith('/refund')) { const f = new URLSearchParams(opt.body.toString()), pid = f.get('payment_id'), pr = Object.values(HP).find(x => ('pay_' + x.id) === pid);
@@ -1461,7 +1463,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
       await fails('adminHitpayPayout', { token: admin, party: 'rider:nobody@x.ph', refs: RR, bankId: 'gcash', bankName: 'GCash', accountName: 'Rider', accountNo: '09171234567', address: addr }, /Rider not found|not ready/);
       if (rnet >= 1) {
         const t2 = await ok('adminHitpayPayout', { token: admin, party: 'rider:' + rid, refs: RR, bankId: 'gcash', bankName: 'GCash', accountName: 'Rider One', accountNo: '0917 123 4567', address: addr });
-        assert(t2.transfer.party === 'rider:' + rid && Math.abs(t2.transfer.amount - rnet) < 0.01 && HPPO.tr[t2.transfer.transferId].source_amount === t2.transfer.amount && HPPO.ben[HPPO.ben.length - 1].bank_id === 'gcash', 'rider transfer sent for their net earnings');
+        assert(t2.transfer.party === 'rider:' + rid && Math.abs(t2.transfer.amount - rnet) < 0.01 && HPPO.tr[t2.transfer.transferId].source_amount === t2.transfer.amount && HPPO.ben[HPPO.ben.length - 1].bank_swift_code === 'gcash', 'rider transfer sent for their net earnings');
         await fails('adminPayout', { token: admin, party: 'rider:' + rid, refs: RR }, /HitPay transfer/);
         { const rtk = await staffLogin(rid, 'rider'), ro = await ok('rOrders', { token: rtk }), mine = ro.hpPayouts.find(t => t.id === t2.transfer.id);
           assert(mine && mine.status === 'processing' && /GCash ending 4567/.test(mine.to) && !JSON.stringify(ro.hpPayouts).includes('09171234567') && MAILS.some(m => [].concat(m.to).includes(rid) && /on the way/.test(m.subject || '')), 'rider sees the payout on the way (account masked) and is notified'); }

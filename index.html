@@ -3667,14 +3667,29 @@ function createCore(env) {
   async function hpTransfers() { return (await env.db.kvGet('hptransfers')) || []; }
   async function hpLocked(refs, party) { var open = (await hpTransfers()).filter(function (t) { return ['scheduled', 'processing', 'created', 'pending'].indexOf(t.status) >= 0 && (!party || t.party === party); }), hit = null;
     open.forEach(function (t) { (t.refs || []).forEach(function (r) { if (!hit && refs.indexOf(r) >= 0) hit = r; }); }); return hit; }
+  /* HitPay's beneficiary form is a schema filled in step by step: send what we know, read the fields back, pick values for any
+     new choice (PH bank transfer, local, individual), and repeat until the bank field with its options appears. */
+  async function hpSchemaWalk() {
+    var want = { country: ['ph'], currency: ['php'], transfer_method: ['bank_transfer'], transfer_type: ['local'], holder_type: ['individual'] }, body = { country: 'ph', currency: 'php', transfer_method: 'bank_transfer', transfer_type: 'local', holder_type: 'individual' }, seen = [], lastErr = null;
+    var list = function (sch) { var f = Array.isArray(sch) ? sch : (sch && (sch.data || sch.fields || sch.schema)) || []; return Array.isArray(f) ? f : Object.keys(f).map(function (k) { return Object.assign({ key: k }, f[k]); }); };
+    for (var step = 0; step < 6; step++) {
+      var sch; try { sch = await env.hitpay.payoutSchema(body); lastErr = null; }
+      catch (x) { lastErr = x; if (step === 0) { body = { country: 'ph' }; continue; } break; }
+      var F = list(sch), changed = false; seen = F.map(function (f) { return String(f.key || f.name || ''); });
+      var bf = F.filter(function (f) { var k = String(f.key || f.name || ''); return /bank/i.test(k) && Array.isArray(f.options) && f.options.length; })[0];
+      if (bf) return { key: String(bf.key || bf.name), body: body, banks: bf.options.map(function (o) { return { id: String(o.value != null ? o.value : (o.id != null ? o.id : o.code)), name: String(o.label || o.name || o.value) }; }) };
+      F.forEach(function (f) { var k = String(f.key || f.name || ''), opts = Array.isArray(f.options) ? f.options.map(function (o) { return String(o.value != null ? o.value : o.id); }) : [];
+        if (!want[k] || !opts.length) return; var cur = body[k], pick = want[k].filter(function (v) { return opts.indexOf(v) >= 0; })[0] || (k === 'transfer_method' ? opts.filter(function (v) { return /bank/i.test(v); })[0] : '') || opts[0];
+        if (opts.indexOf(cur) < 0 && pick !== cur) { body[k] = pick; changed = true; } });
+      if (!changed) break;
+    }
+    if (lastErr) err(lastErr.message + ' (HitPay could not load the Philippine payout form. Check that payouts in PHP are enabled on your HitPay account.)');
+    err('HitPay did not return a list of banks for Philippine payouts. Fields returned: ' + (seen.join(', ') || 'none') + '. Check that payouts are enabled on your HitPay account.');
+  }
   A.adminHitpayBanks = async function (p) {
-    await auth(p.token, 'super'); var c = await env.cache.get('hpbanks'); if (c) return { banks: JSON.parse(c) };
+    await auth(p.token, 'super'); var c = await env.cache.get('hpbanks2'); if (c) return { banks: JSON.parse(c).banks };
     if (!env.hitpay.payoutSchema) err('HitPay payouts are not available.');
-    var sch = await env.hitpay.payoutSchema(), fields = sch.data || sch.fields || sch || [], banks = [];
-    (Array.isArray(fields) ? fields : Object.keys(fields).map(function (k) { return Object.assign({ key: k }, fields[k]); })).forEach(function (f) {
-      var k = String(f.key || f.name || f.field || ''); if (/bank/i.test(k) && Array.isArray(f.options) && !banks.length) banks = f.options.map(function (o) { return { id: String(o.value != null ? o.value : o.id), name: String(o.label || o.name || o.value) }; }); });
-    if (!banks.length) err('HitPay did not return a list of banks. Check that payouts are enabled on your HitPay account.');
-    await env.cache.put('hpbanks', JSON.stringify(banks), 86400); return { banks: banks };
+    var w = await hpSchemaWalk(); await env.cache.put('hpbanks2', JSON.stringify(w), 86400); return { banks: w.banks };
   };
   A.adminHitpayPayout = async function (p) {
     var who = await auth(p.token, 'super'), party = String(p.party || ''), isBiz = party.indexOf('biz:') === 0; if (!isBiz && party.indexOf('rider:') !== 0) err('Choose a business or rider.');
@@ -3689,7 +3704,7 @@ function createCore(env) {
     if (!bankId || !holder || !acct) err('Choose the bank and enter the account name and number.');
     if (!str(ad.street) || !str(ad.city) || !/^\d{4}$/.test(str(ad.postcode))) err('Enter the account holder\'s street, city and 4-digit postal code (HitPay requires an address).');
     var all = await payees(), pay = all[party] || {}, hb = pay.hitpay || {}, benId = hb.bankId === bankId && hb.accountNo === acct && hb.holder === holder ? hb.beneficiaryId : '';
-    if (!benId) { var ben = await env.hitpay.createBeneficiary({ holder_name: holder, bank_id: bankId, account_number: acct, address: { street: str(ad.street, 120), postcode: str(ad.postcode, 10), city: str(ad.city, 60) }, nickname: pname.slice(0, 60), email: str(pemail, 120) || undefined });
+    if (!benId) { var hw = JSON.parse((await env.cache.get('hpbanks2')) || 'null') || await hpSchemaWalk(), bo = {}; bo[hw.key || 'bank_id'] = bankId; var ben = await env.hitpay.createBeneficiary(Object.assign({}, hw.body || {}, bo, { holder_name: holder, account_number: acct, address: { street: str(ad.street, 120), postcode: str(ad.postcode, 10), city: str(ad.city, 60) }, nickname: pname.slice(0, 60), email: str(pemail, 120) || undefined }));
       benId = ben.id; if (!benId) err('HitPay did not accept the bank account. Check the details and try again.');
       pay.hitpay = { beneficiaryId: benId, bankId: bankId, bankName: str(p.bankName, 80), accountNo: acct, holder: holder, address: { street: str(ad.street, 120), postcode: str(ad.postcode, 10), city: str(ad.city, 60) }, at: now() };
       if (!pay.accountNo) { pay.accountName = holder; pay.accountNo = acct; pay.bank = str(p.bankName, 80); } all[party] = pay; await env.db.kvPut('payees', all); }
