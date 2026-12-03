@@ -2243,8 +2243,8 @@ function createCore(env) {
     var t = now(); b.returned = { at: t, reason: reason, by: who.name || who.email }; b.request.until = new Date(Date.parse(t) + 24 * 3600e3).toISOString();
     b.history = (b.history || []).concat([{ at: t, status: b.status, by: who.name || who.email, role: who.role, note: 'Returned to the customer: ' + reason }]); b.updated = t; await env.db.put(T.book, b);
     var cat = await catalog(), bn = bizName(cat, b.bizId);
-    await event('request', b.ref + ': ' + bn + ' needs a new photo of your driver\'s license: ' + reason + ' Upload it in My Bookings within 24 hours.', ['cust:' + b.email, 'super'], b.ref, b.bizId, ['cust:' + b.email],
-      'Action needed: new driver\'s license photo for ' + b.ref, 'Hi ' + (b.customer.name || '') + ',\n\n' + bn + ' checked your rental request and needs a new photo of your driver\'s license:\n\n' + reason + '\n\n' + summary(b) + '\n\nOpen My Bookings in the app and tap "Upload new license" within 24 hours, or the request expires. Nothing has been charged.', who.email);
+    await event('request', b.ref + ': ' + bn + ' returned your request: ' + reason + ' Upload a new license photo or rebook in My Bookings.', ['cust:' + b.email, 'super'], b.ref, b.bizId, ['cust:' + b.email],
+      'Action needed: new driver\'s license photo for ' + b.ref, 'Hi ' + (b.customer.name || '') + ',\n\n' + bn + ' checked your rental request and needs a new photo of your driver\'s license:\n\n' + reason + '\n\n' + summary(b) + '\n\nOpen My Bookings in the app and tap "Upload new license" within 24 hours to keep this request, or "Rebook" to change the vehicle, dates or times. If you do nothing, the request expires. Nothing has been charged.', who.email);
     return { booking: strip(b) };
   };
   /* ===== core module: rider actions (sign-in, offers, deliveries, location) ===== */

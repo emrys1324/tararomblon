@@ -1142,7 +1142,7 @@ function bookingCard(b) {
     ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
     ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ((b.code || b.points) ? ' · ' : '') + 'Free ' + esc(b.stamp.name) + ' (stamp card) -' + peso(b.stamp.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
-      ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn rqline rtnline">${ic('info', 14)} The shop needs a new photo of your driver's license: <b>${esc(b.returned.reason)}</b> Upload it by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 14)} Upload new license</button></div></div>` : b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
+      ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn rqline rtnline">${ic('info', 14)} Returned by the shop: <b>${esc(b.returned.reason)}</b> Upload it by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 14)} Upload new license</button><button class="btn ghost sm" onclick="rebookRental('${esc(b.ref)}')">${ic('cal', 14)} Rebook</button></div></div>` : b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by ${b.kind === 'rental' ? 'the shop' : 'the host'}. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
@@ -1197,7 +1197,7 @@ async function renderOrders(quiet) {
   if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><h2 style="color:var(--ink)">My Bookings & Orders</h2><p style="margin:8px 0 16px">Log in to see the status of your orders and bookings and track your rider.</p><button class="btn navy" onclick="openSignIn()">Log in</button></div>`; return; }
   const secTitle = () => ORD.sec === 'orders' ? 'My Orders' : 'My Bookings';
   if (!quiet) el.innerHTML = `<div class="shead"><div><h2>${ORD.sec ? secTitle() : 'My Bookings'}</h2><p>Status updates automatically</p></div></div><div class="empty">Loading…</div>`;
-  let list; try { list = (await api('myBookings', { token: session.token })).bookings; window._myB = list; activeBadges(); checkThanks(); checkChanges(); }
+  let list; try { list = (await api('myBookings', { token: session.token })).bookings; window._myB = list; activeBadges(); checkThanks(); checkChanges(); checkReturned(); }
   catch (x) { if (!quiet) el.innerHTML = `<div class="err">${esc(x.message)}</div>`; if (/sign in/i.test(x.message)) signOut(); return; }
   if (currentView !== 'orders') return;
   const open = [...document.querySelectorAll('#ordBody details.alog[open]')].map(d => d.dataset.ref);
@@ -1228,11 +1228,36 @@ function histCard(b) {
   const what = b.kind === 'food' ? b.lines.map(l => l.qty + '× ' + l.name).join(', ') : b.lines.map(l => l.label).join(', ');
   return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${kindIcon(b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
 }
-async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); checkChanges(); } catch (x) { } }
+async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); checkChanges(); checkReturned(); } catch (x) { } }
 /* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */
 /* the store changed the items and the new total is higher: the customer confirms (and pays the balance if they paid online) or keeps the original */
 const changeWaiting = b => b.change && ['pending', 'awaiting_payment'].includes(b.change.status);
 function changeBanner(b) { if (b.change && b.change.status === 'withdrawn' && isActiveB(b)) return `<div class="hint" style="margin:8px 0">${ic('info', 14)} ${esc(bizName(b.bizId))} withdrew its change. Your original order stays; nothing more to pay.</div>`; return changeWaiting(b) ? `<div class="warn chgb">${ic('info', 14)} <b>${esc(bizName(b.bizId))} changed your order.</b> New total ${peso(b.change.newTotal)} (${peso(b.change.diff)} more). <button class="btn sm" onclick="changePopup('${esc(b.ref)}')">Review change</button></div>` : ''; }
+/* the shop returned a rental request: pop up the reason once, with Upload new license / Rebook */
+function checkReturned() {
+  if (!session || !window._myB || document.getElementById('chgOv') || document.getElementById('rtnOv')) return;
+  const key = 'tr_rtn_' + session.profile.email, seen = store(key) || {}, b = window._myB.find(x => x.status === 'Requested' && x.returned && !x.returned.resolvedAt && !seen[x.ref + x.returned.at]);
+  if (!b) return; seen[b.ref + b.returned.at] = 1; store(key, seen); returnedPopup(b.ref);
+}
+function returnedPopup(ref) {
+  const b = (window._myB || []).find(x => x.ref === ref); if (!b || !b.returned) return;
+  const l = b.lines[0] || {}, by = new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  openSheet(`<div class="sbody" id="rtnOv"><span class="brandl">${esc(bizName(b.bizId))} · ${esc(b.ref)}</span><h2>${ic('info', 22)} Your request was returned</h2>
+    <p class="meta" style="margin-top:4px">${esc(l.label || '')}${l.start ? ' · ' + esc(fmtDT(l.start)) + ' → ' + esc(fmtDT(l.end)) : ''}</p>
+    <div class="warn mt"><b>Message from the shop:</b> ${esc(b.returned.reason)}</div>
+    <p class="meta mt">Send a new photo of your driver's license by ${esc(by)} to keep this request, or rebook to change the vehicle, dates or times. Nothing has been charged.</p>
+    <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 16)} Upload new license</button>
+      <button class="btn ghost full" onclick="rebookRental('${esc(b.ref)}')">${ic('cal', 16)} Rebook</button><button class="link" onclick="closeSheet()">Later</button></div></div>`);
+}
+/* rebook: the returned request is cancelled and the vehicle opens again with the same dates, ready for a new request */
+async function rebookRental(ref) {
+  const b = (window._myB || []).find(x => x.ref === ref); if (!b) return; const l = b.lines[0] || {}, u = CAT.rentals.units.find(x => x.id === l.itemId);
+  loading(true, 'Opening…');
+  try { if (b.status === 'Requested') await api('custCancel', { token: session.token, ref }); await refreshAvailability(); loading(false);
+    if (l.start) { S.rD = String(l.start).slice(0, 10); S.rT = String(l.start).slice(11, 16) || S.rT; S.rRD = String(l.end).slice(0, 10); S.rRT = String(l.end).slice(11, 16) || S.rRT; }
+    closeSheet(); go('rentals'); if (u && u.active) { openRide(u.id); toast('Your earlier request was cancelled. Check the details and send a new request.'); } else toast('Your earlier request was cancelled. Choose a vehicle to send a new request.');
+  } catch (x) { loading(false); toast(x.message); }
+}
 function checkChanges() {
   if (!session || !window._myB || document.getElementById('chgOv')) return;
   const key = 'tr_chg_' + session.profile.email, seen = store(key) || {}, b = window._myB.find(x => changeWaiting(x) && !seen[x.change.id]);

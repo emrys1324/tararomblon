@@ -724,6 +724,13 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(rbd().hitpayId && rbd().payDeadline && DB.events.some(r => r.data.ref === rb.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /Approved by the shop/.test(r.data.text)), 'shop approves: customer gets the payment link (24 hours to pay)');
     HP[rbd().hitpayId].status = 'completed'; await ok('verifyPayment', { group: rbd().group });
     assert(rbd().status === 'Payment Confirmed' && Rules.next(rbd()) === 'Order Picked Up', 'paid: rental confirmed, next is pick-up');
+    const rbk2 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ ...rl, start: ph(70) + 'T09:00', end: ph(71) + 'T09:00' }] });
+    await ok('mReturnRequest', { token: rbm, ref: rbk2.refs[0], reason: 'Wrong dates? We are closed that day.' });
+    assert(DB.events.some(r => r.data.ref === rbk2.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /returned your request/.test(r.data.text)), 'customer is notified that the request was returned');
+    await ok('custCancel', { token: cust, ref: rbk2.refs[0] });
+    assert(DB.bookings.find(r => r.id === rbk2.refs[0]).data.status === 'Cancelled' && !(await ok('availability')).busy.some(x => x.itemId === rl.itemId && x.start === ph(70) + 'T09:00'), 'rebook: the returned request is cancelled and its dates are free for a new request');
+    const rbk3 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ ...rl, start: ph(70) + 'T13:00', end: ph(71) + 'T13:00' }] });
+    assert(DB.bookings.find(r => r.id === rbk3.refs[0]).data.status === 'Requested', 'the customer sends a new request with changed times');
     const rj = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ ...rl, start: ph(60) + 'T09:00', end: ph(61) + 'T09:00' }] });
     await ok('setStatus', { token: rbm, ref: rj.refs[0], status: 'Rejected', note: 'License expired' });
     assert(DB.bookings.find(r => r.id === rj.refs[0]).data.status === 'Rejected', 'shop rejects a rental request');
