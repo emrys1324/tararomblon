@@ -380,10 +380,12 @@
   };
 
   /* ---------- auto-replies and scheduled messages ---------- */
-  var AUTO_STAY = { before: '08:00', checkin: '08:00', after: '13:00' };   /* earliest time of day (Manila) each stay message goes out */
-  function autoDefault() { return { away: { on: false, text: '' }, greet: { on: false, text: '' }, keywords: [], stay: { before: { on: false, days: 1, text: '' }, checkin: { on: false, text: '' }, after: { on: false, text: '' } }, rent: { confirm: { on: false, text: '' }, before: { on: false, days: 1, text: '' }, pickup: { on: false, text: '' }, ret: { on: false, hours: 2, text: '' }, after: { on: false, text: '' } } }; }
+  var AUTO_STAY = { confirm: '00:00', before: '08:00', checkin: '08:00', after: '13:00' };
+  /* the booking confirmation goes only to bookings confirmed in the last 24 hours (turning it on does not message older bookings) */
+  function justConfirmed(b) { var h = (b.history || []).filter(function (x) { return x.status === 'Payment Confirmed'; }).pop(); return !!h && Date.parse(now()) - Date.parse(h.at) < 864e5; }   /* earliest time of day (Manila) each stay message goes out */
+  function autoDefault() { return { away: { on: false, text: '' }, greet: { on: false, text: '' }, keywords: [], stay: { confirm: { on: false, text: '' }, before: { on: false, days: 1, text: '' }, checkin: { on: false, text: '' }, after: { on: false, text: '' } }, rent: { confirm: { on: false, text: '' }, before: { on: false, days: 1, text: '' }, pickup: { on: false, text: '' }, ret: { on: false, hours: 2, text: '' }, after: { on: false, text: '' } } }; }
   async function autoAll() { return (await env.db.kvGet('autoreply')) || {}; }
-  async function autoCfg(bizId) { var c = (await autoAll())[bizId] || {}, d = autoDefault(); return { away: Object.assign(d.away, c.away), greet: Object.assign(d.greet, c.greet), keywords: c.keywords || [], stay: { before: Object.assign(d.stay.before, (c.stay || {}).before), checkin: Object.assign(d.stay.checkin, (c.stay || {}).checkin), after: Object.assign(d.stay.after, (c.stay || {}).after) }, rent: ['confirm', 'before', 'pickup', 'ret', 'after'].reduce(function (o, k) { o[k] = Object.assign(d.rent[k], (c.rent || {})[k]); return o; }, {}) }; }
+  async function autoCfg(bizId) { var c = (await autoAll())[bizId] || {}, d = autoDefault(); return { away: Object.assign(d.away, c.away), greet: Object.assign(d.greet, c.greet), keywords: c.keywords || [], stay: { confirm: Object.assign(d.stay.confirm, (c.stay || {}).confirm), before: Object.assign(d.stay.before, (c.stay || {}).before), checkin: Object.assign(d.stay.checkin, (c.stay || {}).checkin), after: Object.assign(d.stay.after, (c.stay || {}).after) }, rent: ['confirm', 'before', 'pickup', 'ret', 'after'].reduce(function (o, k) { o[k] = Object.assign(d.rent[k], (c.rent || {})[k]); return o; }, {}) }; }
   function phClock() { var d = new Date(Date.parse(now()) + 8 * 36e5); return { day: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getUTCDay()], hm: d.toISOString().slice(11, 16), date: d.toISOString().slice(0, 10) }; }
   /* outside the opening hours set in Settings → Hours (no hours saved = never "away") */
   function closedNow(z) {
@@ -440,7 +442,7 @@
     var A2 = await autoAll(), c = phClock(), today = env.today();
     var list = (await allBookings()).filter(function (b) { var a = A2[b.bizId]; return b.kind === 'stay' && a && a.stay && Rules.GUIDE_OPEN.indexOf(b.status) >= 0; });
     for (var j = 0; j < list.length; j++) { var b = list[j], cfg = await autoCfg(b.bizId), l = b.lines[0] || {}, ci = String(l.start).slice(0, 10), co = String(l.end).slice(0, 10), done = b.autoSent || {};
-      var due = { before: today >= dayAdd(ci, -Math.max(1, Math.min(14, +cfg.stay.before.days || 1))) && today < ci, checkin: today === ci && b.status !== 'Checked Out', after: today >= co && today <= dayAdd(co, 2) };
+      var due = { confirm: justConfirmed(b), before: today >= dayAdd(ci, -Math.max(1, Math.min(14, +cfg.stay.before.days || 1))) && today < ci, checkin: today === ci && b.status !== 'Checked Out', after: today >= co && today <= dayAdd(co, 2) };
       for (var k in due) { if (!due[k] || done[k] || !cfg.stay[k].on || !cfg.stay[k].text || c.hm < AUTO_STAY[k]) continue;
         try { var tt = await threadOf(b.ref); await postAuto(tt, fillTpl(cfg.stay[k].text, await tplCtx(tt, b)), 'stay-' + k, '', true); await patch(T.book, b.ref, function (r) { r.autoSent = Object.assign(r.autoSent || {}, (function () { var o = {}; o[k] = now(); return o; })()); }); done[k] = 1; }
         catch (x) { console.error('stay message', x.message); } }
@@ -449,7 +451,7 @@
     var t1 = Date.parse(now()), rlist = (await allBookings()).filter(function (b) { var a = A2[b.bizId]; return b.kind === 'rental' && a && a.rent && RENT_OPEN.indexOf(b.status) >= 0; });
     for (var q = 0; q < rlist.length; q++) { var rb = rlist[q], rc = (await autoCfg(rb.bizId)).rent, rl = rb.lines[0] || {}, ps = Date.parse(String(rl.start) + ':00+08:00'), pe = Date.parse(String(rl.end) + ':00+08:00'), pd = String(rl.start).slice(0, 10), rdone = rb.autoSent || {};
       if (isNaN(ps) || isNaN(pe)) continue;
-      var rdue = { confirm: true, before: today >= dayAdd(pd, -Math.max(1, Math.min(14, +rc.before.days || 1))) && today < pd && c.hm >= '08:00',
+      var rdue = { confirm: justConfirmed(rb), before: today >= dayAdd(pd, -Math.max(1, Math.min(14, +rc.before.days || 1))) && today < pd && c.hm >= '08:00',
         pickup: today === pd && c.hm >= '07:00' && t1 < ps && rb.status !== 'Order Picked Up', ret: rb.status === 'Order Picked Up' && t1 >= pe - Math.max(1, Math.min(24, +rc.ret.hours || 2)) * 36e5 && t1 < pe,
         after: ['Returned', 'Payment Collected', 'Completed'].indexOf(rb.status) >= 0 && t1 - pe < 3 * 864e5 };
       for (var rk in rdue) { if (!rdue[rk] || rdone['rent-' + rk] || !rc[rk].on || !rc[rk].text) continue;
@@ -465,7 +467,7 @@
     if (o.away.on && !o.away.text) err('Write your away message, or turn it off.'); if (o.greet.on && !o.greet.text) err('Write your greeting, or turn it off.');
     o.keywords = (a.keywords || []).slice(0, 15).map(function (k) { return { words: str(k.words, 120), reply: tx(k.reply) }; }).filter(function (k) { return k.words || k.reply; });
     o.keywords.forEach(function (k) { if (!k.words || !k.reply) err('Each keyword reply needs keywords and a reply.'); });
-    var s = a.stay || {}; ['before', 'checkin', 'after'].forEach(function (k) { var x = s[k] || {}; o.stay[k] = { on: !!x.on, text: tx(x.text) }; if (k === 'before') o.stay[k].days = Math.max(1, Math.min(14, Math.round(+x.days || 1))); if (o.stay[k].on && !o.stay[k].text) err('Write the ' + { before: 'before check-in', checkin: 'check-in day', after: 'after check-out' }[k] + ' message, or turn it off.'); });
+    var s = a.stay || {}; ['confirm', 'before', 'checkin', 'after'].forEach(function (k) { var x = s[k] || {}; o.stay[k] = { on: !!x.on, text: tx(x.text) }; if (k === 'before') o.stay[k].days = Math.max(1, Math.min(14, Math.round(+x.days || 1))); if (o.stay[k].on && !o.stay[k].text) err('Write the ' + { confirm: 'stay booking confirmation', before: 'before check-in', checkin: 'check-in day', after: 'after check-out' }[k] + ' message, or turn it off.'); });
     var rr = a.rent || {}, RL = { confirm: 'booking confirmation', before: 'before pick-up', pickup: 'pick-up day', ret: 'return reminder', after: 'after return' };
     Object.keys(RL).forEach(function (k) { var x = rr[k] || {}; o.rent[k] = { on: !!x.on, text: tx(x.text) }; if (k === 'before') o.rent[k].days = Math.max(1, Math.min(14, Math.round(+x.days || 1))); if (k === 'ret') o.rent[k].hours = Math.max(1, Math.min(24, Math.round(+x.hours || 2)));
       if (o.rent[k].on && !o.rent[k].text) err('Write the ' + RL[k] + ' message, or turn it off.'); });

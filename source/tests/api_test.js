@@ -1368,6 +1368,19 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(Object.keys(mmR.byRef).every(ref => { const b = DB.bookings.find(r => r.id === ref).data; return b.email === 'ana@mail.com' && !Rules.CLOSED.includes(b.status); }), 'only the customer\'s own active orders and bookings');
   const mmH = await ok('myMessages', { token: await staffLogin('mgr@hiraya.ph', 'merchant') }); assert(Object.keys(mmH.byRef).length && Object.keys(mmH.byRef).every(ref => DB.bookings.find(r => r.id === ref).data.bizId === 'hiraya'), 'a merchant sees the messages of its own active bookings only');
   await fails('myMessages', { token: rider }, /Not allowed/);
+
+  console.log('Stays: automatic booking confirmation message');
+  const hm3 = await staffLogin('mgr@hiraya.ph', 'merchant');
+  await fails('mSaveAuto', { token: hm3, auto: { stay: { confirm: { on: true, text: '' } } } }, /stay booking confirmation/);
+  const oldB = DB.bookings.map(r => r.data).find(b => b.kind === 'stay' && b.bizId === 'hiraya' && Rules.GUIDE_OPEN.includes(b.status) && !(b.autoSent || {}).confirm);
+  if (oldB) (oldB.history || []).forEach(h => { if (h.status === 'Payment Confirmed') h.at = new Date(Date.now() - 2 * 864e5).toISOString(); });
+  await ok('mSaveAuto', { token: hm3, auto: { stay: { confirm: { on: true, text: 'Hi {name}! Your stay at {stay} is confirmed for {checkin} to {checkout}.' } } } });
+  const sc = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'online', lines: [{ type: 'stay', itemId: sid, checkin: ph(400), checkout: ph(402), guests: 2 }] });
+  const scB = () => DB.bookings.find(r => r.id === sc.refs[0]).data, scMsg = () => DB.messages.map(r => r.data).filter(m => m.threadId === 'T-' + sc.refs[0] && m.auto === 'stay-confirm');
+  assert(!scMsg().length, 'no confirmation message before payment');
+  HP[scB().hitpayId].status = 'completed'; await ok('verifyPayment', { group: scB().group });
+  assert(scB().status === 'Payment Confirmed' && scMsg().length === 1 && /^Hi Ana! Your stay at .+ is confirmed for /.test(scMsg()[0].text) && !/\{/.test(scMsg()[0].text), 'stay booking confirmation message sent as soon as the downpayment arrives');
+  assert(!oldB || !DB.messages.some(r => r.data.threadId === 'T-' + oldB.ref && r.data.auto === 'stay-confirm'), 'a booking confirmed days ago is not messaged when the confirmation is turned on');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');
