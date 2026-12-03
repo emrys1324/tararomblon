@@ -211,8 +211,18 @@ function rideCard(u) {
   <span class="meta">${peso(u.hourlyRate)}/extra hour · ${peso(u.deposit)} deposit</span>
   <div class="price">${Pricing.promo(u) ? `<span class="was">${peso(u.dailyRate)}</span>` : ''}<b>${peso(Pricing.off(u.dailyRate, Pricing.promo(u)))}</b> / 24 hrs${Pricing.promo(u) ? `<span class="promo">-${Pricing.promo(u)}%</span>` : ''}${q.ok ? ` · ${peso(Pricing.off(q.base + q.extra, Pricing.promo(u)))} for your dates` : ''}</div></div></button>`;
 }
+/* renting needs an account and a verified ID: tell visitors what to do before they pick a vehicle */
+function rentGateHtml(compact) {
+  const needId = SET().requireIdVerification, v = session && session.profile ? ((session.profile.verify || {}).status || 'unverified') : '';
+  if (session && session.profile && (!needId || v === 'verified')) return '';
+  const steps = `<ol class="gsteps"><li class="${session ? 'done' : ''}"><b>Create an account</b><span>Free, with your email or Google.</span></li>${needId ? `<li class="${v === 'pending' ? 'wait' : ''}"><b>Verify your account</b><span>Upload a valid government ID. IDs that match are approved in seconds.</span></li>` : ''}<li><b>Request your scooter</b><span>Add a photo of your driver's license. You pay only after the shop approves.</span></li></ol>`;
+  if (!session) return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Sign up and verify your ID to rent</b><span>You need an account with a verified ID before you can request a scooter.</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="openSignUp(()=>{closeSheet();renderRides()})">Create account</button><button class="btn ghost sm" type="button" onclick="openSignIn(()=>{closeSheet();renderRides()})">Log in</button></div></div>`;
+  if (v === 'pending') return `<div class="rgate wait"><div class="rghead">${ic('clock', 20)}<div><b>Your ID is being reviewed</b><span>You can request a scooter as soon as it is approved. We'll notify you in the app and by email.</span></div></div></div>`;
+  return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to rent</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that match are approved in seconds.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();renderRides()})">${ic('upload', 15)} Upload my ID</button></div></div>`;
+}
 function renderRides() {
   const list = CAT.rentals.units.filter(u => u.active && inTown(townOf(u)));
+  if ($('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
   $('#ridesGrid').innerHTML = list.map(rideCard).join('') || emptyTown('scooter rentals');
   $('#homeRides').innerHTML = list.map(rideCard).join('') || emptyTown('scooter rentals');
   setTxt('#hRides', list.length ? list.length + ' scooters · from ' + peso(Math.min(...list.map(u => u.dailyRate))) + '/day' : '');
@@ -228,6 +238,7 @@ function openRide(id) {
     <div class="field mt"><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
     <div class="sum mt rspots"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}${spot.pickupAt ? `<a href="${mapsUrl(spot.pickupAt.lat, spot.pickupAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}${spot.retAt ? `<a href="${mapsUrl(spot.retAt.lat, spot.retAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div></div>
     <div class="sum" id="kSum"></div><div class="err" id="kErr"></div>
+    ${rentGateHtml(true)}
     <div class="field mt"><label>Message to the shop (optional)</label><textarea id="kMsg" rows="2" maxlength="500" placeholder="Pick-up time changes, questions"></textarea></div>
     <button class="btn full mt" id="kAdd">${ic('chat', 16)} Request to book</button>
     <p class="note">Next you'll upload your driver's license. The shop checks it and answers within 24 hours; you pay the ${CAT.business.downpaymentPct}% downpayment only after they approve.</p>
@@ -1492,6 +1503,7 @@ function go(v, push = true) {
   document.body.classList.toggle('subview', v !== 'home');
   document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + v));
   document.querySelectorAll('.nav [data-go],.bnav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
+  if (v === 'rentals' && $('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
   if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();
   renderBadges(); window.scrollTo(0, 0);
   if (push) { try { history.replaceState(history.state, '', '#' + v); } catch (e) { } }
