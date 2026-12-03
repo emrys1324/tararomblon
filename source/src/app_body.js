@@ -802,8 +802,12 @@ async function wirePromo(amounts, onChange) {
       return `<div class="ptrow">${ic('star')}<div><b>${esc(r.name)} reward points: ${r.balance}</b>
         <span class="hint">${short ? `Redeem points once you reach ${P.minRedeem} points. You need ${short} more.` : `Redeem in steps of ${P.redeemStep} points (1 point = ${peso(P.pointValue)} off).`}${earn ? ` You'll earn ${earn} point${earn === 1 ? '' : 's'} when this is completed.` : ''}</span>
         ${PROMO.mobile ? `<span class="hint">Points are linked to your mobile number ${esc(PROMO.mobile)}.</span>` : ''}</div>
-        <select data-redeem="${esc(r.bizId)}" ${opts.length ? '' : 'disabled'}><option value="0">${opts.length ? "Don't redeem points" : 'Redeem points (from ' + P.minRedeem + ' points)'}</option>${opts.map(o => `<option value="${o}" ${+PROMO.redeem[r.bizId] === o ? 'selected' : ''}>Redeem ${o} points (-${peso(o * P.pointValue)})</option>`).join('')}</select></div>`; }).join('');
-    document.querySelectorAll('[data-redeem]').forEach(x => x.onchange = () => { PROMO.redeem[x.dataset.redeem] = +x.value; pts(); onChange(); });
+        ${opts.length ? `<div class="rdm"><label for="rdm-${esc(r.bizId)}">Points to redeem <span class="hint">(${opts.length > 1 ? 'min ' + opts[0] + ', ' : ''}max ${opts[opts.length - 1]})</span></label><div class="rdmrow"><input id="rdm-${esc(r.bizId)}" type="number" inputmode="numeric" min="0" max="${opts[opts.length - 1]}" step="${Math.max(1, +P.redeemStep || 1)}" placeholder="0" value="${+PROMO.redeem[r.bizId] || ''}" data-redeem="${esc(r.bizId)}" data-max="${opts[opts.length - 1]}"><button type="button" class="btn ghost sm" data-rmax="${esc(r.bizId)}">Max</button></div><span class="hint">${+PROMO.redeem[r.bizId] ? `${peso(PROMO.redeem[r.bizId] * P.pointValue)} off this order` : `Up to ${peso(opts[opts.length - 1] * P.pointValue)} off this order`}</span></div>` : `<span class="hint">Redeem points from ${P.minRedeem} points.</span>`}</div>`; }).join('');
+    const setRedeem = (id, v) => { const r = list.find(z => z.bizId === id), P = r.program, mn = +P.minRedeem || 0, st = Math.max(1, +P.redeemStep || 1), mx = +document.querySelector(`[data-redeem="${id}"]`).dataset.max || 0;
+      v = Math.floor(+v || 0); if (v > mx) v = mx; if (v < mn) v = 0; if (v) v = Math.min(mx, mn + Math.floor((v - mn) / st) * st);
+      PROMO.redeem[id] = v; pts(); onChange(); };
+    document.querySelectorAll('[data-redeem]').forEach(x => x.onchange = () => setRedeem(x.dataset.redeem, x.value));
+    document.querySelectorAll('[data-rmax]').forEach(x => x.onclick = () => setRedeem(x.dataset.rmax, 1e9));
     document.querySelectorAll('[data-stamp]').forEach(x => x.onchange = () => { const id = x.dataset.stamp; if (x.checked) PROMO.stamp[id] = 1; else delete PROMO.stamp[id]; pts(); onChange(); });
   };
   $('#pcBtn').onclick = async () => {
