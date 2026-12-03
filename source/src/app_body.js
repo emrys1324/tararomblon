@@ -83,6 +83,7 @@ function renderSoon() {
 function renderStays() {
   renderSoon();
   if (!isLive('stays')) { $('#staysGrid').innerHTML = soonBlock('home', 'Stays are coming soon', 'Beach houses, resorts and homestays across Romblon, bookable right here. Meanwhile, order food or rent a scooter.'); $('#homeStays').innerHTML = ''; setTxt('#hStays', ''); return; }
+  if ($('#stayGate')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
   const list = CAT.stays.filter(s => s.active && inTown(townOf(s)));
   const g = +S.guests;
   $('#staysGrid').innerHTML = !list.length ? emptyTown('stays') : list.filter(s => s.maxGuests >= g).map(stayCard).join('') || `<div class="empty" style="grid-column:1/-1">No accommodation in ${esc(locLabel())} fits ${g} guests.</div>`;
@@ -151,6 +152,7 @@ function openStay(id) {
     <div class="rpick" id="bPick"></div>
     <div class="field mt"><label>Number of guests</label><select id="bG">${Array.from({ length: st.maxGuests }, (_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(+S.guests, st.maxGuests) ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('')}</select></div>
     <div class="sum" id="bSum"></div><div class="err" id="bErr"></div>
+    ${rentGateHtml(true, 'stay')}
     ${st.instantBook === false ? `<div class="field mt"><label>Message to the host (optional)</label><textarea id="bMsg" rows="2" maxlength="500" placeholder="Who is coming, arrival time, any questions"></textarea></div>
       <button class="btn full mt" id="bReq">${ic('chat', 16)} Request to book</button>
       <p class="note">The host reviews your request within 24 hours. You pay the ${CAT.business.downpaymentPct}% downpayment only after they approve; the dates are held for you meanwhile.</p>`
@@ -212,13 +214,14 @@ function rideCard(u) {
   <div class="price">${Pricing.promo(u) ? `<span class="was">${peso(u.dailyRate)}</span>` : ''}<b>${peso(Pricing.off(u.dailyRate, Pricing.promo(u)))}</b> / 24 hrs${Pricing.promo(u) ? `<span class="promo">-${Pricing.promo(u)}%</span>` : ''}${q.ok ? ` · ${peso(Pricing.off(q.base + q.extra, Pricing.promo(u)))} for your dates` : ''}</div></div></button>`;
 }
 /* renting needs an account and a verified ID: tell visitors what to do before they pick a vehicle */
-function rentGateHtml(compact) {
+function rentGateHtml(compact, kind) {
+  const stay = kind === 'stay', what = stay ? 'book a stay' : 'rent', thing = stay ? 'book a stay' : 'request a scooter', redo = stay ? 'renderStays()' : 'renderRides()';
   const needId = SET().requireIdVerification, v = session && session.profile ? ((session.profile.verify || {}).status || 'unverified') : '';
   if (session && session.profile && (!needId || v === 'verified')) return '';
-  const steps = `<ol class="gsteps"><li class="${session ? 'done' : ''}"><b>Create an account</b><span>Free, with your email or Google.</span></li>${needId ? `<li class="${v === 'pending' ? 'wait' : ''}"><b>Verify your account</b><span>Upload a valid government ID. IDs that match are approved in seconds.</span></li>` : ''}<li><b>Request your scooter</b><span>Add a photo of your driver's license. You pay only after the shop approves.</span></li></ol>`;
-  if (!session) return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Sign up and verify your ID to rent</b><span>You need an account with a verified ID before you can request a scooter.</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="openSignUp(()=>{closeSheet();renderRides()})">Create account</button><button class="btn ghost sm" type="button" onclick="openSignIn(()=>{closeSheet();renderRides()})">Log in</button></div></div>`;
-  if (v === 'pending') return `<div class="rgate wait"><div class="rghead">${ic('clock', 20)}<div><b>Your ID is being reviewed</b><span>You can request a scooter as soon as it is approved. We'll notify you in the app and by email.</span></div></div></div>`;
-  return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to rent</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that match are approved in seconds.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();renderRides()})">${ic('upload', 15)} Upload my ID</button></div></div>`;
+  const steps = `<ol class="gsteps"><li class="${session ? 'done' : ''}"><b>Create an account</b><span>Free, with your email or Google.</span></li>${needId ? `<li class="${v === 'pending' ? 'wait' : ''}"><b>Verify your account</b><span>Upload a valid government ID. IDs that match are approved in seconds.</span></li>` : ''}${stay ? `<li><b>Book your stay</b><span>Book now and pay the downpayment, or send a request when the host approves bookings first.</span></li>` : `<li><b>Request your scooter</b><span>Add a photo of your driver's license. You pay only after the shop approves.</span></li>`}</ol>`;
+  if (!session) return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Sign up and verify your ID to ${what}</b><span>You need an account with a verified ID before you can ${thing}.</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="openSignUp(()=>{closeSheet();${redo}})">Create account</button><button class="btn ghost sm" type="button" onclick="openSignIn(()=>{closeSheet();${redo}})">Log in</button></div></div>`;
+  if (v === 'pending') return `<div class="rgate wait"><div class="rghead">${ic('clock', 20)}<div><b>Your ID is being reviewed</b><span>You can ${thing} as soon as it is approved. We'll notify you in the app and by email.</span></div></div></div>`;
+  return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to ${what}</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that match are approved in seconds.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();${redo}})">${ic('upload', 15)} Upload my ID</button></div></div>`;
 }
 function renderRides() {
   const list = CAT.rentals.units.filter(u => u.active && inTown(townOf(u)));
@@ -1504,6 +1507,7 @@ function go(v, push = true) {
   document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + v));
   document.querySelectorAll('.nav [data-go],.bnav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   if (v === 'rentals' && $('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
+  if (v === 'stays' && $('#stayGate') && isLive('stays')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
   if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();
   renderBadges(); window.scrollTo(0, 0);
   if (push) { try { history.replaceState(history.state, '', '#' + v); } catch (e) { } }
