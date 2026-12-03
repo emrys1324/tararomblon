@@ -722,8 +722,21 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await fails('custResubmitLicense', { token: cust, ref: rb.refs[0], licensePhoto: IMG }, /not waiting/);
     await ok('setStatus', { token: rbm, ref: rb.refs[0], status: 'Awaiting Payment' });
     assert(rbd().hitpayId && rbd().payDeadline && DB.events.some(r => r.data.ref === rb.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /Approved by the shop/.test(r.data.text)), 'shop approves: customer gets the payment link (24 hours to pay)');
+    await fails('mSaveAuto', { token: rbm, auto: { rent: { confirm: { on: true, text: '' } } } }, /booking confirmation message/);
+    await ok('mSaveAuto', { token: rbm, auto: { rent: { confirm: { on: true, text: 'Hi {name}! Your {vehicle} is booked for {pickup}. Pick it up at {pickupPlace}. Balance: {balance}.' }, before: { on: true, days: 1, text: 'See you soon, {name}.' }, ret: { on: true, hours: 2, text: 'Please return the {vehicle} to {returnPlace} by {return}.' }, after: { on: true, text: 'Thank you for riding with {business}, {name}!' } } } });
+    assert((await ok('mAuto', { token: rbm })).auto.rent.ret.hours === 2, 'rental shop saves its rental messages');
+    const rMsgs = k => DB.messages.map(r => r.data).filter(m => m.threadId === 'T-' + rb.refs[0] && m.auto === 'rent-' + k);
+    const rcM = MAILS.length, rCron = async () => { const r0 = mkRes(); await cronFn({ method: 'GET', headers: { authorization: 'Bearer ' + (process.env.CRON_SECRET || 'cron123') } }, r0); };
     HP[rbd().hitpayId].status = 'completed'; await ok('verifyPayment', { group: rbd().group });
     assert(rbd().status === 'Payment Confirmed' && Rules.next(rbd()) === 'Order Picked Up', 'paid: rental confirmed, next is pick-up');
+    assert(rMsgs('confirm').length === 1 && /^Hi Ana! Your .+ is booked for .+ Pick it up at .+\. Balance: P\d+\.$/.test(rMsgs('confirm')[0].text) && MAILS.slice(rcM).some(m => m.to[0] === 'ana@mail.com' && /Hi Ana! Your/.test(m.text)), 'booking confirmation message sent right away when paid (app and email), details filled in');
+    await ok('setStatus', { token: rbm, ref: rb.refs[0], status: 'Order Picked Up' });
+    assert(!rMsgs('ret').length, 'no return reminder yet');
+    const rbL = rbd().lines[0], soon = new Date(Date.now() + 8 * 36e5 + 60 * 6e4); rbL.end = soon.toISOString().slice(0, 16);   /* due back in an hour (Manila time) */
+    await rCron(); assert(rMsgs('ret').length === 1 && /Please return the .+ by /.test(rMsgs('ret')[0].text), 'return reminder sent 2 hours before the return time');
+    await rCron(); assert(rMsgs('ret').length === 1, 'reminder sent only once');
+    await ok('setStatus', { token: rbm, ref: rb.refs[0], status: 'Returned' });
+    assert(rMsgs('after').length === 1 && /Thank you for riding with/.test(rMsgs('after')[0].text), 'thank-you message after the return');
     const rbk2 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ ...rl, start: ph(70) + 'T09:00', end: ph(71) + 'T09:00' }] });
     await ok('mReturnRequest', { token: rbm, ref: rbk2.refs[0], reason: 'Wrong dates? We are closed that day.' });
     assert(DB.events.some(r => r.data.ref === rbk2.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /returned your request/.test(r.data.text)), 'customer is notified that the request was returned');
