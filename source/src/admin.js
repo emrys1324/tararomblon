@@ -14,6 +14,7 @@ const feeText = f => !f ? '0%' : f.type === 'fixed' ? peso(f.value) + ' per tran
 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
+  setTimeout(() => betaBanner('admin'), 800);
   try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; window.AI_MODEL = r.ai || null; if (r.catalog) CAT = r.catalog; } catch (e) { }
   CAT = Pricing.norm(CAT);
   CAT.businesses = CAT.businesses || clone(DEFAULT_CATALOG.businesses); CAT.settings = Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {});

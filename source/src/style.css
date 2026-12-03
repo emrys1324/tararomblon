@@ -805,3 +805,8 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .jointype button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-weight:700;font-size:12.5px;color:var(--ink,#1c2a44);text-align:center}
 .jointype button.on{border-color:var(--navy);background:var(--navy-l,#e8eef7);color:var(--navy)}
 .joinbox{text-align:center;padding:14px 4px 0}.joinbox .lmark{color:var(--coral)}.joinbox h3{margin:6px 0 4px;justify-content:center}.joinbox .btn{display:flex;justify-content:center;gap:6px;text-decoration:none}
+.betabar{position:fixed;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:65;display:flex;gap:10px;align-items:flex-start;background:var(--ink,#1c2a44);color:#fff;border-radius:14px;padding:12px 12px 12px 14px;font-size:13px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:620px;margin:0 auto}
+.betabar a{color:#ffd9a8;font-weight:700}.betabar .betatag{flex:none;background:var(--coral,#e8743c);color:#fff;font-weight:800;font-size:11px;letter-spacing:.06em;border-radius:6px;padding:2px 6px;margin-top:1px}
+.betabar .betatxt{flex:1;min-width:0}.betabar button{flex:none;background:#fff;color:var(--ink,#1c2a44);border:0;border-radius:10px;padding:7px 12px;font-weight:800}
+@media(min-width:900px){.betabar{bottom:20px}}
+.consent span{font-size:12.5px;line-height:1.45}.consent a{font-weight:700}

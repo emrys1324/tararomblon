@@ -10,6 +10,7 @@ const actor = () => ({ role: MP.me.role, bizId: MP.me.bizId, email: MP.me.email 
 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
+  setTimeout(() => betaBanner('merchant'), 800);
   try { const r = await api('getCatalog'); if (r.catalog) CAT = r.catalog; } catch (e) { }
   CAT = Pricing.norm(CAT);
   const s = await restoreStaff('tr5_staff_merchant', me => ['manager', 'staff', 'applicant'].includes(me.role));

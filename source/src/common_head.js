@@ -157,3 +157,34 @@ const photoOr = (url, icon, cls) => url ? `<img src="${esc(url)}" alt="" loading
 /* GCash number shown masked (0917 ••• 4567) */
 const gcMask = n => { n = String(n || ''); return n.length >= 8 ? n.slice(0, 4) + ' ••• ' + n.slice(-4) : n; };
 const gcFull = n => { n = String(n || ''); return n.length === 11 ? n.slice(0, 4) + ' ' + n.slice(4, 7) + ' ' + n.slice(7) : n; };
+
+/* ===== Beta notice and privacy notice (shown in every app) ===== */
+const PRIVACY_VERSION = '2026-12';
+const BETA_TEXT = 'Tara Romblon is in beta. We are still testing and improving the app, so some features may change or not work as expected. Payments, bookings and orders are real. If something looks wrong, message us and we will fix it quickly.';
+const CONSENT_TEXT = 'I have read the Privacy Notice and I allow Tara Romblon to collect and use my personal information (name, contact details, ID and license photos, location for deliveries, bookings, payments and messages) to provide its services, as described in the notice and under the Data Privacy Act of 2012.';
+function privacySections() {
+  const mail = (typeof CAT !== 'undefined' && CAT.business && CAT.business.email) || 'our support email';
+  return [
+    ['Who we are', `Tara Romblon is operated by Beyond Tech Solutions. We connect customers with local stays, scooter rentals, food stores, tours and delivery riders in Romblon. For privacy questions or requests, email ${mail}.`],
+    ['What we collect', '• Account details: name, email, mobile number, password (stored encrypted) and, if you add it, your birthday.\n• Identity checks: a photo of your government ID, and for rentals, your driver\'s license. Riders also give their license, vehicle and plate details.\n• Bookings and orders: what you book or order, dates, guests, messages and notes.\n• Location: the delivery pin you choose; for riders, live location only while delivering.\n• Payments: amounts and status. Card and e-wallet details are entered on HitPay\'s secure page; we do not see or store them.\n• Device and usage: notification settings, app errors and basic logs to keep the app working.'],
+    ['How we use it', '• To create your account, process bookings, orders, deliveries, payments and refunds.\n• To verify your identity (for stays and rentals) and keep bookings safe.\n• To send updates about your bookings and orders by app notification and email.\n• To answer messages, prevent fraud and fix problems.\nWe do not sell your personal information.'],
+    ['Who we share it with', '• The business you book or order from: your name, contact details and booking details; rental shops also see your ID and driver\'s license.\n• Your rider: your name, mobile number and delivery location.\n• Service providers that run the app for us: HitPay (payments), Supabase and Vercel (secure storage and hosting), Resend (emails), Google (maps, sign-in and the automatic ID photo check).\n• Government authorities, only when the law requires it.'],
+    ['How long we keep it', 'We keep your account while it is active. Booking, order and payment records are kept as long as the law and tax rules require. ID photos are deleted when you delete your account.'],
+    ['Your rights', 'Under the Data Privacy Act of 2012 (RA 10173) you can ask to see, correct or delete your personal information, object to its use, and withdraw your consent. You can delete your account any time in Account > Settings. You can also file a complaint with the National Privacy Commission.'],
+    ['Changes to this notice', 'If we change how we use your information, we will update this notice and ask for your consent again when needed. Version ' + PRIVACY_VERSION + '.']
+  ];
+}
+function openPrivacy() {
+  openSheet(`<div class="sbody"><span class="brandl">Tara Romblon</span><h2>Privacy Notice</h2><p class="meta" style="margin-top:4px">How we collect, use and protect your personal information.</p>
+    ${privacySections().map(s => `<h3 class="mt">${esc(s[0])}</h3><p class="meta" style="white-space:pre-line">${esc(s[1])}</p>`).join('')}
+    <button class="btn full mt" onclick="closeSheet()">Close</button></div>`);
+}
+function consentBox(id) { return `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${esc(CONSENT_TEXT).replace('Privacy Notice', '<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a>')}</span></label>`; }
+/* beta banner: once per device until dismissed */
+function betaBanner(key) {
+  let seen = false; try { seen = localStorage.getItem('tr_beta_' + key) === PRIVACY_VERSION; } catch (e) { }
+  if (seen || document.getElementById('betaBar')) return;
+  const b = document.createElement('div'); b.id = 'betaBar'; b.className = 'betabar'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span class="betatag">BETA</span><span class="betatxt">${esc(BETA_TEXT)} <a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a></span><button type="button" aria-label="Close" onclick="try{localStorage.setItem('tr_beta_${key}','${PRIVACY_VERSION}')}catch(e){};this.parentNode.remove()">OK</button>`;
+  document.body.appendChild(b);
+}

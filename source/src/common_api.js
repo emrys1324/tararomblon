@@ -228,7 +228,7 @@ function merchantSignup(onDone) {
     <div class="field mt"><label>Mobile number</label><input id="suP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
     <div class="field mt"><label>Email (you'll log in with this)</label><input id="suE" type="email" autocomplete="email" placeholder="you@business.com"></div>
     ${pwField('suW', 'Password (at least 8 characters)', 'new-password')}${pwField('suW2', 'Confirm password', 'new-password')}
-    <label class="check mt"><input type="checkbox" id="suAg"><span>I agree to the Tara Romblon merchant terms and privacy policy.</span></label>
+    <label class="check mt"><input type="checkbox" id="suAg"><span>I agree to the Tara Romblon merchant terms.</span></label>${consentBox('suCon')}
     <div class="err" id="suErr"></div><button class="btn navy full mt" id="suGo">Create account</button>
     <p class="meta swap">Already have an account? <button class="link" type="button" id="suIn">Log in</button></p></div>`;
   wireEyes();
@@ -240,6 +240,7 @@ function merchantSignup(onDone) {
     if (!validPhone(d.phone)) return (er.textContent = 'Enter a valid PH mobile number (e.g. 0917 123 4567).'); if (!validEmail(d.email)) return (er.textContent = 'Enter a valid email address.');
     if (d.password.length < 8) return (er.textContent = 'Password must be at least 8 characters.'); if (d.password !== $('#suW2').value) return (er.textContent = 'The passwords do not match.');
     if (!$('#suAg').checked) return (er.textContent = 'Please agree to the merchant terms.');
+    if (!$('#suCon').checked) return (er.textContent = 'Please tick the box to allow us to collect and use your data, so we can create your account.'); d.consent = true;
     loading(true, 'Creating your account…');
     try { const r = await api('merchantSignup', d); store('tr5_staff_merchant', { token: r.token, me: r.me }); loading(false); toast('Account created. Let’s set up your business.'); onDone({ token: r.token, me: r.me }); window.scrollTo(0, 0); }
     catch (x) { loading(false); er.textContent = x.message.replace(/^NO_PASSWORD: /, ''); } };

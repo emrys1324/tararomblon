@@ -13,6 +13,7 @@
       : ['businessName', 'type', 'town', 'address', 'contactName', 'position', 'phone', 'email', 'website', 'registration', 'permits', 'capacity', 'priceRange', 'description', 'startDate', 'heardFrom'];
     keys.forEach(function (k) { a[k] = str(f[k], k === 'description' || k === 'experience' ? 1500 : 200); });
     a.email = low(a.email); a.photos = [];
+    if (f.consent) a.consent = { at: now(), v: PRIVACY_V };
     if (rider) {
       a.pw = pwr;
       a.licenseFile = (await env.files.save(f.licensePhoto, 'license-' + a.email, true)).id;
@@ -53,7 +54,8 @@
     var c = await env.db.get(T.cust, e);
     if (c && c.pw) err('An account with this email already exists. Log in instead.');
     if (c) err('NO_PASSWORD: This email already has an account without a password. Tap "Forgot password?" to set one.');
-    c = { id: e, email: e, name: str(p.name, 120), phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'password', pw: await makePw(p.password) };
+    if (!p.consent) err('Please allow us to collect and use your data (tick the box) to create your account.');
+    c = { id: e, email: e, name: str(p.name, 120), phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'password', pw: await makePw(p.password), consent: { at: now(), v: PRIVACY_V } };
     var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: true };
   };
   A.login = async function (p) {
@@ -86,6 +88,7 @@
     var mob = Rules.mobile(pr.phone); if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
     if ((await env.db.all(T.cust)).some(function (x) { return x.email !== c.email && Rules.mobile(x.phone) === mob; })) err('This mobile number is already registered to another account. Sign in with that account, or use a different number.');
     c.name = String(pr.name).slice(0, 120); c.phone = mob; if (pr.address != null) c.address = String(pr.address).slice(0, 300); c.updated = now();
+    if (pr.consent && !c.consent) c.consent = { at: now(), v: PRIVACY_V };
     if (pr.birthday != null) { if (pr.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(pr.birthday)) err('Enter a valid birthday.'); c.birthday = pr.birthday || ''; }
     await env.db.put(T.cust, c); await lvProfileSync(c); return { profile: pubCust(c) };
   };
