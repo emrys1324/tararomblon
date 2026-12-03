@@ -1294,7 +1294,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await fails('mBlock', { token: hmgr, stayId: sid, start: ph(301), end: ph(300) }, /first and last night/);
   await fails('mBlock', { token: hmgr, stayId: sid, start: ph(-3), end: ph(-1) }, /today or later/);
   await fails('mBlock', { token: hmgr, stayId: sid, start: ph(199), end: ph(201) }, /include a booking/);
-  await fails('mBlock', { token: pm2, stayId: sid, start: ph(300), end: ph(303) }, /Stay not found/);
+  await fails('mBlock', { token: pm2, stayId: sid, start: ph(300), end: ph(303) }, /Stay or vehicle not found/);
   await fails('mBlock', { token: cust, stayId: sid, start: ph(300), end: ph(303) }, /.+/);
   const bkB = await ok('mBlock', { token: hmgr, stayId: sid, start: ph(300), end: ph(303), note: 'Roof repairs' });
   await fails('mBlock', { token: hmgr, stayId: sid, start: ph(302), end: ph(304) }, /already blocked/);
@@ -1407,6 +1407,22 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('mSaveTeam', { token: hm4, team: tRS.map(u => ({ email: u.email, name: u.name, role: u.role })) });
   assert(!(await ok('mTeam', { token: hm4 })).team.some(u => u.email === 'rider@tara.ph') && DB.staff.find(r => r.id === 'rider@tara.ph').data.role === 'rider', 'removing them from the team leaves the rider account');
   await fails('staffMe', { token: rsV.token }, /.+/).catch(() => {});
+
+  console.log('Merchant Admin blocks dates for a rental vehicle');
+  const bm5 = await staffLogin('mgr@baybayin.ph', 'merchant'), vU = (await ok('getCatalog')).catalog.rentals.units.find(u => u.bizId === 'baybayin');
+  await ok('mSaveTeam', { token: bm5, team: (await ok('mTeam', { token: bm5 })).team.map(u => ({ email: u.email, name: u.name, role: u.role })).concat([{ email: 'helper@baybayin.ph', name: 'Helper', role: 'staff' }]) });
+  const bStaff = await staffLogin('helper@baybayin.ph', 'merchant');
+  await fails('mBlock', { token: bStaff, itemId: vU.id, start: ph(500), end: ph(502) }, /Only the Merchant Admin/);
+  assert((await ok('mBlocks', { token: bStaff })).blocks[vU.id], 'staff can see blocked dates');
+  await fails('mBlock', { token: hm4, itemId: vU.id, start: ph(500), end: ph(502) }, /not found/);
+  const vb = await ok('mBlock', { token: bm5, itemId: vU.id, start: ph(500), end: ph(502), note: 'Engine service' });
+  assert(vb.block.type === 'rental' && (await ok('mBlocks', { token: bm5 })).blocks[vU.id].some(e => e.id === vb.block.id), 'Merchant Admin blocks two days for a vehicle');
+  assert((await ok('availability')).busy.some(x => x.type === 'rental' && x.itemId === vU.id && x.start === ph(500) + 'T00:00' && x.end === ph(502) + 'T00:00'), 'customers see the vehicle as unavailable on the blocked days');
+  await fails('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', request: true, licensePhoto: IMG, rentalTerms: { at: new Date().toISOString() }, lines: [{ type: 'rental', itemId: vU.id, start: ph(501) + 'T09:00', end: ph(501) + 'T17:00', helmets: 1 }] }, /already booked/);
+  const vOk = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', request: true, licensePhoto: IMG, rentalTerms: { at: new Date().toISOString() }, lines: [{ type: 'rental', itemId: vU.id, start: ph(502) + 'T09:00', end: ph(502) + 'T17:00', helmets: 1 }] });
+  assert(vOk.refs.length === 1, 'the day after the block can be booked');
+  await fails('mBlock', { token: bm5, itemId: vU.id, start: ph(502), end: ph(503) }, /include a booking/);
+  await ok('mUnblock', { token: bm5, itemId: vU.id, id: vb.block.id }); assert(!(await ok('availability')).busy.some(x => x.itemId === vU.id && x.start === ph(500) + 'T00:00'), 'unblocked days are free again');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

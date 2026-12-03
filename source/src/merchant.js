@@ -317,7 +317,7 @@ function calLines() { const out = []; calBookings().forEach(b => b.lines.forEach
 const onDay = (x, d) => x.l.type === 'stay' ? x.s <= d && d < x.e : x.s <= d && d <= x.e;
 const unitText = l => l.type === 'stay' ? l.label : l.type === 'rental' ? l.label : l.label + ' · ' + l.pax + ' pax';
 function vCalendar() {
-  const myStays = CAT.stays.filter(x => x.bizId === MP.me.bizId);
+  const myStays = CAT.stays.filter(x => x.bizId === MP.me.bizId).map(x => ({ ...x, kind: 'stay' })).concat(CAT.rentals.units.filter(x => x.bizId === MP.me.bizId).map(x => ({ ...x, kind: 'rental' })));   /* stays and rental vehicles */
   if (myStays.length && !MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'calendar') vCalendar(); }).catch(() => {}); }
   const BL = []; Object.keys(MP.blocks || {}).forEach(id => { const st = myStays.find(x => x.id === id); if (st && (!MP.cal.unit || MP.cal.unit === id)) (MP.blocks[id] || []).forEach(e => BL.push({ ...e, stayId: id, name: st.name })); });
   const blockOn = d => BL.filter(e => e.start <= d && d < e.end);
@@ -339,8 +339,8 @@ function vCalendar() {
       ${units.length > 1 ? `<select onchange="MP.cal.unit=this.value;vCalendar()" style="border:1.5px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px"><option value="">All units</option>${units.map(u => `<option value="${esc(u.id)}" ${MP.cal.unit === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}</div>
       <div class="cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="dh">${d}</div>`).join('')}${cells}</div></div>
     <div class="acard callist"><h3>${fmtD(C.day)} <span class="hint">${dayList.length} booking${dayList.length === 1 ? '' : 's'}</span></h3>${dayList.map(row).join('') || '<p class="meta">No bookings on this day.</p>'}
-      ${blockOn(C.day).map(e => `<div class="xrow"><div class="xi">${ic('x')}</div><div><b>Blocked · ${esc(e.name)}</b><span>${esc(fmtD(e.start))} to ${esc(fmtD(addDays(e.end, -1)))} (last night)${e.note ? ' · ' + esc(e.note) : ''} · by ${esc(e.by)}</span></div><div><button class="btn ghost sm" data-unblock="${esc(e.stayId)}|${esc(e.id)}">Unblock</button></div></div>`).join('')}
-      ${myStays.length && C.day >= today ? `<button class="btn ghost sm mt" id="blkNew">${ic('cal', 14)} Block dates</button>` : ''}</div>
+      ${blockOn(C.day).map(e => `<div class="xrow"><div class="xi">${ic('x')}</div><div><b>Blocked · ${esc(e.name)}</b><span>${esc(fmtD(e.start))} to ${esc(fmtD(addDays(e.end, -1)))} (last ${e.type === 'rental' ? 'day' : 'night'})${e.note ? ' · ' + esc(e.note) : ''} · by ${esc(e.by)}</span></div><div>${isAdm() ? `<button class="btn ghost sm" data-unblock="${esc(e.stayId)}|${esc(e.id)}">Unblock</button>` : ''}</div></div>`).join('')}
+      ${myStays.length && C.day >= today && isAdm() ? `<button class="btn ghost sm mt" id="blkNew">${ic('cal', 14)} Block dates</button>` : ''}</div>
     <div class="acard callist"><h3>Current & upcoming <span class="hint">${upcoming.length}</span></h3>${upcoming.map(row).join('') || '<p class="meta">No current or upcoming bookings.</p>'}</div>`;
   document.querySelectorAll('[data-unblock]').forEach(b => b.onclick = async () => { const [stayId, id] = b.dataset.unblock.split('|');
     try { const r = await api('mUnblock', { token: MP.token, stayId, id }); MP.blocks[stayId] = r.blocks; toast('Dates unblocked. Guests can book them again.'); vCalendar(); } catch (x) { toast(x.message); } });
@@ -350,13 +350,16 @@ function vCalendar() {
 /* host blocks nights by hand: guests cannot book them (also sent to Airbnb / Booking.com through the calendar export link) */
 function blockSheet(stays, day) {
   const sel = stays.find(x => x.id === MP.cal.unit) || stays[0];
-  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Block dates</h2><p class="meta" style="margin-top:4px">Guests can't book blocked nights. Use it for repairs, private use or bookings taken outside the app.</p>
-    ${stays.length > 1 ? `<div class="field mt"><label>Stay</label><select id="bkStay">${stays.map(x => `<option value="${esc(x.id)}" ${x.id === sel.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : `<p class="mt"><b>${esc(sel.name)}</b></p>`}
-    <div class="row2"><div class="field mt"><label>First night</label><input type="date" id="bkFrom" min="${today}" value="${day}"></div><div class="field mt"><label>Last night</label><input type="date" id="bkTo" min="${today}" value="${day}"></div></div>
-    <div class="field mt"><label>Reason (only you see this)</label><input id="bkNote" maxlength="80" placeholder="e.g. Roof repairs, family visit"></div>
-    <p class="hint" id="bkSum"></p><div class="err" id="bkErr"></div><button class="btn full mt" id="bkGo">Block these nights</button></div>`);
-  const sum = () => { const a = $('#bkFrom').value, b = $('#bkTo').value; if ($('#bkTo').value < a) $('#bkTo').value = a; const n = a && b ? Math.round((new Date(b) - new Date(a)) / 864e5) + 1 : 0; $('#bkSum').textContent = n > 0 ? n + ' night' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ' (guests could check out on ' + fmtD(addDays(b, 1)) + ').' : ''; };
-  ['bkFrom', 'bkTo'].forEach(i => $('#' + i).addEventListener('change', sum)); sum();
+  const kinds = [...new Set(stays.map(x => x.kind))], lbl = x => (kinds.length > 1 ? (x.kind === 'rental' ? 'Vehicle: ' : 'Stay: ') : '') + x.name;
+  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Block dates</h2><p class="meta" style="margin-top:4px">Customers can't book blocked dates. Use it for repairs, maintenance, private use or bookings taken outside the app.</p>
+    ${stays.length > 1 ? `<div class="field mt"><label>${kinds.length > 1 ? 'Stay or vehicle' : kinds[0] === 'rental' ? 'Vehicle' : 'Stay'}</label><select id="bkStay">${stays.map(x => `<option value="${esc(x.id)}" ${x.id === sel.id ? 'selected' : ''}>${esc(lbl(x))}</option>`).join('')}</select></div>` : `<p class="mt"><b>${esc(sel.name)}</b></p>`}
+    <div class="row2"><div class="field mt"><label id="bkL1">First night</label><input type="date" id="bkFrom" min="${today}" value="${day}"></div><div class="field mt"><label id="bkL2">Last night</label><input type="date" id="bkTo" min="${today}" value="${day}"></div></div>
+    <div class="field mt"><label>Reason (only your team sees this)</label><input id="bkNote" maxlength="80" placeholder="e.g. Roof repairs, scooter maintenance"></div>
+    <p class="hint" id="bkSum"></p><div class="err" id="bkErr"></div><button class="btn full mt" id="bkGo">Block these dates</button></div>`);
+  const cur = () => stays.find(x => x.id === ($('#bkStay') ? $('#bkStay').value : sel.id)) || sel;
+  const sum = () => { const a = $('#bkFrom').value, b = $('#bkTo').value, veh = cur().kind === 'rental'; if ($('#bkTo').value < a) $('#bkTo').value = a; $('#bkL1').textContent = veh ? 'First day' : 'First night'; $('#bkL2').textContent = veh ? 'Last day' : 'Last night';
+    const n = a && b ? Math.round((new Date(b) - new Date(a)) / 864e5) + 1 : 0; $('#bkSum').textContent = n > 0 ? (veh ? n + ' day' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ', all day.' : n + ' night' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ' (guests could check out on ' + fmtD(addDays(b, 1)) + ').') : ''; };
+  ['bkFrom', 'bkTo', 'bkStay'].forEach(i => $('#' + i) && $('#' + i).addEventListener('change', sum)); sum();
   $('#bkGo').onclick = async () => { const stayId = $('#bkStay') ? $('#bkStay').value : sel.id;
     loading(true, 'Blocking…'); try { const r = await api('mBlock', { token: MP.token, stayId, start: $('#bkFrom').value, end: addDays($('#bkTo').value, 1), note: $('#bkNote').value }); loading(false); MP.blocks[stayId] = r.blocks; closeSheet(); toast('Dates blocked'); vCalendar(); }
     catch (x) { loading(false); $('#bkErr').textContent = x.message; } };

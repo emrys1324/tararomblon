@@ -1593,7 +1593,7 @@ function createCore(env) {
     var own = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; })
       .reduce(function (o, b) { return o.concat(b.lines.map(function (l) { return { type: l.type, itemId: l.itemId, start: l.start, end: l.end }; })); }, []);
     var ext = []; try { var d = await icalData(false); Object.keys(d).forEach(function (id) { (d[id].events || []).forEach(function (e) { ext.push({ type: 'stay', itemId: id, start: e.start, end: e.end, ext: true }); }); }); } catch (x) { }
-    var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { blk.push({ type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
+    var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { blk.push(e.type === 'rental' ? { type: 'rental', itemId: id, start: e.start + 'T00:00', end: e.end + 'T00:00', blocked: true } : { type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
     return own.concat(ext, blk);
   }
   /* ---------- calendar sync (Airbnb, Booking.com, Vrbo, Google… any iCal link) ---------- */
@@ -3093,26 +3093,32 @@ function createCore(env) {
   };
   A.mUnschedule = async function (p) { var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); var S = (await env.db.kvGet('sched')) || [], s = S.filter(function (x) { return x.id === p.id && x.bizId === who.bizId; })[0];
     if (!s || s.status !== 'pending') err('This message was already sent or cancelled.'); s.status = 'cancelled'; s.sentAt = now(); await env.db.kvPut('sched', S); return {}; };
-  /* ---------- hosts block nights by hand (closed for repairs, private use…): treated like a booking everywhere ---------- */
+  /* ---------- the Merchant Admin blocks dates by hand for a stay or a rental vehicle (repairs, private use, bookings taken elsewhere): treated like a booking everywhere ---------- */
   async function blocksAll() { return (await env.db.kvGet('blocks')) || {}; }
-  function hostStay(cat, who, id) { var st = cat.stays.filter(function (x) { return x.id === id && x.bizId === who.bizId; })[0]; if (!st) err('Stay not found.'); return st; }
+  function hostItem(cat, who, id) {
+    var st = cat.stays.filter(function (x) { return x.id === id && x.bizId === who.bizId; })[0]; if (st) return { kind: 'stay', item: st };
+    var u = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === id && x.bizId === who.bizId; })[0]; if (u) return { kind: 'rental', item: u };
+    err('Stay or vehicle not found.');
+  }
   function hostOnly(who) { if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); }
+  function adminOnly(who) { if (who.role !== 'manager') err('Only the Merchant Admin can block or unblock dates.'); }
   A.mBlocks = async function (p) { var who = await auth(p.token, 'staff'); hostOnly(who); var cat = await catalog(), B = await blocksAll(), out = {};
-    cat.stays.filter(function (x) { return x.bizId === who.bizId; }).forEach(function (x) { out[x.id] = (B[x.id] || []).filter(function (e) { return e.end >= env.today(); }); }); return { blocks: out }; };
+    cat.stays.concat((cat.rentals || {}).units || []).filter(function (x) { return x.bizId === who.bizId; }).forEach(function (x) { out[x.id] = (B[x.id] || []).filter(function (e) { return e.end >= env.today(); }); }); return { blocks: out }; };
   A.mBlock = async function (p) {
-    var who = await auth(p.token, 'staff'); hostOnly(who); var cat = await catalog(), st = hostStay(cat, who, p.stayId), re = /^\d{4}-\d{2}-\d{2}$/;
-    var start = String(p.start || ''), end = String(p.end || ''); if (!re.test(start) || !re.test(end) || end <= start) err('Choose the first and last night to block.');
+    var who = await auth(p.token, 'staff'); hostOnly(who); adminOnly(who); var cat = await catalog(), H = hostItem(cat, who, p.stayId || p.itemId), id = H.item.id, re = /^\d{4}-\d{2}-\d{2}$/;
+    var start = String(p.start || ''), end = String(p.end || ''); if (!re.test(start) || !re.test(end) || end <= start) err(H.kind === 'stay' ? 'Choose the first and last night to block.' : 'Choose the first and last day to block.');
     if (start < env.today()) err('You can only block today or later.'); if (end > dayAdd(env.today(), 730)) err('You can block up to 2 years ahead.');
-    var clash = (await allBookings()).filter(function (b) { return b.kind === 'stay' && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(function (l) { return l.itemId === st.id && start < l.end && end > l.start; }); })[0];
+    var s0 = H.kind === 'rental' ? start + 'T00:00' : start, e0 = H.kind === 'rental' ? end + 'T00:00' : end;
+    var clash = (await allBookings()).filter(function (b) { return b.kind === H.kind && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(function (l) { return l.itemId === id && s0 < l.end && e0 > l.start; }); })[0];
     if (clash) err('These dates include a booking (' + clash.ref + ', ' + clash.customer.name + '). Cancel or move it first, or block other dates.');
-    var B = await blocksAll(), list = B[st.id] || [];
-    if (list.some(function (e) { return start < e.end && end > e.start; })) err('Some of these nights are already blocked.');
-    var e = { id: env.uuid().slice(0, 8), start: start, end: end, note: str(p.note, 80), by: who.name || who.email, at: now() };
-    B[st.id] = list.concat([e]).filter(function (x) { return x.end >= env.today(); }).sort(function (a, b) { return a.start.localeCompare(b.start); }); await env.db.kvPut('blocks', B);
-    return { block: e, blocks: B[st.id] };
+    var B = await blocksAll(), list = B[id] || [];
+    if (list.some(function (e) { return start < e.end && end > e.start; })) err('Some of these ' + (H.kind === 'stay' ? 'nights' : 'days') + ' are already blocked.');
+    var e = { id: env.uuid().slice(0, 8), type: H.kind, start: start, end: end, note: str(p.note, 80), by: who.name || who.email, at: now() };
+    B[id] = list.concat([e]).filter(function (x) { return x.end >= env.today(); }).sort(function (a, b) { return a.start.localeCompare(b.start); }); await env.db.kvPut('blocks', B);
+    return { block: e, blocks: B[id] };
   };
-  A.mUnblock = async function (p) { var who = await auth(p.token, 'staff'); hostOnly(who); var cat = await catalog(), st = hostStay(cat, who, p.stayId), B = await blocksAll(), list = B[st.id] || [];
-    if (!list.some(function (e) { return e.id === p.id; })) err('That block was already removed.'); B[st.id] = list.filter(function (e) { return e.id !== p.id; }); await env.db.kvPut('blocks', B); return { blocks: B[st.id] }; };
+  A.mUnblock = async function (p) { var who = await auth(p.token, 'staff'); hostOnly(who); adminOnly(who); var cat = await catalog(), id = hostItem(cat, who, p.stayId || p.itemId).item.id, B = await blocksAll(), list = B[id] || [];
+    if (!list.some(function (e) { return e.id === p.id; })) err('That block was already removed.'); B[id] = list.filter(function (e) { return e.id !== p.id; }); await env.db.kvPut('blocks', B); return { blocks: B[id] }; };
   /* ---------- merchants: sign up with a form (name, business, mobile, email, password) and log in with a password ---------- */
   A.merchantSignup = async function (p) {
     var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
