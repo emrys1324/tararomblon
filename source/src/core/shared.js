@@ -807,7 +807,7 @@
   function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId }); }); }
   A.viewUpload = async function (p) {
     var who = await auth(p.token), id = p.fileId, ok = who.role === 'super';
-    if (!ok && (who.role === 'manager' || who.role === 'staff')) ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && ((who.role === 'manager' && (b.idFile === id || b.proofFile === id)) || b.licenseFile === id); });
+    if (!ok && (who.role === 'manager' || who.role === 'staff')) ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && ((who.role === 'manager' && b.proofFile === id) || b.idFile === id || b.licenseFile === id); });   /* the business's staff can see the guest's ID and license for their own bookings */
     if (!ok) err('Not allowed.');
     return { dataUrl: await env.files.read(id) };
   };

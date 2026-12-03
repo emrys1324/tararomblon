@@ -510,3 +510,16 @@
     await env.cache.remove('lgn_merchant:' + e);
     var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
   };
+  /* ---------- rental requests: the shop sends the request back so the customer can upload a new driver's license photo ---------- */
+  A.mReturnRequest = async function (p) {
+    var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.');
+    var b = await getB(p.ref); if (!b || b.bizId !== who.bizId) err('Booking not found.');
+    if (b.status !== 'Requested' || b.kind !== 'rental') err('Only a rental request waiting for your approval can be returned.');
+    var reason = str(p.reason, 300); if (reason.length < 3) err('Tell the customer what to fix (e.g. the photo is blurry, the license is expired).');
+    var t = now(); b.returned = { at: t, reason: reason, by: who.name || who.email }; b.request.until = new Date(Date.parse(t) + 24 * 3600e3).toISOString();
+    b.history = (b.history || []).concat([{ at: t, status: b.status, by: who.name || who.email, role: who.role, note: 'Returned to the customer: ' + reason }]); b.updated = t; await env.db.put(T.book, b);
+    var cat = await catalog(), bn = bizName(cat, b.bizId);
+    await event('request', b.ref + ': ' + bn + ' needs a new photo of your driver\'s license: ' + reason + ' Upload it in My Bookings within 24 hours.', ['cust:' + b.email, 'super'], b.ref, b.bizId, ['cust:' + b.email],
+      'Action needed: new driver\'s license photo for ' + b.ref, 'Hi ' + (b.customer.name || '') + ',\n\n' + bn + ' checked your rental request and needs a new photo of your driver\'s license:\n\n' + reason + '\n\n' + summary(b) + '\n\nOpen My Bookings in the app and tap "Upload new license" within 24 hours, or the request expires. Nothing has been charged.', who.email);
+    return { booking: strip(b) };
+  };

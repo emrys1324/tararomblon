@@ -792,6 +792,7 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .mapsearch .gpac{width:100%}
 .rspots .l>span{white-space:nowrap;flex:0 0 auto;margin-right:10px}
 .lglinks{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin-top:12px}
+.rqline.rtnline{display:block}.rqline.rtnline b{display:inline}.rqline.rtnline .ic{vertical-align:-2px;margin-right:4px}
 
 </style>
 </head>
@@ -2263,7 +2264,7 @@ function createCore(env) {
   function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId }); }); }
   A.viewUpload = async function (p) {
     var who = await auth(p.token), id = p.fileId, ok = who.role === 'super';
-    if (!ok && (who.role === 'manager' || who.role === 'staff')) ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && ((who.role === 'manager' && (b.idFile === id || b.proofFile === id)) || b.licenseFile === id); });
+    if (!ok && (who.role === 'manager' || who.role === 'staff')) ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && ((who.role === 'manager' && b.proofFile === id) || b.idFile === id || b.licenseFile === id); });   /* the business's staff can see the guest's ID and license for their own bookings */
     if (!ok) err('Not allowed.');
     return { dataUrl: await env.files.read(id) };
   };
@@ -2645,6 +2646,20 @@ function createCore(env) {
     var log = (await env.db.kvGet('custDeleted')) || []; log.unshift({ at: now(), by: who.email, reason: str(p.reason, 200) }); await env.db.kvPut('custDeleted', log.slice(0, 200));
     await event('account', 'Customer account removed by ' + (who.name || who.email) + (p.reason ? ': ' + str(p.reason, 120) : ''), ['super'], '', '', [], '', '', who.email);
     return { ok: true, name: nm };
+  };
+  /* the customer sends a new driver's license photo after the shop returned the request */
+  A.custResubmitLicense = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (!b || b.email !== who.email) err('Booking not found.');
+    if (b.status !== 'Requested' || !b.returned || b.returned.resolvedAt) err('This request is not waiting for a new license photo.');
+    if (!p.licensePhoto) err("Please add a photo of your driver's license.");
+    var old = b.licenseFile, f = await env.files.save(p.licensePhoto, 'license-' + who.email, true), t = now();
+    b.licenseFile = f.id; b.returned.resolvedAt = t; b.request.until = new Date(Date.parse(t) + 24 * 3600e3).toISOString();
+    b.history = (b.history || []).concat([{ at: t, status: b.status, by: who.name || who.email, role: 'customer', note: "Uploaded a new driver's license photo" }]); b.updated = t; await env.db.put(T.book, b);
+    if (old && env.files.remove) { try { await env.files.remove(old); } catch (x) { } }
+    var cat = await catalog();
+    await event('request', b.ref + ': ' + (b.customer.name || 'The customer') + " uploaded a new driver's license photo. Approve or reject within 24 hours.", ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['biz:' + b.bizId],
+      'New license photo for ' + b.ref, (b.customer.name || '') + " uploaded a new photo of their driver's license for " + b.ref + ".\n\n" + summary(b) + "\n\nOpen the request in the Merchant app, tap View driver's license, then approve or reject it within 24 hours.", who.email);
+    return { booking: strip(b) };
   };
   /* ===== core module: merchant actions (orders, store, menu, team, ads, refunds requests) ===== */
   A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
@@ -3157,6 +3172,19 @@ function createCore(env) {
     if (!(await pwMatches(s, p.password))) await pwFail('merchant:' + e, n);
     await env.cache.remove('lgn_merchant:' + e);
     var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
+  };
+  /* ---------- rental requests: the shop sends the request back so the customer can upload a new driver's license photo ---------- */
+  A.mReturnRequest = async function (p) {
+    var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.');
+    var b = await getB(p.ref); if (!b || b.bizId !== who.bizId) err('Booking not found.');
+    if (b.status !== 'Requested' || b.kind !== 'rental') err('Only a rental request waiting for your approval can be returned.');
+    var reason = str(p.reason, 300); if (reason.length < 3) err('Tell the customer what to fix (e.g. the photo is blurry, the license is expired).');
+    var t = now(); b.returned = { at: t, reason: reason, by: who.name || who.email }; b.request.until = new Date(Date.parse(t) + 24 * 3600e3).toISOString();
+    b.history = (b.history || []).concat([{ at: t, status: b.status, by: who.name || who.email, role: who.role, note: 'Returned to the customer: ' + reason }]); b.updated = t; await env.db.put(T.book, b);
+    var cat = await catalog(), bn = bizName(cat, b.bizId);
+    await event('request', b.ref + ': ' + bn + ' needs a new photo of your driver\'s license: ' + reason + ' Upload it in My Bookings within 24 hours.', ['cust:' + b.email, 'super'], b.ref, b.bizId, ['cust:' + b.email],
+      'Action needed: new driver\'s license photo for ' + b.ref, 'Hi ' + (b.customer.name || '') + ',\n\n' + bn + ' checked your rental request and needs a new photo of your driver\'s license:\n\n' + reason + '\n\n' + summary(b) + '\n\nOpen My Bookings in the app and tap "Upload new license" within 24 hours, or the request expires. Nothing has been charged.', who.email);
+    return { booking: strip(b) };
   };
   /* ===== core module: rider actions (sign-in, offers, deliveries, location) ===== */
   /* Riders: sign in with email + password */
@@ -4053,7 +4081,7 @@ const STATUS_TONE = s => Rules.EXCEPTIONS.indexOf(s) >= 0 ? 'bad' : s === 'Compl
 const statusChip = s => `<span class="schip ${STATUS_TONE(s)}">${esc(s)}</span>`;
 function actionLabel(b, s) {
   if (b && b.status === 'Requested' && s === 'Awaiting Payment') return 'Approve request';
-  if (b && b.status === 'Requested' && s === 'Rejected') return 'Decline request';
+  if (b && b.status === 'Requested' && s === 'Rejected') return 'Reject';
   return ({ 'Accepted': 'Accept', 'Payment Confirmed': 'Confirm payment', 'Preparing': 'Start preparing', 'Ready for Pick-up': b.fulfillment === 'delivery' ? 'Ready for rider pick-up' : 'Ready for pick-up', 'Out for Delivery': 'Out for delivery', 'Rider Arrived': 'Arrived at customer',
     'Delivered': 'Mark delivered', 'Payment Collected': b.kind === 'food' ? 'Payment collected' : 'Balance collected', 'Completed': 'Complete', 'Checked In': 'Check in guest', 'Checked Out': 'Check out guest',
     'Order Picked Up': b.kind === 'rental' ? 'Scooter picked up' : 'Customer picked up', 'Returned': 'Scooter returned', 'Rejected': 'Reject', 'Cancelled': 'Cancel', 'Refunded': 'Refund', 'Expired': 'Expire',
@@ -4063,7 +4091,7 @@ function actionLabel(b, s) {
 function statusActions(b, actor) {
   const allowed = Rules.allowed(b, actor), nx = Rules.next(b), main = nx && allowed.indexOf(nx) >= 0 ? nx : null;
   const isAdmin = actor.role === 'super' || actor.role === 'manager';
-  const side = allowed.filter(s => s !== main && (!isAdmin ? true : s === 'Rejected' && ['New', 'Payment Confirmed'].indexOf(b.status) >= 0));
+  const side = allowed.filter(s => s !== main && (!isAdmin ? true : s === 'Rejected' && ['New', 'Payment Confirmed', 'Requested'].indexOf(b.status) >= 0));
   const flow = Rules.flow(b), others = isAdmin ? allowed.filter(s => s !== main && side.indexOf(s) < 0) : [];
   let h = `<div class="sact">`;
   if (b.payMethod === 'online' && b.status === 'Awaiting Payment' && actor.role !== 'super' && actor.role !== 'customer') h += `<span class="hint">${ic('clock', 14)} Waiting for HitPay to confirm payment. It updates on its own.</span>`;
@@ -4714,6 +4742,16 @@ function openRide(id) {
     S.rD = $('#kD').value; S.rT = $('#kT').value; S.rRD = $('#kRD').value; S.rRT = $('#kRT').value;
     requireSignIn(() => verifyGate(() => requestRental(u, l, msg)));
   };
+}
+/* the shop returned a rental request: send a new driver's license photo */
+function resubmitLicense(ref) {
+  const b = (window._myB || []).find(x => x.ref === ref) || {};
+  openSheet(`<div class="sbody"><h2>${ic('upload', 22)} New driver's license photo</h2><p class="meta" style="margin-top:4px">${esc(ref)}${b.returned ? ' · The shop says: ' + esc(b.returned.reason) : ''}</p>
+    ${uploadField('licUp2', "Photo of your valid driver's license", 'required', 'The front of the license, flat and readable. Only the shop and Tara Romblon can see it.')}
+    <div class="err" id="rlErr"></div><button class="btn full mt" id="rlGo">Send new photo</button><p class="note">The shop is notified and answers within 24 hours. Nothing is charged until they approve.</p></div>`);
+  wireUpload('licUp2');
+  $('#rlGo').onclick = async () => { if (!UP.licUp2) return ($('#rlErr').textContent = "Please add a photo of your driver's license.");
+    loading(true, 'Sending…'); try { await api('custResubmitLicense', { token: session.token, ref, licensePhoto: UP.licUp2 }); loading(false); closeSheet(); toast('New photo sent to the shop'); renderOrders(); } catch (x) { loading(false); $('#rlErr').textContent = x.message; } };
 }
 /* rentals: the customer uploads their driver's license and sends a request; the shop approves, then the customer pays */
 function requestRental(u, l, msg) {
@@ -5586,7 +5624,7 @@ function bookingCard(b) {
     ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
     ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ((b.code || b.points) ? ' · ' : '') + 'Free ' + esc(b.stamp.name) + ' (stamp card) -' + peso(b.stamp.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
-      ${b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
+      ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn rqline rtnline">${ic('info', 14)} The shop needs a new photo of your driver's license: <b>${esc(b.returned.reason)}</b> Upload it by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 14)} Upload new license</button></div></div>` : b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by ${b.kind === 'rental' ? 'the shop' : 'the host'}. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}

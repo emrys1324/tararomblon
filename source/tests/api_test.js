@@ -710,10 +710,23 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const rbm = await staffLogin(rbMgrMail, 'merchant');
     assert((await ok('viewUpload', { token: rbm, fileId: rbd().licenseFile })).dataUrl, 'the rental shop can view the driver\'s license');
     await fails('viewUpload', { token: hmgr, fileId: rbd().licenseFile }, /Not allowed/);
+    if (rbd().idFile) assert((await ok('viewUpload', { token: rbm, fileId: rbd().idFile })).dataUrl, 'the rental shop can view the customer\'s submitted ID');
+    await fails('mReturnRequest', { token: rbm, ref: rb.refs[0], reason: '' }, /what to fix/);
+    await fails('mReturnRequest', { token: hmgr, ref: rb.refs[0], reason: 'Blurry photo' }, /not found/);
+    const rtM = MAILS.length, firstLic = rbd().licenseFile;
+    await ok('mReturnRequest', { token: rbm, ref: rb.refs[0], reason: 'The photo is blurry. Please upload a clear photo.' });
+    assert(rbd().status === 'Requested' && rbd().returned.reason.includes('blurry') && MAILS.slice(rtM).some(m => m.to[0] === 'ana@mail.com' && /new driver's license photo/i.test(m.subject) && /blurry/.test(m.text)), 'shop returns the request: customer is told what to fix (in the app and by email)');
+    await fails('custResubmitLicense', { token: cust, ref: rb.refs[0] }, /photo of your driver/);
+    await ok('custResubmitLicense', { token: cust, ref: rb.refs[0], licensePhoto: IMG });
+    assert(rbd().returned.resolvedAt && rbd().licenseFile !== firstLic && STORE[rbd().licenseFile] && !STORE[firstLic] && DB.events.some(r => r.data.ref === rb.refs[0] && r.data.aud.includes('biz:' + rbBiz) && /uploaded a new driver's license photo/.test(r.data.text)), 'customer uploads a new photo; the old one is deleted and the shop is notified');
+    await fails('custResubmitLicense', { token: cust, ref: rb.refs[0], licensePhoto: IMG }, /not waiting/);
     await ok('setStatus', { token: rbm, ref: rb.refs[0], status: 'Awaiting Payment' });
     assert(rbd().hitpayId && rbd().payDeadline && DB.events.some(r => r.data.ref === rb.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /Approved by the shop/.test(r.data.text)), 'shop approves: customer gets the payment link (24 hours to pay)');
     HP[rbd().hitpayId].status = 'completed'; await ok('verifyPayment', { group: rbd().group });
     assert(rbd().status === 'Payment Confirmed' && Rules.next(rbd()) === 'Order Picked Up', 'paid: rental confirmed, next is pick-up');
+    const rj = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ ...rl, start: ph(60) + 'T09:00', end: ph(61) + 'T09:00' }] });
+    await ok('setStatus', { token: rbm, ref: rj.refs[0], status: 'Rejected', note: 'License expired' });
+    assert(DB.bookings.find(r => r.id === rj.refs[0]).data.status === 'Rejected', 'shop rejects a rental request');
   } else console.log('  (rental approval skipped: unit belongs to ' + rbBiz + ')');
 
   console.log('Airbnb calendar sync (stays)');

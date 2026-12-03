@@ -133,7 +133,9 @@ function card(b) {
         ${b.quote.deposit ? `<br><span class="hint">Security deposit ${peso(b.quote.deposit)}</span>` : ''}
         ${isAdm() ? `<br><span class="hint">Gross ${peso(Rules.gross(b))} · discount ${peso(b.discount || 0)} · platform fee ${peso(m.fee || b.fee || 0)} · net ${peso(Rules.gross(b) - (b.discount || 0) - (b.fee || 0))}</span>` : ''}
         ${isAdm() && b.proofFile ? `<br><button class="link" onclick="viewUpload('${esc(b.proofFile)}','Payment proof - ${esc(b.ref)}')">View payment proof</button>` : ''}
-        ${isAdm() && b.idFile ? `<br><button class="link" onclick="viewUpload('${esc(b.idFile)}','Guest ID - ${esc(b.ref)}')">View guest ID</button>` : ''}${b.licenseFile ? `<br><button class="link" onclick="viewUpload('${esc(b.licenseFile)}','Driver license - ${esc(b.ref)}')">View driver's license</button>` : ''}</div></div>
+        ${b.idFile ? `<br><button class="link" onclick="viewUpload('${esc(b.idFile)}','Guest ID - ${esc(b.ref)}')">View ${b.kind === 'rental' ? 'customer' : 'guest'}'s ID</button>` : ''}${b.licenseFile ? `<br><button class="link" onclick="viewUpload('${esc(b.licenseFile)}','Driver license - ${esc(b.ref)}')">View driver's license</button>` : ''}</div></div>
+    ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn">${ic('clock', 14)} Returned to the customer ${esc(dt(b.returned.at))}: "${esc(b.returned.reason)}". Waiting for a new license photo (until ${esc(dt(b.request.until))}).</div>` : b.status === 'Requested' && b.returned ? `<div class="okline">${ic('check', 14)} The customer uploaded a new license photo ${esc(dt(b.returned.resolvedAt))}. Check it, then approve or reject.</div>` : ''}
+    ${b.status === 'Requested' && b.kind === 'rental' && b.licenseFile ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn ghost sm" data-rtn="${esc(b.ref)}">${ic('arrow', 14)} Return to customer</button></div>` : ''}
     ${b.notes ? `<div class="warn">Customer note: ${esc(b.notes)}</div>` : ''}
     ${refundSummary(b)}${(() => { const R = Rules.refundInfo(b); return R && !R.full && isAdm() ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn ghost sm" data-rfreq="${esc(b.ref)}">${ic('wallet', 14)} ${R.requested ? 'Change refund request' : 'Request refund'}</button></div>` : ''; })()}
     ${b.kind === 'food' && b.fulfillment === 'delivery' && !Rules.CLOSED.includes(b.status) ? `<div class="riderrow">${ic('bike')} <span>${rider ? `<b>${esc(rider.name)}</b> ${b.riderAccepted ? 'accepted this delivery' : 'has not accepted yet'}` : waitingRider(b) ? waitText(b) : b.dispatch ? 'Finding a new rider…' : 'No rider assigned'}</span>
@@ -245,6 +247,7 @@ function refundRequest(ref) {
 function wireCards(root) {
   root.querySelectorAll('[data-rfreq]').forEach(btn => btn.onclick = () => refundRequest(btn.dataset.rfreq));
   root.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => editItems(btn.dataset.edit));
+  root.querySelectorAll('[data-rtn]').forEach(btn => btn.onclick = () => returnRequest(btn.dataset.rtn));
   root.querySelectorAll('[data-wdraw]').forEach(btn => btn.onclick = async () => { const why = prompt('Withdraw the change? The customer keeps the original order and is notified.\n\nReason (optional, shown to the customer):', ''); if (why === null) return;
     loading(true, 'Withdrawing…'); try { await api('mWithdrawChange', { token: MP.token, ref: btn.dataset.wdraw, reason: why.trim() }); loading(false); toast('Change withdrawn. The customer was notified.'); await reload(true); render(); } catch (x) { loading(false); toast(x.message); await reload(true); render(); } });
   root.querySelectorAll('[data-asgn]').forEach(btn => btn.onclick = () => { const s = root.querySelector(`[data-rsel="${btn.dataset.asgn}"]`); if (s) { s.hidden = false; btn.hidden = true; s.focus(); } });
@@ -280,6 +283,16 @@ function vToday() {
     <h3 style="margin:16px 0 10px;color:var(--navy)">Needs action</h3>
     ${MP.bookings.filter(b => !Rules.CLOSED.includes(b.status) && Rules.allowed(b, actor()).length).slice(0, 12).map(card).join('') || '<div class="empty">All caught up.</div>'}`;
   wireCards($('#pbody'));
+}
+
+/* rental request: send it back so the customer uploads a new driver's license photo */
+function returnRequest(ref) {
+  openSheet(`<div class="sbody"><h2>Return to customer?</h2><p class="meta" style="margin-top:4px">${esc(ref)} goes back to the customer to upload a new driver's license photo. They get 24 hours; you are notified when it arrives.</p>
+    <div class="field mt"><label>What should they fix? (the customer sees this)</label><textarea id="rtR" rows="3" maxlength="300" placeholder="e.g. The photo is blurry. Please upload a clear photo of the front of your license."></textarea></div>
+    <div class="rowbtns">${['The photo is blurry. Please upload a clear photo of the front of your license.', 'The license is expired. Please upload a valid license.', 'The license has no motorcycle restriction (code A / A1).', 'The name on the license does not match your account.'].map(t => `<button type="button" class="btn ghost sm" data-rtq="${esc(t)}">${esc(t.split('.')[0])}</button>`).join('')}</div>
+    <div class="err" id="rtErr"></div><div class="row2 mt"><button class="btn ghost" onclick="closeSheet()">Back</button><button class="btn" id="rtGo">Return to customer</button></div></div>`);
+  document.querySelectorAll('[data-rtq]').forEach(b => b.onclick = () => { $('#rtR').value = b.dataset.rtq; });
+  $('#rtGo').onclick = async () => { loading(true, 'Sending…'); try { await api('mReturnRequest', { token: MP.token, ref, reason: $('#rtR').value }); loading(false); closeSheet(); toast('Sent back to the customer'); await reload(true); render(); } catch (x) { loading(false); $('#rtErr').textContent = x.message; } };
 }
 
 /* ---- Calendar: current and upcoming stays, rentals and tours ---- */

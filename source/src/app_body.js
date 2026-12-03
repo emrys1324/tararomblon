@@ -261,6 +261,16 @@ function openRide(id) {
     requireSignIn(() => verifyGate(() => requestRental(u, l, msg)));
   };
 }
+/* the shop returned a rental request: send a new driver's license photo */
+function resubmitLicense(ref) {
+  const b = (window._myB || []).find(x => x.ref === ref) || {};
+  openSheet(`<div class="sbody"><h2>${ic('upload', 22)} New driver's license photo</h2><p class="meta" style="margin-top:4px">${esc(ref)}${b.returned ? ' · The shop says: ' + esc(b.returned.reason) : ''}</p>
+    ${uploadField('licUp2', "Photo of your valid driver's license", 'required', 'The front of the license, flat and readable. Only the shop and Tara Romblon can see it.')}
+    <div class="err" id="rlErr"></div><button class="btn full mt" id="rlGo">Send new photo</button><p class="note">The shop is notified and answers within 24 hours. Nothing is charged until they approve.</p></div>`);
+  wireUpload('licUp2');
+  $('#rlGo').onclick = async () => { if (!UP.licUp2) return ($('#rlErr').textContent = "Please add a photo of your driver's license.");
+    loading(true, 'Sending…'); try { await api('custResubmitLicense', { token: session.token, ref, licensePhoto: UP.licUp2 }); loading(false); closeSheet(); toast('New photo sent to the shop'); renderOrders(); } catch (x) { loading(false); $('#rlErr').textContent = x.message; } };
+}
 /* rentals: the customer uploads their driver's license and sends a request; the shop approves, then the customer pays */
 function requestRental(u, l, msg) {
   const q = Pricing.rental(CAT, l), due = Math.round(q.total * CAT.business.downpaymentPct / 100), terms = CAT.business.rentalTerms || '';
@@ -1132,7 +1142,7 @@ function bookingCard(b) {
     ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
     ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ((b.code || b.points) ? ' · ' : '') + 'Free ' + esc(b.stamp.name) + ' (stamp card) -' + peso(b.stamp.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
-      ${b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
+      ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn rqline rtnline">${ic('info', 14)} The shop needs a new photo of your driver's license: <b>${esc(b.returned.reason)}</b> Upload it by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 14)} Upload new license</button></div></div>` : b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by ${b.kind === 'rental' ? 'the shop' : 'the host'}. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}

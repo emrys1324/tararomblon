@@ -1325,7 +1325,7 @@ function createCore(env) {
   function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId }); }); }
   A.viewUpload = async function (p) {
     var who = await auth(p.token), id = p.fileId, ok = who.role === 'super';
-    if (!ok && (who.role === 'manager' || who.role === 'staff')) ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && ((who.role === 'manager' && (b.idFile === id || b.proofFile === id)) || b.licenseFile === id); });
+    if (!ok && (who.role === 'manager' || who.role === 'staff')) ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && ((who.role === 'manager' && b.proofFile === id) || b.idFile === id || b.licenseFile === id); });   /* the business's staff can see the guest's ID and license for their own bookings */
     if (!ok) err('Not allowed.');
     return { dataUrl: await env.files.read(id) };
   };
@@ -1707,6 +1707,20 @@ function createCore(env) {
     var log = (await env.db.kvGet('custDeleted')) || []; log.unshift({ at: now(), by: who.email, reason: str(p.reason, 200) }); await env.db.kvPut('custDeleted', log.slice(0, 200));
     await event('account', 'Customer account removed by ' + (who.name || who.email) + (p.reason ? ': ' + str(p.reason, 120) : ''), ['super'], '', '', [], '', '', who.email);
     return { ok: true, name: nm };
+  };
+  /* the customer sends a new driver's license photo after the shop returned the request */
+  A.custResubmitLicense = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (!b || b.email !== who.email) err('Booking not found.');
+    if (b.status !== 'Requested' || !b.returned || b.returned.resolvedAt) err('This request is not waiting for a new license photo.');
+    if (!p.licensePhoto) err("Please add a photo of your driver's license.");
+    var old = b.licenseFile, f = await env.files.save(p.licensePhoto, 'license-' + who.email, true), t = now();
+    b.licenseFile = f.id; b.returned.resolvedAt = t; b.request.until = new Date(Date.parse(t) + 24 * 3600e3).toISOString();
+    b.history = (b.history || []).concat([{ at: t, status: b.status, by: who.name || who.email, role: 'customer', note: "Uploaded a new driver's license photo" }]); b.updated = t; await env.db.put(T.book, b);
+    if (old && env.files.remove) { try { await env.files.remove(old); } catch (x) { } }
+    var cat = await catalog();
+    await event('request', b.ref + ': ' + (b.customer.name || 'The customer') + " uploaded a new driver's license photo. Approve or reject within 24 hours.", ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['biz:' + b.bizId],
+      'New license photo for ' + b.ref, (b.customer.name || '') + " uploaded a new photo of their driver's license for " + b.ref + ".\n\n" + summary(b) + "\n\nOpen the request in the Merchant app, tap View driver's license, then approve or reject it within 24 hours.", who.email);
+    return { booking: strip(b) };
   };
   /* ===== core module: merchant actions (orders, store, menu, team, ads, refunds requests) ===== */
   A.mAds = async function (p) { var who = await auth(p.token, 'manager'), st = settings(await catalog()); return { ads: (await adsAll()).filter(function (a) { return a.bizId === who.bizId; }), needApproval: st.adsNeedApproval !== false, perStore: +st.adsPerStore || 3 }; };
@@ -2219,6 +2233,19 @@ function createCore(env) {
     if (!(await pwMatches(s, p.password))) await pwFail('merchant:' + e, n);
     await env.cache.remove('lgn_merchant:' + e);
     var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
+  };
+  /* ---------- rental requests: the shop sends the request back so the customer can upload a new driver's license photo ---------- */
+  A.mReturnRequest = async function (p) {
+    var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.');
+    var b = await getB(p.ref); if (!b || b.bizId !== who.bizId) err('Booking not found.');
+    if (b.status !== 'Requested' || b.kind !== 'rental') err('Only a rental request waiting for your approval can be returned.');
+    var reason = str(p.reason, 300); if (reason.length < 3) err('Tell the customer what to fix (e.g. the photo is blurry, the license is expired).');
+    var t = now(); b.returned = { at: t, reason: reason, by: who.name || who.email }; b.request.until = new Date(Date.parse(t) + 24 * 3600e3).toISOString();
+    b.history = (b.history || []).concat([{ at: t, status: b.status, by: who.name || who.email, role: who.role, note: 'Returned to the customer: ' + reason }]); b.updated = t; await env.db.put(T.book, b);
+    var cat = await catalog(), bn = bizName(cat, b.bizId);
+    await event('request', b.ref + ': ' + bn + ' needs a new photo of your driver\'s license: ' + reason + ' Upload it in My Bookings within 24 hours.', ['cust:' + b.email, 'super'], b.ref, b.bizId, ['cust:' + b.email],
+      'Action needed: new driver\'s license photo for ' + b.ref, 'Hi ' + (b.customer.name || '') + ',\n\n' + bn + ' checked your rental request and needs a new photo of your driver\'s license:\n\n' + reason + '\n\n' + summary(b) + '\n\nOpen My Bookings in the app and tap "Upload new license" within 24 hours, or the request expires. Nothing has been charged.', who.email);
+    return { booking: strip(b) };
   };
   /* ===== core module: rider actions (sign-in, offers, deliveries, location) ===== */
   /* Riders: sign in with email + password */

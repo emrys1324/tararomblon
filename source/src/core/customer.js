@@ -344,3 +344,17 @@
     await event('account', 'Customer account removed by ' + (who.name || who.email) + (p.reason ? ': ' + str(p.reason, 120) : ''), ['super'], '', '', [], '', '', who.email);
     return { ok: true, name: nm };
   };
+  /* the customer sends a new driver's license photo after the shop returned the request */
+  A.custResubmitLicense = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (!b || b.email !== who.email) err('Booking not found.');
+    if (b.status !== 'Requested' || !b.returned || b.returned.resolvedAt) err('This request is not waiting for a new license photo.');
+    if (!p.licensePhoto) err("Please add a photo of your driver's license.");
+    var old = b.licenseFile, f = await env.files.save(p.licensePhoto, 'license-' + who.email, true), t = now();
+    b.licenseFile = f.id; b.returned.resolvedAt = t; b.request.until = new Date(Date.parse(t) + 24 * 3600e3).toISOString();
+    b.history = (b.history || []).concat([{ at: t, status: b.status, by: who.name || who.email, role: 'customer', note: "Uploaded a new driver's license photo" }]); b.updated = t; await env.db.put(T.book, b);
+    if (old && env.files.remove) { try { await env.files.remove(old); } catch (x) { } }
+    var cat = await catalog();
+    await event('request', b.ref + ': ' + (b.customer.name || 'The customer') + " uploaded a new driver's license photo. Approve or reject within 24 hours.", ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['biz:' + b.bizId],
+      'New license photo for ' + b.ref, (b.customer.name || '') + " uploaded a new photo of their driver's license for " + b.ref + ".\n\n" + summary(b) + "\n\nOpen the request in the Merchant app, tap View driver's license, then approve or reject it within 24 hours.", who.email);
+    return { booking: strip(b) };
+  };
