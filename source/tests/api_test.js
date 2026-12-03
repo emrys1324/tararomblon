@@ -1223,7 +1223,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   // Super Admin setup checklist + approval queues
   const suChk = await ok('adminSetup', { token: admin });
   assert(suChk.checks.find(c => c.key === 'hitpay').ok && suChk.checks.find(c => c.key === 'gemini').ok && suChk.checks.find(c => c.key === 'catalog').ok && suChk.checks.every(c => c.label && (c.ok || c.hint)), 'setup checklist shows what is connected and how to fix the rest');
-  assert(typeof suChk.queues.bizApps === 'number' && typeof suChk.queues.refunds === 'number', 'setup shows what is waiting for approval');
+  assert(typeof suChk.queues.bizApps === 'number' && typeof suChk.queues.refunds === 'number' && typeof suChk.queues.payouts === 'number', 'setup shows what is waiting for approval, including payouts due');
   await fails('adminSetup', { token: pmH }, /.+/);
   // Explore search with Gemini
   const cg = await ok('getCatalog'); assert(cg.ai === 'gemini-3.5-flash', 'catalog tells the apps Gemini search is on (and which model)');

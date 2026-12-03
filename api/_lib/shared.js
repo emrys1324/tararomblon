@@ -2448,7 +2448,8 @@ function createCore(env) {
       riderApps: apps.filter(function (a) { return a.appType === 'rider' && (!a.status || a.status === 'New' || a.status === 'Contacted'); }).length,
       ids: custs.filter(function (c) { return c.verify && c.verify.status === 'pending'; }).length,
       ads: ads.filter(function (a) { return a.status === 'pending'; }).length,
-      refunds: books.filter(function (b) { return b.refund && b.refund.requested; }).length } };
+      refunds: books.filter(function (b) { return b.refund && b.refund.requested; }).length,
+      payouts: (await merchantsDue().catch(function () { return []; })).filter(function (m) { return m.net > 0; }).length + (await ridersDue().catch(function () { return []; })).filter(function (r) { return r.net !== 0; }).length } };
   };
   A.adminData = async function (p) {
     await auth(p.token, 'super');

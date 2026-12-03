@@ -29,7 +29,7 @@ async function start(token, me) {
   Notif.start(token, 'a_' + me.email, async () => { if (!ADM.edited) { await reload(true); renderPortal(); } });
 }
 function signOutStaff() { store('tr5_staff_admin', null); Notif.stop(); location.reload(); }
-async function reload(quiet) { if (!quiet) loading(true, 'Loading data…'); try { const r = await api('adminData', { token: ADM.token }); AD.data = r; AD.staff = clone(r.staff); } catch (x) { toast(x.message); if (/sign in|Super Admin/i.test(x.message)) signOutStaff(); } loading(false); }
+async function reload(quiet) { if (!quiet) loading(true, 'Loading data…'); try { const [r] = await Promise.all([api('adminData', { token: ADM.token }), loadQueues()]); AD.data = r; AD.staff = clone(r.staff); } catch (x) { toast(x.message); if (/sign in|Super Admin/i.test(x.message)) signOutStaff(); } loading(false); }
 function setTab(t) { if (ADM.edited && ['listings', 'biz', 'settings', 'discounts'].includes(AD.tab) && t !== AD.tab && !(['listings', 'settings'].includes(AD.tab) && ['listings', 'settings'].includes(t))) { toast('Save or discard your changes first.'); return; } AD.tab = t; renderPortal(); scrollTo(0, 0); }
 const bizApps = () => AD.data.applications.filter(a => a.appType !== 'rider' && a.status !== 'Draft'),   /* drafts are sign-ups still filling in the wizard */
    riderApps = () => AD.data.applications.filter(a => a.appType === 'rider');
@@ -50,7 +50,7 @@ async function vAdsAdmin() {
 }
 function renderPortal() {
   navTrack('atab', AD.tab, t => setTab(t));
-  const badge = { apps: newApps(), riderapps: newRiderApps(), riders: pendingLic(), customers: pendingIds(), messages: AD.data.threads.filter(t => Chat.unread(t)).length };
+  const Q = AD.queues || {}, badge = { dash: queueTotal(), apps: newApps(), riderapps: newRiderApps(), riders: pendingLic(), customers: pendingIds(), messages: unreadMsgs(), payouts: Q.payouts || 0, ads: Q.ads || 0, bookings: Q.refunds || 0 };
   $('#root').innerHTML = `<div class="ptabs">${TABS.map(t => `<button class="${AD.tab === t[0] ? 'on' : ''}" onclick="setTab('${t[0]}')">${ic(t[1])} ${t[2]}${badge[t[0]] ? ` <i>${badge[t[0]]}</i>` : ''}</button>`).join('')}</div><div id="pbody"></div>`;
   ({ dash: vDash, bookings: vBookings, messages: vMessages, customers: vCustomers, apps: vApps, riderapps: vRiderApps, riders: vRiders, biz: vBiz, listings: vListings, payouts: vPayouts, discounts: vDiscounts, settings: vSettings, reports: vReports, ads: vAdsAdmin })[AD.tab]();
 }
@@ -415,7 +415,7 @@ function dlMerchDue() { const r = window._mdue; if (!r) return; downloadCSV('mer
 function vPayouts() {
   const po = AD.po, pay = AD.data.payees || {}, out = outstanding(), biz = po.party.startsWith('biz:');
   const opt = p => { const o = out.find(x => x.p === p) || { n: 0, net: 0 }; return `<option value="${esc(p)}" ${po.party === p ? 'selected' : ''}>${esc(partyName(p))}${o.n ? ' · ' + o.n + ' to settle (' + (o.net >= 0 ? peso(o.net) : '-' + peso(-o.net)) + ')' : ''}</option>`; };
-  let h = `<div id="merchDue"></div><div id="ridersDue"></div><div class="acard"><div class="field"><label>Business or rider</label><select id="poP"><option value="">Choose…</option><optgroup label="Businesses">${CAT.businesses.map(z => opt('biz:' + z.id)).join('')}</optgroup><optgroup label="Riders">${riderList().map(r => opt('rider:' + r.email)).join('')}</optgroup></select></div>
+  let h = `<div class="acard" id="poQueue"><h3><span class="hl">${ic('clock')} Waiting for you</span>${queueTotal() ? `<span class="schip wait">${queueTotal()}</span>` : ''}</h3>${queueHtml()}</div><div id="merchDue"></div><div id="ridersDue"></div><div class="acard"><div class="field"><label>Business or rider</label><select id="poP"><option value="">Choose…</option><optgroup label="Businesses">${CAT.businesses.map(z => opt('biz:' + z.id)).join('')}</optgroup><optgroup label="Riders">${riderList().map(r => opt('rider:' + r.email)).join('')}</optgroup></select></div>
     <p class="hint">Net payout = non-cash payments Tara Romblon collected for them (HitPay and transfers${ST().codCashTo === 'tara' ? ', plus COD cash riders remitted to Tara' : ''}) − platform fees − cash they collected and kept. A negative amount is cash they should remit to Tara Romblon. Businesses are settled once a transaction is Completed; riders once delivered.</p></div>`;
   if (po.party) {
     const b = pay[po.party] || {}, list = payable(po.party), sel = list.filter(x => po.sel[x.b.ref] !== false);
@@ -510,13 +510,19 @@ function showSec() {
   document.querySelectorAll('#pbody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === AD.sset ? '' : 'none'; });
   document.querySelectorAll('[data-ssec]').forEach(b => b.onclick = () => { AD.sset = b.dataset.ssec; navTrack('asec', AD.sset, k => { AD.sset = k; vSettings(); }); vSettings(); window.scrollTo(0, 0); });
 }
+/* everything waiting for the Super Admin: shown on the Payouts tab and in Settings, and as counts on the tabs */
+const QITEMS = [['payouts', 'Payouts due (businesses and riders)', 'payouts'], ['msgs', 'Unread messages', 'messages'], ['bizApps', 'Business applications', 'apps'], ['riderApps', 'Rider applications', 'riderapps'], ['ids', 'ID verifications', 'customers'], ['ads', 'Ads to approve', 'ads'], ['refunds', 'Refund requests', 'bookings']];
+const unreadMsgs = () => (AD.data && AD.data.threads ? AD.data.threads.filter(t => Chat.unread(t)).length : 0);
+function queueHtml() { const Q = Object.assign({}, AD.queues || {}, { msgs: unreadMsgs() }), it = QITEMS.filter(x => Q[x[0]]);
+  return !AD.queues ? '<p class="meta">Checking…</p>' : it.length ? `<div class="chk">${it.map(x => `<div class="chkrow"><span class="qn">${Q[x[0]]}</span><div><b>${x[1]}</b></div><button class="btn sm" onclick="setTab('${x[2]}')">Review</button></div>`).join('')}</div>` : '<p class="meta">Nothing waiting. All caught up.</p>'; }
+const queueTotal = () => { const Q = Object.assign({}, AD.queues || {}, { msgs: unreadMsgs() }); return QITEMS.reduce((t, x) => t + (+Q[x[0]] || 0), 0); };
+async function loadQueues() { try { const r = await api('adminSetup', { token: ADM.token }); AD.queues = r.queues; AD.checks = r.checks; } catch (x) { } }
 async function loadSetup() {
   let r; try { r = await api('adminSetup', { token: ADM.token }); } catch (x) { if ($('#setupList')) $('#setupList').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
   const go = t => t ? (t.startsWith('settings:') ? `AD.sset='${t.slice(9)}';vSettings()` : `setTab('${t}')`) : '';
   const done = r.checks.filter(c => c.ok).length;
   if ($('#setupList')) $('#setupList').innerHTML = `<p class="hint">${done} of ${r.checks.length} done.</p><div class="chk">${r.checks.map(c => `<div class="chkrow ${c.ok ? 'ok' : ''}"><span class="chkdot">${c.ok ? ic('check', 14) : ''}</span><div><b>${esc(c.label)}</b>${c.ok ? '' : `<span class="hint">${esc(c.hint)}</span>`}</div>${!c.ok && c.tab ? `<button class="btn ghost sm" onclick="${go(c.tab)}">Open</button>` : ''}</div>`).join('')}</div>`;
-  const Q = r.queues, items = [['bizApps', 'Business applications', 'apps'], ['riderApps', 'Rider applications', 'riderapps'], ['ids', 'ID verifications', 'customers'], ['ads', 'Ads to approve', 'ads'], ['refunds', 'Refund requests', 'bookings']];
-  if ($('#queueList')) $('#queueList').innerHTML = items.some(x => Q[x[0]]) ? `<div class="chk">${items.filter(x => Q[x[0]]).map(x => `<div class="chkrow"><span class="qn">${Q[x[0]]}</span><div><b>${x[1]}</b></div><button class="btn sm" onclick="setTab('${x[2]}')">Review</button></div>`).join('')}</div>` : '<p class="meta">Nothing waiting. All caught up.</p>';
+  AD.queues = r.queues; if ($('#queueList')) $('#queueList').innerHTML = queueHtml();
 }
 function vSettings() {
   setTimeout(() => { loadIssues();
