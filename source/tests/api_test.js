@@ -1293,6 +1293,25 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   GEM.fail = true; const idq = await ok('submitId', { token: idqTok, idType: 'passport', idNumber: 'P1112223A', idExpiry: ph(900), dataUrl: IMG }); GEM.fail = false;
   const qd = (await ok('adminData', { token: admin })).customers.find(c => c.email === 'idq@mail.com');
   assert(idq.profile.verify.status === 'pending' && qd && qd.verify.status === 'pending' && qd.verify.file && (qd.verify.check || {}).reasons.length > 0, 'ID is saved as pending and shows in the Super Admin queue with the reason');
+
+  console.log('Merchants sign up with a form and log in with a password');
+  await fails('merchantSignup', { name: 'Lorna', businessName: 'Bahay Kubo', type: 'Stay', phone: '123', email: 'lorna@kubo.ph', password: 'longenough1' }, /mobile/);
+  await fails('merchantSignup', { name: 'Lorna', businessName: 'Bahay Kubo', type: 'Nope', phone: '09175550144', email: 'lorna@kubo.ph', password: 'longenough1' }, /kind of business/);
+  await fails('merchantSignup', { name: 'Lorna', businessName: 'Bahay Kubo', type: 'Stay', phone: '09175550144', email: 'lorna@kubo.ph', password: 'short' }, /8 characters/);
+  await fails('merchantSignup', { name: 'Lorna', businessName: 'Bahay Kubo', type: 'Stay', phone: '09175550144', email: 'mgr@hiraya.ph', password: 'longenough1' }, /already has a business account/);
+  await fails('merchantSignup', { name: 'Lorna', businessName: 'Bahay Kubo', type: 'Stay', phone: '09175550144', email: 'rider@tara.ph', password: 'longenough1' }, /Delivery Rider account/);
+  const msu = await ok('merchantSignup', { name: 'Lorna Fabella', businessName: 'Bahay Kubo Cottages', type: 'Stay', phone: '0917 555 0144', email: 'Lorna@Kubo.ph', password: 'longenough1' });
+  assert(msu.token && msu.me.role === 'applicant', 'new business account created as an applicant (no email code)');
+  const mob = await ok('mOnboard', { token: msu.token }); assert(mob.application.businessName === 'Bahay Kubo Cottages' && mob.application.type === 'Stay' && mob.application.contactName === 'Lorna Fabella' && mob.application.phone, 'the setup wizard starts with the sign-up details filled in');
+  await fails('merchantSignup', { name: 'Lorna', businessName: 'Another One', type: 'Stay', phone: '09175550144', email: 'lorna@kubo.ph', password: 'longenough1' }, /Log in instead/);
+  await fails('merchantLogin', { email: 'lorna@kubo.ph', password: 'wrongpass1' }, /Incorrect email or password/);
+  assert((await ok('merchantLogin', { email: 'lorna@kubo.ph', password: 'longenough1' })).me.role === 'applicant', 'logs in with the password');
+  await fails('merchantLogin', { email: 'mgr@hiraya.ph', password: 'whatever12' }, /no password yet/);
+  await fails('merchantLogin', { email: 'nobody@x.ph', password: 'whatever12' }, /No business account/);
+  await ok('pwResetSend', { email: 'mgr@hiraya.ph', kind: 'merchant' });
+  const hpw = await ok('pwReset', { email: 'mgr@hiraya.ph', code: lastCode('mgr@hiraya.ph'), password: 'hiraya2026!', kind: 'merchant' }); assert(hpw.me && hpw.me.bizId === 'hiraya', 'an existing merchant sets a password with an email code');
+  assert((await ok('merchantLogin', { email: 'mgr@hiraya.ph', password: 'hiraya2026!' })).me.role === 'manager', 'and then logs in with it');
+  await fails('pwResetSend', { email: 'rider@tara.ph', kind: 'merchant' }, /No business account/);
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

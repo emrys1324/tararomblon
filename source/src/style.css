@@ -779,3 +779,4 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .rspots .l b{display:flex;flex-direction:column;align-items:flex-end;text-align:right}.rspots .l b a{font-size:12px;font-weight:700;margin-top:2px}
 .mapsearch .gpac{width:100%}
 .rspots .l>span{white-space:nowrap;flex:0 0 auto;margin-right:10px}
+.lglinks{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin-top:12px}

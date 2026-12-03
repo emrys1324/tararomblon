@@ -484,3 +484,29 @@
   };
   A.mUnblock = async function (p) { var who = await auth(p.token, 'staff'); hostOnly(who); var cat = await catalog(), st = hostStay(cat, who, p.stayId), B = await blocksAll(), list = B[st.id] || [];
     if (!list.some(function (e) { return e.id === p.id; })) err('That block was already removed.'); B[st.id] = list.filter(function (e) { return e.id !== p.id; }); await env.db.kvPut('blocks', B); return { blocks: B[st.id] }; };
+  /* ---------- merchants: sign up with a form (name, business, mobile, email, password) and log in with a password ---------- */
+  A.merchantSignup = async function (p) {
+    var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
+    var nm = str(p.name, 120), bn = str(p.businessName, 120), type = String(p.type || ''), mob = Rules.mobile(p.phone);
+    if (nm.length < 2) err('Enter your full name.'); if (bn.length < 2) err('Enter the name of your business.');
+    if (Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(type) < 0) err('Choose what kind of business it is.');
+    if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    var n = +((await env.cache.get('msg_' + e)) || 0); if (n >= 5) err('Too many attempts. Please try again later.'); await env.cache.put('msg_' + e, String(n + 1), 3600);
+    var s = await env.db.get(T.staff, e);
+    if (s && ['manager', 'staff', 'applicant'].indexOf(s.role) >= 0) err(s.pw ? 'This email already has a business account. Log in instead.' : 'NO_PASSWORD: This email already has a business account. Log in with "Email me a code", or tap "Forgot password?" to set a password.');
+    if (s) err('This email already has a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');
+    s = { id: e, email: e, role: 'applicant', name: nm, phone: mob, bizId: '', tokens: [], sessEpoch: Date.parse(now()), created: now(), pw: await makePw(p.password), signup: 'form' };
+    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t);
+    var a = await obApp({ email: e, name: nm }); a.businessName = bn; a.type = type; a.contactName = nm; a.phone = mob; a.updated = now(); await env.db.put(T.app, a);
+    return { token: t, me: pubStaff(s) };
+  };
+  A.merchantLogin = async function (p) {
+    var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
+    var n = await pwGate('merchant:' + e), s = await env.db.get(T.staff, e);
+    if (!s || ['manager', 'staff', 'applicant'].indexOf(s.role) < 0) { await env.cache.put('lgn_merchant:' + e, String(n + 1), 900); err('No business account found for this email. Tap "Create a business account".'); }
+    if (s.active === false) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
+    if (!s.pw) err('NO_PASSWORD: This account has no password yet. Tap "Email me a code" to sign in, or "Forgot password?" to set one.');
+    if (!(await pwMatches(s, p.password))) await pwFail('merchant:' + e, n);
+    await env.cache.remove('lgn_merchant:' + e);
+    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
+  };

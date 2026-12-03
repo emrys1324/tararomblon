@@ -190,6 +190,60 @@ function riderLogin(onDone, email) {
     } catch (x) { loading(false); $('#lgErr').textContent = x.message; } };
   window._rOnDone = onDone;
 }
+/* Merchant app: log in with email + password; new businesses sign up with a form (no email code needed) */
+function merchantLogin(onDone, email) {
+  window._mOnDone = onDone;
+  const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => ['manager', 'staff'].includes(s.role)); }
+  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant app</h2><p class="meta">Log in with your email and password. You stay logged in on this device until you sign out.</p>
+    <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
+    <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Log in</button>
+    <div class="lglinks"><button class="link" type="button" id="lgForgot">Forgot password? / Set my password</button><button class="link" type="button" id="lgCode">Email me a code instead</button></div>
+    <div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button></div>
+    ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill, then use "Email me a code")<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
+  wireEyes();
+  const done = v => { store('tr5_staff_merchant', { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); };
+  const go = async () => { const e = $('#lgE').value.trim().toLowerCase(), pw = $('#lgP').value;
+    if (!validEmail(e)) { $('#lgErr').textContent = 'Enter a valid email.'; return; } if (!pw) { $('#lgErr').textContent = 'Enter your password.'; return; }
+    loading(true, 'Logging in…'); try { done(await api('merchantLogin', { email: e, password: pw })); } catch (x) { loading(false); $('#lgErr').textContent = x.message.replace(/^NO_PASSWORD: /, ''); } };
+  $('#lgBtn').onclick = go; $('#lgP').onkeydown = ev => { if (ev.key === 'Enter') go(); };
+  $('#lgNew').onclick = () => merchantSignup(onDone);
+  $('#lgCode').onclick = () => { const e = $('#lgE').value.trim(); staffLogin('merchant', onDone, true); if (e) $('#lgE').value = e; };
+  $('#lgForgot').onclick = async () => { const e = $('#lgE').value.trim().toLowerCase(); if (!validEmail(e)) { $('#lgErr').textContent = 'Enter your business email first.'; return; }
+    loading(true, 'Sending code…');
+    try { const r = await api('pwResetSend', { email: e, kind: 'merchant' }); loading(false);
+      root.querySelector('.login').innerHTML = `<div class="lmark">${ic('mail', 34)}</div><h2>Set your password</h2><p class="meta">Enter the code we sent to <b>${esc(e)}</b> and choose a password.</p>${r.demoCode ? `<div class="warn">Demo code: <b>${r.demoCode}</b></div>` : ''}
+        <div class="field mt"><label>6-digit code</label><input id="lgC" class="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${r.demoCode || ''}"></div>${pwField('lgW', 'New password (at least 8 characters)', 'new-password')}${pwField('lgW2', 'Confirm password', 'new-password')}
+        <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgSet">Save password and log in</button><button class="link" style="display:block;margin:12px auto 0" type="button" onclick="merchantLogin(window._mOnDone,'${esc(e)}')">Back</button>`;
+      wireEyes();
+      $('#lgSet').onclick = async () => { const pw = $('#lgW').value; if (pw.length < 8) { $('#lgErr').textContent = 'At least 8 characters.'; return; } if (pw !== $('#lgW2').value) { $('#lgErr').textContent = 'The passwords do not match.'; return; }
+        loading(true, 'Saving…'); try { const v = await api('pwReset', { email: e, code: $('#lgC').value.trim(), password: pw, kind: 'merchant' }); toast('Password saved'); done(v); } catch (x) { loading(false); $('#lgErr').textContent = x.message; } };
+    } catch (x) { loading(false); $('#lgErr').textContent = x.message; } };
+}
+function merchantSignup(onDone) {
+  const root = $('#root'), types = Rules.BIZ_TYPES;
+  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Create a business account</h2><p class="meta">List your business on Tara Romblon. After this you'll add your documents, payout account and first listings, then send it for approval.</p>
+    <div class="field mt"><label>Your full name</label><input id="suN" autocomplete="name" placeholder="e.g. Maria Santos"></div>
+    <div class="field mt"><label>Business name</label><input id="suB" autocomplete="organization" placeholder="e.g. Kape Sabang"></div>
+    <div class="field mt"><label>What kind of business?</label><div class="obtypes">${types.map((t, i) => `<label class="${i ? '' : 'on'}"><input type="radio" name="suT" value="${t[0]}" ${i ? '' : 'checked'}> ${esc(t[1])}</label>`).join('')}</div></div>
+    <div class="field mt"><label>Mobile number</label><input id="suP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
+    <div class="field mt"><label>Email (you'll log in with this)</label><input id="suE" type="email" autocomplete="email" placeholder="you@business.com"></div>
+    ${pwField('suW', 'Password (at least 8 characters)', 'new-password')}${pwField('suW2', 'Confirm password', 'new-password')}
+    <label class="check mt"><input type="checkbox" id="suAg"><span>I agree to the Tara Romblon merchant terms and privacy policy.</span></label>
+    <div class="err" id="suErr"></div><button class="btn navy full mt" id="suGo">Create account</button>
+    <p class="meta swap">Already have an account? <button class="link" type="button" id="suIn">Log in</button></p></div>`;
+  wireEyes();
+  root.querySelectorAll('input[name=suT]').forEach(r => r.onchange = () => root.querySelectorAll('.obtypes label').forEach(l => l.classList.toggle('on', l.querySelector('input').checked)));
+  $('#suIn').onclick = () => merchantLogin(onDone, $('#suE').value.trim());
+  $('#suGo').onclick = async () => { const er = $('#suErr'), v = id => $('#' + id).value.trim(); er.textContent = '';
+    const d = { name: v('suN'), businessName: v('suB'), type: (root.querySelector('input[name=suT]:checked') || {}).value, phone: v('suP'), email: v('suE').toLowerCase(), password: $('#suW').value };
+    if (d.name.length < 2) return (er.textContent = 'Enter your full name.'); if (d.businessName.length < 2) return (er.textContent = 'Enter the name of your business.');
+    if (!validPhone(d.phone)) return (er.textContent = 'Enter a valid PH mobile number (e.g. 0917 123 4567).'); if (!validEmail(d.email)) return (er.textContent = 'Enter a valid email address.');
+    if (d.password.length < 8) return (er.textContent = 'Password must be at least 8 characters.'); if (d.password !== $('#suW2').value) return (er.textContent = 'The passwords do not match.');
+    if (!$('#suAg').checked) return (er.textContent = 'Please agree to the merchant terms.');
+    loading(true, 'Creating your account…');
+    try { const r = await api('merchantSignup', d); store('tr5_staff_merchant', { token: r.token, me: r.me }); loading(false); toast('Account created. Let’s set up your business.'); onDone({ token: r.token, me: r.me }); window.scrollTo(0, 0); }
+    catch (x) { loading(false); er.textContent = x.message.replace(/^NO_PASSWORD: /, ''); } };
+}
 /* Keep staff signed in: only a real "sign in again" answer from the server signs them out; network hiccups keep the saved session */
 async function restoreStaff(key, ok) {
   const s = store(key); if (!s || !s.token) return false;
@@ -199,13 +253,14 @@ async function restoreStaff(key, ok) {
   }
   return s.me && ok(s.me) ? { token: s.token, me: s.me, offline: true } : false;
 }
-function staffLogin(portal, onDone) {
+function staffLogin(portal, onDone, codeMode) {
   if (portal === 'rider') return riderLogin(onDone);
+  if (portal === 'merchant' && !codeMode) return merchantLogin(onDone);
   const root = $('#root'), title = { admin: 'Super Admin', merchant: 'Merchant app', rider: 'Rider app' }[portal], roles = { admin: ['super'], merchant: ['manager', 'staff'], rider: ['rider'] }[portal];
   let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => roles.indexOf(s.role) >= 0); }
   root.innerHTML = `<div class="acard login"><div class="lmark">${ic(portal === 'admin' ? 'shield' : portal === 'rider' ? 'bike' : 'store', 34)}</div><h2>${title}</h2><p class="meta">Sign in with your registered email. We'll send a 6-digit code.</p>
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email"></div><div class="err" id="lgErr"></div>
-    <button class="btn navy full mt" id="lgBtn">Send code</button>${portal === 'merchant' ? `<div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button></div>` : ''}
+    <button class="btn navy full mt" id="lgBtn">Send code</button>${portal === 'merchant' ? `<button class="link" style="display:block;margin:12px auto 0" type="button" onclick="merchantLogin(window._mOnDone)">Log in with a password instead</button>` : ''}
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill)<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
   let signup = false;
   if ($('#lgNew')) $('#lgNew').onclick = () => { signup = true; root.querySelector('.login h2').textContent = 'Create a business account'; root.querySelector('.login .meta').textContent = 'Enter the email you will use for your business. We\'ll send a 6-digit code, then guide you through setting up your store.'; $('#lgBtn').textContent = 'Send code'; $('#lgNew').parentElement.remove(); $('#lgE').focus(); };

@@ -66,18 +66,19 @@
     delete c.deleted; var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Forgot password (customers and riders): a one-time code by email, then a new password */
+  function staffKindOk(kind, rec) { return kind === 'cust' || (kind === 'rider' ? rec.role === 'rider' : ['manager', 'staff', 'applicant'].indexOf(rec.role) >= 0); }
   A.pwResetSend = async function (p) {
-    var e = low(p.email), kind = p.kind === 'rider' ? 'rider' : 'cust'; if (!validEmail(e)) err('Enter a valid email address.');
-    var rec = kind === 'rider' ? await env.db.get(T.staff, e) : await env.db.get(T.cust, e);
-    if (!rec || (kind === 'rider' && rec.role !== 'rider')) err(kind === 'rider' ? 'This email is not registered as a rider. Apply to become a rider first.' : 'No account found for this email. Tap "Create account".');
+    var e = low(p.email), kind = p.kind === 'rider' || p.kind === 'merchant' ? p.kind : 'cust'; if (!validEmail(e)) err('Enter a valid email address.');
+    var rec = kind === 'cust' ? await env.db.get(T.cust, e) : await env.db.get(T.staff, e);
+    if (!rec || !staffKindOk(kind, rec)) err(kind === 'rider' ? 'This email is not registered as a rider. Apply to become a rider first.' : kind === 'merchant' ? 'No business account found for this email. Tap "Create a business account".' : 'No account found for this email. Tap "Create account".');
     return await code('reset:' + kind + ':' + e, e, await catalog(), 'reset');
   };
   A.pwReset = async function (p) {
-    var e = low(p.email), kind = p.kind === 'rider' ? 'rider' : 'cust', tb = kind === 'rider' ? T.staff : T.cust;
+    var e = low(p.email), kind = p.kind === 'rider' || p.kind === 'merchant' ? p.kind : 'cust', tb = kind === 'cust' ? T.cust : T.staff;
     var pw = await makePw(p.password); await check('reset:' + kind + ':' + e, p.code);
-    var rec = await env.db.get(tb, e); if (!rec || (kind === 'rider' && rec.role !== 'rider')) err('Account not found.');
+    var rec = await env.db.get(tb, e); if (!rec || !staffKindOk(kind, rec)) err('Account not found.');
     rec.pw = pw; rec.tokens = []; rec.sessEpoch = (rec.sessEpoch || 0) + 1; var t = addToken(rec); await env.db.put(tb, rec); await remember(tb, rec, t); await env.cache.remove('lgn_' + kind + ':' + e);
-    return kind === 'rider' ? { token: t, me: pubStaff(rec) } : { token: t, profile: pubCust(rec) };
+    return kind === 'cust' ? { token: t, profile: pubCust(rec) } : { token: t, me: pubStaff(rec) };
   };
   A.saveProfile = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec, pr = p.profile || {};
