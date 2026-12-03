@@ -4770,8 +4770,9 @@ const isBusy = (type, id, a, b) => BUSY.some(x => x.type === type && x.itemId ==
   cart.booking.some(x => { if (x.type !== type || x.itemId !== id) return false; const r = cartRange(x); return a < r[1] && b > r[0]; });
 
 async function loadCatalog() {
-  try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) CAT = r.catalog; } catch (e) { toast('Could not load latest rates: ' + e.message); }
-  try { const r = await api('availability'); BUSY = r.busy || []; } catch (e) { }
+  const cP = api('getCatalog'), aP = api('availability');   /* both requests at once */
+  try { const r = await cP; window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) { CAT = r.catalog; if (!DEMO) store('tr_cat_cache', { at: Date.now(), cat: r.catalog, ai: !!r.ai, apps: r.apps || null }); } } catch (e) { toast('Could not load latest rates: ' + e.message); }
+  try { const r = await aP; BUSY = r.busy || []; } catch (e) { }
   $('#brandName').textContent = CAT.business.name; $('#footBrand').textContent = CAT.business.name;
   const c = [CAT.business.phone && 'Tel: ' + CAT.business.phone, CAT.business.facebook && CAT.business.facebook].filter(Boolean).join('\n');
   $('#footContact').textContent = c; if ($('#footYear')) $('#footYear').textContent = new Date().getFullYear();
@@ -5033,7 +5034,7 @@ function storeCard(F) {
 }
 /* ===== Ads carousel on the home screen (merchant ads approved by Tara Romblon) ===== */
 let ADS = [], adTimer = null;
-async function loadAds() { try { ADS = (await api('ads')).ads || []; } catch (e) { ADS = []; } renderAds(); }
+async function loadAds(p) { try { ADS = (await (p || api('ads'))).ads || []; } catch (e) { ADS = []; } renderAds(); }
 function renderAds() {
   const el = $('#homeAds'); if (!el) return; clearInterval(adTimer);
   if (!ADS.length) { el.hidden = true; el.innerHTML = ''; return; }
@@ -6295,11 +6296,14 @@ async function showInstall() {
   if (isStandalone()) markInstalled();   /* opened from the home screen: never ask this phone to install again */
   await resumeFromPayment();
   if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  /* show the listings saved from the last visit straight away, then refresh them from the server */
+  const cc = DEMO ? null : store('tr_cat_cache'); if (cc && cc.cat && Date.now() - cc.at < 30 * 864e5) { CAT = cc.cat; window.CAT_SAVED = true; window.AI_ON = cc.ai; window.APPS = cc.apps; }
   setupSearch(); renderAll();
   window.catalogReady = loadCatalog(); /* settings from the server (incl. Google sign-in) */
+  const adsP = api('ads').catch(() => ({ ads: [] }));
   go(location.hash.slice(1) || 'home', false);
   await window.catalogReady; renderAll(); if (currentView === 'cart') renderCart();
-  loadAds(); renderWelcome(); betaBanner('app');
+  loadAds(adsP); renderWelcome(); betaBanner('app');
   startCustomerNotif();
   checkReturnFromPayment();
   refreshActive(); setInterval(() => { if (currentView === 'home' && document.visibilityState === 'visible') refreshActive(); }, 30000);
