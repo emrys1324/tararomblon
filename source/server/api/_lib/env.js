@@ -137,6 +137,18 @@ function createEnv() {
       if (!r.ok || !j.url) throw new Error('Payment link could not be created. Please try again or contact us. (' + (j.message || r.status) + ')');
       return { id: j.id, url: j.url };
     },
+    /* Payouts to merchants (HitPay Payout API: beneficiaries + transfers; JSON). The HitPay account must have payouts enabled and enough balance. */
+    async payoutCall(method, path, body) {
+      const key = E('HITPAY_API_KEY'); if (!key) throw new Error('HitPay is not connected (add HITPAY_API_KEY in Vercel).');
+      const r = await fetch(hitpay.base() + path, { method, headers: Object.assign({ 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { const m = j.message || (j.errors && Object.values(j.errors).flat().join(' ')) || ('HTTP ' + r.status); throw new Error('HitPay: ' + String(m).slice(0, 200)); }
+      return j;
+    },
+    payoutSchema(o) { return hitpay.payoutCall('POST', 'beneficiaries/schema', Object.assign({ country: 'ph', currency: 'php', transfer_method: 'bank_transfer', transfer_type: 'local', holder_type: 'individual' }, o || {})); },
+    createBeneficiary(o) { return hitpay.payoutCall('POST', 'beneficiaries', Object.assign({ country: 'ph', currency: 'php', transfer_method: 'bank_transfer', transfer_type: 'local', holder_type: 'individual' }, o)); },
+    createTransfer(o) { return hitpay.payoutCall('POST', 'transfers', o); },
+    getTransfer(id) { return hitpay.payoutCall('GET', 'transfers/' + enc(id)); },
     async cancel(id) {
       const key = E('HITPAY_API_KEY'); if (!key || !id) return;
       await fetch(hitpay.base() + 'payment-requests/' + enc(id), { method: 'DELETE', headers: { 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => {});

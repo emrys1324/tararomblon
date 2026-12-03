@@ -9,6 +9,7 @@ const GTOK = {}; // fake Google ID tokens -> tokeninfo answers
 /* ---------- fake services ---------- */
 const PUSHES = [];
 const DB = {}, STORE = {}, MAILS = [], HP = {}, HPREF = { calls: [], fail: false }, LV = { customers: [] }; let seq = 0, calls = 0;
+const HPPO = { ben: [], tr: {}, balanceLow: false };
 const tbl = t => (DB[t] = DB[t] || []);
 const J = (o, s = 200) => new Response(o == null || s === 204 ? null : JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
 function match(row, k, v) {
@@ -65,6 +66,11 @@ global.fetch = async (url, opt = {}) => {
   }
   if (u.host === 'api.sandbox.hit-pay.com') {
     if (h['X-BUSINESS-API-KEY'] !== 'hp') return J({ message: 'bad key' }, 401);
+    if (u.pathname.startsWith('/v1/beneficiaries') || u.pathname.startsWith('/v1/transfers')) { const bj = opt.body ? JSON.parse(opt.body) : {};
+      if (u.pathname === '/v1/beneficiaries/schema') return J({ data: [{ key: 'holder_name' }, { key: 'bank_id', options: [{ value: 'bdo', label: 'BDO Unibank' }, { value: 'gcash', label: 'GCash' }] }] });
+      if (u.pathname === '/v1/beneficiaries' && m === 'POST') { if (!bj.bank_id || !bj.account_number || !bj.holder_name || !bj.address || !bj.address.postcode || bj.country !== 'ph') return J({ message: 'Invalid beneficiary' }, 422); HPPO.ben.push(bj); return J({ id: 'ben_' + HPPO.ben.length, status: 'approved' }, 201); }
+      if (u.pathname === '/v1/transfers' && m === 'POST') { if (HPPO.balanceLow) return J({ message: 'Insufficient balance' }, 422); const id = 'tr_' + (Object.keys(HPPO.tr).length + 1); HPPO.tr[id] = { id, status: 'processing', source_amount: bj.source_amount, beneficiary_id: bj.beneficiary_id, reference: bj.reference, fee: { amount: 10, currency: 'php', paid_by: 'payer' } }; return J(HPPO.tr[id], 201); }
+      const tid = u.pathname.split('/').pop(); return HPPO.tr[tid] ? J(HPPO.tr[tid]) : J({ message: 'nf' }, 404); }
     if (m === 'POST' && u.pathname.endsWith('/refund')) { const f = new URLSearchParams(opt.body.toString()), pid = f.get('payment_id'), pr = Object.values(HP).find(x => ('pay_' + x.id) === pid);
       if (!pr) return J({ message: 'Payment not found' }, 404); if (HPREF.fail) return J({ message: 'Refund declined by issuer' }, 422);
       HPREF.calls.push({ pid, amount: +f.get('amount') }); return J({ id: 'rf_' + HPREF.calls.length, payment_id: pid, amount_refunded: +f.get('amount'), status: 'succeeded' }); }
@@ -1425,6 +1431,28 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(vOk.refs.length === 1, 'the day after the block can be booked');
   await fails('mBlock', { token: bm5, itemId: vU.id, start: ph(502), end: ph(503) }, /include a booking/);
   await ok('mUnblock', { token: bm5, itemId: vU.id, id: vb.block.id }); assert(!(await ok('availability')).busy.some(x => x.itemId === vU.id && x.start === ph(500) + 'T00:00'), 'unblocked days are free again');
+
+  console.log('Super Admin pays a merchant with a HitPay transfer');
+  const stP = (await ok('adminData', { token: admin })).settings || {}, bk6 = DB.bookings.map(r => r.data).filter(b => !b.bizPaidAt && Rules.bizPayable(b)), byBiz = {};
+  bk6.forEach(b => { const n = Rules.ledger(b, Object.assign({}, CATALOG.settings || {}, stP)).bizNet; (byBiz[b.bizId] = byBiz[b.bizId] || { refs: [], net: 0 }); byBiz[b.bizId].refs.push(b.ref); byBiz[b.bizId].net += n; });
+  const hpBiz = Object.keys(byBiz).filter(k => byBiz[k].net >= 1);
+  const banks = await ok('adminHitpayBanks', { token: admin }); assert(banks.banks.some(b => b.id === 'bdo' && b.name === 'BDO Unibank'), 'HitPay\'s bank list loads for the payout form');
+  await fails('adminHitpayBanks', { token: hm4 }, /.+/);
+  if (hpBiz.length) {
+    const B1 = hpBiz[0], R1 = byBiz[B1].refs, addr = { street: 'Brgy. Poblacion', city: 'San Agustin', postcode: '5501' };
+    await fails('adminHitpayPayout', { token: admin, party: 'biz:' + B1, refs: R1, bankId: 'bdo', bankName: 'BDO Unibank', accountName: 'Owner', accountNo: '0012 3456 7890', address: { street: 'x', city: 'y', postcode: '' } }, /postal code/);
+    HPPO.balanceLow = true; await fails('adminHitpayPayout', { token: admin, party: 'biz:' + B1, refs: R1, bankId: 'bdo', bankName: 'BDO Unibank', accountName: 'Owner', accountNo: '001234567890', address: addr }, /Insufficient balance/); HPPO.balanceLow = false;
+    const benBefore = HPPO.ben.length;
+    const t1 = await ok('adminHitpayPayout', { token: admin, party: 'biz:' + B1, refs: R1, bankId: 'bdo', bankName: 'BDO Unibank', accountName: 'Owner', accountNo: '001234567890', address: addr, note: 'Weekly payout' });
+    assert(t1.transfer.status === 'processing' && t1.transfer.transferId && HPPO.ben.length === benBefore && Math.abs(HPPO.tr[t1.transfer.transferId].source_amount - t1.transfer.amount) < 0.01, 'transfer sent to HitPay for the net amount (the bank account registered once and reused)');
+    await fails('adminPayout', { token: admin, party: 'biz:' + B1, refs: R1 }, /HitPay transfer/);
+    await fails('adminHitpayPayout', { token: admin, party: 'biz:' + B1, refs: R1, bankId: 'bdo', bankName: 'BDO', accountName: 'Owner', accountNo: '001234567890', address: addr }, /already in a HitPay transfer/);
+    assert(R1.every(r => !DB.bookings.find(x => x.id === r).data.bizPaidAt), 'not settled until HitPay confirms');
+    HPPO.tr[t1.transfer.transferId].status = 'paid';
+    const tl = await ok('adminHitpayTransfers', { token: admin, refresh: true }), tdone = tl.transfers.find(t => t.id === t1.transfer.id);
+    const poRec = DB.payouts.map(r => r.data).find(x => x.id === tdone.payoutId);
+    assert(tdone.status === 'paid' && poRec && poRec.method === 'HitPay transfer' && R1.every(r => DB.bookings.find(x => x.id === r).data.bizPayout === poRec.id), 'HitPay confirms: payout recorded, transactions settled, merchant notified');
+  } else console.log('  (no business with a payable balance in this run)');
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

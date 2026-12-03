@@ -3512,7 +3512,11 @@ function createCore(env) {
   };
   /* Payouts: net = non-cash collected for the party − platform fees − cash they kept, ± adjustment */
   A.adminPayout = async function (p) {
-    var who = await auth(p.token, 'super'), party = String(p.party || ''), cat = await catalog(true), st = settings(cat);
+    var who = await auth(p.token, 'super'), lock = await hpLocked(p.refs || []); if (lock) err(lock + ' is in a HitPay transfer that is still in progress. Wait for it to finish (Payouts → HitPay transfers).');
+    return await recordPayout(who, p);
+  };
+  async function recordPayout(who, p) {
+    var party = String(p.party || ''), cat = await catalog(true), st = settings(cat);
     var isBiz = party.indexOf('biz:') === 0, id = party.slice(party.indexOf(':') + 1);
     if (!/^(biz|rider):.+/.test(party)) err('Choose a business or rider.');
     var refs = p.refs || [], list = (await allBookings()).filter(function (b) { return refs.indexOf(b.ref) >= 0; });
@@ -3533,7 +3537,57 @@ function createCore(env) {
     var aud = isBiz ? 'biz:' + id : 'rider:' + id, msg = net >= 0 ? 'Payout ' + po.id + ': P' + net + ' sent' + (bank.bank ? ' to ' + bank.bank + ' ' + bank.accountNo : '') : 'Payout ' + po.id + ': P' + (-net) + ' cash collections to remit to ' + ((cat.business && cat.business.name) || 'Tara Romblon');
     await event('payout', msg + ' (' + list.length + ' transaction/s)', [aud, 'super'], '', isBiz ? id : '', [aud], 'Payout statement ' + po.id, msg + '\n\nTransactions: ' + po.refs.join(', ') + (adj ? '\nAdjustment: P' + adj + (po.adjustmentNote ? ' (' + po.adjustmentNote + ')' : '') : '') + (po.reference ? '\nReference: ' + po.reference : ''), who.email);
     return { payout: po };
+  }
+  /* ---------- pay a merchant with a HitPay transfer (Payout API): the payout is recorded once HitPay reports it paid ---------- */
+  async function hpTransfers() { return (await env.db.kvGet('hptransfers')) || []; }
+  async function hpLocked(refs) { var open = (await hpTransfers()).filter(function (t) { return ['scheduled', 'processing', 'created', 'pending'].indexOf(t.status) >= 0; }), hit = null;
+    open.forEach(function (t) { (t.refs || []).forEach(function (r) { if (!hit && refs.indexOf(r) >= 0) hit = r; }); }); return hit; }
+  A.adminHitpayBanks = async function (p) {
+    await auth(p.token, 'super'); var c = await env.cache.get('hpbanks'); if (c) return { banks: JSON.parse(c) };
+    if (!env.hitpay.payoutSchema) err('HitPay payouts are not available.');
+    var sch = await env.hitpay.payoutSchema(), fields = sch.data || sch.fields || sch || [], banks = [];
+    (Array.isArray(fields) ? fields : Object.keys(fields).map(function (k) { return Object.assign({ key: k }, fields[k]); })).forEach(function (f) {
+      var k = String(f.key || f.name || f.field || ''); if (/bank/i.test(k) && Array.isArray(f.options) && !banks.length) banks = f.options.map(function (o) { return { id: String(o.value != null ? o.value : o.id), name: String(o.label || o.name || o.value) }; }); });
+    if (!banks.length) err('HitPay did not return a list of banks. Check that payouts are enabled on your HitPay account.');
+    await env.cache.put('hpbanks', JSON.stringify(banks), 86400); return { banks: banks };
   };
+  A.adminHitpayPayout = async function (p) {
+    var who = await auth(p.token, 'super'), party = String(p.party || ''); if (party.indexOf('biz:') !== 0) err('HitPay transfers are for business payouts.');
+    var refs = p.refs || [], lock = await hpLocked(refs); if (lock) err(lock + ' is already in a HitPay transfer in progress.');
+    var cat = await catalog(true), st = settings(cat), id = party.slice(4), list = (await allBookings()).filter(function (b) { return refs.indexOf(b.ref) >= 0; }), net = 0;
+    list.forEach(function (b) { if (b.bizId !== id || !Rules.bizPayable(b)) err(b.ref + ' is not ready for payout.'); net += Rules.ledger(b, st).bizNet; });
+    net = Rules.r2(net + (Math.round((+p.adjustment || 0) * 100) / 100)); if (!(net >= 1)) err('The amount to send must be at least P1. Use Record payout for collections or zero amounts.');
+    var bankId = str(p.bankId, 60), holder = str(p.accountName, 255), acct = str(p.accountNo, 60).replace(/\s+/g, ''), ad = p.address || {};
+    if (!bankId || !holder || !acct) err('Choose the bank and enter the account name and number.');
+    if (!str(ad.street) || !str(ad.city) || !/^\d{4}$/.test(str(ad.postcode))) err('Enter the account holder\'s street, city and 4-digit postal code (HitPay requires an address).');
+    var all = await payees(), pay = all[party] || {}, hb = pay.hitpay || {}, benId = hb.bankId === bankId && hb.accountNo === acct && hb.holder === holder ? hb.beneficiaryId : '';
+    if (!benId) { var ben = await env.hitpay.createBeneficiary({ holder_name: holder, bank_id: bankId, account_number: acct, address: { street: str(ad.street, 120), postcode: str(ad.postcode, 10), city: str(ad.city, 60) }, nickname: bizName(cat, id).slice(0, 60), email: str((biz(cat, id) || {}).email, 120) || undefined });
+      benId = ben.id; if (!benId) err('HitPay did not accept the bank account. Check the details and try again.');
+      pay.hitpay = { beneficiaryId: benId, bankId: bankId, bankName: str(p.bankName, 80), accountNo: acct, holder: holder, address: { street: str(ad.street, 120), postcode: str(ad.postcode, 10), city: str(ad.city, 60) }, at: now() };
+      if (!pay.accountNo) { pay.accountName = holder; pay.accountNo = acct; pay.bank = str(p.bankName, 80); } all[party] = pay; await env.db.kvPut('payees', all); }
+    var refNo = 'TRP-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
+    var tr = await env.hitpay.createTransfer({ beneficiary_id: benId, source_amount: net, source_currency: 'php', reference: refNo, remark: ('Tara Romblon payout ' + bizName(cat, id)).slice(0, 120) });
+    var rec = { id: refNo, transferId: tr.id, status: String(tr.status || 'processing'), party: party, name: bizName(cat, id), refs: list.map(function (b) { return b.ref; }), amount: net, fee: tr.fee || null, adjustment: +p.adjustment || 0, adjustmentNote: str(p.adjustmentNote, 200), note: str(p.note, 300), bank: str(p.bankName, 80) + ' ' + acct, at: now(), by: who.email };
+    var T2 = await hpTransfers(); T2.unshift(rec); await env.db.kvPut('hptransfers', T2.slice(0, 300));
+    await hpSettle(rec, who);
+    return { transfer: rec };
+  };
+  /* check a transfer with HitPay; when paid, record the payout (transactions settled, merchant notified); when failed, unlock the transactions */
+  async function hpSettle(rec, who) {
+    if (rec.status === 'paid' && !rec.payoutId) {
+      var po = await recordPayout(who || { email: rec.by }, { party: rec.party, refs: rec.refs, adjustment: rec.adjustment, adjustmentNote: rec.adjustmentNote, method: 'HitPay transfer', reference: rec.id + ' / ' + rec.transferId, note: rec.note });
+      rec.payoutId = po.payout.id; rec.paidAt = now();
+    }
+    if (rec.status === 'failed' || rec.status === 'canceled') { if (!rec.failNoted) { rec.failNoted = now(); await event('payout', 'HitPay transfer ' + rec.id + ' to ' + rec.name + ' ' + rec.status + (rec.failure ? ': ' + rec.failure : '') + '. The transactions are unlocked; try again or record the payout manually.', ['super'], '', rec.party.slice(4), ['super'], 'HitPay transfer ' + rec.status + ' - ' + rec.name, 'The HitPay transfer ' + rec.id + ' of P' + rec.amount + ' to ' + rec.name + ' (' + rec.bank + ') ' + rec.status + '.' + (rec.failure ? '\nReason: ' + rec.failure : '') + '\n\nOpen Super Admin → Payouts to try again.', ''); } }
+    var T2 = await hpTransfers(); T2 = T2.map(function (x) { return x.id === rec.id ? rec : x; }); await env.db.kvPut('hptransfers', T2);
+    return rec;
+  }
+  async function hpRefresh(force) {
+    if (!force && await env.cache.get('hprefresh')) return; await env.cache.put('hprefresh', '1', 60);
+    var open = (await hpTransfers()).filter(function (t) { return ['scheduled', 'processing', 'created', 'pending'].indexOf(t.status) >= 0 || (t.status === 'paid' && !t.payoutId); });
+    for (var i = 0; i < open.length; i++) { var t = open[i]; try { if (t.status !== 'paid') { var g = await env.hitpay.getTransfer(t.transferId); t.status = String(g.status || t.status); if (g.failure_message) t.failure = String(g.failure_message).slice(0, 200); } await hpSettle(t); } catch (x) { console.error('hitpay transfer', t.id, x.message); } }
+  }
+  A.adminHitpayTransfers = async function (p) { await auth(p.token, 'super'); await hpRefresh(!!p.refresh); return { transfers: (await hpTransfers()).slice(0, 50) }; };
 
   A.merchantsDue = async function (p) { await auth(p.token, 'super'); return { due: await merchantsDue(), today: env.today() }; };
   A.ridersDue = async function (p) { await auth(p.token, 'super'); return { due: await ridersDue() }; };
@@ -3547,6 +3601,7 @@ function createCore(env) {
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
       /* closed in the last 3 days without payment: a payment may still have gone through (and must be refunded) */
       try { await sweepSched(true); } catch (x) { console.error('sweepSched', x.message); }
+      try { await hpRefresh(true); } catch (x) { console.error('hitpay transfers', x.message); }
       try { await sweepRequests(true); } catch (x) { console.error('sweepRequests', x.message); }
       var seenL = {}, closed = (await allBookings()).filter(function (b) { return ['Cancelled', 'Rejected', 'Expired'].indexOf(b.status) >= 0 && b.payMethod === 'online' && b.hitpayId && b.payStatus !== 'Paid' && b.payStatus !== 'Refunded' && !b.latePaid && Date.parse(now()) - Date.parse(b.updated) < 3 * 864e5; });
       for (var c = 0; c < closed.length; c++) { if (seenL[closed[c].group]) continue; seenL[closed[c].group] = 1; try { await checkLate(closed[c].group); } catch (x) { console.error('late payment check', x.message); } }
@@ -3794,7 +3849,10 @@ function demoEnv() {
     },
     cache: { get: k => { const c = D().cache[k]; return c && c.exp > Date.now() ? c.v : null; }, put: (k, v, sec) => { D().cache[k] = { v, exp: Date.now() + sec * 1000 }; }, remove: k => { delete D().cache[k]; } },
     files: { save: (dataUrl, name, priv) => { const id = 'file-' + uid() + uid(); D().files[id] = dataUrl; return { id, url: dataUrl }; }, read: id => D().files[id] || '', remove: id => { delete D().files[id]; return true; } },
-    hitpay: { create: o => ({ id: 'demo-' + o.ref, url: 'demo' }), status: () => 'pending', refund: (id, amount) => ({ id: 'demo-rf-' + Date.now(), status: 'succeeded', amount }) },
+    hitpay: { create: o => ({ id: 'demo-' + o.ref, url: 'demo' }), status: () => 'pending', refund: (id, amount) => ({ id: 'demo-rf-' + Date.now(), status: 'succeeded', amount }),
+      payoutSchema: () => ({ data: [{ key: 'bank_id', options: [['bdo', 'BDO Unibank'], ['bpi', 'BPI'], ['lbp', 'Landbank'], ['mbtc', 'Metrobank'], ['ubp', 'UnionBank'], ['gcash', 'GCash (G-Xchange)'], ['maya', 'Maya Bank']].map(x => ({ value: x[0], label: x[1] })) }] }),
+      createBeneficiary: o => ({ id: 'demo-bn-' + Date.now(), status: 'approved', bank_name: o.bank_id, account_number: o.account_number }),
+      createTransfer: o => ({ id: 'demo-tr-' + Date.now(), status: 'paid', source_amount: o.source_amount, fee: { amount: 0, currency: 'php' } }), getTransfer: id => ({ id, status: 'paid' }) },
     mail: () => { }
   };
 }

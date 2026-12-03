@@ -30,7 +30,10 @@ function demoEnv() {
     },
     cache: { get: k => { const c = D().cache[k]; return c && c.exp > Date.now() ? c.v : null; }, put: (k, v, sec) => { D().cache[k] = { v, exp: Date.now() + sec * 1000 }; }, remove: k => { delete D().cache[k]; } },
     files: { save: (dataUrl, name, priv) => { const id = 'file-' + uid() + uid(); D().files[id] = dataUrl; return { id, url: dataUrl }; }, read: id => D().files[id] || '', remove: id => { delete D().files[id]; return true; } },
-    hitpay: { create: o => ({ id: 'demo-' + o.ref, url: 'demo' }), status: () => 'pending', refund: (id, amount) => ({ id: 'demo-rf-' + Date.now(), status: 'succeeded', amount }) },
+    hitpay: { create: o => ({ id: 'demo-' + o.ref, url: 'demo' }), status: () => 'pending', refund: (id, amount) => ({ id: 'demo-rf-' + Date.now(), status: 'succeeded', amount }),
+      payoutSchema: () => ({ data: [{ key: 'bank_id', options: [['bdo', 'BDO Unibank'], ['bpi', 'BPI'], ['lbp', 'Landbank'], ['mbtc', 'Metrobank'], ['ubp', 'UnionBank'], ['gcash', 'GCash (G-Xchange)'], ['maya', 'Maya Bank']].map(x => ({ value: x[0], label: x[1] })) }] }),
+      createBeneficiary: o => ({ id: 'demo-bn-' + Date.now(), status: 'approved', bank_name: o.bank_id, account_number: o.account_number }),
+      createTransfer: o => ({ id: 'demo-tr-' + Date.now(), status: 'paid', source_amount: o.source_amount, fee: { amount: 0, currency: 'php' } }), getTransfer: id => ({ id, status: 'paid' }) },
     mail: () => { }
   };
 }
