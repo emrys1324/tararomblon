@@ -249,6 +249,23 @@ function merchantSignup(onDone) {
     catch (x) { loading(false); er.textContent = x.message.replace(/^NO_PASSWORD: /, ''); } };
 }
 /* Keep staff signed in: only a real "sign in again" answer from the server signs them out; network hiccups keep the saved session */
+/* Staff apps open instantly: remember the last data on this device, show it, then refresh from the server */
+function snapSet(k, v) { if (DEMO) return; try { localStorage.setItem(k, JSON.stringify(Object.assign({ at: Date.now() }, v))); } catch (e) { try { localStorage.removeItem(k); } catch (_) { } } }
+function snapGet(k, maxMs) { if (DEMO) return null; const v = store(k); return v && Date.now() - (v.at || 0) < (maxMs || 864e5) ? v : null; }
+function snapClear(prefix) { try { Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => localStorage.removeItem(k)); } catch (e) { } }
+/* catalog: use the saved copy right away and refresh it in the background (waits only when nothing is saved yet) */
+async function bootCatalog() {
+  const c = snapGet('tr_cat_cache', 30 * 864e5); if (c && c.cat) { CAT = Pricing.norm(c.cat); if (c.maps) window.MAPCFG = c.maps; if (c.google) window.GOOGLE_CLIENT = c.google; }
+  const p = api('getCatalog').then(r => { if (r.catalog) CAT = Pricing.norm(r.catalog); snapSet('tr_cat_cache', { cat: r.catalog || null, maps: r.maps || null, google: r.google || null }); }).catch(() => { });
+  if (!c) await p;
+}
+/* signed-in staff with saved data: start straight away and check the session in the background */
+function quickSession(key, ok, snapKey) {
+  const s = DEMO ? null : store(key); if (!s || !s.token || !s.me || !ok(s.me) || !snapGet(snapKey(s.me))) return null;
+  const sig = me => [me.role, me.bizId, (me.access || []).map(a => a.bizId + ':' + a.role).join(','), me.status || ''].join('|');
+  restoreStaff(key, ok).then(r => { if (!r) { store(key, null); location.reload(); } else if (!r.offline && sig(r.me) !== sig(s.me)) location.reload(); });
+  return s;
+}
 async function restoreStaff(key, ok) {
   const s = store(key); if (!s || !s.token) return false;
   for (let i = 0; i < 3; i++) {

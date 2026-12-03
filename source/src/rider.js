@@ -10,7 +10,9 @@ const earn = b => Rules.riderEarning(b, ST()); /* rider earns the full delivery 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
   setTimeout(() => betaBanner('rider'), 800);
-  try { const r = await api('getCatalog'); if (r.catalog) CAT = r.catalog; } catch (e) { }
+  await bootCatalog();
+  const q = quickSession('tr5_staff_rider', me => me.role === 'rider', me => 'tr5_rc_' + me.email);
+  if (q) return start(q.token, q.me);
   const s = await restoreStaff('tr5_staff_rider', me => me.role === 'rider');
   if (s) { if (s.offline) toast('Weak connection. Showing your saved session; it will refresh automatically.'); return start(s.token, s.me); }
   if (/signup/.test(location.hash)) return riderSignup();   /* links from the website: /rider#signup */
@@ -19,11 +21,12 @@ async function initPortal() {
 async function start(token, me) {
   RP.token = token; RP.me = me; Chat.token = () => RP.token; Chat.me = { email: me.email, name: me.name, role: 'rider' };
   $('#who').innerHTML = `<span>${esc(me.name || me.email)}</span><button class="link" onclick="signOutStaff()">Sign out</button>`; $('#bellSlot').innerHTML = bellBtn(); $('#ptitle').textContent = 'Deliveries';
-  await reload(); render();
+  const snap = snapGet('tr5_rc_' + me.email);
+  if (snap) { rApply(snap.o, snap.t); render(); reload(true).then(render); } else { await reload(); render(); }
   Notif.start(token, 'r_' + me.email, async () => { await reload(true); render(); });
   clearInterval(RP.timer); RP.timer = setInterval(async () => { if (!document.hidden && !$('#ov').classList.contains('show')) { await reload(true); render(); } }, DEMO ? 8000 : (RP.me && RP.me.available ? 12000 : 30000));
 }
-function signOutStaff() { Share.stop(); store('tr5_staff_rider', null); Notif.stop(); location.reload(); }
+function signOutStaff() { Share.stop(); store('tr5_staff_rider', null); snapClear('tr5_rc_'); Notif.stop(); location.reload(); }
 /* Live location: shared with the customer and store only while the rider has an accepted delivery in progress */
 const Share = {
   watch: null, last: null, sent: 0, state: 'off', refs: [],
@@ -48,9 +51,10 @@ function banner() {
     ? `<div class="rshare bad">${ic('locate', 18)}<span><b>Turn on location.</b> The customer and store can't see where you are. Allow location for this app in your phone settings, then reopen it.</span></div>`
     : `<div class="rshare"><span class="rdot"></span><span>Sharing your live location with the customer and store for ${Share.refs.map(esc).join(', ')}. It stops when ${n === 1 ? 'the delivery is' : 'deliveries are'} done.</span></div>`;
 }
+function rApply(o, t) { RP.me = o.me; RP.orders = o.orders.sort((a, b) => b.created.localeCompare(a.created)); RP.offers = o.offers || []; RP.hp = o.hpPayouts || []; RP.threads = t.threads; }
 async function reload(quiet) {
   if (!quiet) loading(true, 'Loading…');
-  try { const [o, t] = await Promise.all([api('rOrders', { token: RP.token }), api('threads', { token: RP.token })]); RP.me = o.me; RP.orders = o.orders.sort((a, b) => b.created.localeCompare(a.created)); const had = (RP.offers || []).map(x => x.ref); RP.offers = o.offers || []; RP.hp = o.hpPayouts || []; if (RP.offers.some(x => !had.includes(x.ref))) ding(); RP.threads = t.threads; }
+  try { const [o, t] = await Promise.all([api('rOrders', { token: RP.token }), api('threads', { token: RP.token })]); const had = (RP.offers || []).map(x => x.ref); rApply(o, t); if (RP.offers.some(x => !had.includes(x.ref))) ding(); snapSet('tr5_rc_' + RP.me.email, { o, t }); }
   catch (x) { toast(x.message); if (/sign in/i.test(x.message)) signOutStaff(); }
   loading(false);
 }

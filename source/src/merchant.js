@@ -11,8 +11,9 @@ const actor = () => ({ role: MP.me.role, bizId: MP.me.bizId, email: MP.me.email 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
   setTimeout(() => betaBanner('merchant'), 800);
-  try { const r = await api('getCatalog'); if (r.catalog) CAT = r.catalog; } catch (e) { }
-  CAT = Pricing.norm(CAT);
+  await bootCatalog(); CAT = Pricing.norm(CAT);
+  const okM = me => ['manager', 'staff', 'applicant'].includes(me.role), q = quickSession('tr5_staff_merchant', me => okM(me) && me.role !== 'applicant', me => 'tr5_mc_' + me.email);
+  if (q) return start(q.token, q.me);
   const s = await restoreStaff('tr5_staff_merchant', me => ['manager', 'staff', 'applicant'].includes(me.role));
   if (s) return start(s.token, s.me);
   staffLogin('merchant', v => start(v.token, v.me));
@@ -31,17 +32,21 @@ async function start(token, me) {
   if (access.length > 1) { $('#bizbar').innerHTML = `<div class="wrap"><label for="bizPick">Business</label><select id="bizPick" class="bizpick">${access.map(a => `<option value="${esc(a.bizId)}" ${a.bizId === cur.bizId ? 'selected' : ''}>${esc(bizName(a.bizId))} · ${Rules.ROLE_LABEL[a.role]}</option>`).join('')}</select></div>`; $('#bizbar').classList.add('on'); }
   if ($('#bizPick')) $('#bizPick').onchange = e => switchBiz(e.target.value);
   $('#ptitle').textContent = bizName(me.bizId); $('#bellSlot').innerHTML = bellBtn();
-  await reload(); render();
+  const snap = snapGet('tr5_mc_' + me.email);
+  if (snap && snap.bizId === cur.bizId) { mApply(snap); render(); reload(true).then(() => { const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel, .ov'); if (!typing) render(); }); }
+  else { await reload(); render(); }
   Notif.start(token, 'm_' + me.email + (access.length > 1 ? '_' + cur.bizId : ''), async () => { await reload(true); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel'); if (!typing) render(); });
 }
 /* switch to another business this user has access to */
 function switchBiz(id) { if (ldDirty() && !confirm('You have unsaved menu changes. Switch business and discard them?')) { const sel = document.querySelector('#bizbar select'); if (sel) sel.value = MP.me.bizId; return; } MP.ld = null; store('tr5_merchant_biz', id); Notif.stop(); location.reload(); }
-function signOutStaff() { store('tr5_staff_merchant', null); Notif.stop(); location.reload(); }
+function signOutStaff() { store('tr5_staff_merchant', null); snapClear('tr5_mc_'); Notif.stop(); location.reload(); }
+function mApply(d) { MP.msgs = (d.mm && d.mm.byRef) || {}; MP.blocks = null; MP.bookings = d.b.bookings.sort((x, y) => y.created.localeCompare(x.created)); MP.stampCard = d.b.stampCard || null; MP.threads = d.t.threads; MP.team = d.team.team; MP.riders = d.rd.riders; }
 async function reload(quiet) {
   if (!quiet) loading(true, 'Loading…');
   try {
-    const [b, t, team, rd, c, mm] = await Promise.all([api('mBookings', { token: MP.token }), api('threads', { token: MP.token }), api('mTeam', { token: MP.token }), api('riders', { token: MP.token }), api('getCatalog'), api('myMessages', { token: MP.token }).catch(() => ({ byRef: {} }))]); MP.msgs = mm.byRef || {};
-    MP.blocks = null; MP.bookings = b.bookings.sort((x, y) => y.created.localeCompare(x.created)); MP.stampCard = b.stampCard || null; MP.threads = t.threads; MP.team = team.team; MP.riders = rd.riders; if (c.catalog) CAT = Pricing.norm(c.catalog);
+    const [b, t, team, rd, c, mm] = await Promise.all([api('mBookings', { token: MP.token }), api('threads', { token: MP.token }), api('mTeam', { token: MP.token }), api('riders', { token: MP.token }), api('getCatalog'), api('myMessages', { token: MP.token }).catch(() => ({ byRef: {} }))]);
+    mApply({ b, t, team, rd, mm }); if (c.catalog) CAT = Pricing.norm(c.catalog);
+    snapSet('tr5_mc_' + MP.me.email, { bizId: MP.me.bizId, b, t, team, rd, mm });
   } catch (x) { toast(x.message); if (/sign in/i.test(x.message)) signOutStaff(); }
   loading(false);
 }
