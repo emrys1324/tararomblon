@@ -801,6 +801,11 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .mmsg small{display:block;font-size:11px;color:var(--mute);margin-top:2px}
 .mreply{margin-top:8px;display:grid;gap:6px}.mreply select{border:1.5px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;background:#fff}
 .mreply .mrow{display:flex;gap:6px}.mreply input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;background:#fff}
+/* notifications: text wraps inside the phone screen (long links, references) */
+.nitem>div{flex:1;min-width:0}.nitem{overflow-wrap:anywhere;word-break:break-word}.nitem .ic{flex:none}
+.sbody .nlist{max-width:100%}#sheet{overflow-x:hidden}
+@media(max-width:640px){.nitem{font-size:13.5px;padding:10px}.nlist{gap:6px}}
+.nlist>.nitem{white-space:normal;min-width:0;max-width:100%}
 
 </style>
 </head>
