@@ -3683,6 +3683,7 @@ function createCore(env) {
         if (opts.indexOf(cur) < 0 && pick !== cur) { body[k] = pick; changed = true; } });
       if (!changed) break;
     }
+    if (lastErr && /feature access denied|forbidden|not (enabled|allowed)/i.test(lastErr.message)) err('HitPay has not turned on Payouts for this account yet (HitPay says: "' + lastErr.message.replace(/^HitPay:\s*/, '') + '"). Ask HitPay support to enable the Payouts API (beneficiaries and transfers) for PHP. Until then, pay outside the app and tap Record payout.');
     if (lastErr) err(lastErr.message + ' (HitPay could not load the Philippine payout form. Check that payouts in PHP are enabled on your HitPay account.)');
     err('HitPay did not return a list of banks for Philippine payouts. Fields returned: ' + (seen.join(', ') || 'none') + '. Check that payouts are enabled on your HitPay account.');
   }
