@@ -316,8 +316,10 @@
       if (!pay.accountNo) { pay.accountName = holder; pay.accountNo = acct; pay.bank = str(p.bankName, 80); } all[party] = pay; await env.db.kvPut('payees', all); }
     var refNo = 'TRP-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
     var tr = await env.hitpay.createTransfer({ beneficiary_id: benId, source_amount: net, source_currency: 'php', reference: refNo, remark: ('Tara Romblon payout ' + pname).slice(0, 120) });
-    var rec = { id: refNo, transferId: tr.id, status: String(tr.status || 'processing'), party: party, name: pname, refs: list.map(function (b) { return b.ref; }), amount: net, fee: tr.fee || null, adjustment: +p.adjustment || 0, adjustmentNote: str(p.adjustmentNote, 200), note: str(p.note, 300), bank: str(p.bankName, 80) + ' ' + acct, at: now(), by: who.email };
+    var rec = { id: refNo, transferId: tr.id, status: String(tr.status || 'processing'), party: party, name: pname, refs: list.map(function (b) { return b.ref; }), amount: net, fee: tr.fee || null, adjustment: +p.adjustment || 0, adjustmentNote: str(p.adjustmentNote, 200), note: str(p.note, 300), bank: str(p.bankName, 80) + ' ' + acct, bankName: str(p.bankName, 80), acctLast: acct.slice(-4), at: now(), by: who.email };
     var T2 = await hpTransfers(); T2.unshift(rec); await env.db.kvPut('hptransfers', T2.slice(0, 300));
+    if (!isBiz && rec.status !== 'paid') { var on = 'Your payout of P' + net + ' is on the way via HitPay to ' + rec.bankName + ' ending ' + rec.acctLast + ' (' + rec.refs.length + ' deliver' + (rec.refs.length === 1 ? 'y' : 'ies') + ').';
+      await event('payout', on, [party], '', '', [party], 'Your payout is on the way', on + '\n\nYou will get another message when HitPay confirms the money has been sent. You can follow it in the Rider app under Earnings.\n\nReference: ' + rec.id, who.email); }
     await hpSettle(rec, who);
     return { transfer: rec };
   };
@@ -327,7 +329,8 @@
       var po = await recordPayout(who || { email: rec.by }, { party: rec.party, refs: rec.refs, adjustment: rec.adjustment, adjustmentNote: rec.adjustmentNote, method: 'HitPay transfer', reference: rec.id + ' / ' + rec.transferId, note: rec.note });
       rec.payoutId = po.payout.id; rec.paidAt = now();
     }
-    if (rec.status === 'failed' || rec.status === 'canceled') { if (!rec.failNoted) { rec.failNoted = now(); await event('payout', 'HitPay transfer ' + rec.id + ' to ' + rec.name + ' ' + rec.status + (rec.failure ? ': ' + rec.failure : '') + '. The transactions are unlocked; try again or record the payout manually.', ['super'], '', rec.party.indexOf('biz:') === 0 ? rec.party.slice(4) : '', ['super'], 'HitPay transfer ' + rec.status + ' - ' + rec.name, 'The HitPay transfer ' + rec.id + ' of P' + rec.amount + ' to ' + rec.name + ' (' + rec.bank + ') ' + rec.status + '.' + (rec.failure ? '\nReason: ' + rec.failure : '') + '\n\nOpen Super Admin → Payouts to try again.', ''); } }
+    if (rec.status === 'failed' || rec.status === 'canceled') { if (!rec.failNoted) { rec.failNoted = now(); await event('payout', 'HitPay transfer ' + rec.id + ' to ' + rec.name + ' ' + rec.status + (rec.failure ? ': ' + rec.failure : '') + '. The transactions are unlocked; try again or record the payout manually.', ['super'], '', rec.party.indexOf('biz:') === 0 ? rec.party.slice(4) : '', ['super'], 'HitPay transfer ' + rec.status + ' - ' + rec.name, 'The HitPay transfer ' + rec.id + ' of P' + rec.amount + ' to ' + rec.name + ' (' + rec.bank + ') ' + rec.status + '.' + (rec.failure ? '\nReason: ' + rec.failure : '') + '\n\nOpen Super Admin → Payouts to try again.', '');
+      if (rec.party.indexOf('rider:') === 0) { var fm = 'Your HitPay payout of P' + rec.amount + ' (' + rec.id + ') did not go through. Your earnings are still owed to you and will be sent again. If your payout account has changed, update it in Settings.'; await event('payout', fm, [rec.party], '', '', [rec.party], 'Your payout did not go through', fm, ''); } } }
     var T2 = await hpTransfers(); T2 = T2.map(function (x) { return x.id === rec.id ? rec : x; }); await env.db.kvPut('hptransfers', T2);
     return rec;
   }

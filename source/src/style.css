@@ -810,3 +810,7 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .betabar .betatxt{flex:1;min-width:0}.betabar button{flex:none;background:#fff;color:var(--ink,#1c2a44);border:0;border-radius:10px;padding:7px 12px;font-weight:800}
 @media(min-width:900px){.betabar{bottom:20px}}
 .consent span{font-size:12.5px;line-height:1.45}.consent a{font-weight:700}
+
+.hpway{border-left:4px solid var(--ok,#2e7d5b)}.hpway.bad{border-left-color:var(--bad,#c0392b)}.hpway .hl{display:flex;gap:10px;align-items:flex-start}.hpic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(46,125,91,.12);color:var(--ok,#2e7d5b)}
+.hpsteps{display:flex;gap:8px;margin-top:10px}.hpsteps span{flex:1;text-align:center;font-size:13px;padding:6px;border-radius:8px;background:rgba(0,0,0,.05);color:var(--muted,#777)}.hpsteps .on{background:rgba(46,125,91,.14);color:var(--ok,#2e7d5b);font-weight:600}.hpsteps .now{background:#fdebd8;color:#b35a12;font-weight:600}
+.hpchip{color:#b35a12;white-space:nowrap}

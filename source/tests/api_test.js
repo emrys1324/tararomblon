@@ -1463,9 +1463,11 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
         const t2 = await ok('adminHitpayPayout', { token: admin, party: 'rider:' + rid, refs: RR, bankId: 'gcash', bankName: 'GCash', accountName: 'Rider One', accountNo: '0917 123 4567', address: addr });
         assert(t2.transfer.party === 'rider:' + rid && Math.abs(t2.transfer.amount - rnet) < 0.01 && HPPO.tr[t2.transfer.transferId].source_amount === t2.transfer.amount && HPPO.ben[HPPO.ben.length - 1].bank_id === 'gcash', 'rider transfer sent for their net earnings');
         await fails('adminPayout', { token: admin, party: 'rider:' + rid, refs: RR }, /HitPay transfer/);
+        { const rtk = await staffLogin(rid, 'rider'), ro = await ok('rOrders', { token: rtk }), mine = ro.hpPayouts.find(t => t.id === t2.transfer.id);
+          assert(mine && mine.status === 'processing' && /GCash ending 4567/.test(mine.to) && !JSON.stringify(ro.hpPayouts).includes('09171234567') && MAILS.some(m => [].concat(m.to).includes(rid) && /on the way/.test(m.subject || '')), 'rider sees the payout on the way (account masked) and is notified'); }
         HPPO.tr[t2.transfer.transferId].status = 'failed'; HPPO.tr[t2.transfer.transferId].failure_message = 'Account closed'; const m0 = MAILS.length;
         const tf = (await ok('adminHitpayTransfers', { token: admin, refresh: true })).transfers.find(t => t.id === t2.transfer.id);
-        assert(tf.status === 'failed' && /Account closed/.test(tf.failure) && MAILS.slice(m0).some(m => /HitPay transfer failed/.test(m.subject || '')) && RR.every(r => !DB.bookings.find(x => x.id === r).data.riderPaidAt), 'failed rider transfer: super alerted, nothing settled');
+        assert(tf.status === 'failed' && /Account closed/.test(tf.failure) && MAILS.slice(m0).some(m => /HitPay transfer failed/.test(m.subject || '')) && RR.every(r => !DB.bookings.find(x => x.id === r).data.riderPaidAt) && MAILS.slice(m0).some(m => [].concat(m.to).includes(rid) && /did not go through/.test(m.subject || '')), 'failed rider transfer: super and rider told, nothing settled');
         const t3 = await ok('adminHitpayPayout', { token: admin, party: 'rider:' + rid, refs: RR, bankId: 'gcash', bankName: 'GCash', accountName: 'Rider One', accountNo: '09171234567', address: addr });
         HPPO.tr[t3.transfer.transferId].status = 'paid'; await ok('adminHitpayTransfers', { token: admin, refresh: true });
         const po = DB.payouts.map(r => r.data).find(x => x.party === 'rider:' + rid && x.method === 'HitPay transfer');

@@ -823,6 +823,10 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 @media(min-width:900px){.betabar{bottom:20px}}
 .consent span{font-size:12.5px;line-height:1.45}.consent a{font-weight:700}
 
+.hpway{border-left:4px solid var(--ok,#2e7d5b)}.hpway.bad{border-left-color:var(--bad,#c0392b)}.hpway .hl{display:flex;gap:10px;align-items:flex-start}.hpic{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(46,125,91,.12);color:var(--ok,#2e7d5b)}
+.hpsteps{display:flex;gap:8px;margin-top:10px}.hpsteps span{flex:1;text-align:center;font-size:13px;padding:6px;border-radius:8px;background:rgba(0,0,0,.05);color:var(--muted,#777)}.hpsteps .on{background:rgba(46,125,91,.14);color:var(--ok,#2e7d5b);font-weight:600}.hpsteps .now{background:#fdebd8;color:#b35a12;font-weight:600}
+.hpchip{color:#b35a12;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -3307,7 +3311,7 @@ function createCore(env) {
   };
   /* rider */
   /* the store's rider subsidy is shown to the rider only at the store (pick-up) and after delivery */
-  A.rOrders = async function (p) { var who = await auth(p.token, 'rider'); await sweepOffers(); var cat = await catalog(), all = await allBookings(); return { me: pubStaff(who.rec), offers: who.rec.available ? all.filter(function (b) { return b.dispatch && !b.rider && b.offer && !b.offer.closed && b.offer.riders.indexOf(who.email) >= 0 && (b.offer.declined || []).indexOf(who.email) < 0 && Rules.CLOSED.indexOf(b.status) < 0; }).map(function (b) { return offerView(b, cat, who.rec); }) : [], orders: (await allBookings()).filter(function (b) { return b.rider === who.email; }).map(function (b) { var c = strip(b); delete c.fee; delete c.discount; delete c.idFile; delete c.proofFile; if (c.customer) delete c.customer.gcash; return c; }) }; };
+  A.rOrders = async function (p) { var who = await auth(p.token, 'rider'); await sweepOffers(); var cat = await catalog(), all = await allBookings(); return { me: pubStaff(who.rec), offers: who.rec.available ? all.filter(function (b) { return b.dispatch && !b.rider && b.offer && !b.offer.closed && b.offer.riders.indexOf(who.email) >= 0 && (b.offer.declined || []).indexOf(who.email) < 0 && Rules.CLOSED.indexOf(b.status) < 0; }).map(function (b) { return offerView(b, cat, who.rec); }) : [], orders: (await allBookings()).filter(function (b) { return b.rider === who.email; }).map(function (b) { var c = strip(b); delete c.fee; delete c.discount; delete c.idFile; delete c.proofFile; if (c.customer) delete c.customer.gcash; return c; }), hpPayouts: (await hpTransfers()).filter(function (t) { return t.party === 'rider:' + who.email; }).slice(0, 10).map(function (t) { return { id: t.id, amount: t.amount, status: t.status, recorded: !!t.payoutId, at: t.at, paidAt: t.paidAt || '', to: (t.bankName || String(t.bank || '').replace(/\s*\S+$/, '')) + ' ending ' + (t.acctLast || String(t.bank || '').slice(-4)), refs: t.refs, failure: t.failure || '' }; }) }; };
   A.rAvailable = async function (p) { var who = await auth(p.token, 'rider'), still = !p.value && (await allBookings()).some(function (b) { return b.rider === who.email && liveFor(b); }); who.rec = await patch(T.staff, who.rec.id || who.email, function (r) { r.available = !!p.value; r.lastSeen = now(); if (!p.value && !still) delete r.loc; }) || who.rec; await event('rider', who.name + ' is now ' + (p.value ? 'available' : 'offline'), ['super'], '', '', []); return { me: pubStaff(who.rec) }; };
   A.rOffer = async function (p) {
     var who = await auth(p.token, 'rider'), b = await getB(p.ref), cat = await catalog();
@@ -3691,8 +3695,10 @@ function createCore(env) {
       if (!pay.accountNo) { pay.accountName = holder; pay.accountNo = acct; pay.bank = str(p.bankName, 80); } all[party] = pay; await env.db.kvPut('payees', all); }
     var refNo = 'TRP-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
     var tr = await env.hitpay.createTransfer({ beneficiary_id: benId, source_amount: net, source_currency: 'php', reference: refNo, remark: ('Tara Romblon payout ' + pname).slice(0, 120) });
-    var rec = { id: refNo, transferId: tr.id, status: String(tr.status || 'processing'), party: party, name: pname, refs: list.map(function (b) { return b.ref; }), amount: net, fee: tr.fee || null, adjustment: +p.adjustment || 0, adjustmentNote: str(p.adjustmentNote, 200), note: str(p.note, 300), bank: str(p.bankName, 80) + ' ' + acct, at: now(), by: who.email };
+    var rec = { id: refNo, transferId: tr.id, status: String(tr.status || 'processing'), party: party, name: pname, refs: list.map(function (b) { return b.ref; }), amount: net, fee: tr.fee || null, adjustment: +p.adjustment || 0, adjustmentNote: str(p.adjustmentNote, 200), note: str(p.note, 300), bank: str(p.bankName, 80) + ' ' + acct, bankName: str(p.bankName, 80), acctLast: acct.slice(-4), at: now(), by: who.email };
     var T2 = await hpTransfers(); T2.unshift(rec); await env.db.kvPut('hptransfers', T2.slice(0, 300));
+    if (!isBiz && rec.status !== 'paid') { var on = 'Your payout of P' + net + ' is on the way via HitPay to ' + rec.bankName + ' ending ' + rec.acctLast + ' (' + rec.refs.length + ' deliver' + (rec.refs.length === 1 ? 'y' : 'ies') + ').';
+      await event('payout', on, [party], '', '', [party], 'Your payout is on the way', on + '\n\nYou will get another message when HitPay confirms the money has been sent. You can follow it in the Rider app under Earnings.\n\nReference: ' + rec.id, who.email); }
     await hpSettle(rec, who);
     return { transfer: rec };
   };
@@ -3702,7 +3708,8 @@ function createCore(env) {
       var po = await recordPayout(who || { email: rec.by }, { party: rec.party, refs: rec.refs, adjustment: rec.adjustment, adjustmentNote: rec.adjustmentNote, method: 'HitPay transfer', reference: rec.id + ' / ' + rec.transferId, note: rec.note });
       rec.payoutId = po.payout.id; rec.paidAt = now();
     }
-    if (rec.status === 'failed' || rec.status === 'canceled') { if (!rec.failNoted) { rec.failNoted = now(); await event('payout', 'HitPay transfer ' + rec.id + ' to ' + rec.name + ' ' + rec.status + (rec.failure ? ': ' + rec.failure : '') + '. The transactions are unlocked; try again or record the payout manually.', ['super'], '', rec.party.indexOf('biz:') === 0 ? rec.party.slice(4) : '', ['super'], 'HitPay transfer ' + rec.status + ' - ' + rec.name, 'The HitPay transfer ' + rec.id + ' of P' + rec.amount + ' to ' + rec.name + ' (' + rec.bank + ') ' + rec.status + '.' + (rec.failure ? '\nReason: ' + rec.failure : '') + '\n\nOpen Super Admin → Payouts to try again.', ''); } }
+    if (rec.status === 'failed' || rec.status === 'canceled') { if (!rec.failNoted) { rec.failNoted = now(); await event('payout', 'HitPay transfer ' + rec.id + ' to ' + rec.name + ' ' + rec.status + (rec.failure ? ': ' + rec.failure : '') + '. The transactions are unlocked; try again or record the payout manually.', ['super'], '', rec.party.indexOf('biz:') === 0 ? rec.party.slice(4) : '', ['super'], 'HitPay transfer ' + rec.status + ' - ' + rec.name, 'The HitPay transfer ' + rec.id + ' of P' + rec.amount + ' to ' + rec.name + ' (' + rec.bank + ') ' + rec.status + '.' + (rec.failure ? '\nReason: ' + rec.failure : '') + '\n\nOpen Super Admin → Payouts to try again.', '');
+      if (rec.party.indexOf('rider:') === 0) { var fm = 'Your HitPay payout of P' + rec.amount + ' (' + rec.id + ') did not go through. Your earnings are still owed to you and will be sent again. If your payout account has changed, update it in Settings.'; await event('payout', fm, [rec.party], '', '', [rec.party], 'Your payout did not go through', fm, ''); } } }
     var T2 = await hpTransfers(); T2 = T2.map(function (x) { return x.id === rec.id ? rec : x; }); await env.db.kvPut('hptransfers', T2);
     return rec;
   }

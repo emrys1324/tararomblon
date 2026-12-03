@@ -50,7 +50,7 @@ function banner() {
 }
 async function reload(quiet) {
   if (!quiet) loading(true, 'Loading…');
-  try { const [o, t] = await Promise.all([api('rOrders', { token: RP.token }), api('threads', { token: RP.token })]); RP.me = o.me; RP.orders = o.orders.sort((a, b) => b.created.localeCompare(a.created)); const had = (RP.offers || []).map(x => x.ref); RP.offers = o.offers || []; if (RP.offers.some(x => !had.includes(x.ref))) ding(); RP.threads = t.threads; }
+  try { const [o, t] = await Promise.all([api('rOrders', { token: RP.token }), api('threads', { token: RP.token })]); RP.me = o.me; RP.orders = o.orders.sort((a, b) => b.created.localeCompare(a.created)); const had = (RP.offers || []).map(x => x.ref); RP.offers = o.offers || []; RP.hp = o.hpPayouts || []; if (RP.offers.some(x => !had.includes(x.ref))) ding(); RP.threads = t.threads; }
   catch (x) { toast(x.message); if (/sign in/i.test(x.message)) signOutStaff(); }
   loading(false);
 }
@@ -90,6 +90,16 @@ function wireOffers() {
 }
 function ding() { try { navigator.vibrate && navigator.vibrate([200, 100, 200]); const A = new (window.AudioContext || window.webkitAudioContext)(), o = A.createOscillator(), g = A.createGain(); o.frequency.value = 880; o.connect(g); g.connect(A.destination); g.gain.setValueAtTime(.2, A.currentTime); g.gain.exponentialRampToValueAtTime(.001, A.currentTime + .6); o.start(); o.stop(A.currentTime + .6); } catch (e) { } }
 const payDays = () => +((CAT.settings || {}).riderPayoutDays) || 3;
+/* HitPay payouts in transit (sent by Tara Romblon, not yet confirmed) and recent ones that did not go through */
+const hpOpen = () => (RP.hp || []).filter(t => ['scheduled', 'processing', 'created', 'pending'].includes(t.status) || (t.status === 'paid' && !t.recorded));
+const hpOnWay = ref => hpOpen().some(t => (t.refs || []).includes(ref));
+function hpCard() {
+  const open = hpOpen(), fail = (RP.hp || []).filter(t => ['failed', 'canceled'].includes(t.status) && Date.now() - Date.parse(t.at) < 14 * 864e5 && (t.refs || []).some(r => { const b = RP.orders.find(o => o.ref === r); return b && !b.riderPaidAt && !hpOnWay(r); }));
+  return open.map(t => `<div class="acard hpway"><div class="hl"><span class="hpic">${ic('wallet', 20)}</span><div><b>Payout on the way · ${peso(t.amount)}</b><br><span class="hint">Sent ${dt(t.at)} via HitPay to ${esc(t.to)} · ${t.refs.length} deliver${t.refs.length === 1 ? 'y' : 'ies'}</span></div></div>
+    <div class="hpsteps"><span class="on">${ic('check', 14)} Sent</span><span class="${t.status === 'paid' ? 'on' : 'now'}">${t.status === 'paid' ? ic('check', 14) : ''} ${t.status === 'paid' ? 'Paid' : 'On the way'}</span></div>
+    <p class="hint" style="margin-top:6px">Most bank and e-wallet transfers arrive within the day. We will notify you when HitPay confirms it. Ref ${esc(t.id)}</p></div>`).join('')
+    + fail.map(t => `<div class="acard hpway bad"><b>${ic('info', 16)} Payout of ${peso(t.amount)} did not go through</b><p class="hint" style="margin-top:4px">${t.failure ? esc(t.failure) + '. ' : ''}Your earnings are still owed to you and will be sent again. If your payout account changed, update it in Settings. Ref ${esc(t.id)}</p></div>`).join('');
+}
 /* next payout date: every N days from the last payout this rider received (or from their first unpaid delivery) */
 function nextPayout() {
   const paid = RP.orders.map(b => b.riderPaidAt).filter(Boolean).sort().pop(), unpaid = RP.orders.filter(b => Rules.delivered(b) && !b.riderPaidAt).map(b => b.updated || b.created).sort()[0];
@@ -156,12 +166,12 @@ function vEarn() {
   const earned = done.reduce((t, b) => t + fee(b), 0), cashOf = b => b.cashCollected && b.cashCollected.role === 'rider' ? +b.cashCollected.amount : Rules.payable(b);
   const open = RP.orders.filter(b => Rules.delivered(b) && !b.riderPaidAt), net = Rules.r2(open.reduce((t, b) => t + Rules.ledger(b, ST()).riderNet, 0)), held = Rules.r2(open.filter(b => b.payMethod === 'cod' && b.codToRider).reduce((t, b) => t + cashOf(b), 0));
   const cash = done.filter(b => b.payMethod === 'cod').reduce((t, b) => t + cashOf(b), 0);
-  $('#pbody').innerHTML = `<div class="seg" style="margin-bottom:12px">${[['today', 'Today'], ['week', 'Last 7 days'], ['all', 'All time']].map(x => `<button class="${RP.range === x[0] ? 'on' : ''}" onclick="RP.range='${x[0]}';vEarn()">${x[1]}</button>`).join('')}</div>
+  $('#pbody').innerHTML = hpCard() + `<div class="seg" style="margin-bottom:12px">${[['today', 'Today'], ['week', 'Last 7 days'], ['all', 'All time']].map(x => `<button class="${RP.range === x[0] ? 'on' : ''}" onclick="RP.range='${x[0]}';vEarn()">${x[1]}</button>`).join('')}</div>
     <div class="kpis"><div class="kpi"><span>Completed deliveries</span><b>${done.length}</b><small>${(() => { const st = Pricing.stores(CAT); if (st.length && st.every(f => f.matrixFees)) return 'Your fee is shown on each request'; const R = Pricing.deliveryRule(CAT); return peso(R.baseFee) + ' within ' + R.freeKm + ' km · ' + peso(R.perKm) + '/km after'; })()}</small></div><div class="kpi"><span>Delivery earnings</span><b>${peso(earned)}</b><small>your delivery fees only · COD cash not included</small></div>
       <div class="kpi"><span>COD cash collected</span><b>${peso(cash)}</b><small>customers' payments, not your earnings</small></div>
-      <div class="kpi warnk"><span>${net >= 0 ? 'Due to you' : 'You owe Tara Romblon'}</span><b>${peso(Math.abs(net))}</b><small>${held ? 'earnings ' + peso(Rules.r2(net + held)) + ' − COD cash you hold ' + peso(held) + ' · ' : ''}settled every ${payDays()} days · next ${nextPayout()}</small></div></div>
+      <div class="kpi warnk"><span>${net >= 0 ? 'Due to you' : 'You owe Tara Romblon'}</span><b>${peso(Math.abs(net))}</b><small>${held ? 'earnings ' + peso(Rules.r2(net + held)) + ' − COD cash you hold ' + peso(held) + ' · ' : ''}${hpOpen().length ? peso(hpOpen().reduce((t, x) => t + x.amount, 0)) + ' on the way · ' : ''}settled every ${payDays()} days · next ${nextPayout()}</small></div></div>
     <div class="acard"><h3>Breakdown</h3><div class="tscroll"><table class="btable"><tr><th>Ref</th><th>Date</th><th>Store</th><th>Delivered to</th><th>Distance</th><th>Customer paid</th><th>Incentive</th><th>You earn</th><th>COD collected</th><th>Paid out</th></tr>
-      ${done.map(b => `<tr><td>${esc(b.ref)}</td><td>${dt(b.updated || b.created)}</td><td>${esc(bizName(b.bizId))}</td><td>${esc(b.landmark || b.customer.address)}</td><td>${b.quote.km != null ? b.quote.km + ' km' : '-'}</td><td>${peso(b.quote.deliveryFee)}</td><td>${peso(Math.max(0, Rules.r2(fee(b) - (+b.quote.deliveryFee || 0) - (+b.quote.storeDeliveryShare || 0))))}</td><td><b>${peso(fee(b))}</b></td><td>${b.payMethod === 'cod' ? peso(Rules.payable(b)) : '-'}</td><td>${b.riderPaidAt ? fmtD(dayOf(b.riderPaidAt)) : 'Unpaid'}</td></tr>`).join('') || '<tr><td colspan="10">No completed deliveries in this period.</td></tr>'}</table></div></div>`;
+      ${done.map(b => `<tr><td>${esc(b.ref)}</td><td>${dt(b.updated || b.created)}</td><td>${esc(bizName(b.bizId))}</td><td>${esc(b.landmark || b.customer.address)}</td><td>${b.quote.km != null ? b.quote.km + ' km' : '-'}</td><td>${peso(b.quote.deliveryFee)}</td><td>${peso(Math.max(0, Rules.r2(fee(b) - (+b.quote.deliveryFee || 0) - (+b.quote.storeDeliveryShare || 0))))}</td><td><b>${peso(fee(b))}</b></td><td>${b.payMethod === 'cod' ? peso(Rules.payable(b)) : '-'}</td><td>${b.riderPaidAt ? fmtD(dayOf(b.riderPaidAt)) : hpOnWay(b.ref) ? '<b class="hpchip">On the way</b>' : 'Unpaid'}</td></tr>`).join('') || '<tr><td colspan="10">No completed deliveries in this period.</td></tr>'}</table></div></div>`;
 }
 function vMsgs() {
   const cu = RP.threads.filter(t => t.with === 'customer'), st = RP.threads.filter(t => t.with === 'merchant');
