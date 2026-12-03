@@ -1453,6 +1453,25 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const poRec = DB.payouts.map(r => r.data).find(x => x.id === tdone.payoutId);
     assert(tdone.status === 'paid' && poRec && poRec.method === 'HitPay transfer' && R1.every(r => DB.bookings.find(x => x.id === r).data.bizPayout === poRec.id), 'HitPay confirms: payout recorded, transactions settled, merchant notified');
   } else console.log('  (no business with a payable balance in this run)');
+
+  console.log('Super Admin pays a rider with a HitPay transfer');
+  { const stR = Object.assign({}, CATALOG.settings || {}, (await ok('adminData', { token: admin })).settings || {}), rb2 = DB.bookings.map(r => r.data).filter(b => b.rider && !b.riderPaidAt && Rules.riderPayable(b) && Rules.ledger(b, stR).riderNet > 0);
+    if (rb2.length) { const rid = rb2[0].rider, RR = rb2.filter(b => b.rider === rid).map(b => b.ref), rnet = Rules.r2(rb2.filter(b => b.rider === rid).reduce((t, b) => t + Rules.ledger(b, stR).riderNet, 0));
+      const addr = { street: 'Brgy. Poblacion', city: 'Romblon', postcode: '5500' };
+      await fails('adminHitpayPayout', { token: admin, party: 'rider:nobody@x.ph', refs: RR, bankId: 'gcash', bankName: 'GCash', accountName: 'Rider', accountNo: '09171234567', address: addr }, /Rider not found|not ready/);
+      if (rnet >= 1) {
+        const t2 = await ok('adminHitpayPayout', { token: admin, party: 'rider:' + rid, refs: RR, bankId: 'gcash', bankName: 'GCash', accountName: 'Rider One', accountNo: '0917 123 4567', address: addr });
+        assert(t2.transfer.party === 'rider:' + rid && Math.abs(t2.transfer.amount - rnet) < 0.01 && HPPO.tr[t2.transfer.transferId].source_amount === t2.transfer.amount && HPPO.ben[HPPO.ben.length - 1].bank_id === 'gcash', 'rider transfer sent for their net earnings');
+        await fails('adminPayout', { token: admin, party: 'rider:' + rid, refs: RR }, /HitPay transfer/);
+        HPPO.tr[t2.transfer.transferId].status = 'failed'; HPPO.tr[t2.transfer.transferId].failure_message = 'Account closed'; const m0 = MAILS.length;
+        const tf = (await ok('adminHitpayTransfers', { token: admin, refresh: true })).transfers.find(t => t.id === t2.transfer.id);
+        assert(tf.status === 'failed' && /Account closed/.test(tf.failure) && MAILS.slice(m0).some(m => /HitPay transfer failed/.test(m.subject || '')) && RR.every(r => !DB.bookings.find(x => x.id === r).data.riderPaidAt), 'failed rider transfer: super alerted, nothing settled');
+        const t3 = await ok('adminHitpayPayout', { token: admin, party: 'rider:' + rid, refs: RR, bankId: 'gcash', bankName: 'GCash', accountName: 'Rider One', accountNo: '09171234567', address: addr });
+        HPPO.tr[t3.transfer.transferId].status = 'paid'; await ok('adminHitpayTransfers', { token: admin, refresh: true });
+        const po = DB.payouts.map(r => r.data).find(x => x.party === 'rider:' + rid && x.method === 'HitPay transfer');
+        assert(po && RR.every(r => DB.bookings.find(x => x.id === r).data.riderPayout === po.id), 'retry paid: rider payout recorded and deliveries settled');
+      } else console.log('  (rider net below P1 in this run)');
+    } else console.log('  (no rider with earnings to settle in this run)'); }
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

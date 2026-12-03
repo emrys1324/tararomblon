@@ -258,7 +258,7 @@
   };
   /* Payouts: net = non-cash collected for the party − platform fees − cash they kept, ± adjustment */
   A.adminPayout = async function (p) {
-    var who = await auth(p.token, 'super'), lock = await hpLocked(p.refs || []); if (lock) err(lock + ' is in a HitPay transfer that is still in progress. Wait for it to finish (Payouts → HitPay transfers).');
+    var who = await auth(p.token, 'super'), lock = await hpLocked(p.refs || [], String(p.party || '')); if (lock) err(lock + ' is in a HitPay transfer that is still in progress. Wait for it to finish (Payouts → HitPay transfers).');
     return await recordPayout(who, p);
   };
   async function recordPayout(who, p) {
@@ -286,7 +286,7 @@
   }
   /* ---------- pay a merchant with a HitPay transfer (Payout API): the payout is recorded once HitPay reports it paid ---------- */
   async function hpTransfers() { return (await env.db.kvGet('hptransfers')) || []; }
-  async function hpLocked(refs) { var open = (await hpTransfers()).filter(function (t) { return ['scheduled', 'processing', 'created', 'pending'].indexOf(t.status) >= 0; }), hit = null;
+  async function hpLocked(refs, party) { var open = (await hpTransfers()).filter(function (t) { return ['scheduled', 'processing', 'created', 'pending'].indexOf(t.status) >= 0 && (!party || t.party === party); }), hit = null;
     open.forEach(function (t) { (t.refs || []).forEach(function (r) { if (!hit && refs.indexOf(r) >= 0) hit = r; }); }); return hit; }
   A.adminHitpayBanks = async function (p) {
     await auth(p.token, 'super'); var c = await env.cache.get('hpbanks'); if (c) return { banks: JSON.parse(c) };
@@ -298,22 +298,25 @@
     await env.cache.put('hpbanks', JSON.stringify(banks), 86400); return { banks: banks };
   };
   A.adminHitpayPayout = async function (p) {
-    var who = await auth(p.token, 'super'), party = String(p.party || ''); if (party.indexOf('biz:') !== 0) err('HitPay transfers are for business payouts.');
-    var refs = p.refs || [], lock = await hpLocked(refs); if (lock) err(lock + ' is already in a HitPay transfer in progress.');
-    var cat = await catalog(true), st = settings(cat), id = party.slice(4), list = (await allBookings()).filter(function (b) { return refs.indexOf(b.ref) >= 0; }), net = 0;
-    list.forEach(function (b) { if (b.bizId !== id || !Rules.bizPayable(b)) err(b.ref + ' is not ready for payout.'); net += Rules.ledger(b, st).bizNet; });
+    var who = await auth(p.token, 'super'), party = String(p.party || ''), isBiz = party.indexOf('biz:') === 0; if (!isBiz && party.indexOf('rider:') !== 0) err('Choose a business or rider.');
+    var refs = p.refs || [], lock = await hpLocked(refs, party); if (lock) err(lock + ' is already in a HitPay transfer in progress.');
+    var cat = await catalog(true), st = settings(cat), id = party.slice(party.indexOf(':') + 1), list = (await allBookings()).filter(function (b) { return refs.indexOf(b.ref) >= 0; }), net = 0;
+    if (!list.length) err('Choose at least one transaction.');
+    var rdr = isBiz ? null : (await staffAll()).find(function (r) { return r.role === 'rider' && r.email === id; }); if (!isBiz && !rdr) err('Rider not found.');
+    var pname = isBiz ? bizName(cat, id) : (rdr.name || id), pemail = isBiz ? (biz(cat, id) || {}).email : id;
+    list.forEach(function (b) { if (isBiz ? (b.bizId !== id || !Rules.bizPayable(b)) : (b.rider !== id || !Rules.riderPayable(b))) err(b.ref + ' is not ready for payout.'); var L = Rules.ledger(b, st); net += isBiz ? L.bizNet : L.riderNet; });
     net = Rules.r2(net + (Math.round((+p.adjustment || 0) * 100) / 100)); if (!(net >= 1)) err('The amount to send must be at least P1. Use Record payout for collections or zero amounts.');
     var bankId = str(p.bankId, 60), holder = str(p.accountName, 255), acct = str(p.accountNo, 60).replace(/\s+/g, ''), ad = p.address || {};
     if (!bankId || !holder || !acct) err('Choose the bank and enter the account name and number.');
     if (!str(ad.street) || !str(ad.city) || !/^\d{4}$/.test(str(ad.postcode))) err('Enter the account holder\'s street, city and 4-digit postal code (HitPay requires an address).');
     var all = await payees(), pay = all[party] || {}, hb = pay.hitpay || {}, benId = hb.bankId === bankId && hb.accountNo === acct && hb.holder === holder ? hb.beneficiaryId : '';
-    if (!benId) { var ben = await env.hitpay.createBeneficiary({ holder_name: holder, bank_id: bankId, account_number: acct, address: { street: str(ad.street, 120), postcode: str(ad.postcode, 10), city: str(ad.city, 60) }, nickname: bizName(cat, id).slice(0, 60), email: str((biz(cat, id) || {}).email, 120) || undefined });
+    if (!benId) { var ben = await env.hitpay.createBeneficiary({ holder_name: holder, bank_id: bankId, account_number: acct, address: { street: str(ad.street, 120), postcode: str(ad.postcode, 10), city: str(ad.city, 60) }, nickname: pname.slice(0, 60), email: str(pemail, 120) || undefined });
       benId = ben.id; if (!benId) err('HitPay did not accept the bank account. Check the details and try again.');
       pay.hitpay = { beneficiaryId: benId, bankId: bankId, bankName: str(p.bankName, 80), accountNo: acct, holder: holder, address: { street: str(ad.street, 120), postcode: str(ad.postcode, 10), city: str(ad.city, 60) }, at: now() };
       if (!pay.accountNo) { pay.accountName = holder; pay.accountNo = acct; pay.bank = str(p.bankName, 80); } all[party] = pay; await env.db.kvPut('payees', all); }
     var refNo = 'TRP-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase();
-    var tr = await env.hitpay.createTransfer({ beneficiary_id: benId, source_amount: net, source_currency: 'php', reference: refNo, remark: ('Tara Romblon payout ' + bizName(cat, id)).slice(0, 120) });
-    var rec = { id: refNo, transferId: tr.id, status: String(tr.status || 'processing'), party: party, name: bizName(cat, id), refs: list.map(function (b) { return b.ref; }), amount: net, fee: tr.fee || null, adjustment: +p.adjustment || 0, adjustmentNote: str(p.adjustmentNote, 200), note: str(p.note, 300), bank: str(p.bankName, 80) + ' ' + acct, at: now(), by: who.email };
+    var tr = await env.hitpay.createTransfer({ beneficiary_id: benId, source_amount: net, source_currency: 'php', reference: refNo, remark: ('Tara Romblon payout ' + pname).slice(0, 120) });
+    var rec = { id: refNo, transferId: tr.id, status: String(tr.status || 'processing'), party: party, name: pname, refs: list.map(function (b) { return b.ref; }), amount: net, fee: tr.fee || null, adjustment: +p.adjustment || 0, adjustmentNote: str(p.adjustmentNote, 200), note: str(p.note, 300), bank: str(p.bankName, 80) + ' ' + acct, at: now(), by: who.email };
     var T2 = await hpTransfers(); T2.unshift(rec); await env.db.kvPut('hptransfers', T2.slice(0, 300));
     await hpSettle(rec, who);
     return { transfer: rec };
@@ -324,7 +327,7 @@
       var po = await recordPayout(who || { email: rec.by }, { party: rec.party, refs: rec.refs, adjustment: rec.adjustment, adjustmentNote: rec.adjustmentNote, method: 'HitPay transfer', reference: rec.id + ' / ' + rec.transferId, note: rec.note });
       rec.payoutId = po.payout.id; rec.paidAt = now();
     }
-    if (rec.status === 'failed' || rec.status === 'canceled') { if (!rec.failNoted) { rec.failNoted = now(); await event('payout', 'HitPay transfer ' + rec.id + ' to ' + rec.name + ' ' + rec.status + (rec.failure ? ': ' + rec.failure : '') + '. The transactions are unlocked; try again or record the payout manually.', ['super'], '', rec.party.slice(4), ['super'], 'HitPay transfer ' + rec.status + ' - ' + rec.name, 'The HitPay transfer ' + rec.id + ' of P' + rec.amount + ' to ' + rec.name + ' (' + rec.bank + ') ' + rec.status + '.' + (rec.failure ? '\nReason: ' + rec.failure : '') + '\n\nOpen Super Admin → Payouts to try again.', ''); } }
+    if (rec.status === 'failed' || rec.status === 'canceled') { if (!rec.failNoted) { rec.failNoted = now(); await event('payout', 'HitPay transfer ' + rec.id + ' to ' + rec.name + ' ' + rec.status + (rec.failure ? ': ' + rec.failure : '') + '. The transactions are unlocked; try again or record the payout manually.', ['super'], '', rec.party.indexOf('biz:') === 0 ? rec.party.slice(4) : '', ['super'], 'HitPay transfer ' + rec.status + ' - ' + rec.name, 'The HitPay transfer ' + rec.id + ' of P' + rec.amount + ' to ' + rec.name + ' (' + rec.bank + ') ' + rec.status + '.' + (rec.failure ? '\nReason: ' + rec.failure : '') + '\n\nOpen Super Admin → Payouts to try again.', ''); } }
     var T2 = await hpTransfers(); T2 = T2.map(function (x) { return x.id === rec.id ? rec : x; }); await env.db.kvPut('hptransfers', T2);
     return rec;
   }
