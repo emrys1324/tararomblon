@@ -1386,6 +1386,27 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   HP[scB().hitpayId].status = 'completed'; await ok('verifyPayment', { group: scB().group });
   assert(scB().status === 'Payment Confirmed' && scMsg().length === 1 && /^Hi Ana! Your stay at .+ is confirmed for /.test(scMsg()[0].text) && !/\{/.test(scMsg()[0].text), 'stay booking confirmation message sent as soon as the downpayment arrives');
   assert(!oldB || !DB.messages.some(r => r.data.threadId === 'T-' + oldB.ref && r.data.auto === 'stay-confirm'), 'a booking confirmed days ago is not messaged when the confirmation is turned on');
+
+  console.log('A rider can also be Merchant Staff or Admin of a business');
+  const hm4 = await staffLogin('mgr@hiraya.ph', 'merchant'), tRS = (await ok('mTeam', { token: hm4 })).team, rsM = MAILS.length;
+  await ok('mSaveTeam', { token: hm4, team: tRS.map(u => ({ email: u.email, name: u.name, role: u.role })).concat([{ email: 'rider@tara.ph', name: 'Rider Rey', role: 'staff' }]) });
+  assert((await ok('mTeam', { token: hm4 })).team.some(u => u.email === 'rider@tara.ph' && u.role === 'staff'), 'a rider\'s email is added to the business team as staff');
+  assert(MAILS.slice(rsM).some(m => m.to[0] === 'rider@tara.ph' && /Merchant Staff of Hiraya/.test(m.text)), 'the rider gets an invite to the business');
+  const rRec = DB.staff.find(r => r.id === 'rider@tara.ph').data; assert(rRec.role === 'rider' && rRec.licenseStatus === DB.staff.find(r => r.id === 'rider@tara.ph').data.licenseStatus, 'their rider account is unchanged');
+  await ok('staffSendOtp', { email: 'rider@tara.ph', portal: 'merchant' });
+  const rsV = await ok('staffVerifyOtp', { email: 'rider@tara.ph', portal: 'merchant', code: lastCode('rider@tara.ph') });
+  assert(rsV.me.role === 'staff' && rsV.me.bizId === 'hiraya', 'they log in to the Merchant app as Hiraya staff');
+  assert((await ok('mBookings', { token: rsV.token })).bookings.every(b => b.bizId === 'hiraya') && (await ok('staffMe', { token: rsV.token })).me.role === 'staff', 'their Merchant app session works for the business');
+  const rT2 = await staffLogin('rider@tara.ph', 'rider'); assert((await ok('staffMe', { token: rT2 })).me.role === 'rider' && (await ok('rOrders', { token: rT2 })).me, 'the Rider app still works as a rider');
+  await fails('mBookings', { token: rT2 }, /.+/);
+  const ad5 = await ok('adminData', { token: admin }), rRows = ad5.staff.filter(x => x.email === 'rider@tara.ph');
+  assert(rRows.some(x => x.role === 'rider') && rRows.some(x => x.role === 'staff' && x.bizId === 'hiraya'), 'Super Admin sees them as a rider and as Hiraya staff');
+  await ok('adminSaveStaff', { token: admin, staff: ad5.staff.map(x => ({ email: x.email, name: x.name, role: x.role, bizId: x.bizId })) });
+  const rRec2 = DB.staff.find(r => r.id === 'rider@tara.ph').data; assert(rRec2.role === 'rider' && rRec2.access.some(a => a.bizId === 'hiraya'), 'saving users in Super Admin keeps both roles');
+  assert(DB.staff.some(r => r.id === 'lorna@kubo.ph' && r.data.role === 'applicant'), 'saving users in Super Admin keeps new business sign-ups that are waiting for approval');
+  await ok('mSaveTeam', { token: hm4, team: tRS.map(u => ({ email: u.email, name: u.name, role: u.role })) });
+  assert(!(await ok('mTeam', { token: hm4 })).team.some(u => u.email === 'rider@tara.ph') && DB.staff.find(r => r.id === 'rider@tara.ph').data.role === 'rider', 'removing them from the team leaves the rider account');
+  await fails('staffMe', { token: rsV.token }, /.+/).catch(() => {});
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');

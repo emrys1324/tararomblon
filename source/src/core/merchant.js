@@ -152,11 +152,14 @@
     var team = (p.team || []).map(function (u) { return { email: low(u.email), name: str(u.name, 80), role: u.role === 'manager' ? 'manager' : 'staff', bizId: bid, phone: str(u.phone, 30) }; }).filter(function (u) { return u.email; });
     if (!team.some(function (u) { return u.email === who.email && u.role === 'manager'; })) err('You can\'t remove your own Merchant Admin access.');
     var byEmail = {}; all.forEach(function (s) { byEmail[s.email] = s; });
-    team.forEach(function (u) { var o = byEmail[u.email]; if (o && !isMerchantRole(o.role)) err(u.email + ' is a ' + (Rules.ROLE_LABEL[o.role] || o.role) + ' account and can\'t be added to a business. Use a different email.'); });
-    var check = []; all.forEach(function (s) { accessOf(s).forEach(function (x) { if (x.bizId !== bid) check.push({ email: s.email, role: x.role, bizId: x.bizId }); }); if (!isMerchantRole(s.role)) check.push({ email: s.email, role: s.role, bizId: '' }); });
+    team.forEach(function (u) { var o = byEmail[u.email]; if (o && !isMerchantRole(o.role) && o.role !== 'rider') err(u.email + ' is a ' + (Rules.ROLE_LABEL[o.role] || o.role) + ' account and can\'t be added to a business. Use a different email.'); });   /* riders can also work for a business */
+    var check = []; all.forEach(function (s) { accessOf(s).forEach(function (x) { if (x.bizId !== bid) check.push({ email: s.email, role: x.role, bizId: x.bizId }); }); if (s.role === 'super') check.push({ email: s.email, role: s.role, bizId: '' }); });   /* only Super Admins can't join a team (riders can; new sign-ups waiting for approval are skipped) */
     var e = Rules.staffCheck(check.concat(team)); if (e) err(e);
     var added = [], out = [];
     all.forEach(function (s) {
+      if (s.role === 'rider') { var rk = accessOf(s).filter(function (x) { return x.bizId !== bid; }), rm2 = team.filter(function (u) { return u.email === s.email; })[0];
+        if (rm2) { rk = rk.concat([{ bizId: bid, role: rm2.role }]); if (!roleIn(s, bid)) added.push(rm2); }
+        if (!rk.length) delete s.mtok; s.access = rk; out.push(s); return; }   /* a rider keeps the rider role; business access is added beside it */
       if (!isMerchantRole(s.role)) { out.push(s); return; }
       var keep = accessOf(s).filter(function (x) { return x.bizId !== bid; }), mine = team.filter(function (u) { return u.email === s.email; })[0];
       if (mine) { keep = keep.concat([{ bizId: bid, role: mine.role }]); if (mine.name) s.name = mine.name; if (mine.phone) s.phone = mine.phone; if (!roleIn(s, bid)) added.push(mine); }
@@ -522,12 +525,12 @@
   A.merchantLogin = async function (p) {
     var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
     var n = await pwGate('merchant:' + e), s = await env.db.get(T.staff, e);
-    if (!s || ['manager', 'staff', 'applicant'].indexOf(s.role) < 0) { await env.cache.put('lgn_merchant:' + e, String(n + 1), 900); err('No business account found for this email. Tap "Create a business account".'); }
-    if (s.active === false) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
+    if (!s || (['manager', 'staff', 'applicant'].indexOf(s.role) < 0 && !riderMerchant(s))) { await env.cache.put('lgn_merchant:' + e, String(n + 1), 900); err('No business account found for this email. Tap "Create a business account".'); }
+    if (s.active === false && !riderMerchant(s)) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
     if (!s.pw) err('NO_PASSWORD: This account has no password yet. Tap "Email me a code" to sign in, or "Forgot password?" to set one.');
     if (!(await pwMatches(s, p.password))) await pwFail('merchant:' + e, n);
     await env.cache.remove('lgn_merchant:' + e);
-    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
+    var rm = riderMerchant(s), t = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: rm ? pubMerchant(s) : pubStaff(s) };
   };
   /* ---------- rental requests: the shop sends the request back so the customer can upload a new driver's license photo ---------- */
   A.mReturnRequest = async function (p) {

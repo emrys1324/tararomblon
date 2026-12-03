@@ -1448,8 +1448,10 @@ var Rules = {
       if (!merchant && ['super', 'rider'].indexOf(s.role) < 0) return 'Unknown role for ' + e;
       /* one email can be Merchant Admin / Staff of several businesses, but a Super Admin or rider email can't also be a merchant user */
       var kind = merchant ? 'merchant' : s.role;
-      if (kinds[e] && (kinds[e] !== kind || !merchant)) return e + ' is listed twice. A Super Admin or rider email can only have that one role.';
-      kinds[e] = kind;
+      /* a rider can also be Merchant Admin / Staff of businesses (one rider row plus business rows) */
+      var prev = kinds[e], mixOk = prev && ((prev === 'rider' && merchant) || (prev === 'merchant+rider' && merchant) || (prev === 'merchant' && kind === 'rider'));
+      if (prev && !mixOk && (prev !== kind || !merchant)) return e + ' is listed twice. A Super Admin or rider email can only have that one role (a rider can also be Merchant Admin or Staff of a business).';
+      kinds[e] = prev && mixOk ? 'merchant+rider' : kind;
       if (merchant) {
         if (!s.bizId) return e + ' needs a business.';
         if (seen[e + '|' + s.bizId]) return e + ' is listed twice for the same business.'; seen[e + '|' + s.bizId] = 1;
@@ -1496,12 +1498,17 @@ function createCore(env) {
   function newRef(prefix) { return (prefix || 'TR') + '-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase(); }
   /* Merchant users can work for several businesses: access = [{ bizId, role }]. role/bizId hold the first one (older records have only those). */
   function isMerchantRole(r) { return r === 'manager' || r === 'staff'; }
-  function accessOf(s) { return s && isMerchantRole(s.role) ? (s.access && s.access.length ? s.access : [{ bizId: s.bizId || '', role: s.role }]).filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : []; }
+  function accessOf(s) { return s && isMerchantRole(s.role) ? (s.access && s.access.length ? s.access : [{ bizId: s.bizId || '', role: s.role }]).filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : s && s.role === 'rider' && s.access ? s.access.filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : []; }
+  /* a rider can also be Merchant Admin / Staff of a business: their Merchant app sessions use separate tokens (mtok), the Rider app keeps the rider role */
+  function riderMerchant(s) { return !!s && s.role === 'rider' && accessOf(s).length > 0; }
+  function isMerchantSess(s, t) { return riderMerchant(s) && (s.mtok || []).indexOf(t) >= 0; }
+  function merchantToken(s) { var t = addToken(s); s.mtok = [t].concat(s.mtok || []).slice(0, 10); return t; }
+  function pubMerchant(s) { var a = accessOf(s); return Object.assign(pubStaff(s), { role: a[0].role, bizId: a[0].bizId, access: a, alsoRider: true }); }
   function roleIn(s, bizId) { var a = accessOf(s).filter(function (x) { return x.bizId === bizId; })[0]; return a ? a.role : ''; }
   function setAccess(s, list) { s.access = list; if (list.length) { s.role = list[0].role; s.bizId = list[0].bizId; } return s; }
-  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (isMerchantRole(s.role)) o.access = accessOf(s); return o; }
+  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (isMerchantRole(s.role) || riderMerchant(s)) o.access = accessOf(s); return o; }
   /* one row per business, for the Super Admin user editor */
-  function staffRows(list) { var out = []; list.forEach(function (s) { var a = accessOf(s); if (a.length > 1) a.forEach(function (x) { out.push(Object.assign(adminStaff(s), { role: x.role, bizId: x.bizId })); }); else out.push(adminStaff(s)); }); return out; }
+  function staffRows(list) { var out = []; list.forEach(function (s) { var a = accessOf(s); if (s.role === 'rider') { out.push(adminStaff(s)); a.forEach(function (x) { out.push(Object.assign(pubStaff(s), { role: x.role, bizId: x.bizId })); }); return; } if (a.length > 1) a.forEach(function (x) { out.push(Object.assign(adminStaff(s), { role: x.role, bizId: x.bizId })); }); else out.push(adminStaff(s)); }); return out; }
   var RIDER_FIELDS = ['address', 'town', 'vehicle', 'plate', 'licenseNo', 'licenseExpiry', 'licenseFile', 'licenseStatus', 'licenseNote', 'active', 'joined', 'appId'];
   function adminStaff(s) { var o = pubStaff(s); if (s.role === 'rider') RIDER_FIELDS.forEach(function (k) { if (s[k] != null) o[k] = s[k]; }); return o; }
   function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n || 200); }
@@ -1555,7 +1562,7 @@ function createCore(env) {
     if (!s) err('Please sign in again.');
     var who = { kind: 'staff', role: s.role, bizId: s.bizId || '', email: s.email, name: s.name || s.email, rec: s };
     if (s.role === 'applicant' && need !== 'applicant' && need !== 'self') err('Your business is not approved yet.');   /* new merchants: onboarding only */
-    if (isMerchantRole(s.role)) {
+    if (isMerchantRole(s.role) || isMerchantSess(s, token)) {
       var acc = accessOf(s), pick = acc.filter(function (a) { return a.bizId === reqBiz; })[0] || acc[0];
       if (reqBiz && pick.bizId !== reqBiz) err('You no longer have access to that business. Please sign in again.');
       if (pick) { who.role = pick.role; who.bizId = pick.bizId; }
@@ -2280,7 +2287,7 @@ function createCore(env) {
     var e = low(p.email), s = await env.db.get(T.staff, e), roles = { admin: ['super'], merchant: ['manager', 'staff', 'applicant'], rider: ['rider'] }[p.portal] || [];
     /* a new business owner creates their account here (Merchant app → Create a business account); the account exists once the code is confirmed */
     if (p.portal === 'merchant' && p.signup) { if (!validEmail(e)) err('Enter a valid email address.'); if (s && roles.indexOf(s.role) < 0) err('This email already has a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.'); if (!s) await env.cache.put('signup:' + e, '1', 1800); return await code('staff:' + e, e, await catalog()); }
-    if (!s || roles.indexOf(s.role) < 0) err(p.portal === 'admin' ? 'This email is not a Super Admin.' : p.portal === 'rider' ? 'This email is not registered as a rider. Ask Beyond Tech Solutions to add you.' : 'This email is not registered to a business. Ask your Merchant Admin or Beyond Tech Solutions to add you.');
+    if (!s || (roles.indexOf(s.role) < 0 && !(p.portal === 'merchant' && riderMerchant(s)))) err(p.portal === 'admin' ? 'This email is not a Super Admin.' : p.portal === 'rider' ? 'This email is not registered as a rider. Ask Beyond Tech Solutions to add you.' : 'This email is not registered to a business. Ask your Merchant Admin or Beyond Tech Solutions to add you.');
     return await code('staff:' + e, e, await catalog());
   };
   A.staffVerifyOtp = async function (p) {
@@ -2288,9 +2295,9 @@ function createCore(env) {
     var s = await env.db.get(T.staff, e);
     if (!s && (await env.cache.get('signup:' + e))) { s = { id: e, email: e, role: 'applicant', name: '', phone: '', tokens: [], sessEpoch: Date.parse(now()), created: now() }; await env.cache.put('signup:' + e, '', 1); }
     if (!s) err('Access removed.');
-    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
+    var mrch = p.portal === 'merchant' && riderMerchant(s), t = mrch ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: mrch ? pubMerchant(s) : pubStaff(s) };
   };
-  A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: pubStaff(who.rec) }; };
+  A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: isMerchantSess(who.rec, p.token) ? pubMerchant(who.rec) : pubStaff(who.rec) }; };
   A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
   function findListing(cat, kind, id, bizId) {
     if (kind === 'stay') return cat.stays.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
@@ -2409,7 +2416,7 @@ function createCore(env) {
     delete c.deleted; var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Forgot password (customers and riders): a one-time code by email, then a new password */
-  function staffKindOk(kind, rec) { return kind === 'cust' || (kind === 'rider' ? rec.role === 'rider' : ['manager', 'staff', 'applicant'].indexOf(rec.role) >= 0); }
+  function staffKindOk(kind, rec) { return kind === 'cust' || (kind === 'rider' ? rec.role === 'rider' : ['manager', 'staff', 'applicant'].indexOf(rec.role) >= 0 || riderMerchant(rec)); }
   A.pwResetSend = async function (p) {
     var e = low(p.email), kind = p.kind === 'rider' || p.kind === 'merchant' ? p.kind : 'cust'; if (!validEmail(e)) err('Enter a valid email address.');
     var rec = kind === 'cust' ? await env.db.get(T.cust, e) : await env.db.get(T.staff, e);
@@ -2420,8 +2427,8 @@ function createCore(env) {
     var e = low(p.email), kind = p.kind === 'rider' || p.kind === 'merchant' ? p.kind : 'cust', tb = kind === 'cust' ? T.cust : T.staff;
     var pw = await makePw(p.password); await check('reset:' + kind + ':' + e, p.code);
     var rec = await env.db.get(tb, e); if (!rec || !staffKindOk(kind, rec)) err('Account not found.');
-    rec.pw = pw; rec.tokens = []; rec.sessEpoch = (rec.sessEpoch || 0) + 1; var t = addToken(rec); await env.db.put(tb, rec); await remember(tb, rec, t); await env.cache.remove('lgn_' + kind + ':' + e);
-    return kind === 'cust' ? { token: t, profile: pubCust(rec) } : { token: t, me: pubStaff(rec) };
+    rec.pw = pw; rec.tokens = []; rec.mtok = []; rec.sessEpoch = (rec.sessEpoch || 0) + 1; var mk = kind === 'merchant' && riderMerchant(rec), t = mk ? merchantToken(rec) : addToken(rec); await env.db.put(tb, rec); await remember(tb, rec, t); await env.cache.remove('lgn_' + kind + ':' + e);
+    return kind === 'cust' ? { token: t, profile: pubCust(rec) } : { token: t, me: mk ? pubMerchant(rec) : pubStaff(rec) };
   };
   A.saveProfile = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec, pr = p.profile || {};
@@ -2873,11 +2880,14 @@ function createCore(env) {
     var team = (p.team || []).map(function (u) { return { email: low(u.email), name: str(u.name, 80), role: u.role === 'manager' ? 'manager' : 'staff', bizId: bid, phone: str(u.phone, 30) }; }).filter(function (u) { return u.email; });
     if (!team.some(function (u) { return u.email === who.email && u.role === 'manager'; })) err('You can\'t remove your own Merchant Admin access.');
     var byEmail = {}; all.forEach(function (s) { byEmail[s.email] = s; });
-    team.forEach(function (u) { var o = byEmail[u.email]; if (o && !isMerchantRole(o.role)) err(u.email + ' is a ' + (Rules.ROLE_LABEL[o.role] || o.role) + ' account and can\'t be added to a business. Use a different email.'); });
-    var check = []; all.forEach(function (s) { accessOf(s).forEach(function (x) { if (x.bizId !== bid) check.push({ email: s.email, role: x.role, bizId: x.bizId }); }); if (!isMerchantRole(s.role)) check.push({ email: s.email, role: s.role, bizId: '' }); });
+    team.forEach(function (u) { var o = byEmail[u.email]; if (o && !isMerchantRole(o.role) && o.role !== 'rider') err(u.email + ' is a ' + (Rules.ROLE_LABEL[o.role] || o.role) + ' account and can\'t be added to a business. Use a different email.'); });   /* riders can also work for a business */
+    var check = []; all.forEach(function (s) { accessOf(s).forEach(function (x) { if (x.bizId !== bid) check.push({ email: s.email, role: x.role, bizId: x.bizId }); }); if (s.role === 'super') check.push({ email: s.email, role: s.role, bizId: '' }); });   /* only Super Admins can't join a team (riders can; new sign-ups waiting for approval are skipped) */
     var e = Rules.staffCheck(check.concat(team)); if (e) err(e);
     var added = [], out = [];
     all.forEach(function (s) {
+      if (s.role === 'rider') { var rk = accessOf(s).filter(function (x) { return x.bizId !== bid; }), rm2 = team.filter(function (u) { return u.email === s.email; })[0];
+        if (rm2) { rk = rk.concat([{ bizId: bid, role: rm2.role }]); if (!roleIn(s, bid)) added.push(rm2); }
+        if (!rk.length) delete s.mtok; s.access = rk; out.push(s); return; }   /* a rider keeps the rider role; business access is added beside it */
       if (!isMerchantRole(s.role)) { out.push(s); return; }
       var keep = accessOf(s).filter(function (x) { return x.bizId !== bid; }), mine = team.filter(function (u) { return u.email === s.email; })[0];
       if (mine) { keep = keep.concat([{ bizId: bid, role: mine.role }]); if (mine.name) s.name = mine.name; if (mine.phone) s.phone = mine.phone; if (!roleIn(s, bid)) added.push(mine); }
@@ -3243,12 +3253,12 @@ function createCore(env) {
   A.merchantLogin = async function (p) {
     var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
     var n = await pwGate('merchant:' + e), s = await env.db.get(T.staff, e);
-    if (!s || ['manager', 'staff', 'applicant'].indexOf(s.role) < 0) { await env.cache.put('lgn_merchant:' + e, String(n + 1), 900); err('No business account found for this email. Tap "Create a business account".'); }
-    if (s.active === false) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
+    if (!s || (['manager', 'staff', 'applicant'].indexOf(s.role) < 0 && !riderMerchant(s))) { await env.cache.put('lgn_merchant:' + e, String(n + 1), 900); err('No business account found for this email. Tap "Create a business account".'); }
+    if (s.active === false && !riderMerchant(s)) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
     if (!s.pw) err('NO_PASSWORD: This account has no password yet. Tap "Email me a code" to sign in, or "Forgot password?" to set one.');
     if (!(await pwMatches(s, p.password))) await pwFail('merchant:' + e, n);
     await env.cache.remove('lgn_merchant:' + e);
-    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
+    var rm = riderMerchant(s), t = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: rm ? pubMerchant(s) : pubStaff(s) };
   };
   /* ---------- rental requests: the shop sends the request back so the customer can upload a new driver's license photo ---------- */
   A.mReturnRequest = async function (p) {
@@ -3460,7 +3470,7 @@ function createCore(env) {
   };
   A.adminSaveStaff = async function (p) {
     var me = await auth(p.token, 'super');
-    var rows = (p.staff || []).map(function (s) { return { email: low(s.email), name: String(s.name || '').slice(0, 80), role: s.role, bizId: s.role === 'super' || s.role === 'rider' ? '' : String(s.bizId || ''), phone: String(s.phone || '').slice(0, 30) }; });
+    var rows = (p.staff || []).filter(function (s) { return s.role !== 'applicant'; }).map(function (s) { return { email: low(s.email), name: String(s.name || '').slice(0, 80), role: s.role, bizId: s.role === 'super' || s.role === 'rider' ? '' : String(s.bizId || ''), phone: String(s.phone || '').slice(0, 30) }; });
     var e = Rules.staffCheck(rows); if (e) err(e);
     if (!rows.some(function (s) { return s.email === me.email && s.role === 'super'; })) err('You can\'t remove your own Super Admin access.');
     var old = {}; (await staffAll()).forEach(function (s) { old[s.email] = s; });
@@ -3468,20 +3478,23 @@ function createCore(env) {
     rows.forEach(function (r) {
       var m = merged[r.email];
       if (!m) { m = merged[r.email] = { id: r.email, email: r.email, name: r.name, role: r.role, bizId: r.bizId, phone: r.phone, access: [] }; order.push(r.email); }
+      if (r.role === 'rider') { m.role = 'rider'; m.bizId = ''; }   /* a rider row plus business rows = rider who also works for those businesses */
       if (!m.name && r.name) m.name = r.name;
       if (isMerchantRole(r.role)) m.access.push({ bizId: r.bizId, role: r.role });
     });
-    await env.db.replaceAll(T.staff, order.map(function (k) {
+    var keepApplicants = Object.keys(old).filter(function (k) { return old[k].role === 'applicant' && !merged[k]; }).map(function (k) { return old[k]; });   /* new business sign-ups waiting for approval are kept as they are */
+    await env.db.replaceAll(T.staff, keepApplicants.concat(order.map(function (k) {
       var s = merged[k], o = old[k];
-      if (isMerchantRole(s.role)) setAccess(s, s.access); else delete s.access;
+      if (isMerchantRole(s.role)) setAccess(s, s.access); else if (s.role === 'rider' && s.access.length) { /* keep business access beside the rider role */ } else delete s.access;
       var sameKind = o && (isMerchantRole(o.role) ? isMerchantRole(s.role) : o.role === s.role);
-      s.tokens = sameKind ? o.tokens || [] : []; s.sessEpoch = o ? (o.sessEpoch || 0) + (sameKind ? 0 : 1) : Date.parse(now()); if (o && sameKind) ['pw', 'push', 'loc', 'vehicle', 'plate'].forEach(function (f) { if (o[f] != null && s[f] == null) s[f] = o[f]; }); s.available = o ? !!o.available : false; s.lastSeen = o ? o.lastSeen || '' : '';
+      s.tokens = sameKind ? o.tokens || [] : []; s.sessEpoch = o ? (o.sessEpoch || 0) + (sameKind ? 0 : 1) : Date.parse(now()); if (o && sameKind) ['pw', 'push', 'loc', 'vehicle', 'plate', 'mtok'].forEach(function (f) { if (o[f] != null && s[f] == null) s[f] = o[f]; }); s.available = o ? !!o.available : false; s.lastSeen = o ? o.lastSeen || '' : '';
       if (o && s.role === 'rider') RIDER_FIELDS.forEach(function (f) { if (o[f] != null) s[f] = o[f]; });
       return s;
-    }));
+    })));
     /* email an invite to every new user, and to existing users given access to another business */
     var invited = 0;
     for (var k = 0; k < order.length; k++) { var s2 = merged[order[k]], o2 = old[order[k]];
+      if (s2.role === 'rider' && s2.access && s2.access.length) { var hadR = accessOf(o2).map(function (x) { return x.bizId; }); for (var b2 = 0; b2 < s2.access.length; b2++) if (hadR.indexOf(s2.access[b2].bizId) < 0 && await sendInvite(s2, s2.access[b2].role, s2.access[b2].bizId, me.name || me.email, !!(o2 && o2.pw))) invited++; }
       if (isMerchantRole(s2.role)) { var had = o2 && isMerchantRole(o2.role) ? accessOf(o2).map(function (x) { return x.bizId; }) : [];
         for (var a = 0; a < s2.access.length; a++) if (had.indexOf(s2.access[a].bizId) < 0 && await sendInvite(s2, s2.access[a].role, s2.access[a].bizId, me.name || me.email, !!(o2 && o2.pw))) invited++; }
       else if ((!o2 || o2.role !== s2.role) && await sendInvite(s2, s2.role, '', me.name || me.email, false)) invited++; }
@@ -4097,7 +4110,7 @@ function staffLogin(portal, onDone, codeMode) {
         <div class="field mt"><input id="lgC" class="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${r.demoCode || ''}"></div><div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgV">Verify</button>`;
       $('#lgV').onclick = async () => {
         loading(true, 'Verifying…');
-        try { const v = await api('staffVerifyOtp', { email, code: $('#lgC').value.trim() }); store('tr5_staff_' + portal, { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); }
+        try { const v = await api('staffVerifyOtp', { email, portal, code: $('#lgC').value.trim() }); store('tr5_staff_' + portal, { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); }
         catch (x) { loading(false); $('#lgErr').textContent = x.message; }
       };
     } catch (x) { loading(false); $('#lgErr').textContent = x.message; }

@@ -66,7 +66,7 @@
     delete c.deleted; var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Forgot password (customers and riders): a one-time code by email, then a new password */
-  function staffKindOk(kind, rec) { return kind === 'cust' || (kind === 'rider' ? rec.role === 'rider' : ['manager', 'staff', 'applicant'].indexOf(rec.role) >= 0); }
+  function staffKindOk(kind, rec) { return kind === 'cust' || (kind === 'rider' ? rec.role === 'rider' : ['manager', 'staff', 'applicant'].indexOf(rec.role) >= 0 || riderMerchant(rec)); }
   A.pwResetSend = async function (p) {
     var e = low(p.email), kind = p.kind === 'rider' || p.kind === 'merchant' ? p.kind : 'cust'; if (!validEmail(e)) err('Enter a valid email address.');
     var rec = kind === 'cust' ? await env.db.get(T.cust, e) : await env.db.get(T.staff, e);
@@ -77,8 +77,8 @@
     var e = low(p.email), kind = p.kind === 'rider' || p.kind === 'merchant' ? p.kind : 'cust', tb = kind === 'cust' ? T.cust : T.staff;
     var pw = await makePw(p.password); await check('reset:' + kind + ':' + e, p.code);
     var rec = await env.db.get(tb, e); if (!rec || !staffKindOk(kind, rec)) err('Account not found.');
-    rec.pw = pw; rec.tokens = []; rec.sessEpoch = (rec.sessEpoch || 0) + 1; var t = addToken(rec); await env.db.put(tb, rec); await remember(tb, rec, t); await env.cache.remove('lgn_' + kind + ':' + e);
-    return kind === 'cust' ? { token: t, profile: pubCust(rec) } : { token: t, me: pubStaff(rec) };
+    rec.pw = pw; rec.tokens = []; rec.mtok = []; rec.sessEpoch = (rec.sessEpoch || 0) + 1; var mk = kind === 'merchant' && riderMerchant(rec), t = mk ? merchantToken(rec) : addToken(rec); await env.db.put(tb, rec); await remember(tb, rec, t); await env.cache.remove('lgn_' + kind + ':' + e);
+    return kind === 'cust' ? { token: t, profile: pubCust(rec) } : { token: t, me: mk ? pubMerchant(rec) : pubStaff(rec) };
   };
   A.saveProfile = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec, pr = p.profile || {};

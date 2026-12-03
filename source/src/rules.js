@@ -284,8 +284,10 @@ var Rules = {
       if (!merchant && ['super', 'rider'].indexOf(s.role) < 0) return 'Unknown role for ' + e;
       /* one email can be Merchant Admin / Staff of several businesses, but a Super Admin or rider email can't also be a merchant user */
       var kind = merchant ? 'merchant' : s.role;
-      if (kinds[e] && (kinds[e] !== kind || !merchant)) return e + ' is listed twice. A Super Admin or rider email can only have that one role.';
-      kinds[e] = kind;
+      /* a rider can also be Merchant Admin / Staff of businesses (one rider row plus business rows) */
+      var prev = kinds[e], mixOk = prev && ((prev === 'rider' && merchant) || (prev === 'merchant+rider' && merchant) || (prev === 'merchant' && kind === 'rider'));
+      if (prev && !mixOk && (prev !== kind || !merchant)) return e + ' is listed twice. A Super Admin or rider email can only have that one role (a rider can also be Merchant Admin or Staff of a business).';
+      kinds[e] = prev && mixOk ? 'merchant+rider' : kind;
       if (merchant) {
         if (!s.bizId) return e + ' needs a business.';
         if (seen[e + '|' + s.bizId]) return e + ' is listed twice for the same business.'; seen[e + '|' + s.bizId] = 1;

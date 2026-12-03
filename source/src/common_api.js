@@ -273,7 +273,7 @@ function staffLogin(portal, onDone, codeMode) {
         <div class="field mt"><input id="lgC" class="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" value="${r.demoCode || ''}"></div><div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgV">Verify</button>`;
       $('#lgV').onclick = async () => {
         loading(true, 'Verifying…');
-        try { const v = await api('staffVerifyOtp', { email, code: $('#lgC').value.trim() }); store('tr5_staff_' + portal, { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); }
+        try { const v = await api('staffVerifyOtp', { email, portal, code: $('#lgC').value.trim() }); store('tr5_staff_' + portal, { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); }
         catch (x) { loading(false); $('#lgErr').textContent = x.message; }
       };
     } catch (x) { loading(false); $('#lgErr').textContent = x.message; }

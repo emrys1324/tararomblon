@@ -111,7 +111,7 @@
   };
   A.adminSaveStaff = async function (p) {
     var me = await auth(p.token, 'super');
-    var rows = (p.staff || []).map(function (s) { return { email: low(s.email), name: String(s.name || '').slice(0, 80), role: s.role, bizId: s.role === 'super' || s.role === 'rider' ? '' : String(s.bizId || ''), phone: String(s.phone || '').slice(0, 30) }; });
+    var rows = (p.staff || []).filter(function (s) { return s.role !== 'applicant'; }).map(function (s) { return { email: low(s.email), name: String(s.name || '').slice(0, 80), role: s.role, bizId: s.role === 'super' || s.role === 'rider' ? '' : String(s.bizId || ''), phone: String(s.phone || '').slice(0, 30) }; });
     var e = Rules.staffCheck(rows); if (e) err(e);
     if (!rows.some(function (s) { return s.email === me.email && s.role === 'super'; })) err('You can\'t remove your own Super Admin access.');
     var old = {}; (await staffAll()).forEach(function (s) { old[s.email] = s; });
@@ -119,20 +119,23 @@
     rows.forEach(function (r) {
       var m = merged[r.email];
       if (!m) { m = merged[r.email] = { id: r.email, email: r.email, name: r.name, role: r.role, bizId: r.bizId, phone: r.phone, access: [] }; order.push(r.email); }
+      if (r.role === 'rider') { m.role = 'rider'; m.bizId = ''; }   /* a rider row plus business rows = rider who also works for those businesses */
       if (!m.name && r.name) m.name = r.name;
       if (isMerchantRole(r.role)) m.access.push({ bizId: r.bizId, role: r.role });
     });
-    await env.db.replaceAll(T.staff, order.map(function (k) {
+    var keepApplicants = Object.keys(old).filter(function (k) { return old[k].role === 'applicant' && !merged[k]; }).map(function (k) { return old[k]; });   /* new business sign-ups waiting for approval are kept as they are */
+    await env.db.replaceAll(T.staff, keepApplicants.concat(order.map(function (k) {
       var s = merged[k], o = old[k];
-      if (isMerchantRole(s.role)) setAccess(s, s.access); else delete s.access;
+      if (isMerchantRole(s.role)) setAccess(s, s.access); else if (s.role === 'rider' && s.access.length) { /* keep business access beside the rider role */ } else delete s.access;
       var sameKind = o && (isMerchantRole(o.role) ? isMerchantRole(s.role) : o.role === s.role);
-      s.tokens = sameKind ? o.tokens || [] : []; s.sessEpoch = o ? (o.sessEpoch || 0) + (sameKind ? 0 : 1) : Date.parse(now()); if (o && sameKind) ['pw', 'push', 'loc', 'vehicle', 'plate'].forEach(function (f) { if (o[f] != null && s[f] == null) s[f] = o[f]; }); s.available = o ? !!o.available : false; s.lastSeen = o ? o.lastSeen || '' : '';
+      s.tokens = sameKind ? o.tokens || [] : []; s.sessEpoch = o ? (o.sessEpoch || 0) + (sameKind ? 0 : 1) : Date.parse(now()); if (o && sameKind) ['pw', 'push', 'loc', 'vehicle', 'plate', 'mtok'].forEach(function (f) { if (o[f] != null && s[f] == null) s[f] = o[f]; }); s.available = o ? !!o.available : false; s.lastSeen = o ? o.lastSeen || '' : '';
       if (o && s.role === 'rider') RIDER_FIELDS.forEach(function (f) { if (o[f] != null) s[f] = o[f]; });
       return s;
-    }));
+    })));
     /* email an invite to every new user, and to existing users given access to another business */
     var invited = 0;
     for (var k = 0; k < order.length; k++) { var s2 = merged[order[k]], o2 = old[order[k]];
+      if (s2.role === 'rider' && s2.access && s2.access.length) { var hadR = accessOf(o2).map(function (x) { return x.bizId; }); for (var b2 = 0; b2 < s2.access.length; b2++) if (hadR.indexOf(s2.access[b2].bizId) < 0 && await sendInvite(s2, s2.access[b2].role, s2.access[b2].bizId, me.name || me.email, !!(o2 && o2.pw))) invited++; }
       if (isMerchantRole(s2.role)) { var had = o2 && isMerchantRole(o2.role) ? accessOf(o2).map(function (x) { return x.bizId; }) : [];
         for (var a = 0; a < s2.access.length; a++) if (had.indexOf(s2.access[a].bizId) < 0 && await sendInvite(s2, s2.access[a].role, s2.access[a].bizId, me.name || me.email, !!(o2 && o2.pw))) invited++; }
       else if ((!o2 || o2.role !== s2.role) && await sendInvite(s2, s2.role, '', me.name || me.email, false)) invited++; }
