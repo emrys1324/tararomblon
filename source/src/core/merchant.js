@@ -519,11 +519,12 @@
     if (nm.length < 2) err('Enter your full name.'); if (bn.length < 2) err('Enter the name of your business.');
     if (Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(type) < 0) err('Choose what kind of business it is.');
     if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    if (!p.consent) err('Please allow us to collect and use your data (tick the box) to create your account.');
     var n = +((await env.cache.get('msg_' + e)) || 0); if (n >= 5) err('Too many attempts. Please try again later.'); await env.cache.put('msg_' + e, String(n + 1), 3600);
     var s = await env.db.get(T.staff, e);
     if (s && ['manager', 'staff', 'applicant'].indexOf(s.role) >= 0) err(s.pw ? 'This email already has a business account. Log in instead.' : 'NO_PASSWORD: This email already has a business account. Log in with "Email me a code", or tap "Forgot password?" to set a password.');
     if (s) err('This email already has a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');
-    s = { id: e, email: e, role: 'applicant', name: nm, phone: mob, bizId: '', tokens: [], sessEpoch: Date.parse(now()), created: now(), pw: await makePw(p.password), signup: 'form' };
+    s = { id: e, email: e, role: 'applicant', name: nm, phone: mob, bizId: '', tokens: [], sessEpoch: Date.parse(now()), created: now(), pw: await makePw(p.password), signup: 'form', consent: { at: now(), v: PRIVACY_V } };
     var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t);
     var a = await obApp({ email: e, name: nm }); a.businessName = bn; a.type = type; a.contactName = nm; a.phone = mob; a.updated = now(); await env.db.put(T.app, a);
     return { token: t, me: pubStaff(s) };

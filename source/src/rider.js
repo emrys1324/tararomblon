@@ -9,6 +9,7 @@ const earn = b => Rules.riderEarning(b, ST()); /* rider earns the full delivery 
 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
+  setTimeout(() => betaBanner('rider'), 800);
   try { const r = await api('getCatalog'); if (r.catalog) CAT = r.catalog; } catch (e) { }
   const s = await restoreStaff('tr5_staff_rider', me => me.role === 'rider');
   if (s) { if (s.offline) toast('Weak connection. Showing your saved session; it will refresh automatically.'); return start(s.token, s.me); }
@@ -222,7 +223,7 @@ function rsRender() {
   if (k === 'payout') body = `<div class="acard"><h3><span class="hl">${ic('wallet')} Where we pay your earnings</span></h3><div class="agrid">${f('bankName', 'Account name', '', '', 1)}${f('bankBank', 'Bank or e-wallet', '', 'e.g. GCash', 1)}${f('bankNo', 'Account / mobile number', '', '', 1)}</div></div>`;
   if (k === 'review') body = `<div class="acard"><h3><span class="hl">${ic('check')} Check and send</span></h3><div class="kv">${[['Name', d.name], ['Mobile', d.phone], ['Email', d.email], ['Motorcycle', [d.vehicle, d.plate].filter(Boolean).join(' · ')], ["Driver's license", d.licenseNo + (RS.lic ? ' (photo added)' : ' (no photo yet)')], ['Town', d.town], ['Payout', [d.bankBank, d.bankName].filter(Boolean).join(' · ')]].map(x => `<div><span>${x[0]}</span><b>${esc(x[1] || '—')}</b></div>`).join('')}</div>
       <p class="hint mt">Tara Romblon checks your details and driver's license within 3 working days and emails you when you can start.</p>
-      <label class="check mt"><input type="checkbox" id="rsAgree"><span>I confirm the details are true, and I agree that Tara Romblon may verify my driver's license and process this information to review my application.</span></label></div>`;
+      <label class="check mt"><input type="checkbox" id="rsAgree"><span>I confirm the details are true, and I agree that Tara Romblon may verify my driver's license and process this information to review my application. I have read the <a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a> and allow Tara Romblon to collect and use my personal information, including my location while delivering.</span></label></div>`;
   $('#root').innerHTML = `<div class="obhead"><h2>Become a delivery rider</h2><p class="meta">Earn from every delivery and choose when you work. Your answers are kept on this phone until you send them.</p>
     <div class="obsteps">${RS_STEPS.map((x, i) => `<button type="button" class="${i === RS.step ? 'on' : ''} ${i < RS.step ? 'done' : ''}" data-rss="${i}"><span>${i < RS.step ? ic('check', 13) : i + 1}</span>${x[2]}</button>`).join('')}</div></div>
     ${body}<div class="err" id="rsErr2"></div><div class="obnav"><button class="btn ghost" id="rsPrev">${RS.step ? 'Back' : 'Sign in instead'}</button><button class="btn" id="rsNext">${k === 'review' ? 'Send application' : 'Continue'}</button></div>`;
@@ -246,6 +247,7 @@ async function rsSend() {
   for (let i = 0; i < 4; i++) { RS.step = i; if (!rsOk(true)) { rsRender(); rsOk(); return; } } RS.step = 4;
   const d = RS.d, f = { appType: 'rider', name: d.name, phone: d.phone, email: d.email.toLowerCase(), password: d.password, town: d.town, address: d.address, vehicle: d.vehicle, plate: d.plate, licenseNo: d.licenseNo, licenseExpiry: d.licenseExpiry, availability: d.availability, heardFrom: d.heardFrom, experience: d.experience, licensePhoto: RS.lic, bank: { accountName: d.bankName, bank: d.bankBank, accountNo: d.bankNo } };
   loading(true, 'Sending…');
+  f.consent = true;
   try { await api('submitApplication', { application: f }); loading(false); try { localStorage.removeItem('tr_rider_draft'); } catch (e) { } RS.d = {}; RS.lic = ''; RS.step = 0;
     $('#root').innerHTML = `<div class="acard obwait"><div class="lmark">${ic('check', 34)}</div><h2>Application sent!</h2><p class="meta">We review your details and driver's license within 3 working days and email <b>${esc(f.email)}</b>. Then sign in here with your email and password.</p>
       <div class="chk mt">${[['Application sent', 1], ["License check by Tara Romblon", 0], ['Sign in and go online', 0]].map(x => `<div class="chkrow ${x[1] ? 'ok' : ''}"><span class="chkdot">${x[1] ? ic('check', 14) : ''}</span><div><b>${x[0]}</b></div></div>`).join('')}</div>

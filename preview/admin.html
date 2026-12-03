@@ -817,6 +817,11 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .jointype button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-weight:700;font-size:12.5px;color:var(--ink,#1c2a44);text-align:center}
 .jointype button.on{border-color:var(--navy);background:var(--navy-l,#e8eef7);color:var(--navy)}
 .joinbox{text-align:center;padding:14px 4px 0}.joinbox .lmark{color:var(--coral)}.joinbox h3{margin:6px 0 4px;justify-content:center}.joinbox .btn{display:flex;justify-content:center;gap:6px;text-decoration:none}
+.betabar{position:fixed;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:65;display:flex;gap:10px;align-items:flex-start;background:var(--ink,#1c2a44);color:#fff;border-radius:14px;padding:12px 12px 12px 14px;font-size:13px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:620px;margin:0 auto}
+.betabar a{color:#ffd9a8;font-weight:700}.betabar .betatag{flex:none;background:var(--coral,#e8743c);color:#fff;font-weight:800;font-size:11px;letter-spacing:.06em;border-radius:6px;padding:2px 6px;margin-top:1px}
+.betabar .betatxt{flex:1;min-width:0}.betabar button{flex:none;background:#fff;color:var(--ink,#1c2a44);border:0;border-radius:10px;padding:7px 12px;font-weight:800}
+@media(min-width:900px){.betabar{bottom:20px}}
+.consent span{font-size:12.5px;line-height:1.45}.consent a{font-weight:700}
 
 </style>
 </head>
@@ -1412,7 +1417,8 @@ function createCore(env) {
   async function payees() { return (await env.db.kvGet('payees')) || {}; }
   async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
-  function pubCust(c) { return { email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null, addresses: c.addresses || [], notify: { emails: !(c.notify && c.notify.emails === false) } }; }
+  var PRIVACY_V = '2026-12';   /* version of the Privacy Notice users agree to */
+  function pubCust(c) { return { consent: c.consent || null, email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null, addresses: c.addresses || [], notify: { emails: !(c.notify && c.notify.emails === false) } }; }
   function strip(b, keep) { var c = clone(b); delete c.hitpayId; if (c.change) delete c.change.hitpayId; if (!keep) { delete c.adminNotes; delete c.payments; } return c; }
 
   /* ---------- auth ---------- */
@@ -2242,6 +2248,7 @@ function createCore(env) {
       : ['businessName', 'type', 'town', 'address', 'contactName', 'position', 'phone', 'email', 'website', 'registration', 'permits', 'capacity', 'priceRange', 'description', 'startDate', 'heardFrom'];
     keys.forEach(function (k) { a[k] = str(f[k], k === 'description' || k === 'experience' ? 1500 : 200); });
     a.email = low(a.email); a.photos = [];
+    if (f.consent) a.consent = { at: now(), v: PRIVACY_V };
     if (rider) {
       a.pw = pwr;
       a.licenseFile = (await env.files.save(f.licensePhoto, 'license-' + a.email, true)).id;
@@ -2282,7 +2289,8 @@ function createCore(env) {
     var c = await env.db.get(T.cust, e);
     if (c && c.pw) err('An account with this email already exists. Log in instead.');
     if (c) err('NO_PASSWORD: This email already has an account without a password. Tap "Forgot password?" to set one.');
-    c = { id: e, email: e, name: str(p.name, 120), phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'password', pw: await makePw(p.password) };
+    if (!p.consent) err('Please allow us to collect and use your data (tick the box) to create your account.');
+    c = { id: e, email: e, name: str(p.name, 120), phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'password', pw: await makePw(p.password), consent: { at: now(), v: PRIVACY_V } };
     var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: true };
   };
   A.login = async function (p) {
@@ -2315,6 +2323,7 @@ function createCore(env) {
     var mob = Rules.mobile(pr.phone); if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
     if ((await env.db.all(T.cust)).some(function (x) { return x.email !== c.email && Rules.mobile(x.phone) === mob; })) err('This mobile number is already registered to another account. Sign in with that account, or use a different number.');
     c.name = String(pr.name).slice(0, 120); c.phone = mob; if (pr.address != null) c.address = String(pr.address).slice(0, 300); c.updated = now();
+    if (pr.consent && !c.consent) c.consent = { at: now(), v: PRIVACY_V };
     if (pr.birthday != null) { if (pr.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(pr.birthday)) err('Enter a valid birthday.'); c.birthday = pr.birthday || ''; }
     await env.db.put(T.cust, c); await lvProfileSync(c); return { profile: pubCust(c) };
   };
@@ -3126,11 +3135,12 @@ function createCore(env) {
     if (nm.length < 2) err('Enter your full name.'); if (bn.length < 2) err('Enter the name of your business.');
     if (Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(type) < 0) err('Choose what kind of business it is.');
     if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    if (!p.consent) err('Please allow us to collect and use your data (tick the box) to create your account.');
     var n = +((await env.cache.get('msg_' + e)) || 0); if (n >= 5) err('Too many attempts. Please try again later.'); await env.cache.put('msg_' + e, String(n + 1), 3600);
     var s = await env.db.get(T.staff, e);
     if (s && ['manager', 'staff', 'applicant'].indexOf(s.role) >= 0) err(s.pw ? 'This email already has a business account. Log in instead.' : 'NO_PASSWORD: This email already has a business account. Log in with "Email me a code", or tap "Forgot password?" to set a password.');
     if (s) err('This email already has a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');
-    s = { id: e, email: e, role: 'applicant', name: nm, phone: mob, bizId: '', tokens: [], sessEpoch: Date.parse(now()), created: now(), pw: await makePw(p.password), signup: 'form' };
+    s = { id: e, email: e, role: 'applicant', name: nm, phone: mob, bizId: '', tokens: [], sessEpoch: Date.parse(now()), created: now(), pw: await makePw(p.password), signup: 'form', consent: { at: now(), v: PRIVACY_V } };
     var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t);
     var a = await obApp({ email: e, name: nm }); a.businessName = bn; a.type = type; a.contactName = nm; a.phone = mob; a.updated = now(); await env.db.put(T.app, a);
     return { token: t, me: pubStaff(s) };
@@ -3720,6 +3730,38 @@ const photoOr = (url, icon, cls) => url ? `<img src="${esc(url)}" alt="" loading
 const gcMask = n => { n = String(n || ''); return n.length >= 8 ? n.slice(0, 4) + ' ••• ' + n.slice(-4) : n; };
 const gcFull = n => { n = String(n || ''); return n.length === 11 ? n.slice(0, 4) + ' ' + n.slice(4, 7) + ' ' + n.slice(7) : n; };
 
+/* ===== Beta notice and privacy notice (shown in every app) ===== */
+const PRIVACY_VERSION = '2026-12';
+const BETA_TEXT = 'Tara Romblon is in beta. We are still testing and improving the app, so some features may change or not work as expected. Payments, bookings and orders are real. If something looks wrong, message us and we will fix it quickly.';
+const CONSENT_TEXT = 'I have read the Privacy Notice and I allow Tara Romblon to collect and use my personal information (name, contact details, ID and license photos, location for deliveries, bookings, payments and messages) to provide its services, as described in the notice and under the Data Privacy Act of 2012.';
+function privacySections() {
+  const mail = (typeof CAT !== 'undefined' && CAT.business && CAT.business.email) || 'our support email';
+  return [
+    ['Who we are', `Tara Romblon is operated by Beyond Tech Solutions. We connect customers with local stays, scooter rentals, food stores, tours and delivery riders in Romblon. For privacy questions or requests, email ${mail}.`],
+    ['What we collect', '• Account details: name, email, mobile number, password (stored encrypted) and, if you add it, your birthday.\n• Identity checks: a photo of your government ID, and for rentals, your driver\'s license. Riders also give their license, vehicle and plate details.\n• Bookings and orders: what you book or order, dates, guests, messages and notes.\n• Location: the delivery pin you choose; for riders, live location only while delivering.\n• Payments: amounts and status. Card and e-wallet details are entered on HitPay\'s secure page; we do not see or store them.\n• Device and usage: notification settings, app errors and basic logs to keep the app working.'],
+    ['How we use it', '• To create your account, process bookings, orders, deliveries, payments and refunds.\n• To verify your identity (for stays and rentals) and keep bookings safe.\n• To send updates about your bookings and orders by app notification and email.\n• To answer messages, prevent fraud and fix problems.\nWe do not sell your personal information.'],
+    ['Who we share it with', '• The business you book or order from: your name, contact details and booking details; rental shops also see your ID and driver\'s license.\n• Your rider: your name, mobile number and delivery location.\n• Service providers that run the app for us: HitPay (payments), Supabase and Vercel (secure storage and hosting), Resend (emails), Google (maps, sign-in and the automatic ID photo check).\n• Government authorities, only when the law requires it.'],
+    ['How long we keep it', 'We keep your account while it is active. Booking, order and payment records are kept as long as the law and tax rules require. ID photos are deleted when you delete your account.'],
+    ['Your rights', 'Under the Data Privacy Act of 2012 (RA 10173) you can ask to see, correct or delete your personal information, object to its use, and withdraw your consent. You can delete your account any time in Account > Settings. You can also file a complaint with the National Privacy Commission.'],
+    ['Changes to this notice', 'If we change how we use your information, we will update this notice and ask for your consent again when needed. Version ' + PRIVACY_VERSION + '.']
+  ];
+}
+function openPrivacy() {
+  openSheet(`<div class="sbody"><span class="brandl">Tara Romblon</span><h2>Privacy Notice</h2><p class="meta" style="margin-top:4px">How we collect, use and protect your personal information.</p>
+    ${privacySections().map(s => `<h3 class="mt">${esc(s[0])}</h3><p class="meta" style="white-space:pre-line">${esc(s[1])}</p>`).join('')}
+    <button class="btn full mt" onclick="closeSheet()">Close</button></div>`);
+}
+function consentBox(id) { return `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${esc(CONSENT_TEXT).replace('Privacy Notice', '<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a>')}</span></label>`; }
+/* beta banner: shown once per device */
+function betaBanner(key) {
+  let seen = false; try { seen = localStorage.getItem('tr_beta_' + key) === PRIVACY_VERSION; } catch (e) { }
+  if (seen || document.getElementById('betaBar')) return;
+  const b = document.createElement('div'); b.id = 'betaBar'; b.className = 'betabar'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span class="betatag">BETA</span><span class="betatxt">${esc(BETA_TEXT)} <a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a></span><button type="button" aria-label="Close" onclick="try{localStorage.setItem('tr_beta_${key}','${PRIVACY_VERSION}')}catch(e){};this.parentNode.remove()">OK</button>`;
+  document.body.appendChild(b);
+  try { localStorage.setItem('tr_beta_' + key, PRIVACY_VERSION); } catch (e) { }   /* shown once per device */
+}
+
 
 let CAT = clone(DEFAULT_CATALOG);
 
@@ -3950,7 +3992,7 @@ function merchantSignup(onDone) {
     <div class="field mt"><label>Mobile number</label><input id="suP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
     <div class="field mt"><label>Email (you'll log in with this)</label><input id="suE" type="email" autocomplete="email" placeholder="you@business.com"></div>
     ${pwField('suW', 'Password (at least 8 characters)', 'new-password')}${pwField('suW2', 'Confirm password', 'new-password')}
-    <label class="check mt"><input type="checkbox" id="suAg"><span>I agree to the Tara Romblon merchant terms and privacy policy.</span></label>
+    <label class="check mt"><input type="checkbox" id="suAg"><span>I agree to the Tara Romblon merchant terms.</span></label>${consentBox('suCon')}
     <div class="err" id="suErr"></div><button class="btn navy full mt" id="suGo">Create account</button>
     <p class="meta swap">Already have an account? <button class="link" type="button" id="suIn">Log in</button></p></div>`;
   wireEyes();
@@ -3962,6 +4004,7 @@ function merchantSignup(onDone) {
     if (!validPhone(d.phone)) return (er.textContent = 'Enter a valid PH mobile number (e.g. 0917 123 4567).'); if (!validEmail(d.email)) return (er.textContent = 'Enter a valid email address.');
     if (d.password.length < 8) return (er.textContent = 'Password must be at least 8 characters.'); if (d.password !== $('#suW2').value) return (er.textContent = 'The passwords do not match.');
     if (!$('#suAg').checked) return (er.textContent = 'Please agree to the merchant terms.');
+    if (!$('#suCon').checked) return (er.textContent = 'Please tick the box to allow us to collect and use your data, so we can create your account.'); d.consent = true;
     loading(true, 'Creating your account…');
     try { const r = await api('merchantSignup', d); store('tr5_staff_merchant', { token: r.token, me: r.me }); loading(false); toast('Account created. Let’s set up your business.'); onDone({ token: r.token, me: r.me }); window.scrollTo(0, 0); }
     catch (x) { loading(false); er.textContent = x.message.replace(/^NO_PASSWORD: /, ''); } };
@@ -4634,6 +4677,7 @@ const feeText = f => !f ? '0%' : f.type === 'fixed' ? peso(f.value) + ' per tran
 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
+  setTimeout(() => betaBanner('admin'), 800);
   try { const r = await api('getCatalog'); window.CAT_SAVED = !!r.catalog; window.AI_MODEL = r.ai || null; if (r.catalog) CAT = r.catalog; } catch (e) { }
   CAT = Pricing.norm(CAT);
   CAT.businesses = CAT.businesses || clone(DEFAULT_CATALOG.businesses); CAT.settings = Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {});

@@ -568,7 +568,8 @@ function createCore(env) {
   async function payees() { return (await env.db.kvGet('payees')) || {}; }
   async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
-  function pubCust(c) { return { email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null, addresses: c.addresses || [], notify: { emails: !(c.notify && c.notify.emails === false) } }; }
+  var PRIVACY_V = '2026-12';   /* version of the Privacy Notice users agree to */
+  function pubCust(c) { return { consent: c.consent || null, email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null, addresses: c.addresses || [], notify: { emails: !(c.notify && c.notify.emails === false) } }; }
   function strip(b, keep) { var c = clone(b); delete c.hitpayId; if (c.change) delete c.change.hitpayId; if (!keep) { delete c.adminNotes; delete c.payments; } return c; }
 
   /* ---------- auth ---------- */
@@ -1398,6 +1399,7 @@ function createCore(env) {
       : ['businessName', 'type', 'town', 'address', 'contactName', 'position', 'phone', 'email', 'website', 'registration', 'permits', 'capacity', 'priceRange', 'description', 'startDate', 'heardFrom'];
     keys.forEach(function (k) { a[k] = str(f[k], k === 'description' || k === 'experience' ? 1500 : 200); });
     a.email = low(a.email); a.photos = [];
+    if (f.consent) a.consent = { at: now(), v: PRIVACY_V };
     if (rider) {
       a.pw = pwr;
       a.licenseFile = (await env.files.save(f.licensePhoto, 'license-' + a.email, true)).id;
@@ -1438,7 +1440,8 @@ function createCore(env) {
     var c = await env.db.get(T.cust, e);
     if (c && c.pw) err('An account with this email already exists. Log in instead.');
     if (c) err('NO_PASSWORD: This email already has an account without a password. Tap "Forgot password?" to set one.');
-    c = { id: e, email: e, name: str(p.name, 120), phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'password', pw: await makePw(p.password) };
+    if (!p.consent) err('Please allow us to collect and use your data (tick the box) to create your account.');
+    c = { id: e, email: e, name: str(p.name, 120), phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'password', pw: await makePw(p.password), consent: { at: now(), v: PRIVACY_V } };
     var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: true };
   };
   A.login = async function (p) {
@@ -1471,6 +1474,7 @@ function createCore(env) {
     var mob = Rules.mobile(pr.phone); if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
     if ((await env.db.all(T.cust)).some(function (x) { return x.email !== c.email && Rules.mobile(x.phone) === mob; })) err('This mobile number is already registered to another account. Sign in with that account, or use a different number.');
     c.name = String(pr.name).slice(0, 120); c.phone = mob; if (pr.address != null) c.address = String(pr.address).slice(0, 300); c.updated = now();
+    if (pr.consent && !c.consent) c.consent = { at: now(), v: PRIVACY_V };
     if (pr.birthday != null) { if (pr.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(pr.birthday)) err('Enter a valid birthday.'); c.birthday = pr.birthday || ''; }
     await env.db.put(T.cust, c); await lvProfileSync(c); return { profile: pubCust(c) };
   };
@@ -2282,11 +2286,12 @@ function createCore(env) {
     if (nm.length < 2) err('Enter your full name.'); if (bn.length < 2) err('Enter the name of your business.');
     if (Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(type) < 0) err('Choose what kind of business it is.');
     if (!mob) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    if (!p.consent) err('Please allow us to collect and use your data (tick the box) to create your account.');
     var n = +((await env.cache.get('msg_' + e)) || 0); if (n >= 5) err('Too many attempts. Please try again later.'); await env.cache.put('msg_' + e, String(n + 1), 3600);
     var s = await env.db.get(T.staff, e);
     if (s && ['manager', 'staff', 'applicant'].indexOf(s.role) >= 0) err(s.pw ? 'This email already has a business account. Log in instead.' : 'NO_PASSWORD: This email already has a business account. Log in with "Email me a code", or tap "Forgot password?" to set a password.');
     if (s) err('This email already has a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');
-    s = { id: e, email: e, role: 'applicant', name: nm, phone: mob, bizId: '', tokens: [], sessEpoch: Date.parse(now()), created: now(), pw: await makePw(p.password), signup: 'form' };
+    s = { id: e, email: e, role: 'applicant', name: nm, phone: mob, bizId: '', tokens: [], sessEpoch: Date.parse(now()), created: now(), pw: await makePw(p.password), signup: 'form', consent: { at: now(), v: PRIVACY_V } };
     var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t);
     var a = await obApp({ email: e, name: nm }); a.businessName = bn; a.type = type; a.contactName = nm; a.phone = mob; a.updated = now(); await env.db.put(T.app, a);
     return { token: t, me: pubStaff(s) };

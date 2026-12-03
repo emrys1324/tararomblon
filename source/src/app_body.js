@@ -531,6 +531,7 @@ function openSignUp(next) {
     <div class="field mt"><label>Mobile number</label><input id="suP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
     <div class="field mt"><label>Email</label><input type="email" id="suE" autocomplete="email" placeholder="you@email.com"></div>
     ${pwField('suW', 'Create a password (at least 8 characters)', 'new-password')}${pwField('suW2', 'Confirm password', 'new-password')}
+    ${consentBox('suCon')}
     <div class="err" id="suErr"></div><button class="btn navy full mt" id="suBtn">Create account</button></div>
     <p class="meta swap">Already have an account? <button class="link" id="toSignIn">Log in</button></p></div>`);
   mountGoogle(next, 'signup'); wireEyes();
@@ -549,8 +550,9 @@ function openSignUp(next) {
     if (!validEmail(e)) { $('#suErr').textContent = 'Enter a valid email address.'; return; }
     if (pw.length < 8) { $('#suErr').textContent = 'Your password must be at least 8 characters.'; return; }
     if (pw !== $('#suW2').value) { $('#suErr').textContent = 'The passwords do not match.'; return; }
+    if (!$('#suCon').checked) { $('#suErr').textContent = 'Please tick the box to allow us to collect and use your data, so we can create your account.'; return; }
     loading(true, 'Creating your account…');
-    try { signedIn(await api('signUp', { email: e, password: pw, name: pre.name }), next, pre, 'Welcome to Tara Romblon!'); }
+    try { signedIn(await api('signUp', { email: e, password: pw, name: pre.name, consent: true }), next, pre, 'Welcome to Tara Romblon!'); }
     catch (x) { loading(false); const m = x.message.replace(/^NO_PASSWORD: /, ''); $('#suErr').innerHTML = esc(m) + (/already/.test(m) ? ` <button class="link" onclick="${/NO_PASSWORD/.test(x.message) ? `openForgot(null,'${esc(e)}')">Set a password` : `openSignIn(null,'${esc(e)}')">Log in`}</button>` : ''); }
   };
 }
@@ -701,6 +703,7 @@ function accountLine(p) {
 }
 async function saveProfileFromFields(errSel) {
   const pr = { name: $('#pfN').value.trim(), phone: $('#pfP').value.trim() };
+  if ($('#pfCon')) { if (!$('#pfCon').checked) { $(errSel).textContent = 'Please tick the box to allow us to collect and use your data, so we can set up your account.'; return false; } pr.consent = true; }
   if ($('#pfB')) pr.birthday = $('#pfB').value;
   if (!pr.name) { $(errSel).textContent = 'Enter your full name.'; return false; }
   if (!validPhone(pr.phone)) { $(errSel).textContent = 'Enter a valid PH mobile number (e.g. 0917 123 4567).'; return false; }
@@ -710,11 +713,11 @@ async function saveProfileFromFields(errSel) {
 }
 function openProfileSheet(next, pre) {
   const p = session.profile || {};
-  if (p.name && p.phone && next) { closeSheet(); return next(); }
+  if (p.name && p.phone && p.consent && next) { closeSheet(); return next(); }
   /* sign-up form values fill the blanks */
   const shown = Object.assign({}, p, { name: p.name || (pre && pre.name) || '', phone: p.phone || (pre && pre.phone) || '' });
   openSheet(`<div class="sbody"><h2>${p.name || p.phone ? 'Your details' : 'Almost done'}</h2><p class="meta" style="margin-top:4px">We need these for your bookings and deliveries.</p>${profileFields(shown)}
-    <div class="err" id="pfErr"></div><button class="btn navy full mt" id="pfBtn">Save and continue</button></div>`, { replace: true });
+    ${p.consent ? '' : consentBox('pfCon')}<div class="err" id="pfErr"></div><button class="btn navy full mt" id="pfBtn">Save and continue</button></div>`, { replace: true });
   $('#pfBtn').onclick = async () => { if (await saveProfileFromFields('#pfErr')) { closeSheet(); toast('Signed in as ' + session.profile.email); if (next) next(); else go('account'); } };
 }
 function startCustomerNotif() {
@@ -1130,6 +1133,7 @@ async function renderAccount() {
       <label class="tog mt"><input type="checkbox" id="acEm" ${session.profile.notify && session.profile.notify.emails === false ? '' : 'checked'}> Email me about my orders and bookings (new, completed, cancelled, refunds)</label></div>
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
     <div class="acard" data-sec="overview"><h3><span class="hl">${ic('receipt')} My bookings & orders</span></h3><p class="meta" id="myBsum">Loading…</p><button class="btn sm mt" data-go="orders">View my bookings & orders</button></div>
+    <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Privacy</span></h3><p class="meta">See what we collect, why, who we share it with, and your rights under the Data Privacy Act.${(session && session.profile.consent) ? ' You agreed on ' + esc(new Date(session.profile.consent.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })) + '.' : ''}</p><button class="btn ghost sm mt" type="button" onclick="openPrivacy()">Read the Privacy Notice</button></div>
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('x')} Delete my account</span></h3><p class="meta">Erases your name, phone, address, saved places and GCash details and signs you out on every device. Past orders stay with the stores for their records. Finish or cancel open orders first.</p>
       <div class="field mt"><label>Type DELETE to confirm</label><input id="delC" autocomplete="off"></div><div class="err" id="delErr"></div><button class="btn ghost sm danger mt" id="delGo">Delete my account</button></div>`;
   const asecShow = () => { document.querySelectorAll('#accountBody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === S.asec && !(c.id === 'myStCard' && !c.dataset.has) ? '' : 'none'; }); document.querySelectorAll('[data-asec]').forEach(b => b.classList.toggle('on', b.dataset.asec === S.asec)); };
@@ -1576,7 +1580,7 @@ async function showInstall() {
   window.catalogReady = loadCatalog(); /* settings from the server (incl. Google sign-in) */
   go(location.hash.slice(1) || 'home', false);
   await window.catalogReady; renderAll(); if (currentView === 'cart') renderCart();
-  loadAds(); renderWelcome();
+  loadAds(); renderWelcome(); betaBanner('app');
   startCustomerNotif();
   checkReturnFromPayment();
   refreshActive(); setInterval(() => { if (currentView === 'home' && document.visibilityState === 'visible') refreshActive(); }, 30000);
