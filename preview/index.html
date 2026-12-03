@@ -813,6 +813,10 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .rgate.wait .rghead span{color:var(--mute)}
 .rgate .gsteps{margin:10px 0 4px;padding-left:22px;display:grid;gap:6px;font-size:13px}.rgate .gsteps b{color:var(--ink,#1c2a44)}.rgate .gsteps span{display:block;color:var(--mute)}
 .rgate .gsteps li.done b{text-decoration:line-through;color:var(--mute)}.rgate .rowbtns{margin-top:10px}
+.jointype{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 4px}
+.jointype button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-weight:700;font-size:12.5px;color:var(--ink,#1c2a44);text-align:center}
+.jointype button.on{border-color:var(--navy);background:var(--navy-l,#e8eef7);color:var(--navy)}
+.joinbox{text-align:center;padding:14px 4px 0}.joinbox .lmark{color:var(--coral)}.joinbox h3{margin:6px 0 4px;justify-content:center}.joinbox .btn{display:flex;justify-content:center;gap:6px;text-decoration:none}
 
 </style>
 </head>
@@ -5066,7 +5070,8 @@ function openSignIn(next, email) {
     ${pwField('siP', 'Password', 'current-password')}
     <div class="err" id="siErr"></div><button class="btn navy full mt" id="siBtn">Log in</button>
     <button class="link" style="display:block;margin:12px auto 0" id="toForgot">Forgot password?</button>
-    <p class="meta swap">New to Tara Romblon? <button class="link" id="toSignUp">Create an account</button></p></div>`);
+    <p class="meta swap">New to Tara Romblon? <button class="link" id="toSignUp">Create an account</button></p>
+    <p class="hint" style="text-align:center;margin-top:6px">Rider or business owner? Log in to the <a href="${esc(appLink('rider'))}">Rider app</a> or the <a href="${esc(appLink('merchant'))}">Merchant app</a>.</p></div>`);
   mountGoogle(next, 'signin'); wireEyes();
   $('#toSignUp').onclick = () => openSignUp(next);
   $('#toForgot').onclick = () => openForgot(next, $('#siE').value.trim().toLowerCase());
@@ -5085,14 +5090,22 @@ function openSignIn(next, email) {
 function openSignUp(next) {
   if (session && session.token) return openProfileSheet(next);
   openSheet(`<div class="sbody"><h2>Create your account</h2><p class="meta" style="margin-top:4px">Book stays, rentals, food and tours across Romblon, and keep your reward points in one place.</p>
+    <div class="jointype" role="tablist" aria-label="Join as"><button type="button" class="on" data-join="cust">${ic('users', 16)} Customer</button><button type="button" data-join="rider">${ic('bike', 16)} Delivery rider</button><button type="button" data-join="biz">${ic('store', 16)} Business owner</button></div>
+    <div id="joinOther" hidden></div><div id="joinCust">
     ${googleBlock('signup')}
     <div class="field mt"><label>Full name</label><input id="suN" autocomplete="name" placeholder="Juan dela Cruz"></div>
     <div class="field mt"><label>Mobile number</label><input id="suP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
     <div class="field mt"><label>Email</label><input type="email" id="suE" autocomplete="email" placeholder="you@email.com"></div>
     ${pwField('suW', 'Create a password (at least 8 characters)', 'new-password')}${pwField('suW2', 'Confirm password', 'new-password')}
-    <div class="err" id="suErr"></div><button class="btn navy full mt" id="suBtn">Create account</button>
+    <div class="err" id="suErr"></div><button class="btn navy full mt" id="suBtn">Create account</button></div>
     <p class="meta swap">Already have an account? <button class="link" id="toSignIn">Log in</button></p></div>`);
   mountGoogle(next, 'signup'); wireEyes();
+  /* riders and business owners register in their own apps (Rider app / Merchant app), straight to the sign-up form */
+  const JOIN = { rider: ['bike', 'Deliver with ' + CAT.business.name, 'Earn from food deliveries in your town and choose when you work. Apply in the Rider app in a few short steps: your account, motorcycle and driver\'s license, area and payout account. We review it and email you once approved.', 'Create rider account', 'rider'],
+    biz: ['store', 'List your business', 'Stays, rentals, food or tours: create a Merchant Admin account, add your documents, payout account and first listings, then send it for approval. You manage bookings, orders and your team in the Merchant app.', 'Create business account', 'merchant'] };
+  document.querySelectorAll('[data-join]').forEach(b => b.onclick = () => { const k = b.dataset.join; document.querySelectorAll('[data-join]').forEach(x => x.classList.toggle('on', x === b));
+    $('#joinCust').hidden = k !== 'cust'; $('#joinOther').hidden = k === 'cust';
+    if (k !== 'cust') { const J = JOIN[k]; $('#joinOther').innerHTML = `<div class="joinbox"><div class="lmark">${ic(J[0], 30)}</div><h3>${esc(J[1])}</h3><p class="meta">${esc(J[2])}</p><a class="btn full mt" href="${esc(appLink(J[4]))}#signup">${esc(J[3])} ${ic('arrow', 16)}</a><p class="hint mt">Opens the ${J[4] === 'rider' ? 'Rider' : 'Merchant'} app. Already registered? <a href="${esc(appLink(J[4]))}">Log in there</a>.</p></div>`; } });
   $('#toSignIn').onclick = () => openSignIn(next);
   $('#suBtn').onclick = async () => {
     $('#suErr').textContent = '';
