@@ -2,6 +2,8 @@
 let BUSY = [];
 let session = store('tr4_session');           // {token, profile}
 let cart = store('tr3_cart') || { booking: [], food: [] };
+/* rentals are requested one at a time (license check by the shop), so they no longer sit in the cart */
+if ((cart.booking || []).some(x => x.type === 'rental')) { cart.booking = cart.booking.filter(x => x.type !== 'rental'); store('tr3_cart', cart); window._rentCartMoved = true; }
 if (cart.food.length && !cart.foodBiz) cart.foodBiz = 'pahuway';
 const S = { town: (function () { try { return JSON.parse(localStorage.getItem('tr3_town')) || 'all'; } catch (e) { return 'all'; } })(), sIn: addDays(today, 1), sOut: addDays(today, 3), guests: 2, rD: addDays(today, 1), rT: '09:00', rRD: addDays(today, 3), rRT: '09:00', cat: 'all', store: null, geo: null };
 const storeOf = id => Pricing.store(CAT, id);
@@ -225,9 +227,10 @@ function openRide(id) {
     <div class="row2 mt"><div class="field"><label>Pick-up time</label><select id="kT">${timeOpts(S.rT)}</select></div><div class="field"><label>Return time</label><select id="kRT">${timeOpts(S.rRT)}</select></div></div>
     <div class="field mt"><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
     <div class="sum mt rspots"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}${spot.pickupAt ? `<a href="${mapsUrl(spot.pickupAt.lat, spot.pickupAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}${spot.retAt ? `<a href="${mapsUrl(spot.retAt.lat, spot.retAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div></div>
-    <label class="check"><input type="checkbox" id="kLic"><span>I have a valid driver's license with motorcycle restriction and will bring it with a valid ID at pick-up.</span></label>
     <div class="sum" id="kSum"></div><div class="err" id="kErr"></div>
-    <button class="btn full mt" id="kAdd">Add to cart</button>
+    <div class="field mt"><label>Message to the shop (optional)</label><textarea id="kMsg" rows="2" maxlength="500" placeholder="Pick-up time changes, questions"></textarea></div>
+    <button class="btn full mt" id="kAdd">${ic('chat', 16)} Request to book</button>
+    <p class="note">Next you'll upload your driver's license. The shop checks it and answers within 24 hours; you pay the ${CAT.business.downpaymentPct}% downpayment only after they approve.</p>
     <p class="note">Charged per 24 hours from pick-up (minimum 1 day). Time beyond each full 24 hours is charged per started hour${R.capExtraHoursAtDailyRate ? ', up to one extra day' : ''}${R.graceMinutes ? `, after a ${R.graceMinutes}-minute grace period` : ''}.</p></div>`);
   const line = () => ({ itemId: id, start: $('#kD').value + 'T' + $('#kT').value, end: $('#kRD').value + 'T' + $('#kRT').value, helmets: +$('#kH').value });
   const calc = () => {
@@ -253,10 +256,34 @@ function openRide(id) {
     onChange: (a, b) => { $('#kD').value = a || ''; $('#kRD').value = b || ''; calc(); } });
   calc();
   $('#kAdd').onclick = () => {
-    if (!$('#kLic').checked) { $('#kErr').textContent = "Please confirm you have a valid driver's license."; return; }
-    const l = line(); cart.booking.push({ uid: uid(), type: 'rental', ...l });
+    const l = { type: 'rental', ...line() }, msg = $('#kMsg').value.trim();
     S.rD = $('#kD').value; S.rT = $('#kT').value; S.rRD = $('#kRD').value; S.rRT = $('#kRT').value;
-    saveCart(); closeSheet(); renderRides(); toast('Scooter added to cart');
+    requireSignIn(() => verifyGate(() => requestRental(u, l, msg)));
+  };
+}
+/* rentals: the customer uploads their driver's license and sends a request; the shop approves, then the customer pays */
+function requestRental(u, l, msg) {
+  const q = Pricing.rental(CAT, l), due = Math.round(q.total * CAT.business.downpaymentPct / 100), terms = CAT.business.rentalTerms || '';
+  openSheet(`<div class="sbody"><span class="brandl">${esc(bizName(u.bizId || 'baybayin'))}</span><h2>${ic('chat', 22)} Request to book</h2><p class="meta" style="margin-top:4px">${esc(u.name)} · ${fmtDT(q.start)} → ${fmtDT(q.end)}</p>
+    <div class="sum"><div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div><div class="l"><span>Downpayment after approval (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div><div class="l"><span>Balance on pick-up</span><span>${peso(q.total - due)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit, refundable upon return of the unit in good condition</span><span>${peso(q.deposit)}</span></div>` : ''}</div>
+    <h3 class="ck">Customer</h3>${accountLine(session.profile)}
+    ${uploadField('licUp', "Photo of your valid driver's license", 'required', 'The front of the license, flat and readable, with motorcycle restriction for scooters. Only the shop and Tara Romblon can see it.')}
+    ${msg ? `<div class="field mt"><label>Your message</label><div class="policy">${esc(msg)}</div></div>` : ''}
+    ${terms ? `<div class="field mt"><label>Rental Terms and Conditions</label></div><div class="policy termsbox">${esc(terms)}</div><label class="check"><input type="checkbox" id="rqTerms"><span>I have read and accept the Rental Terms and Conditions.</span></label>` : ''}
+    <div class="field mt"><label>Cancellation & refund policy</label></div><div class="policy">${esc(CAT.business.refundPolicy)}</div>
+    <label class="check mt"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
+    <div class="err" id="rqErr"></div><button class="btn full mt" id="rqGo">Send request</button>
+    <p class="note">Nothing is charged now. The shop has 24 hours to answer; then you have 24 hours to pay with HitPay (GCash, Maya, card). Bring the same license and a valid ID at pick-up.</p></div>`);
+  wireUpload('licUp');
+  $('#rqGo').onclick = async () => { const er = $('#rqErr'); er.textContent = '';
+    if (!UP.licUp) return (er.textContent = "Please add a photo of your driver's license.");
+    if (terms && !$('#rqTerms').checked) return (er.textContent = 'Please accept the Rental Terms and Conditions.');
+    if (!$('#rqAgree').checked) return (er.textContent = 'Please agree to the cancellation & refund policy.');
+    loading(true, 'Sending your request…');
+    try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: msg, agree: true, payMethod: 'online', licensePhoto: UP.licUp, rentalTerms: terms ? { at: new Date().toISOString(), text: terms } : null }); loading(false); refreshAvailability();
+      openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(u.bizId || 'baybayin'))} will check your driver's license and answer within 24 hours. If they approve, you'll get a link to pay the downpayment. We'll notify you in the app and by email.</p>
+        <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
+    catch (x) { loading(false); er.textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
   };
 }
 
@@ -1105,8 +1132,8 @@ function bookingCard(b) {
     ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
     ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ((b.code || b.points) ? ' · ' : '') + 'Free ' + esc(b.stamp.name) + ' (stamp card) -' + peso(b.stamp.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
     <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
-      ${b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for the host to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
-      ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by the host. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
+      ${b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
+      ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by ${b.kind === 'rental' ? 'the shop' : 'the host'}. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}

@@ -247,6 +247,7 @@
     ((((await env.db.kvGet('blocks')) || {})[stayId]) || []).filter(function (e) { return e.end >= env.today(); }).forEach(function (e) { ev.push(['BEGIN:VEVENT', 'UID:block-' + e.id + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(e.start), 'DTEND;VALUE=DATE:' + ymd(e.end), 'SUMMARY:' + icsEsc('Not available - Tara Romblon'), 'END:VEVENT'].join('\r\n')); });
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tara Romblon//Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(s.name + ' - Tara Romblon')].concat(ev, ['END:VCALENDAR']).join('\r\n') + '\r\n';
   }
+  function approver(b) { return b && b.kind === 'rental' ? 'the shop' : 'the host'; }
   function summaryLine(b) { var l = (b.lines || [])[0] || {}; return (l.label || '') + (l.start ? ', ' + String(l.start).slice(0, 10) + ' to ' + String(l.end || '').slice(0, 10) : '') + (l.guests ? ', ' + l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') + ' - P' + (b.quote && b.quote.total); }
   function summary(b) {
     var s = b.lines.map(function (l) {
@@ -303,7 +304,7 @@
       var hp = await env.hitpay.create({ handoff: hand, amount: b.dueNow, ref: b.group, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Downpayment ' + b.group + ' - ' + bizName(cat0, b.bizId) });
       if (hp) { b.hitpayId = hp.id; b.payUrl = hp.url; }
       b.request.approvedAt = now(); b.payDeadline = new Date(Date.parse(now()) + 24 * 3600e3).toISOString();
-      note = note || 'Approved by the host. Pay the downpayment within 24 hours to confirm.'; var approvedReq = true;
+      note = note || 'Approved by ' + approver(b) + '. Pay the downpayment within 24 hours to confirm.'; var approvedReq = true;
     }
     if (status === 'Payment Collected' && who.role !== 'system') {
       var exp = Rules.cashExpected(b);
@@ -339,7 +340,7 @@
       await event('booking', b.ref + ': downpayment received - booking confirmed for ' + b.customer.name, ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'Booking confirmed - ' + b.customer.name + ' (' + b.ref + ')',
         'A booking is confirmed (downpayment received).\n\nGuest: ' + b.customer.name + ' | ' + b.customer.phone + ' | ' + b.email + '\n\n' + body0 + '\n\nOpen the Merchant app to see the booking and message the guest.', '');
     }
-    if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Approved by the host: pay the P' + b.dueNow + ' downpayment within 24 hours to confirm your stay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+    if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Approved by ' + approver(b) + ': pay the P' + b.dueNow + ' downpayment within 24 hours to confirm your stay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + b.dueNow + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
     if (status === 'Cancelled' || status === 'Rejected') return (await autoRefund(b)) || b;
     return b;
@@ -370,10 +371,11 @@
       var all = Pricing.booking(cat, p.lines); if (all.error) err(all.error);
       var hasRental = all.lines.some(function (l) { return l.type === 'rental'; });
       if (hasRental && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');
-      /* stays that need the host's approval are sent as a request first (no payment yet) */
-      var needAppr = all.lines.some(function (l) { var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
-      if (needAppr && !p.request) err('NEEDS_REQUEST: This stay needs the host\'s approval first. Tap "Request to book".');
-      if (p.request && (!needAppr || p.lines.length !== 1)) err('Only a stay that needs the host\'s approval can be requested, one at a time.');
+      /* stays that need the host's approval, and every rental (the shop checks the driver's license), are sent as a request first (no payment yet) */
+      var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
+      if (needAppr && !p.request) err(hasRental ? 'NEEDS_REQUEST: Rentals need the shop\'s approval first. Open the vehicle and tap "Request to book".' : 'NEEDS_REQUEST: This stay needs the host\'s approval first. Tap "Request to book".');
+      if (p.request && (!needAppr || p.lines.length !== 1)) err('Only a stay that needs the host\'s approval or a rental can be requested, one at a time.');
+      if (p.request && hasRental && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
       var bz = await busy();
       all.lines.forEach(function (l) {
         bz.forEach(function (x) { if (x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start) err(l.label + ' is already booked for those dates. Please choose other dates.'); });
@@ -422,6 +424,7 @@
     if (needProof && st.proofUpload === 'required' && !p.proofPhoto) err('Please upload your payment proof.');
     var idFile = needId && p.idPhoto ? (await env.files.save(p.idPhoto, 'id-' + me.email, true)).id : (idVerified && drafts[0].kind !== 'food' ? me.verify.file : '');
     var proofFile = needProof && p.proofPhoto ? (await env.files.save(p.proofPhoto, 'proof-' + me.email, true)).id : '';
+    var licFile = p.request && p.licensePhoto && drafts.some(function (d) { return d.kind === 'rental'; }) ? (await env.files.save(p.licensePhoto, 'license-' + me.email, true)).id : '';
     var group = newRef('G'), created = now(), out = [];
     drafts.forEach(function (d) {
       var b = Object.assign(d, { id: '', ref: newRef('TR'), group: group, created: created, updated: created, email: me.email, customer: Object.assign({ name: me.name, phone: me.phone, address: me.address }, me.gcash ? { gcash: { name: me.gcash.name, number: me.gcash.number } } : {}), notes: String(p.notes || '').slice(0, 500),
@@ -432,6 +435,7 @@
       if (b.kind === 'food' && b.fulfillment === 'delivery' && b.payMethod === 'cod' && st.codCashTo === 'tara') b.codToRider = true;
       if (b.kind === 'food' && b.fulfillment === 'delivery' && b.payMethod === 'cod' && (st.codCashTo || 'rider') === 'rider') { b.riderPaysStore = true; b.payAtPickup = true; }   /* the rider pays the store for the food at pick-up, collects everything from the customer and keeps the customer's delivery fee */   /* the rider keeps the COD cash; it is settled against their earnings and the platform pays the store */
       if (p.request) { b.status = 'Requested'; b.payStatus = 'Unpaid'; b.request = { at: created, until: new Date(Date.parse(created) + 24 * 3600e3).toISOString(), message: str(p.message, 500) }; }
+      if (p.request && b.kind === 'rental' && licFile) b.licenseFile = licFile;
       b.id = b.ref; b.history.push({ at: created, status: b.status, by: me.name, role: 'customer', note: p.request && b.request.message ? 'Message: ' + b.request.message : '' }); out.push(b);
     });
     var due = out.reduce(function (t, b) { return t + (+b.dueNow || 0); }, 0);
@@ -448,11 +452,11 @@
       await env.db.put(T.book, b);
       if (b.dispatch) { await event('new', 'New delivery order ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + (b.status === 'Finding Rider' ? 'finding a rider' : b.status) + ')', ['super', 'cust:' + b.email], b.ref, b.bizId, [], '', '', me.email); if (b.status === 'Finding Rider') await startOffer(b, cat); continue; }
       if (b.request) { await event('request', 'New booking request ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - ' + summaryLine(b) + '. Approve or decline within 24 hours.', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
-        ['biz:' + b.bizId], 'Booking request ' + b.ref + ' - approve within 24 hours', me.name + ' | ' + me.phone + ' | ' + me.email + '\n\n' + summary(b) + (b.request.message ? '\n\nMessage from the guest: ' + b.request.message : '') + '\n\nApprove or decline it in the Merchant app (Orders & bookings) within 24 hours. The guest pays the downpayment after you approve.'); continue; }
+        ['biz:' + b.bizId], 'Booking request ' + b.ref + ' - approve within 24 hours', me.name + ' | ' + me.phone + ' | ' + me.email + '\n\n' + summary(b) + (b.request.message ? '\n\nMessage from the guest: ' + b.request.message : '') + (b.licenseFile ? '\n\nThe customer uploaded a photo of their driver\'s license: open the booking in the Merchant app and tap View driver\'s license.' : '') + '\n\nApprove or decline it in the Merchant app within 24 hours. The ' + (b.kind === 'rental' ? 'customer' : 'guest') + ' pays the downpayment after you approve.'); continue; }
       await event('new', 'New ' + what + ' ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + b.status + ')', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
         ['biz:' + b.bizId, 'super'], 'New ' + what + ' ' + b.ref + ' - ' + bn, me.name + ' | ' + me.phone + ' | ' + me.email + (me.address ? '\n' + me.address : '') + '\n\n' + summary(b) + (b.code ? '\nDiscount code ' + b.code.code + ': -P' + b.code.amount : '') + (b.points ? '\nPoints redeemed: ' + b.points.points + ' (-P' + b.points.amount + ')' : ''), '');
     }
-    if (p.request) { try { await env.mail(me.email, 'Booking request sent - ' + out[0].ref, 'Hi ' + me.name + ',\n\nWe sent your request to ' + bizName(cat, out[0].bizId) + '.\n\n' + summary(out[0]) + '\n\nThe host answers within 24 hours. If they approve, you will get a link to pay the ' + (+cat.business.downpaymentPct || 50) + '% downpayment (P' + out[0].dueNow + '). Nothing is charged until then.'); } catch (x) { }
+    if (p.request) { try { await env.mail(me.email, 'Booking request sent - ' + out[0].ref, 'Hi ' + me.name + ',\n\nWe sent your request to ' + bizName(cat, out[0].bizId) + '.\n\n' + summary(out[0]) + '\n\n' + (out[0].kind === 'rental' ? 'The shop checks your driver\'s license and answers' : 'The host answers') + ' within 24 hours. If they approve, you will get a link to pay the ' + (+cat.business.downpaymentPct || 50) + '% downpayment (P' + out[0].dueNow + '). Nothing is charged until then.'); } catch (x) { }
       return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: 0, payUrl: null, request: true, payMethod: 'online', bookings: out.map(function (b) { return strip(b); }) }; }
     try { await env.mail(me.email, 'We received your ' + (out[0].kind === 'food' ? 'order' : 'booking') + ' ' + group, 'Hi ' + me.name + ',\n\n' + out.map(function (b) { return b.ref + ' - ' + bizName(cat, b.bizId) + '\n' + summary(b); }).join('\n\n') +
       (due ? '\n\nAmount due now: P' + due + (out[0].payUrl ? '\nPay here: ' + out[0].payUrl : out[0].payMethod === 'transfer' ? '\n' + st.transferInstructions : '') : '') + (out[0].kind !== 'food' ? '\n\nCancellation & refund policy:\n' + (cat.business.refundPolicy || '') : '')); } catch (x) { }
@@ -463,7 +467,7 @@
     if (!force && (await env.cache.get('sweepreq'))) return; await env.cache.put('sweepreq', '1', 120);
     var t = Date.parse(now()), list = (await allBookings()).filter(function (b) { return b.request && ((b.status === 'Requested' && Date.parse(b.request.until) < t) || (b.status === 'Awaiting Payment' && b.payDeadline && Date.parse(b.payDeadline) < t)); });
     for (var i = 0; i < list.length; i++) { var b = list[i];
-      try { await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Expired', b.status === 'Requested' ? 'The host did not answer within 24 hours' : 'Not paid within 24 hours after the host approved'); } catch (x) { console.error('sweepRequests', x.message); } }
+      try { await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Expired', b.status === 'Requested' ? (b.kind === 'rental' ? 'The shop' : 'The host') + ' did not answer within 24 hours' : 'Not paid within 24 hours after the host approved'); } catch (x) { console.error('sweepRequests', x.message); } }
   }
   async function confirmGroup(group) {
     var bs = (await allBookings()).filter(function (b) { return b.group === group && b.status === 'Awaiting Payment'; });
@@ -803,7 +807,7 @@
   function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId }); }); }
   A.viewUpload = async function (p) {
     var who = await auth(p.token), id = p.fileId, ok = who.role === 'super';
-    if (!ok && who.role === 'manager') ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && (b.idFile === id || b.proofFile === id); });
+    if (!ok && (who.role === 'manager' || who.role === 'staff')) ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && ((who.role === 'manager' && (b.idFile === id || b.proofFile === id)) || b.licenseFile === id); });
     if (!ok) err('Not allowed.');
     return { dataUrl: await env.files.read(id) };
   };

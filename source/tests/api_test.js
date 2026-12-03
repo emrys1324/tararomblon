@@ -697,9 +697,24 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   console.log('Rental Terms and Conditions must be accepted');
   const rl = { type: 'rental', itemId: 'pcx', start: ph(20) + 'T09:00', end: ph(21) + 'T09:00', helmets: 1, pickup: 'office', ret: 'office' };
   await fails('createBooking', { token: cust, kind: 'rental', agree: true, payMethod: 'online', lines: [rl] }, /accept the Rental Terms and Conditions/);
-  const rb = await ok('createBooking', { token: cust, kind: 'rental', agree: true, payMethod: 'online', rentalTerms: { at: new Date().toISOString() }, lines: [rl] }).catch(e => ({ err: e.message }));
-  if (!rb.err) { const rbd = DB.bookings.find(r => r.id === rb.refs[0]).data, anaV = DB.customers.find(r => r.id === 'ana@mail.com').data.verify; assert(anaV.status === 'verified' && rbd.idFile === anaV.file, 'verified customer books without uploading an ID again; the booking uses the verified ID'); }
-  if (rb.err) console.log('  (rental booking skipped: ' + rb.err + ')'); else assert(DB.bookings.find(r => r.id === rb.refs[0]).data.rentalTerms.text === CATALOG.business.rentalTerms, 'accepted terms and time saved on the rental booking');
+  console.log('Rentals: driver\'s license upload and the shop approves before payment');
+  const rT = { at: new Date().toISOString(), text: CATALOG.business.rentalTerms };
+  await fails('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, lines: [rl] }, /shop's approval first/);
+  await fails('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, lines: [rl] }, /driver's license/);
+  const rlM = MAILS.length, rb = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, message: 'Arriving on the 9 AM boat', licensePhoto: IMG, lines: [rl] });
+  const rbd = () => DB.bookings.find(r => r.id === rb.refs[0]).data;
+  assert(rb.request && !rb.payUrl && rbd().status === 'Requested' && !rbd().hitpayId && rbd().licenseFile && STORE[rbd().licenseFile] && rbd().rentalTerms.text === CATALOG.business.rentalTerms, 'rental request saved with the license photo and accepted terms; nothing to pay yet');
+  const rbBiz = rbd().bizId, rbMgrMail = rbBiz === 'baybayin' ? 'mgr@baybayin.ph' : null;
+  assert(MAILS.slice(rlM).some(m => /Booking request/.test(m.subject) && /driver's license/.test(m.text)) && MAILS.slice(rlM).some(m => m.to[0] === 'ana@mail.com' && /checks your driver's license/.test(m.text)), 'shop and customer are emailed about the license check');
+  if (rbMgrMail) {
+    const rbm = await staffLogin(rbMgrMail, 'merchant');
+    assert((await ok('viewUpload', { token: rbm, fileId: rbd().licenseFile })).dataUrl, 'the rental shop can view the driver\'s license');
+    await fails('viewUpload', { token: hmgr, fileId: rbd().licenseFile }, /Not allowed/);
+    await ok('setStatus', { token: rbm, ref: rb.refs[0], status: 'Awaiting Payment' });
+    assert(rbd().hitpayId && rbd().payDeadline && DB.events.some(r => r.data.ref === rb.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /Approved by the shop/.test(r.data.text)), 'shop approves: customer gets the payment link (24 hours to pay)');
+    HP[rbd().hitpayId].status = 'completed'; await ok('verifyPayment', { group: rbd().group });
+    assert(rbd().status === 'Payment Confirmed' && Rules.next(rbd()) === 'Order Picked Up', 'paid: rental confirmed, next is pick-up');
+  } else console.log('  (rental approval skipped: unit belongs to ' + rbBiz + ')');
 
   console.log('Airbnb calendar sync (stays)');
   const icalFn = require(V + 'ical.js'), sid = CATALOG.stays[0].id;
@@ -1265,7 +1280,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const gz = (await ok('mStore', { token: bmgr })).business; assert(gz.rentalPickupAt.lat === 12.5712 && gz.rentalReturnAt === null, 'pinned pick-up saved; an invalid pin is ignored');
   await ok('mSaveStore', { token: bmgr, fields: { name: bz0.name, rentalPickup: 'Baybayin shop, beside San Agustin port', rentalPickupAt: { lat: 12.5712, lng: 122.1305 }, rentalReturn: 'Romblon port terminal', rentalReturnAt: { lat: 12.5833, lng: 122.2702 } } });
   const rMails = MAILS.length;
-  const rbk = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: { at: new Date().toISOString() }, lines: [{ type: 'rental', itemId: ru.id, start: ph(320) + 'T09:00', end: ph(321) + 'T09:00', helmets: 1 }] });
+  const rbk = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', request: true, licensePhoto: IMG, rentalTerms: { at: new Date().toISOString() }, lines: [{ type: 'rental', itemId: ru.id, start: ph(320) + 'T09:00', end: ph(321) + 'T09:00', helmets: 1 }] });
   const rbl = DB.bookings.find(r => r.id === rbk.refs[0]).data.lines[0]; assert(rbl.pickup === 'Baybayin shop, beside San Agustin port' && rbl.ret === 'Romblon port terminal', 'the booking records the shop\'s pick-up and return locations');
   assert(rbl.pickupAt.lat === 12.5712 && rbl.retAt.lng === 122.2702 && MAILS.slice(rMails).some(m => m.text.includes('Pick-up on the map: https://www.google.com/maps/search/?api=1&query=12.5712,122.1305') && m.text.includes('Return on the map:')), 'bookings and emails include Google Maps links for pick-up and return');
   const np = await ok('saveProfile', { token: cust, profile: { name: 'Ana Cruz', phone: '09171234567' } }); assert(np.profile.name === 'Ana Cruz', 'profile saves without an address');
