@@ -174,7 +174,7 @@ function loadGsi() {
 }
 /* merchant and rider apps: "Continue with Google" for an existing account (same email as the Google account) */
 let staffGsiReady = false, staffGsiCb = null;
-const staffGoogleBlock = () => window.GOOGLE_CLIENT && !DEMO ? `<div class="gwrap mt"><div id="gBtn" class="gsibtn"></div></div><div class="ordiv"><span>or with email</span></div>` : '';
+const staffGoogleBlock = () => window.GOOGLE_CLIENT && !DEMO ? `<div class="gwrap mt gpend"><div id="gBtn" class="gsibtn"></div></div><div class="ordiv gpend"><span>or with email</span></div>` : '';
 async function staffGoogle(portal, onDone) {
   const el = $('#gBtn'); if (!el || !window.GOOGLE_CLIENT) return;
   try {
@@ -184,7 +184,9 @@ async function staffGoogle(portal, onDone) {
       catch (x) { loading(false); const e = $('#lgErr'); if (e) e.textContent = x.message; else toast(x.message); } };
     if (!staffGsiReady) { google.accounts.id.initialize({ client_id: window.GOOGLE_CLIENT, callback: r => staffGsiCb && staffGsiCb(r.credential), ux_mode: 'popup' }); staffGsiReady = true; }
     google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.max(220, Math.min(380, el.offsetWidth || 320)) });
-  } catch (x) { el.innerHTML = `<p class="err">${esc(x.message)}</p>`; }
+    /* show the button only once Google has drawn it (Google refuses sites that are not on the sign-in client's allowed list) */
+    let n = 0; const t = setInterval(() => { const f = el.querySelector('iframe'); if (f && f.offsetHeight > 0) { document.querySelectorAll('.gpend').forEach(x => x.classList.remove('gpend')); clearInterval(t); } else if (++n > 40 || !document.body.contains(el)) clearInterval(t); }, 500);
+  } catch (x) { }
 }
 function riderLogin(onDone, email) {
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => s.role === 'rider'); }
