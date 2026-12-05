@@ -1,5 +1,5 @@
 /* ================= RIDER APP ================= */
-window.APP_ID = 'rider';   /* which app icon to use */
+window.APP_ID = 'rider';   /* which app icon to use */ bootAppLogo();
 const RP = { token: null, me: null, tab: 'active', orders: [], threads: [], range: 'today', timer: null };
 const tm = s => new Date(s).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
 const dt = s => new Date(s).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' });

@@ -6,9 +6,9 @@ const DEMO = !CONFIG.apiUrl;
 let _demoQ = Promise.resolve();
 async function api(action, data) {
   if (window.API_BIZ && data && data.token && data.biz == null) data = Object.assign({}, data, { biz: window.API_BIZ }); /* Merchant app: the business being worked on */
-  if (DEMO) { const run = async () => { DemoStore.load(); try { const r = await demoCore().handle(action, JSON.parse(JSON.stringify(data || {}))); return { ok: true, ...JSON.parse(JSON.stringify(r)) }; } finally { DemoStore.save(); } }; const p = _demoQ.then(run, run); _demoQ = p.catch(() => {}); if (action === 'getCatalog') p.then(j => j && j.catalog && setSiteIcon(j.catalog.settings && j.catalog.settings.siteIcon)).catch(() => {}); return p; }
+  if (DEMO) { const run = async () => { DemoStore.load(); try { const r = await demoCore().handle(action, JSON.parse(JSON.stringify(data || {}))); return { ok: true, ...JSON.parse(JSON.stringify(r)) }; } finally { DemoStore.save(); } }; const p = _demoQ.then(run, run); _demoQ = p.catch(() => {}); if (action === 'getCatalog') p.then(j => { if (j && j.catalog) { setSiteIcon(appIconOf(j.catalog.settings)); applyAppLogo(j.catalog.settings); } }).catch(() => {}); return p; }
   const r = await fetch(CONFIG.apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...(data || {}) }) });
-  let j; try { j = await r.json(); if (action === 'getCatalog' && j && j.maps) window.MAPCFG = j.maps; if (action === 'getCatalog' && j && j.google) window.GOOGLE_CLIENT = j.google; if (action === 'getCatalog' && j && j.catalog) setSiteIcon(appIconOf(j.catalog.settings)); } catch (e) { throw new Error(r.status === 413 ? 'That photo is too large. Try a smaller one.' : 'Could not reach the server. Check your connection and try again.'); }
+  let j; try { j = await r.json(); if (action === 'getCatalog' && j && j.maps) window.MAPCFG = j.maps; if (action === 'getCatalog' && j && j.google) window.GOOGLE_CLIENT = j.google; if (action === 'getCatalog' && j && j.catalog) { setSiteIcon(appIconOf(j.catalog.settings)); applyAppLogo(j.catalog.settings); } } catch (e) { throw new Error(r.status === 413 ? 'That photo is too large. Try a smaller one.' : 'Could not reach the server. Check your connection and try again.'); }
   if (!j.ok) throw new Error(j.error || 'Something went wrong.');
   return j;
 }
@@ -106,6 +106,18 @@ function demoSeed(d) {
 /* each app (customer, merchant, rider, admin) can have its own icon; staff apps without one use the customer app's icon */
 function appIconOf(st, app) { st = st || {}; app = app || window.APP_ID || 'customer'; return app === 'customer' ? (st.siteIcon || '') : (((st.appIcons || {})[app] || {}).url || st.siteIcon || ''); }
 function setSiteIcon(url) { if (!url) return; ['icon', 'apple-touch-icon'].forEach(r => { let l = document.querySelector(`link[rel="${r}"]`); if (!l) { l = document.createElement('link'); l.rel = r; document.head.appendChild(l); } l.href = url; }); }
+/* Header logo of the staff apps (merchant / rider / admin), set by Super Admin → Settings → Appearance.
+   Saved on this device too, so the next visit shows it before the server answers. */
+const LOGO_DEF = { url: '', name: 'Tara Romblon', hideName: false };
+function appLogoOf(st, app) { const o = ((st || {}).appLogos || {})[app || window.APP_ID] || {}; return { url: o.url || '', name: String(o.name || '').trim() || LOGO_DEF.name, hideName: !!(o.url && o.hideName) }; }
+function paintAppLogo(L) {
+  const box = document.querySelector('.phead .logo'); if (!box || !L) return;
+  if (!box._svg) box._svg = box.querySelector('svg') ? box.querySelector('svg').outerHTML : '';
+  const role = box.querySelector('.prole'), roleHtml = role ? role.outerHTML : '';
+  box.innerHTML = (L.url ? `<img class="hlogo" src="${esc(L.url)}" alt="${esc(L.name)}">` : box._svg) + `<span>${L.hideName ? `<span class="sr">${esc(L.name)}</span>` : esc(L.name)} ${roleHtml}</span>`;
+}
+function applyAppLogo(st) { if (!window.APP_ID || window.APP_ID === 'customer') return; const L = appLogoOf(st); try { localStorage.setItem('tr_logo_' + window.APP_ID, JSON.stringify(L)); } catch (e) { } paintAppLogo(L); }
+function bootAppLogo() { if (!window.APP_ID || window.APP_ID === 'customer') return; try { const L = JSON.parse(localStorage.getItem('tr_logo_' + window.APP_ID) || 'null'); if (L) paintAppLogo(L); } catch (e) { } }
 /* Square PNG for app icons: the picture is fitted inside a square (nothing cut off) on the chosen background */
 function squareIcon(file, size, bg) {
   return new Promise((ok, no) => { const r = new FileReader(); r.onerror = () => no(new Error('Could not read that file.')); r.onload = () => { const im = new Image(); im.onerror = () => no(new Error('Please choose a PNG or JPG image.')); im.onload = () => {

@@ -1,5 +1,5 @@
 /* ================= SUPER ADMIN APP (Beyond Tech Solutions) ================= */
-window.APP_ID = 'admin';   /* which app icon to use */
+window.APP_ID = 'admin';   /* which app icon to use */ bootAppLogo();
 let ADM = { token: null, me: null, draft: null, dirty: false, edited: false, tab: 'stays' };
 const AD = { tab: 'dash', data: null, staff: null, extra: {}, rq: '', po: { party: '', sel: {}, adj: '', adjNote: '', method: 'Bank transfer', reference: '', note: '' }, f: { biz: '', kind: '', status: '', q: '', from: '', to: '' }, r: { from: '', to: '', biz: '' }, cq: '', cv: '' };
 const TABS = [['dash', 'chart', 'Dashboard'], ['bookings', 'receipt', 'Transactions'], ['messages', 'chat', 'Messages'], ['customers', 'users', 'Customers'], ['apps', 'doc', 'Business applications'], ['riderapps', 'id', 'Rider applications'], ['riders', 'bike', 'Riders'], ['biz', 'store', 'Businesses & users'], ['listings', 'box', 'Listings & rates'], ['payouts', 'wallet', 'Payouts'], ['discounts', 'tag', 'Discounts'], ['ads', 'star', 'Ads'], ['settings', 'gear', 'Settings'], ['reports', 'chart', 'Reports']];
@@ -395,7 +395,7 @@ async function saveBiz() {
   const staff = readStaff(), err = Rules.staffCheck(staff); if (err) { toast(err); return; }
   if (!staff.some(s => s.role === 'super')) { toast('Keep at least one Super Admin.'); return; }
   loading(true, 'Saving…');
-  try { await api('saveCatalog', { token: ADM.token, catalog: ADM.draft }); const sv = await api('adminSaveStaff', { token: ADM.token, staff }); CAT = clone(ADM.draft); window.CAT_SAVED = true; ADM.dirty = false; ADM.edited = false; AD.extra = {}; await reload(true); loading(false); toast(sv && sv.invited ? 'Saved. Invite emailed to ' + sv.invited + ' new user' + (sv.invited > 1 ? 's' : '') + '.' : 'Saved'); renderPortal(); }
+  try { await api('saveCatalog', { token: ADM.token, catalog: ADM.draft }); const sv = await api('adminSaveStaff', { token: ADM.token, staff }); CAT = clone(ADM.draft); applyAppLogo(CAT.settings); window.CAT_SAVED = true; ADM.dirty = false; ADM.edited = false; AD.extra = {}; await reload(true); loading(false); toast(sv && sv.invited ? 'Saved. Invite emailed to ' + sv.invited + ' new user' + (sv.invited > 1 ? 's' : '') + '.' : 'Saved'); renderPortal(); }
   catch (x) { loading(false); toast(x.message); }
 }
 function admAddBiz() { let i = 1; while (ADM.draft.businesses.some(b => b.id === 'business-' + i)) i++; ADM.draft.businesses.push({ id: 'business-' + i, name: 'New business', type: 'Stay', town: 'San Agustin', email: '', phone: '', active: false, platformFee: { type: 'percent', value: 10 } }); admDirty(); vBiz(); }
@@ -574,13 +574,39 @@ function setAppIcon(app, url, bg) { const st = ADM.draft.settings;
   if (app === 'customer') { st.siteIcon = url; if (bg) st.siteIconBg = bg; }
   else { st.appIcons = Object.assign({}, st.appIcons || {}); if (url) st.appIcons[app] = { url, bg: bg || '' }; else delete st.appIcons[app]; }
   admDirty(); }
+/* header logo of the staff apps (shown top-left on rider., merchant. and admin.tararomblon.com, including the sign-in page) */
+const APP_LOGOS = [['merchant', 'Merchant app', 'merchant.tararomblon.com'], ['rider', 'Rider app', 'rider.tararomblon.com'], ['admin', 'Super Admin app', 'admin.tararomblon.com']];
+const DEF_LOGO_SVG = '<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="15" fill="#13305a"/><circle cx="21" cy="12" r="5" fill="#f6a457"/><path d="M4 21c3-2 5-2 8 0s5 2 8 0 5-2 8 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
+function setAppLogo(app, patch) { const st = ADM.draft.settings; st.appLogos = Object.assign({}, st.appLogos || {}); const o = Object.assign({}, st.appLogos[app] || {}, patch);
+  Object.keys(o).forEach(k => { if (o[k] === '' || o[k] === false || o[k] == null) delete o[k]; }); if (Object.keys(o).length) st.appLogos[app] = o; else delete st.appLogos[app]; admDirty(); }
+function logoCard(st) {
+  const role = { merchant: 'Merchant', rider: 'Rider', admin: 'Super Admin' };
+  return `<div class="acard" data-sec="appearance" id="logoCard"><h3><span class="hl">${ic('upload')} Header logo</span></h3>
+    <p class="hint" style="margin:0 0 4px">The logo at the top-left of each staff app and its sign-in page. Use a wide or square PNG with a transparent background; it is shown 32 px tall. If your logo already contains the name, turn off <b>Show name</b>.</p>
+    ${APP_LOGOS.map(([app, label, host]) => { const raw = (st.appLogos || {})[app] || {}, L = appLogoOf(st, app);
+      return `<div class="iconset appicon"><div style="flex:1;min-width:0"><b>${esc(label)}</b> <span class="hint">${esc(host)}</span>
+        <div class="logopv mt">${L.url ? `<img src="${esc(L.url)}" alt="">` : DEF_LOGO_SVG}${L.hideName ? '' : `<span>${esc(L.name)}</span>`}<small class="prole">${role[app]}</small></div>
+        <div class="agrid mt"><div class="field"><label>Name shown</label><input data-lgname="${app}" maxlength="40" value="${esc(raw.name || '')}" placeholder="Tara Romblon"></div></div>
+        <div class="rowbtns mt"><label class="btn ghost sm">${ic('upload', 14)} ${raw.url ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-lgf="${app}"></label>${raw.url ? `<button class="btn ghost sm" data-lgdel="${app}">Use default</button>` : ''}
+          ${raw.url ? `<label class="tog"><input type="checkbox" data-lgshow="${app}" ${raw.hideName ? '' : 'checked'}> Show name</label>` : ''}</div></div></div>`; }).join('')}
+    <p class="hint">Tap Save to apply. Open apps update the next time they load.</p></div>`;
+}
+function wireLogoCard() {
+  document.querySelectorAll('[data-lgf]').forEach(f => f.onchange = async () => { const app = f.dataset.lgf, file = f.files[0]; if (!file) return; loading(true, 'Uploading logo…');
+    try { const dataUrl = await resizeImage(file, 600, 'image/png');
+      const r = await api('uploadPhoto', { token: ADM.token, dataUrl, name: 'logo-' + app }); setAppLogo(app, { url: r.url }); loading(false); toast('Logo uploaded. Tap Save to apply.'); vSettings(); }
+    catch (e) { loading(false); toast(e.message); } });
+  document.querySelectorAll('[data-lgdel]').forEach(b => b.onclick = () => { setAppLogo(b.dataset.lgdel, { url: '', hideName: false }); vSettings(); });
+  document.querySelectorAll('[data-lgshow]').forEach(c => c.onchange = () => { setAppLogo(c.dataset.lgshow, { hideName: !c.checked }); vSettings(); });
+  document.querySelectorAll('[data-lgname]').forEach(i => i.onchange = () => { setAppLogo(i.dataset.lgname, { name: i.value.trim().slice(0, 40) }); vSettings(); });
+}
 function vSettings() {
   setTimeout(() => { loadIssues();
     document.querySelectorAll('[data-icf]').forEach(f => f.onchange = async () => { const app = f.dataset.icf, file = f.files[0]; if (!file) return; loading(true, 'Uploading icon…');
       try { const bg = $(`[data-icbg="${app}"]`).value; const dataUrl = await squareIcon(file, 512, bg); const r = await api('uploadPhoto', { token: ADM.token, dataUrl, name: app === 'customer' ? 'site-icon' : 'icon-' + app }); setAppIcon(app, r.url, bg); loading(false); toast('Icon uploaded. Tap Save to apply.'); vSettings(); }
       catch (e) { loading(false); toast(e.message); } });
     document.querySelectorAll('[data-icdel]').forEach(b => b.onclick = () => { setAppIcon(b.dataset.icdel, '', null); vSettings(); });
-    delExample(); document.querySelectorAll('[data-b^="settings.delivery."]').forEach(i => i.addEventListener('input', () => setTimeout(delExample, 0))); }, 0);
+    wireLogoCard(); delExample(); document.querySelectorAll('[data-b^="settings.delivery."]').forEach(i => i.addEventListener('input', () => setTimeout(delExample, 0))); }, 0);
   const st = ADM.draft.settings = Object.assign({}, DEFAULT_SETTINGS, ADM.draft.settings || {}); st.email = Object.assign({}, DEFAULT_SETTINGS.email, st.email || {}); st.delivery = Pricing.deliveryRule({ settings: st });
   const three = (path, v) => `<div class="seg">${[['required', 'Required'], ['optional', 'Optional'], ['off', 'Off']].map(o => `<button type="button" class="${v === o[0] ? 'on' : ''}" data-set="${path}" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>`;
   P(`${setSecBar()}<div class="acard" data-sec="setup" id="setupCard"><h3><span class="hl">${ic('check')} Setup checklist</span></h3><div id="setupList" class="meta">Checking…</div></div>
@@ -598,6 +624,7 @@ function vSettings() {
           <div class="rowbtns mt"><label class="btn ghost sm">${ic('upload', 14)} ${own.url ? 'Change' : 'Upload'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-icf="${app}"></label>${own.url ? `<button class="btn ghost sm" data-icdel="${app}">${app === 'customer' ? 'Use default' : 'Remove'}</button>` : ''}
           <label class="hint">Background <input type="color" data-icbg="${app}" value="${esc(own.bg || '#13305a')}"></label></div></div></div>`; }).join('')}
       <p class="hint">Tap Save to apply. Phones that already installed an app may keep the old icon until it is reinstalled.</p></div>
+    ${logoCard(st)}
     <div class="acard" data-sec="customers"><h3><span class="hl">${ic('home')} Open to customers</span></h3>${aIn('settings.staysLive', 'Stays are open for booking (off = shown as Coming soon)', 'bool')}${aIn('settings.toursLive', 'Things to do (tours & services) are open for booking (off = shown as Coming soon)', 'bool')}<p class="hint">Food and Rentals are always open. Turn these on when the listings are ready, then Save.</p></div>
     <div class="acard" data-sec="customers"><h3><span class="hl">${ic('id')} Customer verification</span></h3>${aIn('settings.autoIdCheck', 'Approve IDs automatically when the number format and the photo match (photo check uses Google Gemini)', 'bool')}${aIn('settings.requireIdVerification', 'Require an approved ID before a customer\'s first stay or rental booking', 'bool')}<p class="hint">Customers upload an ID once; Super Admins approve it in Customers.</p></div>
     <div class="acard" data-sec="customers"><h3><span class="hl">${ic('upload')} Photo uploads at checkout</span></h3><div class="field mt"><label>Valid ID photo (stays & rentals)</label></div>${three('settings.idUploadAtCheckout', st.idUploadAtCheckout)}

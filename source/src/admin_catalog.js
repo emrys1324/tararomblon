@@ -135,7 +135,7 @@ function admDiscard() { ADM.draft = clone(CAT); ADM.dirty = false; ADM.edited = 
 async function admSave() {
   const D = ADM.draft;
   loading(true, 'Saving…');
-  try { await api('saveCatalog', { token: ADM.token, catalog: D }); CAT = clone(D); window.CAT_SAVED = true; ADM.dirty = false; ADM.edited = false; loading(false); toast('Saved — live for all customers'); renderPortal(); }
+  try { await api('saveCatalog', { token: ADM.token, catalog: D }); CAT = clone(D); applyAppLogo(CAT.settings); window.CAT_SAVED = true; ADM.dirty = false; ADM.edited = false; loading(false); toast('Saved — live for all customers'); renderPortal(); }
   catch (x) { loading(false); toast(x.message); }
 }
 $('#root').addEventListener('input', e => {

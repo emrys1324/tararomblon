@@ -1,5 +1,5 @@
 /* ================= MERCHANT APP — Merchant Admin & Merchant Staff ================= */
-window.APP_ID = 'merchant';   /* which app icon to use */
+window.APP_ID = 'merchant';   /* which app icon to use */ bootAppLogo();
 const MP = { token: null, me: null, tab: 'orders', view: 'active', q: '', bookings: [], threads: [], team: [], riders: [], r: { from: '', to: '' }, cal: { m: today.slice(0, 7), day: today, unit: '' } };
 const hasCal = () => { const id = MP.me.bizId; return CAT.stays.some(x => x.bizId === id) || CAT.rentals.units.some(x => x.bizId === id) || CAT.tours.some(x => x.bizId === id) || MP.bookings.some(b => b.kind !== 'food'); };
 const isAdm = () => MP.me && MP.me.role === 'manager';

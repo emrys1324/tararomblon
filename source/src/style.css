@@ -828,3 +828,8 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .bizlogo.lg img{width:100%;height:100%;object-fit:contain;background:#fff}
 .logorow{display:flex;gap:14px;align-items:center;margin:4px 0 14px}.logorow .hint{display:block}
 .ptlogo{width:26px;height:26px;vertical-align:-8px;margin-right:8px;border-radius:6px}
+/* staff app header logo (Super Admin → Settings → Appearance) */
+.phead .logo .hlogo{height:32px;width:auto;max-width:150px;object-fit:contain;flex:none;display:block}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.logopv{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line,#e7e2da);border-radius:12px;background:#fff;min-height:52px;font-family:'Libre Baskerville',Baskerville,Georgia,serif;font-weight:700;font-size:18px;color:var(--navy)}
+.logopv img{height:32px;max-width:150px;object-fit:contain}.logopv svg{width:30px;height:30px}
