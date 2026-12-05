@@ -581,7 +581,7 @@ function openForgot(next, email) {
   };
 }
 /* "Continue with Google" (only when GOOGLE_CLIENT_ID is set on the server) */
-function googleBlock(mode) { return window.GOOGLE_CLIENT ? `<div class="gwrap mt"><div id="gBtn" class="gbtn" data-mode="${mode || 'signin'}"></div></div><div class="ordiv"><span>or with email</span></div>` : ''; }
+function googleBlock(mode) { return window.GOOGLE_CLIENT ? `<div class="gwrap mt"><div id="gBtn" class="gsibtn" data-mode="${mode || 'signin'}"></div></div><div class="ordiv"><span>or with email</span></div>` : ''; }
 let gsiLoading = null, gsiReady = false, gsiNext = null;
 function loadGsi() {
   if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
