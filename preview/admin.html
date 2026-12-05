@@ -841,7 +841,7 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .logorow{display:flex;gap:14px;align-items:center;margin:4px 0 14px}.logorow .hint{display:block}
 .ptlogo{width:26px;height:26px;vertical-align:-8px;margin-right:8px;border-radius:6px}
 /* staff app header logo (Super Admin → Settings → Appearance) */
-.phead .logo .hlogo{height:32px;width:auto;max-width:150px;object-fit:contain;flex:none;display:block}
+.logo .hlogo{height:32px;width:auto;max-width:150px;object-fit:contain;flex:none;display:block}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .logopv{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line,#e7e2da);border-radius:12px;background:#fff;min-height:52px;font-family:'Libre Baskerville',Baskerville,Georgia,serif;font-weight:700;font-size:18px;color:var(--navy)}
 .logopv img{height:32px;max-width:150px;object-fit:contain}.logopv svg{width:30px;height:30px}
@@ -3981,15 +3981,18 @@ function setSiteIcon(url) { if (!url) return; ['icon', 'apple-touch-icon'].forEa
 /* Header logo of the staff apps (merchant / rider / admin), set by Super Admin → Settings → Appearance.
    Saved on this device too, so the next visit shows it before the server answers. */
 const LOGO_DEF = { url: '', name: 'Tara Romblon', hideName: false };
-function appLogoOf(st, app) { const o = ((st || {}).appLogos || {})[app || window.APP_ID] || {}; return { url: o.url || '', name: String(o.name || '').trim() || LOGO_DEF.name, hideName: !!(o.url && o.hideName) }; }
+const logoApp = () => window.APP_ID || 'customer';
+/* customer app: the name defaults to the business name (Settings → Business), staff apps to "Tara Romblon" */
+function appLogoOf(st, app) { app = app || logoApp(); const o = ((st || {}).appLogos || {})[app] || {}, def = app === 'customer' && typeof CAT !== 'undefined' && CAT && CAT.business && CAT.business.name || LOGO_DEF.name;
+  return { url: o.url || '', name: String(o.name || '').trim() || def, hideName: !!(o.url && o.hideName) }; }
 function paintAppLogo(L) {
-  const box = document.querySelector('.phead .logo'); if (!box || !L) return;
+  const cust = logoApp() === 'customer', box = document.querySelector(cust ? 'header button.logo' : '.phead .logo'); if (!box || !L) return;
   if (!box._svg) box._svg = box.querySelector('svg') ? box.querySelector('svg').outerHTML : '';
-  const role = box.querySelector('.prole'), roleHtml = role ? role.outerHTML : '';
-  box.innerHTML = (L.url ? `<img class="hlogo" src="${esc(L.url)}" alt="${esc(L.name)}">` : box._svg) + `<span>${L.hideName ? `<span class="sr">${esc(L.name)}</span>` : esc(L.name)} ${roleHtml}</span>`;
+  const role = box.querySelector('.prole'), roleHtml = role ? ' ' + role.outerHTML : '', nm = esc(L.name);
+  box.innerHTML = (L.url ? `<img class="hlogo" src="${esc(L.url)}" alt="${nm}">` : box._svg) + `<span${cust ? ' id="brandName"' : ''}>${L.hideName ? `<span class="sr">${nm}</span>` : nm}${roleHtml}</span>`;
 }
-function applyAppLogo(st) { if (!window.APP_ID || window.APP_ID === 'customer') return; const L = appLogoOf(st); try { localStorage.setItem('tr_logo_' + window.APP_ID, JSON.stringify(L)); } catch (e) { } paintAppLogo(L); }
-function bootAppLogo() { if (!window.APP_ID || window.APP_ID === 'customer') return; try { const L = JSON.parse(localStorage.getItem('tr_logo_' + window.APP_ID) || 'null'); if (L) paintAppLogo(L); } catch (e) { } }
+function applyAppLogo(st) { const L = appLogoOf(st); try { localStorage.setItem('tr_logo_' + logoApp(), JSON.stringify(L)); } catch (e) { } paintAppLogo(L); }
+function bootAppLogo() { try { const L = JSON.parse(localStorage.getItem('tr_logo_' + logoApp()) || 'null'); if (L) paintAppLogo(L); } catch (e) { } }
 /* Square PNG for app icons: the picture is fitted inside a square (nothing cut off) on the chosen background */
 function squareIcon(file, size, bg) {
   return new Promise((ok, no) => { const r = new FileReader(); r.onerror = () => no(new Error('Could not read that file.')); r.onload = () => { const im = new Image(); im.onerror = () => no(new Error('Please choose a PNG or JPG image.')); im.onload = () => {
@@ -5390,18 +5393,18 @@ function setAppIcon(app, url, bg) { const st = ADM.draft.settings;
   else { st.appIcons = Object.assign({}, st.appIcons || {}); if (url) st.appIcons[app] = { url, bg: bg || '' }; else delete st.appIcons[app]; }
   admDirty(); }
 /* header logo of the staff apps (shown top-left on rider., merchant. and admin.tararomblon.com, including the sign-in page) */
-const APP_LOGOS = [['merchant', 'Merchant app', 'merchant.tararomblon.com'], ['rider', 'Rider app', 'rider.tararomblon.com'], ['admin', 'Super Admin app', 'admin.tararomblon.com']];
+const APP_LOGOS = [['customer', 'Customer app', 'app.tararomblon.com'], ['merchant', 'Merchant app', 'merchant.tararomblon.com'], ['rider', 'Rider app', 'rider.tararomblon.com'], ['admin', 'Super Admin app', 'admin.tararomblon.com']];
 const DEF_LOGO_SVG = '<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="15" fill="#13305a"/><circle cx="21" cy="12" r="5" fill="#f6a457"/><path d="M4 21c3-2 5-2 8 0s5 2 8 0 5-2 8 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
 function setAppLogo(app, patch) { const st = ADM.draft.settings; st.appLogos = Object.assign({}, st.appLogos || {}); const o = Object.assign({}, st.appLogos[app] || {}, patch);
   Object.keys(o).forEach(k => { if (o[k] === '' || o[k] === false || o[k] == null) delete o[k]; }); if (Object.keys(o).length) st.appLogos[app] = o; else delete st.appLogos[app]; admDirty(); }
 function logoCard(st) {
-  const role = { merchant: 'Merchant', rider: 'Rider', admin: 'Super Admin' };
+  const role = { customer: '', merchant: 'Merchant', rider: 'Rider', admin: 'Super Admin' };
   return `<div class="acard" data-sec="appearance" id="logoCard"><h3><span class="hl">${ic('upload')} Header logo</span></h3>
-    <p class="hint" style="margin:0 0 4px">The logo at the top-left of each staff app and its sign-in page. Use a wide or square PNG with a transparent background; it is shown 32 px tall. If your logo already contains the name, turn off <b>Show name</b>.</p>
+    <p class="hint" style="margin:0 0 4px">The logo at the top-left of each app (and the staff apps' sign-in pages). Use a wide or square PNG with a transparent background; it is shown 32 px tall. If your logo already contains the name, turn off <b>Show name</b>.</p>
     ${APP_LOGOS.map(([app, label, host]) => { const raw = (st.appLogos || {})[app] || {}, L = appLogoOf(st, app);
       return `<div class="iconset appicon"><div style="flex:1;min-width:0"><b>${esc(label)}</b> <span class="hint">${esc(host)}</span>
-        <div class="logopv mt">${L.url ? `<img src="${esc(L.url)}" alt="">` : DEF_LOGO_SVG}${L.hideName ? '' : `<span>${esc(L.name)}</span>`}<small class="prole">${role[app]}</small></div>
-        <div class="agrid mt"><div class="field"><label>Name shown</label><input data-lgname="${app}" maxlength="40" value="${esc(raw.name || '')}" placeholder="Tara Romblon"></div></div>
+        <div class="logopv mt">${L.url ? `<img src="${esc(L.url)}" alt="">` : DEF_LOGO_SVG}${L.hideName ? '' : `<span>${esc(L.name)}</span>`}${role[app] ? `<small class="prole">${role[app]}</small>` : ''}</div>
+        <div class="agrid mt"><div class="field"><label>Name shown</label><input data-lgname="${app}" maxlength="40" value="${esc(raw.name || '')}" placeholder="${esc(app === 'customer' ? (ADM.draft.business || {}).name || 'Tara Romblon' : 'Tara Romblon')}"></div></div>
         <div class="rowbtns mt"><label class="btn ghost sm">${ic('upload', 14)} ${raw.url ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-lgf="${app}"></label>${raw.url ? `<button class="btn ghost sm" data-lgdel="${app}">Use default</button>` : ''}
           ${raw.url ? `<label class="tog"><input type="checkbox" data-lgshow="${app}" ${raw.hideName ? '' : 'checked'}> Show name</label>` : ''}</div></div></div>`; }).join('')}
     <p class="hint">Tap Save to apply. Open apps update the next time they load.</p></div>`;

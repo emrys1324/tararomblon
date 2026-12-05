@@ -109,15 +109,18 @@ function setSiteIcon(url) { if (!url) return; ['icon', 'apple-touch-icon'].forEa
 /* Header logo of the staff apps (merchant / rider / admin), set by Super Admin → Settings → Appearance.
    Saved on this device too, so the next visit shows it before the server answers. */
 const LOGO_DEF = { url: '', name: 'Tara Romblon', hideName: false };
-function appLogoOf(st, app) { const o = ((st || {}).appLogos || {})[app || window.APP_ID] || {}; return { url: o.url || '', name: String(o.name || '').trim() || LOGO_DEF.name, hideName: !!(o.url && o.hideName) }; }
+const logoApp = () => window.APP_ID || 'customer';
+/* customer app: the name defaults to the business name (Settings → Business), staff apps to "Tara Romblon" */
+function appLogoOf(st, app) { app = app || logoApp(); const o = ((st || {}).appLogos || {})[app] || {}, def = app === 'customer' && typeof CAT !== 'undefined' && CAT && CAT.business && CAT.business.name || LOGO_DEF.name;
+  return { url: o.url || '', name: String(o.name || '').trim() || def, hideName: !!(o.url && o.hideName) }; }
 function paintAppLogo(L) {
-  const box = document.querySelector('.phead .logo'); if (!box || !L) return;
+  const cust = logoApp() === 'customer', box = document.querySelector(cust ? 'header button.logo' : '.phead .logo'); if (!box || !L) return;
   if (!box._svg) box._svg = box.querySelector('svg') ? box.querySelector('svg').outerHTML : '';
-  const role = box.querySelector('.prole'), roleHtml = role ? role.outerHTML : '';
-  box.innerHTML = (L.url ? `<img class="hlogo" src="${esc(L.url)}" alt="${esc(L.name)}">` : box._svg) + `<span>${L.hideName ? `<span class="sr">${esc(L.name)}</span>` : esc(L.name)} ${roleHtml}</span>`;
+  const role = box.querySelector('.prole'), roleHtml = role ? ' ' + role.outerHTML : '', nm = esc(L.name);
+  box.innerHTML = (L.url ? `<img class="hlogo" src="${esc(L.url)}" alt="${nm}">` : box._svg) + `<span${cust ? ' id="brandName"' : ''}>${L.hideName ? `<span class="sr">${nm}</span>` : nm}${roleHtml}</span>`;
 }
-function applyAppLogo(st) { if (!window.APP_ID || window.APP_ID === 'customer') return; const L = appLogoOf(st); try { localStorage.setItem('tr_logo_' + window.APP_ID, JSON.stringify(L)); } catch (e) { } paintAppLogo(L); }
-function bootAppLogo() { if (!window.APP_ID || window.APP_ID === 'customer') return; try { const L = JSON.parse(localStorage.getItem('tr_logo_' + window.APP_ID) || 'null'); if (L) paintAppLogo(L); } catch (e) { } }
+function applyAppLogo(st) { const L = appLogoOf(st); try { localStorage.setItem('tr_logo_' + logoApp(), JSON.stringify(L)); } catch (e) { } paintAppLogo(L); }
+function bootAppLogo() { try { const L = JSON.parse(localStorage.getItem('tr_logo_' + logoApp()) || 'null'); if (L) paintAppLogo(L); } catch (e) { } }
 /* Square PNG for app icons: the picture is fitted inside a square (nothing cut off) on the chosen background */
 function squareIcon(file, size, bg) {
   return new Promise((ok, no) => { const r = new FileReader(); r.onerror = () => no(new Error('Could not read that file.')); r.onload = () => { const im = new Image(); im.onerror = () => no(new Error('Please choose a PNG or JPG image.')); im.onload = () => {

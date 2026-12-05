@@ -575,18 +575,18 @@ function setAppIcon(app, url, bg) { const st = ADM.draft.settings;
   else { st.appIcons = Object.assign({}, st.appIcons || {}); if (url) st.appIcons[app] = { url, bg: bg || '' }; else delete st.appIcons[app]; }
   admDirty(); }
 /* header logo of the staff apps (shown top-left on rider., merchant. and admin.tararomblon.com, including the sign-in page) */
-const APP_LOGOS = [['merchant', 'Merchant app', 'merchant.tararomblon.com'], ['rider', 'Rider app', 'rider.tararomblon.com'], ['admin', 'Super Admin app', 'admin.tararomblon.com']];
+const APP_LOGOS = [['customer', 'Customer app', 'app.tararomblon.com'], ['merchant', 'Merchant app', 'merchant.tararomblon.com'], ['rider', 'Rider app', 'rider.tararomblon.com'], ['admin', 'Super Admin app', 'admin.tararomblon.com']];
 const DEF_LOGO_SVG = '<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="15" fill="#13305a"/><circle cx="21" cy="12" r="5" fill="#f6a457"/><path d="M4 21c3-2 5-2 8 0s5 2 8 0 5-2 8 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
 function setAppLogo(app, patch) { const st = ADM.draft.settings; st.appLogos = Object.assign({}, st.appLogos || {}); const o = Object.assign({}, st.appLogos[app] || {}, patch);
   Object.keys(o).forEach(k => { if (o[k] === '' || o[k] === false || o[k] == null) delete o[k]; }); if (Object.keys(o).length) st.appLogos[app] = o; else delete st.appLogos[app]; admDirty(); }
 function logoCard(st) {
-  const role = { merchant: 'Merchant', rider: 'Rider', admin: 'Super Admin' };
+  const role = { customer: '', merchant: 'Merchant', rider: 'Rider', admin: 'Super Admin' };
   return `<div class="acard" data-sec="appearance" id="logoCard"><h3><span class="hl">${ic('upload')} Header logo</span></h3>
-    <p class="hint" style="margin:0 0 4px">The logo at the top-left of each staff app and its sign-in page. Use a wide or square PNG with a transparent background; it is shown 32 px tall. If your logo already contains the name, turn off <b>Show name</b>.</p>
+    <p class="hint" style="margin:0 0 4px">The logo at the top-left of each app (and the staff apps' sign-in pages). Use a wide or square PNG with a transparent background; it is shown 32 px tall. If your logo already contains the name, turn off <b>Show name</b>.</p>
     ${APP_LOGOS.map(([app, label, host]) => { const raw = (st.appLogos || {})[app] || {}, L = appLogoOf(st, app);
       return `<div class="iconset appicon"><div style="flex:1;min-width:0"><b>${esc(label)}</b> <span class="hint">${esc(host)}</span>
-        <div class="logopv mt">${L.url ? `<img src="${esc(L.url)}" alt="">` : DEF_LOGO_SVG}${L.hideName ? '' : `<span>${esc(L.name)}</span>`}<small class="prole">${role[app]}</small></div>
-        <div class="agrid mt"><div class="field"><label>Name shown</label><input data-lgname="${app}" maxlength="40" value="${esc(raw.name || '')}" placeholder="Tara Romblon"></div></div>
+        <div class="logopv mt">${L.url ? `<img src="${esc(L.url)}" alt="">` : DEF_LOGO_SVG}${L.hideName ? '' : `<span>${esc(L.name)}</span>`}${role[app] ? `<small class="prole">${role[app]}</small>` : ''}</div>
+        <div class="agrid mt"><div class="field"><label>Name shown</label><input data-lgname="${app}" maxlength="40" value="${esc(raw.name || '')}" placeholder="${esc(app === 'customer' ? (ADM.draft.business || {}).name || 'Tara Romblon' : 'Tara Romblon')}"></div></div>
         <div class="rowbtns mt"><label class="btn ghost sm">${ic('upload', 14)} ${raw.url ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-lgf="${app}"></label>${raw.url ? `<button class="btn ghost sm" data-lgdel="${app}">Use default</button>` : ''}
           ${raw.url ? `<label class="tog"><input type="checkbox" data-lgshow="${app}" ${raw.hideName ? '' : 'checked'}> Show name</label>` : ''}</div></div></div>`; }).join('')}
     <p class="hint">Tap Save to apply. Open apps update the next time they load.</p></div>`;
