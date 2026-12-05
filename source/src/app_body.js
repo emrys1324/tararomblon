@@ -582,11 +582,7 @@ function openForgot(next, email) {
 }
 /* "Continue with Google" (only when GOOGLE_CLIENT_ID is set on the server) */
 function googleBlock(mode) { return window.GOOGLE_CLIENT ? `<div class="gwrap mt"><div id="gBtn" class="gsibtn" data-mode="${mode || 'signin'}"></div></div><div class="ordiv"><span>or with email</span></div>` : ''; }
-let gsiLoading = null, gsiReady = false, gsiNext = null;
-function loadGsi() {
-  if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
-  return gsiLoading || (gsiLoading = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = res; sc.onerror = () => { gsiLoading = null; rej(new Error('Could not load Google sign-in. Check your connection, or use your email.')); }; document.head.appendChild(sc); }));
-}
+let gsiReady = false, gsiNext = null;
 async function mountGoogle(next, mode) {
   const el = $('#gBtn'); if (!el || !window.GOOGLE_CLIENT) return;
   try {

@@ -166,15 +166,35 @@ function lineText(l) { return l.type ? l.label + ' - ' + bookingDates(l) + (l.ty
 const pwField = (id, label, ac) => `<div class="field mt"><label>${label}</label><div class="pwbox"><input type="password" id="${id}" autocomplete="${ac}" minlength="8"><button type="button" class="link pweye" data-eye="${id}">Show</button></div></div>`;
 function wireEyes() { document.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.eye); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'Show' : 'Hide'; }); }
 /* Rider app sign-in: email + password; new riders create an account by applying; forgotten password by email code */
+/* Google sign-in script, shared by the customer, merchant and rider apps */
+let gsiLoading = null;
+function loadGsi() {
+  if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
+  return gsiLoading || (gsiLoading = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = res; sc.onerror = () => { gsiLoading = null; rej(new Error('Could not load Google sign-in. Check your connection, or use your email.')); }; document.head.appendChild(sc); }));
+}
+/* merchant and rider apps: "Continue with Google" for an existing account (same email as the Google account) */
+let staffGsiReady = false, staffGsiCb = null;
+const staffGoogleBlock = () => window.GOOGLE_CLIENT && !DEMO ? `<div class="gwrap mt"><div id="gBtn" class="gsibtn"></div></div><div class="ordiv"><span>or with email</span></div>` : '';
+async function staffGoogle(portal, onDone) {
+  const el = $('#gBtn'); if (!el || !window.GOOGLE_CLIENT) return;
+  try {
+    await loadGsi(); if (!document.body.contains(el)) return;
+    staffGsiCb = async cred => { loading(true, 'Signing in with Google…');
+      try { const v = await api('staffGoogle', { credential: cred, portal }); store('tr5_staff_' + portal, { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); }
+      catch (x) { loading(false); const e = $('#lgErr'); if (e) e.textContent = x.message; else toast(x.message); } };
+    if (!staffGsiReady) { google.accounts.id.initialize({ client_id: window.GOOGLE_CLIENT, callback: r => staffGsiCb && staffGsiCb(r.credential), ux_mode: 'popup' }); staffGsiReady = true; }
+    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.max(220, Math.min(380, el.offsetWidth || 320)) });
+  } catch (x) { el.innerHTML = `<p class="err">${esc(x.message)}</p>`; }
+}
 function riderLogin(onDone, email) {
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => s.role === 'rider'); }
-  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('bike', 34)}</div><h2>Rider app</h2><p class="meta">Sign in with your email and password. You stay signed in on this phone until you sign out.</p>
+  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('bike', 34)}</div><h2>Rider app</h2><p class="meta">Sign in with your email and password. You stay signed in on this phone until you sign out.</p>${staffGoogleBlock()}
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Sign in</button>
     <button class="link" style="display:block;margin:12px auto 0" id="lgForgot">Forgot password? / Set my password</button>
     <div class="lgnew"><span>New rider?</span><button class="btn ghost full" type="button" onclick="riderSignup()">${ic('bike', 16)} Create rider account</button></div>
     ${DEMO ? `<div class="warn mt"><b>Demo riders</b> (tap to fill; first set a password with "Set my password")<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${esc(s.name || '')}</small></button>`).join('')}</div></div>` : ''}</div>`;
-  wireEyes();
+  wireEyes(); staffGoogle('rider', onDone);
   const go = async () => { const e = $('#lgE').value.trim().toLowerCase(), pw = $('#lgP').value;
     if (!validEmail(e)) { $('#lgErr').textContent = 'Enter a valid email.'; return; } if (!pw) { $('#lgErr').textContent = 'Enter your password.'; return; }
     loading(true, 'Signing in…');
@@ -197,13 +217,13 @@ function riderLogin(onDone, email) {
 function merchantLogin(onDone, email) {
   window._mOnDone = onDone;
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => ['manager', 'staff'].includes(s.role)); }
-  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant app</h2><p class="meta">Log in with your email and password. You stay logged in on this device until you sign out.</p>
+  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant app</h2><p class="meta">Log in with your email and password. You stay logged in on this device until you sign out.</p>${staffGoogleBlock()}
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Log in</button>
     <div class="lglinks"><button class="link" type="button" id="lgForgot">Forgot password? / Set my password</button><button class="link" type="button" id="lgCode">Email me a code instead</button></div>
     <div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button></div>
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill, then use "Email me a code")<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
-  wireEyes();
+  wireEyes(); staffGoogle('merchant', onDone);
   const done = v => { store('tr5_staff_merchant', { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); };
   const go = async () => { const e = $('#lgE').value.trim().toLowerCase(), pw = $('#lgP').value;
     if (!validEmail(e)) { $('#lgErr').textContent = 'Enter a valid email.'; return; } if (!pw) { $('#lgErr').textContent = 'Enter your password.'; return; }

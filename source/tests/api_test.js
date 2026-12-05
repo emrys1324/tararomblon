@@ -1476,6 +1476,21 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
         assert(po && RR.every(r => DB.bookings.find(x => x.id === r).data.riderPayout === po.id), 'retry paid: rider payout recorded and deliveries settled');
       } else console.log('  (rider net below P1 in this run)');
     } else console.log('  (no rider with earnings to settle in this run)'); }
+
+  console.log('Merchant and rider apps: Continue with Google');
+  { const gt2 = (k, o) => { const t = 'h' + k + '.' + 'y'.repeat(120); GTOK[t] = Object.assign({ aud: 'cid-123.apps.googleusercontent.com', iss: 'https://accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), email_verified: 'true', name: 'X' }, o); return t; };
+    const mg = await ok('staffGoogle', { credential: gt2(1, { email: 'Mgr@Hiraya.ph' }), portal: 'merchant' });
+    assert(mg.token && mg.me.email === 'mgr@hiraya.ph' && mg.me.role === 'manager', 'merchant admin signs in with Google (email matched, case-insensitive)');
+    assert((await ok('staffMe', { token: mg.token })).me.bizId === 'hiraya', 'the Google session works like a password session');
+    await fails('staffGoogle', { credential: gt2(2, { email: 'stranger@gmail.com' }), portal: 'merchant' }, /No business account uses stranger@gmail.com/);
+    await fails('staffGoogle', { credential: gt2(3, { email: 'rider@tara.ph' }), portal: 'merchant' }, /No business account/);
+    const rg = await ok('staffGoogle', { credential: gt2(4, { email: 'rider@tara.ph' }), portal: 'rider' });
+    assert(rg.me.role === 'rider' && (await ok('rOrders', { token: rg.token })).me.email === 'rider@tara.ph', 'rider signs in with Google');
+    await fails('staffGoogle', { credential: gt2(5, { email: 'mgr@hiraya.ph' }), portal: 'rider' }, /No rider account uses/);
+    await fails('staffGoogle', { credential: gt2(6, { email: 'rider@tara.ph', aud: 'other-app' }), portal: 'rider' }, /Google sign-in failed/);
+    await fails('staffGoogle', { credential: gt2(7, { email: 'rider@tara.ph', email_verified: 'false' }), portal: 'rider' }, /Google sign-in failed/);
+    await fails('staffGoogle', { credential: gt2(8, { email: 'boss@mjv.ph' }), portal: 'admin' }, /Not allowed/);
+    assert(!DB.staff.some(r => r.id === 'stranger@gmail.com'), 'Google sign-in never creates a staff account'); }
   const appLinks = MAILS.filter(m => /Open the app: /.test(m.text || ''));
   const staffMail = to => DB.staff.some(r => r.data.email === to), lk = m => (m.text.match(/Open the app: (\S+)/) || [])[1];
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');
