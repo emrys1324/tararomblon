@@ -222,7 +222,15 @@
   };
   /* Merchant Admin: photo for any of their listings (menu item, stay, rental unit, tour) or the store logo */
   A.mPhoto = async function (p) {
-    var who = await auth(p.token, 'manager'), cat = await catalog(true), it = p.kind === 'store' ? Pricing.store(cat, who.bizId) || biz(cat, who.bizId) : findListing(cat, p.kind, p.id, who.bizId);
+    var who = await auth(p.token, 'manager'), cat = await catalog(true);
+    /* business logo (any business type): shown next to the business name in the customer app */
+    if (p.kind === 'logo') {
+      var z = biz(cat, who.bizId); if (!z) err('Business not found.');
+      if (p.remove) z.logo = '';
+      else { if (!p.dataUrl) err('Choose a logo image.'); z.logo = (await env.files.save(p.dataUrl, who.bizId + '-biz-logo', false)).url; }
+      await env.db.kvPut('catalog', cat); return { logo: z.logo };
+    }
+    var it = p.kind === 'store' ? Pricing.store(cat, who.bizId) || biz(cat, who.bizId) : findListing(cat, p.kind, p.id, who.bizId);
     if (!it) err('Listing not found.');
     if (p.remove) it.photo = '';
     else { if (!p.dataUrl) err('Choose a photo.'); it.photo = (await env.files.save(p.dataUrl, who.bizId + '-' + (p.id || 'logo'), false)).url; }

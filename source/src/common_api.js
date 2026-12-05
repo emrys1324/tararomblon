@@ -151,6 +151,9 @@ function closeSheet(fromBack) {
 }
 document.addEventListener('click', e => { if (e.target.id === 'ov') closeSheet(); });
 const bizName = id => ((CAT.businesses || []).find(b => b.id === id) || {}).name || id;
+/* the merchant's own store logo (Store settings) */
+const bizLogo = id => ((CAT.businesses || []).find(b => b.id === id) || {}).logo || '';
+const bizTag = id => (bizLogo(id) ? `<img class="bizlogo xs" src="${esc(bizLogo(id))}" alt="">` : '') + esc(bizName(id));
 function csvOf(rows) { return rows.map(r => r.map(v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n'); }
 async function downloadCSV(name, rows) {
   const csv = '\ufeff' + csvOf(rows);
@@ -322,12 +325,12 @@ function loadMap(elId, lat, lng, ready, failMsg) {
   const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = init; s.onerror = fail; document.head.appendChild(s);
 }
 
-function resizeImage(file, max) {
+function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency (logos) */
   return new Promise((res, rej) => {
     const r = new FileReader(); r.onerror = rej;
     r.onload = () => { const img = new Image(); img.onerror = () => rej(new Error('Not an image')); img.onload = () => {
       const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.8)); }; img.src = r.result; };
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(type === 'image/png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.8)); }; img.src = r.result; };
     r.readAsDataURL(file);
   });
 }

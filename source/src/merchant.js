@@ -32,7 +32,7 @@ async function start(token, me) {
   $('#who').innerHTML = `<span>${esc(me.name || me.email)} · ${Rules.ROLE_LABEL[me.role]}</span><button class="link" onclick="signOutStaff()">Sign out</button>`;
   if (access.length > 1) { $('#bizbar').innerHTML = `<div class="wrap"><label for="bizPick">Business</label><select id="bizPick" class="bizpick">${access.map(a => `<option value="${esc(a.bizId)}" ${a.bizId === cur.bizId ? 'selected' : ''}>${esc(bizName(a.bizId))} · ${Rules.ROLE_LABEL[a.role]}</option>`).join('')}</select></div>`; $('#bizbar').classList.add('on'); }
   if ($('#bizPick')) $('#bizPick').onchange = e => switchBiz(e.target.value);
-  $('#ptitle').textContent = bizName(me.bizId); $('#bellSlot').innerHTML = bellBtn();
+  setPTitle(me.bizId); $('#bellSlot').innerHTML = bellBtn();
   const snap = snapGet('tr5_mc_' + me.email);
   if (snap && snap.bizId === cur.bizId) { mApply(snap); render(); reload(true).then(() => { const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel, .ov'); if (!typing) render(); }); }
   else { await reload(); render(); }
@@ -114,7 +114,7 @@ async function goLiveCard() {
   const id = MP.me.bizId, z = (CAT.businesses || []).find(b => b.id === id) || {}, F = Pricing.store(CAT, id);
   const L = [...CAT.stays.filter(x => x.bizId === id), ...CAT.rentals.units.filter(x => x.bizId === id), ...CAT.tours.filter(x => x.bizId === id)];
   let bank = null; try { bank = (await api('mStore', { token: MP.token })).bank; } catch (e) { }
-  const steps = F ? [['Add your logo or store photo', !!F.photo, "MP.tab='listings';render()"], ['Set your opening hours', !!z.hours, "MP.tab='store';MP.sset='hours';render()"], ['Check your menu and prices', F.items.some(i => +i.price > 0), "MP.tab='listings';render()"],
+  const steps = F ? [['Add your logo or store photo', !!(F.photo || z.logo), "MP.tab='store';MP.sset='business';render()"], ['Set your opening hours', !!z.hours, "MP.tab='store';MP.sset='hours';render()"], ['Check your menu and prices', F.items.some(i => +i.price > 0), "MP.tab='listings';render()"],
       ['Set your delivery fees', !F.deliveryEnabled || Pricing.bands(F).length > 0, "MP.tab='store';MP.sset='delivery';render()"], ['Add your payout account', !!bank, "MP.tab='store';MP.sset='payments';render()"], ['Open your store to customers', !!F.open, "MP.tab='listings';render()"]]
     : [['Add photos and prices to your listings', L.some(x => x.photo && (+x.rate || +x.dailyRate)), "MP.tab='listings';render()"], ['Add your payout account', !!bank, "MP.tab='store';MP.sset='payments';render()"], ['Turn on at least one listing', L.some(x => x.active), "MP.tab='listings';render()"]];
   const left = steps.filter(x => !x[1]).length; if (!left || !$('#pbody') || MP.tab !== 'orders') return;
@@ -631,6 +631,7 @@ function msecWire() {
   document.querySelectorAll('[data-msec]').forEach(b => b.classList.toggle('on', b.dataset.msec === MP.sset));
   const sb = $('#sfSaveBar'); if (sb) sb.style.display = ['business', 'hours', 'payments', 'rewards', 'notifications'].includes(MP.sset) ? '' : 'none';
 }
+function setPTitle(id) { $('#ptitle').innerHTML = (bizLogo(id) ? `<img class="bizlogo ptlogo" src="${esc(bizLogo(id))}" alt="">` : '') + esc(bizName(id)); }
 async function vStore() {
   if (isAdm()) { MP.sset = MP.sset || 'business'; navTrack('msec', MP.sset, k => { MP.sset = k; vStore(); });
     if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide' || MP.sset === 'messages') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : MP.sset === 'messages' ? vAuto() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
@@ -642,6 +643,8 @@ async function vStore() {
   const tsel = (id, v) => `<select id="${id}">${HALF.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select>`;
   const tog = (id, label, on) => `<label class="tog"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${label}</label>`;
   $('#pbody').innerHTML = `${msecBar()}<div class="acard" data-sec="business"><h3><span class="hl">${ic('store')} Business information</span></h3>
+      <div class="logorow"><div class="bizlogo lg">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : esc(String(z.name || '?').trim().charAt(0).toUpperCase())}</div><div><b>Store logo</b><span class="hint">Shown next to your business name in the customer app. A square image works best (PNG or JPG).</span>
+        <div class="acts" style="margin-top:6px"><label class="btn ghost sm">${ic('upload', 14)} ${z.logo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden id="sfLogo"></label>${z.logo ? `<button class="btn ghost sm" type="button" id="sfLogoX">${ic('x', 14)} Remove</button>` : ''}</div></div></div>
       <div class="agrid">${fld('sfN', 'Name of business *', z.name)}${fld('sfT', 'Tagline', z.tagline, '', 'e.g. Specialty coffee by the sea')}${fld('sfP', 'Contact number', z.phone, 'tel')}${fld('sfE', 'Email for notifications', z.email, 'email')}${fld('sfF', 'Facebook page / website', z.facebook)}
         <div class="field"><label>Town</label><select id="sfTown">${TOWNS.map(t => `<option ${t === (z.town || 'San Agustin') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="mt">${fld('sfA', 'Address', z.address || (F && F.address))}</div><div class="mt">${fld('sfL', 'Landmark / directions', z.landmark)}</div>
@@ -690,6 +693,13 @@ async function vStore() {
     $('#sfRSame').onchange = e => { $('#rrBox').style.display = e.target.checked ? 'none' : ''; };
   }
   msecWire(); if (typeof Push !== 'undefined' && $('#pushBox2')) Push.box('#pushBox2', () => MP.token);
+  const freshCat = async () => { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); };
+  $('#sfLogo').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; loading(true, 'Uploading logo…');
+    try { const dataUrl = await resizeImage(f, 512, 'image/png'); await api('mPhoto', { token: MP.token, kind: 'logo', dataUrl }); await freshCat(); setPTitle(MP.me.bizId); loading(false); toast('Logo updated'); vStore(); }
+    catch (x) { loading(false); toast(x.message); }
+  };
+  if ($('#sfLogoX')) $('#sfLogoX').onclick = async () => { try { await api('mPhoto', { token: MP.token, kind: 'logo', remove: true }); await freshCat(); setPTitle(MP.me.bizId); toast('Logo removed'); vStore(); } catch (x) { toast(x.message); } };
   $('#hCopy').onclick = () => DAYS.slice(1).forEach(([d]) => { $('#ho_' + d).value = $('#ho_mon').value; $('#hc_' + d).value = $('#hc_mon').value; $('#hx_' + d).checked = $('#hx_mon').checked; });
   const saveTok = async tok => { loading(true, 'Connecting to Loyverse…'); try { const r = await api('mSaveLoyverse', { token: MP.token, loyverseToken: tok }); loading(false); toast(r.loyverseConnected ? 'Loyverse connected' : 'Loyverse disconnected'); vStore(); } catch (x) { loading(false); toast(x.message); } };
   if ($('#lvSave')) $('#lvSave').onclick = () => { const t = $('#lvTok').value.trim(); if (!t) { toast('Paste your Loyverse access token.'); return; } saveTok(t); };
@@ -706,7 +716,7 @@ async function vStore() {
       rewards: { enabled: c('rwOn'), loyverse: !!c('rwLv'), pesoPerPoint: v('rwP'), pointValue: v('rwV'), signupBonus: v('rwS'), birthdayBonus: v('rwB'), minRedeem: v('rwM'), redeemStep: v('rwX') } };
     if (!fields.name) { $('#sfErr').textContent = 'Name of business is required.'; return; }
     loading(true, 'Saving…');
-    try { await api('mSaveStore', { token: MP.token, fields }); const cc = await api('getCatalog'); if (cc.catalog) CAT = Pricing.norm(cc.catalog); loading(false); toast('Settings saved'); $('#ptitle').textContent = bizName(MP.me.bizId); vStore(); }
+    try { await api('mSaveStore', { token: MP.token, fields }); const cc = await api('getCatalog'); if (cc.catalog) CAT = Pricing.norm(cc.catalog); loading(false); toast('Settings saved'); setPTitle(MP.me.bizId); vStore(); }
     catch (x) { loading(false); $('#sfErr').textContent = x.message; }
   };
 }

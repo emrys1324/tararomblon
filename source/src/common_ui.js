@@ -30,6 +30,7 @@ const ICONS = {
 };
 const ic = (n, s) => `<svg class="ic" width="${s || 18}" height="${s || 18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const kindIcon = k => ic(k === 'stay' ? 'bed' : k === 'rental' ? 'scooter' : k === 'tour' ? 'boat' : 'cup');
+const bizIcon = (id, k) => bizLogo(id) ? `<img class="bizlogo fill" src="${esc(bizLogo(id))}" alt="">` : kindIcon(k);
 
 /* ================= STATUS (single, consequential action buttons) ================= */
 const STATUS_TONE = s => Rules.EXCEPTIONS.indexOf(s) >= 0 ? 'bad' : s === 'Completed' ? 'done' : ['Awaiting Payment', 'New'].indexOf(s) >= 0 ? 'wait' : 'go';

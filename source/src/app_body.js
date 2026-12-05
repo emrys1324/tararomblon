@@ -69,7 +69,7 @@ function stayCard(st) {
   const n = Pricing.dayNum(S.sOut) - Pricing.dayNum(S.sIn);
   const ph = Pricing.stayPhotos(st);
   return `<button class="card" onclick="openStay('${st.id}')"><div class="thumb">${(ph[0] ? photoOr(ph[0]) : sceneArt('beach'))}${ph.length > 1 ? `<span class="phcount">${ic('cal', 12)} ${ph.length} photos</span>` : ''}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked on your dates'}</span></div>
-  <div class="cbody"><span class="brandl">${esc(st.location)}</span><h3>${esc(st.name)}</h3><span class="meta">${ic('pin', 14)} ${esc(townOf(st))} · up to ${st.maxGuests} guests</span>
+  <div class="cbody"><span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h3>${esc(st.name)}</h3><span class="meta">${ic('pin', 14)} ${esc(townOf(st))} · up to ${st.maxGuests} guests</span>
   <div class="price">${Pricing.promo(st) ? `<span class="was">${peso(st.rate)}</span>` : ''}<b>${peso(Pricing.off(st.rate, Pricing.promo(st)))}</b> / night${Pricing.promo(st) ? `<span class="promo">-${Pricing.promo(st)}%</span>` : ''}${n > 1 ? ` · ${peso(Pricing.off(st.rate * n, Pricing.promo(st)))} for ${n} nights` : ''}</div></div></button>`;
 }
 /* Stays and Things to do are "coming soon" until a Super Admin opens them (Settings) */
@@ -146,7 +146,7 @@ function rideSearchDates(done) {
 function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
-    <span class="brandl">${esc(st.location)}</span><h2>${esc(st.name)}</h2>
+    <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>
     <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc(st.checkInTime)} · check-out ${esc(st.checkOutTime)}</p>
     <div class="amen"><b style="display:block;margin-bottom:4px">Amenities</b>${esc(st.amenities)}</div>
     <input type="hidden" id="bIn" value="${S.sIn}"><input type="hidden" id="bOut" value="${S.sOut}">
@@ -210,7 +210,7 @@ function rideCard(u) {
   const free = !isBusy('rental', u.id, rStart(), rEnd());
   const q = Pricing.rental(CAT, { itemId: u.id, start: rStart(), end: rEnd(), helmets: 1 });
   return `<button class="card" onclick="openRide('${u.id}')"><div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt('ride'))}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked for these times'}</span></div>
-  <div class="cbody"><span class="brandl">${esc(bizName(u.bizId || 'baybayin'))} · ${esc(townOf(u))}</span><h3>${esc(u.name)}</h3><span class="meta">${esc(u.desc)}</span>
+  <div class="cbody"><span class="brandl">${bizTag(u.bizId || 'baybayin')} · ${esc(townOf(u))}</span><h3>${esc(u.name)}</h3><span class="meta">${esc(u.desc)}</span>
   <span class="meta">${peso(u.hourlyRate)}/extra hour · ${peso(u.deposit)} deposit</span>
   <div class="price">${Pricing.promo(u) ? `<span class="was">${peso(u.dailyRate)}</span>` : ''}<b>${peso(Pricing.off(u.dailyRate, Pricing.promo(u)))}</b> / 24 hrs${Pricing.promo(u) ? `<span class="promo">-${Pricing.promo(u)}%</span>` : ''}${q.ok ? ` · ${peso(Pricing.off(q.base + q.extra, Pricing.promo(u)))} for your dates` : ''}</div></div></button>`;
 }
@@ -234,7 +234,7 @@ function renderRides() {
 function openRide(id) {
   const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals, spot = Pricing.rentalSpots(CAT, u.bizId || 'baybayin');
   openSheet(`<div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt('ride'))}</div><div class="sbody">
-    <span class="brandl">${esc(bizName(u.bizId || 'baybayin'))}</span><h2>${esc(u.name)}</h2><p class="meta">${esc(u.desc)}</p>
+    <span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${esc(u.name)}</h2><p class="meta">${esc(u.desc)}</p>
     <div class="sum" style="margin-top:10px"><div class="l"><span>Daily rate (per 24 hours)</span><span>${peso(u.dailyRate)}</span></div><div class="l"><span>Each extra hour</span><span>${peso(u.hourlyRate)}</span></div><div class="l"><span>Security deposit (refundable)</span><span>${peso(u.deposit)}</span></div></div>
     <input type="hidden" id="kD" value="${S.rD}"><input type="hidden" id="kRD" value="${S.rRD}">
     <div class="rpick" id="kPick"></div>
@@ -289,7 +289,7 @@ function resubmitLicense(ref) {
 /* rentals: the customer uploads their driver's license and sends a request; the shop approves, then the customer pays */
 function requestRental(u, l, msg) {
   const q = Pricing.rental(CAT, l), due = Math.round(q.total * CAT.business.downpaymentPct / 100), terms = CAT.business.rentalTerms || '';
-  openSheet(`<div class="sbody"><span class="brandl">${esc(bizName(u.bizId || 'baybayin'))}</span><h2>${ic('chat', 22)} Request to book</h2><p class="meta" style="margin-top:4px">${esc(u.name)} · ${fmtDT(q.start)} → ${fmtDT(q.end)}</p>
+  openSheet(`<div class="sbody"><span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${ic('chat', 22)} Request to book</h2><p class="meta" style="margin-top:4px">${esc(u.name)} · ${fmtDT(q.start)} → ${fmtDT(q.end)}</p>
     <div class="sum"><div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div><div class="l"><span>Downpayment after approval (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div><div class="l"><span>Balance on pick-up</span><span>${peso(q.total - due)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit, refundable upon return of the unit in good condition</span><span>${peso(q.deposit)}</span></div>` : ''}</div>
     <h3 class="ck">Customer</h3>${accountLine(session.profile)}
     ${uploadField('licUp', "Photo of your valid driver's license", 'required', 'The front of the license, flat and readable, with motorcycle restriction for scooters. Only the shop and Tara Romblon can see it.')}
@@ -315,7 +315,7 @@ function requestRental(u, l, msg) {
 /* ================= FOOD (several restaurants; menus show only after choosing one) ================= */
 function storeCard(F) {
   const photo = F.photo || (F.items.find(i => i.photo) || {}).photo, n = F.items.filter(i => i.available).length;
-  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${n} item${n === 1 ? '' : 's'} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${F.open ? 'Open' : 'Closed'}</span></div></button>`;
+  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${n} item${n === 1 ? '' : 's'} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${F.open ? 'Open' : 'Closed'}</span></div></button>`;
 }
 /* ===== Ads carousel on the home screen (merchant ads approved by Tara Romblon) ===== */
 let ADS = [], adTimer = null;
@@ -347,7 +347,7 @@ function renderFood() {
     $('#menu').innerHTML = `<div class="storecards">${(here.length ? here : stores).map(storeCard).join('')}</div>${!here.length && stores.length ? `<p class="hint mt">No restaurants in ${esc(locLabel())} yet. Showing all of Romblon.</p>` : ''}`;
     return;
   }
-  $('#storeHead').innerHTML = `<button class="sm" data-go="home" title="Back to home" aria-label="Back to home">${F.photo ? `<img src="${esc(F.photo)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : ic('cup', 28)}</button><div><button class="backlink link" onclick="S.store=null;renderFood()">‹ All restaurants</button><h2>${esc(F.storeName)}</h2><p>${esc(F.address)}${F.hours ? ' · ' + esc(F.hours) : ''}</p>
+  $('#storeHead').innerHTML = `<button class="sm" data-go="home" title="Back to home" aria-label="Back to home">${bizLogo(F.bizId) || F.photo ? `<img src="${esc(bizLogo(F.bizId) || F.photo)}" alt="" style="width:100%;height:100%;object-fit:${bizLogo(F.bizId) ? 'contain;background:#fff' : 'cover'};border-radius:inherit">` : ic('cup', 28)}</button><div><button class="backlink link" onclick="S.store=null;renderFood()">‹ All restaurants</button><h2>${esc(F.storeName)}</h2><p>${esc(F.address)}${F.hours ? ' · ' + esc(F.hours) : ''}</p>
     <span class="pill">${F.open ? '● Open' : '● Closed'}</span>${F.deliveryEnabled ? '<span class="pill">Delivery</span>' : ''}${F.pickupEnabled ? '<span class="pill">Pick-up</span>' : ''}${Rules.rewardsOf(bizRec(F.bizId)).enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(Rules.rewardsOf(bizRec(F.bizId)).pesoPerPoint)}</span>` : ''}${(S0 => S0.enabled ? `<span class="pill stpill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : '')(Rules.stampsOf(bizRec(F.bizId)))}</div>`;
   const cats = F.categories.filter(c => F.items.some(i => i.catId === c.id));
   if (S.cat !== 'all' && !cats.some(c => c.id === S.cat)) S.cat = 'all';
@@ -403,7 +403,7 @@ function openItem(id, bizId) {
 function tourCard(t) {
   const pr = Pricing.promo(t);
   return `<button class="card" onclick="openTour('${t.id}')"><div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div>
-  <div class="cbody"><span class="brandl">${esc(bizName(t.bizId))} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3><span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
+  <div class="cbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3><span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
   <div class="price">${pr ? `<span class="was">${peso(t.rate)}</span>` : ''}<b>${peso(Pricing.off(t.rate, pr))}</b> / ${t.rateUnit === 'group' ? 'group' : 'person'}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div></div></button>`;
 }
 function renderTours() {
@@ -421,7 +421,7 @@ function renderTours() {
 function openTour(id) {
   const t = CAT.tours.find(x => x.id === id); if (!t) return;
   const times = String(t.times || '08:00').split(',').map(x => x.trim()).filter(Boolean), pax = t.category === 'service' ? 'persons' : 'guests';
-  openSheet(`<div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div><div class="sbody"><span class="brandl">${esc(bizName(t.bizId))} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
+  openSheet(`<div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div><div class="sbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
     <p class="meta" style="margin-top:4px;white-space:pre-line">${esc(t.desc || '')}</p>${t.location ? `<p class="hint">${ic('pin', 14)} ${esc(t.location)}</p>` : ''}
     <p class="hint">${(+t.durationHours || 1)} hour${+t.durationHours > 1 ? 's' : ''} · up to ${t.maxPax} ${pax}${t.deposit ? ' · ' + peso(t.deposit) + ' refundable deposit' : ''}</p>
     <div class="row2 mt"><div class="field"><label>Date</label><input type="date" id="tD" min="${today}" value="${addDays(today, 1)}"></div><div class="field"><label>Start time</label><select id="tT">${times.map(x => `<option value="${x}">${fmtT(x)}</option>`).join('')}</select></div></div>
@@ -1061,7 +1061,7 @@ async function openStayBooking(ref, tab) {
       <div class="l t"><span>Total</span><span>${peso(Rules.payable(b))}</span></div>
       <div class="l ${paid ? 'ok' : 'due'}"><span>${paid ? 'Downpayment paid' : 'Downpayment due'}</span><span>${peso(b.dueNow)}</span></div>
       <div class="l"><span>Balance on check-in</span><span>${peso(bal)}</span></div>${b.quote && b.quote.deposit ? `<div class="l"><span>Security deposit, refundable at check-out</span><span>${peso(b.quote.deposit)}</span></div>` : ''}</div>
-    <div class="gcline"><div class="gcicon" style="background:var(--navy)">${ic('home', 16)}</div><div><b>${esc(z.name || bizName(b.bizId))}</b><span>${esc([z.phone, z.address || st.location].filter(Boolean).join(' · '))}</span></div></div>
+    <div class="gcline"><div class="gcicon" style="background:var(--navy)">${bizLogo(b.bizId) ? `<img class="bizlogo fill" src="${esc(bizLogo(b.bizId))}" alt="">` : ic('home', 16)}</div><div><b>${esc(z.name || bizName(b.bizId))}</b><span>${esc([z.phone, z.address || st.location].filter(Boolean).join(' · '))}</span></div></div>
     <div class="rowbtns mt"><button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message the host</button></div>`;
   openSheet(`<div class="sbody"><span class="brandl">${esc(st.location || '')}</span><h2>${esc(st.name || 'Your stay')}</h2>
     <div class="seg sbtabs mt"><button type="button" data-sbt="details" class="${tab !== 'guide' ? 'on' : ''}">Booking details</button><button type="button" data-sbt="guide" class="${tab === 'guide' ? 'on' : ''}">Arrival guide</button></div>
@@ -1216,7 +1216,7 @@ function activeBadges() {
   const n = (window._myB || []).filter(isActiveB).length, el = $('#bnOrd'); if (el) { el.textContent = n; el.style.display = n ? '' : 'none'; }
   const h = $('#homeActive'); if (!h) return;
   const act = (window._myB || []).filter(isActiveB).slice(0, 3);
-  h.innerHTML = act.map(b => `<div class="actbar"><span class="aic">${kindIcon(b.kind)}</span><div><b>${esc(bizName(b.bizId))} · ${esc(STEP_LABEL[b.status] || b.status)}</b><div class="minibar"><i style="width:${Math.round(Math.max(0, Rules.flow(b).indexOf(b.status)) / Math.max(1, Rules.flow(b).length - 1) * 100)}%"></i></div><span class="hint">${esc(b.ref)}${b.riderInfo && canTrack(b) ? ' · rider ' + esc(b.riderInfo.name) : ''}</span></div>${canTrack(b) ? `<button class="btn sm" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate', 14)} Track</button>` : `<button class="btn ghost sm" data-go="orders">View</button>`}</div>`).join('');
+  h.innerHTML = act.map(b => `<div class="actbar"><span class="aic">${bizIcon(b.bizId, b.kind)}</span><div><b>${esc(bizName(b.bizId))} · ${esc(STEP_LABEL[b.status] || b.status)}</b><div class="minibar"><i style="width:${Math.round(Math.max(0, Rules.flow(b).indexOf(b.status)) / Math.max(1, Rules.flow(b).length - 1) * 100)}%"></i></div><span class="hint">${esc(b.ref)}${b.riderInfo && canTrack(b) ? ' · rider ' + esc(b.riderInfo.name) : ''}</span></div>${canTrack(b) ? `<button class="btn sm" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate', 14)} Track</button>` : `<button class="btn ghost sm" data-go="orders">View</button>`}</div>`).join('');
 }
 const ORD = { tab: 'active', f: 'all', timer: null, sec: null, drafts: {} };
 /* My Bookings (stays, rentals, things to do) and My Orders (food) are two tabs of the same page */
@@ -1274,7 +1274,7 @@ function wireMsgPanels() {
 function histCard(b) {
   const done = new Date(b.updated || b.created), bad = Rules.EXCEPTIONS.includes(b.status);
   const what = b.kind === 'food' ? b.lines.map(l => l.qty + '× ' + l.name).join(', ') : b.lines.map(l => l.label).join(', ');
-  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${kindIcon(b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
+  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
 }
 async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); checkChanges(); checkReturned(); } catch (x) { } }
 /* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */
@@ -1290,7 +1290,7 @@ function checkReturned() {
 function returnedPopup(ref) {
   const b = (window._myB || []).find(x => x.ref === ref); if (!b || !b.returned) return;
   const l = b.lines[0] || {}, by = new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  openSheet(`<div class="sbody" id="rtnOv"><span class="brandl">${esc(bizName(b.bizId))} · ${esc(b.ref)}</span><h2>${ic('info', 22)} Your request was returned</h2>
+  openSheet(`<div class="sbody" id="rtnOv"><span class="brandl">${bizTag(b.bizId)} · ${esc(b.ref)}</span><h2>${ic('info', 22)} Your request was returned</h2>
     <p class="meta" style="margin-top:4px">${esc(l.label || '')}${l.start ? ' · ' + esc(fmtDT(l.start)) + ' → ' + esc(fmtDT(l.end)) : ''}</p>
     <div class="warn mt"><b>Message from the shop:</b> ${esc(b.returned.reason)}</div>
     <p class="meta mt">Send a new photo of your driver's license by ${esc(by)} to keep this request, or rebook to change the vehicle, dates or times. Nothing has been charged.</p>
