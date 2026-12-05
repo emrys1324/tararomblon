@@ -830,7 +830,7 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .rdm{display:flex;flex-direction:column;gap:4px;min-width:150px}.rdm label{font-size:13px;font-weight:600}.rdmrow{display:flex;gap:6px}.rdmrow input{flex:1;min-width:0;width:100%}.rdmrow .btn{flex:none;padding:0 12px}
 .ptrow .rdm{grid-column:2;margin-top:6px}.rdmrow input{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px}
 .gsibtn iframe{max-width:none!important}
-.gpend{visibility:hidden;height:0!important;min-height:0!important;margin:0!important;overflow:hidden}
+.appicon{padding:12px 0;border-top:1px solid var(--marble-2)}.appicon:first-of-type{border-top:0}.appicon .mt{margin-top:8px}
 
 </style>
 </head>
@@ -2190,25 +2190,6 @@ function createCore(env) {
     if (!s && (await env.cache.get('signup:' + e))) { s = { id: e, email: e, role: 'applicant', name: '', phone: '', tokens: [], sessEpoch: Date.parse(now()), created: now() }; await env.cache.put('signup:' + e, '', 1); }
     if (!s) err('Access removed.');
     var mrch = p.portal === 'merchant' && riderMerchant(s), t = mrch ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: mrch ? pubMerchant(s) : pubStaff(s) };
-  };
-  /* Merchant and rider apps: "Continue with Google" signs in an EXISTING account whose email matches the Google account (it never creates one) */
-  A.staffGoogle = async function (p) {
-    if (!env.verifyGoogle || !env.googleClientId) err('Google sign-in is not set up yet. Use your email and password.');
-    var portal = String(p.portal || ''); if (portal !== 'merchant' && portal !== 'rider') err('Not allowed.');
-    var g = await env.verifyGoogle(String(p.credential || '')), e = low(g.email); if (!validEmail(e)) err('Google sign-in failed. Please try again.');
-    var s = await env.db.get(T.staff, e);
-    if (portal === 'rider') {
-      if (!s || s.role !== 'rider') {
-        var ap = (await env.db.all(T.app)).filter(function (x) { return x.appType === 'rider' && x.email === e; }).sort(function (x, y) { return String(y.created).localeCompare(String(x.created)); })[0];
-        if (ap && ap.status === 'Rejected') err('Your rider application was not approved. Message Tara Romblon for details, or apply again.');
-        if (ap && ap.status !== 'Approved') err('Your rider application (sent ' + String(ap.created).slice(0, 10) + ') is still being reviewed. We will email you once you are approved.');
-        err('No rider account uses ' + e + '. Sign in with the Google account of the email you registered, or tap "Create rider account".'); }
-      if (s.active === false) err('Your rider account is not active. Contact Beyond Tech Solutions.');
-      var t = null; s = await patch(T.staff, s.id || e, function (r) { t = addToken(r); }); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
-    }
-    if (!s || (['manager', 'staff', 'applicant'].indexOf(s.role) < 0 && !riderMerchant(s))) err('No business account uses ' + e + '. Sign in with the Google account of the email your business is registered under, or tap "Create a business account".');
-    if (s.active === false && !riderMerchant(s)) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
-    var rm = riderMerchant(s), t2 = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t2); return { token: t2, me: rm ? pubMerchant(s) : pubStaff(s) };
   };
   A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: isMerchantSess(who.rec, p.token) ? pubMerchant(who.rec) : pubStaff(who.rec) }; };
   A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
@@ -3877,7 +3858,7 @@ async function api(action, data) {
   if (window.API_BIZ && data && data.token && data.biz == null) data = Object.assign({}, data, { biz: window.API_BIZ }); /* Merchant app: the business being worked on */
   if (DEMO) { const run = async () => { DemoStore.load(); try { const r = await demoCore().handle(action, JSON.parse(JSON.stringify(data || {}))); return { ok: true, ...JSON.parse(JSON.stringify(r)) }; } finally { DemoStore.save(); } }; const p = _demoQ.then(run, run); _demoQ = p.catch(() => {}); if (action === 'getCatalog') p.then(j => j && j.catalog && setSiteIcon(j.catalog.settings && j.catalog.settings.siteIcon)).catch(() => {}); return p; }
   const r = await fetch(CONFIG.apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...(data || {}) }) });
-  let j; try { j = await r.json(); if (action === 'getCatalog' && j && j.maps) window.MAPCFG = j.maps; if (action === 'getCatalog' && j && j.google) window.GOOGLE_CLIENT = j.google; if (action === 'getCatalog' && j && j.catalog) setSiteIcon(j.catalog.settings && j.catalog.settings.siteIcon); } catch (e) { throw new Error(r.status === 413 ? 'That photo is too large. Try a smaller one.' : 'Could not reach the server. Check your connection and try again.'); }
+  let j; try { j = await r.json(); if (action === 'getCatalog' && j && j.maps) window.MAPCFG = j.maps; if (action === 'getCatalog' && j && j.google) window.GOOGLE_CLIENT = j.google; if (action === 'getCatalog' && j && j.catalog) setSiteIcon(appIconOf(j.catalog.settings)); } catch (e) { throw new Error(r.status === 413 ? 'That photo is too large. Try a smaller one.' : 'Could not reach the server. Check your connection and try again.'); }
   if (!j.ok) throw new Error(j.error || 'Something went wrong.');
   return j;
 }
@@ -3972,6 +3953,8 @@ function demoSeed(d) {
 
 /* ================= SHEETS, CSV & SHARED UI ================= */
 /* Website icon from Super Admin → Settings (browser tab + home-screen icon) */
+/* each app (customer, merchant, rider, admin) can have its own icon; staff apps without one use the customer app's icon */
+function appIconOf(st, app) { st = st || {}; app = app || window.APP_ID || 'customer'; return app === 'customer' ? (st.siteIcon || '') : (((st.appIcons || {})[app] || {}).url || st.siteIcon || ''); }
 function setSiteIcon(url) { if (!url) return; ['icon', 'apple-touch-icon'].forEach(r => { let l = document.querySelector(`link[rel="${r}"]`); if (!l) { l = document.createElement('link'); l.rel = r; document.head.appendChild(l); } l.href = url; }); }
 /* Square PNG for app icons: the picture is fitted inside a square (nothing cut off) on the chosen background */
 function squareIcon(file, size, bg) {
@@ -4041,31 +4024,15 @@ function loadGsi() {
   if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
   return gsiLoading || (gsiLoading = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = res; sc.onerror = () => { gsiLoading = null; rej(new Error('Could not load Google sign-in. Check your connection, or use your email.')); }; document.head.appendChild(sc); }));
 }
-/* merchant and rider apps: "Continue with Google" for an existing account (same email as the Google account) */
-let staffGsiReady = false, staffGsiCb = null;
-const staffGoogleBlock = () => window.GOOGLE_CLIENT && !DEMO ? `<div class="gwrap mt gpend"><div id="gBtn" class="gsibtn"></div></div><div class="ordiv gpend"><span>or with email</span></div>` : '';
-async function staffGoogle(portal, onDone) {
-  const el = $('#gBtn'); if (!el || !window.GOOGLE_CLIENT) return;
-  try {
-    await loadGsi(); if (!document.body.contains(el)) return;
-    staffGsiCb = async cred => { loading(true, 'Signing in with Google…');
-      try { const v = await api('staffGoogle', { credential: cred, portal }); store('tr5_staff_' + portal, { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); }
-      catch (x) { loading(false); const e = $('#lgErr'); if (e) e.textContent = x.message; else toast(x.message); } };
-    if (!staffGsiReady) { google.accounts.id.initialize({ client_id: window.GOOGLE_CLIENT, callback: r => staffGsiCb && staffGsiCb(r.credential), ux_mode: 'popup' }); staffGsiReady = true; }
-    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.max(220, Math.min(380, el.offsetWidth || 320)) });
-    /* show the button only once Google has drawn it (Google refuses sites that are not on the sign-in client's allowed list) */
-    let n = 0; const t = setInterval(() => { const f = el.querySelector('iframe'); if (f && f.offsetHeight > 0) { document.querySelectorAll('.gpend').forEach(x => x.classList.remove('gpend')); clearInterval(t); } else if (++n > 40 || !document.body.contains(el)) clearInterval(t); }, 500);
-  } catch (x) { }
-}
 function riderLogin(onDone, email) {
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => s.role === 'rider'); }
-  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('bike', 34)}</div><h2>Rider app</h2><p class="meta">Sign in with your email and password. You stay signed in on this phone until you sign out.</p>${staffGoogleBlock()}
+  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('bike', 34)}</div><h2>Rider app</h2><p class="meta">Sign in with your email and password. You stay signed in on this phone until you sign out.</p>
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Sign in</button>
     <button class="link" style="display:block;margin:12px auto 0" id="lgForgot">Forgot password? / Set my password</button>
     <div class="lgnew"><span>New rider?</span><button class="btn ghost full" type="button" onclick="riderSignup()">${ic('bike', 16)} Create rider account</button></div>
     ${DEMO ? `<div class="warn mt"><b>Demo riders</b> (tap to fill; first set a password with "Set my password")<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${esc(s.name || '')}</small></button>`).join('')}</div></div>` : ''}</div>`;
-  wireEyes(); staffGoogle('rider', onDone);
+  wireEyes();
   const go = async () => { const e = $('#lgE').value.trim().toLowerCase(), pw = $('#lgP').value;
     if (!validEmail(e)) { $('#lgErr').textContent = 'Enter a valid email.'; return; } if (!pw) { $('#lgErr').textContent = 'Enter your password.'; return; }
     loading(true, 'Signing in…');
@@ -4088,13 +4055,13 @@ function riderLogin(onDone, email) {
 function merchantLogin(onDone, email) {
   window._mOnDone = onDone;
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => ['manager', 'staff'].includes(s.role)); }
-  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant app</h2><p class="meta">Log in with your email and password. You stay logged in on this device until you sign out.</p>${staffGoogleBlock()}
+  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant app</h2><p class="meta">Log in with your email and password. You stay logged in on this device until you sign out.</p>
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Log in</button>
     <div class="lglinks"><button class="link" type="button" id="lgForgot">Forgot password? / Set my password</button><button class="link" type="button" id="lgCode">Email me a code instead</button></div>
     <div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button></div>
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill, then use "Email me a code")<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
-  wireEyes(); staffGoogle('merchant', onDone);
+  wireEyes();
   const done = v => { store('tr5_staff_merchant', { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); };
   const go = async () => { const e = $('#lgE').value.trim().toLowerCase(), pw = $('#lgP').value;
     if (!validEmail(e)) { $('#lgErr').textContent = 'Enter a valid email.'; return; } if (!pw) { $('#lgErr').textContent = 'Enter your password.'; return; }
@@ -4389,7 +4356,7 @@ const Push = {
     this.refresh();
   },
   async disable() { try { const r = await this.reg(), sub = r && await r.pushManager.getSubscription(); if (sub) { const t = this.tokenFn && this.tokenFn(); if (t) await api('pushUnsubscribe', { token: t, endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } toast('Notifications are off for this phone'); } catch (e) { } this.refresh(); },
-  async test() { try { const r = await this.reg(); await r.showNotification(CAT.business.name || 'Tara Romblon', { body: 'Notifications are working on this phone.', icon: (CAT.settings && CAT.settings.siteIcon) || '/img/icon-192.png', badge: '/img/icon-192.png' }); } catch (e) { toast(e.message); } },
+  async test() { try { const r = await this.reg(); await r.showNotification(CAT.business.name || 'Tara Romblon', { body: 'Notifications are working on this phone.', icon: appIconOf(CAT.settings) || '/img/icon-192.png', badge: '/img/icon-192.png' }); } catch (e) { toast(e.message); } },
   async html() {
     const s = await this.state();
     return s === 'on' ? `<div class="pushst on">${ic('bell', 16)} <b>Phone notifications are on</b> for this device.</div><div class="rowbtns mt"><button class="btn ghost sm" onclick="Push.test()">Send a test</button><button class="btn ghost sm" onclick="Push.disable()">Turn off</button></div>`
@@ -4653,6 +4620,7 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
 })();
 
 /* ================= MERCHANT APP — Merchant Admin & Merchant Staff ================= */
+window.APP_ID = 'merchant';   /* which app icon to use */
 const MP = { token: null, me: null, tab: 'orders', view: 'active', q: '', bookings: [], threads: [], team: [], riders: [], r: { from: '', to: '' }, cal: { m: today.slice(0, 7), day: today, unit: '' } };
 const hasCal = () => { const id = MP.me.bizId; return CAT.stays.some(x => x.bizId === id) || CAT.rentals.units.some(x => x.bizId === id) || CAT.tours.some(x => x.bizId === id) || MP.bookings.some(b => b.kind !== 'food'); };
 const isAdm = () => MP.me && MP.me.role === 'manager';

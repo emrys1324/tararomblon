@@ -172,7 +172,7 @@ const Push = {
     this.refresh();
   },
   async disable() { try { const r = await this.reg(), sub = r && await r.pushManager.getSubscription(); if (sub) { const t = this.tokenFn && this.tokenFn(); if (t) await api('pushUnsubscribe', { token: t, endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } toast('Notifications are off for this phone'); } catch (e) { } this.refresh(); },
-  async test() { try { const r = await this.reg(); await r.showNotification(CAT.business.name || 'Tara Romblon', { body: 'Notifications are working on this phone.', icon: (CAT.settings && CAT.settings.siteIcon) || '/img/icon-192.png', badge: '/img/icon-192.png' }); } catch (e) { toast(e.message); } },
+  async test() { try { const r = await this.reg(); await r.showNotification(CAT.business.name || 'Tara Romblon', { body: 'Notifications are working on this phone.', icon: appIconOf(CAT.settings) || '/img/icon-192.png', badge: '/img/icon-192.png' }); } catch (e) { toast(e.message); } },
   async html() {
     const s = await this.state();
     return s === 'on' ? `<div class="pushst on">${ic('bell', 16)} <b>Phone notifications are on</b> for this device.</div><div class="rowbtns mt"><button class="btn ghost sm" onclick="Push.test()">Send a test</button><button class="btn ghost sm" onclick="Push.disable()">Turn off</button></div>`

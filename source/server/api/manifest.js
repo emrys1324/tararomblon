@@ -2,7 +2,8 @@
 const { createEnv } = require('./_lib/env');
 module.exports = async function handler(req, res) {
   let icon = '';
-  try { const cat = await createEnv().db.kvGet('catalog'); icon = (cat && cat.settings && cat.settings.siteIcon) || ''; } catch (e) { console.error('manifest', e); }
+  const appId = ['merchant', 'rider', 'admin'].includes(String((req.query && req.query.app) || '')) ? String(req.query.app) : '';
+  try { const st = ((await createEnv().db.kvGet('catalog')) || {}).settings || {}; icon = (appId && ((st.appIcons || {})[appId] || {}).url) || st.siteIcon || ''; } catch (e) { console.error('manifest', e); }
   const icons = icon ? [{ src: icon, sizes: '192x192 512x512', type: 'image/png', purpose: 'any' }]
     : [{ src: '/img/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/img/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }];
   res.setHeader('Content-Type', 'application/manifest+json'); res.setHeader('Cache-Control', 'public, max-age=300');

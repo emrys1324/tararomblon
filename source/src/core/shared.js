@@ -813,25 +813,6 @@
     if (!s) err('Access removed.');
     var mrch = p.portal === 'merchant' && riderMerchant(s), t = mrch ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: mrch ? pubMerchant(s) : pubStaff(s) };
   };
-  /* Merchant and rider apps: "Continue with Google" signs in an EXISTING account whose email matches the Google account (it never creates one) */
-  A.staffGoogle = async function (p) {
-    if (!env.verifyGoogle || !env.googleClientId) err('Google sign-in is not set up yet. Use your email and password.');
-    var portal = String(p.portal || ''); if (portal !== 'merchant' && portal !== 'rider') err('Not allowed.');
-    var g = await env.verifyGoogle(String(p.credential || '')), e = low(g.email); if (!validEmail(e)) err('Google sign-in failed. Please try again.');
-    var s = await env.db.get(T.staff, e);
-    if (portal === 'rider') {
-      if (!s || s.role !== 'rider') {
-        var ap = (await env.db.all(T.app)).filter(function (x) { return x.appType === 'rider' && x.email === e; }).sort(function (x, y) { return String(y.created).localeCompare(String(x.created)); })[0];
-        if (ap && ap.status === 'Rejected') err('Your rider application was not approved. Message Tara Romblon for details, or apply again.');
-        if (ap && ap.status !== 'Approved') err('Your rider application (sent ' + String(ap.created).slice(0, 10) + ') is still being reviewed. We will email you once you are approved.');
-        err('No rider account uses ' + e + '. Sign in with the Google account of the email you registered, or tap "Create rider account".'); }
-      if (s.active === false) err('Your rider account is not active. Contact Beyond Tech Solutions.');
-      var t = null; s = await patch(T.staff, s.id || e, function (r) { t = addToken(r); }); await remember(T.staff, s, t); return { token: t, me: pubStaff(s) };
-    }
-    if (!s || (['manager', 'staff', 'applicant'].indexOf(s.role) < 0 && !riderMerchant(s))) err('No business account uses ' + e + '. Sign in with the Google account of the email your business is registered under, or tap "Create a business account".');
-    if (s.active === false && !riderMerchant(s)) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
-    var rm = riderMerchant(s), t2 = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t2); return { token: t2, me: rm ? pubMerchant(s) : pubStaff(s) };
-  };
   A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: isMerchantSess(who.rec, p.token) ? pubMerchant(who.rec) : pubStaff(who.rec) }; };
   A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
   function findListing(cat, kind, id, bizId) {

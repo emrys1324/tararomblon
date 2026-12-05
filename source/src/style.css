@@ -818,4 +818,4 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .rdm{display:flex;flex-direction:column;gap:4px;min-width:150px}.rdm label{font-size:13px;font-weight:600}.rdmrow{display:flex;gap:6px}.rdmrow input{flex:1;min-width:0;width:100%}.rdmrow .btn{flex:none;padding:0 12px}
 .ptrow .rdm{grid-column:2;margin-top:6px}.rdmrow input{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px}
 .gsibtn iframe{max-width:none!important}
-.gpend{visibility:hidden;height:0!important;min-height:0!important;margin:0!important;overflow:hidden}
+.appicon{padding:12px 0;border-top:1px solid var(--marble-2)}.appicon:first-of-type{border-top:0}.appicon .mt{margin-top:8px}
