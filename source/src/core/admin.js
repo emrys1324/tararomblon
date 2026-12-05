@@ -44,7 +44,7 @@
     if (it.status === 'done') b.refund.requested = null;
     b.updated = now(); await env.db.put(T.book, b);
     if (it.status !== 'done') err('Refund failed: ' + (it.error || it.hitpayStatus) + '. Nothing was refunded; you can try again or record a manual refund.');
-    var after = Rules.refundInfo(b), how = it.method === 'hitpay' ? 'to your GCash / card through HitPay' : 'by ' + it.channel + ' (ref ' + it.reference + ')';
+    var after = Rules.refundInfo(b), how = it.method === 'hitpay' ? 'to the e-wallet or card you paid with, through HitPay' : 'by ' + it.channel + ' (ref ' + it.reference + ')';
     if (after.full && b.status !== 'Refunded') b = await setStatus(who, b.ref, 'Refunded', 'Refunded P' + after.refunded + ' ' + how);
     else await event('refund', b.ref + ': P' + amt + ' refunded ' + how + (after.full ? '' : ' (P' + after.left + ' of P' + after.paid + ' not refunded)'), ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, ['cust:' + b.email], 'Refund for ' + b.ref, 'We refunded P' + amt + ' ' + how + ' for ' + b.ref + ' (' + bizName(cat, b.bizId) + ').' + (it.method === 'hitpay' ? ' It can take a few days to appear, depending on your bank or e-wallet.' : ''), who.email);
     return { booking: strip(await getB(b.ref), true) };

@@ -205,7 +205,7 @@ function editItems(ref) {
     $('#edRows').innerHTML = rows.map((r, i) => `<div class="edrow"><div><b>${esc(r.name)}</b>${r.addons.length ? `<span class="hint"> (${esc(r.addons.join(', '))})</span>` : ''}<span class="hint"> · ${peso(r.unit)} each</span></div>
       <div class="edq"><button class="btn ghost sm" data-dq="${i}" type="button">−</button><b>${r.qty}</b><button class="btn ghost sm" data-iq="${i}" type="button">+</button><button class="link danger" data-rm="${i}" type="button">Remove</button></div></div>`).join('') || '<p class="hint">No items left.</p>';
     $('#edSum').innerHTML = `<div class="l"><span>Original total</span><span>${peso(oldPay)}</span></div><div class="l t"><span>New total</span><span>${peso(newPay)}</span></div>
-      <p class="hint" style="margin-top:6px">${!rows.length ? 'An order needs at least one item; reject or cancel it instead.' : diff > 0 ? `${peso(diff)} more: the customer gets a pop-up to confirm${paidOnline ? ' and pay the balance with GCash / HitPay' : ` (they pay the new total ${b.payMethod === 'cod' ? 'on delivery' : 'at pick-up'})`}. Until they confirm, the original order stands.` : diff < 0 ? `${peso(-diff)} less: ${paidOnline ? 'refunded to the customer\'s GCash / card through HitPay right away' : 'the customer simply pays less'}. The customer is notified.` : 'Same total. The customer is notified.'}</p>`;
+      <p class="hint" style="margin-top:6px">${!rows.length ? 'An order needs at least one item; reject or cancel it instead.' : diff > 0 ? `${peso(diff)} more: the customer gets a pop-up to confirm${paidOnline ? ' and pay the balance with GCash / HitPay' : ` (they pay the new total ${b.payMethod === 'cod' ? 'on delivery' : 'at pick-up'})`}. Until they confirm, the original order stands.` : diff < 0 ? `${peso(-diff)} less: ${paidOnline ? 'refunded to the customer\'s e-wallet / card through HitPay right away' : 'the customer simply pays less'}. The customer is notified.` : 'Same total. The customer is notified.'}</p>`;
     $('#edGo').disabled = !rows.length;
     document.querySelectorAll('[data-dq]').forEach(x => x.onclick = () => { const r = rows[+x.dataset.dq]; if (r.qty > 1) r.qty--; draw(); });
     document.querySelectorAll('[data-iq]').forEach(x => x.onclick = () => { rows[+x.dataset.iq].qty++; draw(); });
@@ -242,7 +242,7 @@ function foodItems(b) {
 /* Merchant Admin: ask Tara Romblon to refund a cancelled / rejected paid order (full or part) */
 function refundRequest(ref) {
   const b = MP.bookings.find(x => x.ref === ref), R = b && Rules.refundInfo(b); if (!R) return;
-  openSheet(`<div class="sbody"><h2>${ic('wallet', 22)} Request a refund</h2><p class="meta" style="margin-top:4px">${esc(b.ref)} · ${esc(b.customer.name)} paid ${peso(R.paid)}${R.refunded ? ', ' + peso(R.refunded) + ' already refunded' : ''}. Tara Romblon sends the refund (back to GCash / card through HitPay, or by GCash / bank transfer) and tells the customer.</p>
+  openSheet(`<div class="sbody"><h2>${ic('wallet', 22)} Request a refund</h2><p class="meta" style="margin-top:4px">${esc(b.ref)} · ${esc(b.customer.name)} paid ${peso(R.paid)}${R.refunded ? ', ' + peso(R.refunded) + ' already refunded' : ''}. Tara Romblon sends the refund (back to the e-wallet / card through HitPay, or by GCash / bank transfer) and tells the customer.</p>
     ${b.customer.gcash ? `<div class="okline">${ic('wallet', 14)} Customer's linked GCash: <b>${esc(b.customer.gcash.name)}</b> · ${esc(gcMask(b.customer.gcash.number))}</div>` : ''}
     <div class="field mt"><label>Amount to refund (₱) — up to ${peso(R.left)}</label><input id="rqAmt" type="number" min="1" max="${R.left}" step="any" inputmode="decimal" value="${R.requested ? R.requested.amount : R.left}"></div>
     <div class="field mt"><label>Reason</label><input id="rqWhy" maxlength="300" placeholder="e.g. Out of stock, store closed early" value="${esc(R.requested ? R.requested.reason : '')}"></div>
@@ -592,7 +592,7 @@ function vTeam() {
 
 /* ---- Store settings (Merchant Admin) ---- */
 const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
-const PAYS = ['Cash', 'GCash', 'Maya', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
+const PAYS = ['Cash', 'GCash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
 const HALF = (() => { const a = []; for (let h = 0; h < 24; h++) { a.push(pad(h) + ':00'); a.push(pad(h) + ':30'); } return a; })();
 /* simple delivery fees per distance, set by the Merchant Admin */
 function delFeeRows(F) { const b = Pricing.bands(F); return MP.dfee || (MP.dfee = b.length ? b.map(x => ({ upToKm: x.upToKm, fee: +(x.customerFee != null && x.customerFee !== '' ? x.customerFee : x.fee) || 0, subsidy: +x.subsidy || 0 })) : [{ upToKm: 1, fee: 0 }, { upToKm: 3, fee: 30 }, { upToKm: 5, fee: 50 }]); }

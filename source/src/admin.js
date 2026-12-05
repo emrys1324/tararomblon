@@ -123,7 +123,7 @@ function adminCard(b) {
 const paidTags = b => (b.bizPayout ? `<span class="paidtag">Paid out ${esc(b.bizPayout)}</span>` : '') + (b.riderPayout ? `<span class="paidtag">Rider paid ${esc(b.riderPayout)}</span>` : '');
 const refLink = ref => `<button class="reflink" onclick="viewTxn('${esc(ref)}')">${esc(ref)}</button>`;
 function viewTxn(ref) { const b = AD.data.bookings.find(x => x.ref === ref); if (!b) { toast('Transaction not found'); return; } openSheet(`<div class="sbody">${adminCard(b)}</div>`); wireAdmin($('#sheet')); }
-/* Super Admin: refund a cancelled / rejected paid order, through HitPay (back to GCash / card) or a manual GCash / bank transfer */
+/* Super Admin: refund a cancelled / rejected paid order, through HitPay (back to e-wallet / card) or a manual GCash / bank transfer */
 function refundSheet(ref) {
   const b = AD.data.bookings.find(x => x.ref === ref), R = b && Rules.refundInfo(b); if (!R) return toast('This order cannot be refunded.');
   const hp = R.hitpay, amt = R.requested ? Math.min(R.requested.amount, R.left) : R.left;
@@ -131,7 +131,7 @@ function refundSheet(ref) {
     <p class="meta" style="margin-top:4px">${esc(b.customer.name)} · ${esc(bizName(b.bizId))} · paid ${peso(R.paid)} by ${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)}${R.refunded ? ' · already refunded ' + peso(R.refunded) : ''}</p>
     ${R.requested ? `<div class="warn">Requested by ${esc(R.requested.by)}: ${peso(R.requested.amount)}${R.requested.reason ? ' · "' + esc(R.requested.reason) + '"' : ''}</div>` : ''}
     <div class="field mt"><label>How to refund</label><div class="opts one" id="rfHow">
-      ${hp ? `<label><input type="radio" name="rfm" value="hitpay" checked> ${ic('card')} Back to the customer's GCash / card through HitPay (automatic)</label>` : ''}
+      ${hp ? `<label><input type="radio" name="rfm" value="hitpay" checked> ${ic('card')} Back to the customer's e-wallet / card through HitPay (automatic)</label>` : ''}
       <label><input type="radio" name="rfm" value="manual" ${hp ? '' : 'checked'}> ${ic('wallet')} I sent it myself (GCash / bank transfer) — record it</label></div></div>
     ${b.customer.gcash ? `<div class="okline">${ic('wallet', 14)} Customer's GCash: <b>${esc(b.customer.gcash.name)}</b> · ${esc(gcFull(b.customer.gcash.number))}</div>` : `<p class="hint">No GCash account linked; contact ${esc(b.customer.phone || b.email)} for refund details.</p>`}
     <div class="field mt"><label>Amount to refund (₱) — up to ${peso(R.left)}</label><input id="rfAmt" type="number" min="1" max="${R.left}" step="any" inputmode="decimal" value="${amt}"></div>

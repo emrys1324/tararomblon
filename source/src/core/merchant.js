@@ -42,7 +42,7 @@
       }
       if (b.change && b.change.status === 'pending') b.change.status = 'replaced';
       await applyChange(b, d, who, why || 'by the store'); await env.db.put(T.book, b);
-      await event('change', b.ref + ': ' + bn + ' changed your order' + (why ? ' (' + why + ')' : '') + '. New total P' + Rules.payable(b) + (refund ? '; P' + refund + ' is refunded to your GCash / card' : '') + '.', ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], 'Your order ' + b.ref + ' was changed', bn + ' changed your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nNow: ' + itemsText(b.lines) + '\nNew total: P' + Rules.payable(b) + (refund ? '\nRefund: P' + refund + ' back to your GCash / card through HitPay (it can take a few days to appear).' : ''), who.email);
+      await event('change', b.ref + ': ' + bn + ' changed your order' + (why ? ' (' + why + ')' : '') + '. New total P' + Rules.payable(b) + (refund ? '; P' + refund + ' is refunded to the e-wallet or card you paid with' : '') + '.', ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], 'Your order ' + b.ref + ' was changed', bn + ' changed your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nNow: ' + itemsText(b.lines) + '\nNew total: P' + Rules.payable(b) + (refund ? '\nRefund: P' + refund + ' back to the e-wallet or card you paid with, through HitPay (it can take a few days to appear).' : ''), who.email);
       await notifyRiderChange(b);
       return { booking: strip(b), applied: true, refund: refund };
     }

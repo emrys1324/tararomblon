@@ -291,8 +291,8 @@
     catch (x) { it.status = 'failed'; it.error = String(x.message || x).slice(0, 200); }
     b = await getB(b.ref); b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]); if (it.status === 'done') b.refund.requested = null;
     b.updated = now(); await env.db.put(T.book, b);
-    if (it.status === 'done') { var rb = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Refunded', 'Order not delivered: P' + it.amount + ' refunded automatically to your GCash / card through HitPay');
-      await event('refund', b.ref + ': your order was not delivered, so P' + it.amount + ' was refunded automatically to your GCash / card through HitPay. It usually shows within 1-7 days depending on your bank or e-wallet.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
+    if (it.status === 'done') { var rb = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Refunded', 'Order not delivered: P' + it.amount + ' refunded automatically to the e-wallet or card you paid with, through HitPay');
+      await event('refund', b.ref + ': your order was not delivered, so P' + it.amount + ' was refunded automatically to the e-wallet or card you paid with, through HitPay. It usually shows within 1-7 days depending on your bank or e-wallet.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
       return rb; }
     await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
     return b;
@@ -349,7 +349,7 @@
     if (!mailStatus(status)) mailTo = [];
     if (status === 'Rider Arrived') { await event('status', txt + ' (at the customer)', audFor(b).filter(function (x) { return x.indexOf('cust:') !== 0; }), b.ref, b.bizId, [], '', '', who.email); await event('status', b.ref + ': your order has arrived. ' + (who.name || 'Your rider') + ' is at your location.', ['cust:' + b.email], b.ref, b.bizId, [], 'Your order ' + b.ref + ' has arrived', 'Your rider has arrived with your order ' + b.ref + ' from ' + bn + '. Please meet them at your location.' + (b.payMethod === 'cod' ? ' Please prepare ' + 'P' + Rules.payable(b) + ' in cash.' : ''), who.email); return b; }
     await event('status', txt, audFor(b), b.ref, b.bizId, mailTo, 'Update on ' + b.ref + ': ' + status, 'Your ' + (b.kind === 'food' ? 'order' : 'booking') + ' ' + b.ref + ' with ' + bn + ' is now: ' + status + (note ? '\nNote: ' + note : '') + '\n\n' + summary(b), who.email);
-    if (status === 'Payment Confirmed' && b.kind === 'food' && b.payMethod === 'online' && settings(cat).autoRefundFood !== false) await event('info', b.ref + ': payment of P' + b.dueNow + ' received. If your order is not delivered, the full amount is refunded automatically to your GCash / card.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
+    if (status === 'Payment Confirmed' && b.kind === 'food' && b.payMethod === 'online' && settings(cat).autoRefundFood !== false) await event('info', b.ref + ': payment of P' + b.dueNow + ' received. If your order is not delivered, the full amount is refunded automatically to the e-wallet or card you paid with.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
     if (status === 'Payment Confirmed' && b.kind === 'stay' && prev !== 'Payment Confirmed') {   /* stays: a confirmation email to the guest and the host once the downpayment is in */
       var z0 = biz(cat0, b.bizId) || {}, l0 = b.lines[0] || {}, s0 = cat0.stays.filter(function (x) { return x.id === l0.itemId; })[0] || {}, bal = Rules.r2(Rules.payable(b) - (+b.dueNow || 0));
       var body0 = summary(b) + '\n\nCheck-in: ' + String(l0.start).slice(0, 10) + ' from ' + (s0.checkInTime || '2:00 PM') + '\nCheck-out: ' + String(l0.end).slice(0, 10) + ' by ' + (s0.checkOutTime || '12:00 NN') + '\nGuests: ' + (l0.guests || '') +
@@ -501,7 +501,7 @@
     var was = b.status; b.payStatus = 'Paid'; b.latePaid = now(); if (was === 'Expired') b.status = 'Cancelled';
     b.history = (b.history || []).concat([{ at: now(), status: b.status, by: 'HitPay', role: 'system', note: 'Payment of P' + b.dueNow + ' received after the order was ' + was.toLowerCase() }]);
     b.updated = now(); await env.db.put(T.book, b);
-    await event('refund', b.ref + ': your payment of P' + b.dueNow + ' arrived after the order was ' + was.toLowerCase() + ', so we are refunding it in full to your GCash / card.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
+    await event('refund', b.ref + ': your payment of P' + b.dueNow + ' arrived after the order was ' + was.toLowerCase() + ', so we are refunding it in full to the e-wallet or card you paid with.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
     return (await autoRefund(b, true)) || b;
   }
   async function checkLate(group) {
@@ -761,7 +761,7 @@
   /* a change payment reference looks like TR-xxxx-C1 */
   async function changeByRef(ref) { var m = /^(.+)-C\d+$/.exec(String(ref || '')); if (!m) return null; var b = await env.db.get(T.book, m[1]); return b && b.change && b.change.payRef === ref ? b : null; }
   /* merchant: store settings, team, rewards, Loyverse */
-  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['Cash', 'GCash', 'Maya', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
+  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['Cash', 'GCash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
   function TOWNS_OK(t) { return /^[A-Za-z .'-]{3,40}$/.test(t); }
   function hoursText(h) { var fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); }, open = DAYS.filter(function (d) { return h[d] && !h[d].closed; });
     if (!open.length) return 'Closed'; var same = open.every(function (d) { return h[d].open === h[open[0]].open && h[d].close === h[open[0]].close; });
