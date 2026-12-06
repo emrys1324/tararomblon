@@ -345,7 +345,7 @@ function renderFood() {
     S.store = null;
     $('#foodNotice').innerHTML = '';
     $('#storeHead').innerHTML = `<div class="sm">${ic('cup', 28)}</div><div><h2>Where to eat</h2><p>Choose a restaurant to see its menu. Delivery and pick-up${S.town === 'all' ? ' across Romblon' : ' in ' + esc(locLabel())}.</p></div>`;
-    $('#mcats').innerHTML = ''; $('#mcats').className = 'mcats'; $('#storeHead').className = 'storehead';
+    $('#mcats').innerHTML = ''; $('#mcats').className = 'mcats'; $('#storeHead').className = 'storehead'; $('#msearch').innerHTML = ''; S.q = ''; S.qStore = null;
     $('#menu').className = 'menu'; $('#menu').innerHTML = `<div class="storecards">${(here.length ? here : stores).map(storeCard).join('')}</div>${!here.length && stores.length ? `<p class="hint mt">No restaurants in ${esc(locLabel())} yet. Showing all of Romblon.</p>` : ''}`;
     return;
   }
@@ -361,17 +361,27 @@ function renderFood() {
   /* categories as a dropdown */
   $('#mcats').className = 'mcatsel';
   $('#mcats').innerHTML = `<label for="mcatSel">${ic('filter', 15)} Category</label><select id="mcatSel" onchange="S.cat=this.value;renderFood()">${[{ id: 'all', name: 'All items' }, ...cats].map(c => `<option value="${esc(c.id)}" ${c.id === S.cat ? 'selected' : ''}>${esc(c.name)} (${c.id === 'all' ? F.items.length : F.items.filter(i => i.catId === c.id).length})</option>`).join('')}</select>`;
-  const items = F.items.filter(i => S.cat === 'all' || i.catId === S.cat);
+  /* menu search: typing re-renders only the list, so the search box keeps focus */
+  if (S.qStore !== F.bizId) { S.qStore = F.bizId; S.q = '';
+    $('#msearch').innerHTML = `<div class="msearch">${ic('search', 17)}<input id="mq" type="search" placeholder="Search the menu" autocomplete="off" enterkeyhint="search" aria-label="Search the menu"><button type="button" id="mqx" aria-label="Clear search" hidden>${ic('x', 15)}</button></div>`;
+    let tq; $('#mq').oninput = e => { clearTimeout(tq); tq = setTimeout(() => { S.q = e.target.value; $('#mqx').hidden = !S.q; renderFood(); }, 120); };
+    $('#mq').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+    $('#mqx').onclick = () => { $('#mq').value = ''; S.q = ''; $('#mqx').hidden = true; renderFood(); $('#mq').focus(); }; }
+  const fold = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const qq = fold(S.q).trim(), words = qq ? qq.split(/\s+/) : [];
+  const hay = i => fold([i.name, i.desc, (cats.find(c => c.id === i.catId) || {}).name, ...Pricing.addonGroups(i).flatMap(g => g.options.map(o => o.name))].join(' '));
+  const items = F.items.filter(i => (words.length || S.cat === 'all' || i.catId === S.cat) && words.every(w => hay(i).includes(w)));
   $('#foodNotice').innerHTML = inTown(townOf(F)) ? '' : `<div class="warn" style="margin:0 0 14px">${esc(F.storeName)} is in ${esc(townOf(F))} and delivers within its delivery area only. You can still order for pick-up.</div>`;
-  const rows = (S.cat === 'all' ? cats : cats.filter(c => c.id === S.cat)).map(c => ({ c, list: items.filter(i => i.catId === c.id) })).filter(r => r.list.length);
+  const rows = (S.cat === 'all' || words.length ? cats : cats.filter(c => c.id === S.cat)).map(c => ({ c, list: items.filter(i => i.catId === c.id) })).filter(r => r.list.length);
   const loose = items.filter(i => !cats.some(c => c.id === i.catId)); if (loose.length) rows.push({ c: { id: 'other', name: 'More' }, list: loose });
   /* "What's for you" (from this customer's orders here; a mix of the menu for new customers) */
   if (session && !window._myB && !window._myBLoading) { window._myBLoading = true; api('myBookings', { token: session.token }).then(r => { window._myB = r.bookings; if (S.store === F.bizId && currentView === 'food') renderFood(); }).catch(() => {}).finally(() => { window._myBLoading = false; }); }
-  const fy = S.cat === 'all' ? forYou(F, cats, rows) : null, arrows = `<div class="mnrowa"><button type="button" aria-label="Previous" data-mscroll="-1">‹</button><button type="button" aria-label="Next" data-mscroll="1">›</button></div>`;
+  const fy = S.cat === 'all' && !words.length ? forYou(F, cats, rows) : null, arrows = `<div class="mnrowa"><button type="button" aria-label="Previous" data-mscroll="-1">‹</button><button type="button" aria-label="Next" data-mscroll="1">›</button></div>`;
   $('#menu').className = 'menu mlist';
   $('#menu').innerHTML = (fy && fy.list.length >= 3 ? `<div class="mnrow mnhl"><div class="mnrowh"><h3>${esc(fy.title)}${fy.sub ? `<small>${esc(fy.sub)}</small>` : ''}</h3>${arrows}</div>
       <div class="mntrack hltrack">${fy.list.map(x => hlCard(x.i, F, x.why)).join('')}</div></div>` : '')
-    + rows.map(r => `<div class="mgroup"><h3 class="mgh">${esc(r.c.name)} <span>${r.list.length}</span></h3><div class="mgrid">${r.list.map(i => menuItem(i, F)).join('')}</div></div>`).join('') || '<div class="empty">No items yet.</div>';
+    + (words.length ? `<p class="mqres">${items.length ? `${items.length} item${items.length === 1 ? '' : 's'} for “${esc(S.q.trim())}”${S.cat !== 'all' ? ' in all categories' : ''}` : `Nothing on the menu matches “${esc(S.q.trim())}”. Try another word.`}</p>` : '')
+    + rows.map(r => `<div class="mgroup"><h3 class="mgh">${esc(r.c.name)} <span>${r.list.length}</span></h3><div class="mgrid">${r.list.map(i => menuItem(i, F)).join('')}</div></div>`).join('') || (words.length ? '' : '<div class="empty">No items yet.</div>');
   $('#menu').querySelectorAll('[data-mscroll]').forEach(b => b.onclick = () => { const t = b.closest('.mnrow').querySelector('.mntrack'); t.scrollBy({ left: +b.dataset.mscroll * t.clientWidth * .8, behavior: 'smooth' }); });
   hlAuto();
 }

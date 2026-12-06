@@ -896,3 +896,15 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 @media(max-width:520px){.mnhl .mnrowa{display:none}}
 .storehead.mini h2{color:#fff!important}.storehead.mini .shmeta,.storehead.mini .shmore p{color:#e8eef7}.storehead.mini .shmore p{opacity:1}
 .storehead.mini .shmore .pill{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.25)}
+/* menu search + category on one line (wraps on narrow phones) */
+.mtools{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0 0 14px}
+.mtools .mcatsel{margin:0;flex:1 1 220px}
+#msearch{flex:2 1 260px}#msearch:empty{display:none}
+.msearch{position:relative;display:flex;align-items:center}
+.msearch>svg{position:absolute;left:12px;color:var(--mute);pointer-events:none}
+.msearch input{width:100%;font-size:16px;padding:11px 40px 11px 38px;border:1.5px solid var(--line);border-radius:12px;background:#fff;-webkit-appearance:none;appearance:none}
+.msearch input:focus{outline:none;border-color:var(--navy)}
+.msearch input::-webkit-search-cancel-button{display:none}
+.msearch button{position:absolute;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:#efe9e0;color:var(--navy);display:grid;place-items:center}
+.mqres{margin:0 0 10px;color:var(--mute);font-size:14px}
+.msearch button[hidden]{display:none}
