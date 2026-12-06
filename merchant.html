@@ -969,6 +969,29 @@ var Pricing = {
   },
   /* stay photo gallery: photos[] (first = cover), falling back to the single older photo */
   stayPhotos: function (st) { var p = (st && st.photos || []).filter(Boolean); return p.length ? p : (st && st.photo ? [st.photo] : []); },
+  /* ---- store hours (Merchant → Settings → Hours; Philippine time). No hours saved = always open. ---- */
+  phClock: function (iso) { var d = new Date((iso ? Date.parse(iso) : Date.now()) + 8 * 36e5); return { day: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getUTCDay()], dow: d.getUTCDay(), hm: d.toISOString().slice(11, 16) }; },
+  hoursOpen: function (hours, iso) {
+    if (!hours) return true; var c = Pricing.phClock(iso), h = hours[c.day], DY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], y = hours[DY[(c.dow + 6) % 7]];
+    if (y && !y.closed && y.close <= y.open && c.hm < y.close) return true;   /* still open from last night (closes after midnight) */
+    if (!h || h.closed) return false;
+    return h.close > h.open ? c.hm >= h.open && c.hm < h.close : c.hm >= h.open;
+  },
+  /* next opening as text, e.g. "8:00 AM" (today) or "Mon 8:00 AM" */
+  nextOpen: function (hours, iso) {
+    if (!hours) return ''; var c = Pricing.phClock(iso), DY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); };
+    for (var i = 0; i < 8; i++) { var d = DY[(c.dow + i) % 7], h = hours[d]; if (!h || h.closed) continue; if (i === 0 && c.hm >= h.open) continue;
+      return (i === 0 ? '' : i === 1 ? 'tomorrow ' : d.charAt(0).toUpperCase() + d.slice(1) + ' ') + fmt(h.open); }
+    return '';
+  },
+  /* delivery turns off by itself outside the store's opening hours (unless the merchant chose "any time") */
+  deliveryNow: function (cat, F, iso) {
+    if (!F || !F.deliveryEnabled) return { ok: false, off: true, msg: 'Delivery is not available right now.' };
+    var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
+    if (F.deliveryAnyTime || !H || Pricing.hoursOpen(H, iso)) return { ok: true };
+    var nx = Pricing.nextOpen(H, iso);
+    return { ok: false, closed: true, next: nx, msg: (F.storeName || 'This store') + ' is closed now, so delivery is off' + (nx ? ' until ' + nx : '') + '.' + (F.pickupEnabled ? ' You can still order for pick-up.' : '') };
+  },
   bands: function (food) { return (food.matrix || []).slice().sort(function (a, b) { return a.upToKm - b.upToKm; }); },
   deliveryFee: function (food, km) {
     var b = Pricing.bands(food);
@@ -1768,7 +1791,7 @@ function createCore(env) {
       var ok = (pm === 'cod' && p.fulfillment === 'delivery' && F.codEnabled) || (pm === 'pickup' && p.fulfillment === 'pickup') || (pm === 'online' && F.onlineEnabled) || (pm === 'transfer' && st.transferEnabled);
       if (!ok) err('That payment option is not available.');
       if (p.fulfillment === 'delivery' && (p.lat == null || p.lng == null || !isFinite(+p.lat) || !isFinite(+p.lng))) err('Pin your delivery location on the map.');
-      var q = Pricing.food(cat, { bizId: p.bizId, lines: p.lines, fulfillment: p.fulfillment, lat: p.lat, lng: p.lng }); if (q.error) err(q.error);
+      var q = Pricing.food(cat, { bizId: p.bizId, lines: p.lines, fulfillment: p.fulfillment, lat: p.lat, lng: p.lng }); if (q.error) err(q.error); if (p.fulfillment === 'delivery') { var dn = Pricing.deliveryNow(cat, Pricing.store(cat, p.bizId), now()); if (!dn.ok) err(dn.msg); }
       /* cash on delivery is for orders up to the ceiling (P500): a bigger order is paid online with GCash / HitPay automatically */
       if (pm === 'cod' && +st.codMax > 0 && q.total > +st.codMax + 1e-9) { if (!F.onlineEnabled) err('Cash on delivery is for orders up to P' + st.codMax + '. Please make your order smaller.'); pm = 'online'; }
       if (pm === 'cod') { var cb = Rules.codBlock(st, Rules.completedCount(await allBookings(), who.email), q.total, me.created); if (cb) err(cb); }
@@ -2751,7 +2774,7 @@ function createCore(env) {
       if (!(z.rewards.pesoPerPoint > 0) || !(z.rewards.pointValue > 0) || !(z.rewards.redeemStep > 0)) err('Peso per point, point value and redeem step must be more than zero.'); }
     var st = Pricing.store(cat, z.id);
     if (st) { st.storeName = z.name; if (z.address) st.address = z.address; if (z.town) st.town = z.town;
-      ['deliveryEnabled', 'pickupEnabled', 'codEnabled', 'onlineEnabled'].forEach(function (k) { if (f[k] != null) st[k] = !!f[k]; });
+      ['deliveryEnabled', 'pickupEnabled', 'codEnabled', 'onlineEnabled'].forEach(function (k) { if (f[k] != null) st[k] = !!f[k]; }); if (f.deliveryAnyTime != null) st.deliveryAnyTime = !!f.deliveryAnyTime;
       if (z.hours) st.hours = hoursText(z.hours); }
     if (f.checkInTime || f.checkOutTime) cat.stays.forEach(function (x) { if (x.bizId === z.id) { if (f.checkInTime) x.checkInTime = str(f.checkInTime, 20); if (f.checkOutTime) x.checkOutTime = str(f.checkOutTime, 20); } });
     await env.db.kvPut('catalog', cat);
@@ -5127,7 +5150,7 @@ function vListings() {
       <p class="hint">Categories show as tabs in the customer menu, in this order. A category can be removed once no items use it.</p></details>`; };
   const dirty = adm && ldDirty(), nItems = D ? D.items.filter(x => !x.removed).length : 0;
   $('#pbody').innerHTML = `<p class="meta" style="margin-bottom:12px">${adm ? 'Add, edit or remove menu items and update prices, discounts and availability, then tap <b>Save all changes</b> at the bottom. Changes show in the customer app after saving and apply to new orders only.' : 'Turn listings and menu items on or off. Changes show in the customer app right away. Prices are managed by your Merchant Admin.'}</p>
-    ${F ? `<div class="acard"><h3>${esc(F.storeName)}</h3><div class="avrow"><div class="lphoto">${thumb('item', F)}<div><b>Accepting orders</b><span class="hint">Turn off to close the store (takes effect right away)</span></div></div>${tog('store', 'store', F.open)}</div>${adm ? `<div class="acts" style="margin-top:6px"><label class="btn ghost sm">${ic('upload', 14)} ${F.photo ? 'Change' : 'Add'} store logo / photo<input type="file" accept="image/*" hidden data-ph="store|store"></label></div>` : ''}</div>
+    ${F ? `<div class="acard"><h3>${esc(F.storeName)}</h3><div class="avrow"><div class="lphoto">${thumb('item', F)}<div><b>Accepting orders</b><span class="hint">Turn off to close the store (takes effect right away)</span></div></div>${tog('store', 'store', F.open)}</div>${(dn => dn.closed ? `<p class="hint" style="margin:4px 0 0">${ic('clock', 14)} Delivery is off now because you are outside your opening hours${dn.next ? '; it turns back on at ' + esc(dn.next) : ''}. Pick-up orders still come in.</p>` : '')(Pricing.deliveryNow(CAT, F))}${adm ? `<div class="acts" style="margin-top:6px"><label class="btn ghost sm">${ic('upload', 14)} ${F.photo ? 'Change' : 'Add'} store logo / photo<input type="file" accept="image/*" hidden data-ph="store|store"></label></div>` : ''}</div>
       <div class="acard" id="menuCard"><h3>Menu items <span class="hint">${adm ? nItems + ' items · ' + D.cats.length + ' categories' : F.items.length + ' items'}</span></h3>
       ${adm ? `<div class="rowbtns menutop"><button class="btn" id="mAdd">${ic('plus')} Add menu item</button><button class="btn ghost" data-newcat>${ic('plus')} Add category</button></div>` : ''}
       ${adm ? catEditor() : ''}
@@ -5322,7 +5345,7 @@ async function vStore() {
     <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Daily operating hours</span></h3><div class="hours">${DAYS.map(([d, l]) => { const h = H[d] || { open: '08:00', close: '20:00' }; return `<div class="hr"><b>${l}</b>${tsel('ho_' + d, h.open)}${tsel('hc_' + d, h.close)}<label class="tog"><input type="checkbox" id="hx_${d}" ${h.closed ? 'checked' : ''}> Closed</label></div>`; }).join('')}</div>
       <button class="link mt" type="button" id="hCopy">Copy Monday to all days</button></div>
     <div class="acard" data-sec="payments"><h3><span class="hl">${ic('wallet')} Payment methods accepted</span></h3><div class="chips">${PAYS.map(m => `<label><input type="checkbox" data-pm="${esc(m)}" ${(z.paymentMethods || []).includes(m) ? 'checked' : ''}> ${esc(m)}</label>`).join('')}</div>
-      ${F ? `<div class="mt">${tog('sfDel', 'Offer delivery', F.deliveryEnabled)}${tog('sfPick', 'Offer pick-up', F.pickupEnabled)}${tog('sfCod', 'Accept cash on delivery', F.codEnabled)}${tog('sfOn', 'Accept online payment (HitPay)', F.onlineEnabled)}</div>` : ''}
+      ${F ? `<div class="mt">${tog('sfDel', 'Offer delivery', F.deliveryEnabled)}<div style="margin:-2px 0 6px 26px">${tog('sfDelHrs', 'Only during opening hours (turns off by itself when you are closed)', !F.deliveryAnyTime)}${z.hours ? '' : '<span class="hint">Set your hours under Hours &amp; ordering for this to apply.</span>'}</div>${tog('sfPick', 'Offer pick-up', F.pickupEnabled)}${tog('sfCod', 'Accept cash on delivery', F.codEnabled)}${tog('sfOn', 'Accept online payment (HitPay)', F.onlineEnabled)}</div>` : ''}
       ${stays.length ? `<div class="row2 mt">${fld('sfIn', 'Check-in time', stays[0].checkInTime, '', '2:00 PM')}${fld('sfOut', 'Check-out time', stays[0].checkOutTime, '', '12:00 NN')}</div>` : ''}</div>
     <div class="acard" data-sec="payments"><h3><span class="hl">${ic('wallet')} Payout account</span>${info.bank ? '<span class="schip done">Saved</span>' : ''}</h3><p class="hint">Where Tara Romblon sends your earnings from online payments.</p>
       <div class="agrid">${fld('pbN', 'Account name', info.bank && info.bank.accountName)}${fld('pbB', 'Bank or e-wallet', info.bank && info.bank.bank, '', 'e.g. GCash, BPI, BDO')}${fld('pbA', 'Account / mobile number', info.bank && info.bank.accountNo)}</div></div>
@@ -5372,7 +5395,7 @@ async function vStore() {
     const v = id => $('#' + id) ? $('#' + id).value.trim() : undefined, c = id => $('#' + id) ? $('#' + id).checked : undefined, hours = {};
     DAYS.forEach(([d]) => hours[d] = { open: $('#ho_' + d).value, close: $('#hc_' + d).value, closed: $('#hx_' + d).checked });
     const fields = { name: v('sfN'), tagline: v('sfT'), phone: v('sfP'), email: v('sfE'), facebook: v('sfF'), town: v('sfTown'), address: v('sfA'), landmark: v('sfL'), description: $('#sfD').value.trim(), hours,
-      paymentMethods: [...document.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm), deliveryEnabled: c('sfDel'), pickupEnabled: c('sfPick'), codEnabled: c('sfCod'), onlineEnabled: c('sfOn'),
+      paymentMethods: [...document.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm), deliveryEnabled: c('sfDel'), deliveryAnyTime: $('#sfDelHrs') ? !$('#sfDelHrs').checked : undefined, pickupEnabled: c('sfPick'), codEnabled: c('sfCod'), onlineEnabled: c('sfOn'),
       checkInTime: v('sfIn'), checkOutTime: v('sfOut'), rentalPickup: $('#sfRP') ? v('sfRP') : undefined, rentalPickupAt: $('#sfRP') ? MP.rpGeo || null : undefined, rentalReturn: $('#sfRR') ? ($('#sfRSame').checked ? '' : v('sfRR')) : undefined, rentalReturnAt: $('#sfRR') ? ($('#sfRSame').checked ? null : MP.rrGeo || null) : undefined, acceptCodes: c('dcOn'), prepMin: v('sfPrep'), notify: { emails: c('ntOn'), teamEmails: c('ntTeam') },
       bank: v('pbA') || v('pbN') ? { accountName: v('pbN'), bank: v('pbB'), accountNo: v('pbA') } : undefined,
       stamps: $('#stOn') ? { enabled: c('stOn'), name: v('stName'), need: v('stNeed'), minOrder: v('stMin'), rewardMax: v('stMax'), items: [...document.querySelectorAll('[data-ste]:checked')].map(x => x.dataset.ste), rewardItems: [...document.querySelectorAll('[data-str]:checked')].map(x => x.dataset.str) } : undefined,

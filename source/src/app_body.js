@@ -313,9 +313,11 @@ function requestRental(u, l, msg) {
 }
 
 /* ================= FOOD (several restaurants; menus show only after choosing one) ================= */
+/* delivery follows the store's opening hours */
+const dnow = F => Pricing.deliveryNow(CAT, F);
 function storeCard(F) {
   const photo = F.photo || (F.items.find(i => i.photo) || {}).photo, n = F.items.filter(i => i.available).length;
-  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${n} item${n === 1 ? '' : 's'} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${F.open ? 'Open' : 'Closed'}</span></div></button>`;
+  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${n} item${n === 1 ? '' : 's'} · ${[F.deliveryEnabled && (dnow(F).ok ? 'Delivery' : 'Delivery ' + (dnow(F).next ? 'from ' + esc(dnow(F).next) : 'closed now')), F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${F.open ? 'Open' : 'Closed'}</span></div></button>`;
 }
 /* ===== Ads carousel on the home screen (merchant ads approved by Tara Romblon) ===== */
 let ADS = [], adTimer = null;
@@ -348,7 +350,7 @@ function renderFood() {
     return;
   }
   $('#storeHead').innerHTML = `<button class="sm" data-go="home" title="Back to home" aria-label="Back to home">${bizLogo(F.bizId) || F.photo ? `<img src="${esc(bizLogo(F.bizId) || F.photo)}" alt="" style="width:100%;height:100%;object-fit:${bizLogo(F.bizId) ? 'contain;background:#fff' : 'cover'};border-radius:inherit">` : ic('cup', 28)}</button><div><button class="backlink link" onclick="S.store=null;renderFood()">‹ All restaurants</button><h2>${esc(F.storeName)}</h2><p>${esc(F.address)}${F.hours ? ' · ' + esc(F.hours) : ''}</p>
-    <span class="pill">${F.open ? '● Open' : '● Closed'}</span>${F.deliveryEnabled ? '<span class="pill">Delivery</span>' : ''}${F.pickupEnabled ? '<span class="pill">Pick-up</span>' : ''}${Rules.rewardsOf(bizRec(F.bizId)).enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(Rules.rewardsOf(bizRec(F.bizId)).pesoPerPoint)}</span>` : ''}${(S0 => S0.enabled ? `<span class="pill stpill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : '')(Rules.stampsOf(bizRec(F.bizId)))}</div>`;
+    <span class="pill">${F.open ? '● Open' : '● Closed'}</span>${F.deliveryEnabled ? (dnow(F).ok ? '<span class="pill">Delivery</span>' : `<span class="pill" title="${esc(dnow(F).msg)}">Delivery ${dnow(F).next ? 'from ' + esc(dnow(F).next) : 'closed now'}</span>`) : ''}${F.pickupEnabled ? '<span class="pill">Pick-up</span>' : ''}${Rules.rewardsOf(bizRec(F.bizId)).enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(Rules.rewardsOf(bizRec(F.bizId)).pesoPerPoint)}</span>` : ''}${(S0 => S0.enabled ? `<span class="pill stpill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : '')(Rules.stampsOf(bizRec(F.bizId)))}</div>`;
   const cats = F.categories.filter(c => F.items.some(i => i.catId === c.id));
   if (S.cat !== 'all' && !cats.some(c => c.id === S.cat)) S.cat = 'all';
   $('#mcats').innerHTML = [{ id: 'all', name: 'All' }, ...cats].map(c => `<button class="${c.id === S.cat ? 'on' : ''}" onclick="S.cat='${c.id}';renderFood()">${esc(c.name)}</button>`).join('');
@@ -953,9 +955,10 @@ async function googlePicker(elId, F, setPin, fallback) {
 function checkoutFood() {
   requireSignIn(() => {
     const F = cartStore(), p = session.profile;
-    const st = { ful: F.deliveryEnabled ? 'delivery' : 'pickup', lat: null, lng: null };
+    const dn = Pricing.deliveryNow(CAT, F), st = { ful: dn.ok ? 'delivery' : 'pickup', lat: null, lng: null };
     openSheet(`<div class="sbody"><h2>Checkout — ${esc(F.storeName)}</h2>
-      <div class="opts" style="margin-top:12px">${F.deliveryEnabled ? `<label><input type="radio" name="ful" value="delivery" ${st.ful === 'delivery' ? 'checked' : ''}> ${ic('scooter')} Delivery</label>` : ''}${F.pickupEnabled ? `<label><input type="radio" name="ful" value="pickup" ${st.ful === 'pickup' ? 'checked' : ''}> ${ic('store')} Pick-up</label>` : ''}</div>
+      ${dn.closed ? `<div class="hint" style="margin-top:8px">${ic('clock', 14)} ${esc(dn.msg)}</div>` : ''}
+      <div class="opts" style="margin-top:12px">${dn.ok ? `<label><input type="radio" name="ful" value="delivery" ${st.ful === 'delivery' ? 'checked' : ''}> ${ic('scooter')} Delivery</label>` : ''}${F.pickupEnabled ? `<label><input type="radio" name="ful" value="pickup" ${st.ful === 'pickup' ? 'checked' : ''}> ${ic('store')} Pick-up</label>` : ''}</div>
       <div id="delBox">
         <div class="field mt"><label>Pin your delivery location</label><span class="hint">Search your address, tap the map or drag the pin. Fee is based on distance from ${esc(F.storeName)}.</span></div><div id="mapSearch"></div><div id="savedPl"></div><div class="hint" id="pinAddr"></div>
         <div class="map" id="map"></div>

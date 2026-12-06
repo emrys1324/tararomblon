@@ -100,6 +100,29 @@ var Pricing = {
   },
   /* stay photo gallery: photos[] (first = cover), falling back to the single older photo */
   stayPhotos: function (st) { var p = (st && st.photos || []).filter(Boolean); return p.length ? p : (st && st.photo ? [st.photo] : []); },
+  /* ---- store hours (Merchant → Settings → Hours; Philippine time). No hours saved = always open. ---- */
+  phClock: function (iso) { var d = new Date((iso ? Date.parse(iso) : Date.now()) + 8 * 36e5); return { day: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getUTCDay()], dow: d.getUTCDay(), hm: d.toISOString().slice(11, 16) }; },
+  hoursOpen: function (hours, iso) {
+    if (!hours) return true; var c = Pricing.phClock(iso), h = hours[c.day], DY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], y = hours[DY[(c.dow + 6) % 7]];
+    if (y && !y.closed && y.close <= y.open && c.hm < y.close) return true;   /* still open from last night (closes after midnight) */
+    if (!h || h.closed) return false;
+    return h.close > h.open ? c.hm >= h.open && c.hm < h.close : c.hm >= h.open;
+  },
+  /* next opening as text, e.g. "8:00 AM" (today) or "Mon 8:00 AM" */
+  nextOpen: function (hours, iso) {
+    if (!hours) return ''; var c = Pricing.phClock(iso), DY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); };
+    for (var i = 0; i < 8; i++) { var d = DY[(c.dow + i) % 7], h = hours[d]; if (!h || h.closed) continue; if (i === 0 && c.hm >= h.open) continue;
+      return (i === 0 ? '' : i === 1 ? 'tomorrow ' : d.charAt(0).toUpperCase() + d.slice(1) + ' ') + fmt(h.open); }
+    return '';
+  },
+  /* delivery turns off by itself outside the store's opening hours (unless the merchant chose "any time") */
+  deliveryNow: function (cat, F, iso) {
+    if (!F || !F.deliveryEnabled) return { ok: false, off: true, msg: 'Delivery is not available right now.' };
+    var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
+    if (F.deliveryAnyTime || !H || Pricing.hoursOpen(H, iso)) return { ok: true };
+    var nx = Pricing.nextOpen(H, iso);
+    return { ok: false, closed: true, next: nx, msg: (F.storeName || 'This store') + ' is closed now, so delivery is off' + (nx ? ' until ' + nx : '') + '.' + (F.pickupEnabled ? ' You can still order for pick-up.' : '') };
+  },
   bands: function (food) { return (food.matrix || []).slice().sort(function (a, b) { return a.upToKm - b.upToKm; }); },
   deliveryFee: function (food, km) {
     var b = Pricing.bands(food);

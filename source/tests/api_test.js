@@ -456,6 +456,28 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   console.log('Reward points');
   const pm2 = await staffLogin('mgr@pahuway.ph', 'merchant');
   await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', hours: { mon: { open: '07:00', close: '21:00' }, sun: { closed: true } }, paymentMethods: ['Cash', 'GCash'], acceptCodes: true, rewards: { enabled: true, loyverse: true } } });
+  /* delivery follows the store hours (Philippine time); fixed times so the result never depends on when the tests run */
+  {
+    const H = { mon: { open: '08:00', close: '20:00' }, tue: { open: '18:00', close: '02:00' }, wed: { closed: true }, thu: { open: '08:00', close: '20:00' }, fri: { open: '08:00', close: '20:00' }, sat: { open: '08:00', close: '20:00' }, sun: { open: '08:00', close: '20:00' } };
+    const at = (d, hm) => new Date(Date.parse(d + 'T' + hm + ':00+08:00')).toISOString();   /* 2026-12-07 is a Monday */
+    assert(Pricing.hoursOpen(H, at('2026-12-07', '09:00')) && !Pricing.hoursOpen(H, at('2026-12-07', '07:59')) && !Pricing.hoursOpen(H, at('2026-12-07', '20:00')), 'open 8 AM to 8 PM');
+    assert(Pricing.hoursOpen(H, at('2026-12-08', '23:30')) && Pricing.hoursOpen(H, at('2026-12-09', '01:30')) && !Pricing.hoursOpen(H, at('2026-12-09', '02:00')), 'Tuesday 6 PM to 2 AM runs past midnight into Wednesday');
+    assert(!Pricing.hoursOpen(H, at('2026-12-09', '12:00')) && Pricing.hoursOpen(null, at('2026-12-09', '12:00')), 'closed day; no hours saved = always open');
+    assert(Pricing.nextOpen(H, at('2026-12-07', '06:00')) === '8:00 AM' && Pricing.nextOpen(H, at('2026-12-07', '21:00')) === 'tomorrow 6:00 PM' && Pricing.nextOpen(H, at('2026-12-09', '12:00')) === 'tomorrow 8:00 AM', 'next opening text');
+    const C = { businesses: [{ id: 'x', hours: H }] }, Fx = { bizId: 'x', storeName: 'X', deliveryEnabled: true, pickupEnabled: true };
+    const dc = Pricing.deliveryNow(C, Fx, at('2026-12-07', '21:00'));
+    assert(!dc.ok && /closed now, so delivery is off until tomorrow 6:00 PM. You can still order for pick-up/.test(dc.msg), 'delivery off outside hours: ' + dc.msg);
+    assert(Pricing.deliveryNow(C, Fx, at('2026-12-07', '12:00')).ok && Pricing.deliveryNow(C, Object.assign({}, Fx, { deliveryAnyTime: true }), at('2026-12-07', '21:00')).ok, 'on during hours, or any time when the merchant chose so');
+    /* server: a store closed every day takes pick-up orders but not delivery */
+    const allClosed = {}; ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].forEach(d => allClosed[d] = { closed: true });
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', hours: allClosed, deliveryAnyTime: false } });
+    const it0 = Pricing.store((await ok('getCatalog')).catalog, 'pahuway').items.find(i => i.available !== false);
+    await fails('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'delivery', payMethod: 'cod', lat: 12.5720, lng: 122.1330, landmark: 'Near plaza', lines: [{ itemId: it0.id, qty: 1, addons: [] }] }, /closed now, so delivery is off/);
+    const pk = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: it0.id, qty: 1, addons: [] }] });
+    await api('custCancel', { token: cust, ref: pk.refs[0], reason: 'test' }).catch(() => {});
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', hours: { mon: { open: '07:00', close: '21:00' }, sun: { closed: true } }, deliveryAnyTime: true } });   /* the rest of the tests deliver at any hour */
+    assert(Pricing.store((await ok('getCatalog')).catalog, 'pahuway').deliveryAnyTime === true, 'merchant can keep delivery on at any hour');
+  }
   LV.customers = [{ id: 'lv1', name: 'Ana', email: 'ana@mail.com', total_points: 120 }];
   await ok('mSaveLoyverse', { token: pm2, loyverseToken: 'lvtok' });
   let mr = (await ok('myRewards', { token: cust })).rewards.find(r => r.bizId === 'pahuway');
