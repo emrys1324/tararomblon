@@ -438,13 +438,14 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
 
 /* Calendar sync for stays: import Airbnb / Booking.com / Vrbo / Google calendars (blocks those nights here) and export ours to them */
 let ICAL = null;
+const MP_TAB_SYNC = () => typeof MP !== 'undefined' && MP.tab === 'calsync';   /* on the Merchant app's Calendar sync tab the card title is just the listing name */
 async function icalFill(sync) {
   const cards = document.querySelectorAll('[data-ical]'); if (!cards.length) return;
   try { if (!ICAL || sync) ICAL = await window.ICAL_API.get(sync || undefined); } catch (x) { cards.forEach(c => c.querySelector('.meta') && (c.querySelector('.meta').textContent = x.message)); return; }
   cards.forEach(c => { const s = ICAL.stays.find(x => x.id === c.dataset.ical); if (!s) { c.innerHTML = `<h3>${ic('cal')} Calendar sync</h3><p class="meta">Save the listing first, then connect its calendars.</p>`; return; }
     const exp = s.exportPath ? location.origin + s.exportPath : '';
     const R = s.kind === 'rental' || s.kind === 'tour', T = s.kind === 'tour', when = b => R && b.startAt ? b.startAt.replace('T', ' ') + ' → ' + (b.endAt || '').replace('T', ' ') : b.start + ' → ' + b.end;
-    c.innerHTML = `<h3>${ic('cal')} Calendar sync · ${esc(s.name)}</h3>
+    c.innerHTML = `<h3><span class="hl">${ic('cal')} ${MP_TAB_SYNC() ? esc(s.name) : 'Calendar sync · ' + esc(s.name)}</span></h3>
       <p class="hint">${R ? (T ? 'Avoid double bookings with your other booking sites or calendars (Google Calendar, Klook, Viator, GetYourGuide). Times booked there are blocked here, and tours booked here are blocked there.' : 'Avoid double bookings with your other booking sites or calendars (Google Calendar, Booking.com, a rental platform). Times booked there are blocked here, and rentals booked here are blocked there.') : 'Avoid double bookings with Airbnb (or Booking.com, Vrbo, Google Calendar). Nights booked there are blocked here, and nights booked here are blocked there.'}</p>
       <div class="field mt"><label>${R ? '1. Import: paste the calendar link (iCal / .ics) of this ' + (T ? 'tour' : 'unit') + ' from the other site or your Google Calendar (Settings → the calendar → Secret address in iCal format). One link per line, up to 5.' : '1. Import: paste the Airbnb calendar link (Airbnb → Listing → Availability → Connect calendars → Export calendar). One link per line, up to 5.'}</label><textarea rows="2" data-icalurls="${esc(s.id)}" placeholder="${R ? 'https://calendar.google.com/calendar/ical/…/basic.ics' : 'https://www.airbnb.com/calendar/ical/123456.ics?s=...'}">${esc(s.urls.join('\n'))}</textarea></div>
       <div class="rowbtns"><button class="btn sm" data-icalsave="${esc(s.id)}">Save and sync now</button>${s.urls.length ? `<button class="btn ghost sm" data-icalsync="${esc(s.id)}">Sync now</button>` : ''}</div>

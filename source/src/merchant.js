@@ -55,13 +55,14 @@ function render() {
   const unread = MP.threads.filter(t => Chat.unread(t)).length;
   const cal = hasCal() ? [['calendar', 'cal', 'Calendar']] : [];
   const stayBiz = CAT.stays.some(x => x.bizId === MP.me.bizId) && !Pricing.store(CAT, MP.me.bizId), ordT = stayBiz ? ['orders', 'bed', 'Bookings'] : ['orders', 'receipt', isAdm() ? 'Orders & bookings' : 'Orders'];   /* stays hosts see Bookings */
-  const tabs = isAdm() ? [ordT, ...cal, ['messages', 'chat', 'Messages'], ['reports', 'chart', 'Reports'], ['listings', 'box', 'Listings & prices'], ['ads', 'star', 'Ads'], ['store', 'gear', 'Settings']]
+  const sync = hasSync() ? [['calsync', 'cal', 'Calendar sync']] : [];
+  const tabs = isAdm() ? [ordT, ...cal, ['messages', 'chat', 'Messages'], ['reports', 'chart', 'Reports'], ['listings', 'box', 'Listings & prices'], ...sync, ['ads', 'star', 'Ads'], ['store', 'gear', 'Settings']]
     : [ordT, ...cal, ['messages', 'chat', 'Messages'], ['listings', 'box', 'Availability']];
   if (MP.tab === 'delivery' || MP.tab === 'team') { MP.sset = MP.tab; MP.tab = 'store'; }   /* Delivery fees and Team now live in Settings */
   if (!tabs.some(t => t[0] === MP.tab)) MP.tab = tabs[0][0];
   navTrack('mtab', MP.tab, t => { MP.tab = t; render(); });
   $('#root').innerHTML = `<div class="ptabs">${tabs.map(t => `<button class="${MP.tab === t[0] ? 'on' : ''}" onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${t[0] === 'messages' && unread ? ` <i>${unread}</i>` : ''}</button>`).join('')}</div><div id="pbody"></div>`;
-  ({ orders: vOrders, today: vToday, calendar: vCalendar, messages: vMessages, reports: vReports, listings: vListings, delivery: vDelivery, store: vStore, team: vTeam, ads: vAds })[MP.tab]();
+  ({ orders: vOrders, today: vToday, calendar: vCalendar, messages: vMessages, reports: vReports, listings: vListings, calsync: vCalSync, delivery: vDelivery, store: vStore, team: vTeam, ads: vAds })[MP.tab]();
 }
 
 /* ---- Ads: pictures shown in the carousel on the customer home screen ---- */
@@ -465,6 +466,21 @@ function listingDraft() {
 }
 const ldDirty = () => MP.ld && JSON.stringify(MP.ld) !== JSON.stringify(listingDraft());
 window.addEventListener('beforeunload', e => { if (ldDirty()) { e.preventDefault(); e.returnValue = ''; } });
+/* Calendar sync tab: one card per stay, rental unit and tour (import other calendars, export ours) */
+const syncItems = () => { const id = MP.me.bizId; return [
+  ['Stays', 'bed', CAT.stays.filter(x => x.bizId === id).map(x => [x.id, x.name])],
+  ['Rental units', 'scooter', CAT.rentals.units.filter(x => (x.bizId || 'baybayin') === id).map(x => ['rental:' + x.id, x.name])],
+  ['Tours & services', 'boat', CAT.tours.filter(x => x.bizId === id).map(x => ['tour:' + x.id, x.name])]].filter(g => g[2].length); };
+const hasSync = () => isAdm() && syncItems().length > 0;
+function vCalSync() {
+  const groups = syncItems();
+  $('#pbody').innerHTML = `<div class="acard"><h3><span class="hl">${ic('cal')} Calendar sync</span></h3><p class="hint">Connect the calendars of your other booking sites (Airbnb, Booking.com, Vrbo, Klook, Google Calendar…) so nothing gets booked twice. Times booked there are blocked here, and bookings made here are blocked there.</p>
+      <p class="hint" style="margin-top:6px"><b>How:</b> 1. paste the other site's calendar link (iCal / .ics) in <i>Import</i> and tap Save. 2. copy your Tara Romblon link from <i>Export</i> into the other site.</p></div>
+    ${groups.map(([t, icn, list]) => `<h3 class="csh">${ic(icn, 18)} ${t}</h3>${list.map(([k, n]) => `<div class="acard" data-ical="${esc(k)}"><h3><span class="hl">${ic('cal')} ${esc(n)}</span></h3><p class="meta">Loading…</p></div>`).join('')}`).join('') || '<div class="empty">Add a stay, rental unit or tour first.</div>'}`;
+  window.ICAL_API = { get: sync => api('mIcal', { token: MP.token, sync }), save: (stayId, urls) => api('mSaveIcal', { token: MP.token, stayId, urls }) };
+  const keys = groups.flatMap(g => g[2].map(x => x[0])); if (ICAL && !ICAL.stays.some(x => keys.includes(x.id))) ICAL = null;
+  icalFill();
+}
 function vListings() {
   const id = MP.me.bizId, F = Pricing.store(CAT, id), adm = isAdm();
   const stays = CAT.stays.filter(s => s.bizId === id), units = CAT.rentals.units.filter(u => u.bizId === id), tours = CAT.tours.filter(t => t.bizId === id);
@@ -505,11 +521,8 @@ function vListings() {
       ${adm ? (D.items.map(itemRow).join('') || '<p class="meta">No menu items yet. Tap <b>Add menu item</b> above.</p>')
         : F.items.map(i => staffRow('item', i, i.name, peso(Pricing.off(i.price, Pricing.promo(i))) + (Pricing.promo(i) ? ' (was ' + peso(i.price) + ')' : ''))).join('') || '<p class="meta">No menu items yet.</p>'}</div>` : ''}
     ${stays.length ? `<div class="acard"><h3>Stays</h3>${stays.map(x => adm ? otherRow('stay', x, x.name, peso(x.rate) + ' / night') : staffRow('stay', x, x.name, peso(x.rate) + ' / night')).join('')}</div>` : ''}
-    ${adm ? stays.map(x => `<div class="acard" data-ical="${esc(x.id)}"><h3>${ic('cal')} Calendar sync · ${esc(x.name)}</h3><p class="meta">Loading…</p></div>`).join('') : ''}
     ${units.length ? `<div class="acard"><h3>Rental units</h3>${units.map(x => adm ? otherRow('unit', x, x.name, peso(x.dailyRate) + ' / day · ' + peso(x.hourlyRate) + ' / extra hour') : staffRow('unit', x, x.name, peso(x.dailyRate) + ' / day')).join('')}</div>` : ''}
-    ${adm ? units.map(x => `<div class="acard" data-ical="rental:${esc(x.id)}"><h3>${ic('cal')} Calendar sync · ${esc(x.name)}</h3><p class="meta">Loading…</p></div>`).join('') : ''}
     ${tours.length ? `<div class="acard"><h3>Tours & services</h3>${tours.map(x => adm ? otherRow('tour', x, x.name, peso(x.rate) + ' / ' + (x.rateUnit === 'group' ? 'group' : 'person')) : staffRow('tour', x, x.name, peso(x.rate))).join('')}</div>` : ''}
-    ${adm ? tours.map(x => `<div class="acard" data-ical="tour:${esc(x.id)}"><h3>${ic('cal')} Calendar sync · ${esc(x.name)}</h3><p class="meta">Loading…</p></div>`).join('') : ''}
     ${!F && !stays.length && !units.length && !tours.length ? '<div class="empty">No listings yet. Ask Beyond Tech Solutions to add your listings.</div>' : ''}
     ${adm && (F || stays.length || units.length || tours.length) ? `<div class="savebar ${dirty ? 'dirty' : ''}" id="ldBar"><span id="ldMsg">${dirty ? 'You have unsaved changes' : 'All changes saved'}</span><div class="err" id="ldErr"></div><button class="btn ghost" id="ldDiscard" ${dirty ? '' : 'disabled'}>Discard</button><button class="btn" id="ldSave" ${dirty ? '' : 'disabled'}>Save all changes</button></div>` : ''}`;
   const fresh = async () => { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); };
@@ -565,7 +578,6 @@ function vListings() {
       } catch (e) { loading(false); await fresh().catch(() => {}); $('#ldErr').textContent = e.message; }
     };
   }
-  if (adm && (stays.length || units.length || tours.length)) { window.ICAL_API = { get: sync => api('mIcal', { token: MP.token, sync }), save: (stayId, urls) => api('mSaveIcal', { token: MP.token, stayId, urls }) }; if (ICAL && !ICAL.stays.some(x => stays.some(y => y.id === x.id) || units.some(y => 'rental:' + y.id === x.id) || tours.some(y => 'tour:' + y.id === x.id))) ICAL = null; icalFill(); }
   document.querySelectorAll('[data-ph]').forEach(inp => inp.onchange = async () => {
     const [kind, x] = inp.dataset.ph.split('|'), f = inp.files[0]; if (!f) return;
     loading(true, 'Uploading photo…');

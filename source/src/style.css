@@ -920,3 +920,4 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .fbl b{font-weight:600;white-space:nowrap}.fbl.neg b{color:#b3412a}.fbl.tot{border-top:1px dashed var(--line);margin-top:3px;padding-top:6px}.fbl.tot b,.fbl.tot>span{font-weight:800}
 .fbl.none{color:var(--mute)}.fbsum{background:#f3efe7;border-radius:0 0 12px 12px}.fbsum .fbl{padding-left:0}
 .fbl.neg{color:var(--ink,#1c2433)}.fbl.neg small{color:var(--mute)}
+.csh{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--navy);margin:18px 0 8px}
