@@ -844,6 +844,19 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const ic2 = await ok('adminSaveIcal', { token: admin, stayId: sid, urls: ['https://cal.test/airbnb.ics', 'https://cal.test/bad.ics'] }); assert(/404/.test(ic2.stays.find(x => x.id === sid).error) && ic2.stays.find(x => x.id === sid).nights === 4, 'a broken link is reported; the good one still blocks nights');
   await ok('setStatus', { token: admin, ref: sb2.refs[0], status: 'Cancelled' }).catch(() => {});
   await ok('adminSaveIcal', { token: admin, stayId: sid, urls: [] });
+  /* Merchant Admins connect calendars for their own stays (and only theirs) */
+  {
+    const hmI = await staffLogin('mgr@hiraya.ph', 'merchant'), hStay = CATALOG.stays.find(x => x.bizId === 'hiraya'), other = CATALOG.stays.find(x => x.bizId !== 'hiraya');
+    const v0 = await ok('mIcal', { token: hmI });
+    assert(v0.stays.length && v0.stays.every(x => CATALOG.stays.find(y => y.id === x.id).bizId === 'hiraya') && v0.stays[0].exportPath.includes('/api/ical?stay='), 'merchant sees only their stays, with the export link');
+    const v1 = await ok('mSaveIcal', { token: hmI, stayId: hStay.id, urls: ['webcal://cal.test/airbnb.ics'] }), s1 = v1.stays.find(x => x.id === hStay.id);
+    assert(s1.urls[0] === 'https://cal.test/airbnb.ics' && s1.synced && s1.nights > 0, 'merchant imports an Airbnb calendar: ' + JSON.stringify({ n: s1.nights, e: s1.error }));
+    await ok('mIcal', { token: hmI, sync: hStay.id });
+    if (other) { await fails('mSaveIcal', { token: hmI, stayId: other.id, urls: [] }, /Stay not found/); await fails('mIcal', { token: hmI, sync: other.id }, /Stay not found/); }
+    await fails('mSaveIcal', { token: cust, stayId: hStay.id, urls: [] }, /Not allowed|sign in|access/i);
+    await ok('mSaveIcal', { token: hmI, stayId: hStay.id, urls: [] });
+    assert(!(await ok('mIcal', { token: hmI })).stays.find(x => x.id === hStay.id).urls.length, 'merchant removes the calendar link');
+  }
 
   console.log('Customers cancel unpaid orders and bookings');
   const pu1 = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: item.id, qty: 1, addons: [] }] });

@@ -2442,17 +2442,37 @@ function createCore(env) {
   /* ===== core module: Super Admin actions (catalog, settings, applications, staff, payouts, refunds) ===== */
   /* Super Admin: calendar links per stay (import from Airbnb etc., export to them) */
   A.adminIcal = async function (p) {
-    await auth(p.token, 'super'); var cat = await catalog(), d = p.sync ? await icalData(p.sync === true ? true : String(p.sync)) : ((await env.db.kvGet('ical')) || {});
-    return { live: !!env.fetchText, stays: cat.stays.map(function (s) { var x = d[s.id] || {}; return { id: s.id, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
+    await auth(p.token, 'super'); return await icalView(p.sync, null);
+  };
+  /* Merchant Admin (any stay business): calendar sync for their own stays only */
+  A.mIcal = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(), own = function (s) { return s.bizId === who.bizId; };
+    if (p.sync && p.sync !== true && !cat.stays.some(function (s) { return s.id === p.sync && own(s); })) err('Stay not found.');
+    return await icalView(p.sync === true ? who.bizId : p.sync, own);
+  };
+  A.mSaveIcal = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog();
+    if (!cat.stays.some(function (s) { return s.id === p.stayId && s.bizId === who.bizId; })) err('Stay not found.');
+    await saveIcal(p.stayId, p.urls); return await icalView(null, function (s) { return s.bizId === who.bizId; });
+  };
+  async function saveIcal(stayId, list) {
+    var urls = (list || []).map(function (u) { return String(u || '').trim(); }).filter(Boolean).slice(0, 5);
+    urls.forEach(function (u) { if (!/^(https?|webcal):\/\/[^\s]+$/i.test(u)) err('Paste the full calendar link (it starts with https://).'); });
+    urls = urls.map(function (u) { return u.replace(/^webcal:/i, 'https:'); });
+    var d = (await env.db.kvGet('ical')) || {}; d[stayId] = Object.assign(d[stayId] || {}, { urls: urls, synced: '' }); if (!urls.length) d[stayId].events = [];
+    await env.db.kvPut('ical', d); await icalData(stayId);
+  }
+  /* sync: a stay id, true (all), or a business id (all of that business's stays); keep: which stays to show */
+  async function icalView(sync, keep) {
+    var cat = await catalog(), mine = cat.stays.filter(keep || function () { return true; });
+    var force = !sync ? null : sync === true ? true : cat.stays.some(function (s) { return s.id === sync; }) ? String(sync) : null;
+    if (sync && force === null) { for (var i = 0; i < mine.length; i++) await icalData(mine[i].id); }
+    var d = force ? await icalData(force) : ((await env.db.kvGet('ical')) || {});
+    return { live: !!env.fetchText, stays: mine.map(function (s) { var x = d[s.id] || {}; return { id: s.id, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
   };
   A.adminSaveIcal = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(); if (!cat.stays.some(function (s) { return s.id === p.stayId; })) err('Stay not found.');
-    var urls = (p.urls || []).map(function (u) { return String(u || '').trim(); }).filter(Boolean).slice(0, 5);
-    urls.forEach(function (u) { if (!/^(https?|webcal):\/\/[^\s]+$/i.test(u)) err('Paste the full calendar link (it starts with https://).'); });
-    urls = urls.map(function (u) { return u.replace(/^webcal:/i, 'https:'); });
-    var d = (await env.db.kvGet('ical')) || {}; d[p.stayId] = Object.assign(d[p.stayId] || {}, { urls: urls, synced: '' }); if (!urls.length) d[p.stayId].events = [];
-    await env.db.kvPut('ical', d); await icalData(p.stayId);
-    return await A.adminIcal({ token: p.token });
+    await saveIcal(p.stayId, p.urls); return await icalView(null, null);
   };
   A.adminIssues = async function (p) { await auth(p.token, 'super'); if (p.clear) await env.db.kvPut('issues', []); return { issues: p.clear ? [] : ((await env.db.kvGet('issues')) || []) }; };
   A.adminAds = async function (p) { await auth(p.token, 'super'); var cat = await catalog(); return { ads: (await adsAll()).map(function (a) { return Object.assign({}, a, { store: bizName(cat, a.bizId) }); }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || String(y.updated).localeCompare(String(x.updated)); }) }; };

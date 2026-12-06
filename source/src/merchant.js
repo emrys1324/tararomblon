@@ -505,6 +505,7 @@ function vListings() {
       ${adm ? (D.items.map(itemRow).join('') || '<p class="meta">No menu items yet. Tap <b>Add menu item</b> above.</p>')
         : F.items.map(i => staffRow('item', i, i.name, peso(Pricing.off(i.price, Pricing.promo(i))) + (Pricing.promo(i) ? ' (was ' + peso(i.price) + ')' : ''))).join('') || '<p class="meta">No menu items yet.</p>'}</div>` : ''}
     ${stays.length ? `<div class="acard"><h3>Stays</h3>${stays.map(x => adm ? otherRow('stay', x, x.name, peso(x.rate) + ' / night') : staffRow('stay', x, x.name, peso(x.rate) + ' / night')).join('')}</div>` : ''}
+    ${adm && stays.length ? stays.map(x => `<div class="acard" data-ical="${esc(x.id)}"><h3>${ic('cal')} Calendar sync · ${esc(x.name)}</h3><p class="meta">Loading…</p></div>`).join('') : ''}
     ${units.length ? `<div class="acard"><h3>Rental units</h3>${units.map(x => adm ? otherRow('unit', x, x.name, peso(x.dailyRate) + ' / day · ' + peso(x.hourlyRate) + ' / extra hour') : staffRow('unit', x, x.name, peso(x.dailyRate) + ' / day')).join('')}</div>` : ''}
     ${tours.length ? `<div class="acard"><h3>Tours & services</h3>${tours.map(x => adm ? otherRow('tour', x, x.name, peso(x.rate) + ' / ' + (x.rateUnit === 'group' ? 'group' : 'person')) : staffRow('tour', x, x.name, peso(x.rate))).join('')}</div>` : ''}
     ${!F && !stays.length && !units.length && !tours.length ? '<div class="empty">No listings yet. Ask Beyond Tech Solutions to add your listings.</div>' : ''}
@@ -562,6 +563,7 @@ function vListings() {
       } catch (e) { loading(false); await fresh().catch(() => {}); $('#ldErr').textContent = e.message; }
     };
   }
+  if (adm && stays.length) { window.ICAL_API = { get: sync => api('mIcal', { token: MP.token, sync }), save: (stayId, urls) => api('mSaveIcal', { token: MP.token, stayId, urls }) }; if (ICAL && !ICAL.stays.some(x => stays.some(y => y.id === x.id))) ICAL = null; icalFill(); }
   document.querySelectorAll('[data-ph]').forEach(inp => inp.onchange = async () => {
     const [kind, x] = inp.dataset.ph.split('|'), f = inp.files[0]; if (!f) return;
     loading(true, 'Uploading photo…');
