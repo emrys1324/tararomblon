@@ -851,6 +851,16 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     console.log('  ok - nights booked on Airbnb a moment ago are refused here (fresh sync at booking, no 15-minute wait)');
     const fr = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'online', lines: [{ type: 'stay', itemId: sid, checkin: ph(93), checkout: ph(94), guests: 2 }] });
     assert(fr.refs.length === 1, 'other nights still book normally');
+    /* approval: a request waits; meanwhile the nights are booked on Airbnb; the host can't approve them */
+    await ok('mListing', { token: hmgr, kind: 'stay', id: sid, fields: { instantBook: false } });
+    const rqA = await ok('createBooking', { token: cust, kind: 'stay', agree: true, request: true, message: 'Hi', lines: [{ type: 'stay', itemId: sid, checkin: ph(96), checkout: ph(98), guests: 2 }] });
+    globalThis.LIVE_ICS = [[90, 92], [97, 99]];
+    await fails('setStatus', { token: hmgr, ref: rqA.refs[0], status: 'Awaiting Payment' }, /no longer free.*booked on your other calendar/);
+    assert(DB.bookings.find(r => r.id === rqA.refs[0]).data.status === 'Requested', 'request stays open; the host is told the nights were booked elsewhere');
+    globalThis.LIVE_ICS = [[90, 92]];   /* freed on Airbnb */
+    await ok('setStatus', { token: hmgr, ref: rqA.refs[0], status: 'Awaiting Payment' });
+    assert(DB.bookings.find(r => r.id === rqA.refs[0]).data.status === 'Awaiting Payment', 'once the nights are free again the host can approve');
+    await ok('mListing', { token: hmgr, kind: 'stay', id: sid, fields: { instantBook: true } });
     await ok('adminSaveIcal', { token: admin, stayId: sid, urls: [] }); globalThis.LIVE_ICS = [];
   }
 
