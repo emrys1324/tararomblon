@@ -982,10 +982,16 @@ function checkoutFood() {
       if (st.ful !== 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card']);
       if (SET().transferEnabled) o.push(['transfer', 'Bank or e-wallet transfer (upload proof)']);
       const cur = (document.querySelector('input[name=pay]:checked') || {}).value;
-      $('#payOpts').innerHTML = o.map((x, i) => `<label><input type="radio" name="pay" value="${x[0]}" ${(cur ? cur === x[0] : i === 0) ? 'checked' : ''}> ${ic(x[0] === 'online' ? 'card' : x[0] === 'transfer' ? 'wallet' : x[0] === 'cod' ? 'cash' : 'store')} ${x[1]}</label>`).join('');
+      /* Cash on delivery not unlocked yet: show it locked, with the rule and how far the customer is */
+      const need = +SET().codMinCompleted || 0, done = window._myB ? Rules.completedCount(window._myB) : null;
+      const codLock = !codWhy ? '' : `<div class="codlock" data-codwhy><div class="cl1">${ic('cash')} <b>Cash on delivery</b><span class="clbadge">${ic('padlock', 12)} Locked</span></div>
+        ${done != null && done < need ? `<p>Cash on delivery unlocks after <b>${need} completed orders or bookings</b>. You have ${done} — ${need - done} more to go. Please pay online for now.</p>
+          <div class="clbar" role="progressbar" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${done}">${Array.from({ length: need }, (_, k) => `<i class="${k < done ? 'on' : ''}"></i>`).join('')}</div>`
+        : done == null && need ? `<p>Cash on delivery unlocks after <b>${need} completed orders or bookings</b>. Please pay online for now.</p>` : `<p>${esc(codWhy)}</p>`}</div>`;
+      $('#payOpts').innerHTML = o.map((x, i) => `<label><input type="radio" name="pay" value="${x[0]}" ${(cur ? cur === x[0] : i === 0) ? 'checked' : ''}> ${ic(x[0] === 'online' ? 'card' : x[0] === 'transfer' ? 'wallet' : x[0] === 'cod' ? 'cash' : 'store')} ${x[1]}</label>`).join('') + codLock;
       if (!document.querySelector('input[name=pay]:checked') && o.length) document.querySelector('input[name=pay]').checked = true;
       $('#ftrBox').style.display = (document.querySelector('input[name=pay]:checked') || {}).value === 'transfer' ? '' : 'none';
-      $('#codWhy').innerHTML = (codWhy ? `<div class="hint" data-codwhy>${ic('cash', 14)} ${esc(codWhy)}</div>` : '') + gcashNote((document.querySelector('input[name=pay]:checked') || {}).value, true);
+      $('#codWhy').innerHTML = gcashNote((document.querySelector('input[name=pay]:checked') || {}).value, true);
     };
     const quote = () => Pricing.food(CAT, { bizId: F.bizId, lines: cart.food, fulfillment: st.ful, lat: st.lat, lng: st.lng });
     const calc = () => {

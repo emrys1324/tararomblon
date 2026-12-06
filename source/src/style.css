@@ -833,3 +833,9 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .logopv{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line,#e7e2da);border-radius:12px;background:#fff;min-height:52px;font-family:'Libre Baskerville',Baskerville,Georgia,serif;font-weight:700;font-size:18px;color:var(--navy)}
 .logopv img{height:32px;max-width:150px;object-fit:contain}.logopv svg{width:30px;height:30px}
+/* checkout: cash on delivery shown locked until the customer has enough completed orders */
+.codlock{border:1.5px dashed #d9cfc2;border-radius:14px;padding:12px 14px;margin-top:8px;background:#faf7f2;color:var(--mute,#6b6b6b)}
+.codlock .cl1{display:flex;align-items:center;gap:8px;color:var(--navy)}.codlock .cl1 b{flex:1}
+.codlock .clbadge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#8a6d3b;background:#f3e6cf;border-radius:999px;padding:3px 9px}
+.codlock p{margin:6px 0 0;font-size:14px;line-height:1.45}.codlock p b{color:var(--navy)}
+.codlock .clbar{display:flex;gap:6px;margin-top:10px}.codlock .clbar i{flex:1;height:8px;border-radius:99px;background:#e7e0d5}.codlock .clbar i.on{background:var(--coral,#e8743b)}
