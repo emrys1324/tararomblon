@@ -1667,6 +1667,8 @@ async function showInstall() {
 (async function init() {
   if (DEMO) document.body.classList.add('demo');
   bootAppLogo();   /* header logo saved on this device: shown before the server answers */
+  /* live updates: new menu / prices / listings appear without reloading; a new app version reloads the page when it is safe */
+  Live.start({ onCatalog: async () => { await loadCatalog(); renderAll(); if (currentView === 'cart') renderCart(); } });
   if (isStandalone()) markInstalled();   /* opened from the home screen: never ask this phone to install again */
   await resumeFromPayment();
   if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

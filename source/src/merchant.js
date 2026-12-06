@@ -36,6 +36,7 @@ async function start(token, me) {
   const snap = snapGet('tr5_mc_' + me.email);
   if (snap && snap.bizId === cur.bizId) { mApply(snap); render(); reload(true).then(() => { const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel, .ov'); if (!typing) render(); }); }
   else { await reload(); render(); }
+  Live.start({ unsaved: () => ldDirty() || !!document.querySelector('.mpanel textarea:focus'), onCatalog: async () => { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); if (!ldDirty()) { MP.ld = null; render(); } } });
   Notif.start(token, 'm_' + me.email + (access.length > 1 ? '_' + cur.bizId : ''), async () => { await reload(true); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel'); if (!typing) render(); });
 }
 /* switch to another business this user has access to */

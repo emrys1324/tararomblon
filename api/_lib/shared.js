@@ -545,7 +545,13 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
+var BUILD_ID = '20261206114032';
 function createCore(env) {
+  /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
+  if (env.db && env.db.kvPut && !env.db._catver) {
+    var kvPut0 = env.db.kvPut.bind(env.db); env.db._catver = true;
+    env.db.kvPut = async function (k, v) { var r = await kvPut0(k, v); if (k === 'catalog') { try { await kvPut0('catver', String(Date.now())); } catch (x) { } } return r; };
+  }
   /* ===== core module: helpers shared by every module (auth, orders, payments, notifications) and common actions ===== */
   var T = { cust: 'customers', staff: 'staff', book: 'bookings', thr: 'threads', msg: 'messages', ev: 'events', app: 'applications', pay: 'payouts', pts: 'points' };
   function err(m) { throw new Error(m); }
@@ -1376,6 +1382,8 @@ function createCore(env) {
     return { thread: t, messages: (await env.db.all(T.msg)).filter(function (m) { return m.threadId === t.id; }).sort(function (a, b) { return a.at.localeCompare(b.at); }) };
   };
   A.send = async function (p) { return await sendMsg(await auth(p.token), p); };
+  /* live updates: open pages ask every few seconds which app version is deployed and when the catalog last changed (one tiny read) */
+  A.ver = async function () { return { build: BUILD_ID, cat: String((await env.db.kvGet('catver')) || '') }; };
   A.feed = async function (p) {
     var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers(); try { await sweepSched(); } catch (x) { console.error('sweepSched', x.message); }
     if (who.role === 'rider') await patch(T.staff, who.rec.id || who.email, function (r) { r.lastSeen = now(); });

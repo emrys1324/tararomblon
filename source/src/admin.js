@@ -40,6 +40,7 @@ async function start(token, me) {
   if (snap && snap.r) { AD.data = snap.r; AD.staff = clone(snap.r.staff); AD.queues = snap.queues; AD.checks = snap.checks; renderPortal();
     reload(true).then(() => { const a = document.activeElement, typing = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName), sheet = $('#ov') && $('#ov').classList.contains('show'); if (!ADM.edited && !typing && !sheet) renderPortal(); }); }
   else { await reload(); renderPortal(); }
+  Live.start({ unsaved: () => ADM.dirty || ADM.edited, onCatalog: async () => { if (ADM.dirty || ADM.edited) return; const r = await api('getCatalog'); if (r.catalog) { CAT = Pricing.norm(r.catalog); ADM.draft = clone(CAT); snapSet('tr_cat_cache_a', { cat: r.catalog, ai: r.ai || null }); renderPortal(); } } });
   Notif.start(token, 'a_' + me.email, async () => { if (!ADM.edited) { await reload(true); renderPortal(); } });
 }
 function signOutStaff() { store('tr5_staff_admin', null); snapClear('tr5_ac_'); Notif.stop(); location.reload(); }

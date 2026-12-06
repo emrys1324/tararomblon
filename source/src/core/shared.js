@@ -828,6 +828,8 @@
     return { thread: t, messages: (await env.db.all(T.msg)).filter(function (m) { return m.threadId === t.id; }).sort(function (a, b) { return a.at.localeCompare(b.at); }) };
   };
   A.send = async function (p) { return await sendMsg(await auth(p.token), p); };
+  /* live updates: open pages ask every few seconds which app version is deployed and when the catalog last changed (one tiny read) */
+  A.ver = async function () { return { build: BUILD_ID, cat: String((await env.db.kvGet('catver')) || '') }; };
   A.feed = async function (p) {
     var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers(); try { await sweepSched(); } catch (x) { console.error('sweepSched', x.message); }
     if (who.role === 'rider') await patch(T.staff, who.rec.id || who.email, function (r) { r.lastSeen = now(); });

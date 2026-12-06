@@ -14,4 +14,10 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
+var BUILD_ID = '/*BUILD*/';
 function createCore(env) {
+  /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
+  if (env.db && env.db.kvPut && !env.db._catver) {
+    var kvPut0 = env.db.kvPut.bind(env.db); env.db._catver = true;
+    env.db.kvPut = async function (k, v) { var r = await kvPut0(k, v); if (k === 'catalog') { try { await kvPut0('catver', String(Date.now())); } catch (x) { } } return r; };
+  }

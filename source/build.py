@@ -8,7 +8,12 @@ css=R('style.css');pricing=R('pricing.js');rules=R('rules.js')
 # server logic: one createCore() assembled from per-module files (src/core/): shared helpers, then each module's actions
 CORE_PARTS=['_head.js','shared.js','customer.js','merchant.js','rider.js','admin.js','_tail.js']
 core=''.join(R('core/'+f) for f in CORE_PARTS)
+# every build gets an id: open pages compare it with the server's and reload themselves after a deploy
+import time
+BUILD=time.strftime('%Y%m%d%H%M%S')
+core=core.replace("'/*BUILD*/'", repr(BUILD))
 common=R('common_head.js')+'\n'+R('common_api.js')+'\n'+R('common_ui.js')
+common=common.replace("'/*BUILD*/'", repr(BUILD))
 APIDEMO="  apiUrl: '',"; APILIVE="  apiUrl: '/api',"
 assert APIDEMO in common
 PAGES=[('template.html',R('app_body.js'),'index.html','',''),

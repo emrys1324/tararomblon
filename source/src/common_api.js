@@ -350,3 +350,35 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
     r.readAsDataURL(file);
   });
 }
+
+/* ===== Live updates: no browser refresh needed =====
+   Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
+   - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
+   - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
+const APP_BUILD = '/*BUILD*/';
+const Live = {
+  cat: null, timer: null, pending: false, opts: {},
+  start(opts) {
+    if (DEMO || this.timer) return; this.opts = opts || {};
+    this.timer = setInterval(() => this.check(), 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
+    window.addEventListener('focus', () => this.check());
+    setTimeout(() => this.check(), 4000);
+  },
+  busy() {
+    const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button';
+    const sheet = document.querySelector('#ov.show, .ov.show');
+    return !!(typing || sheet || (this.opts.unsaved && this.opts.unsaved()));
+  },
+  async check() {
+    if (document.hidden || this.checking) return; this.checking = true;
+    try {
+      const r = await api('ver');
+      if (r.build && APP_BUILD && r.build !== APP_BUILD && /^\d{14}$/.test(APP_BUILD)) { this.pending = true; this.reloadWhenSafe(); }
+      if (this.cat == null) this.cat = r.cat;
+      else if (r.cat !== this.cat) { this.cat = r.cat; this.catWhenSafe(); }
+    } catch (e) { } finally { this.checking = false; }
+  },
+  reloadWhenSafe() { clearTimeout(this.rt); if (!this.busy()) { location.reload(); return; } this.rt = setTimeout(() => this.reloadWhenSafe(), 3000); },
+  catWhenSafe() { clearTimeout(this.ct); if (this.busy()) { this.ct = setTimeout(() => this.catWhenSafe(), 3000); return; } if (this.opts.onCatalog) Promise.resolve(this.opts.onCatalog()).catch(() => {}); }
+};

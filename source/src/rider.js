@@ -24,6 +24,7 @@ async function start(token, me) {
   $('#who').innerHTML = `<span>${esc(me.name || me.email)}</span><button class="link" onclick="signOutStaff()">Sign out</button>`; $('#bellSlot').innerHTML = bellBtn(); $('#ptitle').textContent = 'Deliveries';
   const snap = snapGet('tr5_rc_' + me.email);
   if (snap) { rApply(snap.o, snap.t); render(); reload(true).then(render); } else { await reload(); render(); }
+  Live.start({ onCatalog: async () => { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); render(); } });
   Notif.start(token, 'r_' + me.email, async () => { await reload(true); render(); });
   clearInterval(RP.timer); RP.timer = setInterval(async () => { if (!document.hidden && !$('#ov').classList.contains('show')) { await reload(true); render(); } }, DEMO ? 8000 : (RP.me && RP.me.available ? 12000 : 30000));
 }

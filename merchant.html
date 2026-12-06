@@ -1505,7 +1505,13 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
+var BUILD_ID = '20261206114032';
 function createCore(env) {
+  /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
+  if (env.db && env.db.kvPut && !env.db._catver) {
+    var kvPut0 = env.db.kvPut.bind(env.db); env.db._catver = true;
+    env.db.kvPut = async function (k, v) { var r = await kvPut0(k, v); if (k === 'catalog') { try { await kvPut0('catver', String(Date.now())); } catch (x) { } } return r; };
+  }
   /* ===== core module: helpers shared by every module (auth, orders, payments, notifications) and common actions ===== */
   var T = { cust: 'customers', staff: 'staff', book: 'bookings', thr: 'threads', msg: 'messages', ev: 'events', app: 'applications', pay: 'payouts', pts: 'points' };
   function err(m) { throw new Error(m); }
@@ -2336,6 +2342,8 @@ function createCore(env) {
     return { thread: t, messages: (await env.db.all(T.msg)).filter(function (m) { return m.threadId === t.id; }).sort(function (a, b) { return a.at.localeCompare(b.at); }) };
   };
   A.send = async function (p) { return await sendMsg(await auth(p.token), p); };
+  /* live updates: open pages ask every few seconds which app version is deployed and when the catalog last changed (one tiny read) */
+  A.ver = async function () { return { build: BUILD_ID, cat: String((await env.db.kvGet('catver')) || '') }; };
   A.feed = async function (p) {
     var who = await auth(p.token), aud = myAud(who), since = p.since || ''; await sweepOffers(); try { await sweepSched(); } catch (x) { console.error('sweepSched', x.message); }
     if (who.role === 'rider') await patch(T.staff, who.rec.id || who.email, function (r) { r.lastSeen = now(); });
@@ -4394,6 +4402,38 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
   });
 }
 
+/* ===== Live updates: no browser refresh needed =====
+   Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
+   - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
+   - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
+const APP_BUILD = '20261206114032';
+const Live = {
+  cat: null, timer: null, pending: false, opts: {},
+  start(opts) {
+    if (DEMO || this.timer) return; this.opts = opts || {};
+    this.timer = setInterval(() => this.check(), 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
+    window.addEventListener('focus', () => this.check());
+    setTimeout(() => this.check(), 4000);
+  },
+  busy() {
+    const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button';
+    const sheet = document.querySelector('#ov.show, .ov.show');
+    return !!(typing || sheet || (this.opts.unsaved && this.opts.unsaved()));
+  },
+  async check() {
+    if (document.hidden || this.checking) return; this.checking = true;
+    try {
+      const r = await api('ver');
+      if (r.build && APP_BUILD && r.build !== APP_BUILD && /^\d{14}$/.test(APP_BUILD)) { this.pending = true; this.reloadWhenSafe(); }
+      if (this.cat == null) this.cat = r.cat;
+      else if (r.cat !== this.cat) { this.cat = r.cat; this.catWhenSafe(); }
+    } catch (e) { } finally { this.checking = false; }
+  },
+  reloadWhenSafe() { clearTimeout(this.rt); if (!this.busy()) { location.reload(); return; } this.rt = setTimeout(() => this.reloadWhenSafe(), 3000); },
+  catWhenSafe() { clearTimeout(this.ct); if (this.busy()) { this.ct = setTimeout(() => this.catWhenSafe(), 3000); return; } if (this.opts.onCatalog) Promise.resolve(this.opts.onCatalog()).catch(() => {}); }
+};
+
 
 /* ================= ICONS (SVG, no emojis) ================= */
 const ICONS = {
@@ -4516,7 +4556,7 @@ const Notif = {
     Push.start(() => this.token);
     this.token = token; this.key = 'tr5_notif_' + key; this.onEvents = onEvents;
     const s = store(this.key) || {}; this.items = s.items || []; this.unread = s.unread || 0; this.since = s.since || new Date(Date.now() - 3 * 864e5).toISOString();
-    this.badge(); clearInterval(this.timer); this.poll(); this.timer = setInterval(() => this.poll(), DEMO ? 8000 : 20000);
+    this.badge(); clearInterval(this.timer); this.poll(); this.timer = setInterval(() => this.poll(), DEMO ? 8000 : 10000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
   },
   stop() { clearInterval(this.timer); this.token = null; },
@@ -4891,6 +4931,7 @@ async function start(token, me) {
   const snap = snapGet('tr5_mc_' + me.email);
   if (snap && snap.bizId === cur.bizId) { mApply(snap); render(); reload(true).then(() => { const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel, .ov'); if (!typing) render(); }); }
   else { await reload(); render(); }
+  Live.start({ unsaved: () => ldDirty() || !!document.querySelector('.mpanel textarea:focus'), onCatalog: async () => { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); if (!ldDirty()) { MP.ld = null; render(); } } });
   Notif.start(token, 'm_' + me.email + (access.length > 1 ? '_' + cur.bizId : ''), async () => { await reload(true); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel'); if (!typing) render(); });
 }
 /* switch to another business this user has access to */

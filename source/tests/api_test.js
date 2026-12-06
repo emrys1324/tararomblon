@@ -842,6 +842,15 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await icalFn(irq, irs); assert(irs.code === 200 && /BEGIN:VCALENDAR/.test(irs.body) && irs.body.includes('DTSTART;VALUE=DATE:' + ph(44).replace(/-/g, '')) && !irs.body.includes(ph(40).replace(/-/g, '')), 'export link lists Tara Romblon bookings for Airbnb (not the imported ones)');
   const irs2 = mkRes(); irs2.send = function (t) { this.body = t; return this; }; await icalFn({ method: 'GET', query: { stay: sid, key: 'wrong' }, headers: {} }, irs2); assert(irs2.code === 404, 'export link needs its secret key');
 
+  console.log('Live updates: app version + catalog stamp');
+  {
+    const v1 = await ok('ver');
+    assert(/^\d{14}$/.test(v1.build), 'server reports the deployed build id: ' + v1.build);
+    await ok('mListing', { token: hmgr, kind: 'stay', id: sid, fields: { instantBook: true } });
+    const v2 = await ok('ver'); assert(v2.cat && v2.cat !== v1.cat, 'a merchant listing change bumps the catalog stamp');
+    const v3 = await ok('ver'); assert(v3.cat === v2.cat, 'stamp stays the same when nothing changed (pages do nothing)');
+  }
+
   console.log('Booking triggers Sync now for that listing');
   {
     globalThis.LIVE_ICS = [];

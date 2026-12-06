@@ -120,7 +120,7 @@ const Notif = {
     Push.start(() => this.token);
     this.token = token; this.key = 'tr5_notif_' + key; this.onEvents = onEvents;
     const s = store(this.key) || {}; this.items = s.items || []; this.unread = s.unread || 0; this.since = s.since || new Date(Date.now() - 3 * 864e5).toISOString();
-    this.badge(); clearInterval(this.timer); this.poll(); this.timer = setInterval(() => this.poll(), DEMO ? 8000 : 20000);
+    this.badge(); clearInterval(this.timer); this.poll(); this.timer = setInterval(() => this.poll(), DEMO ? 8000 : 10000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
   },
   stop() { clearInterval(this.timer); this.token = null; },
