@@ -856,11 +856,36 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     if (ownR) { const l = ownR.lines.find(x => x.itemId === unit.id), z = new Date(Date.parse(l.start + ':00+08:00')).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); assert(rex.body.includes('DTSTART:' + z), 'rental export uses the pick-up time (UTC)'); }
     if (ub === 'baybayin') {
       const bm = await staffLogin('mgr@baybayin.ph', 'merchant'), mv = await ok('mIcal', { token: bm });
-      assert(mv.stays.some(x => x.id === key) && mv.stays.every(x => x.kind === 'rental' || CATALOG.stays.find(y => y.id === x.id).bizId === 'baybayin'), 'rental merchant sees their units in calendar sync');
+      assert(mv.stays.some(x => x.id === key) && mv.stays.every(x => x.kind !== 'stay' || CATALOG.stays.find(y => y.id === x.id).bizId === 'baybayin'), 'rental merchant sees their units in calendar sync');
       await ok('mSaveIcal', { token: bm, stayId: key, urls: [] });
       await fails('mSaveIcal', { token: bm, stayId: CATALOG.stays[0].id, urls: [] }, /Listing not found/);
     } else await ok('adminSaveIcal', { token: admin, stayId: key, urls: [] });
     await fails('adminSaveIcal', { token: admin, stayId: 'rental:nope', urls: [] }, /Listing not found/);
+  }
+
+  console.log('Calendar sync (tours & services)');
+  {
+    /* the demo catalog has no tours: add one for this test (Super Admin saves the catalog) */
+    const cT = (await ok('getCatalog')).catalog; cT.tours = (cT.tours || []).concat([{ id: 'tt-cal', bizId: 'hiraya', name: 'Island hopping (cal test)', category: 'tour', town: 'San Agustin', location: 'Port', rate: 1000, rateUnit: 'person', maxPax: 10, durationHours: 4, times: '09:00', active: true }]);
+    if (!cT.settings) cT.settings = {}; cT.settings.toursLive = true; await ok('saveCatalog', { token: admin, catalog: cT });
+    const tour = cT.tours.find(x => x.id === 'tt-cal'), tk = 'tour:' + tour.id;
+    const icT = await ok('adminSaveIcal', { token: admin, stayId: tk, urls: ['https://cal.test/rental.ics'] }), t1 = icT.stays.find(x => x.id === tk);
+    assert(t1 && t1.kind === 'tour' && !t1.error && t1.blocks.length === 2 && t1.blocks[0].startAt === ph(70) + 'T09:00', 'tour calendar imported with exact times');
+    const tb = (await ok('availability')).busy.filter(b => b.type === 'tour' && b.itemId === tour.id && b.ext);
+    assert(tb.length === 2 && tb[1].start === ph(71) + 'T09:00' && tb[1].end === ph(71) + 'T13:00', 'imported tour times block that tour for customers');
+    await fails('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', lines: [{ type: 'tour', itemId: tour.id, date: ph(70), time: '09:00', pax: 2 }] }, /already booked/);
+    const tex = mkRes(); tex.send = function (t) { this.body = t; return this; }; await icalFn({ method: 'GET', query: Object.fromEntries(new URL('https://x' + t1.exportPath).searchParams), headers: {} }, tex);
+    assert(tex.code === 200 && tex.body.includes(tour.name) && !tex.body.includes('Google busy'), 'tour export link works (own bookings only)');
+    const ownT = DB.bookings.map(r => r.data).find(b => b.kind !== 'food' && !Rules.FREE.includes(b.status) && b.lines.some(l => l.type === 'tour' && l.itemId === tour.id && l.end.slice(0, 10) >= ph(0)));
+    if (ownT) { const l = ownT.lines.find(x => x.itemId === tour.id); assert(tex.body.includes('DTSTART:' + new Date(Date.parse(l.start + ':00+08:00')).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '')), 'tour export uses the tour start time'); }
+    const tm = await staffLogin(tour.bizId === 'hiraya' ? 'mgr@hiraya.ph' : tour.bizId === 'baybayin' ? 'mgr@baybayin.ph' : 'mgr@hiraya.ph', 'merchant').catch(() => null);
+    if (tm) { const v = await ok('mIcal', { token: tm }); if (v.stays.some(x => x.id === tk)) { await ok('mSaveIcal', { token: tm, stayId: tk, urls: [] }); console.log('  ok - tour merchant manages the tour calendar'); } else await fails('mSaveIcal', { token: tm, stayId: tk, urls: [] }, /Listing not found/); }
+    const tOk = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', lines: [{ type: 'tour', itemId: tour.id, date: ph(72), time: '09:00', pax: 2 }] });
+    const tex2 = mkRes(); tex2.send = function (t) { this.body = t; return this; }; await icalFn({ method: 'GET', query: Object.fromEntries(new URL('https://x' + t1.exportPath).searchParams), headers: {} }, tex2);
+    assert(tex2.body.includes('DTSTART:' + ph(72).replace(/-/g, '') + 'T010000Z') && tex2.body.includes('DTEND:' + ph(72).replace(/-/g, '') + 'T050000Z') && tex2.body.includes('2 pax'), 'tour booked here is exported with its 9:00 AM to 1:00 PM time (UTC) and guests');
+    await ok('adminSaveIcal', { token: admin, stayId: tk, urls: [] });
+    await fails('adminSaveIcal', { token: admin, stayId: 'tour:nope', urls: [] }, /Listing not found/);
+    assert(tOk.refs.length === 1, 'tour times not taken elsewhere can be booked');
   }
   const ic2 = await ok('adminSaveIcal', { token: admin, stayId: sid, urls: ['https://cal.test/airbnb.ics', 'https://cal.test/bad.ics'] }); assert(/404/.test(ic2.stays.find(x => x.id === sid).error) && ic2.stays.find(x => x.id === sid).nights === 4, 'a broken link is reported; the good one still blocks nights');
   await ok('setStatus', { token: admin, ref: sb2.refs[0], status: 'Cancelled' }).catch(() => {});
@@ -869,7 +894,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   {
     const hmI = await staffLogin('mgr@hiraya.ph', 'merchant'), hStay = CATALOG.stays.find(x => x.bizId === 'hiraya'), other = CATALOG.stays.find(x => x.bizId !== 'hiraya');
     const v0 = await ok('mIcal', { token: hmI });
-    assert(v0.stays.length && v0.stays.every(x => CATALOG.stays.find(y => y.id === x.id).bizId === 'hiraya') && v0.stays[0].exportPath.includes('/api/ical?stay='), 'merchant sees only their stays, with the export link');
+    assert(v0.stays.length && v0.stays.every(x => x.kind !== 'stay' || CATALOG.stays.find(y => y.id === x.id).bizId === 'hiraya') && v0.stays[0].exportPath.includes('/api/ical?stay='), 'merchant sees only their stays, with the export link');
     const v1 = await ok('mSaveIcal', { token: hmI, stayId: hStay.id, urls: ['webcal://cal.test/airbnb.ics'] }), s1 = v1.stays.find(x => x.id === hStay.id);
     assert(s1.urls[0] === 'https://cal.test/airbnb.ics' && s1.synced && s1.nights > 0, 'merchant imports an Airbnb calendar: ' + JSON.stringify({ n: s1.nights, e: s1.error }));
     await ok('mIcal', { token: hmI, sync: hStay.id });

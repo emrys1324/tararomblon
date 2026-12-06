@@ -509,6 +509,7 @@ function vListings() {
     ${units.length ? `<div class="acard"><h3>Rental units</h3>${units.map(x => adm ? otherRow('unit', x, x.name, peso(x.dailyRate) + ' / day · ' + peso(x.hourlyRate) + ' / extra hour') : staffRow('unit', x, x.name, peso(x.dailyRate) + ' / day')).join('')}</div>` : ''}
     ${adm ? units.map(x => `<div class="acard" data-ical="rental:${esc(x.id)}"><h3>${ic('cal')} Calendar sync · ${esc(x.name)}</h3><p class="meta">Loading…</p></div>`).join('') : ''}
     ${tours.length ? `<div class="acard"><h3>Tours & services</h3>${tours.map(x => adm ? otherRow('tour', x, x.name, peso(x.rate) + ' / ' + (x.rateUnit === 'group' ? 'group' : 'person')) : staffRow('tour', x, x.name, peso(x.rate))).join('')}</div>` : ''}
+    ${adm ? tours.map(x => `<div class="acard" data-ical="tour:${esc(x.id)}"><h3>${ic('cal')} Calendar sync · ${esc(x.name)}</h3><p class="meta">Loading…</p></div>`).join('') : ''}
     ${!F && !stays.length && !units.length && !tours.length ? '<div class="empty">No listings yet. Ask Beyond Tech Solutions to add your listings.</div>' : ''}
     ${adm && (F || stays.length || units.length || tours.length) ? `<div class="savebar ${dirty ? 'dirty' : ''}" id="ldBar"><span id="ldMsg">${dirty ? 'You have unsaved changes' : 'All changes saved'}</span><div class="err" id="ldErr"></div><button class="btn ghost" id="ldDiscard" ${dirty ? '' : 'disabled'}>Discard</button><button class="btn" id="ldSave" ${dirty ? '' : 'disabled'}>Save all changes</button></div>` : ''}`;
   const fresh = async () => { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); };
@@ -564,7 +565,7 @@ function vListings() {
       } catch (e) { loading(false); await fresh().catch(() => {}); $('#ldErr').textContent = e.message; }
     };
   }
-  if (adm && (stays.length || units.length)) { window.ICAL_API = { get: sync => api('mIcal', { token: MP.token, sync }), save: (stayId, urls) => api('mSaveIcal', { token: MP.token, stayId, urls }) }; if (ICAL && !ICAL.stays.some(x => stays.some(y => y.id === x.id) || units.some(y => 'rental:' + y.id === x.id))) ICAL = null; icalFill(); }
+  if (adm && (stays.length || units.length || tours.length)) { window.ICAL_API = { get: sync => api('mIcal', { token: MP.token, sync }), save: (stayId, urls) => api('mSaveIcal', { token: MP.token, stayId, urls }) }; if (ICAL && !ICAL.stays.some(x => stays.some(y => y.id === x.id) || units.some(y => 'rental:' + y.id === x.id) || tours.some(y => 'tour:' + y.id === x.id))) ICAL = null; icalFill(); }
   document.querySelectorAll('[data-ph]').forEach(inp => inp.onchange = async () => {
     const [kind, x] = inp.dataset.ph.split('|'), f = inp.files[0]; if (!f) return;
     loading(true, 'Uploading photo…');
