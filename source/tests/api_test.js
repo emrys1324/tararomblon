@@ -465,18 +465,19 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(!Pricing.hoursOpen(H, at('2026-12-09', '12:00')) && Pricing.hoursOpen(null, at('2026-12-09', '12:00')), 'closed day; no hours saved = always open');
     assert(Pricing.nextOpen(H, at('2026-12-07', '06:00')) === '8:00 AM' && Pricing.nextOpen(H, at('2026-12-07', '21:00')) === 'tomorrow 6:00 PM' && Pricing.nextOpen(H, at('2026-12-09', '12:00')) === 'tomorrow 8:00 AM', 'next opening text');
     const C = { businesses: [{ id: 'x', hours: H }] }, Fx = { bizId: 'x', storeName: 'X', deliveryEnabled: true, pickupEnabled: true };
-    const dc = Pricing.deliveryNow(C, Fx, at('2026-12-07', '21:00'));
-    assert(!dc.ok && /closed now, so delivery is off until tomorrow 6:00 PM. You can still order for pick-up/.test(dc.msg), 'delivery off outside hours: ' + dc.msg);
-    assert(Pricing.deliveryNow(C, Fx, at('2026-12-07', '12:00')).ok && Pricing.deliveryNow(C, Object.assign({}, Fx, { deliveryAnyTime: true }), at('2026-12-07', '21:00')).ok, 'on during hours, or any time when the merchant chose so');
-    /* server: a store closed every day takes pick-up orders but not delivery */
+    const dc = Pricing.storeNow(C, Fx, at('2026-12-07', '21:00'));
+    assert(!dc.open && dc.msg === 'X is closed now. It opens tomorrow 6:00 PM.' && Pricing.storeNow(C, Fx, at('2026-12-07', '06:00')).msg === 'X is closed now. It opens at 8:00 AM.', 'store closed outside hours: ' + dc.msg);
+    assert(!Pricing.deliveryNow(C, Fx, at('2026-12-07', '21:00')).ok, 'no delivery while closed');
+    assert(Pricing.storeNow(C, Fx, at('2026-12-07', '12:00')).open && Pricing.storeNow(C, Object.assign({}, Fx, { alwaysOpen: true }), at('2026-12-07', '21:00')).open, 'open during hours, or any time when the merchant turned automatic closing off');
+    assert(!Pricing.storeNow(C, Object.assign({}, Fx, { open: false }), at('2026-12-07', '12:00')).open, '"Accepting orders" off still closes the store during hours');
+    /* server: a store closed every day takes no orders at all */
     const allClosed = {}; ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].forEach(d => allClosed[d] = { closed: true });
-    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', hours: allClosed, deliveryAnyTime: false } });
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', hours: allClosed, alwaysOpen: false } });
     const it0 = Pricing.store((await ok('getCatalog')).catalog, 'pahuway').items.find(i => i.available !== false);
-    await fails('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'delivery', payMethod: 'cod', lat: 12.5720, lng: 122.1330, landmark: 'Near plaza', lines: [{ itemId: it0.id, qty: 1, addons: [] }] }, /closed now, so delivery is off/);
-    const pk = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: it0.id, qty: 1, addons: [] }] });
-    await api('custCancel', { token: cust, ref: pk.refs[0], reason: 'test' }).catch(() => {});
-    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', hours: { mon: { open: '07:00', close: '21:00' }, sun: { closed: true } }, deliveryAnyTime: true } });   /* the rest of the tests deliver at any hour */
-    assert(Pricing.store((await ok('getCatalog')).catalog, 'pahuway').deliveryAnyTime === true, 'merchant can keep delivery on at any hour');
+    await fails('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'delivery', payMethod: 'cod', lat: 12.5720, lng: 122.1330, landmark: 'Near plaza', lines: [{ itemId: it0.id, qty: 1, addons: [] }] }, /Pahuway Café is closed now/);
+    await fails('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: it0.id, qty: 1, addons: [] }] }, /Pahuway Café is closed now/);
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', hours: { mon: { open: '07:00', close: '21:00' }, sun: { closed: true } }, alwaysOpen: true } });   /* the rest of the tests order at any hour */
+    assert(Pricing.store((await ok('getCatalog')).catalog, 'pahuway').alwaysOpen === true, 'merchant can turn automatic closing off');
   }
   LV.customers = [{ id: 'lv1', name: 'Ana', email: 'ana@mail.com', total_points: 120 }];
   await ok('mSaveLoyverse', { token: pm2, loyverseToken: 'lvtok' });

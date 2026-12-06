@@ -376,7 +376,7 @@
       var ok = (pm === 'cod' && p.fulfillment === 'delivery' && F.codEnabled) || (pm === 'pickup' && p.fulfillment === 'pickup') || (pm === 'online' && F.onlineEnabled) || (pm === 'transfer' && st.transferEnabled);
       if (!ok) err('That payment option is not available.');
       if (p.fulfillment === 'delivery' && (p.lat == null || p.lng == null || !isFinite(+p.lat) || !isFinite(+p.lng))) err('Pin your delivery location on the map.');
-      var q = Pricing.food(cat, { bizId: p.bizId, lines: p.lines, fulfillment: p.fulfillment, lat: p.lat, lng: p.lng }); if (q.error) err(q.error); if (p.fulfillment === 'delivery') { var dn = Pricing.deliveryNow(cat, Pricing.store(cat, p.bizId), now()); if (!dn.ok) err(dn.msg); }
+      var q = Pricing.food(cat, { bizId: p.bizId, lines: p.lines, fulfillment: p.fulfillment, lat: p.lat, lng: p.lng }); if (q.error) err(q.error); var sn = Pricing.storeNow(cat, Pricing.store(cat, p.bizId), now()); if (!sn.open) err(sn.msg);
       /* cash on delivery is for orders up to the ceiling (P500): a bigger order is paid online with GCash / HitPay automatically */
       if (pm === 'cod' && +st.codMax > 0 && q.total > +st.codMax + 1e-9) { if (!F.onlineEnabled) err('Cash on delivery is for orders up to P' + st.codMax + '. Please make your order smaller.'); pm = 'online'; }
       if (pm === 'cod') { var cb = Rules.codBlock(st, Rules.completedCount(await allBookings(), who.email), q.total, me.created); if (cb) err(cb); }

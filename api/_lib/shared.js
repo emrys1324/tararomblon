@@ -116,13 +116,18 @@ var Pricing = {
       return (i === 0 ? '' : i === 1 ? 'tomorrow ' : d.charAt(0).toUpperCase() + d.slice(1) + ' ') + fmt(h.open); }
     return '';
   },
-  /* delivery turns off by itself outside the store's opening hours (unless the merchant chose "any time") */
+  /* the store takes orders only when "Accepting orders" is on AND it is within its opening hours (unless the merchant chose to ignore the hours) */
+  storeNow: function (cat, F, iso) {
+    if (!F) return { open: false, msg: 'This store is not available.' };
+    if (F.open === false) return { open: false, manual: true, msg: (F.storeName || 'This store') + ' is not accepting orders right now.' };
+    var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
+    if (F.alwaysOpen || F.deliveryAnyTime || !H || Pricing.hoursOpen(H, iso)) return { open: true };
+    var nx = Pricing.nextOpen(H, iso);
+    return { open: false, closed: true, next: nx, msg: (F.storeName || 'This store') + ' is closed now.' + (nx ? ' It opens ' + (/^\d/.test(nx) ? 'at ' : '') + nx + '.' : '') };
+  },
   deliveryNow: function (cat, F, iso) {
     if (!F || !F.deliveryEnabled) return { ok: false, off: true, msg: 'Delivery is not available right now.' };
-    var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
-    if (F.deliveryAnyTime || !H || Pricing.hoursOpen(H, iso)) return { ok: true };
-    var nx = Pricing.nextOpen(H, iso);
-    return { ok: false, closed: true, next: nx, msg: (F.storeName || 'This store') + ' is closed now, so delivery is off' + (nx ? ' until ' + nx : '') + '.' + (F.pickupEnabled ? ' You can still order for pick-up.' : '') };
+    var sn = Pricing.storeNow(cat, F, iso); return sn.open ? { ok: true } : { ok: false, closed: !!sn.closed, next: sn.next, msg: sn.msg };
   },
   bands: function (food) { return (food.matrix || []).slice().sort(function (a, b) { return a.upToKm - b.upToKm; }); },
   deliveryFee: function (food, km) {
@@ -919,7 +924,7 @@ function createCore(env) {
       var ok = (pm === 'cod' && p.fulfillment === 'delivery' && F.codEnabled) || (pm === 'pickup' && p.fulfillment === 'pickup') || (pm === 'online' && F.onlineEnabled) || (pm === 'transfer' && st.transferEnabled);
       if (!ok) err('That payment option is not available.');
       if (p.fulfillment === 'delivery' && (p.lat == null || p.lng == null || !isFinite(+p.lat) || !isFinite(+p.lng))) err('Pin your delivery location on the map.');
-      var q = Pricing.food(cat, { bizId: p.bizId, lines: p.lines, fulfillment: p.fulfillment, lat: p.lat, lng: p.lng }); if (q.error) err(q.error); if (p.fulfillment === 'delivery') { var dn = Pricing.deliveryNow(cat, Pricing.store(cat, p.bizId), now()); if (!dn.ok) err(dn.msg); }
+      var q = Pricing.food(cat, { bizId: p.bizId, lines: p.lines, fulfillment: p.fulfillment, lat: p.lat, lng: p.lng }); if (q.error) err(q.error); var sn = Pricing.storeNow(cat, Pricing.store(cat, p.bizId), now()); if (!sn.open) err(sn.msg);
       /* cash on delivery is for orders up to the ceiling (P500): a bigger order is paid online with GCash / HitPay automatically */
       if (pm === 'cod' && +st.codMax > 0 && q.total > +st.codMax + 1e-9) { if (!F.onlineEnabled) err('Cash on delivery is for orders up to P' + st.codMax + '. Please make your order smaller.'); pm = 'online'; }
       if (pm === 'cod') { var cb = Rules.codBlock(st, Rules.completedCount(await allBookings(), who.email), q.total, me.created); if (cb) err(cb); }
@@ -1902,7 +1907,7 @@ function createCore(env) {
       if (!(z.rewards.pesoPerPoint > 0) || !(z.rewards.pointValue > 0) || !(z.rewards.redeemStep > 0)) err('Peso per point, point value and redeem step must be more than zero.'); }
     var st = Pricing.store(cat, z.id);
     if (st) { st.storeName = z.name; if (z.address) st.address = z.address; if (z.town) st.town = z.town;
-      ['deliveryEnabled', 'pickupEnabled', 'codEnabled', 'onlineEnabled'].forEach(function (k) { if (f[k] != null) st[k] = !!f[k]; }); if (f.deliveryAnyTime != null) st.deliveryAnyTime = !!f.deliveryAnyTime;
+      ['deliveryEnabled', 'pickupEnabled', 'codEnabled', 'onlineEnabled'].forEach(function (k) { if (f[k] != null) st[k] = !!f[k]; }); if (f.alwaysOpen != null) { st.alwaysOpen = !!f.alwaysOpen; delete st.deliveryAnyTime; }
       if (z.hours) st.hours = hoursText(z.hours); }
     if (f.checkInTime || f.checkOutTime) cat.stays.forEach(function (x) { if (x.bizId === z.id) { if (f.checkInTime) x.checkInTime = str(f.checkInTime, 20); if (f.checkOutTime) x.checkOutTime = str(f.checkOutTime, 20); } });
     await env.db.kvPut('catalog', cat);

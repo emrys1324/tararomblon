@@ -115,13 +115,18 @@ var Pricing = {
       return (i === 0 ? '' : i === 1 ? 'tomorrow ' : d.charAt(0).toUpperCase() + d.slice(1) + ' ') + fmt(h.open); }
     return '';
   },
-  /* delivery turns off by itself outside the store's opening hours (unless the merchant chose "any time") */
+  /* the store takes orders only when "Accepting orders" is on AND it is within its opening hours (unless the merchant chose to ignore the hours) */
+  storeNow: function (cat, F, iso) {
+    if (!F) return { open: false, msg: 'This store is not available.' };
+    if (F.open === false) return { open: false, manual: true, msg: (F.storeName || 'This store') + ' is not accepting orders right now.' };
+    var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
+    if (F.alwaysOpen || F.deliveryAnyTime || !H || Pricing.hoursOpen(H, iso)) return { open: true };
+    var nx = Pricing.nextOpen(H, iso);
+    return { open: false, closed: true, next: nx, msg: (F.storeName || 'This store') + ' is closed now.' + (nx ? ' It opens ' + (/^\d/.test(nx) ? 'at ' : '') + nx + '.' : '') };
+  },
   deliveryNow: function (cat, F, iso) {
     if (!F || !F.deliveryEnabled) return { ok: false, off: true, msg: 'Delivery is not available right now.' };
-    var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
-    if (F.deliveryAnyTime || !H || Pricing.hoursOpen(H, iso)) return { ok: true };
-    var nx = Pricing.nextOpen(H, iso);
-    return { ok: false, closed: true, next: nx, msg: (F.storeName || 'This store') + ' is closed now, so delivery is off' + (nx ? ' until ' + nx : '') + '.' + (F.pickupEnabled ? ' You can still order for pick-up.' : '') };
+    var sn = Pricing.storeNow(cat, F, iso); return sn.open ? { ok: true } : { ok: false, closed: !!sn.closed, next: sn.next, msg: sn.msg };
   },
   bands: function (food) { return (food.matrix || []).slice().sort(function (a, b) { return a.upToKm - b.upToKm; }); },
   deliveryFee: function (food, km) {
