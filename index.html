@@ -1877,16 +1877,27 @@ function createCore(env) {
   async function icalData(force) {
     var d = (await env.db.kvGet('ical')) || {}; if (!env.fetchText) return d;
     var t = Date.parse(now()), ids = Object.keys(d).filter(function (id) { return (d[id].urls || []).length; });
-    var stale = ids.filter(function (id) { return force === id || force === true || !d[id].synced || t - Date.parse(d[id].synced) > 15 * 6e4; });
+    var stale = ids.filter(function (id) { return force === id || force === true || (Array.isArray(force) && force.indexOf(id) >= 0) || !d[id].synced || t - Date.parse(d[id].synced) > 15 * 6e4; });
     if (!stale.length || (!force && await env.cache.get('icslock'))) return d;
     await env.cache.put('icslock', '1', 60);
     for (var i = 0; i < stale.length; i++) {
       var id = stale[i], evs = [], errs = [];
-      for (var j = 0; j < d[id].urls.length; j++) { try { evs = evs.concat(parseIcs(await env.fetchText(d[id].urls[j]))); } catch (x) { errs.push((j + 1) + ': ' + String(x.message || x).slice(0, 80)); } }
+      var got = await Promise.all(d[id].urls.map(function (u, j) { return env.fetchText(u).then(function (txt) { return parseIcs(txt); }, function (x) { errs.push((j + 1) + ': ' + String(x.message || x).slice(0, 80)); return []; }); }));   /* a listing's links download together */
+      got.forEach(function (g) { evs = evs.concat(g); });
       d[id].synced = now(); d[id].error = errs.join(' · ');
       if (evs.length || !errs.length) d[id].events = evs.filter(function (e) { return e.end >= env.today(); }).slice(0, 400);
     }
     await env.db.kvPut('ical', d); return d;
+  }
+  /* "Sync now" for the booked listings right before a booking is checked, so dates just taken on Airbnb / other calendars are seen.
+     Waits at most about 6 seconds; if a calendar site is slow, the last synced copy is used. */
+  async function syncBeforeBooking(lines) {
+    try {
+      var d = (await env.db.kvGet('ical')) || {}, keys = [];
+      (lines || []).forEach(function (l) { var k = l.type === 'stay' ? l.itemId : l.type === 'rental' || l.type === 'tour' ? l.type + ':' + l.itemId : null; if (k && d[k] && (d[k].urls || []).length && keys.indexOf(k) < 0) keys.push(k); });
+      if (!keys.length || !env.fetchText) return;
+      var tm; await Promise.race([icalData(keys), new Promise(function (r) { tm = setTimeout(r, 6000); })]); clearTimeout(tm);
+    } catch (x) { }
   }
   function icsEsc(s) { return String(s).replace(/[\;,]/g, function (c) { return '\\' + c; }); }
   /* a stay's calendar key is its id; a rental unit's is "rental:<unit id>"; a tour's is "tour:<tour id>" */
@@ -2042,6 +2053,7 @@ function createCore(env) {
       if (needAppr && !p.request) err(hasRental ? 'NEEDS_REQUEST: Rentals need the shop\'s approval first. Open the vehicle and tap "Request to book".' : 'NEEDS_REQUEST: This stay needs the host\'s approval first. Tap "Request to book".');
       if (p.request && (!needAppr || p.lines.length !== 1)) err('Only a stay that needs the host\'s approval or a rental can be requested, one at a time.');
       if (p.request && hasRental && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
+      await syncBeforeBooking(all.lines);
       var bz = await busy();
       all.lines.forEach(function (l) {
         bz.forEach(function (x) { if (x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start) err(l.label + ' is already booked for those dates. Please choose other dates.'); });

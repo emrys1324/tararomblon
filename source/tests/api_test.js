@@ -96,7 +96,7 @@ global.fetch = async (url, opt = {}) => {
     const b = JSON.parse(opt.body); const i = LV.customers.findIndex(c => c.id === b.id); if (i >= 0) LV.customers[i] = Object.assign(LV.customers[i], b); else LV.customers.push(Object.assign({ id: 'lv' + (LV.customers.length + 1) }, b)); return J(b);
   }
   if (u.host === 'oauth2.googleapis.com' && u.pathname === '/tokeninfo') { const g = GTOK[u.searchParams.get('id_token')]; return g ? J(g) : J({ error_description: 'Invalid Value' }, 400); }
-  if (u.host === 'cal.test') { calls++; if (u.pathname === '/bad.ics') return new Response('nope', { status: 404 }); const d = (k) => ph(k).replace(/-/g, ''); if (u.pathname === '/rental.ics') return new Response(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART:' + d(70) + 'T090000', 'DTEND:' + d(70) + 'T150000', 'SUMMARY:Booked elsewhere', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART:' + d(71) + 'T010000Z', 'DTEND:' + d(71) + 'T050000Z', 'SUMMARY:Google busy', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), { status: 200, headers: { 'Content-Type': 'text/calendar' } }); return new Response(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(40), 'DTEND;VALUE=DATE:' + d(43), 'SUMMARY:Reserved', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(50), 'DTEND;VALUE=DATE:' + d(51), 'SUMMARY:Airbnb (Not available)', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(60), 'DTEND;VALUE=DATE:' + d(62), 'STATUS:CANCELLED', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), { status: 200, headers: { 'Content-Type': 'text/calendar' } }); }
+  if (u.host === 'cal.test') { calls++; if (u.pathname === '/bad.ics') return new Response('nope', { status: 404 }); const d = (k) => ph(k).replace(/-/g, ''); if (u.pathname === '/live.ics') return new Response(['BEGIN:VCALENDAR', 'VERSION:2.0'].concat(...(globalThis.LIVE_ICS || []).map(([a, b2]) => ['BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(a), 'DTEND;VALUE=DATE:' + d(b2), 'SUMMARY:Airbnb', 'END:VEVENT']), ['END:VCALENDAR']).join('\r\n'), { status: 200, headers: { 'Content-Type': 'text/calendar' } }); if (u.pathname === '/rental.ics') return new Response(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART:' + d(70) + 'T090000', 'DTEND:' + d(70) + 'T150000', 'SUMMARY:Booked elsewhere', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART:' + d(71) + 'T010000Z', 'DTEND:' + d(71) + 'T050000Z', 'SUMMARY:Google busy', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), { status: 200, headers: { 'Content-Type': 'text/calendar' } }); return new Response(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(40), 'DTEND;VALUE=DATE:' + d(43), 'SUMMARY:Reserved', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(50), 'DTEND;VALUE=DATE:' + d(51), 'SUMMARY:Airbnb (Not available)', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(60), 'DTEND;VALUE=DATE:' + d(62), 'STATUS:CANCELLED', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), { status: 200, headers: { 'Content-Type': 'text/calendar' } }); }
   if (u.host === 'push.test') { PUSHES.push({ path: u.pathname, h, body: opt.body }); return new Response(null, { status: u.pathname === '/gone' ? 410 : 201 }); }
   if (u.host === 'api.resend.com') { const b = JSON.parse(opt.body); MAILS.push(b); return J({ id: 'm' + MAILS.length }); }
   throw new Error('Unexpected fetch ' + url);
@@ -841,6 +841,18 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const iex = st1.exportPath, irq = { method: 'GET', query: Object.fromEntries(new URL('https://x' + iex).searchParams), headers: {} }, irs = mkRes(); irs.send = function (t) { this.body = t; return this; };
   await icalFn(irq, irs); assert(irs.code === 200 && /BEGIN:VCALENDAR/.test(irs.body) && irs.body.includes('DTSTART;VALUE=DATE:' + ph(44).replace(/-/g, '')) && !irs.body.includes(ph(40).replace(/-/g, '')), 'export link lists Tara Romblon bookings for Airbnb (not the imported ones)');
   const irs2 = mkRes(); irs2.send = function (t) { this.body = t; return this; }; await icalFn({ method: 'GET', query: { stay: sid, key: 'wrong' }, headers: {} }, irs2); assert(irs2.code === 404, 'export link needs its secret key');
+
+  console.log('Booking triggers Sync now for that listing');
+  {
+    globalThis.LIVE_ICS = [];
+    await ok('adminSaveIcal', { token: admin, stayId: sid, urls: ['https://cal.test/live.ics'] });   /* synced just now: nothing booked on Airbnb */
+    globalThis.LIVE_ICS = [[90, 92]];   /* minutes later someone books those nights on Airbnb */
+    await fails('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'online', lines: [{ type: 'stay', itemId: sid, checkin: ph(90), checkout: ph(91), guests: 2 }] }, /already booked/);
+    console.log('  ok - nights booked on Airbnb a moment ago are refused here (fresh sync at booking, no 15-minute wait)');
+    const fr = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'online', lines: [{ type: 'stay', itemId: sid, checkin: ph(93), checkout: ph(94), guests: 2 }] });
+    assert(fr.refs.length === 1, 'other nights still book normally');
+    await ok('adminSaveIcal', { token: admin, stayId: sid, urls: [] }); globalThis.LIVE_ICS = [];
+  }
 
   console.log('Calendar sync (rental units)');
   {
