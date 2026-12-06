@@ -862,3 +862,22 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 @media(max-width:520px){.mnrowa{display:none}.mntrack{--gap:6px}.mcar .mitem{padding:5px}.mcar .mitem b,.mcar .mitem .p{font-size:12px}.mcar .mitem .plus{top:8px;right:8px;width:22px;height:22px;font-size:15px}}
 @media(min-width:900px){.mntrack{--gap:12px}.mcar .mitem{padding:8px}.mcar .mitem b{font-size:15px}.mcar .mitem .d{display:-webkit-box;font-size:12px}.mcar .mitem .p{font-size:15px}}
 @media(min-width:900px){.mcar .mitem .mph{aspect-ratio:4/3}}
+/* 5th card peeks in when a line has more than 4 items */
+.mntrack:not(.hltrack){grid-auto-columns:calc((100% - 4 * var(--gap) - 26px) / 4)}
+@media(min-width:900px){.mntrack:not(.hltrack){grid-auto-columns:calc((100% - 4 * var(--gap) - 60px) / 4)}}
+/* menu highlights: bigger cards, a mix from every category, gliding by themselves */
+.mnhl{margin-bottom:22px}
+.hltrack{grid-auto-columns:calc((100% - 2 * var(--gap) - 34px) / 2.2)}
+@media(min-width:600px){.hltrack{grid-auto-columns:calc((100% - 3 * var(--gap) - 40px) / 3.2)}}
+@media(min-width:900px){.hltrack{grid-auto-columns:calc((100% - 4 * var(--gap) - 60px) / 4.3)}}
+.hlcard{position:relative;display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:left;scroll-snap-align:start;padding:0;box-shadow:0 4px 14px rgba(19,48,90,.07)}
+.hlcard.na{opacity:.5}
+.hlph{position:relative;aspect-ratio:4/3;background:#f3e9dd;display:grid;place-items:center;font-size:34px;color:var(--coral)}
+.hlph img{width:100%;height:100%;object-fit:cover}.hlph .x{display:grid;place-items:center;width:100%;height:100%}
+.hlph .promo{position:absolute;left:8px;top:8px;margin:0}
+.hlt{display:flex;flex-direction:column;gap:2px;padding:9px 11px 11px}
+.hlcat{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--coral-d,#c4561c)}
+.hlt b{font-size:15px;line-height:1.25;color:var(--navy);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hlp{font-weight:700;font-size:14px}.hlp .was{font-size:12px}
+.hlcard .plus{position:absolute;right:9px;top:9px;width:30px;height:30px;border-radius:9px;background:var(--navy);color:#fff;font-size:19px;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+@media(max-width:520px){.mnhl .mnrowa{display:none}}

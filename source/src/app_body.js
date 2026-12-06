@@ -360,9 +360,36 @@ function renderFood() {
   const rows = (S.cat === 'all' ? cats : cats.filter(c => c.id === S.cat)).map(c => ({ c, list: items.filter(i => i.catId === c.id) })).filter(r => r.list.length);
   const loose = items.filter(i => !cats.some(c => c.id === i.catId)); if (loose.length) rows.push({ c: { id: 'other', name: 'More' }, list: loose });
   $('#menu').className = 'menu mcar';
-  $('#menu').innerHTML = rows.map(r => `<div class="mnrow"><div class="mnrowh"><h3>${esc(r.c.name)} <span>${r.list.length}</span></h3>${r.list.length > 4 ? `<div class="mnrowa"><button type="button" aria-label="Previous" data-mscroll="-1">‹</button><button type="button" aria-label="Next" data-mscroll="1">›</button></div>` : ''}</div>
-    <div class="mntrack">${r.list.map(i => menuItem(i, F)).join('')}</div></div>`).join('') || '<div class="empty">No items yet.</div>';
-  $('#menu').querySelectorAll('[data-mscroll]').forEach(b => b.onclick = () => { const t = b.closest('.mnrow').querySelector('.mntrack'); t.scrollBy({ left: +b.dataset.mscroll * t.clientWidth, behavior: 'smooth' }); });
+  const arrows = `<div class="mnrowa"><button type="button" aria-label="Previous" data-mscroll="-1">‹</button><button type="button" aria-label="Next" data-mscroll="1">›</button></div>`;
+  /* highlights: a mix across the categories (one from each in turn, items on sale and with photos first) */
+  const hl = S.cat === 'all' ? menuMix(rows.map(r => r.list), 8) : [];
+  $('#menu').innerHTML = (hl.length >= 3 ? `<div class="mnrow mnhl"><div class="mnrowh"><h3>Menu highlights</h3>${arrows}</div>
+      <div class="mntrack hltrack">${hl.map(i => hlCard(i, F, (cats.find(c => c.id === i.catId) || {}).name)).join('')}</div></div>` : '')
+    + rows.map(r => `<div class="mnrow"><div class="mnrowh"><h3>${esc(r.c.name)} <span>${r.list.length}</span></h3>${r.list.length > 4 ? arrows : ''}</div>
+    <div class="mntrack ${r.list.length > 4 ? 'more' : ''}">${r.list.map(i => menuItem(i, F)).join('')}</div></div>`).join('') || '<div class="empty">No items yet.</div>';
+  $('#menu').querySelectorAll('[data-mscroll]').forEach(b => b.onclick = () => { const t = b.closest('.mnrow').querySelector('.mntrack'); t.scrollBy({ left: +b.dataset.mscroll * t.clientWidth * .8, behavior: 'smooth' }); });
+  hlAuto();
+}
+function menuMix(lists, n) {
+  const rank = i => (i.available ? 0 : 4) + (Pricing.promo(i) ? 0 : 2) + (i.photo ? 0 : 1);
+  const q = lists.map(l => l.slice().sort((a, b) => rank(a) - rank(b))), out = [];
+  for (let k = 0; out.length < n && q.some(l => l.length); k++) { const l = q[k % q.length]; if (l.length) out.push(l.shift()); }
+  return out;
+}
+function hlCard(i, F, cat) {
+  const pr = Pricing.promo(i), ok = i.available && isOpenNow(F);
+  return `<button class="hlcard ${ok ? '' : 'na'}" onclick="openItem('${i.id}','${esc(F.bizId)}')"><div class="hlph">${photoOr(i.photo, 'cup', 'x')}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div>
+    <div class="hlt">${cat ? `<span class="hlcat">${esc(cat)}</span>` : ''}<b>${esc(i.name)}</b><span class="hlp">${pr ? `<span class="was">${peso(i.price)}</span>` : ''}${peso(Pricing.off(i.price, pr))}${i.available ? '' : ' · Sold out'}</span></div><span class="plus">+</span></button>`;
+}
+/* the highlights glide along by themselves every few seconds; any touch, hover or scroll by the customer pauses them */
+let hlTimer = null;
+function hlAuto() {
+  clearInterval(hlTimer); const t = document.querySelector('.hltrack'); if (!t || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let paused = false, resume = null; const pause = () => { paused = true; clearTimeout(resume); resume = setTimeout(() => { paused = false; }, 8000); };
+  ['pointerdown', 'wheel', 'touchstart', 'mouseenter', 'focusin'].forEach(e => t.addEventListener(e, pause, { passive: true }));
+  hlTimer = setInterval(() => { if (!t.isConnected) { clearInterval(hlTimer); return; } if (paused || document.hidden) return;
+    const c = t.firstElementChild; if (!c) return; const step = c.getBoundingClientRect().width + 10, end = t.scrollLeft + t.clientWidth >= t.scrollWidth - 4;
+    t.scrollTo({ left: end ? 0 : t.scrollLeft + step, behavior: 'smooth' }); }, 3500);
 }
 function menuItem(i, F) {
   const pr = Pricing.promo(i);
