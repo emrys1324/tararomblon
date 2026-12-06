@@ -229,7 +229,7 @@
   async function busy() {
     var own = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; })
       .reduce(function (o, b) { return o.concat(b.lines.map(function (l) { return { type: l.type, itemId: l.itemId, start: l.start, end: l.end }; })); }, []);
-    var ext = []; try { var d = await icalData(false); Object.keys(d).forEach(function (id) { (d[id].events || []).forEach(function (e) { ext.push({ type: 'stay', itemId: id, start: e.start, end: e.end, ext: true }); }); }); } catch (x) { }
+    var ext = []; try { var d = await icalData(false); Object.keys(d).forEach(function (id) { var r = /^rental:/.test(id), item = r ? id.slice(7) : id; (d[id].events || []).forEach(function (e) { ext.push(r ? { type: 'rental', itemId: item, start: e.startAt || e.start + 'T00:00', end: e.endAt || e.end + 'T00:00', ext: true } : { type: 'stay', itemId: item, start: e.start, end: e.end, ext: true }); }); }); } catch (x) { }
     var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { blk.push(e.type === 'rental' ? { type: 'rental', itemId: id, start: e.start + 'T00:00', end: e.end + 'T00:00', blocked: true } : { type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
     return own.concat(ext, blk);
   }
@@ -237,9 +237,11 @@
   function parseIcs(txt) {
     var lines = String(txt || '').replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '').split('\n'), out = [], ev = null;
     var day = function (v) { var m = /(\d{4})(\d{2})(\d{2})(T(\d{2})(\d{2})(\d{2})(Z)?)?/.exec(v || ''); if (!m) return null; if (m[8]) { var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[5], +m[6], +m[7]) + 8 * 3600e3); return d.toISOString().slice(0, 10); } return m[1] + '-' + m[2] + '-' + m[3]; };
+    /* exact time (Philippine time, YYYY-MM-DDTHH:MM) for hourly rentals; all-day events have none */
+    var at = function (v) { var m = /(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?/.exec(v || ''); if (!m) return null; if (m[7]) { var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + 8 * 3600e3); return d.toISOString().slice(0, 16); } return m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5]; };
     lines.forEach(function (ln) {
-      if (ln === 'BEGIN:VEVENT') ev = {}; else if (ln === 'END:VEVENT') { if (ev && ev.start && ev.status !== 'CANCELLED') { if (!ev.end || ev.end <= ev.start) { var d2 = new Date(ev.start + 'T00:00:00Z'); d2.setUTCDate(d2.getUTCDate() + 1); ev.end = d2.toISOString().slice(0, 10); } out.push({ start: ev.start, end: ev.end, summary: String(ev.summary || '').slice(0, 60) }); } ev = null; }
-      else if (ev) { var i = ln.indexOf(':'), k = ln.slice(0, i).split(';')[0].toUpperCase(), v = ln.slice(i + 1); if (k === 'DTSTART') ev.start = day(v); else if (k === 'DTEND') ev.end = day(v); else if (k === 'SUMMARY') ev.summary = v; else if (k === 'STATUS') ev.status = v.trim().toUpperCase(); }
+      if (ln === 'BEGIN:VEVENT') ev = {}; else if (ln === 'END:VEVENT') { if (ev && ev.start && ev.status !== 'CANCELLED') { if (!ev.end || ev.end <= ev.start) { var d2 = new Date(ev.start + 'T00:00:00Z'); d2.setUTCDate(d2.getUTCDate() + 1); ev.end = d2.toISOString().slice(0, 10); } var o = { start: ev.start, end: ev.end, summary: String(ev.summary || '').slice(0, 60) }; if (ev.startAt) { o.startAt = ev.startAt; o.endAt = ev.endAt && ev.endAt > ev.startAt ? ev.endAt : o.end + 'T00:00'; } out.push(o); } ev = null; }
+      else if (ev) { var i = ln.indexOf(':'), k = ln.slice(0, i).split(';')[0].toUpperCase(), v = ln.slice(i + 1); if (k === 'DTSTART') { ev.start = day(v); ev.startAt = at(v); } else if (k === 'DTEND') { ev.end = day(v); ev.endAt = at(v); } else if (k === 'SUMMARY') ev.summary = v; else if (k === 'STATUS') ev.status = v.trim().toUpperCase(); }
     });
     return out;
   }
@@ -258,13 +260,27 @@
     await env.db.kvPut('ical', d); return d;
   }
   function icsEsc(s) { return String(s).replace(/[\;,]/g, function (c) { return '\\' + c; }); }
+  /* a stay's calendar key is its id; a rental unit's is "rental:<unit id>" */
+  function calItem(cat, key) {
+    if (/^rental:/.test(key)) { var u = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === key.slice(7); })[0]; return u ? { kind: 'rental', id: key, itemId: u.id, name: u.name, bizId: u.bizId || 'baybayin' } : null; }
+    var st = cat.stays.filter(function (x) { return x.id === key; })[0]; return st ? { kind: 'stay', id: key, itemId: st.id, name: st.name, bizId: st.bizId } : null;
+  }
+  function calItems(cat) { return cat.stays.map(function (x) { return calItem(cat, x.id); }).concat(((cat.rentals || {}).units || []).map(function (u) { return calItem(cat, 'rental:' + u.id); })); }
   async function icsFeed(stayId, key) {
     if (!env.sign || !stayId || key !== env.sign('ical:' + stayId)) err('Not found.');
-    var cat = await catalog(), s = cat.stays.filter(function (x) { return x.id === stayId; })[0]; if (!s) err('Not found.');
+    var cat = await catalog(), s = calItem(cat, stayId); if (!s) err('Not found.');
+    if (s.kind === 'rental') return await icsRental(s);
     var ymd = function (d) { return String(d).replace(/-/g, '').slice(0, 8); }, stamp = now().replace(/[-:]/g, '').replace(/\.\d+/, '');
     var ev = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; }).reduce(function (o, b) { return o.concat(b.lines.filter(function (l) { return l.type === 'stay' && l.itemId === stayId && l.end >= env.today(); }).map(function (l) { return ['BEGIN:VEVENT', 'UID:' + b.ref + '-' + l.itemId + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(l.start), 'DTEND;VALUE=DATE:' + ymd(l.end), 'SUMMARY:' + icsEsc('Reserved - Tara Romblon (' + b.ref + ')'), 'END:VEVENT'].join('\r\n'); })); }, []);
     ((((await env.db.kvGet('blocks')) || {})[stayId]) || []).filter(function (e) { return e.end >= env.today(); }).forEach(function (e) { ev.push(['BEGIN:VEVENT', 'UID:block-' + e.id + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(e.start), 'DTEND;VALUE=DATE:' + ymd(e.end), 'SUMMARY:' + icsEsc('Not available - Tara Romblon'), 'END:VEVENT'].join('\r\n')); });
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tara Romblon//Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(s.name + ' - Tara Romblon')].concat(ev, ['END:VCALENDAR']).join('\r\n') + '\r\n';
+  }
+  /* a rental unit's bookings with their pick-up and return times (Philippine time, sent as UTC) */
+  async function icsRental(u) {
+    var stamp = now().replace(/[-:]/g, '').replace(/\.\d+/, ''), utc = function (t) { return new Date(Date.parse(String(t).slice(0, 16) + ':00+08:00')).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); }, ymd = function (d) { return String(d).replace(/-/g, '').slice(0, 8); };
+    var ev = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; }).reduce(function (o, b) { return o.concat(b.lines.filter(function (l) { return l.type === 'rental' && l.itemId === u.itemId && String(l.end).slice(0, 10) >= env.today(); }).map(function (l) { return ['BEGIN:VEVENT', 'UID:' + b.ref + '-' + l.itemId + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART:' + utc(l.start), 'DTEND:' + utc(l.end), 'SUMMARY:' + icsEsc('Rented - Tara Romblon (' + b.ref + ')'), 'END:VEVENT'].join('\r\n'); })); }, []);
+    ((((await env.db.kvGet('blocks')) || {})[u.itemId]) || []).filter(function (e) { return e.type === 'rental' && e.end >= env.today(); }).forEach(function (e) { ev.push(['BEGIN:VEVENT', 'UID:block-' + e.id + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(e.start), 'DTEND;VALUE=DATE:' + ymd(e.end), 'SUMMARY:' + icsEsc('Not available - Tara Romblon'), 'END:VEVENT'].join('\r\n')); });
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tara Romblon//Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(u.name + ' - Tara Romblon')].concat(ev, ['END:VCALENDAR']).join('\r\n') + '\r\n';
   }
   function approver(b) { return b && b.kind === 'rental' ? 'the shop' : 'the host'; }
   function summaryLine(b) { var l = (b.lines || [])[0] || {}; return (l.label || '') + (l.start ? ', ' + String(l.start).slice(0, 10) + ' to ' + String(l.end || '').slice(0, 10) : '') + (l.guests ? ', ' + l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') + ' - P' + (b.quote && b.quote.total); }

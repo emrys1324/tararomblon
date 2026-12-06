@@ -1736,7 +1736,7 @@ function createCore(env) {
   async function busy() {
     var own = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; })
       .reduce(function (o, b) { return o.concat(b.lines.map(function (l) { return { type: l.type, itemId: l.itemId, start: l.start, end: l.end }; })); }, []);
-    var ext = []; try { var d = await icalData(false); Object.keys(d).forEach(function (id) { (d[id].events || []).forEach(function (e) { ext.push({ type: 'stay', itemId: id, start: e.start, end: e.end, ext: true }); }); }); } catch (x) { }
+    var ext = []; try { var d = await icalData(false); Object.keys(d).forEach(function (id) { var r = /^rental:/.test(id), item = r ? id.slice(7) : id; (d[id].events || []).forEach(function (e) { ext.push(r ? { type: 'rental', itemId: item, start: e.startAt || e.start + 'T00:00', end: e.endAt || e.end + 'T00:00', ext: true } : { type: 'stay', itemId: item, start: e.start, end: e.end, ext: true }); }); }); } catch (x) { }
     var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { blk.push(e.type === 'rental' ? { type: 'rental', itemId: id, start: e.start + 'T00:00', end: e.end + 'T00:00', blocked: true } : { type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
     return own.concat(ext, blk);
   }
@@ -1744,9 +1744,11 @@ function createCore(env) {
   function parseIcs(txt) {
     var lines = String(txt || '').replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '').split('\n'), out = [], ev = null;
     var day = function (v) { var m = /(\d{4})(\d{2})(\d{2})(T(\d{2})(\d{2})(\d{2})(Z)?)?/.exec(v || ''); if (!m) return null; if (m[8]) { var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[5], +m[6], +m[7]) + 8 * 3600e3); return d.toISOString().slice(0, 10); } return m[1] + '-' + m[2] + '-' + m[3]; };
+    /* exact time (Philippine time, YYYY-MM-DDTHH:MM) for hourly rentals; all-day events have none */
+    var at = function (v) { var m = /(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?/.exec(v || ''); if (!m) return null; if (m[7]) { var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + 8 * 3600e3); return d.toISOString().slice(0, 16); } return m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5]; };
     lines.forEach(function (ln) {
-      if (ln === 'BEGIN:VEVENT') ev = {}; else if (ln === 'END:VEVENT') { if (ev && ev.start && ev.status !== 'CANCELLED') { if (!ev.end || ev.end <= ev.start) { var d2 = new Date(ev.start + 'T00:00:00Z'); d2.setUTCDate(d2.getUTCDate() + 1); ev.end = d2.toISOString().slice(0, 10); } out.push({ start: ev.start, end: ev.end, summary: String(ev.summary || '').slice(0, 60) }); } ev = null; }
-      else if (ev) { var i = ln.indexOf(':'), k = ln.slice(0, i).split(';')[0].toUpperCase(), v = ln.slice(i + 1); if (k === 'DTSTART') ev.start = day(v); else if (k === 'DTEND') ev.end = day(v); else if (k === 'SUMMARY') ev.summary = v; else if (k === 'STATUS') ev.status = v.trim().toUpperCase(); }
+      if (ln === 'BEGIN:VEVENT') ev = {}; else if (ln === 'END:VEVENT') { if (ev && ev.start && ev.status !== 'CANCELLED') { if (!ev.end || ev.end <= ev.start) { var d2 = new Date(ev.start + 'T00:00:00Z'); d2.setUTCDate(d2.getUTCDate() + 1); ev.end = d2.toISOString().slice(0, 10); } var o = { start: ev.start, end: ev.end, summary: String(ev.summary || '').slice(0, 60) }; if (ev.startAt) { o.startAt = ev.startAt; o.endAt = ev.endAt && ev.endAt > ev.startAt ? ev.endAt : o.end + 'T00:00'; } out.push(o); } ev = null; }
+      else if (ev) { var i = ln.indexOf(':'), k = ln.slice(0, i).split(';')[0].toUpperCase(), v = ln.slice(i + 1); if (k === 'DTSTART') { ev.start = day(v); ev.startAt = at(v); } else if (k === 'DTEND') { ev.end = day(v); ev.endAt = at(v); } else if (k === 'SUMMARY') ev.summary = v; else if (k === 'STATUS') ev.status = v.trim().toUpperCase(); }
     });
     return out;
   }
@@ -1765,13 +1767,27 @@ function createCore(env) {
     await env.db.kvPut('ical', d); return d;
   }
   function icsEsc(s) { return String(s).replace(/[\;,]/g, function (c) { return '\\' + c; }); }
+  /* a stay's calendar key is its id; a rental unit's is "rental:<unit id>" */
+  function calItem(cat, key) {
+    if (/^rental:/.test(key)) { var u = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === key.slice(7); })[0]; return u ? { kind: 'rental', id: key, itemId: u.id, name: u.name, bizId: u.bizId || 'baybayin' } : null; }
+    var st = cat.stays.filter(function (x) { return x.id === key; })[0]; return st ? { kind: 'stay', id: key, itemId: st.id, name: st.name, bizId: st.bizId } : null;
+  }
+  function calItems(cat) { return cat.stays.map(function (x) { return calItem(cat, x.id); }).concat(((cat.rentals || {}).units || []).map(function (u) { return calItem(cat, 'rental:' + u.id); })); }
   async function icsFeed(stayId, key) {
     if (!env.sign || !stayId || key !== env.sign('ical:' + stayId)) err('Not found.');
-    var cat = await catalog(), s = cat.stays.filter(function (x) { return x.id === stayId; })[0]; if (!s) err('Not found.');
+    var cat = await catalog(), s = calItem(cat, stayId); if (!s) err('Not found.');
+    if (s.kind === 'rental') return await icsRental(s);
     var ymd = function (d) { return String(d).replace(/-/g, '').slice(0, 8); }, stamp = now().replace(/[-:]/g, '').replace(/\.\d+/, '');
     var ev = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; }).reduce(function (o, b) { return o.concat(b.lines.filter(function (l) { return l.type === 'stay' && l.itemId === stayId && l.end >= env.today(); }).map(function (l) { return ['BEGIN:VEVENT', 'UID:' + b.ref + '-' + l.itemId + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(l.start), 'DTEND;VALUE=DATE:' + ymd(l.end), 'SUMMARY:' + icsEsc('Reserved - Tara Romblon (' + b.ref + ')'), 'END:VEVENT'].join('\r\n'); })); }, []);
     ((((await env.db.kvGet('blocks')) || {})[stayId]) || []).filter(function (e) { return e.end >= env.today(); }).forEach(function (e) { ev.push(['BEGIN:VEVENT', 'UID:block-' + e.id + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(e.start), 'DTEND;VALUE=DATE:' + ymd(e.end), 'SUMMARY:' + icsEsc('Not available - Tara Romblon'), 'END:VEVENT'].join('\r\n')); });
     return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tara Romblon//Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(s.name + ' - Tara Romblon')].concat(ev, ['END:VCALENDAR']).join('\r\n') + '\r\n';
+  }
+  /* a rental unit's bookings with their pick-up and return times (Philippine time, sent as UTC) */
+  async function icsRental(u) {
+    var stamp = now().replace(/[-:]/g, '').replace(/\.\d+/, ''), utc = function (t) { return new Date(Date.parse(String(t).slice(0, 16) + ':00+08:00')).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); }, ymd = function (d) { return String(d).replace(/-/g, '').slice(0, 8); };
+    var ev = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; }).reduce(function (o, b) { return o.concat(b.lines.filter(function (l) { return l.type === 'rental' && l.itemId === u.itemId && String(l.end).slice(0, 10) >= env.today(); }).map(function (l) { return ['BEGIN:VEVENT', 'UID:' + b.ref + '-' + l.itemId + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART:' + utc(l.start), 'DTEND:' + utc(l.end), 'SUMMARY:' + icsEsc('Rented - Tara Romblon (' + b.ref + ')'), 'END:VEVENT'].join('\r\n'); })); }, []);
+    ((((await env.db.kvGet('blocks')) || {})[u.itemId]) || []).filter(function (e) { return e.type === 'rental' && e.end >= env.today(); }).forEach(function (e) { ev.push(['BEGIN:VEVENT', 'UID:block-' + e.id + '@tararomblon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(e.start), 'DTEND;VALUE=DATE:' + ymd(e.end), 'SUMMARY:' + icsEsc('Not available - Tara Romblon'), 'END:VEVENT'].join('\r\n')); });
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Tara Romblon//Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(u.name + ' - Tara Romblon')].concat(ev, ['END:VCALENDAR']).join('\r\n') + '\r\n';
   }
   function approver(b) { return b && b.kind === 'rental' ? 'the shop' : 'the host'; }
   function summaryLine(b) { var l = (b.lines || [])[0] || {}; return (l.label || '') + (l.start ? ', ' + String(l.start).slice(0, 10) + ' to ' + String(l.end || '').slice(0, 10) : '') + (l.guests ? ', ' + l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') + ' - P' + (b.quote && b.quote.total); }
@@ -3406,13 +3422,13 @@ function createCore(env) {
   /* Merchant Admin (any stay business): calendar sync for their own stays only */
   A.mIcal = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(), own = function (s) { return s.bizId === who.bizId; };
-    if (p.sync && p.sync !== true && !cat.stays.some(function (s) { return s.id === p.sync && own(s); })) err('Stay not found.');
+    if (p.sync && p.sync !== true) { var it = calItem(cat, String(p.sync)); if (!it || !own(it)) err('Listing not found.'); }
     return await icalView(p.sync === true ? who.bizId : p.sync, own);
   };
   A.mSaveIcal = async function (p) {
-    var who = await auth(p.token, 'manager'), cat = await catalog();
-    if (!cat.stays.some(function (s) { return s.id === p.stayId && s.bizId === who.bizId; })) err('Stay not found.');
-    await saveIcal(p.stayId, p.urls); return await icalView(null, function (s) { return s.bizId === who.bizId; });
+    var who = await auth(p.token, 'manager'), cat = await catalog(), it = calItem(cat, String(p.stayId || ''));
+    if (!it || it.bizId !== who.bizId) err('Listing not found.');
+    await saveIcal(it.id, p.urls); return await icalView(null, function (s) { return s.bizId === who.bizId; });
   };
   async function saveIcal(stayId, list) {
     var urls = (list || []).map(function (u) { return String(u || '').trim(); }).filter(Boolean).slice(0, 5);
@@ -3423,15 +3439,15 @@ function createCore(env) {
   }
   /* sync: a stay id, true (all), or a business id (all of that business's stays); keep: which stays to show */
   async function icalView(sync, keep) {
-    var cat = await catalog(), mine = cat.stays.filter(keep || function () { return true; });
-    var force = !sync ? null : sync === true ? true : cat.stays.some(function (s) { return s.id === sync; }) ? String(sync) : null;
+    var cat = await catalog(), mine = calItems(cat).filter(keep || function () { return true; });
+    var force = !sync ? null : sync === true ? true : calItem(cat, String(sync)) ? String(sync) : null;
     if (sync && force === null) { for (var i = 0; i < mine.length; i++) await icalData(mine[i].id); }
     var d = force ? await icalData(force) : ((await env.db.kvGet('ical')) || {});
-    return { live: !!env.fetchText, stays: mine.map(function (s) { var x = d[s.id] || {}; return { id: s.id, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
+    return { live: !!env.fetchText, stays: mine.map(function (s) { var x = d[s.id] || {}; return { id: s.id, kind: s.kind, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
   };
   A.adminSaveIcal = async function (p) {
-    await auth(p.token, 'super'); var cat = await catalog(); if (!cat.stays.some(function (s) { return s.id === p.stayId; })) err('Stay not found.');
-    await saveIcal(p.stayId, p.urls); return await icalView(null, null);
+    await auth(p.token, 'super'); var cat = await catalog(), it = calItem(cat, String(p.stayId || '')); if (!it) err('Listing not found.');
+    await saveIcal(it.id, p.urls); return await icalView(null, null);
   };
   A.adminIssues = async function (p) { await auth(p.token, 'super'); if (p.clear) await env.db.kvPut('issues', []); return { issues: p.clear ? [] : ((await env.db.kvGet('issues')) || []) }; };
   A.adminAds = async function (p) { await auth(p.token, 'super'); var cat = await catalog(); return { ads: (await adsAll()).map(function (a) { return Object.assign({}, a, { store: bizName(cat, a.bizId) }); }).sort(function (x, y) { return (x.status === 'pending' ? 0 : 1) - (y.status === 'pending' ? 0 : 1) || String(y.updated).localeCompare(String(x.updated)); }) }; };
@@ -4803,12 +4819,13 @@ async function icalFill(sync) {
   try { if (!ICAL || sync) ICAL = await window.ICAL_API.get(sync || undefined); } catch (x) { cards.forEach(c => c.querySelector('.meta') && (c.querySelector('.meta').textContent = x.message)); return; }
   cards.forEach(c => { const s = ICAL.stays.find(x => x.id === c.dataset.ical); if (!s) { c.innerHTML = `<h3>${ic('cal')} Calendar sync</h3><p class="meta">Save the listing first, then connect its calendars.</p>`; return; }
     const exp = s.exportPath ? location.origin + s.exportPath : '';
+    const R = s.kind === 'rental', when = b => R && b.startAt ? b.startAt.replace('T', ' ') + ' → ' + (b.endAt || '').replace('T', ' ') : b.start + ' → ' + b.end;
     c.innerHTML = `<h3>${ic('cal')} Calendar sync · ${esc(s.name)}</h3>
-      <p class="hint">Avoid double bookings with Airbnb (or Booking.com, Vrbo, Google Calendar). Nights booked there are blocked here, and nights booked here are blocked there.</p>
-      <div class="field mt"><label>1. Import: paste the Airbnb calendar link (Airbnb → Listing → Availability → Connect calendars → Export calendar). One link per line, up to 5.</label><textarea rows="2" data-icalurls="${esc(s.id)}" placeholder="https://www.airbnb.com/calendar/ical/123456.ics?s=...">${esc(s.urls.join('\n'))}</textarea></div>
+      <p class="hint">${R ? 'Avoid double bookings with your other booking sites or calendars (Google Calendar, Booking.com, a rental platform). Times booked there are blocked here, and rentals booked here are blocked there.' : 'Avoid double bookings with Airbnb (or Booking.com, Vrbo, Google Calendar). Nights booked there are blocked here, and nights booked here are blocked there.'}</p>
+      <div class="field mt"><label>${R ? '1. Import: paste the calendar link (iCal / .ics) of this unit from the other site or your Google Calendar (Settings → the calendar → Secret address in iCal format). One link per line, up to 5.' : '1. Import: paste the Airbnb calendar link (Airbnb → Listing → Availability → Connect calendars → Export calendar). One link per line, up to 5.'}</label><textarea rows="2" data-icalurls="${esc(s.id)}" placeholder="${R ? 'https://calendar.google.com/calendar/ical/…/basic.ics' : 'https://www.airbnb.com/calendar/ical/123456.ics?s=...'}">${esc(s.urls.join('\n'))}</textarea></div>
       <div class="rowbtns"><button class="btn sm" data-icalsave="${esc(s.id)}">Save and sync now</button>${s.urls.length ? `<button class="btn ghost sm" data-icalsync="${esc(s.id)}">Sync now</button>` : ''}</div>
-      ${s.urls.length ? `<div class="icalst ${s.error ? 'bad' : ''}">${s.error ? 'Problem with link ' + esc(s.error) : s.synced ? `Synced ${new Date(s.synced).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · ${s.nights} night${s.nights === 1 ? '' : 's'} blocked from the other calendar${s.blocks.length ? ': ' + s.blocks.slice(0, 6).map(b => esc(b.start + ' → ' + b.end)).join(', ') + (s.blocks.length > 6 ? '…' : '') : ''}` : 'Not synced yet'}. It refreshes automatically about every 15 minutes.</div>` : ''}
-      <div class="field mt"><label>2. Export: copy this link into Airbnb (Availability → Connect calendars → Import calendar) so nights booked on Tara Romblon are blocked on Airbnb.</label>${exp ? `<div class="copyrow"><input readonly value="${esc(exp)}" onclick="this.select()"><button class="btn ghost sm" onclick="navigator.clipboard.writeText('${esc(exp)}').then(()=>toast('Link copied'))">Copy</button></div><span class="hint">Airbnb checks it every few hours. Keep this link private.</span>` : `<p class="hint">${ICAL.live ? 'Unavailable.' : 'Available on the live site.'}</p>`}</div>
+      ${s.urls.length ? `<div class="icalst ${s.error ? 'bad' : ''}">${s.error ? 'Problem with link ' + esc(s.error) : s.synced ? `Synced ${new Date(s.synced).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · ${R ? s.blocks.length + ' booking' + (s.blocks.length === 1 ? '' : 's') : s.nights + ' night' + (s.nights === 1 ? '' : 's')} blocked from the other calendar${s.blocks.length ? ': ' + s.blocks.slice(0, 6).map(b => esc(when(b))).join(', ') + (s.blocks.length > 6 ? '…' : '') : ''}` : 'Not synced yet'}. It refreshes automatically about every 15 minutes.</div>` : ''}
+      <div class="field mt"><label>${R ? '2. Export: copy this link into the other site or Google Calendar (Add calendar → From URL) so rentals booked on Tara Romblon are blocked there.' : '2. Export: copy this link into Airbnb (Availability → Connect calendars → Import calendar) so nights booked on Tara Romblon are blocked on Airbnb.'}</label>${exp ? `<div class="copyrow"><input readonly value="${esc(exp)}" onclick="this.select()"><button class="btn ghost sm" onclick="navigator.clipboard.writeText('${esc(exp)}').then(()=>toast('Link copied'))">Copy</button></div><span class="hint">${R ? 'Other calendars check it every few hours.' : 'Airbnb checks it every few hours.'} Keep this link private.</span>` : `<p class="hint">${ICAL.live ? 'Unavailable.' : 'Available on the live site.'}</p>`}</div>
       ${ICAL.live ? '' : '<p class="hint">Demo mode: calendars are not downloaded here.</p>'}`; });
   document.querySelectorAll('[data-icalsave]').forEach(b => b.onclick = async () => { const id = b.dataset.icalsave, urls = document.querySelector(`[data-icalurls="${id}"]`).value.split(/\s+/).filter(Boolean);
     loading(true, 'Saving and syncing…'); try { ICAL = await window.ICAL_API.save(id, urls); loading(false); toast(urls.length ? 'Calendar connected' : 'Calendar links removed'); icalFill(); } catch (x) { loading(false); toast(x.message); } });

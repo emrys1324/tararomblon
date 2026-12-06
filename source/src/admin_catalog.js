@@ -53,7 +53,7 @@ function admTabHtml() {
       <p class="hint mt">Pick-up and return locations are set by each rental shop in the Merchant app (Settings → Business).</p>`
       + R.units.map((u, i) => `<div class="acard"><h3>${esc(u.name || 'New scooter')}<button class="xbtn" onclick="admDel('rentals.units',${i})">${ic('x')}</button></h3>${aIn(`rentals.units.${i}.active`, 'Available for booking', 'bool')}
       <div class="agrid">${aIn(`rentals.units.${i}.name`, 'Name / unit')}${aBiz(`rentals.units.${i}.bizId`, 'Rental')}${aTown(`rentals.units.${i}.town`)}${aIn(`rentals.units.${i}.dailyRate`, 'Daily rate / 24 hrs (₱)', 'num')}${aIn(`rentals.units.${i}.hourlyRate`, 'Additional hour rate (₱)', 'num')}${aIn(`rentals.units.${i}.deposit`, 'Security deposit (₱)', 'num')}${aIn(`rentals.units.${i}.promoPct`, 'Discount (%)', 'num')}</div>
-      <div class="mt">${aIn(`rentals.units.${i}.desc`, 'Short description')}</div><div class="field mt"><label>Photo</label></div>${aPhoto(`rentals.units.${i}.photo`)}</div>`).join('')
+      <div class="mt">${aIn(`rentals.units.${i}.desc`, 'Short description')}</div><div class="field mt"><label>Photo</label></div>${aPhoto(`rentals.units.${i}.photo`)}<div class="acard icalcard" data-ical="rental:${esc(u.id)}"><h3>${ic('cal')} Calendar sync · ${esc(u.name || '')}</h3><p class="meta">Loading…</p></div></div>`).join('')
       + `<button class="btn ghost" onclick="admAdd('rentals.units',{id:uid(),bizId:'baybayin',name:'New scooter',town:'San Agustin',desc:'',dailyRate:0,hourlyRate:0,deposit:0,photo:'',active:false})">+ Add scooter</button>`;
   }
   if (ADM.tab === 'food' || ADM.tab === 'delivery') {

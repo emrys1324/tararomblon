@@ -96,7 +96,7 @@ global.fetch = async (url, opt = {}) => {
     const b = JSON.parse(opt.body); const i = LV.customers.findIndex(c => c.id === b.id); if (i >= 0) LV.customers[i] = Object.assign(LV.customers[i], b); else LV.customers.push(Object.assign({ id: 'lv' + (LV.customers.length + 1) }, b)); return J(b);
   }
   if (u.host === 'oauth2.googleapis.com' && u.pathname === '/tokeninfo') { const g = GTOK[u.searchParams.get('id_token')]; return g ? J(g) : J({ error_description: 'Invalid Value' }, 400); }
-  if (u.host === 'cal.test') { calls++; if (u.pathname === '/bad.ics') return new Response('nope', { status: 404 }); const d = (k) => ph(k).replace(/-/g, ''); return new Response(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(40), 'DTEND;VALUE=DATE:' + d(43), 'SUMMARY:Reserved', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(50), 'DTEND;VALUE=DATE:' + d(51), 'SUMMARY:Airbnb (Not available)', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(60), 'DTEND;VALUE=DATE:' + d(62), 'STATUS:CANCELLED', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), { status: 200, headers: { 'Content-Type': 'text/calendar' } }); }
+  if (u.host === 'cal.test') { calls++; if (u.pathname === '/bad.ics') return new Response('nope', { status: 404 }); const d = (k) => ph(k).replace(/-/g, ''); if (u.pathname === '/rental.ics') return new Response(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART:' + d(70) + 'T090000', 'DTEND:' + d(70) + 'T150000', 'SUMMARY:Booked elsewhere', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART:' + d(71) + 'T010000Z', 'DTEND:' + d(71) + 'T050000Z', 'SUMMARY:Google busy', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), { status: 200, headers: { 'Content-Type': 'text/calendar' } }); return new Response(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(40), 'DTEND;VALUE=DATE:' + d(43), 'SUMMARY:Reserved', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(50), 'DTEND;VALUE=DATE:' + d(51), 'SUMMARY:Airbnb (Not available)', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:' + d(60), 'DTEND;VALUE=DATE:' + d(62), 'STATUS:CANCELLED', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), { status: 200, headers: { 'Content-Type': 'text/calendar' } }); }
   if (u.host === 'push.test') { PUSHES.push({ path: u.pathname, h, body: opt.body }); return new Response(null, { status: u.pathname === '/gone' ? 410 : 201 }); }
   if (u.host === 'api.resend.com') { const b = JSON.parse(opt.body); MAILS.push(b); return J({ id: 'm' + MAILS.length }); }
   throw new Error('Unexpected fetch ' + url);
@@ -841,6 +841,27 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const iex = st1.exportPath, irq = { method: 'GET', query: Object.fromEntries(new URL('https://x' + iex).searchParams), headers: {} }, irs = mkRes(); irs.send = function (t) { this.body = t; return this; };
   await icalFn(irq, irs); assert(irs.code === 200 && /BEGIN:VCALENDAR/.test(irs.body) && irs.body.includes('DTSTART;VALUE=DATE:' + ph(44).replace(/-/g, '')) && !irs.body.includes(ph(40).replace(/-/g, '')), 'export link lists Tara Romblon bookings for Airbnb (not the imported ones)');
   const irs2 = mkRes(); irs2.send = function (t) { this.body = t; return this; }; await icalFn({ method: 'GET', query: { stay: sid, key: 'wrong' }, headers: {} }, irs2); assert(irs2.code === 404, 'export link needs its secret key');
+
+  console.log('Calendar sync (rental units)');
+  {
+    const unit = CATALOG.rentals.units.find(x => x.id === 'pcx') || CATALOG.rentals.units[0], key = 'rental:' + unit.id, ub = unit.bizId || 'baybayin';
+    const icR = await ok('adminSaveIcal', { token: admin, stayId: key, urls: ['https://cal.test/rental.ics'] }), r1 = icR.stays.find(x => x.id === key);
+    assert(r1 && r1.kind === 'rental' && !r1.error && r1.blocks.length === 2 && r1.blocks[0].startAt === ph(70) + 'T09:00' && r1.blocks[1].startAt === ph(71) + 'T09:00' && r1.blocks[1].endAt === ph(71) + 'T13:00', 'rental calendar imported with exact times (UTC converted to Philippine time): ' + JSON.stringify(r1 && r1.blocks));
+    const ab = (await ok('availability')).busy.filter(b => b.type === 'rental' && b.itemId === unit.id && b.ext);
+    assert(ab.length === 2 && ab[0].start === ph(70) + 'T09:00' && ab[0].end === ph(70) + 'T15:00', 'imported rental times block the unit for customers');
+    await fails('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ ...rl, itemId: unit.id, start: ph(70) + 'T12:00', end: ph(70) + 'T18:00' }] }, /booked|not available/i);
+    const rex = mkRes(); rex.send = function (t) { this.body = t; return this; }; await icalFn({ method: 'GET', query: Object.fromEntries(new URL('https://x' + r1.exportPath).searchParams), headers: {} }, rex);
+    assert(rex.code === 200 && /BEGIN:VCALENDAR/.test(rex.body) && rex.body.includes(unit.name) && !rex.body.includes('Booked elsewhere'), 'rental export link works (own bookings only)');
+    const ownR = DB.bookings.map(r => r.data).find(b => b.kind !== 'food' && !Rules.FREE.includes(b.status) && b.lines.some(l => l.type === 'rental' && l.itemId === unit.id && l.end.slice(0, 10) >= ph(0)));
+    if (ownR) { const l = ownR.lines.find(x => x.itemId === unit.id), z = new Date(Date.parse(l.start + ':00+08:00')).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); assert(rex.body.includes('DTSTART:' + z), 'rental export uses the pick-up time (UTC)'); }
+    if (ub === 'baybayin') {
+      const bm = await staffLogin('mgr@baybayin.ph', 'merchant'), mv = await ok('mIcal', { token: bm });
+      assert(mv.stays.some(x => x.id === key) && mv.stays.every(x => x.kind === 'rental' || CATALOG.stays.find(y => y.id === x.id).bizId === 'baybayin'), 'rental merchant sees their units in calendar sync');
+      await ok('mSaveIcal', { token: bm, stayId: key, urls: [] });
+      await fails('mSaveIcal', { token: bm, stayId: CATALOG.stays[0].id, urls: [] }, /Listing not found/);
+    } else await ok('adminSaveIcal', { token: admin, stayId: key, urls: [] });
+    await fails('adminSaveIcal', { token: admin, stayId: 'rental:nope', urls: [] }, /Listing not found/);
+  }
   const ic2 = await ok('adminSaveIcal', { token: admin, stayId: sid, urls: ['https://cal.test/airbnb.ics', 'https://cal.test/bad.ics'] }); assert(/404/.test(ic2.stays.find(x => x.id === sid).error) && ic2.stays.find(x => x.id === sid).nights === 4, 'a broken link is reported; the good one still blocks nights');
   await ok('setStatus', { token: admin, ref: sb2.refs[0], status: 'Cancelled' }).catch(() => {});
   await ok('adminSaveIcal', { token: admin, stayId: sid, urls: [] });
@@ -852,7 +873,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const v1 = await ok('mSaveIcal', { token: hmI, stayId: hStay.id, urls: ['webcal://cal.test/airbnb.ics'] }), s1 = v1.stays.find(x => x.id === hStay.id);
     assert(s1.urls[0] === 'https://cal.test/airbnb.ics' && s1.synced && s1.nights > 0, 'merchant imports an Airbnb calendar: ' + JSON.stringify({ n: s1.nights, e: s1.error }));
     await ok('mIcal', { token: hmI, sync: hStay.id });
-    if (other) { await fails('mSaveIcal', { token: hmI, stayId: other.id, urls: [] }, /Stay not found/); await fails('mIcal', { token: hmI, sync: other.id }, /Stay not found/); }
+    if (other) { await fails('mSaveIcal', { token: hmI, stayId: other.id, urls: [] }, /Listing not found/); await fails('mIcal', { token: hmI, sync: other.id }, /Listing not found/); }
     await fails('mSaveIcal', { token: cust, stayId: hStay.id, urls: [] }, /Not allowed|sign in|access/i);
     await ok('mSaveIcal', { token: hmI, stayId: hStay.id, urls: [] });
     assert(!(await ok('mIcal', { token: hmI })).stays.find(x => x.id === hStay.id).urls.length, 'merchant removes the calendar link');
