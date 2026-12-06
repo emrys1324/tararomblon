@@ -903,11 +903,18 @@ function osmSearch(F, setPin, initial) {
     t = setTimeout(async () => { const my = ++seq;
       try { const it = await freeSearch(v, F); if (my !== seq) return;
         list.innerHTML = it.length ? it.map((f, i) => `<button type="button" role="option" data-osm="${i}">${ic('pin', 14)} <span><b>${esc(f.name)}</b><small>${esc(f.label)}</small></span></button>`).join('') : '<div class="hint" style="padding:8px">No matches. Try a barangay, landmark or street, or tap the map.</div>';
-        list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; setPin(f.lat, f.lng, true); list.innerHTML = ''; q.value = f.name; setPinAddr(f.label || f.name); });
+        list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; setPin(f.lat, f.lng, true); list.innerHTML = ''; q.value = f.name; setPinAddr(f.label || f.name); fitAfterSearch(); });
       } catch (e) { if (my === seq) list.innerHTML = '<div class="hint" style="padding:8px">Address search is unavailable right now. Tap the map or use your current location.</div>'; } }, 350); };
   if (initial) { q.value = initial; q.oninput(); q.focus(); }
 }
 /* Google Maps location picker for delivery: address search (Places), tap or drag the pin, store marker, address of the pin */
+/* after an address is picked, undo the phone's zoom-in from typing in the search box and show the map */
+function fitAfterSearch() {
+  try { const a = document.activeElement; if (a && a.blur) a.blur(); } catch (e) { }
+  const m = document.querySelector('meta[name=viewport]');
+  if (m) { const orig = 'width=device-width, initial-scale=1'; m.setAttribute('content', orig + ', maximum-scale=1'); setTimeout(() => m.setAttribute('content', orig), 400); }   /* briefly capping the zoom snaps the page back to 100%; pinch-zoom works again right after */
+  setTimeout(() => { const mp = $('#map') || $('#pinAddr'); if (mp && mp.scrollIntoView) mp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120);
+}
 async function googlePicker(elId, F, setPin, fallback) {
   /* any Google failure switches this map to OpenStreetMap automatically (once) */
   let gone = false; const toOsm = (kind, msg) => { if (gone) return; gone = true; mapIssue(kind, msg); const m = $('#' + elId); if (m && fallback) { window._pinMove = null; const ms = $('#mapSearch'); if (ms) ms.innerHTML = ''; const n = m.cloneNode(false); m.replaceWith(n); fallback(); } };
@@ -941,11 +948,11 @@ async function googlePicker(elId, F, setPin, fallback) {
     pac.addEventListener('gmp-requesterror', e => swap(e)); pac.addEventListener('gmp-error', e => swap(e));
     pac.addEventListener('gmp-select', async ev => {
       try { const place = ev.placePrediction.toPlace(); await place.fetchFields({ fields: ['location', 'formattedAddress', 'displayName'] }); if (!place.location) return;
-        setPin(place.location.lat(), place.location.lng(), true); showAddr(0, 0, [place.displayName, place.formattedAddress].filter(Boolean).join(' · '));
+        setPin(place.location.lat(), place.location.lng(), true); showAddr(0, 0, [place.displayName, place.formattedAddress].filter(Boolean).join(' · ')); fitAfterSearch();
         } catch (e) { /* Google listed it but could not give its location: look the text up instead, then fall back to the free search */
           const text = (ev.placePrediction && ev.placePrediction.text && (ev.placePrediction.text.text || String(ev.placePrediction.text))) || '';
           mapIssue('google-place-details', e && e.message);
-          try { if (!geocoder || !text) throw e; const r = await geocoder.geocode({ address: text, region: 'ph' }), x = (r.results || [])[0]; if (!x) throw e; setPin(x.geometry.location.lat(), x.geometry.location.lng(), true); showAddr(0, 0, text); }
+          try { if (!geocoder || !text) throw e; const r = await geocoder.geocode({ address: text, region: 'ph' }), x = (r.results || [])[0]; if (!x) throw e; setPin(x.geometry.location.lat(), x.geometry.location.lng(), true); showAddr(0, 0, text); fitAfterSearch(); }
           catch (e2) { swap(null, text); toast('Pick the place again from the list below, or tap the map.'); } }
     });
   } catch (e) { console.warn('Places search not available', e); mapIssue('google-places-load', e && e.message); osmSearch(F, setPin); }

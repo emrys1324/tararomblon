@@ -575,7 +575,7 @@ input,select,textarea,button{font-family:inherit}
 .actbar>div{flex:1;min-width:0}.actbar b{display:block;font-size:15px}.actbar .aic{flex:none;color:var(--coral-d,#c4561c)}
 #homeActive:empty{display:none}#homeActive{margin:10px 0 4px}
 .bnav button{font-size:11px;min-width:0}.bnav svg{width:23px;height:23px}@media(max-width:360px){.bnav{left:6px;right:6px}.bnav button{font-size:10px}}
-#mapSearch:empty{display:none}#mapSearch{margin:6px 0 8px}.gpac{width:100%;display:block;border:1.5px solid var(--line);border-radius:10px;background:#fff;color-scheme:light}
+#mapSearch:empty{display:none}#mapSearch{margin:6px 0 8px}.gpac{width:100%;display:block;border:1.5px solid var(--line);border-radius:10px;background:#fff;color-scheme:light;font-size:16px}
 #pinAddr:empty{display:none}#pinAddr{margin:6px 0 0}
 .pwbox{position:relative}.pwbox input{padding-right:64px}.pweye{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:13px}
 .pushst{padding:10px 12px;border-radius:10px;background:#eaf6ee;border:1px solid #bfe3cb;color:#1d5b33}
@@ -841,3 +841,6 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .codlock .clbar{display:flex;gap:6px;margin-top:10px}.codlock .clbar i{flex:1;height:8px;border-radius:99px;background:#e7e0d5}.codlock .clbar i.on{background:var(--coral,#e8743b)}
 #codCard{padding:0;border:0;background:none;box-shadow:none}#codCard .codlock{margin:0}
 .codlock.open{border-style:solid;border-color:#bfe3c9;background:#f0faf3}.codlock.open .clbadge{color:#1d7a3a;background:#d8f1df}
+
+/* 16px keeps iPhones from zooming in when the address search box is tapped */
+#mapSearch input{font-size:16px}
