@@ -346,7 +346,7 @@ function renderFood() {
     $('#foodNotice').innerHTML = '';
     $('#storeHead').innerHTML = `<div class="sm">${ic('cup', 28)}</div><div><h2>Where to eat</h2><p>Choose a restaurant to see its menu. Delivery and pick-up${S.town === 'all' ? ' across Romblon' : ' in ' + esc(locLabel())}.</p></div>`;
     $('#mcats').innerHTML = '';
-    $('#menu').innerHTML = `<div class="storecards">${(here.length ? here : stores).map(storeCard).join('')}</div>${!here.length && stores.length ? `<p class="hint mt">No restaurants in ${esc(locLabel())} yet. Showing all of Romblon.</p>` : ''}`;
+    $('#menu').className = 'menu'; $('#menu').innerHTML = `<div class="storecards">${(here.length ? here : stores).map(storeCard).join('')}</div>${!here.length && stores.length ? `<p class="hint mt">No restaurants in ${esc(locLabel())} yet. Showing all of Romblon.</p>` : ''}`;
     return;
   }
   $('#storeHead').innerHTML = `<button class="sm" data-go="home" title="Back to home" aria-label="Back to home">${bizLogo(F.bizId) || F.photo ? `<img src="${esc(bizLogo(F.bizId) || F.photo)}" alt="" style="width:100%;height:100%;object-fit:${bizLogo(F.bizId) ? 'contain;background:#fff' : 'cover'};border-radius:inherit">` : ic('cup', 28)}</button><div><button class="backlink link" onclick="S.store=null;renderFood()">‹ All restaurants</button><h2>${esc(F.storeName)}</h2><p>${esc(F.address)}${F.hours ? ' · ' + esc(F.hours) : ''}</p>
@@ -356,7 +356,13 @@ function renderFood() {
   $('#mcats').innerHTML = [{ id: 'all', name: 'All' }, ...cats].map(c => `<button class="${c.id === S.cat ? 'on' : ''}" onclick="S.cat='${c.id}';renderFood()">${esc(c.name)}</button>`).join('');
   const items = F.items.filter(i => S.cat === 'all' || i.catId === S.cat);
   $('#foodNotice').innerHTML = inTown(townOf(F)) ? '' : `<div class="warn" style="margin:0 0 14px">${esc(F.storeName)} is in ${esc(townOf(F))} and delivers within its delivery area only. You can still order for pick-up.</div>`;
-  $('#menu').innerHTML = items.map(i => menuItem(i, F)).join('') || '<div class="empty">No items yet.</div>';
+  /* menu: one swipeable line per category, 4 items in view (arrows on wider screens) */
+  const rows = (S.cat === 'all' ? cats : cats.filter(c => c.id === S.cat)).map(c => ({ c, list: items.filter(i => i.catId === c.id) })).filter(r => r.list.length);
+  const loose = items.filter(i => !cats.some(c => c.id === i.catId)); if (loose.length) rows.push({ c: { id: 'other', name: 'More' }, list: loose });
+  $('#menu').className = 'menu mcar';
+  $('#menu').innerHTML = rows.map(r => `<div class="mnrow"><div class="mnrowh"><h3>${esc(r.c.name)} <span>${r.list.length}</span></h3>${r.list.length > 4 ? `<div class="mnrowa"><button type="button" aria-label="Previous" data-mscroll="-1">‹</button><button type="button" aria-label="Next" data-mscroll="1">›</button></div>` : ''}</div>
+    <div class="mntrack">${r.list.map(i => menuItem(i, F)).join('')}</div></div>`).join('') || '<div class="empty">No items yet.</div>';
+  $('#menu').querySelectorAll('[data-mscroll]').forEach(b => b.onclick = () => { const t = b.closest('.mnrow').querySelector('.mntrack'); t.scrollBy({ left: +b.dataset.mscroll * t.clientWidth, behavior: 'smooth' }); });
 }
 function menuItem(i, F) {
   const pr = Pricing.promo(i);

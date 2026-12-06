@@ -844,3 +844,21 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 
 /* 16px keeps iPhones from zooming in when the address search box is tapped */
 #mapSearch input{font-size:16px}
+/* food store menu: one line per category, 4 items in view, swipe for more */
+.menu.mcar{display:block}
+.mnrow{margin:0 0 18px}
+.mnrowh{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
+.mnrowh h3{margin:0;font-size:17px;color:var(--navy)}.mnrowh h3 span{font:600 13px 'Source Sans 3',system-ui,sans-serif;color:var(--mute);margin-left:4px}
+.mnrowa{display:flex;gap:6px}.mnrowa button{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-size:20px;line-height:1;display:grid;place-items:center}
+.mntrack{--gap:8px;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 3 * var(--gap)) / 4);gap:var(--gap);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 0 4px;-webkit-overflow-scrolling:touch}
+.mntrack::-webkit-scrollbar{display:none}
+.mcar .mitem{scroll-snap-align:start;flex-direction:column;align-items:stretch;gap:6px;padding:6px;border-radius:12px;position:relative;height:100%}
+.mcar .mitem .mph{width:100%;height:auto;aspect-ratio:1;border-radius:9px;font-size:26px}
+.mcar .mitem .mi{display:flex;flex-direction:column;flex:1}
+.mcar .mitem b{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mcar .mitem .d{display:none}
+.mcar .mitem .p{font-size:13px;margin-top:auto;padding-top:2px}.mcar .mitem .p .was{display:block;font-size:11px}.mcar .mitem .p .promo{font-size:10px}
+.mcar .mitem .plus{position:absolute;top:10px;right:10px;width:26px;height:26px;font-size:17px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+@media(max-width:520px){.mnrowa{display:none}.mntrack{--gap:6px}.mcar .mitem{padding:5px}.mcar .mitem b,.mcar .mitem .p{font-size:12px}.mcar .mitem .plus{top:8px;right:8px;width:22px;height:22px;font-size:15px}}
+@media(min-width:900px){.mntrack{--gap:12px}.mcar .mitem{padding:8px}.mcar .mitem b{font-size:15px}.mcar .mitem .d{display:-webkit-box;font-size:12px}.mcar .mitem .p{font-size:15px}}
+@media(min-width:900px){.mcar .mitem .mph{aspect-ratio:4/3}}
