@@ -796,7 +796,7 @@ function createCore(env) {
   async function icalData(force) {
     var d = (await env.db.kvGet('ical')) || {}; if (!env.fetchText) return d;
     var t = Date.parse(now()), ids = Object.keys(d).filter(function (id) { return (d[id].urls || []).length; });
-    var stale = ids.filter(function (id) { return force === id || force === true || (Array.isArray(force) && force.indexOf(id) >= 0) || !d[id].synced || t - Date.parse(d[id].synced) > 15 * 6e4; });
+    var stale = ids.filter(function (id) { return force === id || force === true || (Array.isArray(force) && force.indexOf(id) >= 0) || !d[id].synced || t - Date.parse(d[id].synced) > 5 * 6e4; });
     if (!stale.length || (!force && await env.cache.get('icslock'))) return d;
     await env.cache.put('icslock', '1', 60);
     for (var i = 0; i < stale.length; i++) {
