@@ -984,10 +984,7 @@ function checkoutFood() {
       const cur = (document.querySelector('input[name=pay]:checked') || {}).value;
       /* Cash on delivery not unlocked yet: show it locked, with the rule and how far the customer is */
       const need = +SET().codMinCompleted || 0, done = window._myB ? Rules.completedCount(window._myB) : null;
-      const codLock = !codWhy ? '' : `<div class="codlock" data-codwhy><div class="cl1">${ic('cash')} <b>Cash on delivery</b><span class="clbadge">${ic('padlock', 12)} Locked</span></div>
-        ${done != null && done < need ? `<p>Cash on delivery unlocks after <b>${need} completed orders or bookings</b>. You have ${done} — ${need - done} more to go. Please pay online for now.</p>
-          <div class="clbar" role="progressbar" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${done}">${Array.from({ length: need }, (_, k) => `<i class="${k < done ? 'on' : ''}"></i>`).join('')}</div>`
-        : done == null && need ? `<p>Cash on delivery unlocks after <b>${need} completed orders or bookings</b>. Please pay online for now.</p>` : `<p>${esc(codWhy)}</p>`}</div>`;
+      const codLock = !codWhy ? '' : done != null && done >= need ? `<div class="codlock" data-codwhy><div class="cl1">${ic('cash')} <b>Cash on delivery</b><span class="clbadge">${ic('padlock', 12)} Not for this order</span></div><p>${esc(codWhy)}</p></div>` : codProgress(done, need, ' Please pay online for now.');
       $('#payOpts').innerHTML = o.map((x, i) => `<label><input type="radio" name="pay" value="${x[0]}" ${(cur ? cur === x[0] : i === 0) ? 'checked' : ''}> ${ic(x[0] === 'online' ? 'card' : x[0] === 'transfer' ? 'wallet' : x[0] === 'cod' ? 'cash' : 'store')} ${x[1]}</label>`).join('') + codLock;
       if (!document.querySelector('input[name=pay]:checked') && o.length) document.querySelector('input[name=pay]').checked = true;
       $('#ftrBox').style.display = (document.querySelector('input[name=pay]:checked') || {}).value === 'transfer' ? '' : 'none';
@@ -1126,6 +1123,14 @@ async function checkReturnFromPayment() {
 async function refreshAvailability() { try { const r = await api('availability'); BUSY = r.busy || []; renderStays(); renderRides(); } catch (e) { } }
 
 /* ================= ACCOUNT ================= */
+/* cash on delivery unlock progress (checkout and My account) */
+function codProgress(done, need, tail) {
+  const max = +SET().codMax || 0, lim = max ? ` Cash on delivery is for orders up to ${peso(max)}.` : '';
+  if (done != null && done >= need) return `<div class="codlock open"><div class="cl1">${ic('cash')} <b>Cash on delivery</b><span class="clbadge">${ic('check', 12)} Unlocked</span></div><p>You can pay cash on delivery for food orders.${lim}</p></div>`;
+  return `<div class="codlock" data-codwhy><div class="cl1">${ic('cash')} <b>Cash on delivery</b><span class="clbadge">${ic('padlock', 12)} Locked</span></div>
+    <p>Cash on delivery unlocks after <b>${need} completed orders or bookings</b>.${done != null ? ` You have ${done} — ${need - done} more to go.` : ''}${tail || ''}</p>
+    ${done != null ? `<div class="clbar" role="progressbar" aria-label="Completed orders" aria-valuemin="0" aria-valuemax="${need}" aria-valuenow="${done}">${Array.from({ length: need }, (_, k) => `<i class="${k < done ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>`;
+}
 async function renderAccount() {
   const el = $('#accountBody');
   if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('users', 40)}</div><h2 style="color:var(--ink)">Sign in to book</h2><p style="margin:8px 0 16px">You can browse and add to cart as a guest. Create a free account${window.GOOGLE_CLIENT ? ' with Google or your email' : ' with your email'} to check out.</p><div class="acbtns"><button class="btn navy" onclick="openSignUp()">Create account</button><button class="btn ghost" onclick="openSignIn()">Sign in</button></div></div>`; return; }
@@ -1144,6 +1149,7 @@ async function renderAccount() {
       <label class="tog mt"><input type="checkbox" id="acEm" ${session.profile.notify && session.profile.notify.emails === false ? '' : 'checked'}> Email me about my orders and bookings (new, completed, cancelled, refunds)</label></div>
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
     <div class="acard" data-sec="overview"><h3><span class="hl">${ic('receipt')} My bookings & orders</span></h3><p class="meta" id="myBsum">Loading…</p><button class="btn sm mt" data-go="orders">View my bookings & orders</button></div>
+    ${+SET().codMinCompleted > 0 ? `<div class="acard" data-sec="overview" id="codCard">${codProgress(null, +SET().codMinCompleted)}</div>` : ''}
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Privacy</span></h3><p class="meta">See what we collect, why, who we share it with, and your rights under the Data Privacy Act.${(session && session.profile.consent) ? ' You agreed on ' + esc(new Date(session.profile.consent.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })) + '.' : ''}</p><button class="btn ghost sm mt" type="button" onclick="openPrivacy()">Read the Privacy Notice</button></div>
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('x')} Delete my account</span></h3><p class="meta">Erases your name, phone, address, saved places and GCash details and signs you out on every device. Past orders stay with the stores for their records. Finish or cancel open orders first.</p>
       <div class="field mt"><label>Type DELETE to confirm</label><input id="delC" autocomplete="off"></div><div class="err" id="delErr"></div><button class="btn ghost sm danger mt" id="delGo">Delete my account</button></div>`;
@@ -1171,7 +1177,7 @@ async function renderAccount() {
       ${rw.map(r => `<li><b>${esc(r.name)}:</b> ${rwRule(r.program)}.${r.program.signupBonus ? ' ' + r.program.signupBonus + ' bonus points on your first completed order.' : ''}${r.program.birthdayBonus ? ' ' + r.program.birthdayBonus + ' bonus points on your birthday (add it to your profile).' : ''}</li>`).join('')}
       <li>Points are added when your order or booking is marked Completed, based on what you paid for the items after discounts (delivery fees don't earn points).</li>
       <li>Redeem at checkout. If an order is cancelled, redeemed points are returned.</li></ul></details>`); });
-  try { const r = await api('myBookings', { token: session.token }); window._myB = r.bookings; const a = r.bookings.filter(isActiveB).length; if ($('#myBsum')) $('#myBsum').textContent = r.bookings.length ? r.bookings.length + ' total · ' + (a ? a + ' in progress' : 'none in progress') : 'No orders or bookings yet.'; activeBadges(); }
+  try { const r = await api('myBookings', { token: session.token }); window._myB = r.bookings; if ($('#codCard')) $('#codCard').innerHTML = codProgress(Rules.completedCount(r.bookings), +SET().codMinCompleted || 0, ' Completed food orders, stays, rentals and tours all count.'); const a = r.bookings.filter(isActiveB).length; if ($('#myBsum')) $('#myBsum').textContent = r.bookings.length ? r.bookings.length + ' total · ' + (a ? a + ' in progress' : 'none in progress') : 'No orders or bookings yet.'; activeBadges(); }
   catch (x) { if ($('#myBsum')) $('#myBsum').textContent = x.message; if (/sign in/i.test(x.message)) signOut(); }
 }
 function bookingCard(b) {
