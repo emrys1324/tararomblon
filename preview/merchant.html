@@ -920,6 +920,18 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .msearch button{position:absolute;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:#efe9e0;color:var(--navy);display:grid;place-items:center}
 .mqres{margin:0 0 10px;color:var(--mute);font-size:14px}
 .msearch button[hidden]{display:none}
+/* merchant: fee breakdown on each order / booking */
+.fbrk{margin:10px 0 2px;border:1px solid var(--line);border-radius:12px;background:#fbf9f5}
+.fbrk>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;padding:10px 12px;font-weight:700;color:var(--navy);font-size:14px}
+.fbrk>summary::-webkit-details-marker{display:none}.fbrk>summary::after{content:'▾';margin-left:6px;color:var(--mute)}.fbrk[open]>summary::after{content:'▴'}
+.fbrk>summary span{margin-left:auto;font-weight:800;color:var(--ink,#1c2433)}
+.fbs{padding:8px 12px;border-top:1px solid var(--line)}
+.fbh{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px}.fbh small{font-weight:600;color:var(--mute)}
+.fbn{width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;display:grid;place-items:center;flex:none}
+.fbl{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0 3px 28px}.fbl span{min-width:0}.fbl small{display:block;color:var(--mute);font-size:12px}
+.fbl b{font-weight:600;white-space:nowrap}.fbl.neg b{color:#b3412a}.fbl.tot{border-top:1px dashed var(--line);margin-top:3px;padding-top:6px}.fbl.tot b,.fbl.tot>span{font-weight:800}
+.fbl.none{color:var(--mute)}.fbsum{background:#f3efe7;border-radius:0 0 12px 12px}.fbsum .fbl{padding-left:0}
+.fbl.neg{color:var(--ink,#1c2433)}.fbl.neg small{color:var(--mute)}
 
 </style>
 </head>
@@ -4904,11 +4916,11 @@ function card(b) {
         ${b.kind === 'food' && Rules.CASH.includes(b.payMethod) ? `<br><span class="hint">${b.payMethod === 'cod' && b.riderPaysStore ? 'The rider pays you ' + peso(Rules.cashExpected(b)) + ' in cash at pick-up' : ''}${b.payMethod === 'cod' && b.codToRider ? 'Rider collects ' + peso(Rules.payable(b)) + ' (paid to the rider; your share comes in your payout)' : ''}${b.payMethod === 'cod' && (b.codToRider || b.riderPaysStore) ? '' : b.payMethod === 'cod' ? 'Rider collects ' + peso(Rules.payable(b)) + ', hands you ' + peso(Rules.cashExpected(b)) : 'Collect ' + peso(Rules.payable(b)) + ' at pick-up'}</span>` : ''}
         ${b.cashCollected ? `<br><span class="hint">${ic('cash', 14)} Cash received ${peso(b.cashCollected.amount)}${b.cashCollected.amount !== b.cashCollected.expected ? ' (expected ' + peso(b.cashCollected.expected) + ')' : ''} · ${esc(b.cashCollected.by)}</span>` : ''}
         ${b.quote.deposit ? `<br><span class="hint">Security deposit ${peso(b.quote.deposit)}</span>` : ''}
-        ${isAdm() ? `<br><span class="hint">Gross ${peso(Rules.gross(b))} · discount ${peso(b.discount || 0)} · platform fee ${peso(m.fee || b.fee || 0)} · net ${peso(Rules.gross(b) - (b.discount || 0) - (b.fee || 0))}</span>` : ''}
         ${isAdm() && b.proofFile ? `<br><button class="link" onclick="viewUpload('${esc(b.proofFile)}','Payment proof - ${esc(b.ref)}')">View payment proof</button>` : ''}
         ${b.idFile ? `<br><button class="link" onclick="viewUpload('${esc(b.idFile)}','Guest ID - ${esc(b.ref)}')">View ${b.kind === 'rental' ? 'customer' : 'guest'}'s ID</button>` : ''}${b.licenseFile ? `<br><button class="link" onclick="viewUpload('${esc(b.licenseFile)}','Driver license - ${esc(b.ref)}')">View driver's license</button>` : ''}</div></div>
     ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn">${ic('clock', 14)} Returned to the customer ${esc(dt(b.returned.at))}: "${esc(b.returned.reason)}". Waiting for a new license photo (until ${esc(dt(b.request.until))}).</div>` : b.status === 'Requested' && b.returned ? `<div class="okline">${ic('check', 14)} The customer uploaded a new license photo ${esc(dt(b.returned.resolvedAt))}. Check it, then approve or reject.</div>` : ''}
     ${b.status === 'Requested' && b.kind === 'rental' && b.licenseFile ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn ghost sm" data-rtn="${esc(b.ref)}">${ic('arrow', 14)} Return to customer</button></div>` : ''}
+    ${feeBreakdown(b)}
     ${b.notes ? `<div class="warn">Customer note: ${esc(b.notes)}</div>` : ''}${mMsgPanel(b)}
     ${refundSummary(b)}${(() => { const R = Rules.refundInfo(b); return R && !R.full && isAdm() ? `<div class="rowbtns" style="margin:6px 0 0"><button class="btn ghost sm" data-rfreq="${esc(b.ref)}">${ic('wallet', 14)} ${R.requested ? 'Change refund request' : 'Request refund'}</button></div>` : ''; })()}
     ${b.kind === 'food' && b.fulfillment === 'delivery' && !Rules.CLOSED.includes(b.status) ? `<div class="riderrow">${ic('bike')} <span>${rider ? `<b>${esc(rider.name)}</b> ${b.riderAccepted ? 'accepted this delivery' : 'has not accepted yet'}` : waitingRider(b) ? waitText(b) : b.dispatch ? 'Finding a new rider…' : 'No rider assigned'}</span>
@@ -4998,6 +5010,40 @@ function editItems(ref) {
     catch (x) { loading(false); $('#edErr').textContent = x.message; }
   };
   draw();
+}
+/* Fee breakdown on each order / booking, so merchants can record every transaction line by line:
+   1 items · 2 discounts & rewards · 3 delivery fee and who pays it · 4 rider's fee · then what the store keeps */
+function feeBreakdown(b) {
+  const q = b.quote || {}, R = Rules.reductions(b), manual = +b.discount || 0, food = b.kind === 'food', deliv = food && b.fulfillment === 'delivery';
+  const row = (l, v, cls, sub) => `<div class="fbl ${cls || ''}"><span>${l}${sub ? `<small>${sub}</small>` : ''}</span><b>${v}</b></div>`, neg = v => '−' + peso(v);
+  const sec = (n, t, body) => `<div class="fbs"><div class="fbh"><span class="fbn">${n}</span>${t}</div>${body}</div>`;
+  /* 1. items */
+  const items = (b.lines || []).map(l => food
+    ? row(esc(l.qty + ' × ' + l.name), peso(l.total), '', [l.addons && l.addons.length ? esc(l.addons.join(', ')) : '', l.qty > 1 ? peso(l.unit) + ' each' : ''].filter(Boolean).join(' · '))
+    : row(esc(l.label || l.name), peso(l.listTotal != null ? l.listTotal : l.total), '', esc(l.type === 'stay' ? l.nights + ' night' + (l.nights > 1 ? 's' : '') + ' × ' + peso(l.rate) : l.type === 'rental' ? (l.days ? l.days + ' day' + (l.days > 1 ? 's' : '') : '') + (l.extraHours ? ' + ' + l.extraHours + ' h' : '') : l.type === 'tour' ? (l.pax ? l.pax + ' pax' : '') : ''))).join('');
+  const listSum = food ? +q.subtotal || 0 : (b.lines || []).reduce((t, l) => t + (+(l.listTotal != null ? l.listTotal : l.total) || 0), 0);
+  /* 2. discounts and rewards (who funds each) */
+  const promo = food ? 0 : Rules.r2(listSum - (+q.total || 0));
+  const dl = [];
+  if (promo > 0) dl.push(row('Listing promo', neg(promo), 'neg', 'Your discount'));
+  if (b.code && +b.code.amount) dl.push(row('Code ' + esc(b.code.code), neg(b.code.amount), 'neg', b.code.fundedBy === 'tara' ? 'Paid back to you by Tara Romblon' : 'Your discount'));
+  if (b.points && +b.points.amount) dl.push(row(b.points.points + ' reward points redeemed', neg(b.points.amount), 'neg', 'Your rewards program'));
+  if (b.stamp && +b.stamp.amount) dl.push(row('Stamp card free item' + (b.stamp.name ? ' (' + esc(b.stamp.name) + ')' : ''), neg(b.stamp.amount), 'neg', 'Your stamp card'));
+  if (b.lvDiscount && +b.lvDiscount.amount) dl.push(row('Store discount ' + esc(b.lvDiscount.name || ''), neg(b.lvDiscount.amount), 'neg', 'Your discount'));
+  if (manual) dl.push(row('Discount you gave', neg(manual), 'neg'));
+  const discMerch = Rules.r2(promo + R.codeMerch + R.points + R.lv + R.stamp + manual), discTara = R.codeTara;
+  /* 3. delivery fee split, 4. rider's fee */
+  const cust = +q.deliveryFee || 0, store = +q.storeDeliveryShare || 0, rider = q.riderFee != null ? +q.riderFee || 0 : Rules.riderEarning(b, (CAT || {}).settings), plat = q.deliveryIncentive != null ? +q.deliveryIncentive || 0 : Math.max(0, Rules.r2(rider - cust - store));
+  const fee = +b.fee || 0, gross = Rules.gross(b) + promo, net = Rules.r2(gross - discMerch - fee - store);
+  return `<details class="fbrk"${MP.fbOpen ? ' open' : ''}><summary>${ic('receipt', 15)} Fee breakdown${isAdm() ? `<span>Your share ${peso(net)}</span>` : ''}</summary>
+    ${sec(1, food ? 'Order items' : 'Booking', items + row('Subtotal', peso(gross), 'tot'))}
+    ${sec(2, 'Discounts & rewards redeemed', dl.length ? dl.join('') + row('Total discounts', neg(Rules.r2(discMerch + discTara)), 'tot neg') : '<div class="fbl none"><span>None</span><b>' + peso(0) + '</b></div>')}
+    ${deliv ? sec(3, 'Delivery fee' + (q.km != null ? ` <small>${q.km} km</small>` : ''), row('Paid by the customer', peso(cust)) + row('Paid by you (store subsidy)', peso(store), store ? 'neg' : '', store ? 'Taken from your payout once delivered' : '') + row('Paid by Tara Romblon (platform subsidy)', peso(plat)) + row('Total delivery fee', peso(Rules.r2(cust + store + plat)), 'tot'))
+      + sec(4, "Rider's fee", row(b.rider ? 'Rider earns' : 'Rider will earn', peso(rider), 'tot', 'Paid to the rider by Tara Romblon: customer ' + peso(cust) + (store ? ' + you ' + peso(store) : '') + (plat ? ' + Tara ' + peso(plat) : '')))
+      : food ? sec(3, 'Delivery fee', `<div class="fbl none"><span>Pick-up order: no delivery fee</span><b>${peso(0)}</b></div>`) + sec(4, "Rider's fee", `<div class="fbl none"><span>No rider</span><b>${peso(0)}</b></div>`) : ''}
+    <div class="fbs fbsum">${row('Customer paid', peso(Rules.payable(b)), '', food && deliv ? 'Items after discounts + delivery fee ' + peso(cust) : '')}
+      ${isAdm() ? row('Platform fee', neg(fee), fee ? 'neg' : '') + (store ? row('Your delivery subsidy', neg(store), 'neg') : '') + row('Your share of this ' + (food ? 'order' : 'booking'), peso(net), 'tot', 'Subtotal − your discounts − platform fee' + (store ? ' − delivery subsidy' : '') + (discTara ? ' (Tara Romblon pays back the ' + peso(discTara) + ' code)' : '')) : ''}</div>
+  </details>`;
 }
 function foodItems(b) {
   const R = Rules.reductions(b), disc = Rules.r2(R.total + (+b.discount || 0)), a = Rules.codAmounts(b), pay = a && a.mode === 'payStore';

@@ -920,6 +920,18 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .msearch button{position:absolute;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:#efe9e0;color:var(--navy);display:grid;place-items:center}
 .mqres{margin:0 0 10px;color:var(--mute);font-size:14px}
 .msearch button[hidden]{display:none}
+/* merchant: fee breakdown on each order / booking */
+.fbrk{margin:10px 0 2px;border:1px solid var(--line);border-radius:12px;background:#fbf9f5}
+.fbrk>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;padding:10px 12px;font-weight:700;color:var(--navy);font-size:14px}
+.fbrk>summary::-webkit-details-marker{display:none}.fbrk>summary::after{content:'▾';margin-left:6px;color:var(--mute)}.fbrk[open]>summary::after{content:'▴'}
+.fbrk>summary span{margin-left:auto;font-weight:800;color:var(--ink,#1c2433)}
+.fbs{padding:8px 12px;border-top:1px solid var(--line)}
+.fbh{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;color:var(--navy);margin-bottom:4px}.fbh small{font-weight:600;color:var(--mute)}
+.fbn{width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;display:grid;place-items:center;flex:none}
+.fbl{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:3px 0 3px 28px}.fbl span{min-width:0}.fbl small{display:block;color:var(--mute);font-size:12px}
+.fbl b{font-weight:600;white-space:nowrap}.fbl.neg b{color:#b3412a}.fbl.tot{border-top:1px dashed var(--line);margin-top:3px;padding-top:6px}.fbl.tot b,.fbl.tot>span{font-weight:800}
+.fbl.none{color:var(--mute)}.fbsum{background:#f3efe7;border-radius:0 0 12px 12px}.fbsum .fbl{padding-left:0}
+.fbl.neg{color:var(--ink,#1c2433)}.fbl.neg small{color:var(--mute)}
 
 </style>
 </head>
