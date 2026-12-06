@@ -885,7 +885,7 @@ function checkoutBooking() {
 
 /* map / location problems are reported (once per kind per visit) so Super Admin can see what fails on customers' phones */
 /* the delivery address comes from the map: search pick, or the address of the pinned spot */
-function setPinAddr(t) { window._pinAddr = String(t || ''); window._pinSeq = (window._pinSeq || 0) + 1; const a = $('#pinAddr'); if (a) a.textContent = t ? '📍 Deliver to: ' + t : '📍 Pin set — finding the address…'; }
+function setPinAddr(t) { window._pinAddr = String(t || ''); window._pinSeq = (window._pinSeq || 0) + 1; const a = $('#pinAddr'); if (a) a.textContent = t ? '📍 Deliver to: ' + t : '📍 Pin set — finding the address…'; if (window._ckCalc) window._ckCalc(); }
 async function revGeocode(lat, lng) {
   const my = window._pinSeq;
   try { let t = '';
@@ -995,7 +995,12 @@ function checkoutFood() {
       $('#delBox').style.display = st.ful === 'delivery' ? '' : 'none'; $('#pickBox').style.display = st.ful === 'pickup' ? '' : 'none';
       payOpts();
       const q = quote();
-      if (q.error) { $('#fSum').innerHTML = `<div class="l">${esc(q.error)}</div>`; $('#ckBtn').disabled = true; return q; }
+      if (q.error) {
+        /* no pin yet: keep showing the order; only the delivery fee waits for the location (no separate "Pin your delivery location" line) */
+        const q0 = st.ful === 'delivery' && st.lat == null ? Pricing.food(CAT, { bizId: F.bizId, lines: cart.food, fulfillment: 'quote' }) : null;
+        $('#fSum').innerHTML = q0 && !q0.error ? `${q0.lines.map(l => `<div class="l"><span>${l.qty}× ${esc(l.name)}${l.addons.length ? '<br><small>' + esc(l.addons.join(', ')) + '</small>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
+          <div class="l"><span>Subtotal</span><span>${peso(q0.subtotal)}</span></div><div class="l"><span>Delivery fee</span><span class="hint">Set your location above</span></div>` : `<div class="l">${esc(q.error)}</div>`;
+        $('#ckBtn').disabled = true; return q; }
       $('#ckBtn').disabled = false;
       const pay = (document.querySelector('input[name=pay]:checked') || {}).value, red = promoTotal(), tot = Pricing.round(q.total - red);
       $('#fSum').innerHTML = `${q.lines.map(l => `<div class="l"><span>${l.qty}× ${esc(l.name)}${l.addons.length ? '<br><small>' + esc(l.addons.join(', ')) + '</small>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
@@ -1008,6 +1013,7 @@ function checkoutFood() {
     };
     document.querySelectorAll('input[name=ful]').forEach(r => r.addEventListener('change', () => { st.ful = r.value; calc(); if (st.ful === 'delivery') setTimeout(() => window._map && window._map.invalidateSize(), 50); }));
     $('#payOpts').addEventListener('change', calc);
+    window._ckCalc = () => { if ($('#fSum')) calc(); };
     const setPin = (lat, lng, center) => { st.lat = +lat.toFixed(6); st.lng = +lng.toFixed(6); if (window._pinMove) window._pinMove(st.lat, st.lng, center); else { setPinAddr(''); revGeocode(st.lat, st.lng); } calc(); };
     $('#geoBtn').onclick = () => {
       if (!navigator.geolocation) { toast('Location is not available on this device. Tap the map instead.'); return; }
