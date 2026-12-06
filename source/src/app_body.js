@@ -345,30 +345,50 @@ function renderFood() {
     S.store = null;
     $('#foodNotice').innerHTML = '';
     $('#storeHead').innerHTML = `<div class="sm">${ic('cup', 28)}</div><div><h2>Where to eat</h2><p>Choose a restaurant to see its menu. Delivery and pick-up${S.town === 'all' ? ' across Romblon' : ' in ' + esc(locLabel())}.</p></div>`;
-    $('#mcats').innerHTML = '';
+    $('#mcats').innerHTML = ''; $('#mcats').className = 'mcats'; $('#storeHead').className = 'storehead';
     $('#menu').className = 'menu'; $('#menu').innerHTML = `<div class="storecards">${(here.length ? here : stores).map(storeCard).join('')}</div>${!here.length && stores.length ? `<p class="hint mt">No restaurants in ${esc(locLabel())} yet. Showing all of Romblon.</p>` : ''}`;
     return;
   }
-  $('#storeHead').innerHTML = `<button class="sm" data-go="home" title="Back to home" aria-label="Back to home">${bizLogo(F.bizId) || F.photo ? `<img src="${esc(bizLogo(F.bizId) || F.photo)}" alt="" style="width:100%;height:100%;object-fit:${bizLogo(F.bizId) ? 'contain;background:#fff' : 'cover'};border-radius:inherit">` : ic('cup', 28)}</button><div><button class="backlink link" onclick="S.store=null;renderFood()">‹ All restaurants</button><h2>${esc(F.storeName)}</h2><p>${esc(F.address)}${F.hours ? ' · ' + esc(F.hours) : ''}</p>
-    <span class="pill">${isOpenNow(F) ? '● Open' : '● ' + esc(closedLabel(F))}</span>${F.deliveryEnabled ? '<span class="pill">Delivery</span>' : ''}${F.pickupEnabled ? '<span class="pill">Pick-up</span>' : ''}${Rules.rewardsOf(bizRec(F.bizId)).enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(Rules.rewardsOf(bizRec(F.bizId)).pesoPerPoint)}</span>` : ''}${(S0 => S0.enabled ? `<span class="pill stpill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : '')(Rules.stampsOf(bizRec(F.bizId)))}</div>`;
+  /* compact store header: logo, name, status on one line; the details open from the info button */
+  const R0 = Rules.rewardsOf(bizRec(F.bizId)), S0 = Rules.stampsOf(bizRec(F.bizId)), logo = bizLogo(F.bizId) || F.photo;
+  $('#storeHead').className = 'storehead mini';
+  $('#storeHead').innerHTML = `<div class="shrow"><button class="sm" type="button" onclick="S.store=null;renderFood()" title="All restaurants" aria-label="All restaurants">${logo ? `<img src="${esc(logo)}" alt="" style="object-fit:${bizLogo(F.bizId) ? 'contain;background:#fff' : 'cover'}">` : ic('cup', 20)}</button>
+    <div class="shmid"><h2>${esc(F.storeName)}</h2><span class="shmeta"><b class="${isOpenNow(F) ? 'op' : 'cl'}">● ${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</b>${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).map(x => ' · ' + x).join('')}</span></div>
+    <button class="shinfo" type="button" aria-expanded="${S.shOpen ? 'true' : 'false'}" aria-label="Store info" onclick="S.shOpen=!S.shOpen;renderFood()">${ic('info', 18)}</button></div>
+    ${S.shOpen ? `<div class="shmore"><p>${ic('pin', 13)} ${esc(F.address)}</p>${F.hours ? `<p>${ic('clock', 13)} ${esc(F.hours)}</p>` : ''}<div>${R0.enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(R0.pesoPerPoint)}</span>` : ''}${S0.enabled ? `<span class="pill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : ''}</div></div>` : ''}`;
   const cats = F.categories.filter(c => F.items.some(i => i.catId === c.id));
   if (S.cat !== 'all' && !cats.some(c => c.id === S.cat)) S.cat = 'all';
-  $('#mcats').innerHTML = [{ id: 'all', name: 'All' }, ...cats].map(c => `<button class="${c.id === S.cat ? 'on' : ''}" onclick="S.cat='${c.id}';renderFood()">${esc(c.name)}</button>`).join('');
+  /* categories as a dropdown */
+  $('#mcats').className = 'mcatsel';
+  $('#mcats').innerHTML = `<label for="mcatSel">${ic('filter', 15)} Category</label><select id="mcatSel" onchange="S.cat=this.value;renderFood()">${[{ id: 'all', name: 'All items' }, ...cats].map(c => `<option value="${esc(c.id)}" ${c.id === S.cat ? 'selected' : ''}>${esc(c.name)} (${c.id === 'all' ? F.items.length : F.items.filter(i => i.catId === c.id).length})</option>`).join('')}</select>`;
   const items = F.items.filter(i => S.cat === 'all' || i.catId === S.cat);
   $('#foodNotice').innerHTML = inTown(townOf(F)) ? '' : `<div class="warn" style="margin:0 0 14px">${esc(F.storeName)} is in ${esc(townOf(F))} and delivers within its delivery area only. You can still order for pick-up.</div>`;
-  /* menu: one swipeable line per category, 4 items in view (arrows on wider screens) */
   const rows = (S.cat === 'all' ? cats : cats.filter(c => c.id === S.cat)).map(c => ({ c, list: items.filter(i => i.catId === c.id) })).filter(r => r.list.length);
   const loose = items.filter(i => !cats.some(c => c.id === i.catId)); if (loose.length) rows.push({ c: { id: 'other', name: 'More' }, list: loose });
-  $('#menu').className = 'menu mcar';
-  const arrows = `<div class="mnrowa"><button type="button" aria-label="Previous" data-mscroll="-1">‹</button><button type="button" aria-label="Next" data-mscroll="1">›</button></div>`;
-  /* highlights: a mix across the categories (one from each in turn, items on sale and with photos first) */
-  const hl = S.cat === 'all' ? menuMix(rows.map(r => r.list), 8) : [];
-  $('#menu').innerHTML = (hl.length >= 3 ? `<div class="mnrow mnhl"><div class="mnrowh"><h3>Menu highlights</h3>${arrows}</div>
-      <div class="mntrack hltrack">${hl.map(i => hlCard(i, F, (cats.find(c => c.id === i.catId) || {}).name)).join('')}</div></div>` : '')
-    + rows.map(r => `<div class="mnrow"><div class="mnrowh"><h3>${esc(r.c.name)} <span>${r.list.length}</span></h3>${r.list.length > 4 ? arrows : ''}</div>
-    <div class="mntrack ${r.list.length > 4 ? 'more' : ''}">${r.list.map(i => menuItem(i, F)).join('')}</div></div>`).join('') || '<div class="empty">No items yet.</div>';
+  /* "What's for you" (from this customer's orders here; a mix of the menu for new customers) */
+  if (session && !window._myB && !window._myBLoading) { window._myBLoading = true; api('myBookings', { token: session.token }).then(r => { window._myB = r.bookings; if (S.store === F.bizId && currentView === 'food') renderFood(); }).catch(() => {}).finally(() => { window._myBLoading = false; }); }
+  const fy = S.cat === 'all' ? forYou(F, cats, rows) : null, arrows = `<div class="mnrowa"><button type="button" aria-label="Previous" data-mscroll="-1">‹</button><button type="button" aria-label="Next" data-mscroll="1">›</button></div>`;
+  $('#menu').className = 'menu mlist';
+  $('#menu').innerHTML = (fy && fy.list.length >= 3 ? `<div class="mnrow mnhl"><div class="mnrowh"><h3>${esc(fy.title)}${fy.sub ? `<small>${esc(fy.sub)}</small>` : ''}</h3>${arrows}</div>
+      <div class="mntrack hltrack">${fy.list.map(x => hlCard(x.i, F, x.why)).join('')}</div></div>` : '')
+    + rows.map(r => `<div class="mgroup"><h3 class="mgh">${esc(r.c.name)} <span>${r.list.length}</span></h3><div class="mgrid">${r.list.map(i => menuItem(i, F)).join('')}</div></div>`).join('') || '<div class="empty">No items yet.</div>';
   $('#menu').querySelectorAll('[data-mscroll]').forEach(b => b.onclick = () => { const t = b.closest('.mnrow').querySelector('.mntrack'); t.scrollBy({ left: +b.dataset.mscroll * t.clientWidth * .8, behavior: 'smooth' }); });
   hlAuto();
+}
+/* What's for you: items this customer orders here most (then most recently), then new things from the categories they like */
+function forYou(F, cats, rows) {
+  const avail = i => i.available !== false, catName = id => (cats.find(c => c.id === id) || {}).name || '';
+  const mine = (window._myB || []).filter(b => b.kind === 'food' && b.bizId === F.bizId && !/Cancel|Reject|Expired/.test(b.status || ''));
+  if (!session || !mine.length) { const mix = menuMix(rows.map(r => r.list), 8); return { title: 'Menu highlights', sub: session ? 'Order once and we will suggest picks for you' : '', list: mix.map(i => ({ i, why: catName(i.catId) })) }; }
+  const cnt = {}, last = {};
+  mine.forEach(b => (b.lines || []).forEach(l => { cnt[l.itemId] = (cnt[l.itemId] || 0) + (+l.qty || 1); const t = Date.parse(b.created || '') || 0; if (t > (last[l.itemId] || 0)) last[l.itemId] = t; }));
+  const again = F.items.filter(i => cnt[i.id] && avail(i)).sort((a, b) => cnt[b.id] - cnt[a.id] || last[b.id] - last[a.id]).slice(0, 5)
+    .map(i => ({ i, why: cnt[i.id] > 1 ? 'You ordered ' + cnt[i.id] + '×' : 'Order again' }));
+  const favCats = {}; F.items.forEach(i => { if (cnt[i.id]) favCats[i.catId] = (favCats[i.catId] || 0) + cnt[i.id]; });
+  const rank = i => (favCats[i.catId] ? -favCats[i.catId] * 10 : 0) + (Pricing.promo(i) ? -5 : 0) + (i.photo ? -1 : 0);
+  const fresh = F.items.filter(i => !cnt[i.id] && avail(i)).sort((a, b) => rank(a) - rank(b)).slice(0, 8 - again.length)
+    .map(i => ({ i, why: favCats[i.catId] ? 'New in ' + catName(i.catId) : Pricing.promo(i) ? 'On sale' : 'Try something new' }));
+  return { title: "What's for you", sub: 'Based on your past orders here', list: again.concat(fresh) };
 }
 function menuMix(lists, n) {
   const rank = i => (i.available ? 0 : 4) + (Pricing.promo(i) ? 0 : 2) + (i.photo ? 0 : 1);
@@ -376,10 +396,10 @@ function menuMix(lists, n) {
   for (let k = 0; out.length < n && q.some(l => l.length); k++) { const l = q[k % q.length]; if (l.length) out.push(l.shift()); }
   return out;
 }
-function hlCard(i, F, cat) {
+function hlCard(i, F, tag) {
   const pr = Pricing.promo(i), ok = i.available && isOpenNow(F);
   return `<button class="hlcard ${ok ? '' : 'na'}" onclick="openItem('${i.id}','${esc(F.bizId)}')"><div class="hlph">${photoOr(i.photo, 'cup', 'x')}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div>
-    <div class="hlt">${cat ? `<span class="hlcat">${esc(cat)}</span>` : ''}<b>${esc(i.name)}</b><span class="hlp">${pr ? `<span class="was">${peso(i.price)}</span>` : ''}${peso(Pricing.off(i.price, pr))}${i.available ? '' : ' · Sold out'}</span></div><span class="plus">+</span></button>`;
+    <div class="hlt">${tag ? `<span class="hlcat">${esc(tag)}</span>` : ''}<b>${esc(i.name)}</b><span class="hlp">${pr ? `<span class="was">${peso(i.price)}</span>` : ''}${peso(Pricing.off(i.price, pr))}${i.available ? '' : ' · Sold out'}</span></div><span class="plus">+</span></button>`;
 }
 /* the highlights glide along by themselves every few seconds; any touch, hover or scroll by the customer pauses them */
 let hlTimer = null;
