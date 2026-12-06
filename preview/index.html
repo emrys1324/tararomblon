@@ -4111,6 +4111,7 @@ function paintAppLogo(L) {
   if (!box._svg) box._svg = box.querySelector('svg') ? box.querySelector('svg').outerHTML : '';
   const role = box.querySelector('.prole'), roleHtml = role ? ' ' + role.outerHTML : '', nm = esc(L.name);
   box.innerHTML = (L.url ? `<img class="hlogo" src="${esc(L.url)}" alt="${nm}">` : box._svg) + `<span${cust ? ' id="brandName"' : ''}>${L.hideName ? `<span class="sr">${nm}</span>` : nm}${roleHtml}</span>`;
+  const fb = cust && document.getElementById('footBrand'); if (fb) fb.textContent = L.name;   /* footer uses the same name, even when the header hides it */
 }
 function applyAppLogo(st) { const L = appLogoOf(st); try { localStorage.setItem('tr_logo_' + logoApp(), JSON.stringify(L)); } catch (e) { } paintAppLogo(L); }
 function bootAppLogo() { try { const L = JSON.parse(localStorage.getItem('tr_logo_' + logoApp()) || 'null'); if (L) paintAppLogo(L); } catch (e) { } }
@@ -4841,7 +4842,7 @@ async function loadCatalog() {
   const cP = api('getCatalog'), aP = api('availability');   /* both requests at once */
   try { const r = await cP; window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) { CAT = r.catalog; if (!DEMO) store('tr_cat_cache', { at: Date.now(), cat: r.catalog, ai: !!r.ai, apps: r.apps || null }); } } catch (e) { toast('Could not load latest rates: ' + e.message); }
   try { const r = await aP; BUSY = r.busy || []; } catch (e) { }
-  applyAppLogo(CAT.settings); $('#footBrand').textContent = CAT.business.name;
+  applyAppLogo(CAT.settings);   /* header logo + name, and the same name in the footer */
   const c = [CAT.business.phone && 'Tel: ' + CAT.business.phone, CAT.business.facebook && CAT.business.facebook].filter(Boolean).join('\n');
   $('#footContact').textContent = c; if ($('#footYear')) $('#footYear').textContent = new Date().getFullYear();
 }

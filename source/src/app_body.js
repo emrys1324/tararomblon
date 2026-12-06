@@ -58,7 +58,7 @@ async function loadCatalog() {
   const cP = api('getCatalog'), aP = api('availability');   /* both requests at once */
   try { const r = await cP; window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) { CAT = r.catalog; if (!DEMO) store('tr_cat_cache', { at: Date.now(), cat: r.catalog, ai: !!r.ai, apps: r.apps || null }); } } catch (e) { toast('Could not load latest rates: ' + e.message); }
   try { const r = await aP; BUSY = r.busy || []; } catch (e) { }
-  applyAppLogo(CAT.settings); $('#footBrand').textContent = CAT.business.name;
+  applyAppLogo(CAT.settings);   /* header logo + name, and the same name in the footer */
   const c = [CAT.business.phone && 'Tel: ' + CAT.business.phone, CAT.business.facebook && CAT.business.facebook].filter(Boolean).join('\n');
   $('#footContact').textContent = c; if ($('#footYear')) $('#footYear').textContent = new Date().getFullYear();
 }

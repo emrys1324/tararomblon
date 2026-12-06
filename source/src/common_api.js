@@ -118,6 +118,7 @@ function paintAppLogo(L) {
   if (!box._svg) box._svg = box.querySelector('svg') ? box.querySelector('svg').outerHTML : '';
   const role = box.querySelector('.prole'), roleHtml = role ? ' ' + role.outerHTML : '', nm = esc(L.name);
   box.innerHTML = (L.url ? `<img class="hlogo" src="${esc(L.url)}" alt="${nm}">` : box._svg) + `<span${cust ? ' id="brandName"' : ''}>${L.hideName ? `<span class="sr">${nm}</span>` : nm}${roleHtml}</span>`;
+  const fb = cust && document.getElementById('footBrand'); if (fb) fb.textContent = L.name;   /* footer uses the same name, even when the header hides it */
 }
 function applyAppLogo(st) { const L = appLogoOf(st); try { localStorage.setItem('tr_logo_' + logoApp(), JSON.stringify(L)); } catch (e) { } paintAppLogo(L); }
 function bootAppLogo() { try { const L = JSON.parse(localStorage.getItem('tr_logo_' + logoApp()) || 'null'); if (L) paintAppLogo(L); } catch (e) { } }
