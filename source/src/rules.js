@@ -103,6 +103,23 @@ var Rules = {
     return { code: code, codeMerch: merch, codeTara: code - merch, points: pts, lv: lv, stamp: stp, total: Rules.r2(code + pts + lv + stp) };
   },
   /* What the customer pays in total (order / booking total less code and points) */
+  /* rentals: the customer pays part (the shop's set partial amount), the full amount, or the full amount plus the security deposit */
+  rentalDown: function (z, total, cat) {
+    var r = (z && z.rentalDown) || {}, t = +total || 0, pct = +((cat && cat.business) || {}).downpaymentPct || 50;
+    var v = r.type === 'fixed' ? +r.value || 0 : Math.round(t * (r.type === 'percent' && +r.value > 0 ? +r.value : pct) / 100);
+    return Math.max(0, Math.min(t, Math.round(v * 100) / 100));
+  },
+  rentalPlans: function (z, total, deposit, cat) {
+    var r = (z && z.rentalDown) || {}, down = Rules.rentalDown(z, total, cat), dep = +deposit || 0, t = +total || 0;
+    var lbl = r.type === 'fixed' ? 'Partial payment' : 'Partial payment (' + (r.type === 'percent' && +r.value > 0 ? +r.value : +((cat && cat.business) || {}).downpaymentPct || 50) + '%)';
+    var out = [];
+    if (down > 0 && down < t) out.push({ id: 'partial', label: lbl, now: down, later: Rules.r2(t - down), depositNow: 0 });
+    out.push({ id: 'full', label: 'Full amount', now: t, later: 0, depositNow: 0 });
+    if (dep > 0) out.push({ id: 'fullDeposit', label: 'Full amount + security deposit', now: Rules.r2(t + dep), later: 0, depositNow: dep });
+    return out;
+  },
+  /* what the customer pays online now: the booking part plus a security deposit paid ahead */
+  paidNow: function (b) { return Rules.r2((+b.dueNow || 0) + (+b.depositNow || 0)); },
   payable: function (b) { return Rules.r2((+b.quote.total || 0) - Rules.reductions(b).total); },
   /* Cash the merchant should receive when tagging Payment Collected */
   /* COD amounts for the rider: what to pay the store at pick-up, what to collect from the customer, what they keep */
@@ -155,7 +172,8 @@ var Rules = {
     o.cashBiz = Rules.r2(recorded != null && recorded >= 0 ? recorded : Math.max(0, due - taraBiz) + extra);
     o.cashRecorded = recorded != null; o.cashExpected = Rules.r2(Math.max(0, due - taraBiz) + extra);
     o.storeDelivery = m.storeDelivery;
-    o.bizNet = Rules.r2(due - m.fee - o.cashBiz - o.storeDelivery);
+    o.depositHeld = Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? +b.depositNow || 0 : 0;   /* security deposit paid online: passed to the shop, which returns it to the customer */
+    o.bizNet = Rules.r2(due - m.fee - o.cashBiz - o.storeDelivery + o.depositHeld);
     if (b.rider && b.kind === 'food' && Rules.delivered(b)) {
       o.riderShare = Rules.riderEarning(b, st);
       o.riderCash = cod ? (codTara ? (b.cashCollected && b.cashCollected.role === 'rider' ? +b.cashCollected.amount : Rules.payable(b)) : b.platformPaysRider ? 0 : m.delivery) : 0;
@@ -229,7 +247,7 @@ var Rules = {
   refundInfo: function (b) {
     if (!b || Rules.REFUNDABLE.indexOf(b.status) < 0) return null;
     var paidStatus = b.payStatus === 'Paid' || b.payStatus === 'Refunded' || (b.history || []).some(function (h) { return h.status === 'Payment Confirmed' || h.status === 'Payment Collected'; });
-    var paid = !paidStatus ? 0 : Rules.NONCASH.indexOf(b.payMethod) >= 0 ? +b.dueNow || 0 : b.cashCollected ? +b.cashCollected.amount || 0 : 0;
+    var paid = !paidStatus ? 0 : Rules.NONCASH.indexOf(b.payMethod) >= 0 ? Rules.paidNow(b) : b.cashCollected ? +b.cashCollected.amount || 0 : 0;
     var r = b.refund || {}, done = (r.items || []).filter(function (x) { return x.status === 'done' && x.kind !== 'edit'; }).reduce(function (t, x) { return t + (+x.amount || 0); }, 0);
     if (!(paid > 0)) return null;
     return { paid: Rules.r2(paid), refunded: Rules.r2(done), left: Rules.r2(Math.max(0, paid - done)), full: done >= paid - 0.005, requested: r.requested || null, items: r.items || [], hitpay: b.payMethod === 'online' };

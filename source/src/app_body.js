@@ -169,8 +169,8 @@ function openStay(id) {
     $('#bSum').innerHTML = `<div class="l"><span>${fmtD(a)} → ${fmtD(b)}</span></div>
       <div class="l"><span>${peso(q.rate)} × ${q.nights} night${q.nights > 1 ? 's' : ''}</span><span>${peso(q.total)}</span></div>
       <div class="l t"><span>Total</span><span>${peso(q.total)}</span></div>
-      <div class="l due"><span>Downpayment (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div>
-      <div class="l"><span>Balance on check-in</span><span>${peso(q.total - due)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit, refundable at check-out</span><span>${peso(q.deposit)}</span></div>` : ''}`;
+      <div class="l due"><span>Pay now (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div>
+      <div class="l"><span>Balance at check-in</span><span>${peso(q.total - due)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit at check-in (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`;
   };
   ['bIn', 'bOut', 'bG'].forEach(i => $('#' + i).addEventListener('change', calc));
   rangePicker($('#bPick'), { from: $('#bIn').value, to: $('#bOut').value, busy: d => isBusy('stay', id, d, addDays(d, 1)),
@@ -241,29 +241,30 @@ function openRide(id) {
     <div class="row2 mt"><div class="field"><label>Pick-up time</label><select id="kT">${timeOpts(S.rT)}</select></div><div class="field"><label>Return time</label><select id="kRT">${timeOpts(S.rRT)}</select></div></div>
     <div class="field mt"><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
     <div class="sum mt rspots"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}${spot.pickupAt ? `<a href="${mapsUrl(spot.pickupAt.lat, spot.pickupAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}${spot.retAt ? `<a href="${mapsUrl(spot.retAt.lat, spot.retAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div></div>
-    <div class="sum" id="kSum"></div><div class="err" id="kErr"></div>
+    <div class="sum" id="kSum"></div><div id="kPlan"></div><div class="err" id="kErr"></div>
     ${rentGateHtml(true)}
     <div class="field mt"><label>Message to the shop (optional)</label><textarea id="kMsg" rows="2" maxlength="500" placeholder="Pick-up time changes, questions"></textarea></div>
     <button class="btn full mt" id="kAdd">${ic('chat', 16)} Request to book</button>
-    <p class="note">Next you'll upload your driver's license. The shop checks it and answers within 24 hours; you pay the ${CAT.business.downpaymentPct}% downpayment only after they approve.</p>
+    <p class="note">Next you'll upload your driver's license. The shop checks it and answers within 24 hours; you choose to pay part, the full amount, or the full amount with the security deposit, and pay only after they approve.</p>
     <p class="note">Charged per 24 hours from pick-up (minimum 1 day). Time beyond each full 24 hours is charged per started hour${R.capExtraHoursAtDailyRate ? ', up to one extra day' : ''}${R.graceMinutes ? `, after a ${R.graceMinutes}-minute grace period` : ''}.</p></div>`);
   const line = () => ({ itemId: id, start: $('#kD').value + 'T' + $('#kT').value, end: $('#kRD').value + 'T' + $('#kRT').value, helmets: +$('#kH').value });
   const calc = () => {
     const l = line(), q = Pricing.rental(CAT, l);
     const err = q.error || (isBusy('rental', id, l.start, l.end) ? 'This scooter is already booked during those times.' : '');
     $('#kErr').textContent = err; $('#kAdd').disabled = !!err;
-    if (q.error) { $('#kSum').innerHTML = '<div class="l">Choose pick-up and return</div>'; return; }
-    const due = Math.round(q.total * CAT.business.downpaymentPct / 100);
+    if (q.error) { $('#kSum').innerHTML = '<div class="l">Choose pick-up and return</div>'; $('#kPlan').innerHTML = ''; return; }
+    const plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, q.deposit, CAT); if (!plans.some(x => x.id === S.rPlan)) S.rPlan = plans[0].id;
     $('#kSum').innerHTML = `<div class="l"><span>${fmtDT(q.start)} → ${fmtDT(q.end)}</span></div>
       <div class="l"><span>${peso(q.dailyRate)} × ${q.days} day${q.days > 1 ? 's' : ''}</span><span>${peso(q.base)}</span></div>
       ${q.extraHours ? `<div class="l"><span>${q.extraHours} extra hour${q.extraHours > 1 ? 's' : ''} × ${peso(q.hourlyRate)}${q.capped ? ' (capped at 1 day)' : ''}</span><span>${peso(q.extra)}</span></div>` : ''}
       ${q.helmetFee ? `<div class="l"><span>Extra helmet${q.helmets - R.includedHelmets > 1 ? 's' : ''}</span><span>${peso(q.helmetFee)}</span></div>` : ''}
       ${q.locFee ? `<div class="l"><span>Delivery / pick-up location fee</span><span>${peso(q.locFee)}</span></div>` : ''}
       <div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div>
-      <div class="l due"><span>Downpayment (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div>
-      <div class="l"><span>Balance on pick-up</span><span>${peso(q.total - due)}</span></div>
-      ${q.deposit ? `<div class="l"><span>Security deposit, refundable upon return of the unit in good condition</span><span>${peso(q.deposit)}</span></div>` : ''}`;
+      ${q.deposit ? `<div class="l"><span>Security deposit (refundable when the unit is returned in good condition)</span><span>${peso(q.deposit)}</span></div>` : ''}`;
+    $('#kPlan').innerHTML = `<h3 class="ck">How would you like to pay?</h3><p class="hint" style="margin:-4px 0 6px">You pay after the shop approves your request.</p>
+      <div class="opts one rplans">${plans.map(x => `<label><input type="radio" name="rplan" value="${x.id}" ${x.id === S.rPlan ? 'checked' : ''}><span class="rpl"><b>${esc(x.label)}</b><span>Pay ${peso(x.now)} now${x.later ? ` · ${peso(x.later)} at pick-up` : ''}${q.deposit && !x.depositNow ? ` · security deposit ${peso(q.deposit)} at pick-up` : ''}${x.depositNow ? ' · nothing more at pick-up; deposit refunded at return' : ''}</span></span></label>`).join('')}</div>`;
   };
+  $('#kPlan').addEventListener('change', e => { if (e.target.name === 'rplan') S.rPlan = e.target.value; });
   $('#sheet').querySelectorAll('input,select').forEach(el => el.addEventListener('change', calc));
   /* a day is "booked" on the calendar only when the vehicle is taken the whole day; partly booked days are checked against the chosen times */
   const fullDay = d => BUSY.some(x => x.type === 'rental' && x.itemId === id && x.start <= d + 'T00:00' && x.end >= addDays(d, 1) + 'T00:00');
@@ -288,9 +289,9 @@ function resubmitLicense(ref) {
 }
 /* rentals: the customer uploads their driver's license and sends a request; the shop approves, then the customer pays */
 function requestRental(u, l, msg) {
-  const q = Pricing.rental(CAT, l), due = Math.round(q.total * CAT.business.downpaymentPct / 100), terms = CAT.business.rentalTerms || '';
+  const q = Pricing.rental(CAT, l), terms = CAT.business.rentalTerms || '', plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, q.deposit, CAT), pl = plans.find(x => x.id === S.rPlan) || plans[0];
   openSheet(`<div class="sbody"><span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${ic('chat', 22)} Request to book</h2><p class="meta" style="margin-top:4px">${esc(u.name)} · ${fmtDT(q.start)} → ${fmtDT(q.end)}</p>
-    <div class="sum"><div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div><div class="l"><span>Downpayment after approval (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div><div class="l"><span>Balance on pick-up</span><span>${peso(q.total - due)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit, refundable upon return of the unit in good condition</span><span>${peso(q.deposit)}</span></div>` : ''}</div>
+    <div class="sum"><div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}<div class="l due"><span>You pay after approval · ${esc(pl.label)}</span><span>${peso(pl.now)}</span></div>${pl.later ? `<div class="l"><span>Balance at pick-up</span><span>${peso(pl.later)}</span></div>` : ''}${q.deposit && !pl.depositNow ? `<div class="l"><span>Security deposit at pick-up</span><span>${peso(q.deposit)}</span></div>` : ''}</div>
     <h3 class="ck">Customer</h3>${accountLine(session.profile)}
     ${uploadField('licUp', "Photo of your valid driver's license", 'required', 'The front of the license, flat and readable, with motorcycle restriction for scooters. Only the shop and Tara Romblon can see it.')}
     ${msg ? `<div class="field mt"><label>Your message</label><div class="policy">${esc(msg)}</div></div>` : ''}
@@ -305,7 +306,7 @@ function requestRental(u, l, msg) {
     if (terms && !$('#rqTerms').checked) return (er.textContent = 'Please accept the Rental Terms and Conditions.');
     if (!$('#rqAgree').checked) return (er.textContent = 'Please agree to the cancellation & refund policy.');
     loading(true, 'Sending your request…');
-    try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: msg, agree: true, payMethod: 'online', licensePhoto: UP.licUp, rentalTerms: terms ? { at: new Date().toISOString(), text: terms } : null }); loading(false); refreshAvailability();
+    try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: msg, agree: true, payMethod: 'online', payPlan: pl.id, licensePhoto: UP.licUp, rentalTerms: terms ? { at: new Date().toISOString(), text: terms } : null }); loading(false); refreshAvailability();
       openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(u.bizId || 'baybayin'))} will check your driver's license and answer within 24 hours. If they approve, you'll get a link to pay the downpayment. We'll notify you in the app and by email.</p>
         <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
     catch (x) { loading(false); er.textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
@@ -495,7 +496,7 @@ function openTour(id) {
   const line = () => ({ type: 'tour', itemId: id, date: $('#tD').value, time: $('#tT').value, pax: +$('#tP').value });
   const calc = () => { const l = line(), q = Pricing.tour(CAT, l); if (q.error) { $('#tSum').innerHTML = ''; $('#tErr').textContent = q.error; $('#tAdd').disabled = true; return; }
     const busy = isBusy('tour', id, q.start, q.end); $('#tErr').textContent = busy ? 'That time is already booked. Choose another date or time.' : ''; $('#tAdd').disabled = busy;
-    $('#tSum').innerHTML = `<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div><div class="l due"><span>Downpayment (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}</span></div>`; };
+    $('#tSum').innerHTML = `<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
   ['tD', 'tT', 'tP'].forEach(x => $('#' + x).onchange = calc); calc();
   $('#tAdd').onclick = () => { cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
 }
@@ -669,7 +670,7 @@ function profileFields(p) {
     <div class="field mt"><label>Email (used to sign in)</label><input value="${esc(p.email)}" disabled></div>`;
 }
 /* booking checkout: the balance and refundable security deposit for each kind of booking, with when each is paid / returned */
-const BAL_TXT = { stay: ['Balance on check-in', 'Security deposit, refundable at check-out'], rental: ['Balance on pick-up', 'Security deposit, refundable upon return of the unit in good condition'], tour: ['Balance on the day', 'Security deposit, refundable after the activity'] };
+const BAL_TXT = { stay: ['Balance at check-in', 'Security deposit at check-in (refundable)'], rental: ['Balance at pick-up', 'Security deposit at pick-up (refundable)'], tour: ['Balance on the day', 'Security deposit on the day (refundable)'] };
 function balanceLines(lines, balance) {
   const kinds = ['stay', 'rental', 'tour'].filter(k => lines.some(l => l.type === k)), sumOf = k => lines.filter(l => l.type === k).reduce((t, l) => t + l.total, 0), all = lines.reduce((t, l) => t + l.total, 0) || 1;
   let left = Pricing.round(balance);
@@ -923,9 +924,10 @@ function checkoutBooking() {
     const bizAmt = () => { const a = {}; q.lines.forEach(l => a[l.bizId] = Pricing.round((a[l.bizId] || 0) + l.total)); return a; };
     let due = q.dueNow;
     const sum = () => { const a = bizAmt(), red = promoTotal(); due = Object.keys(a).reduce((t, id) => t + Math.round((a[id] - promoFor(id)) * q.pct / 100), 0); const tot = Pricing.round(q.total - red);
-      $('#bSum').innerHTML = `${red ? `<div class="l"><span>Subtotal</span><span>${peso(q.total)}</span></div>${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(Object.values(PROMO.split).reduce((t, v) => t + v, 0))}</span></div>` : ''}${Object.keys(PROMO.redeem).filter(k => PROMO.redeem[k]).map(k => `<div class="l ok"><span>${PROMO.redeem[k]} points · ${esc(bizName(k))}</span><span>-${peso(promoFor(k) - (PROMO.split[k] || 0))}</span></div>`).join('')}` : ''}
-        <div class="l t"><span>Total</span><span>${peso(tot)}</span></div><div class="l due"><span>Pay now: ${q.pct}% downpayment</span><span>${peso(due)}</span></div>${balanceLines(q.lines, tot - due)}
-        ${Object.keys(a).map(id => { const e = earnText(id, a[id] - promoFor(id)); return e ? `<div class="l earn"><span>${ic('star', 14)} ${esc(bizName(id))} points you'll earn when completed</span><span>+${e}</span></div>` : ''; }).join('')}`;
+      const earn = Object.keys(a).map(id => { const e = earnText(id, a[id] - promoFor(id)); return e ? esc(bizName(id)) + ' +' + e : ''; }).filter(Boolean).join(' · ');
+      $('#bSum').innerHTML = `${red ? `<div class="l ok"><span>Discounts &amp; rewards${PROMO.code ? ' (code ' + esc(PROMO.code) + ')' : ''}</span><span>-${peso(red)}</span></div>` : ''}
+        <div class="l t"><span>Total</span><span>${peso(tot)}</span></div><div class="l due"><span>Pay now (${q.pct}%)</span><span>${peso(due)}</span></div>${balanceLines(q.lines, tot - due)}
+        ${earn ? `<div class="l earn"><span>${ic('star', 14)} Points you'll earn: ${earn}</span><span></span></div>` : ''}`;
       $('#ckBtn').textContent = pm() === 'transfer' ? 'Submit booking' : 'Pay ' + peso(due) + ' downpayment'; $('#gcB').innerHTML = gcashNote(pm()); };
     sum(); wirePromo(bizAmt, sum);
     document.querySelectorAll('input[name=bpay]').forEach(r => r.onchange = () => { $('#trBox').style.display = pm() === 'transfer' ? '' : 'none'; sum(); });
@@ -1075,9 +1077,9 @@ function checkoutFood() {
       const pay = (document.querySelector('input[name=pay]:checked') || {}).value, red = promoTotal(), tot = Pricing.round(q.total - red);
       $('#fSum').innerHTML = `${q.lines.map(l => `<div class="l"><span>${l.qty}× ${esc(l.name)}${l.addons.length ? '<br><small>' + esc(l.addons.join(', ')) + '</small>' : ''}</span><span>${peso(l.total)}</span></div>`).join('')}
         <div class="l"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div>
-        ${PROMO.code ? `<div class="l ok"><span>Code ${esc(PROMO.code)}</span><span>-${peso(PROMO.split[F.bizId] || 0)}</span></div>` : ''}${PROMO.stamp[F.bizId] ? `<div class="l ok"><span>Free item (${esc(Rules.stampsOf(bizRec(F.bizId)).name)})</span><span>-${peso(PROMO.stamp[F.bizId])}</span></div>` : ''}${PROMO.redeem[F.bizId] ? `<div class="l ok"><span>${PROMO.redeem[F.bizId]} reward points</span><span>-${peso(promoFor(F.bizId) - (PROMO.split[F.bizId] || 0) - (PROMO.stamp[F.bizId] || 0))}</span></div>` : ''}
+        ${promoFor(F.bizId) ? `<div class="l ok"><span>Discounts &amp; rewards${[PROMO.code && 'code ' + esc(PROMO.code), PROMO.stamp[F.bizId] && 'free item', PROMO.redeem[F.bizId] && PROMO.redeem[F.bizId] + ' points'].filter(Boolean).length ? ' (' + [PROMO.code && 'code ' + esc(PROMO.code), PROMO.stamp[F.bizId] && 'free item', PROMO.redeem[F.bizId] && PROMO.redeem[F.bizId] + ' points'].filter(Boolean).join(', ') + ')' : ''}</span><span>-${peso(promoFor(F.bizId))}</span></div>` : ''}
         ${st.ful === 'delivery' ? `<div class="l"><span>Delivery fee${q.km != null ? ' (' + q.km + ' km)' : ''}</span><span>${q.deliveryFee ? peso(q.deliveryFee) : 'Free'}</span></div><div class="hint" style="margin:-2px 0 6px" data-delrule>${esc(Pricing.deliveryText(CAT, F))}</div>` : ''}
-        <div class="l t"><span>Total</span><span>${peso(tot)}</span></div>${(e => e ? `<div class="l earn"><span>${ic('star', 14)} Points you'll earn when completed</span><span>+${e}</span></div>` : '')(earnText(F.bizId, q.subtotal - promoFor(F.bizId)))}`;
+        <div class="l t"><span>Total</span><span>${peso(tot)}</span></div><div class="l due"><span>${pay === 'online' ? 'Pay now (online)' : pay === 'transfer' ? 'Pay now (transfer)' : st.ful === 'delivery' ? 'Pay on delivery' : 'Pay at pick-up'}</span><span>${peso(tot)}</span></div>${(e => e ? `<div class="l earn"><span>${ic('star', 14)} Points you'll earn when completed</span><span>+${e}</span></div>` : '')(earnText(F.bizId, q.subtotal - promoFor(F.bizId)))}`;
       $('#ckBtn').textContent = pay === 'online' ? 'Pay ' + peso(tot) + ' online' : pay === 'transfer' ? 'Submit order · ' + peso(tot) : 'Place order · ' + peso(tot);
       return q;
     };
@@ -1176,7 +1178,7 @@ function showConfirm(r) {
   const bs = r.bookings || [], paid = bs.length && bs.every(b => b.payStatus === 'Paid'), transfer = r.payMethod === 'transfer', waiting = bs.some(b => b.status === 'Awaiting Payment');
   openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic(paid ? 'check' : transfer ? 'upload' : waiting ? 'clock' : 'receipt', 34)}</div>
     <h2>${paid ? 'Payment received!' : transfer ? 'Booking received' : waiting ? 'Waiting for payment' : 'Order placed!'}</h2><div class="ref">${esc(r.group)}</div>
-    <div class="sum" style="text-align:left">${bs.map(b => `<div class="l"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>`).join('')}</div>
+    <div style="text-align:left">${bs.map(b => `<div class="l" style="display:flex;justify-content:space-between;gap:8px;margin-top:8px"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>${payBox(b)}`).join('')}</div>
     <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
     ${paid && bs.some(b => b.kind === 'food') && autoRefundOn() ? `<div class="okline arnote" style="text-align:left;max-width:400px;margin:12px auto 0">${ic('shield', 14)} If your order is not delivered, the full ${peso(r.dueNow || 0)} is refunded automatically to your e-wallet or card you paid with.</div>` : ''}
     <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings(${bs.some(b => b.kind !== 'food') ? "'bookings'" : "'orders'"})">${bs.some(b => b.kind !== 'food') ? 'View my booking' : 'Track my order'}</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`, { replace: true });
@@ -1260,9 +1262,9 @@ function bookingCard(b) {
   const lines = b.lines.map(l => `<li>${l.type ? esc(l.label) + ' · ' + esc(bookingDates(l)) : l.qty + ' x ' + esc(l.name) + (l.addons && l.addons.length ? ' (' + esc(l.addons.join(', ')) + ')' : '')}</li>`).join('')
     + (b.kind === 'food' ? `<li>${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'} · ${esc(Rules.PAY_LABEL[b.payMethod] || b.payMethod)}</li>` : '');
   return `<div class="trip"><div class="th"><span><span class="ref">${esc(b.ref)}</span><br><span class="hint">${kindIcon(b.kind)} ${esc(bizName(b.bizId))}</span></span>${statusChip(b.status)}</div>
-    ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${msgPanel(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
-    ${Rules.reductions(b).total ? `<div class="hint">${b.code ? 'Code ' + esc(b.code.code) + ' -' + peso(b.code.amount) : ''}${b.code && b.points ? ' · ' : ''}${b.points ? b.points.points + ' points -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ' · ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ((b.code || b.points) ? ' · ' : '') + 'Free ' + esc(b.stamp.name) + ' (stamp card) -' + peso(b.stamp.amount) : ''}</div>` : ''}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
-    <div class="rowbtns" style="margin:10px 0 0"><b style="margin-right:auto">Total ${peso(Rules.payable(b))}</b>
+    ${progressBar(b)}${changeBanner(b)}${riderBlock(b)}${b.pod ? `<div style="margin:6px 0">${podLink(b)}</div>` : ''}${msgPanel(b)}${refundSummary(b, { customer: true })}<div class="meta">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })} · Payment: <b>${b.payMethod === 'cod' && !Rules.delivered(b) && !Rules.CLOSED.includes(b.status) ? 'Cash on delivery: pay the rider ' + peso(Rules.payable(b)) : esc(b.payStatus)}</b></div><ul style="margin-top:6px">${lines}</ul>
+    ${payBox(b)}${b.pointsAwarded ? `<div class="hint">${ic('star', 14)} You earned ${b.pointsAwarded} points</div>` : ''}
+    <div class="rowbtns" style="margin:10px 0 0">
       ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn rqline rtnline">${ic('info', 14)} Returned by the shop: <b>${esc(b.returned.reason)}</b> Upload it by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 14)} Upload new license</button><button class="btn ghost sm" onclick="rebookRental('${esc(b.ref)}')">${ic('cal', 14)} Rebook</button></div></div>` : b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by ${b.kind === 'rental' ? 'the shop' : 'the host'}. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
@@ -1366,7 +1368,7 @@ function wireMsgPanels() {
 function histCard(b) {
   const done = new Date(b.updated || b.created), bad = Rules.EXCEPTIONS.includes(b.status);
   const what = b.kind === 'food' ? b.lines.map(l => l.qty + '× ' + l.name).join(', ') : b.lines.map(l => l.label).join(', ');
-  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
+  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${payBox(b)}${b.pod ? `<div style="margin:6px 0 0">${podLink(b)}</div>` : ''}${bookingCard(b)}</details>`;
 }
 async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); checkChanges(); checkReturned(); } catch (x) { } }
 /* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */

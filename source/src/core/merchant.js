@@ -35,7 +35,7 @@
       if (refund > 0) {
         if (!b.hitpayId) err('This order cannot be refunded automatically.');
         it = { id: env.uuid(), method: 'hitpay', amount: refund, by: who.name || who.email, at: now(), note: 'Order changed', kind: 'edit' };
-        var pays = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).slice(), left = refund;
+        var pays = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: Rules.paidNow(b), refunded: 0 }]).slice(), left = refund;
         try { for (var i = pays.length - 1; i >= 0 && left > 0.004; i--) { var can = Rules.r2(pays[i].amount - (pays[i].refunded || 0)), take = Rules.r2(Math.min(can, left)); if (take <= 0) continue; var r = await env.hitpay.refund(pays[i].id, take); if (/fail|reject|cancel/i.test(r.status)) throw new Error('HitPay ' + r.status); pays[i].refunded = Rules.r2((pays[i].refunded || 0) + take); left = Rules.r2(left - take); it.reference = (it.reference ? it.reference + ', ' : '') + r.id; } }
         catch (x) { err('The refund of P' + refund + ' through HitPay failed (' + String(x.message || x).slice(0, 120) + '). Nothing was changed.'); }
         it.status = 'done'; b.payments = pays; b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]);
@@ -92,6 +92,8 @@
     if (!str(f.name)) err('Business name is required.');
     ['name', 'tagline', 'description', 'phone', 'email', 'facebook', 'address', 'landmark', 'notes'].forEach(function (k) { if (f[k] != null) z[k] = str(f[k], k === 'description' || k === 'notes' ? 1000 : 160); });
     if (f.town && TOWNS_OK(f.town)) z.town = f.town;
+    /* rentals: the partial payment customers can choose (percent of the rental, or a fixed peso amount) */
+    if (f.rentalDown) { var rt = f.rentalDown.type === 'fixed' ? 'fixed' : 'percent', rv = +f.rentalDown.value; if (!(rv > 0) || (rt === 'percent' && rv >= 100)) err(rt === 'percent' ? 'The partial payment must be between 1% and 99%.' : 'Enter the partial payment amount in pesos.'); z.rentalDown = { type: rt, value: Math.round(rv * 100) / 100 }; }
     if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
     if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
     var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };

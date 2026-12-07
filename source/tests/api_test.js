@@ -299,7 +299,18 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('setStatus', { token: pstaff, ref: fref, status: 'Payment Collected', amount: expCash });
   assert(DB.bookings.find(r => r.id === fref).data.cashCollected.amount === expCash && !Rules.delivered(DB.bookings.find(r => r.id === fref).data), 'store records the rider\'s payment; the order is not counted as delivered yet');
   assert((await ok('track', { token: cust, ref: fref })).live, 'tracking continues while the rider pays at the store');
-  for (const s of ['Out for Delivery', 'Delivered']) await ok('setStatus', { token: rider, ref: fref, status: s });
+  await ok('setStatus', { token: rider, ref: fref, status: 'Out for Delivery' });
+  /* proof of delivery: the rider must add a photo */
+  await fails('setStatus', { token: rider, ref: fref, status: 'Delivered' }, /proof of delivery/);
+  const dlv = await ok('setStatus', { token: rider, ref: fref, status: 'Delivered', proof: IMG });
+  assert(dlv.booking.pod && dlv.booking.pod.file && dlv.booking.status === 'Delivered', 'rider marks Delivered with a proof photo');
+  const podId = dlv.booking.pod.file, podB = DB.bookings.find(r => r.id === fref).data;
+  assert((await ok('viewUpload', { token: cust, fileId: podId })).dataUrl, 'the customer sees the proof of delivery photo');
+  assert((await ok('myBookings', { token: cust })).bookings.find(b => b.ref === fref).pod.file === podId, "proof shows on the customer's order");
+  assert((await ok('viewUpload', { token: rider, fileId: podId })).dataUrl, 'the rider sees their own proof photo');
+  assert((await ok('viewUpload', { token: admin, fileId: podId })).dataUrl, 'Super Admin sees it');
+  globalThis.__podId = podId; globalThis.__podBiz = podB.bizId;
+  { const pm = await staffLogin(podB.bizId === 'pahuway' ? 'mgr@pahuway.ph' : 'mgr@hiraya.ph', 'merchant').catch(() => null); if (pm) assert((await ok('viewUpload', { token: pm, fileId: podId })).dataUrl, 'the store sees the proof photo'); }
   tr = await ok('track', { token: cust, ref: fref }); assert(tr.done && !tr.live && !tr.loc, 'tracking ends when delivered');
   assert(DB.staff.find(r => r.id === 'rider@tara.ph').data.loc, 'online rider keeps sharing their area after the delivery');
   await ok('rAvailable', { token: rider, value: false });
@@ -790,6 +801,26 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const rj = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ ...rl, start: ph(60) + 'T09:00', end: ph(61) + 'T09:00' }] });
     await ok('setStatus', { token: rbm, ref: rj.refs[0], status: 'Rejected', note: 'License expired' });
     assert(DB.bookings.find(r => r.id === rj.refs[0]).data.status === 'Rejected', 'shop rejects a rental request');
+
+    console.log('Rentals: pay partial, full, or full + security deposit');
+    await ok('mSaveStore', { token: rbm, fields: { name: 'Baybayin Vehicle Rental', rentalDown: { type: 'fixed', value: 300 } } });
+    await fails('mSaveStore', { token: rbm, fields: { name: 'Baybayin Vehicle Rental', rentalDown: { type: 'percent', value: 120 } } }, /between 1% and 99%/);
+    const plan = async (pp, day) => { const r = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, payPlan: pp, lines: [{ ...rl, itemId: 'nmax', start: ph(day) + 'T09:00', end: ph(day + 1) + 'T09:00' }] }); return r.refs[0]; };
+    const bd = ref => DB.bookings.find(r => r.id === ref).data;
+    const pP = await plan('partial', 130), pF = await plan('full', 133), pD = await plan('fullDeposit', 136), tot = Rules.payable(bd(pP));
+    assert(bd(pP).payPlan === 'partial' && bd(pP).dueNow === 300 && !bd(pP).depositNow, 'partial: the shop\'s fixed ₱300');
+    assert(bd(pF).payPlan === 'full' && bd(pF).dueNow === tot && !bd(pF).depositNow && Rules.cashExpected(bd(pF)) === 0, 'full: the whole rental, nothing at pick-up');
+    assert(bd(pD).payPlan === 'fullDeposit' && bd(pD).dueNow === tot && bd(pD).depositNow === 2000 && Rules.paidNow(bd(pD)) === tot + 2000, 'full + deposit: rental + ₱2,000 deposit');
+    const hpBefore = Object.keys(HP).length;
+    await ok('setStatus', { token: rbm, ref: pD, status: 'Awaiting Payment' });
+    const hpReq = Object.values(HP).slice(hpBefore).pop();
+    assert(hpReq && +hpReq.amount === tot + 2000, 'after approval the HitPay link charges rental + deposit: ' + (hpReq && hpReq.amount));
+    const pdB = bd(pD); pdB.payStatus = 'Paid'; pdB.status = 'Payment Confirmed'; pdB.history.push({ at: new Date().toISOString(), status: 'Payment Confirmed' });
+    const lg = Rules.ledger(pdB, {});
+    assert(lg.depositHeld === 2000 && Math.abs(lg.bizNet - (tot - (+pdB.fee || 0) + 2000)) < 0.01, 'the deposit paid online goes to the shop with its payout (to return at the end)');
+    pdB.status = 'Cancelled'; assert(Rules.refundInfo(pdB).paid === tot + 2000, 'a cancelled full + deposit booking refunds the deposit too');
+    for (const r of [pP, pF]) await ok('setStatus', { token: rbm, ref: r, status: 'Rejected', note: 'test' });
+    await ok('mSaveStore', { token: rbm, fields: { name: 'Baybayin Vehicle Rental', rentalDown: { type: 'percent', value: 50 } } });
   } else console.log('  (rental approval skipped: unit belongs to ' + rbBiz + ')');
 
   console.log('Airbnb calendar sync (stays)');
@@ -1068,7 +1099,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(DB.events.some(r => r.data.ref === ra_ref && r.data.aud.includes('cust:' + ra_email) && /has arrived/.test(r.data.text)) && !MAILS.slice(ra_m0).length, 'the customer is told in-app (bell + push) that their order has arrived; no email');
   ra_b = DB.bookings.find(r => r.id === ra_ref).data;
   assert(!Rules.delivered(ra_b) && Rules.allowed(ra_b, { role: 'rider', email: 'paolo@r.ph' }).join() === 'Delivered', 'arrived is not yet delivered; next the rider marks Delivered');
-  await ok('setStatus', { token: sub_rTok, ref: ra_ref, status: 'Delivered' });
+  await ok('setStatus', { token: sub_rTok, ref: ra_ref, status: 'Delivered', proof: IMG });
   assert(Rules.delivered(DB.bookings.find(r => r.id === ra_ref).data), 'then Delivered');
   assert(!MAILS.slice(ra_m0).some(m => m.to[0] === ra_email), 'no status emails to the customer while the order is in progress (arrived, delivered)');
   const ra_m1 = MAILS.length; await ok('setStatus', { token: pm2, ref: ra_ref, status: 'Completed' });

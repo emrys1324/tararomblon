@@ -921,3 +921,15 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .fbl.none{color:var(--mute)}.fbsum{background:#f3efe7;border-radius:0 0 12px 12px}.fbsum .fbl{padding-left:0}
 .fbl.neg{color:var(--ink,#1c2433)}.fbl.neg small{color:var(--mute)}
 .csh{display:flex;align-items:center;gap:8px;font-size:16px;color:var(--navy);margin:18px 0 8px}
+.readall{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;font-size:14px;color:var(--mute)}
+/* proof of delivery */
+.podpick{display:grid;place-items:center;gap:4px;min-height:120px;margin-top:6px;border:1.5px dashed var(--line);border-radius:14px;background:#faf7f2;color:var(--navy);font-weight:700;cursor:pointer;text-align:center;padding:10px}
+.podpick img{max-width:100%;max-height:220px;border-radius:10px;display:block}.podpick small{color:var(--mute);font-weight:500}
+.podlink{display:inline-flex;align-items:center;gap:5px;margin-top:4px}
+/* rental payment choice */
+.rplans .rpl{display:flex;flex-direction:column;gap:2px}.rplans .rpl span{font-size:13px;color:var(--mute);font-weight:500}
+/* simple payment summary */
+.paybox{border:1px solid var(--line);border-radius:12px;background:#fbf9f5;padding:8px 12px;margin:8px 0}
+.pbl{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:3px 0}.pbl b{white-space:nowrap}
+.pbl.tot{font-weight:800;border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:2px}.pbl.tot b{font-weight:800}
+.pbl.paid,.pbl.paid b{color:#1d7a3a}.pbl.due b{color:var(--navy);font-weight:800}.pbl.ok b{color:#1d7a3a}

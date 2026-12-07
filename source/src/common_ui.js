@@ -101,13 +101,17 @@ function wireStatus(root, getToken, onDone, lookup) {
     openSheet(`<div class="sbody"><h2>${esc(b ? actionLabel(b, st) : st)}?</h2><p class="meta" style="margin-top:6px">${esc(ref)} will change from <b>${esc(b ? b.status : '')}</b> to <b>${esc(st)}</b>. The customer${b && b.rider ? ', rider' : ''} and business will be notified.</p>
       ${ovr ? '<div class="warn">This is an override. It skips the normal order flow and is recorded in the history.</div>' : ''}
       ${st === 'Payment Collected' && b ? `<div class="field mt"><label>Amount collected (P) * — required</label><input id="ssAmt" type="number" min="0" step="any" inputmode="decimal" required placeholder="Type the amount you received" value=""><span class="hint">Expected ${peso(Rules.cashExpected(b))}${b.payMethod === 'cod' ? (b.riderPaysStore ? ' from the rider at pick-up (the food amount; the rider keeps the delivery fee)' : b.codToRider ? ' from the customer. You keep this cash; it is settled against your earnings (not part of them)' : b.platformPaysRider ? ' from the rider (the whole amount the customer paid, incl. the delivery fee)' : ' from the rider (food amount; the rider keeps the delivery fee)') : b.payMethod === 'pickup' ? ' at pick-up' : ' balance at the venue'}. This goes to the Super Admin cash report.</span></div>` : ''}
+      ${st === 'Delivered' && window.APP_ID === 'rider' ? `<div class="field mt"><label>Proof of delivery photo * — required</label><span class="hint">Take a photo of the order at the door or in the customer's hands. The store and the customer will see it.</span>
+        <label class="podpick" id="podPick"><input type="file" accept="image/*" capture="environment" id="podFile" hidden><span id="podPrev">${ic('upload', 22)} Take photo</span></label></div>` : ''}
       <div class="field mt"><label>Note (optional, shared in the history)</label><input id="ssNote" maxlength="200"></div><div class="err" id="ssErr"></div>
       <div class="row2"><button class="btn ghost" onclick="closeSheet()">Back</button><button class="btn ${Rules.EXCEPTIONS.indexOf(st) >= 0 ? 'dangerbtn' : ''}" id="ssGo">Yes, ${esc(b ? actionLabel(b, st).toLowerCase() : st)}</button></div></div>`);
+    if ($('#podFile')) $('#podFile').onchange = e => { const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f); $('#podPrev').innerHTML = `<img src="${u}" alt="Proof of delivery"><small>Tap to retake</small>`; };
     $('#ssGo').onclick = async () => {
       loading(true, 'Updating…');
       const amt = $('#ssAmt') ? $('#ssAmt').value : undefined;
+      let proof; if ($('#podFile')) { const f = $('#podFile').files[0]; if (!f) { loading(false); $('#ssErr').textContent = 'Take a photo as proof of delivery first.'; return; } try { proof = await resizeImage(f, 1280); } catch (e) { loading(false); $('#ssErr').textContent = 'Could not read that photo. Try again.'; return; } }
       if ($('#ssAmt') && (amt === '' || !(+amt >= 0) || (b && b.payMethod === 'cod' && !(+amt > 0)))) { loading(false); $('#ssErr').textContent = 'Enter the amount collected. This is required.'; $('#ssAmt').focus(); return; }
-      try { const r = await api('setStatus', { token: getToken(), ref, status: st, note: $('#ssNote').value.trim(), amount: amt }); loading(false); closeSheet(); toast(ref + ': ' + st); onDone && onDone(r.booking); }
+      try { const r = await api('setStatus', { token: getToken(), ref, status: st, note: $('#ssNote').value.trim(), amount: amt, proof }); loading(false); closeSheet(); toast(ref + ': ' + st); onDone && onDone(r.booking); }
       catch (x) { loading(false); $('#ssErr').textContent = x.message; }
     };
   });
@@ -142,7 +146,8 @@ const Notif = {
   badge() { document.querySelectorAll('.bellbadge').forEach(b => { b.textContent = this.unread || ''; b.dataset.n = this.unread; }); },
   open() {
     this.unread = 0; this.badge(); store(this.key, { items: this.items, unread: 0, since: this.since });
-    openSheet(`<div class="sbody"><h2>Notifications</h2><div id="pushBox2" class="mt"></div>
+    const unreadChats = window.READ_ALL ? window.READ_ALL.threads().filter(t => Chat.unread(t)).length : 0;
+    openSheet(`<div class="sbody"><h2>Notifications</h2>${window.READ_ALL ? `<div class="readall"><span>${unreadChats ? unreadChats + ' unread conversation' + (unreadChats > 1 ? 's' : '') : 'All caught up'}</span><button type="button" class="btn ghost sm" onclick="Chat.readAll();closeSheet()" ${unreadChats ? '' : 'disabled'}>${ic('check', 14)} Mark all as read</button></div>` : ''}<div id="pushBox2" class="mt"></div>
       <div class="nlist">${this.items.map(e => `<div class="nitem ${e.type}">${ic({ message: 'chat', status: 'arrow', new: 'receipt', assigned: 'bike', verification: 'id', application: 'doc', proof: 'upload', payout: 'wallet', rider: 'bike' }[e.type] || 'bell')}<div><div>${esc(e.text)}</div><small>${new Date(e.at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}</small></div></div>`).join('') || '<div class="empty">No notifications yet.</div>'}</div></div>`);
     Push.box('#pushBox2');
   }
@@ -250,12 +255,16 @@ const Chat = {
   token: null, me: null, cur: null, timer: null, seenKey: 'tr5_seen',
   seen() { return store(this.seenKey) || {}; },
   markSeen(t) { const s = this.seen(); s[t.id] = t.updated; store(this.seenKey, s); },
+  /* "Mark all as read": every conversation in the list at once */
+  markAllSeen(threads) { const s = this.seen(); (threads || []).forEach(t => { if (t && t.id) s[t.id] = t.updated || new Date().toISOString(); }); store(this.seenKey, s); },
+  readAll() { const th = window.READ_ALL ? window.READ_ALL.threads() : []; this.markAllSeen(th); Notif.unread = 0; Notif.badge(); if (Notif.key) store(Notif.key, { items: Notif.items, unread: 0, since: Notif.since }); toast('All marked as read'); if (window.READ_ALL && window.READ_ALL.after) window.READ_ALL.after(); },
   unread(t) { return t.last && t.updated > (this.seen()[t.id] || '') && t.last.name !== (this.me && this.me.name); },
   title(t) { return t.type === 'inquiry' ? 'Inquiry · ' + bizName(t.bizId) : t.type === 'rider' ? 'Rider chat · ' + t.ref + ' (' + (t.with === 'customer' ? 'customer' : bizName(t.bizId)) + ')' : t.ref + ' · ' + bizName(t.bizId); },
   list(threads, opts) {
     opts = opts || {};
     if (!threads.length) return `<div class="empty">${opts.empty || 'No conversations yet.'}</div>`;
-    return `<div class="tlist">${threads.map(t => `<button class="titem ${this.unread(t) ? 'unread' : ''}" onclick="Chat.open({threadId:'${esc(t.id)}'})">
+    const nUn = threads.filter(t => this.unread(t)).length;
+    return `${opts.readAll && nUn ? `<div class="readall"><span>${nUn} unread</span><button type="button" class="btn ghost sm" onclick="Chat.readAll()">${ic('check', 14)} Mark all as read</button></div>` : ''}<div class="tlist">${threads.map(t => `<button class="titem ${this.unread(t) ? 'unread' : ''}" onclick="Chat.open({threadId:'${esc(t.id)}'})">
       <span class="tav">${ic(t.type === 'inquiry' ? 'info' : t.type === 'rider' ? 'bike' : 'receipt')}</span><span class="tbody"><b>${esc(opts.who === 'customer' || opts.who === 'rider' || t.type === 'rider' ? (opts.who === 'rider' ? (t.with === 'customer' ? 'Customer ' + t.name : bizName(t.bizId)) + ' · ' + t.ref : this.title(t)) : esc(t.name) + ' · ' + (t.type === 'inquiry' ? 'Inquiry' : t.ref) + (opts.showBiz ? ' · ' + bizName(t.bizId) : ''))}</b>
       <span>${t.last ? esc(t.last.name) + ': ' + esc(t.last.text) : 'No messages yet'}</span></span><small>${t.updated ? new Date(t.updated).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}</small></button>`).join('')}</div>`;
   },
@@ -290,6 +299,8 @@ const Chat = {
     $('#chatT').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#chatForm').requestSubmit(); } };
   }
 };
+/* proof of delivery photo (rider adds it at Delivered): a link for the store, the customer, the rider and Super Admin */
+const podLink = b => b && b.pod && b.pod.file ? `<button type="button" class="link podlink" onclick="viewUpload('${esc(b.pod.file)}','Proof of delivery · ${esc(b.ref)}')">${ic('upload', 14)} Proof of delivery photo · ${esc(new Date(b.pod.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</button>` : '';
 async function viewUpload(fileId, title) {
   loading(true, 'Loading…');
   try { const r = await api('viewUpload', { token: Chat.token(), fileId }); loading(false); openSheet(`<div class="sbody"><h2>${esc(title || 'Upload')}</h2><img src="${r.dataUrl}" alt="" style="width:100%;border-radius:12px;margin-top:10px;border:1px solid var(--line)"><p class="hint mt">Private file. Only Super Admins${title && /proof/i.test(title) ? ' and the Merchant Admin' : ''} can view it.</p></div>`); }
@@ -455,4 +466,34 @@ async function icalFill(sync) {
   document.querySelectorAll('[data-icalsave]').forEach(b => b.onclick = async () => { const id = b.dataset.icalsave, urls = document.querySelector(`[data-icalurls="${id}"]`).value.split(/\s+/).filter(Boolean);
     loading(true, 'Saving and syncing…'); try { ICAL = await window.ICAL_API.save(id, urls); loading(false); toast(urls.length ? 'Calendar connected' : 'Calendar links removed'); icalFill(); } catch (x) { loading(false); toast(x.message); } });
   document.querySelectorAll('[data-icalsync]').forEach(b => b.onclick = async () => { loading(true, 'Syncing…'); await icalFill(b.dataset.icalsync); loading(false); toast('Synced'); });
+}
+
+/* ===== Simple payment summary (checkout, customer orders, merchant cards): total, paid, balance, security deposit ===== */
+const WHEN = { stay: 'at check-in', rental: 'at pick-up', tour: 'on the day', food: 'on delivery' };
+function payInfo(b) {
+  const q = b.quote || {}, R = Rules.reductions(b), disc = Rules.r2(R.total + (+b.discount || 0)), total = Rules.r2(Rules.payable(b) - (+b.discount || 0));
+  const online = Rules.NONCASH.indexOf(b.payMethod) >= 0, paidOnline = online && (b.payStatus === 'Paid' || b.payStatus === 'Refunded');
+  const food = b.kind === 'food', dep = +q.deposit || 0, depNow = +b.depositNow || 0, requested = b.status === 'Requested';
+  const when = food ? (b.fulfillment === 'pickup' ? 'at pick-up' : 'on delivery') : WHEN[b.kind] || 'later';
+  let paid = 0, payNow = 0, balance = 0;
+  if (food) {
+    if (online) { if (paidOnline) paid = total; else payNow = total; }
+    else if (b.cashCollected) paid = +b.cashCollected.amount || 0; else balance = total;
+  } else {
+    const part = online ? Math.min(+b.dueNow || 0, total) : 0;
+    if (requested) payNow = part; else if (paidOnline) paid = part; else if (online) payNow = part;
+    balance = Rules.r2(Math.max(0, total - part - (b.cashCollected ? +b.cashCollected.amount || 0 : 0)));
+    if (b.cashCollected) paid = Rules.r2(paid + (+b.cashCollected.amount || 0));
+  }
+  return { total, disc, paid: Rules.r2(paid), payNow: Rules.r2(payNow), balance, deposit: dep, depNow, depPaid: depNow > 0 && paidOnline, when, requested, plan: b.payPlan };
+}
+function payBox(b, opts) {
+  opts = opts || {}; const i = payInfo(b), row = (l, v, c) => `<div class="pbl ${c || ''}"><span>${l}</span><b>${v}</b></div>`;
+  const planTxt = { partial: 'partial payment', full: 'full amount', fullDeposit: 'full amount + security deposit' }[i.plan];
+  return `<div class="paybox">${i.disc ? row('Discounts &amp; rewards', '−' + peso(i.disc), 'ok') : ''}${row(i.deposit ? 'Total (before deposit)' : 'Total', peso(i.total), 'tot')}
+    ${i.paid ? row(`${ic('check', 13)} Paid`, peso(i.paid + (i.depPaid ? i.depNow : 0)), 'paid') : ''}
+    ${i.payNow ? row((i.requested ? 'To pay after approval' : 'To pay now') + (planTxt ? ' · ' + planTxt : ''), peso(i.payNow + i.depNow), 'due') : ''}
+    ${i.balance > 0.004 ? row('Balance ' + i.when, peso(i.balance)) : ''}
+    ${i.deposit ? row('Security deposit (refundable) · ' + (i.depPaid ? 'paid' : i.depNow ? 'included above' : 'pay ' + i.when), peso(i.deposit), i.depPaid ? 'paid' : '') : ''}
+    ${opts.note ? `<p class="hint" style="margin:4px 0 0">${opts.note}</p>` : ''}</div>`;
 }

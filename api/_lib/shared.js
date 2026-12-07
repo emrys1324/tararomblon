@@ -332,6 +332,23 @@ var Rules = {
     return { code: code, codeMerch: merch, codeTara: code - merch, points: pts, lv: lv, stamp: stp, total: Rules.r2(code + pts + lv + stp) };
   },
   /* What the customer pays in total (order / booking total less code and points) */
+  /* rentals: the customer pays part (the shop's set partial amount), the full amount, or the full amount plus the security deposit */
+  rentalDown: function (z, total, cat) {
+    var r = (z && z.rentalDown) || {}, t = +total || 0, pct = +((cat && cat.business) || {}).downpaymentPct || 50;
+    var v = r.type === 'fixed' ? +r.value || 0 : Math.round(t * (r.type === 'percent' && +r.value > 0 ? +r.value : pct) / 100);
+    return Math.max(0, Math.min(t, Math.round(v * 100) / 100));
+  },
+  rentalPlans: function (z, total, deposit, cat) {
+    var r = (z && z.rentalDown) || {}, down = Rules.rentalDown(z, total, cat), dep = +deposit || 0, t = +total || 0;
+    var lbl = r.type === 'fixed' ? 'Partial payment' : 'Partial payment (' + (r.type === 'percent' && +r.value > 0 ? +r.value : +((cat && cat.business) || {}).downpaymentPct || 50) + '%)';
+    var out = [];
+    if (down > 0 && down < t) out.push({ id: 'partial', label: lbl, now: down, later: Rules.r2(t - down), depositNow: 0 });
+    out.push({ id: 'full', label: 'Full amount', now: t, later: 0, depositNow: 0 });
+    if (dep > 0) out.push({ id: 'fullDeposit', label: 'Full amount + security deposit', now: Rules.r2(t + dep), later: 0, depositNow: dep });
+    return out;
+  },
+  /* what the customer pays online now: the booking part plus a security deposit paid ahead */
+  paidNow: function (b) { return Rules.r2((+b.dueNow || 0) + (+b.depositNow || 0)); },
   payable: function (b) { return Rules.r2((+b.quote.total || 0) - Rules.reductions(b).total); },
   /* Cash the merchant should receive when tagging Payment Collected */
   /* COD amounts for the rider: what to pay the store at pick-up, what to collect from the customer, what they keep */
@@ -384,7 +401,8 @@ var Rules = {
     o.cashBiz = Rules.r2(recorded != null && recorded >= 0 ? recorded : Math.max(0, due - taraBiz) + extra);
     o.cashRecorded = recorded != null; o.cashExpected = Rules.r2(Math.max(0, due - taraBiz) + extra);
     o.storeDelivery = m.storeDelivery;
-    o.bizNet = Rules.r2(due - m.fee - o.cashBiz - o.storeDelivery);
+    o.depositHeld = Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? +b.depositNow || 0 : 0;   /* security deposit paid online: passed to the shop, which returns it to the customer */
+    o.bizNet = Rules.r2(due - m.fee - o.cashBiz - o.storeDelivery + o.depositHeld);
     if (b.rider && b.kind === 'food' && Rules.delivered(b)) {
       o.riderShare = Rules.riderEarning(b, st);
       o.riderCash = cod ? (codTara ? (b.cashCollected && b.cashCollected.role === 'rider' ? +b.cashCollected.amount : Rules.payable(b)) : b.platformPaysRider ? 0 : m.delivery) : 0;
@@ -458,7 +476,7 @@ var Rules = {
   refundInfo: function (b) {
     if (!b || Rules.REFUNDABLE.indexOf(b.status) < 0) return null;
     var paidStatus = b.payStatus === 'Paid' || b.payStatus === 'Refunded' || (b.history || []).some(function (h) { return h.status === 'Payment Confirmed' || h.status === 'Payment Collected'; });
-    var paid = !paidStatus ? 0 : Rules.NONCASH.indexOf(b.payMethod) >= 0 ? +b.dueNow || 0 : b.cashCollected ? +b.cashCollected.amount || 0 : 0;
+    var paid = !paidStatus ? 0 : Rules.NONCASH.indexOf(b.payMethod) >= 0 ? Rules.paidNow(b) : b.cashCollected ? +b.cashCollected.amount || 0 : 0;
     var r = b.refund || {}, done = (r.items || []).filter(function (x) { return x.status === 'done' && x.kind !== 'edit'; }).reduce(function (t, x) { return t + (+x.amount || 0); }, 0);
     if (!(paid > 0)) return null;
     return { paid: Rules.r2(paid), refunded: Rules.r2(done), left: Rules.r2(Math.max(0, paid - done)), full: done >= paid - 0.005, requested: r.requested || null, items: r.items || [], hitpay: b.payMethod === 'online' };
@@ -545,7 +563,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261206114032';
+var BUILD_ID = '20261207102048';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -908,7 +926,7 @@ function createCore(env) {
     }
     if (prev === 'Requested' && status === 'Awaiting Payment') {   /* the host approved the request: the guest gets 24 hours to pay the downpayment */
       var cu = await env.db.get(T.cust, b.email) || {}, hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, b.email + '|' + b.group, 24 * 3600);
-      var hp = await env.hitpay.create({ handoff: hand, amount: b.dueNow, ref: b.group, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Downpayment ' + b.group + ' - ' + bizName(cat0, b.bizId) });
+      var hp = await env.hitpay.create({ handoff: hand, amount: Rules.paidNow(b), ref: b.group, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Downpayment ' + b.group + ' - ' + bizName(cat0, b.bizId) });
       if (hp) { b.hitpayId = hp.id; b.payUrl = hp.url; }
       b.request.approvedAt = now(); b.payDeadline = new Date(Date.parse(now()) + 24 * 3600e3).toISOString();
       note = note || 'Approved by ' + approver(b) + '. Pay the downpayment within 24 hours to confirm.'; var approvedReq = true;
@@ -947,8 +965,8 @@ function createCore(env) {
       await event('booking', b.ref + ': downpayment received - booking confirmed for ' + b.customer.name, ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'Booking confirmed - ' + b.customer.name + ' (' + b.ref + ')',
         'A booking is confirmed (downpayment received).\n\nGuest: ' + b.customer.name + ' | ' + b.customer.phone + ' | ' + b.email + '\n\n' + body0 + '\n\nOpen the Merchant app to see the booking and message the guest.', '');
     }
-    if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Approved by ' + approver(b) + ': pay the P' + b.dueNow + ' downpayment within 24 hours to confirm your stay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
-      'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + b.dueNow + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
+    if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Approved by ' + approver(b) + ': pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your stay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+      'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
     if (((b.kind === 'rental' && ['Payment Confirmed', 'Order Picked Up', 'Returned', 'Completed'].indexOf(status) >= 0) || (b.kind === 'stay' && status === 'Payment Confirmed')) && prev !== status) { try { await sweepSched(true); } catch (x) { console.error('rental messages', x.message); } }   /* the shop's confirmation / return / thank-you messages go out right away */
     if (status === 'Cancelled' || status === 'Rejected') return (await autoRefund(b)) || b;
     return b;
@@ -1027,6 +1045,13 @@ function createCore(env) {
       d.points = { points: want, amount: Rules.r2(want * prog.pointValue) };
     }
     drafts.forEach(function (d) { if (d.code || d.points || d.stamp) d.dueNow = d.kind === 'food' ? (Rules.NONCASH.indexOf(d.payMethod) >= 0 ? Rules.payable(d) : 0) : Math.round(Rules.payable(d) * pct / 100); });
+    /* rentals: the customer chose to pay part (the shop's partial amount), the full amount, or the full amount + security deposit */
+    drafts.forEach(function (d) {
+      if (d.kind !== 'rental') return;
+      var plan = ['partial', 'full', 'fullDeposit'].indexOf(p.payPlan) >= 0 ? p.payPlan : 'partial', pay = Rules.payable(d), dep = +d.quote.deposit || 0;
+      var pl = Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat).filter(function (x) { return x.id === plan; })[0] || Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat)[0];
+      d.payPlan = pl.id; d.dueNow = pl.id === 'fullDeposit' ? pay : pl.now; d.depositNow = pl.depositNow || 0;
+    });
     var idVerified = !!(me.verify && me.verify.status === 'verified' && me.verify.file);
     var needId = drafts[0].kind !== 'food' && st.idUploadAtCheckout !== 'off' && !idVerified, needProof = drafts[0].payMethod === 'transfer' && st.proofUpload !== 'off';
     if (needId && st.idUploadAtCheckout === 'required' && !p.idPhoto) err('Please upload a photo of your ID.');
@@ -1047,7 +1072,7 @@ function createCore(env) {
       if (p.request && b.kind === 'rental' && licFile) b.licenseFile = licFile;
       b.id = b.ref; b.history.push({ at: created, status: b.status, by: me.name, role: 'customer', note: p.request && b.request.message ? 'Message: ' + b.request.message : '' }); out.push(b);
     });
-    var due = out.reduce(function (t, b) { return t + (+b.dueNow || 0); }, 0);
+    var due = out.reduce(function (t, b) { return t + Rules.paidNow(b); }, 0);
     if (out[0].payMethod === 'online' && due > 0 && !p.request) {
       /* one-time code in HitPay's return link: GCash often reopens the link in another browser (or outside the home-screen app), so the customer is signed back in there */
       var hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, me.email + '|' + group, 3 * 3600);
@@ -1088,9 +1113,9 @@ function createCore(env) {
   async function latePaid(b) {
     b = await getB(b.ref); if (b.payStatus === 'Paid' || b.payStatus === 'Refunded' || b.latePaid) return b;
     var was = b.status; b.payStatus = 'Paid'; b.latePaid = now(); if (was === 'Expired') b.status = 'Cancelled';
-    b.history = (b.history || []).concat([{ at: now(), status: b.status, by: 'HitPay', role: 'system', note: 'Payment of P' + b.dueNow + ' received after the order was ' + was.toLowerCase() }]);
+    b.history = (b.history || []).concat([{ at: now(), status: b.status, by: 'HitPay', role: 'system', note: 'Payment of P' + Rules.paidNow(b) + ' received after the order was ' + was.toLowerCase() }]);
     b.updated = now(); await env.db.put(T.book, b);
-    await event('refund', b.ref + ': your payment of P' + b.dueNow + ' arrived after the order was ' + was.toLowerCase() + ', so we are refunding it in full to the e-wallet or card you paid with.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
+    await event('refund', b.ref + ': your payment of P' + Rules.paidNow(b) + ' arrived after the order was ' + was.toLowerCase() + ', so we are refunding it in full to the e-wallet or card you paid with.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
     return (await autoRefund(b, true)) || b;
   }
   async function checkLate(group) {
@@ -1339,7 +1364,7 @@ function createCore(env) {
   async function changePaid(b) {
     var ch = b.change; if (!ch || ch.status !== 'awaiting_payment' || !ch.hitpayId) return false;
     if ((await env.hitpay.status(ch.hitpayId)) !== 'completed') return false;
-    b.payments = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).concat([{ id: ch.hitpayId, amount: ch.diff, refunded: 0 }]);
+    b.payments = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: Rules.paidNow(b), refunded: 0 }]).concat([{ id: ch.hitpayId, amount: ch.diff, refunded: 0 }]);
     await applyChange(b, { lines: ch.lines, quote: ch.quote, code: ch.code || undefined, points: ch.points || undefined }, { name: 'Customer', role: 'customer' }, 'confirmed and paid by the customer');
     ch.status = 'applied'; ch.paidAt = now(); await env.db.put(T.book, b);
     await event('change', b.ref + ': ' + (b.customer.name || 'The customer') + ' confirmed your change and paid the P' + ch.diff + ' balance (HitPay). Prepare the updated order: ' + itemsText(b.lines) + '. New total P' + Rules.payable(b) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', '');
@@ -1405,7 +1430,19 @@ function createCore(env) {
     var mrch = p.portal === 'merchant' && riderMerchant(s), t = mrch ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: mrch ? pubMerchant(s) : pubStaff(s) };
   };
   A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: isMerchantSess(who.rec, p.token) ? pubMerchant(who.rec) : pubStaff(who.rec) }; };
-  A.setStatus = async function (p) { var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.'); return { booking: strip(await setStatus(who, p.ref, p.status, p.note, p.amount), who.role === 'super') }; };
+  A.setStatus = async function (p) {
+    var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.');
+    /* proof of delivery: the rider must add a photo when marking a delivery Delivered (seen by the store, the customer and Super Admin) */
+    var pod = null;
+    if (who.role === 'rider' && p.status === 'Delivered') {
+      if (!p.proof) err('Take a photo as proof of delivery (the order at the door, or handed to the customer).');
+      var pb = await getB(p.ref); if (pb.rider !== who.email) err('This delivery is not assigned to you.');
+      pod = (await env.files.save(p.proof, 'pod-' + p.ref, true)).id;
+    }
+    var b = await setStatus(who, p.ref, p.status, p.note, p.amount);
+    if (pod) b = await patch(T.book, p.ref, function (r) { r.pod = { file: pod, at: now(), by: who.name || who.email }; }) || b;
+    return { booking: strip(b, who.role === 'super') };
+  };
   function findListing(cat, kind, id, bizId) {
     if (kind === 'stay') return cat.stays.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
     if (kind === 'unit') return cat.rentals.units.filter(function (x) { return x.id === id && x.bizId === bizId; })[0];
@@ -1418,6 +1455,8 @@ function createCore(env) {
   function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId }); }); }
   A.viewUpload = async function (p) {
     var who = await auth(p.token), id = p.fileId, ok = who.role === 'super';
+    /* proof-of-delivery photos: the store, the customer who ordered and the rider who delivered can see them */
+    if (!ok && id) ok = (await allBookings()).some(function (b) { return b.pod && b.pod.file === id && ((who.kind === 'customer' && b.email === who.email) || (who.role === 'rider' && b.rider === who.email) || ((who.role === 'manager' || who.role === 'staff') && b.bizId === who.bizId)); });
     if (!ok && (who.role === 'manager' || who.role === 'staff')) ok = (await allBookings()).some(function (b) { return b.bizId === who.bizId && ((who.role === 'manager' && b.proofFile === id) || b.idFile === id || b.licenseFile === id); });   /* the business's staff can see the guest's ID and license for their own bookings */
     if (!ok) err('Not allowed.');
     return { dataUrl: await env.files.read(id) };
@@ -1873,7 +1912,7 @@ function createCore(env) {
       if (refund > 0) {
         if (!b.hitpayId) err('This order cannot be refunded automatically.');
         it = { id: env.uuid(), method: 'hitpay', amount: refund, by: who.name || who.email, at: now(), note: 'Order changed', kind: 'edit' };
-        var pays = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).slice(), left = refund;
+        var pays = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: Rules.paidNow(b), refunded: 0 }]).slice(), left = refund;
         try { for (var i = pays.length - 1; i >= 0 && left > 0.004; i--) { var can = Rules.r2(pays[i].amount - (pays[i].refunded || 0)), take = Rules.r2(Math.min(can, left)); if (take <= 0) continue; var r = await env.hitpay.refund(pays[i].id, take); if (/fail|reject|cancel/i.test(r.status)) throw new Error('HitPay ' + r.status); pays[i].refunded = Rules.r2((pays[i].refunded || 0) + take); left = Rules.r2(left - take); it.reference = (it.reference ? it.reference + ', ' : '') + r.id; } }
         catch (x) { err('The refund of P' + refund + ' through HitPay failed (' + String(x.message || x).slice(0, 120) + '). Nothing was changed.'); }
         it.status = 'done'; b.payments = pays; b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]);
@@ -1930,6 +1969,8 @@ function createCore(env) {
     if (!str(f.name)) err('Business name is required.');
     ['name', 'tagline', 'description', 'phone', 'email', 'facebook', 'address', 'landmark', 'notes'].forEach(function (k) { if (f[k] != null) z[k] = str(f[k], k === 'description' || k === 'notes' ? 1000 : 160); });
     if (f.town && TOWNS_OK(f.town)) z.town = f.town;
+    /* rentals: the partial payment customers can choose (percent of the rental, or a fixed peso amount) */
+    if (f.rentalDown) { var rt = f.rentalDown.type === 'fixed' ? 'fixed' : 'percent', rv = +f.rentalDown.value; if (!(rv > 0) || (rt === 'percent' && rv >= 100)) err(rt === 'percent' ? 'The partial payment must be between 1% and 99%.' : 'Enter the partial payment amount in pesos.'); z.rentalDown = { type: rt, value: Math.round(rv * 100) / 100 }; }
     if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
     if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
     var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };

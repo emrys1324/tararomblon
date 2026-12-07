@@ -40,6 +40,7 @@ async function start(token, me) {
   if (snap && snap.r) { AD.data = snap.r; AD.staff = clone(snap.r.staff); AD.queues = snap.queues; AD.checks = snap.checks; renderPortal();
     reload(true).then(() => { const a = document.activeElement, typing = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName), sheet = $('#ov') && $('#ov').classList.contains('show'); if (!ADM.edited && !typing && !sheet) renderPortal(); }); }
   else { await reload(); renderPortal(); }
+  window.READ_ALL = { threads: () => (AD.data && AD.data.threads) || [], after: () => renderPortal() };
   Live.start({ unsaved: () => ADM.dirty || ADM.edited, onCatalog: async () => { if (ADM.dirty || ADM.edited) return; const r = await api('getCatalog'); if (r.catalog) { CAT = Pricing.norm(r.catalog); ADM.draft = clone(CAT); snapSet('tr_cat_cache_a', { cat: r.catalog, ai: r.ai || null }); renderPortal(); } } });
   Notif.start(token, 'a_' + me.email, async () => { if (!ADM.edited) { await reload(true); renderPortal(); } });
 }
@@ -114,6 +115,7 @@ function adminCard(b) {
     <div class="cgrid"><div><span class="lbl">Customer</span><b>${esc(c.name)}</b><br>${esc(c.phone)}<br><a href="mailto:${esc(b.email)}">${esc(b.email)}</a><br><span class="hint">${esc(c.address)}</span></div>
       <div><span class="lbl">Items</span>${b.lines.map(l => `<div>${esc(lineText(l))}</div>`).join('')}${b.kind === 'food' && b.fulfillment === 'delivery' ? `<div class="hint">${ic('bike', 14)} ${rider ? esc(rider.name) + (b.riderAccepted ? ' (accepted)' : ' (not accepted)') : 'No rider'}</div>` : ''}</div>
       <div><span class="lbl">Money</span>Total ${peso(Rules.payable(b))}${Rules.reductions(b).total ? ` <span class="hint">(${b.code ? 'code ' + esc(b.code.code) + ' -' + peso(b.code.amount) + (b.code.fundedBy === 'tara' ? ' Tara-funded' : '') : ''}${b.code && b.points ? ', ' : ''}${b.points ? b.points.points + ' pts -' + peso(b.points.amount) : ''}${b.lvDiscount ? ((b.code || b.points) ? ', ' : '') + esc(b.lvDiscount.name) + ' -' + peso(b.lvDiscount.amount) : ''}${b.stamp && b.stamp.amount ? ', free ' + esc(b.stamp.name) + ' (stamps) -' + peso(b.stamp.amount) : ''})</span>` : ''} · ${esc(Rules.PAY_LABEL[b.payMethod])} · <b>${esc(b.payStatus)}</b>${paidTags(b)}
+        ${b.pod ? '<br>' + podLink(b) : ''}
         ${b.cashCollected ? `<br><span class="hint">${ic('cash', 14)} Cash received by merchant ${peso(b.cashCollected.amount)}${b.cashCollected.amount !== b.cashCollected.expected ? ' (expected ' + peso(b.cashCollected.expected) + ')' : ''} · ${esc(b.cashCollected.by)}</span>` : ''}<br><span class="hint">Gross ${peso(Rules.gross(b))} · discount ${peso(b.discount || 0)} · fee ${peso(b.fee || 0)} · net ${peso(Rules.gross(b) - (b.discount || 0) - (b.fee || 0))}${m.collectedOnline ? '<br>Received online ' + peso(m.collectedOnline) + ' · remit ' + peso(m.remit) : ''}</span>
         ${b.proofFile ? `<br><button class="link" onclick="viewUpload('${esc(b.proofFile)}','Payment proof - ${esc(b.ref)}')">View payment proof</button>` : ''}${b.idFile ? `<br><button class="link" onclick="viewUpload('${esc(b.idFile)}','Guest ID - ${esc(b.ref)}')">View guest ID</button>` : ''}</div></div>
     ${b.notes ? `<div class="warn">Customer note: ${esc(b.notes)}</div>` : ''}${b.adminNotes ? `<div class="hint">Internal: ${esc(b.adminNotes)}</div>` : ''}
@@ -183,7 +185,7 @@ function exportBookings(list) {
 
 /* ---- Messages (all conversations) ---- */
 function vMessages() {
-  P(`<p class="meta" style="margin-bottom:12px">Every conversation between customers, merchants and riders. You can read and reply to any of them.</p>${Chat.list(AD.data.threads.slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated))), { showBiz: true, empty: 'No messages yet.' })}
+  P(`<p class="meta" style="margin-bottom:12px">Every conversation between customers, merchants and riders. You can read and reply to any of them.</p>${Chat.list(AD.data.threads.slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated))), { showBiz: true, empty: 'No messages yet.', readAll: true })}
     <div class="rowbtns mt"><button class="btn ghost sm" onclick="dlMessages()">Download conversations list (CSV)</button></div>`);
 }
 function dlMessages() { downloadCSV('conversations-' + today + '.csv', [['Updated', 'Type', 'Booking ref', 'Business', 'Customer', 'Email', 'Last message'], ...AD.data.threads.map(t => [t.updated, t.type, t.ref, bizName(t.bizId), t.name, t.email, t.last ? t.last.name + ': ' + t.last.text : ''])]); }
