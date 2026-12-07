@@ -332,7 +332,7 @@ var Rules = {
     return { code: code, codeMerch: merch, codeTara: code - merch, points: pts, lv: lv, stamp: stp, total: Rules.r2(code + pts + lv + stp) };
   },
   /* What the customer pays in total (order / booking total less code and points) */
-  /* rentals: the customer pays part (the shop's set partial amount), the full amount, or the full amount plus the security deposit */
+  /* rentals: the customer pays part (the shop's set partial amount) or the full amount online; the security deposit is paid in the store */
   rentalDown: function (z, total, cat) {
     var r = (z && z.rentalDown) || {}, t = +total || 0, pct = +((cat && cat.business) || {}).downpaymentPct || 50;
     var v = r.type === 'fixed' ? +r.value || 0 : Math.round(t * (r.type === 'percent' && +r.value > 0 ? +r.value : pct) / 100);
@@ -344,7 +344,7 @@ var Rules = {
     var out = [];
     if (down > 0 && down < t) out.push({ id: 'partial', label: lbl, now: down, later: Rules.r2(t - down), depositNow: 0 });
     out.push({ id: 'full', label: 'Full amount', now: t, later: 0, depositNow: 0 });
-    if (dep > 0) out.push({ id: 'fullDeposit', label: 'Full amount + security deposit', now: Rules.r2(t + dep), later: 0, depositNow: dep });
+    /* security deposits are always paid in the store (at pick-up / check-in / on the day), never online */
     return out;
   },
   /* what the customer pays online now: the booking part plus a security deposit paid ahead */
@@ -401,8 +401,7 @@ var Rules = {
     o.cashBiz = Rules.r2(recorded != null && recorded >= 0 ? recorded : Math.max(0, due - taraBiz) + extra);
     o.cashRecorded = recorded != null; o.cashExpected = Rules.r2(Math.max(0, due - taraBiz) + extra);
     o.storeDelivery = m.storeDelivery;
-    o.depositHeld = Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? +b.depositNow || 0 : 0;   /* security deposit paid online: passed to the shop, which returns it to the customer */
-    o.bizNet = Rules.r2(due - m.fee - o.cashBiz - o.storeDelivery + o.depositHeld);
+    o.bizNet = Rules.r2(due - m.fee - o.cashBiz - o.storeDelivery);
     if (b.rider && b.kind === 'food' && Rules.delivered(b)) {
       o.riderShare = Rules.riderEarning(b, st);
       o.riderCash = cod ? (codTara ? (b.cashCollected && b.cashCollected.role === 'rider' ? +b.cashCollected.amount : Rules.payable(b)) : b.platformPaysRider ? 0 : m.delivery) : 0;
@@ -563,7 +562,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261207102048';
+var BUILD_ID = '20261207102618';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1045,12 +1044,12 @@ function createCore(env) {
       d.points = { points: want, amount: Rules.r2(want * prog.pointValue) };
     }
     drafts.forEach(function (d) { if (d.code || d.points || d.stamp) d.dueNow = d.kind === 'food' ? (Rules.NONCASH.indexOf(d.payMethod) >= 0 ? Rules.payable(d) : 0) : Math.round(Rules.payable(d) * pct / 100); });
-    /* rentals: the customer chose to pay part (the shop's partial amount), the full amount, or the full amount + security deposit */
+    /* rentals: the customer chose to pay part (the shop's partial amount) or the full amount; the security deposit is always paid in the store */
     drafts.forEach(function (d) {
       if (d.kind !== 'rental') return;
-      var plan = ['partial', 'full', 'fullDeposit'].indexOf(p.payPlan) >= 0 ? p.payPlan : 'partial', pay = Rules.payable(d), dep = +d.quote.deposit || 0;
+      var plan = p.payPlan === 'full' || p.payPlan === 'fullDeposit' ? 'full' : 'partial', pay = Rules.payable(d), dep = +d.quote.deposit || 0;
       var pl = Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat).filter(function (x) { return x.id === plan; })[0] || Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat)[0];
-      d.payPlan = pl.id; d.dueNow = pl.id === 'fullDeposit' ? pay : pl.now; d.depositNow = pl.depositNow || 0;
+      d.payPlan = pl.id; d.dueNow = pl.now;
     });
     var idVerified = !!(me.verify && me.verify.status === 'verified' && me.verify.file);
     var needId = drafts[0].kind !== 'food' && st.idUploadAtCheckout !== 'off' && !idVerified, needProof = drafts[0].payMethod === 'transfer' && st.proofUpload !== 'off';

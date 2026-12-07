@@ -489,11 +489,11 @@ function payInfo(b) {
 }
 function payBox(b, opts) {
   opts = opts || {}; const i = payInfo(b), row = (l, v, c) => `<div class="pbl ${c || ''}"><span>${l}</span><b>${v}</b></div>`;
-  const planTxt = { partial: 'partial payment', full: 'full amount', fullDeposit: 'full amount + security deposit' }[i.plan];
-  return `<div class="paybox">${i.disc ? row('Discounts &amp; rewards', '−' + peso(i.disc), 'ok') : ''}${row(i.deposit ? 'Total (before deposit)' : 'Total', peso(i.total), 'tot')}
+  const planTxt = { partial: 'partial payment', full: 'full amount' }[i.plan];
+  return `<div class="paybox">${i.disc ? row('Discounts &amp; rewards', '−' + peso(i.disc), 'ok') : ''}${row('Total', peso(i.total), 'tot')}
     ${i.paid ? row(`${ic('check', 13)} Paid`, peso(i.paid + (i.depPaid ? i.depNow : 0)), 'paid') : ''}
     ${i.payNow ? row((i.requested ? 'To pay after approval' : 'To pay now') + (planTxt ? ' · ' + planTxt : ''), peso(i.payNow + i.depNow), 'due') : ''}
     ${i.balance > 0.004 ? row('Balance ' + i.when, peso(i.balance)) : ''}
-    ${i.deposit ? row('Security deposit (refundable) · ' + (i.depPaid ? 'paid' : i.depNow ? 'included above' : 'pay ' + i.when), peso(i.deposit), i.depPaid ? 'paid' : '') : ''}
+    ${i.deposit ? row('Security deposit (refundable) · pay in store ' + i.when, peso(i.deposit)) : ''}
     ${opts.note ? `<p class="hint" style="margin:4px 0 0">${opts.note}</p>` : ''}</div>`;
 }

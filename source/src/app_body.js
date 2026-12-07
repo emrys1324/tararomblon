@@ -245,7 +245,7 @@ function openRide(id) {
     ${rentGateHtml(true)}
     <div class="field mt"><label>Message to the shop (optional)</label><textarea id="kMsg" rows="2" maxlength="500" placeholder="Pick-up time changes, questions"></textarea></div>
     <button class="btn full mt" id="kAdd">${ic('chat', 16)} Request to book</button>
-    <p class="note">Next you'll upload your driver's license. The shop checks it and answers within 24 hours; you choose to pay part, the full amount, or the full amount with the security deposit, and pay only after they approve.</p>
+    <p class="note">Next you'll upload your driver's license. The shop checks it and answers within 24 hours; you choose to pay part or the full amount, and pay only after they approve. The security deposit is paid in the store at pick-up.</p>
     <p class="note">Charged per 24 hours from pick-up (minimum 1 day). Time beyond each full 24 hours is charged per started hour${R.capExtraHoursAtDailyRate ? ', up to one extra day' : ''}${R.graceMinutes ? `, after a ${R.graceMinutes}-minute grace period` : ''}.</p></div>`);
   const line = () => ({ itemId: id, start: $('#kD').value + 'T' + $('#kT').value, end: $('#kRD').value + 'T' + $('#kRT').value, helmets: +$('#kH').value });
   const calc = () => {
@@ -262,7 +262,8 @@ function openRide(id) {
       <div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div>
       ${q.deposit ? `<div class="l"><span>Security deposit (refundable when the unit is returned in good condition)</span><span>${peso(q.deposit)}</span></div>` : ''}`;
     $('#kPlan').innerHTML = `<h3 class="ck">How would you like to pay?</h3><p class="hint" style="margin:-4px 0 6px">You pay after the shop approves your request.</p>
-      <div class="opts one rplans">${plans.map(x => `<label><input type="radio" name="rplan" value="${x.id}" ${x.id === S.rPlan ? 'checked' : ''}><span class="rpl"><b>${esc(x.label)}</b><span>Pay ${peso(x.now)} now${x.later ? ` · ${peso(x.later)} at pick-up` : ''}${q.deposit && !x.depositNow ? ` · security deposit ${peso(q.deposit)} at pick-up` : ''}${x.depositNow ? ' · nothing more at pick-up; deposit refunded at return' : ''}</span></span></label>`).join('')}</div>`;
+      ${q.deposit ? `<p class="hint" style="margin:-2px 0 6px">${ic('info', 13)} The ${peso(q.deposit)} security deposit is paid in the store at pick-up and refunded when the unit is returned in good condition.</p>` : ''}
+      <div class="opts one rplans">${plans.map(x => `<label><input type="radio" name="rplan" value="${x.id}" ${x.id === S.rPlan ? 'checked' : ''}><span class="rpl"><b>${esc(x.label)}</b><span>Pay ${peso(x.now)} now${x.later ? ` · ${peso(x.later)} at pick-up` : ' · nothing more for the rental at pick-up'}</span></span></label>`).join('')}</div>`;
   };
   $('#kPlan').addEventListener('change', e => { if (e.target.name === 'rplan') S.rPlan = e.target.value; });
   $('#sheet').querySelectorAll('input,select').forEach(el => el.addEventListener('change', calc));
@@ -291,7 +292,7 @@ function resubmitLicense(ref) {
 function requestRental(u, l, msg) {
   const q = Pricing.rental(CAT, l), terms = CAT.business.rentalTerms || '', plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, q.deposit, CAT), pl = plans.find(x => x.id === S.rPlan) || plans[0];
   openSheet(`<div class="sbody"><span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${ic('chat', 22)} Request to book</h2><p class="meta" style="margin-top:4px">${esc(u.name)} · ${fmtDT(q.start)} → ${fmtDT(q.end)}</p>
-    <div class="sum"><div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}<div class="l due"><span>You pay after approval · ${esc(pl.label)}</span><span>${peso(pl.now)}</span></div>${pl.later ? `<div class="l"><span>Balance at pick-up</span><span>${peso(pl.later)}</span></div>` : ''}${q.deposit && !pl.depositNow ? `<div class="l"><span>Security deposit at pick-up</span><span>${peso(q.deposit)}</span></div>` : ''}</div>
+    <div class="sum"><div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}<div class="l due"><span>You pay after approval · ${esc(pl.label)}</span><span>${peso(pl.now)}</span></div>${pl.later ? `<div class="l"><span>Balance at pick-up</span><span>${peso(pl.later)}</span></div>` : ''}${q.deposit ? `<div class="l"><span>Security deposit at pick-up, in store (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}</div>
     <h3 class="ck">Customer</h3>${accountLine(session.profile)}
     ${uploadField('licUp', "Photo of your valid driver's license", 'required', 'The front of the license, flat and readable, with motorcycle restriction for scooters. Only the shop and Tara Romblon can see it.')}
     ${msg ? `<div class="field mt"><label>Your message</label><div class="policy">${esc(msg)}</div></div>` : ''}

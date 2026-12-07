@@ -473,12 +473,12 @@
       d.points = { points: want, amount: Rules.r2(want * prog.pointValue) };
     }
     drafts.forEach(function (d) { if (d.code || d.points || d.stamp) d.dueNow = d.kind === 'food' ? (Rules.NONCASH.indexOf(d.payMethod) >= 0 ? Rules.payable(d) : 0) : Math.round(Rules.payable(d) * pct / 100); });
-    /* rentals: the customer chose to pay part (the shop's partial amount), the full amount, or the full amount + security deposit */
+    /* rentals: the customer chose to pay part (the shop's partial amount) or the full amount; the security deposit is always paid in the store */
     drafts.forEach(function (d) {
       if (d.kind !== 'rental') return;
-      var plan = ['partial', 'full', 'fullDeposit'].indexOf(p.payPlan) >= 0 ? p.payPlan : 'partial', pay = Rules.payable(d), dep = +d.quote.deposit || 0;
+      var plan = p.payPlan === 'full' || p.payPlan === 'fullDeposit' ? 'full' : 'partial', pay = Rules.payable(d), dep = +d.quote.deposit || 0;
       var pl = Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat).filter(function (x) { return x.id === plan; })[0] || Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat)[0];
-      d.payPlan = pl.id; d.dueNow = pl.id === 'fullDeposit' ? pay : pl.now; d.depositNow = pl.depositNow || 0;
+      d.payPlan = pl.id; d.dueNow = pl.now;
     });
     var idVerified = !!(me.verify && me.verify.status === 'verified' && me.verify.file);
     var needId = drafts[0].kind !== 'food' && st.idUploadAtCheckout !== 'off' && !idVerified, needProof = drafts[0].payMethod === 'transfer' && st.proofUpload !== 'off';

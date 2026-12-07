@@ -802,24 +802,21 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await ok('setStatus', { token: rbm, ref: rj.refs[0], status: 'Rejected', note: 'License expired' });
     assert(DB.bookings.find(r => r.id === rj.refs[0]).data.status === 'Rejected', 'shop rejects a rental request');
 
-    console.log('Rentals: pay partial, full, or full + security deposit');
+    console.log('Rentals: pay partial or full online; security deposit always in store');
     await ok('mSaveStore', { token: rbm, fields: { name: 'Baybayin Vehicle Rental', rentalDown: { type: 'fixed', value: 300 } } });
     await fails('mSaveStore', { token: rbm, fields: { name: 'Baybayin Vehicle Rental', rentalDown: { type: 'percent', value: 120 } } }, /between 1% and 99%/);
     const plan = async (pp, day) => { const r = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, payPlan: pp, lines: [{ ...rl, itemId: 'nmax', start: ph(day) + 'T09:00', end: ph(day + 1) + 'T09:00' }] }); return r.refs[0]; };
     const bd = ref => DB.bookings.find(r => r.id === ref).data;
-    const pP = await plan('partial', 130), pF = await plan('full', 133), pD = await plan('fullDeposit', 136), tot = Rules.payable(bd(pP));
-    assert(bd(pP).payPlan === 'partial' && bd(pP).dueNow === 300 && !bd(pP).depositNow, 'partial: the shop\'s fixed ₱300');
-    assert(bd(pF).payPlan === 'full' && bd(pF).dueNow === tot && !bd(pF).depositNow && Rules.cashExpected(bd(pF)) === 0, 'full: the whole rental, nothing at pick-up');
-    assert(bd(pD).payPlan === 'fullDeposit' && bd(pD).dueNow === tot && bd(pD).depositNow === 2000 && Rules.paidNow(bd(pD)) === tot + 2000, 'full + deposit: rental + ₱2,000 deposit');
+    const pP = await plan('partial', 130), pF = await plan('full', 133), pOld = await plan('fullDeposit', 136), tot = Rules.payable(bd(pP));
+    assert(bd(pP).payPlan === 'partial' && bd(pP).dueNow === 300, "partial: the shop's fixed ₱300");
+    assert(bd(pF).payPlan === 'full' && bd(pF).dueNow === tot && Rules.cashExpected(bd(pF)) === 0, 'full: the whole rental online');
+    assert(bd(pOld).payPlan === 'full' && !bd(pOld).depositNow && Rules.paidNow(bd(pOld)) === tot, 'no deposit is ever charged online (an old "with deposit" choice becomes full)');
+    assert(Rules.rentalPlans({}, 1600, 2000, CATALOG).map(x => x.id).join() === 'partial,full', 'customers choose partial or full only');
     const hpBefore = Object.keys(HP).length;
-    await ok('setStatus', { token: rbm, ref: pD, status: 'Awaiting Payment' });
+    await ok('setStatus', { token: rbm, ref: pF, status: 'Awaiting Payment' });
     const hpReq = Object.values(HP).slice(hpBefore).pop();
-    assert(hpReq && +hpReq.amount === tot + 2000, 'after approval the HitPay link charges rental + deposit: ' + (hpReq && hpReq.amount));
-    const pdB = bd(pD); pdB.payStatus = 'Paid'; pdB.status = 'Payment Confirmed'; pdB.history.push({ at: new Date().toISOString(), status: 'Payment Confirmed' });
-    const lg = Rules.ledger(pdB, {});
-    assert(lg.depositHeld === 2000 && Math.abs(lg.bizNet - (tot - (+pdB.fee || 0) + 2000)) < 0.01, 'the deposit paid online goes to the shop with its payout (to return at the end)');
-    pdB.status = 'Cancelled'; assert(Rules.refundInfo(pdB).paid === tot + 2000, 'a cancelled full + deposit booking refunds the deposit too');
-    for (const r of [pP, pF]) await ok('setStatus', { token: rbm, ref: r, status: 'Rejected', note: 'test' });
+    assert(hpReq && +hpReq.amount === tot, 'after approval the HitPay link charges the rental only (no deposit): ' + (hpReq && hpReq.amount));
+    for (const r of [pP, pF, pOld]) await ok('setStatus', { token: rbm, ref: r, status: 'Rejected', note: 'test' }).catch(() => ok('setStatus', { token: rbm, ref: r, status: 'Cancelled', note: 'test' }));
     await ok('mSaveStore', { token: rbm, fields: { name: 'Baybayin Vehicle Rental', rentalDown: { type: 'percent', value: 50 } } });
   } else console.log('  (rental approval skipped: unit belongs to ' + rbBiz + ')');
 
