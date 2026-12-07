@@ -782,9 +782,12 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const rMsgs = k => DB.messages.map(r => r.data).filter(m => m.threadId === 'T-' + rb.refs[0] && m.auto === 'rent-' + k);
     const rcM = MAILS.length, rCron = async () => { const r0 = mkRes(); await cronFn({ method: 'GET', headers: { authorization: 'Bearer ' + (process.env.CRON_SECRET || 'cron123') } }, r0); };
     HP[rbd().hitpayId].status = 'completed'; await ok('verifyPayment', { group: rbd().group });
-    assert(rbd().status === 'Payment Confirmed' && Rules.next(rbd()) === 'Order Picked Up', 'paid: rental confirmed, next is pick-up');
+    const rBal = Rules.balanceDue(rbd());
+    assert(rbd().status === 'Payment Confirmed' && rBal > 0 && Rules.next(rbd()) === 'Payment Collected', 'partly paid: before pick-up the shop marks the balance paid (P' + rBal + ')');
     assert(rMsgs('confirm').length === 1 && /^Hi Ana! Your .+ is booked for .+ Pick it up at .+\. Balance: P\d+\.$/.test(rMsgs('confirm')[0].text) && MAILS.slice(rcM).some(m => m.to[0] === 'ana@mail.com' && /Hi Ana! Your/.test(m.text)), 'booking confirmation message sent right away when paid (app and email), details filled in');
-    await ok('setStatus', { token: rbm, ref: rb.refs[0], status: 'Order Picked Up' });
+    await ok('setStatus', { token: rbm, ref: rb.refs[0], status: 'Payment Collected', amount: rBal });
+    assert(rbd().cashCollected && +rbd().cashCollected.amount === rBal && Rules.next(rbd()) === 'Order Picked Up' && Rules.ledger(rbd(), {}).cashBiz === rBal, 'balance marked paid at pick-up; next is the hand-over; the shop holds that cash in the ledger');
+    if (rbd().status !== 'Order Picked Up') await ok('setStatus', { token: rbm, ref: rb.refs[0], status: 'Order Picked Up' });
     assert(!rMsgs('ret').length, 'no return reminder yet');
     const rbL = rbd().lines[0], soon = new Date(Date.now() + 8 * 36e5 + 60 * 6e4); rbL.end = soon.toISOString().slice(0, 16);   /* due back in an hour (Manila time) */
     await rCron(); assert(rMsgs('ret').length === 1 && /Please return the .+ by /.test(rMsgs('ret')[0].text), 'return reminder sent 2 hours before the return time');
@@ -855,7 +858,9 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(gd.checkinOpen && gd.guide.keyAccess === 'Lockbox by the door, code 4821' && gd.guide.wifiPassword === 'beach2026', 'once paid the guest sees the check-in details');
   assert(MAILS.slice(cfM).some(m => m.to[0] === 'ana@mail.com' && /^Booking confirmed/.test(m.subject) && /Balance on check-in/.test(m.text)) && MAILS.slice(cfM).some(m => m.to[0] === 'mgr@hiraya.ph' && /^Booking confirmed/.test(m.subject)), 'booking confirmed email to the guest and the host when the downpayment arrives');
   await fails('myGuide', { token: pm2, ref: rq.refs[0] }, /.+/);
-  assert(rqB().status === 'Payment Confirmed' && rqB().payStatus === 'Paid' && Rules.next(rqB()) === 'Checked In', 'paid: booking confirmed (no second approval needed), next is check-in');
+  assert(rqB().status === 'Payment Confirmed' && rqB().payStatus === 'Paid' && Rules.next(rqB()) === 'Payment Collected' && Rules.balanceDue(rqB()) > 0, 'paid the downpayment: booking confirmed (no second approval needed), next the host marks the balance paid at check-in');
+  await ok('setStatus', { token: hmgr, ref: rq.refs[0], status: 'Payment Collected', amount: Rules.balanceDue(rqB()) });
+  assert(Rules.next(rqB()) === 'Checked In', 'balance paid: next is check-in');
   const rq2 = await ok('createBooking', { token: cust, kind: 'stay', agree: true, request: true, lines: [{ type: 'stay', itemId: sid, checkin: ph(210), checkout: ph(211), guests: 1 }] });
   const rq2B = () => DB.bookings.find(r => r.id === rq2.refs[0]).data; rq2B().request.until = new Date(Date.now() - 1000).toISOString();
   await runCron(); assert(rq2B().status === 'Expired', 'a request the host does not answer within 24 hours expires (dates freed)');
@@ -1082,7 +1087,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(Rules.allowed({ kind: 'food', fulfillment: 'pickup', payMethod: 'transfer', status: 'Awaiting Payment', bizId: 'pahuway' }, { role: 'manager', bizId: 'pahuway' }).indexOf('Payment Confirmed') >= 0, 'bank-transfer orders keep Confirm payment');
   assert(Rules.allowed(hpWait, { role: 'manager', bizId: 'pahuway' }).join() === 'Cancelled,Rejected' && !Rules.allowed(hpWait, { role: 'staff', bizId: 'pahuway' }).length && Rules.allowed(hpWait, { role: 'manager', bizId: 'hiraya' }).length === 0, 'unpaid HitPay order: the Merchant Admin can only cancel or reject it (no Accept / Preparing / Complete overrides); staff can do nothing yet');
   assert(Rules.allowed(hpWait, { role: 'super' }).indexOf('Accepted') >= 0 && Rules.allowed(Object.assign({}, hpWait, { status: 'Payment Confirmed' }), { role: 'manager', bizId: 'pahuway' }).indexOf('Accepted') >= 0, 'once HitPay confirms, the merchant carries on as usual; Super Admin can always override');
-  assert(Rules.flow({ kind: 'food', fulfillment: 'pickup', payMethod: 'pickup' }).indexOf('Payment Collected') >= 0 && Rules.flow({ kind: 'stay', payMethod: 'transfer' }).indexOf('Payment Collected') >= 0, 'cash and bank-transfer orders keep Payment Collected');
+  assert(Rules.flow({ kind: 'food', fulfillment: 'pickup', payMethod: 'pickup' }).indexOf('Payment Collected') >= 0 && Rules.flow({ kind: 'stay', payMethod: 'transfer', quote: { total: 1000 }, dueNow: 500 }).indexOf('Payment Collected') >= 0, 'cash and bank-transfer orders keep Payment Collected');
   console.log('Rider Arrived status');
   const eb = (st, extra) => Object.assign({ kind: 'food', fulfillment: 'delivery', status: st, quote: { km: 2.5 }, history: [] }, extra || {}), T0 = Date.parse('2026-12-01T10:00:00Z');
   const e1 = Rules.deliveryEta(eb('Accepted'), 15, T0), e2 = Rules.deliveryEta(eb('Preparing', { history: [{ status: 'Preparing', at: '2026-12-01T09:50:00Z' }] }), 15, T0), e3 = Rules.deliveryEta(eb('Ready for Pick-up'), 15, T0), e4 = Rules.deliveryEta(eb('Out for Delivery', { history: [{ status: 'Out for Delivery', at: '2026-12-01T09:57:00Z' }] }), 15, T0);
@@ -1444,8 +1449,10 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   freeze(atPH(202, '13:30')); await runCron(); unfreeze(); assert(nStay('after') === 1, 'after check-out message');
 
   console.log('Instant book: no Accept step; hosts block dates');
-  assert(Rules.next({ kind: 'stay', payMethod: 'online', status: 'Payment Confirmed' }) === 'Checked In' && !Rules.flow({ kind: 'stay', payMethod: 'online', status: 'Payment Confirmed' }).includes('Accepted'), 'instant-book stay: paid means confirmed, next is check-in');
-  assert(Rules.next({ kind: 'stay', payMethod: 'online', status: 'Accepted' }) === 'Checked In', 'stays already marked Accepted can still check in');
+  assert(Rules.next({ kind: 'stay', payMethod: 'online', status: 'Payment Confirmed', quote: { total: 1000 }, dueNow: 1000 }) === 'Checked In' && !Rules.flow({ kind: 'stay', payMethod: 'online', status: 'Payment Confirmed' }).includes('Accepted'), 'instant-book stay: paid means confirmed, next is check-in');
+  assert(Rules.next({ kind: 'stay', payMethod: 'online', status: 'Accepted', quote: { total: 1000 }, dueNow: 1000 }) === 'Checked In', 'stays already marked Accepted can still check in');
+  assert(Rules.next({ kind: 'stay', payMethod: 'online', status: 'Payment Confirmed', quote: { total: 1000 }, dueNow: 500 }) === 'Payment Collected', 'partly paid stay: the balance is marked paid before check-in');
+  assert(Rules.next({ kind: 'tour', payMethod: 'online', status: 'Accepted', quote: { total: 1000 }, dueNow: 500 }) === 'Payment Collected' && Rules.next({ kind: 'tour', payMethod: 'online', status: 'Accepted', quote: { total: 1000 }, dueNow: 1000 }) === 'Checked In', 'things to do: balance before check-in; paid in full goes straight to check-in');
   assert(Rules.flow({ kind: 'rental', payMethod: 'online', status: 'Payment Confirmed' }).includes('Accepted'), 'rentals keep their Accept step');
   await fails('mBlock', { token: hmgr, stayId: sid, start: ph(301), end: ph(300) }, /first and last night/);
   await fails('mBlock', { token: hmgr, stayId: sid, start: ph(-3), end: ph(-1) }, /today or later/);

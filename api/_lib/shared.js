@@ -248,8 +248,19 @@ var Rules = {
   ROLE_LABEL: { super: 'Super Admin', manager: 'Merchant Admin', staff: 'Merchant Staff', rider: 'Delivery Rider' },
 
   /* The step-by-step flow for a transaction, based on what it is and how it's paid */
-  /* HitPay orders: no Payment Collected step for the merchant (paid online; any balance at the venue is assumed collected in the reports) */
-  flow: function (b) { var f = Rules._flow(b); return f && b.payMethod === 'online' ? f.filter(function (s) { return s !== 'Payment Collected'; }) : f; },
+  /* Food paid online: no Payment Collected step.
+     Rentals, stays and things to do paid online or by transfer: if a balance is left (partial payment), the merchant marks it paid
+     when they collect it at pick-up / check-in, before handing over; paid in full: no such step. */
+  flow: function (b) {
+    var f = Rules._flow(b); if (!f) return f;
+    if (b.kind === 'food') return b.payMethod === 'online' ? f.filter(function (s) { return s !== 'Payment Collected'; }) : f;
+    if (b.payMethod !== 'online' && b.payMethod !== 'transfer') return f;
+    f = f.filter(function (s) { return s !== 'Payment Collected'; });
+    if (Rules.balanceDue(b) > 0.004 || b.cashCollected) { var at = f.indexOf(b.kind === 'rental' ? 'Order Picked Up' : 'Checked In'); if (at >= 0) f.splice(at, 0, 'Payment Collected'); }
+    return f;
+  },
+  /* what is left to pay at the venue after the online / transfer payment (rentals, stays, things to do) */
+  balanceDue: function (b) { if (!b || !b.quote) return 0; return Rules.r2(Math.max(0, Rules.payable(b) - (+b.dueNow || 0) - (+b.discount || 0))); },
   _flow: function (b) {
     var pre = b.request ? ['Requested', 'Awaiting Payment', 'Payment Confirmed'] : b.payMethod === 'online' || b.payMethod === 'transfer' ? ['Awaiting Payment', 'Payment Confirmed', 'Accepted'] : ['New', 'Accepted'];   /* request to book: the host approves first, so paying confirms it */
     /* instant book: a paid stay is confirmed, no separate Accept step (bookings already marked Accepted keep it so they can move on) */
@@ -288,7 +299,7 @@ var Rules = {
     if ((actor.role === 'manager' || actor.role === 'staff') && b.status === 'Requested') return actor.bizId === b.bizId ? ['Awaiting Payment', 'Rejected'] : [];   /* approve (guest then pays) or decline */
     /* unpaid HitPay order: merchants can only cancel or reject it until HitPay confirms the payment */
     if ((actor.role === 'manager' || actor.role === 'staff') && b.payMethod === 'online' && b.status === 'Awaiting Payment') return actor.bizId === b.bizId && actor.role === 'manager' ? ['Cancelled', 'Rejected'] : [];
-    if (actor.role === 'manager') return actor.bizId === b.bizId ? Rules.STATUSES.filter(function (s) { return s !== b.status && !((s === 'Payment Collected' || s === 'Payment Confirmed') && b.payMethod === 'online') && !(b.payAtPickup && !b.cashCollected && ['Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed'].indexOf(s) >= 0); }) : [];   /* COD paid at pick-up: record the rider's payment first */
+    if (actor.role === 'manager') return actor.bizId === b.bizId ? Rules.STATUSES.filter(function (s) { return s !== b.status && !(s === 'Payment Confirmed' && b.payMethod === 'online') && !(s === 'Payment Collected' && b.payMethod === 'online' && Rules.flow(b).indexOf('Payment Collected') < 0) && !(b.payAtPickup && !b.cashCollected && ['Out for Delivery', 'Rider Arrived', 'Delivered', 'Completed'].indexOf(s) >= 0); }) : [];   /* COD paid at pick-up: record the rider's payment first */
     var nx = Rules.next(b), out = [];
     if (actor.role === 'staff' && actor.bizId === b.bizId) {
       if (nx && !(nx === 'Payment Confirmed' && b.payMethod === 'online') && !(nx === 'Payment Collected' && b.codToRider)) out.push(nx);   // HitPay confirms itself; riders record COD cash they keep
@@ -562,7 +573,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261207103623';
+var BUILD_ID = '20261207104952';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {

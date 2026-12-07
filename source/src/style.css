@@ -933,3 +933,4 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .pbl{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:3px 0}.pbl b{white-space:nowrap}
 .pbl.tot{font-weight:800;border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:2px}.pbl.tot b{font-weight:800}
 .pbl.paid,.pbl.paid b{color:#1d7a3a}.pbl.due b{color:var(--navy);font-weight:800}.pbl.ok b{color:#1d7a3a}
+.balwarn{display:flex;gap:8px;align-items:flex-start;margin:10px 0 4px}
