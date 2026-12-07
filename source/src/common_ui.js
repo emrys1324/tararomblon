@@ -474,7 +474,8 @@ function payInfo(b) {
   const q = b.quote || {}, R = Rules.reductions(b), disc = Rules.r2(R.total + (+b.discount || 0)), total = Rules.r2(Rules.payable(b) - (+b.discount || 0));
   const online = Rules.NONCASH.indexOf(b.payMethod) >= 0, paidOnline = online && (b.payStatus === 'Paid' || b.payStatus === 'Refunded');
   const food = b.kind === 'food', dep = +q.deposit || 0, depNow = +b.depositNow || 0, requested = b.status === 'Requested';
-  const when = food ? (b.fulfillment === 'pickup' ? 'at pick-up' : 'on delivery') : WHEN[b.kind] || 'later';
+  const kinds = [...new Set((b.lines || []).map(l => l.type).filter(Boolean))];
+  const when = food ? (b.fulfillment === 'pickup' ? 'at pick-up' : 'on delivery') : kinds.length > 1 ? 'at the venue' : WHEN[kinds[0] || b.kind] || 'later';
   let paid = 0, payNow = 0, balance = 0;
   if (food) {
     if (online) { if (paidOnline) paid = total; else payNow = total; }

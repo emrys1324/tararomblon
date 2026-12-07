@@ -188,7 +188,7 @@ function openStay(id) {
 function requestStay(st, l, msg) {
   const q = Pricing.stay(CAT, l), due = Math.round(q.total * CAT.business.downpaymentPct / 100);
   openSheet(`<div class="sbody"><h2>${ic('chat', 22)} Request to book</h2><p class="meta" style="margin-top:4px">${esc(st.name)} · ${fmtD(l.checkin)} → ${fmtD(l.checkout)} · ${q.nights} night${q.nights > 1 ? 's' : ''} · ${l.guests} guest${l.guests > 1 ? 's' : ''}</p>
-    <div class="sum"><div class="l t"><span>Total</span><span>${peso(q.total)}</span></div><div class="l"><span>Downpayment after approval (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div><div class="l"><span>Balance on check-in</span><span>${peso(q.total - due)}</span></div></div>
+    <div class="sum"><div class="l t"><span>Total</span><span>${peso(q.total)}</span></div><div class="l due"><span>Pay after approval (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div><div class="l"><span>Balance at check-in</span><span>${peso(q.total - due)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit at check-in (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}</div>
     <h3 class="ck">Guest</h3>${accountLine(session.profile)}
     ${msg ? `<div class="field mt"><label>Your message</label><div class="policy">${esc(msg)}</div></div>` : ''}
     <div class="field mt"><label>Cancellation & refund policy</label></div><div class="policy">${esc(CAT.business.refundPolicy)}</div>
@@ -545,7 +545,7 @@ function renderCart() {
   if (hasB) {
     const q = Pricing.booking(CAT, cart.booking);
     h += `<div class="cgroup"><h3>Stays, rentals & tours</h3>${cart.booking.map(bookingLineHtml).join('')}
-      ${q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Total</span><span>${peso(q.total)}</span></div><div class="l due"><span>Downpayment due now (${q.pct}%)</span><span>${peso(q.dueNow)}</span></div><div class="l"><span>Balance on check-in / pick-up</span><span>${peso(q.balance)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit at pick-up</span><span>${peso(q.deposit)}</span></div>` : ''}</div>` : ''}
+      ${q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Total</span><span>${peso(q.total)}</span></div><div class="l due"><span>Pay now (${q.pct}%)</span><span>${peso(q.dueNow)}</span></div><div class="l"><span>Balance on check-in / pick-up</span><span>${peso(q.balance)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit at pick-up</span><span>${peso(q.deposit)}</span></div>` : ''}</div>` : ''}
       <button class="btn full mt" onclick="window._bookOnly=null;checkoutBooking()" ${q.ok ? '' : 'disabled'}>Checkout · pay ${q.ok ? peso(q.dueNow) : ''} downpayment</button></div>`;
   }
   if (hasF) {
@@ -1145,8 +1145,8 @@ async function openStayBooking(ref, tab) {
       <div class="l"><span>Check-out</span><b>${fmtD(String(l.end).slice(0, 10))} · by ${esc(st.checkOutTime || '12:00 NN')}</b></div>
       <div class="l"><span>Guests · nights</span><b>${l.guests || ''} · ${l.nights || ''}</b></div>
       <div class="l t"><span>Total</span><span>${peso(Rules.payable(b))}</span></div>
-      <div class="l ${paid ? 'ok' : 'due'}"><span>${paid ? 'Downpayment paid' : 'Downpayment due'}</span><span>${peso(b.dueNow)}</span></div>
-      <div class="l"><span>Balance on check-in</span><span>${peso(bal)}</span></div>${b.quote && b.quote.deposit ? `<div class="l"><span>Security deposit, refundable at check-out</span><span>${peso(b.quote.deposit)}</span></div>` : ''}</div>
+      <div class="l ${paid ? 'ok' : 'due'}"><span>${paid ? 'Paid' : 'To pay now'}</span><span>${peso(b.dueNow)}</span></div>
+      <div class="l"><span>Balance at check-in</span><span>${peso(bal)}</span></div>${b.quote && b.quote.deposit ? `<div class="l"><span>Security deposit at check-in (refundable)</span><span>${peso(b.quote.deposit)}</span></div>` : ''}</div>
     <div class="gcline"><div class="gcicon" style="background:var(--navy)">${bizLogo(b.bizId) ? `<img class="bizlogo fill" src="${esc(bizLogo(b.bizId))}" alt="">` : ic('home', 16)}</div><div><b>${esc(z.name || bizName(b.bizId))}</b><span>${esc([z.phone, z.address || st.location].filter(Boolean).join(' · '))}</span></div></div>
     <div class="rowbtns mt"><button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message the host</button></div>`;
   openSheet(`<div class="sbody"><span class="brandl">${esc(st.location || '')}</span><h2>${esc(st.name || 'Your stay')}</h2>
@@ -1169,7 +1169,7 @@ function stayConfirmed(r) {
     <div class="sum"><div class="l"><span>Stay</span><b>${esc(st.name || bizName(b.bizId))}</b></div>
       <div class="l"><span>Check-in</span><b>${fmtD(String(l.start).slice(0, 10))} · from ${esc(st.checkInTime || '2:00 PM')}</b></div><div class="l"><span>Check-out</span><b>${fmtD(String(l.end).slice(0, 10))} · by ${esc(st.checkOutTime || '12:00 NN')}</b></div>
       <div class="l"><span>Guests · nights</span><b>${l.guests || ''} · ${l.nights || ''}</b></div>
-      <div class="l ok"><span>Downpayment paid</span><span>${peso(b.dueNow)}</span></div><div class="l"><span>Balance on check-in</span><span>${peso(bal)}</span></div>${b.quote && b.quote.deposit ? `<div class="l"><span>Security deposit, refundable at check-out</span><span>${peso(b.quote.deposit)}</span></div>` : ''}</div>
+      <div class="l ok"><span>Paid</span><span>${peso(b.dueNow)}</span></div><div class="l"><span>Balance at check-in</span><span>${peso(bal)}</span></div>${b.quote && b.quote.deposit ? `<div class="l"><span>Security deposit at check-in (refundable)</span><span>${peso(b.quote.deposit)}</span></div>` : ''}</div>
     <div class="gcline"><div class="gcicon" style="background:var(--navy)">${ic('home', 16)}</div><div><b>${esc(z.name || '')}</b><span>${esc([z.phone, z.address || st.location].filter(Boolean).join(' · '))}</span></div></div>
     <p class="meta mt">We emailed the confirmation to ${esc(session.profile.email)}. Your host's arrival guide has directions and check-in details.</p>
     <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" onclick="openStayBooking('${esc(b.ref)}','guide')">${ic('pin', 16)} View arrival guide</button><button class="btn ghost full" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat', 16)} Message the host</button><button class="btn ghost full" onclick="closeSheet();goBookings('bookings')">My Bookings</button></div></div>`, { replace: true });
