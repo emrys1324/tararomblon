@@ -67,7 +67,7 @@ const STEP_LABEL = { 'Requested': 'Waiting for approval', 'Finding Rider': 'Find
 /* wording for riders and merchants (staff), where the customer's wording ("your order", "to you") does not fit */
 const STEP_LABEL_STAFF = { 'Finding Rider': 'Finding a rider', 'New': 'New order', 'Accepted': 'Accepted', 'Preparing': 'Preparing', 'Ready for Pick-up': 'Ready for pick-up', 'Out for Delivery': 'Out for delivery', 'Rider Arrived': 'Rider arrived at the customer', 'Delivered': 'Delivered' };
 function progressBar(b, staff) {
-  const L = s => (s === 'Payment Collected' && b.kind !== 'food' && b.kind ? 'Balance paid' : null) || (staff && STEP_LABEL_STAFF[s]) || (staff && s === 'Payment Collected' ? (b.payAtPickup ? 'Rider paid the store' : 'Payment collected') : null) || STEP_LABEL[s] || s;
+  const L = s => (s === 'Payment Collected' && b.kind !== 'food' && b.kind ? 'Balance paid' : null) || (s === 'Accepted' && b.kind && b.kind !== 'food' && !staff ? 'Accepted by the ' + (b.kind === 'stay' ? 'host' : b.kind === 'rental' ? 'shop' : 'business') : null) || (staff && STEP_LABEL_STAFF[s]) || (staff && s === 'Payment Collected' ? (b.payAtPickup ? 'Rider paid the store' : 'Payment collected') : null) || STEP_LABEL[s] || s;
   const f = Rules.flow(b), bad = Rules.EXCEPTIONS.includes(b.status), i = Math.max(0, f.indexOf(b.status)), last = f.length - 1;
   const done = !bad && (b.status === 'Completed' || (b.kind === 'food' && Rules.delivered(b)));
   const vis = f.filter(s => !(b.payAtPickup && s === 'Payment Collected' && false));
@@ -495,6 +495,6 @@ function payBox(b, opts) {
     ${i.paid ? row(`${ic('check', 13)} Paid`, peso(i.paid + (i.depPaid ? i.depNow : 0)), 'paid') : ''}
     ${i.payNow ? row((i.requested ? 'To pay after approval' : 'To pay now') + (planTxt ? ' · ' + planTxt : ''), peso(i.payNow + i.depNow), 'due') : ''}
     ${i.balance > 0.004 ? row('Balance ' + i.when, peso(i.balance)) : ''}
-    ${i.deposit ? row('Security deposit (refundable) · pay in store ' + i.when, peso(i.deposit)) : ''}
+    ${i.deposit && !['Returned', 'Checked Out', 'Completed', 'Cancelled', 'Rejected', 'Expired', 'Refunded'].includes(b.status) ? row('Security deposit (refundable) · ' + (['Order Picked Up', 'Checked In'].includes(b.status) ? 'held by the ' + (b.kind === 'rental' ? 'shop, refunded when the unit is returned' : b.kind === 'stay' ? 'host, refunded at check-out' : 'business, refunded after the activity') : 'pay in store ' + i.when), peso(i.deposit)) : ''}
     ${opts.note ? `<p class="hint" style="margin:4px 0 0">${opts.note}</p>` : ''}</div>`;
 }
