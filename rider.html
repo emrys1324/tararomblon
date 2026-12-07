@@ -1546,7 +1546,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261207104952';
+var BUILD_ID = '20261207105543';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4470,7 +4470,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261207104952';
+const APP_BUILD = '20261207105543';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -4567,7 +4567,7 @@ const STEP_LABEL = { 'Requested': 'Waiting for approval', 'Finding Rider': 'Find
 /* wording for riders and merchants (staff), where the customer's wording ("your order", "to you") does not fit */
 const STEP_LABEL_STAFF = { 'Finding Rider': 'Finding a rider', 'New': 'New order', 'Accepted': 'Accepted', 'Preparing': 'Preparing', 'Ready for Pick-up': 'Ready for pick-up', 'Out for Delivery': 'Out for delivery', 'Rider Arrived': 'Rider arrived at the customer', 'Delivered': 'Delivered' };
 function progressBar(b, staff) {
-  const L = s => (staff && STEP_LABEL_STAFF[s]) || (staff && s === 'Payment Collected' ? (b.payAtPickup ? 'Rider paid the store' : 'Payment collected') : null) || STEP_LABEL[s] || s;
+  const L = s => (s === 'Payment Collected' && b.kind !== 'food' && b.kind ? 'Balance paid' : null) || (staff && STEP_LABEL_STAFF[s]) || (staff && s === 'Payment Collected' ? (b.payAtPickup ? 'Rider paid the store' : 'Payment collected') : null) || STEP_LABEL[s] || s;
   const f = Rules.flow(b), bad = Rules.EXCEPTIONS.includes(b.status), i = Math.max(0, f.indexOf(b.status)), last = f.length - 1;
   const done = !bad && (b.status === 'Completed' || (b.kind === 'food' && Rules.delivered(b)));
   const vis = f.filter(s => !(b.payAtPickup && s === 'Payment Collected' && false));

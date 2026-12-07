@@ -67,7 +67,7 @@ const STEP_LABEL = { 'Requested': 'Waiting for approval', 'Finding Rider': 'Find
 /* wording for riders and merchants (staff), where the customer's wording ("your order", "to you") does not fit */
 const STEP_LABEL_STAFF = { 'Finding Rider': 'Finding a rider', 'New': 'New order', 'Accepted': 'Accepted', 'Preparing': 'Preparing', 'Ready for Pick-up': 'Ready for pick-up', 'Out for Delivery': 'Out for delivery', 'Rider Arrived': 'Rider arrived at the customer', 'Delivered': 'Delivered' };
 function progressBar(b, staff) {
-  const L = s => (staff && STEP_LABEL_STAFF[s]) || (staff && s === 'Payment Collected' ? (b.payAtPickup ? 'Rider paid the store' : 'Payment collected') : null) || STEP_LABEL[s] || s;
+  const L = s => (s === 'Payment Collected' && b.kind !== 'food' && b.kind ? 'Balance paid' : null) || (staff && STEP_LABEL_STAFF[s]) || (staff && s === 'Payment Collected' ? (b.payAtPickup ? 'Rider paid the store' : 'Payment collected') : null) || STEP_LABEL[s] || s;
   const f = Rules.flow(b), bad = Rules.EXCEPTIONS.includes(b.status), i = Math.max(0, f.indexOf(b.status)), last = f.length - 1;
   const done = !bad && (b.status === 'Completed' || (b.kind === 'food' && Rules.delivered(b)));
   const vis = f.filter(s => !(b.payAtPickup && s === 'Payment Collected' && false));
