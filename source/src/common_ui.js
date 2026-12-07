@@ -300,10 +300,10 @@ const Chat = {
   }
 };
 /* proof of delivery photo (rider adds it at Delivered): a link for the store, the customer, the rider and Super Admin */
-const podLink = b => b && b.pod && b.pod.file ? `<button type="button" class="link podlink" onclick="viewUpload('${esc(b.pod.file)}','Proof of delivery · ${esc(b.ref)}')">${ic('upload', 14)} Proof of delivery photo · ${esc(new Date(b.pod.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</button>` : '';
-async function viewUpload(fileId, title) {
+const podLink = b => b && b.pod && b.pod.file ? `<button type="button" class="link podlink" onclick="viewUpload('${esc(b.pod.file)}','Proof of delivery · ${esc(b.ref)}','Taken by the rider at delivery${b.pod.by ? ' (' + esc(b.pod.by).replace(/'/g, '') + ')' : ''}. Private photo: only the customer, the store, the rider and Tara Romblon can see it.')">${ic('camera', 14)} Proof of delivery photo · ${esc(new Date(b.pod.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</button>` : '';
+async function viewUpload(fileId, title, note) {
   loading(true, 'Loading…');
-  try { const r = await api('viewUpload', { token: Chat.token(), fileId }); loading(false); openSheet(`<div class="sbody"><h2>${esc(title || 'Upload')}</h2><img src="${r.dataUrl}" alt="" style="width:100%;border-radius:12px;margin-top:10px;border:1px solid var(--line)"><p class="hint mt">Private file. Only Super Admins${title && /proof/i.test(title) ? ' and the Merchant Admin' : ''} can view it.</p></div>`); }
+  try { const r = await api('viewUpload', { token: Chat.token(), fileId }); loading(false); openSheet(`<div class="sbody"><h2>${esc(title || 'Upload')}</h2><img src="${r.dataUrl}" alt="" style="width:100%;border-radius:12px;margin-top:10px;border:1px solid var(--line)"><p class="hint mt">${note ? esc(note) : `Private file. Only Super Admins${title && /proof/i.test(title) ? ' and the Merchant Admin' : ''} can view it.`}</p></div>`); }
   catch (x) { loading(false); toast(x.message); }
 }
 

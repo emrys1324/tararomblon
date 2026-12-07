@@ -1369,7 +1369,7 @@ function wireMsgPanels() {
 function histCard(b) {
   const done = new Date(b.updated || b.created), bad = Rules.EXCEPTIONS.includes(b.status);
   const what = b.kind === 'food' ? b.lines.map(l => l.qty + '× ' + l.name).join(', ') : b.lines.map(l => l.label).join(', ');
-  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${payBox(b)}${b.pod ? `<div style="margin:6px 0 0">${podLink(b)}</div>` : ''}${bookingCard(b)}</details>`;
+  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
 }
 async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); checkChanges(); checkReturned(); } catch (x) { } }
 /* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */
@@ -1450,11 +1450,12 @@ function thankYou(b) {
   d.innerHTML = `<div class="thxbox"><button class="thxx" aria-label="Close">${ic('x', 18)}</button><div class="thxicon">${ic('check', 30)}</div>
     <h3 id="thxT">Salamat${first ? ', ' + esc(first) : ''}!</h3>
     <p>Your ${what} <b>${esc(b.ref)}</b> from <b>${esc(store)}</b> ${b.fulfillment === 'pickup' ? 'has been picked up' : 'has been delivered'}. Thank you for supporting local businesses and riders in Romblon.</p>
+    ${b.pod ? `<p style="margin:6px 0 0">${podLink(b)}</p>` : ''}
     <div class="thxpilot"><b>${ic('info', 14)} We're in our pilot stage</b><span>Rating riders and stores isn't available yet while we polish the customer journey. Have feedback? Message us anytime in the app.</span></div>
     <div class="thxbar"><i></i></div></div>`;
   document.body.appendChild(d);
   const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 300); };
-  d.querySelector('.thxx').onclick = close; d.addEventListener('click', e => { if (e.target === d) close(); });
+  d.querySelector('.thxx').onclick = close; d.addEventListener('click', e => { if (e.target === d) close(); if (e.target.closest('.podlink')) close(); });
   setTimeout(close, 20000);
 }
 function wireMyBookings() {

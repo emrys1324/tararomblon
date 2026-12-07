@@ -1655,7 +1655,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261207102618';
+var BUILD_ID = '20261207103623';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4579,7 +4579,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261207102618';
+const APP_BUILD = '20261207103623';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -4909,10 +4909,10 @@ const Chat = {
   }
 };
 /* proof of delivery photo (rider adds it at Delivered): a link for the store, the customer, the rider and Super Admin */
-const podLink = b => b && b.pod && b.pod.file ? `<button type="button" class="link podlink" onclick="viewUpload('${esc(b.pod.file)}','Proof of delivery · ${esc(b.ref)}')">${ic('upload', 14)} Proof of delivery photo · ${esc(new Date(b.pod.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</button>` : '';
-async function viewUpload(fileId, title) {
+const podLink = b => b && b.pod && b.pod.file ? `<button type="button" class="link podlink" onclick="viewUpload('${esc(b.pod.file)}','Proof of delivery · ${esc(b.ref)}','Taken by the rider at delivery${b.pod.by ? ' (' + esc(b.pod.by).replace(/'/g, '') + ')' : ''}. Private photo: only the customer, the store, the rider and Tara Romblon can see it.')">${ic('camera', 14)} Proof of delivery photo · ${esc(new Date(b.pod.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</button>` : '';
+async function viewUpload(fileId, title, note) {
   loading(true, 'Loading…');
-  try { const r = await api('viewUpload', { token: Chat.token(), fileId }); loading(false); openSheet(`<div class="sbody"><h2>${esc(title || 'Upload')}</h2><img src="${r.dataUrl}" alt="" style="width:100%;border-radius:12px;margin-top:10px;border:1px solid var(--line)"><p class="hint mt">Private file. Only Super Admins${title && /proof/i.test(title) ? ' and the Merchant Admin' : ''} can view it.</p></div>`); }
+  try { const r = await api('viewUpload', { token: Chat.token(), fileId }); loading(false); openSheet(`<div class="sbody"><h2>${esc(title || 'Upload')}</h2><img src="${r.dataUrl}" alt="" style="width:100%;border-radius:12px;margin-top:10px;border:1px solid var(--line)"><p class="hint mt">${note ? esc(note) : `Private file. Only Super Admins${title && /proof/i.test(title) ? ' and the Merchant Admin' : ''} can view it.`}</p></div>`); }
   catch (x) { loading(false); toast(x.message); }
 }
 
@@ -6478,7 +6478,7 @@ function wireMsgPanels() {
 function histCard(b) {
   const done = new Date(b.updated || b.created), bad = Rules.EXCEPTIONS.includes(b.status);
   const what = b.kind === 'food' ? b.lines.map(l => l.qty + '× ' + l.name).join(', ') : b.lines.map(l => l.label).join(', ');
-  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${payBox(b)}${b.pod ? `<div style="margin:6px 0 0">${podLink(b)}</div>` : ''}${bookingCard(b)}</details>`;
+  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
 }
 async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); checkChanges(); checkReturned(); } catch (x) { } }
 /* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */
@@ -6559,11 +6559,12 @@ function thankYou(b) {
   d.innerHTML = `<div class="thxbox"><button class="thxx" aria-label="Close">${ic('x', 18)}</button><div class="thxicon">${ic('check', 30)}</div>
     <h3 id="thxT">Salamat${first ? ', ' + esc(first) : ''}!</h3>
     <p>Your ${what} <b>${esc(b.ref)}</b> from <b>${esc(store)}</b> ${b.fulfillment === 'pickup' ? 'has been picked up' : 'has been delivered'}. Thank you for supporting local businesses and riders in Romblon.</p>
+    ${b.pod ? `<p style="margin:6px 0 0">${podLink(b)}</p>` : ''}
     <div class="thxpilot"><b>${ic('info', 14)} We're in our pilot stage</b><span>Rating riders and stores isn't available yet while we polish the customer journey. Have feedback? Message us anytime in the app.</span></div>
     <div class="thxbar"><i></i></div></div>`;
   document.body.appendChild(d);
   const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 300); };
-  d.querySelector('.thxx').onclick = close; d.addEventListener('click', e => { if (e.target === d) close(); });
+  d.querySelector('.thxx').onclick = close; d.addEventListener('click', e => { if (e.target === d) close(); if (e.target.closest('.podlink')) close(); });
   setTimeout(close, 20000);
 }
 function wireMyBookings() {
