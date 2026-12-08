@@ -992,6 +992,32 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .cwarn{display:flex;gap:10px;align-items:flex-start;background:#fff8e8;border:1px solid #f3dfb0;border-radius:14px;padding:12px 14px;margin:10px 0 0;color:#6b4a00;font-size:14px}
 .cwarn>div{display:flex;flex-direction:column;gap:4px}.cwarn .link{align-self:flex-start;font-weight:700;color:var(--navy);padding:0;margin-top:2px}
 .qty button:disabled{opacity:.35;cursor:not-allowed}
+/* food store management: personal store header */
+.shero{background:linear-gradient(135deg,var(--navy),#1d4a80);color:#fff;border-radius:18px;padding:14px 16px;margin:0 0 14px;box-shadow:0 10px 24px -16px rgba(19,48,90,.7)}
+.shtop{display:flex;align-items:center;gap:12px}.shlogo{width:52px;height:52px;border-radius:14px;background:#fff;color:var(--navy);font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}.shlogo img{width:100%;height:100%;object-fit:cover}
+.shname{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.shname .hint{color:rgba(255,255,255,.75);margin:0}.shname b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sstat{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.9)}.sstat i{width:8px;height:8px;border-radius:50%;background:#9aa3ad}.sstat.open i{background:#3ddc84}.sstat.closed i{background:#f5b041}.sstat.paused i{background:#ff6b5b}
+.shtog{flex:none}.shtog span{color:#fff}
+.hchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.hchip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:12px;padding:8px 8px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:17px;font-weight:800;min-width:0}
+.hchip span{font-size:11px;font-weight:500;color:rgba(255,255,255,.8);line-height:1.2}.hchip.hot{background:#f07c3a;border-color:#f07c3a}.hchip.warn{background:rgba(245,176,65,.3);border-color:#f5b041}.hchip.bad{background:rgba(255,107,91,.3);border-color:#ff6b5b}
+.shero.slim{padding:10px 14px}.shero.slim .shlogo{width:40px;height:40px;font-size:18px}.shero.slim .shname b{font-size:16px}
+@media(max-width:420px){.hchip{font-size:15px;padding:7px 6px}.hchip span{font-size:10.5px}}
+/* inventory: stock & availability */
+.invseg{display:flex;margin:0 0 12px}.invseg button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px}
+.sfils{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px 0 8px}.sfils::-webkit-scrollbar{display:none}.sfils button{flex:none;white-space:nowrap}.sfils button b{margin-left:3px}
+.sfils button.low b{color:#8a5a00}.sfils button.out b{color:#b42318}
+.srow{display:grid;grid-template-columns:48px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--marble-2)}
+.srow .lthumb{width:48px;height:48px}.srow .sinfo{display:flex;flex-direction:column;gap:2px;min-width:0}.srow .sinfo b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.srow .sinfo .hint{margin:0}
+.srow.off .sx b{color:var(--mute)}
+.sbadge{align-self:flex-start;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:#eef1f5;color:#4a5566}.sbadge.ok{background:#e8f1ea;color:#256b3a}.sbadge.low{background:#fff4dd;color:#8a5a00}.sbadge.out{background:#fde8e8;color:#b42318}.sbadge.sched{background:#e9effa;color:#1d4a80}.sbadge.off{background:#eee;color:#666}
+.sstep{display:flex;align-items:center;gap:4px}.sstep button:not(.btn){width:34px;height:34px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:18px;font-weight:700;color:var(--navy)}
+.sstep input{width:56px;height:34px;text-align:center;border:1.5px solid var(--line);border-radius:10px;font-size:16px;font-weight:700}
+.srow>.toggle span{display:none}
+@media(max-width:520px){.srow{grid-template-columns:44px minmax(0,1fr) auto;grid-template-areas:"ph x tog" "ph step step"}.srow>.lthumb{grid-area:ph;align-self:start}.srow .sinfo{grid-area:x}.srow .sstep{grid-area:step;justify-self:start}.srow>.toggle{grid-area:tog}}
+.secttl{margin:22px 0 10px;font-size:18px}
+.sfils{margin-top:6px;gap:6px}.sfils button{flex:none;padding:8px 13px;font-size:14px;gap:4px;border:1.5px solid transparent}
+.sfils button.on{background:var(--navy);color:#fff}.sfils button.on b{color:#fff!important}
 
 </style>
 </head>
@@ -1641,7 +1667,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208052457';
+var BUILD_ID = '20261208063840';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4652,7 +4678,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208052457';
+const APP_BUILD = '20261208063840';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -5241,14 +5267,34 @@ function render() {
   const cal = hasCal() ? [['calendar', 'cal', 'Calendar']] : [];
   const stayBiz = CAT.stays.some(x => x.bizId === MP.me.bizId) && !Pricing.store(CAT, MP.me.bizId), ordT = stayBiz ? ['orders', 'bed', 'Bookings'] : ['orders', 'receipt', isAdm() ? 'Orders & bookings' : 'Orders'];   /* stays hosts see Bookings */
   const sync = hasSync() ? [['calsync', 'cal', 'Calendar sync']] : [];
-  const tabs = isAdm() ? [ordT, ...cal, ['messages', 'chat', 'Messages'], ['reports', 'chart', 'Reports'], ['listings', 'box', 'Listings & prices'], ...sync, ['ads', 'star', 'Ads'], ['store', 'gear', 'Settings']]
+  const food = isFoodStore();   /* food stores get the store-management layout: Orders, Sales, Inventory, Messages, Settings (Ads live in Settings) */
+  const tabs = food ? (isAdm() ? [['orders', 'receipt', 'Orders'], ['reports', 'chart', 'Sales'], ['listings', 'box', 'Inventory'], ['messages', 'chat', 'Messages'], ['store', 'gear', 'Settings']]
+      : [['orders', 'receipt', 'Orders'], ['listings', 'box', 'Inventory'], ['messages', 'chat', 'Messages']])
+    : isAdm() ? [ordT, ...cal, ['messages', 'chat', 'Messages'], ['reports', 'chart', 'Reports'], ['listings', 'box', 'Listings & prices'], ...sync, ['ads', 'star', 'Ads'], ['store', 'gear', 'Settings']]
     : [ordT, ...cal, ['messages', 'chat', 'Messages'], ['listings', 'box', 'Availability']];
+  if (food && MP.tab === 'ads') { MP.tab = 'store'; MP.sset = 'ads'; }
   if (MP.tab === 'delivery' || MP.tab === 'team') { MP.sset = MP.tab; MP.tab = 'store'; }   /* Delivery fees and Team now live in Settings */
   if (!tabs.some(t => t[0] === MP.tab)) MP.tab = tabs[0][0];
   navTrack('mtab', MP.tab, t => { MP.tab = t; render(); });
-  $('#root').innerHTML = `<div class="ptabs">${tabs.map(t => `<button class="${MP.tab === t[0] ? 'on' : ''}" onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${t[0] === 'messages' && unread ? ` <i>${unread}</i>` : ''}</button>`).join('')}</div><div id="pbody"></div>`;
+  $('#root').innerHTML = `<div class="ptabs">${tabs.map(t => `<button class="${MP.tab === t[0] ? 'on' : ''}" onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${t[0] === 'messages' && unread ? ` <i>${unread}</i>` : ''}${t[0] === 'listings' && food && lowList(Pricing.store(CAT, MP.me.bizId)).length ? ` <i>${lowList(Pricing.store(CAT, MP.me.bizId)).length}</i>` : ''}</button>`).join('')}</div>${food ? storeHero() : ''}<div id="pbody"></div>`;
   ({ orders: vOrders, today: vToday, calendar: vCalendar, messages: vMessages, reports: vReports, listings: vListings, calsync: vCalSync, delivery: vDelivery, store: vStore, team: vTeam, ads: vAds })[MP.tab]();
 }
+
+/* ---- Store-management header for food stores: the merchant's own store, greeting, open/closed and today at a glance ---- */
+const isFoodStore = () => !!Pricing.store(CAT, MP.me.bizId);
+function storeHero() {
+  const F = Pricing.store(CAT, MP.me.bizId), sn = Pricing.storeNow(CAT, F), td = Pricing.phDate(), h = +Pricing.phClock().hm.slice(0, 2);
+  const T = Rules.sales(MP.bookings, F.items, td, td), first = String(MP.me.name || '').trim().split(/\s+/)[0];
+  const fresh = MP.bookings.filter(b => b.kind === 'food' && ['New', 'Payment Confirmed'].includes(b.status)).length, low = lowList(F), out = low.filter(i => +i.stock <= 0).length;
+  const slim = MP.tab === 'messages' || MP.tab === 'store';
+  const status = F.open === false ? ['paused', 'Paused · not taking orders'] : sn.open ? ['open', 'Open now'] : ['closed', 'Closed' + (sn.next ? ' · opens ' + (/^\d/.test(sn.next) ? 'at ' : '') + sn.next : '')];
+  const chip = (n, label, tab, tone, extra) => `<button class="hchip ${tone || ''}" onclick="${extra || ''}MP.tab='${tab}';render()">${n}<span>${label}</span></button>`;
+  return `<div class="shero ${slim ? 'slim' : ''}" id="phero"><div class="shtop"><div class="bizlogo shlogo">${bizLogo(MP.me.bizId) ? `<img src="${esc(bizLogo(MP.me.bizId))}" alt="">` : esc(String(F.storeName || '?').charAt(0))}</div>
+    <div class="shname">${slim ? '' : `<span class="hint">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}</span>`}<b>${esc(F.storeName)}</b><span class="sstat ${status[0]}"><i></i>${esc(status[1])}</span></div>
+    ${isAdm() || MP.me.role === 'manager' || true ? `<label class="toggle shtog" title="Accepting orders"><input type="checkbox" id="heroOpen" ${F.open !== false ? 'checked' : ''}><span>${F.open !== false ? 'On' : 'Off'}</span></label>` : ''}</div>
+    ${slim ? '' : `<div class="hchips">${chip(peso(T.sales), T.orders + ' order' + (T.orders === 1 ? '' : 's') + ' today', isAdm() ? 'reports' : 'orders')}${chip(fresh, 'new to accept', 'orders', fresh ? 'hot' : '', "MP.view='active';")}${chip(low.length - out, 'running low', 'listings', low.length - out ? 'warn' : '', "MP.invMode='stock';MP.sfil='low';")}${chip(out, 'sold out', 'listings', out ? 'bad' : '', "MP.invMode='stock';MP.sfil='out';")}</div>`}</div>`;
+}
+document.addEventListener('change', async e => { if (e.target && e.target.id === 'heroOpen') { const cb = e.target; try { await api('mAvailability', { token: MP.token, kind: 'store', id: 'store', value: cb.checked }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); toast(cb.checked ? 'Accepting orders' : 'Store paused: no new orders'); render(); } catch (x) { cb.checked = !cb.checked; toast(x.message); } } });
 
 /* ---- Ads: pictures shown in the carousel on the customer home screen ---- */
 async function vAds() {
@@ -5644,7 +5690,7 @@ function foodReports(r) {
     <p class="hint">Best sellers: ${X.top.slice(0, 3).map(x => esc(x.name) + ' (' + x.qty + ')').join(', ') || 'none yet'}</p></div>`;
   const hrs = T.hours.map((h, k) => ({ k, ...h })).filter(h => h.k >= 5), mx = Math.max(1, ...hrs.map(h => h.orders));
   const hl = k => (k % 12 || 12) + (k < 12 ? 'a' : 'p');
-  const html = `<div class="acard" id="foodRep"><h3>${ic('chart')} ${esc(F.storeName)} sales</h3>
+  const html = `<div class="acard" id="foodRep"><h3><span class="hl">${ic('chart')} ${esc(F.storeName)} sales</span></h3>
     <div class="dgrid">${card('Today', T)}${card('Last 7 days', W)}</div>
     <h4 class="mt">Orders by hour today</h4><div class="hbars" role="img" aria-label="Orders by hour today">${hrs.map(h => `<div class="hb" title="${hl(h.k)}: ${h.orders} orders, ${peso(h.sales)}">${h.orders ? `<em>${h.orders}</em>` : ''}<i style="height:${Math.round(h.orders / mx * 80)}%"></i><span>${h.k % 3 === 0 ? hl(h.k) : ''}</span></div>`).join('')}</div>
     <p class="hint">Daily summary email: ${F.dailyEmail ? 'on' : 'off'} (Settings &gt; Hours &amp; ordering).</p></div>
@@ -5654,8 +5700,8 @@ function foodReports(r) {
     <h4 class="mt">By category</h4><div class="tscroll"><table class="btable"><tr><th>Category</th><th>Qty</th><th>Sales</th><th>Profit</th></tr>${Object.keys(R.cats).sort((a, b) => R.cats[b].sales - R.cats[a].sales).map(k => `<tr><td>${esc(catName(k))}</td><td>${R.cats[k].qty}</td><td>${peso(R.cats[k].sales)}</td><td>${R.cats[k].cost ? peso(R.cats[k].sales - R.cats[k].cost) : '–'}</td></tr>`).join('') || '<tr><td colspan="4">No data</td></tr>'}</table></div>
     <button class="btn ghost sm mt" onclick="dlItems()">Download item sales (CSV)</button>
     <p class="hint mt">Cost uses each item's current cost per item. Recipe/ingredient stock is not tracked.</p></div>
-  <div class="acard" id="closeCard"><h3>${ic('cash')} End-of-day closing</h3><div id="closeBody"></div></div>`;
-  $('#pbody').insertAdjacentHTML('beforeend', html);
+  <div class="acard" id="closeCard"><h3><span class="hl">${ic('cash')} End-of-day closing</span></h3><div id="closeBody"></div></div>`;
+  const anchor = $('#pbody .filters2'); if (anchor) anchor.insertAdjacentHTML('afterend', html + '<h3 class="secttl">Money & payouts</h3>'); else $('#pbody').insertAdjacentHTML('beforeend', html);
   MP.closeDay = MP.closeDay || td; closingView(F, mine);
   api('mClosings', { token: MP.token }).then(x => { MP.closings = x.closings; closingView(F, mine); }).catch(() => {});
 }
@@ -5767,6 +5813,11 @@ function menuFilter() {
   document.querySelectorAll('#menuCard [data-sfi]').forEach(r => { const ok = (cat === 'all' || r.dataset.sfi === cat) && words.every(w => foldTxt(r.dataset.sfn).includes(w)); r.style.display = ok ? '' : 'none'; total++; if (ok) shown++; });
   const c = $('#mfcount'); if (c) c.textContent = words.length || cat !== 'all' ? (shown ? `Showing ${shown} of ${total} items` : 'No items match. Try another word or category.') : '';
 }
+function stockFilter() {
+  const words = foldTxt(MP.sq).trim().split(/\s+/).filter(Boolean), cat = MP.scat || 'all', f = MP.sfil || 'all'; let n = 0, t = 0;
+  document.querySelectorAll('#stockCard .srow').forEach(r => { const ok = (f === 'all' || r.dataset.sst === f) && (cat === 'all' || r.dataset.scat === cat) && words.every(w => r.dataset.sname.includes(w)); r.style.display = ok ? '' : 'none'; t++; if (ok) n++; });
+  const c = $('#sfcount'); if (c) c.textContent = f !== 'all' || cat !== 'all' || words.length ? (n ? `Showing ${n} of ${t} items` : 'No items match.') : '';
+}
 /* the category the merchant is looking at: the one picked in the filter, else the category of the item in the middle of the screen */
 function viewedCat() {
   if (MP.mcat && MP.mcat !== 'all') return MP.mcat;
@@ -5821,9 +5872,25 @@ function vListings() {
       <div class="catrow"><input id="cNew" placeholder="New category, e.g. Rice meals" maxlength="40"><button class="btn ghost sm" id="cAdd">${ic('plus', 14)} Add category</button></div>
       <p class="hint">Categories show as tabs in the customer menu, in this order. A category can be removed once no items use it.</p></details>`; };
   const dirty = adm && ldDirty(), nItems = D ? D.items.filter(x => !x.removed).length : 0;
-  $('#pbody').innerHTML = `<p class="meta" style="margin-bottom:12px">${adm ? 'Add, edit or remove menu items and update prices, discounts and availability, then tap <b>Save all changes</b> at the bottom. Changes show in the customer app after saving and apply to new orders only.' : 'Turn listings and menu items on or off. Changes show in the customer app right away. Prices are managed by your Merchant Admin.'}</p>
+  MP.invMode = MP.invMode || 'stock'; const stockMode = !!(adm && F && MP.invMode === 'stock');
+  const sst = d => d.available === false ? 'off' : d.stock !== '' && +d.stock <= 0 ? 'out' : d.stock !== '' && +d.lowAt > 0 && +d.stock <= +d.lowAt ? 'low' : (d.days.length || d.from || d.to) ? 'sched' : d.stock === '' ? 'free' : 'ok';
+  const SLAB = { off: 'Off', out: 'Sold out', low: 'Running low', sched: 'Scheduled', free: 'Not counted', ok: 'In stock' };
+  const stockCard = () => { const L = D.items.map((d, i) => ({ d, i, s: sst(d) })).filter(x => !x.d.removed), cnt = k => L.filter(x => x.s === k).length;
+    MP.sfil = MP.sfil || 'all'; const fl = [['all', 'All', L.length], ['low', 'Running low', cnt('low')], ['out', 'Sold out', cnt('out')], ['off', 'Off', cnt('off')], ['sched', 'Scheduled', cnt('sched')], ['free', 'Not counted', cnt('free')]];
+    return `<div class="acard" id="stockCard"><h3>Stock &amp; availability <span class="hint">${L.length} items</span></h3>
+      <div class="kpills sfils">${fl.map(f => `<button type="button" class="${MP.sfil === f[0] ? 'on' : ''} ${f[0]}" data-sfil="${f[0]}">${f[1]} <b>${f[2]}</b></button>`).join('')}</div>
+      <div class="mtoolbar"><div class="msearch">${ic('search', 17)}<input id="sfq" type="search" placeholder="Search items" autocomplete="off" value="${esc(MP.sq || '')}" aria-label="Search items"></div>
+        <select id="sfcat" aria-label="Show category"><option value="all">All categories</option>${D.cats.map(c => `<option value="${esc(c.id)}" ${MP.scat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <p class="hint" id="sfcount"></p>
+      ${L.map(({ d, i, s }) => { const live = F.items.find(x => x.id === d.id), cn = (D.cats.find(c => c.id === d.catId) || {}).name || '';
+        return `<div class="srow ${s}" data-si="${i}" data-sname="${esc(foldTxt(d.name + ' ' + d.desc))}" data-scat="${esc(d.catId)}" data-sst="${s}">${thumb('item', live)}
+          <div class="sinfo"><b>${esc(d.name || 'New item')}</b><span class="hint">${esc(cn)}${d.price ? ' · ' + peso(Pricing.off(+d.price, +d.promoPct || 0)) : ''}${d.cost !== '' && +d.price ? ' · profit ' + peso(Rules.r2(Pricing.off(+d.price, +d.promoPct || 0) - +d.cost)) : ''}</span><span class="sbadge ${s}">${SLAB[s]}${s === 'sched' ? ' · ' + esc(Pricing.schedText({ days: d.days, from: d.from, to: d.to }).replace('Available ', '')) : ''}</span></div>
+          <div class="sstep">${d.stock === '' ? `<button class="btn ghost sm" data-scount="${i}">Count stock</button>` : `<button type="button" data-sq="${i}|-1" aria-label="One less">−</button><input type="number" min="0" inputmode="numeric" data-sv="${i}" value="${esc(d.stock)}" aria-label="Stock of ${esc(d.name)}"><button type="button" data-sq="${i}|1" aria-label="One more">+</button>`}</div>
+          ${tog('item', d.id, d.available, 'item|' + i)}</div>`; }).join('') || '<p class="meta">No menu items yet. Add them in Menu editor.</p>'}
+      <p class="hint mt">Tap − / + or type the count, then <b>Save all changes</b>. Prices, photos, schedules and rules are in <b>Menu editor</b>.</p></div>`; };
+  $('#pbody').innerHTML = `${adm && F ? `<div class="seg invseg"><button class="${stockMode ? 'on' : ''}" data-invm="stock">${ic('box', 15)} Stock &amp; availability</button><button class="${stockMode ? '' : 'on'}" data-invm="menu">${ic('tag', 15)} Menu editor</button></div>${stockMode ? stockCard() : ''}` : ''}<div ${stockMode ? 'hidden' : ''}><p class="meta" style="margin-bottom:12px">${adm ? 'Add, edit or remove menu items and update prices, discounts and availability, then tap <b>Save all changes</b> at the bottom. Changes show in the customer app after saving and apply to new orders only.' : 'Turn listings and menu items on or off. Changes show in the customer app right away. Prices are managed by your Merchant Admin.'}</p>
     ${F ? `<div class="acard"><h3>${esc(F.storeName)}</h3><div class="avrow"><div class="lphoto">${thumb('item', F)}<div><b>Accepting orders</b><span class="hint">Turn off to close the store (takes effect right away)</span></div></div>${tog('store', 'store', F.open)}</div>${(sn => sn.closed ? `<p class="hint" style="margin:4px 0 0">${ic('clock', 14)} Closed now because you are outside your opening hours${sn.next ? '; opens again ' + (/^\d/.test(sn.next) ? 'at ' : '') + esc(sn.next) : ''}. Customers can't order until then.</p>` : '')(Pricing.storeNow(CAT, F))}${adm ? `<div class="acts" style="margin-top:6px"><label class="btn ghost sm">${ic('upload', 14)} ${F.photo ? 'Change' : 'Add'} store logo / photo<input type="file" accept="image/*" hidden data-ph="store|store"></label></div>` : ''}</div>
-      <div class="acard" id="menuCard"><h3>Menu items <span class="hint">${adm ? nItems + ' items · ' + D.cats.length + ' categories' : F.items.length + ' items'}</span></h3>
+      </div><div class="acard" id="menuCard" ${stockMode ? 'hidden' : ''}><h3>Menu items <span class="hint">${adm ? nItems + ' items · ' + D.cats.length + ' categories' : F.items.length + ' items'}</span></h3>
       ${adm ? `<div class="rowbtns menutop"><button class="btn" id="mAdd">${ic('plus')} Add menu item</button><button class="btn ghost" data-newcat>${ic('plus')} Add category</button></div>` : ''}
       ${(adm ? D.items.length : F.items.length) > 0 ? `<div class="mtoolbar"><div class="msearch">${ic('search', 17)}<input id="mfq" type="search" placeholder="Search menu items" autocomplete="off" value="${esc(MP.mq || '')}" aria-label="Search menu items"><button type="button" id="mfqx" aria-label="Clear search" ${MP.mq ? '' : 'hidden'}>${ic('x', 15)}</button></div>
         <select id="mfcat" aria-label="Show category"><option value="all">All categories</option>${(adm ? D.cats : F.categories).map(c => `<option value="${esc(c.id)}" ${MP.mcat === c.id ? 'selected' : ''}>${esc(c.name)} (${(adm ? D.items.filter(x => !x.removed) : F.items).filter(x => x.catId === c.id).length})</option>`).join('')}</select>${adm ? `<button class="btn ghost sm" id="mBulk">${ic('tag', 14)} Bulk price change</button>` : ''}</div><p class="hint mfcount" id="mfcount"></p>` : ''}
@@ -5844,7 +5911,14 @@ function vListings() {
     catch (e) { cb.checked = !cb.checked; toast(e.message); }
   });
   if (adm) {
-    document.querySelectorAll('[data-dav]').forEach(cb => cb.onchange = () => { const v = cb.dataset.dav, on = cb.checked; if (v.startsWith('item|')) { D.items[+v.split('|')[1]].available = on; cb.closest('.mrow').classList.toggle('off', !on); } else D.other[v].active = on; cb.nextElementSibling.textContent = on ? 'Available' : 'Off'; mark(); });
+    document.querySelectorAll('[data-dav]').forEach(cb => cb.onchange = () => { const v = cb.dataset.dav, on = cb.checked; if (v.startsWith('item|')) { D.items[+v.split('|')[1]].available = on; const row = cb.closest('.mrow'); if (row) row.classList.toggle('off', !on); if (cb.closest('.srow')) return vListings(); } else D.other[v].active = on; cb.nextElementSibling.textContent = on ? 'Available' : 'Off'; mark(); });
+    /* Stock & availability view */
+    document.querySelectorAll('[data-invm]').forEach(x => x.onclick = () => { MP.invMode = x.dataset.invm; vListings(); window.scrollTo(0, 0); });
+    document.querySelectorAll('[data-sfil]').forEach(x => x.onclick = () => { MP.sfil = x.dataset.sfil; document.querySelectorAll('[data-sfil]').forEach(y => y.classList.toggle('on', y === x)); stockFilter(); });
+    document.querySelectorAll('[data-sq]').forEach(x => x.onclick = () => { const [i, dd] = x.dataset.sq.split('|').map(Number); D.items[i].stock = Math.max(0, (+D.items[i].stock || 0) + dd); vListings(); });
+    document.querySelectorAll('[data-sv]').forEach(x => { x.oninput = () => { D.items[+x.dataset.sv].stock = x.value === '' ? '' : Math.max(0, Math.floor(+x.value)); mark(); }; x.onchange = () => vListings(); });
+    document.querySelectorAll('[data-scount]').forEach(x => x.onclick = () => { D.items[+x.dataset.scount].stock = 0; vListings(); const inp = document.querySelector(`[data-sv="${x.dataset.scount}"]`); if (inp) { inp.focus(); inp.select(); } });
+    if ($('#sfq')) { let tq; $('#sfq').oninput = e => { clearTimeout(tq); tq = setTimeout(() => { MP.sq = e.target.value; stockFilter(); }, 100); }; $('#sfcat').onchange = e => { MP.scat = e.target.value; stockFilter(); }; stockFilter(); }
     document.querySelectorAll('[data-m]').forEach(x => x.oninput = x.onchange = () => { const [i, k] = x.dataset.m.split('|'); if (k === 'catId' && x.value === '__new') { x.value = D.items[+i].catId; newCategory(id => { D.items[+i].catId = id; }); return; } D.items[+i][k] = (k === 'price' || k === 'promoPct') && x.value !== '' ? +x.value : x.value; mark(); });
     const invRef = i => { const e = document.querySelector(`[data-invsum="${i}"]`); if (e) e.textContent = invSummary(D.items[+i]); };
     document.querySelectorAll('[data-mn]').forEach(x => x.oninput = () => { const [i, k] = x.dataset.mn.split('|'); D.items[+i][k] = x.value === '' ? '' : +x.value; invRef(i); mark(); });
@@ -5998,7 +6072,7 @@ function vDelivery() {
   wireDelFees(F);
 }
 /* Settings: one section at a time (Business, Hours & ordering, Payments & payout, Delivery fees, Rewards, Notifications, Team) */
-const MSECS = () => [['business', 'store', 'Business'], ['hours', 'clock', 'Hours & ordering'], ['payments', 'wallet', 'Payments & payout'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ...(CAT.stays.some(x => x.bizId === MP.me.bizId) ? [['guide', 'pin', 'Arrival guide']] : []), ['messages', 'chat', 'Auto-replies'], ['rewards', 'star', 'Rewards'], ['notifications', 'bell', 'Notifications'], ['team', 'users', 'Team']];
+const MSECS = () => [...(isFoodStore() ? [] : []), ['business', 'store', 'Business'], ['hours', 'clock', 'Hours & ordering'], ['payments', 'wallet', 'Payments & payout'], ...(Pricing.store(CAT, MP.me.bizId) ? [['delivery', 'bike', 'Delivery fees']] : []), ...(CAT.stays.some(x => x.bizId === MP.me.bizId) ? [['guide', 'pin', 'Arrival guide']] : []), ['messages', 'chat', 'Auto-replies'], ['rewards', 'star', 'Rewards'], ['notifications', 'bell', 'Notifications'], ['team', 'users', 'Team'], ...(isFoodStore() ? [['ads', 'star', 'Ads']] : [])];
 function msecBar() { MP.sset = MP.sset || 'business'; return `<div class="kpills ssecs">${MSECS().map(x => `<button type="button" class="${MP.sset === x[0] ? 'on' : ''}" data-msec="${x[0]}">${ic(x[1], 15)} ${x[2]}</button>`).join('')}</div>`; }
 function msecWire() {
   document.querySelectorAll('#pbody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === MP.sset ? '' : 'none'; });
@@ -6013,7 +6087,7 @@ function msecWire() {
 function setPTitle(id) { $('#ptitle').innerHTML = (bizLogo(id) ? `<img class="bizlogo ptlogo" src="${esc(bizLogo(id))}" alt="">` : '') + esc(bizName(id)); }
 async function vStore() {
   if (isAdm()) { MP.sset = MP.sset || 'business'; navTrack('msec', MP.sset, k => { MP.sset = k; vStore(); });
-    if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide' || MP.sset === 'messages') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : MP.sset === 'messages' ? vAuto() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
+    if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide' || MP.sset === 'messages' || MP.sset === 'ads') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : MP.sset === 'messages' ? vAuto() : MP.sset === 'ads' ? vAds() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
   if (!isAdm()) { $('#pbody').innerHTML = '<div class="empty">Store settings are for the Merchant Admin.</div>'; return; }
   $('#pbody').innerHTML = '<div class="empty">Loading…</div>';
   let info; try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }

@@ -992,6 +992,32 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .cwarn{display:flex;gap:10px;align-items:flex-start;background:#fff8e8;border:1px solid #f3dfb0;border-radius:14px;padding:12px 14px;margin:10px 0 0;color:#6b4a00;font-size:14px}
 .cwarn>div{display:flex;flex-direction:column;gap:4px}.cwarn .link{align-self:flex-start;font-weight:700;color:var(--navy);padding:0;margin-top:2px}
 .qty button:disabled{opacity:.35;cursor:not-allowed}
+/* food store management: personal store header */
+.shero{background:linear-gradient(135deg,var(--navy),#1d4a80);color:#fff;border-radius:18px;padding:14px 16px;margin:0 0 14px;box-shadow:0 10px 24px -16px rgba(19,48,90,.7)}
+.shtop{display:flex;align-items:center;gap:12px}.shlogo{width:52px;height:52px;border-radius:14px;background:#fff;color:var(--navy);font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}.shlogo img{width:100%;height:100%;object-fit:cover}
+.shname{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.shname .hint{color:rgba(255,255,255,.75);margin:0}.shname b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sstat{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.9)}.sstat i{width:8px;height:8px;border-radius:50%;background:#9aa3ad}.sstat.open i{background:#3ddc84}.sstat.closed i{background:#f5b041}.sstat.paused i{background:#ff6b5b}
+.shtog{flex:none}.shtog span{color:#fff}
+.hchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.hchip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:12px;padding:8px 8px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:17px;font-weight:800;min-width:0}
+.hchip span{font-size:11px;font-weight:500;color:rgba(255,255,255,.8);line-height:1.2}.hchip.hot{background:#f07c3a;border-color:#f07c3a}.hchip.warn{background:rgba(245,176,65,.3);border-color:#f5b041}.hchip.bad{background:rgba(255,107,91,.3);border-color:#ff6b5b}
+.shero.slim{padding:10px 14px}.shero.slim .shlogo{width:40px;height:40px;font-size:18px}.shero.slim .shname b{font-size:16px}
+@media(max-width:420px){.hchip{font-size:15px;padding:7px 6px}.hchip span{font-size:10.5px}}
+/* inventory: stock & availability */
+.invseg{display:flex;margin:0 0 12px}.invseg button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px}
+.sfils{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px 0 8px}.sfils::-webkit-scrollbar{display:none}.sfils button{flex:none;white-space:nowrap}.sfils button b{margin-left:3px}
+.sfils button.low b{color:#8a5a00}.sfils button.out b{color:#b42318}
+.srow{display:grid;grid-template-columns:48px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--marble-2)}
+.srow .lthumb{width:48px;height:48px}.srow .sinfo{display:flex;flex-direction:column;gap:2px;min-width:0}.srow .sinfo b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.srow .sinfo .hint{margin:0}
+.srow.off .sx b{color:var(--mute)}
+.sbadge{align-self:flex-start;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:#eef1f5;color:#4a5566}.sbadge.ok{background:#e8f1ea;color:#256b3a}.sbadge.low{background:#fff4dd;color:#8a5a00}.sbadge.out{background:#fde8e8;color:#b42318}.sbadge.sched{background:#e9effa;color:#1d4a80}.sbadge.off{background:#eee;color:#666}
+.sstep{display:flex;align-items:center;gap:4px}.sstep button:not(.btn){width:34px;height:34px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:18px;font-weight:700;color:var(--navy)}
+.sstep input{width:56px;height:34px;text-align:center;border:1.5px solid var(--line);border-radius:10px;font-size:16px;font-weight:700}
+.srow>.toggle span{display:none}
+@media(max-width:520px){.srow{grid-template-columns:44px minmax(0,1fr) auto;grid-template-areas:"ph x tog" "ph step step"}.srow>.lthumb{grid-area:ph;align-self:start}.srow .sinfo{grid-area:x}.srow .sstep{grid-area:step;justify-self:start}.srow>.toggle{grid-area:tog}}
+.secttl{margin:22px 0 10px;font-size:18px}
+.sfils{margin-top:6px;gap:6px}.sfils button{flex:none;padding:8px 13px;font-size:14px;gap:4px;border:1.5px solid transparent}
+.sfils button.on{background:var(--navy);color:#fff}.sfils button.on b{color:#fff!important}
 
 </style>
 </head>
@@ -1641,7 +1667,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208052457';
+var BUILD_ID = '20261208063840';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4652,7 +4678,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208052457';
+const APP_BUILD = '20261208063840';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
