@@ -1110,6 +1110,29 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
   .egrid{grid-template-columns:1fr}.ptypes{grid-template-columns:1fr 1fr}.hpause{grid-template-columns:1fr 1fr}.hrow>b{width:auto;flex:1}}
 .lch span{white-space:nowrap}.lch b{min-width:0}
 .hnew .ovr{display:none}.m3sheet .hsec .hint{display:none}
+/* reports & insights charts */
+.rfilters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}.rfilters label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}.rfilters input,.rfilters select{padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:15px}.rmet{margin-left:auto}
+.rtiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.rtile{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0}.rtile.on{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+.rtile span{color:var(--mute);font-size:13px}.rtile b{font-size:22px;color:var(--ink)}.rtile small{font-size:12px;color:var(--mute);font-weight:600}.rtile small.up{color:#256b3a}.rtile small.down{color:#b42318}
+.rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.rgrid .acard{margin:0;min-width:0}.rpcard.wide{grid-column:1/-1}
+.rch{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}.rch h3{margin:0;font-size:17px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.rtype button{padding:6px 11px;font-size:13px}
+.rdim{font:inherit;font-weight:700;color:var(--navy);border:0;border-bottom:2px dashed var(--line);background:none;padding:0 2px}
+.rplot{position:relative;width:100%}.rplot svg{display:block;max-width:100%;overflow:visible}
+.rgridl{stroke:#ece7df;stroke-width:1}.raxis{fill:var(--mute);font-size:11px}
+.rbar{fill:#13305a}.rbar.pk{fill:var(--coral)}.rbar.hov{fill:#2b4d80}.rbar.pk.hov{fill:var(--coral-d)}
+.rline{fill:none;stroke:#13305a;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.rarea{fill:rgba(19,48,90,.12)}.rdot{fill:#13305a}
+.rcross{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}.rhov{fill:var(--coral);stroke:#fff;stroke-width:2}.rhit{cursor:crosshair}
+.rtip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:10px;padding:7px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:1px;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:3}.rtip b{font-size:13px}
+.rhb{display:flex;flex-direction:column;gap:8px}.rhbr{display:grid;grid-template-columns:minmax(90px,1.1fr) minmax(0,2fr) auto;gap:10px;align-items:center;font-size:14px}.rhbr>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.rhbr>i{height:14px;background:var(--marble-2);border-radius:4px;overflow:hidden}.rhbr em{display:block;height:100%;background:#13305a;border-radius:0 4px 4px 0}.rhbr b{font-size:13.5px}
+.rpshare{display:flex;gap:2px;height:36px;border-radius:8px;overflow:hidden;margin:6px 0 12px;padding:0;border:0;background:none}.rpshare span{min-width:3px}
+.rleg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 18px}.rleg>div{display:grid;grid-template-columns:14px 1fr auto 44px;gap:8px;align-items:center;font-size:14px;padding:4px 0;border-bottom:1px solid var(--marble-2)}.rleg small{color:var(--mute);text-align:right}
+.rsw{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}.rnone{padding:30px 0;text-align:center}
+.rold{margin-top:16px}.rold summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+@media(max-width:1100px){.rtiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.rgrid{grid-template-columns:minmax(0,1fr)}.rtiles{grid-template-columns:1fr 1fr}.rmet{margin-left:0}.rtile b{font-size:19px}}
+.rtip[hidden]{display:none}.rpshare span{display:block}
 
 </style>
 </head>
@@ -1917,7 +1940,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208082445';
+var BUILD_ID = '20261208083625';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4983,7 +5006,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208082445';
+const APP_BUILD = '20261208083625';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {

@@ -1110,6 +1110,29 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
   .egrid{grid-template-columns:1fr}.ptypes{grid-template-columns:1fr 1fr}.hpause{grid-template-columns:1fr 1fr}.hrow>b{width:auto;flex:1}}
 .lch span{white-space:nowrap}.lch b{min-width:0}
 .hnew .ovr{display:none}.m3sheet .hsec .hint{display:none}
+/* reports & insights charts */
+.rfilters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}.rfilters label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}.rfilters input,.rfilters select{padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:15px}.rmet{margin-left:auto}
+.rtiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.rtile{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0}.rtile.on{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+.rtile span{color:var(--mute);font-size:13px}.rtile b{font-size:22px;color:var(--ink)}.rtile small{font-size:12px;color:var(--mute);font-weight:600}.rtile small.up{color:#256b3a}.rtile small.down{color:#b42318}
+.rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.rgrid .acard{margin:0;min-width:0}.rpcard.wide{grid-column:1/-1}
+.rch{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}.rch h3{margin:0;font-size:17px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.rtype button{padding:6px 11px;font-size:13px}
+.rdim{font:inherit;font-weight:700;color:var(--navy);border:0;border-bottom:2px dashed var(--line);background:none;padding:0 2px}
+.rplot{position:relative;width:100%}.rplot svg{display:block;max-width:100%;overflow:visible}
+.rgridl{stroke:#ece7df;stroke-width:1}.raxis{fill:var(--mute);font-size:11px}
+.rbar{fill:#13305a}.rbar.pk{fill:var(--coral)}.rbar.hov{fill:#2b4d80}.rbar.pk.hov{fill:var(--coral-d)}
+.rline{fill:none;stroke:#13305a;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.rarea{fill:rgba(19,48,90,.12)}.rdot{fill:#13305a}
+.rcross{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}.rhov{fill:var(--coral);stroke:#fff;stroke-width:2}.rhit{cursor:crosshair}
+.rtip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:10px;padding:7px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:1px;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:3}.rtip b{font-size:13px}
+.rhb{display:flex;flex-direction:column;gap:8px}.rhbr{display:grid;grid-template-columns:minmax(90px,1.1fr) minmax(0,2fr) auto;gap:10px;align-items:center;font-size:14px}.rhbr>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.rhbr>i{height:14px;background:var(--marble-2);border-radius:4px;overflow:hidden}.rhbr em{display:block;height:100%;background:#13305a;border-radius:0 4px 4px 0}.rhbr b{font-size:13.5px}
+.rpshare{display:flex;gap:2px;height:36px;border-radius:8px;overflow:hidden;margin:6px 0 12px;padding:0;border:0;background:none}.rpshare span{min-width:3px}
+.rleg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 18px}.rleg>div{display:grid;grid-template-columns:14px 1fr auto 44px;gap:8px;align-items:center;font-size:14px;padding:4px 0;border-bottom:1px solid var(--marble-2)}.rleg small{color:var(--mute);text-align:right}
+.rsw{display:inline-block;width:12px;height:12px;border-radius:3px;flex:none}.rnone{padding:30px 0;text-align:center}
+.rold{margin-top:16px}.rold summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+@media(max-width:1100px){.rtiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.rgrid{grid-template-columns:minmax(0,1fr)}.rtiles{grid-template-columns:1fr 1fr}.rmet{margin-left:0}.rtile b{font-size:19px}}
+.rtip[hidden]{display:none}.rpshare span{display:block}
 
 </style>
 </head>
@@ -1796,7 +1819,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208082445';
+var BUILD_ID = '20261208083625';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4862,7 +4885,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208082445';
+const APP_BUILD = '20261208083625';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -6588,7 +6611,7 @@ const HUB_HEAD = {
   ads: ['Growth', 'Ads & boosts', ''],
   reviews: ['Growth', 'Ratings & reviews', ''],
   earnings: ['Finance', 'Earnings & payouts', ''],
-  reports: ['Finance', 'Reports & insights', ''],
+  reports: ['Finance', 'Reports & insights', 'Charts of your sales. Pick the period, what to show, and the chart type on each card.'],
   staff: ['Account', 'Staff & permissions', 'Give each person only what their job needs.'],
   settings: ['Account', 'Settings', 'Payments, delivery fees, rewards, notifications and more.']
 };
@@ -6609,7 +6632,7 @@ function hubRender() {
   const h = HUB_HEAD[MP.tab];
   if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / ${h[0]}</div><h1>${h[1]}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
   ({ home: vHubHome, live: vLive, history: () => { if (!MP._hist) { MP.view = 'all'; MP._hist = 1; } vOrders(); }, messages: vMessages, menu: vHubMenu, hours: vHours,
-    profile: () => { MP.sset = 'business'; vStore(); }, promos: vPromos, ads: vAds, reviews: vReviews, earnings: vEarnings, reports: vReports, staff: vStaff,
+    profile: () => { MP.sset = 'business'; vStore(); }, promos: vPromos, ads: vAds, reviews: vReviews, earnings: vEarnings, reports: vHubReports, staff: vStaff,
     settings: () => { if (!MP.sset || MP.sset === 'business' || MP.sset === 'ads') MP.sset = 'payments'; vStore(); } })[MP.tab]();
 }
 
@@ -6878,6 +6901,105 @@ function vStaff() {
     <div class="tscroll"><table class="btable perm"><tr><th>Permission</th><th>Merchant Admin</th><th>Merchant Staff</th></tr>${rows.map(r => `<tr><td><b>${r[0]}</b><br><span class="hint">${r[1]}</span></td>${[r[2], r[3]].map(v => `<td><span class="pchk ${v ? 'y' : ''}">${v ? '✓' : '–'}</span></td>`).join('')}</tr>`).join('')}</table></div>
     <p class="hint mt">Custom roles (like Cashier or Kitchen) with your own permissions are planned next.</p></div>`);
 }
+
+/* ---------- Reports & insights: charts with a chart-type choice on each card ---------- */
+const RC_SERIES = ['#3567b0', '#ee7a35', '#2a9d8f', '#c98a12', '#8a5fbf', '#d0587e'];   /* validated categorical order (fixed, never cycled) */
+const RM = { sales: ['Sales', v => peso(v)], orders: ['Orders', v => String(Math.round(v))], items: ['Items sold', v => String(Math.round(v))], avg: ['Average order', v => peso(v)], profit: ['Gross profit', v => peso(v)] };
+function rcRange() {
+  const td = Pricing.phDate(), back = n => Pricing.phDate(new Date(Date.now() - n * 864e5).toISOString()), r = MP.rcr || '7d';
+  if (r === 'today') return [td, td]; if (r === '30d') return [back(29), td]; if (r === 'month') return [td.slice(0, 8) + '01', td];
+  if (r === 'custom') return [MP.rcf || back(6), MP.rct || td]; return [back(6), td];
+}
+function rcDays(a, b) { const out = []; for (let t = Date.parse(a + 'T00:00:00Z'); t <= Date.parse(b + 'T00:00:00Z') && out.length < 400; t += 864e5) out.push(new Date(t).toISOString().slice(0, 10)); return out; }
+function rcAgg(list, F) {   /* per-order numbers for the chosen metric */
+  const one = b => { const items = b.lines.filter(l => !l.pack).reduce((t, l) => t + (+l.qty || 0), 0), cost = b.lines.reduce((t, l) => { const it = F.items.find(i => i.id === l.itemId); return t + (it && +it.cost ? +it.cost * l.qty : 0); }, 0); return { sales: Rules.gross(b), orders: 1, items, profit: Rules.gross(b) - cost }; };
+  return list.map(b => ({ b, d: Pricing.phDate(b.created), h: +new Date(Date.parse(b.created) + 8 * 36e5).toISOString().slice(11, 13), v: one(b) }));
+}
+const rcVal = (rows, m) => { const s = k => rows.reduce((t, r) => t + r.v[k], 0); return m === 'avg' ? (rows.length ? Rules.r2(s('sales') / rows.length) : 0) : Rules.r2(s(m)); };
+function vHubReports() {
+  const F = hubF(), [a, b] = rcRange(), m = MP.rcm || 'sales', span = rcDays(a, b).length;
+  const pa = Pricing.phDate(new Date(Date.parse(a + 'T00:00:00+08:00') - span * 864e5).toISOString()), pb = Pricing.phDate(new Date(Date.parse(a + 'T00:00:00+08:00') - 864e5).toISOString());
+  const all = rcAgg(Rules.sales(MP.bookings, F.items, pa, b).list, F), cur = all.filter(r => r.d >= a && r.d <= b), prev = all.filter(r => r.d >= pa && r.d <= pb);
+  const fmt = RM[m][1], ch = (x, y) => y ? Math.round((x - y) / Math.abs(y) * 100) : null;
+  const tile = k => { const x = rcVal(cur, k), y = rcVal(prev, k), c = ch(x, y); return `<button class="rtile ${m === k ? 'on' : ''}" data-rcm="${k}"><span>${RM[k][0]}</span><b>${RM[k][1](x)}</b><small class="${c == null ? '' : c >= 0 ? 'up' : 'down'}">${c == null ? 'No data before' : (c >= 0 ? '▲ ' : '▼ ') + Math.abs(c) + '% vs previous ' + span + ' day' + (span > 1 ? 's' : '')}</small></button>`; };
+  const hasCost = F.items.some(i => +i.cost > 0);
+  const seg = (key, opts) => `<div class="seg rtype" role="group" aria-label="Chart type">${opts.map(([k, l]) => `<button class="${(MP['rct_' + key] || opts[0][0]) === k ? 'on' : ''}" data-rct="${key}|${k}">${l}</button>`).join('')}</div>`;
+  const dim = MP.rcd || 'cat';
+  $('#hubAct').innerHTML = `<button class="btn ghost sm" id="rcCsv">Download CSV</button><button class="btn ghost sm" onclick="window.print()">Print / PDF</button>`;
+  $('#pbody').innerHTML = `<div class="rfilters"><div class="seg">${[['today', 'Today'], ['7d', '7 days'], ['30d', '30 days'], ['month', 'This month'], ['custom', 'Custom']].map(([k, l]) => `<button class="${(MP.rcr || '7d') === k ? 'on' : ''}" data-rcr="${k}">${l}</button>`).join('')}</div>
+      ${(MP.rcr === 'custom') ? `<label>From <input type="date" id="rcF" value="${a}" max="${Pricing.phDate()}"></label><label>To <input type="date" id="rcT" value="${b}" max="${Pricing.phDate()}"></label>` : `<span class="hint">${esc(fmtD(a))}${a !== b ? ' – ' + esc(fmtD(b)) : ''}</span>`}
+      <label class="rmet">Show <select id="rcM">${Object.keys(RM).filter(k => k !== 'profit' || hasCost).map(k => `<option value="${k}" ${m === k ? 'selected' : ''}>${RM[k][0]}</option>`).join('')}</select></label></div>
+    <div class="rtiles">${['sales', 'orders', 'avg', 'items'].concat(hasCost ? ['profit'] : []).map(tile).join('')}</div>
+    <div class="rgrid">
+      <div class="acard rpcard wide"><div class="rch"><h3>${RM[m][0]} ${span === 1 ? 'by hour · ' + esc(fmtD(a)) : 'per day'}</h3>${seg('trend', [['bar', 'Bars'], ['line', 'Line'], ['area', 'Area'], ['table', 'Table']])}</div><div class="rplot" id="rcTrend"></div></div>
+      <div class="acard rpcard"><div class="rch"><h3>${RM[m][0]} by time of day</h3>${seg('hour', [['bar', 'Bars'], ['line', 'Line'], ['table', 'Table']])}</div><div class="rplot" id="rcHour"></div><p class="hint">Busiest hours across ${span === 1 ? 'the day' : 'the ' + span + ' days'}. Use it to plan staff and prep.</p></div>
+      <div class="acard rpcard"><div class="rch"><h3>Top items · ${m === 'orders' ? 'orders' : m === 'items' || m === 'avg' ? 'quantity sold' : RM[m][0].toLowerCase()}</h3>${seg('top', [['bar', 'Bars'], ['table', 'Table']])}</div><div id="rcTop"></div></div>
+      <div class="acard rpcard wide"><div class="rch"><h3>${RM[m === 'avg' ? 'sales' : m][0]} by <select id="rcD" class="rdim">${[['cat', 'category'], ['pay', 'payment type'], ['ful', 'delivery vs pick-up']].map(([k, l]) => `<option value="${k}" ${dim === k ? 'selected' : ''}>${l}</option>`).join('')}</select></h3>${seg('mix', [['share', 'Share'], ['bar', 'Bars'], ['table', 'Table']])}</div><div id="rcMix"></div></div>
+    </div>
+    <details class="acard rold" ${MP.rcOld ? 'open' : ''}><summary><b>Detailed reports, end-of-day closing &amp; downloads</b> <span class="hint">payment types, remittance, item sales table, closing, rewards</span></summary><div id="rcOld"></div></details>`;
+  /* data for each chart */
+  const xs = span === 1 ? Array.from({ length: 18 }, (_, i) => i + 6) : rcDays(a, b);
+  const trend = xs.map(x => { const rows = cur.filter(r => span === 1 ? r.h === x : r.d === x); return { k: x, label: span === 1 ? (x % 12 || 12) + (x < 12 ? 'a' : 'p') : new Date(x + 'T00:00:00+08:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }), long: span === 1 ? (x % 12 || 12) + ':00 ' + (x < 12 ? 'AM' : 'PM') : fmtD(x), v: rcVal(rows, m), n: rows.length }; });
+  const hours = Array.from({ length: 18 }, (_, i) => i + 6).map(x => { const rows = cur.filter(r => r.h === x); return { k: x, label: (x % 12 || 12) + (x < 12 ? 'a' : 'p'), long: (x % 12 || 12) + ':00 ' + (x < 12 ? 'AM' : 'PM'), v: rcVal(rows, m), n: rows.length }; });
+  const itemsAgg = {}; cur.forEach(r => r.b.lines.filter(l => !l.pack).forEach(l => { const x = itemsAgg[l.itemId || l.name] = itemsAgg[l.itemId || l.name] || { name: String(l.name).replace(/ \(.*\)$/, ''), sales: 0, qty: 0, orders: new Set(), profit: 0 }; const it = F.items.find(i => i.id === l.itemId); x.sales += l.total; x.qty += l.qty; x.orders.add(r.b.ref); x.profit += l.total - (it && +it.cost ? +it.cost * l.qty : 0); }));
+  const topKey = m === 'orders' ? 'orders' : m === 'items' || m === 'avg' ? 'qty' : m, topV = x => topKey === 'orders' ? x.orders.size : x[topKey];
+  const top = Object.values(itemsAgg).sort((p, q) => topV(q) - topV(p)).slice(0, 10).map(x => ({ label: x.name, v: Rules.r2(topV(x)) })), topFmt = topKey === 'qty' || topKey === 'orders' ? (v => String(v)) : fmt;
+  const mixKey = m === 'avg' ? 'sales' : m, mixFmt = RM[mixKey][1], groups = {};
+  const catName = id => (F.categories.find(c => c.id === id) || {}).name || 'Other';
+  cur.forEach(r => { if (dim === 'cat') r.b.lines.filter(l => !l.pack).forEach(l => { const it = F.items.find(i => i.id === l.itemId), g = catName(it && it.catId), o = groups[g] = groups[g] || { sales: 0, orders: new Set(), items: 0, profit: 0 }; o.sales += l.total; o.orders.add(r.b.ref); o.items += l.qty; o.profit += l.total - (it && +it.cost ? +it.cost * l.qty : 0); });
+    else { const g = dim === 'pay' ? (Rules.PAY_LABEL[r.b.payMethod] || r.b.payMethod) : r.b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up', o = groups[g] = groups[g] || { sales: 0, orders: new Set(), items: 0, profit: 0 }; o.sales += r.v.sales; o.orders.add(r.b.ref); o.items += r.v.items; o.profit += r.v.profit; } });
+  let mix = Object.keys(groups).map(g => ({ label: g, v: Rules.r2(mixKey === 'orders' ? groups[g].orders.size : groups[g][mixKey]) })).filter(x => x.v > 0).sort((p, q) => q.v - p.v);
+  if (mix.length > 6) { const rest = mix.slice(5); mix = mix.slice(0, 5).concat([{ label: 'Other', v: Rules.r2(rest.reduce((t, x) => t + x.v, 0)), other: true }]); }
+  const colorOf = {}; Object.keys(groups).sort().forEach((g, i) => { colorOf[g] = RC_SERIES[i % RC_SERIES.length]; }); colorOf.Other = '#9aa1ab';   /* color follows the group (alphabetical, stable), not its rank */
+  window._rc = { trend, hours, top, mix, m, fmt, a, b };
+  const draw = () => { rcPlot($('#rcTrend'), trend, MP.rct_trend || 'bar', fmt, RM[m][0]); rcPlot($('#rcHour'), hours, MP.rct_hour || 'bar', fmt, RM[m][0]);
+    $('#rcTop').innerHTML = !top.length ? '<p class="meta">No items sold in this period.</p>' : (MP.rct_top || 'bar') === 'table' ? rcTable(top, 'Item', topFmt) : `<div class="rhb">${top.map(x => `<div class="rhbr" title="${esc(x.label)}: ${esc(topFmt(x.v))}"><span>${esc(x.label)}</span><i><em style="width:${Math.max(2, x.v / top[0].v * 100)}%"></em></i><b>${esc(topFmt(x.v))}</b></div>`).join('')}</div>`;
+    const tot = mix.reduce((t, x) => t + x.v, 0), mt = MP.rct_mix || 'share';
+    $('#rcMix').innerHTML = !mix.length ? '<p class="meta">No sales in this period.</p>' : mt === 'table' ? rcTable(mix, dim === 'cat' ? 'Category' : dim === 'pay' ? 'Payment type' : 'Order type', mixFmt, tot)
+      : mt === 'bar' ? `<div class="rhb">${mix.map(x => `<div class="rhbr" title="${esc(x.label)}: ${esc(mixFmt(x.v))}"><span><i class="rsw" style="background:${colorOf[x.label]}"></i>${esc(x.label)}</span><i><em style="width:${Math.max(2, x.v / mix[0].v * 100)}%;background:${colorOf[x.label]}"></em></i><b>${esc(mixFmt(x.v))}</b></div>`).join('')}</div>`
+      : `<div class="rpshare" role="img" aria-label="Share by ${dim === 'cat' ? 'category' : dim === 'pay' ? 'payment type' : 'order type'}">${mix.map(x => `<span style="flex:${x.v};background:${colorOf[x.label]}" title="${esc(x.label)}: ${esc(mixFmt(x.v))} (${Math.round(x.v / tot * 100)}%)"></span>`).join('')}</div>
+         <div class="rleg">${mix.map(x => `<div><i class="rsw" style="background:${colorOf[x.label]}"></i><span>${esc(x.label)}</span><b>${esc(mixFmt(x.v))}</b><small>${Math.round(x.v / tot * 100)}%</small></div>`).join('')}</div>`; };
+  draw(); window._rcDraw = draw;
+  /* the classic detailed report (tables, closing, downloads) */
+  const holder = document.createElement('div'); holder.id = 'pbody'; const real = $('#pbody'); real.id = 'pbodyHub'; document.body.appendChild(holder);
+  try { vReports(); } finally { const box = document.getElementById('rcOld'); while (holder.firstChild) box.appendChild(holder.firstChild); holder.remove(); real.id = 'pbody'; }
+  document.querySelectorAll('[data-rcr]').forEach(x => x.onclick = () => { MP.rcr = x.dataset.rcr; vHubReports(); });
+  document.querySelectorAll('[data-rcm]').forEach(x => x.onclick = () => { MP.rcm = x.dataset.rcm; vHubReports(); });
+  $('#rcM').onchange = e => { MP.rcm = e.target.value; vHubReports(); };
+  $('#rcD').onchange = e => { MP.rcd = e.target.value; vHubReports(); };
+  if ($('#rcF')) { $('#rcF').onchange = e => { MP.rcf = e.target.value; vHubReports(); }; $('#rcT').onchange = e => { MP.rct = e.target.value; vHubReports(); }; }
+  document.querySelectorAll('[data-rct]').forEach(x => x.onclick = () => { const [k, t] = x.dataset.rct.split('|'); MP['rct_' + k] = t; x.parentNode.querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); draw(); });
+  document.querySelector('.rold').ontoggle = e => { MP.rcOld = e.target.open; };
+  $('#rcCsv').onclick = () => downloadCSV(MP.me.bizId + '-' + m + '-' + a + '-to-' + b + '.csv', [[span === 1 ? 'Hour' : 'Date', RM[m][0], 'Orders'], ...trend.map(x => [span === 1 ? x.long : x.k, x.v, x.n]), [], ['Item', top.length ? (topKey === 'qty' ? 'Quantity' : topKey === 'orders' ? 'Orders' : RM[m][0]) : ''], ...top.map(x => [x.label, x.v])]);
+}
+function rcTable(rows, head, fmt, tot) { return `<div class="tscroll"><table class="btable rtab"><tr><th>${head}</th><th>Value</th>${tot ? '<th>Share</th>' : ''}${rows[0] && rows[0].n != null ? '<th>Orders</th>' : ''}</tr>${rows.map(x => `<tr><td>${esc(x.long || x.label)}</td><td>${esc(fmt(x.v))}</td>${tot ? `<td>${Math.round(x.v / tot * 100)}%</td>` : ''}${x.n != null ? `<td>${x.n}</td>` : ''}</tr>`).join('')}</table></div>`; }
+/* one series over an ordered axis: bars (4px rounded tops on the baseline, 2px gaps), a 2px line, or an area; hover tooltip + crosshair */
+function rcPlot(el, pts, type, fmt, name) {
+  if (!el) return; if (type === 'table') { el.innerHTML = rcTable(pts, 'When', fmt); return; }
+  const W = Math.max(280, el.clientWidth || 600), H = W < 480 ? 200 : 240, L = 52, R = 10, T = 12, B = 26, pw = W - L - R, ph = H - T - B, n = pts.length;
+  const mx = Math.max(...pts.map(p => p.v), 0); if (!mx) { el.innerHTML = '<p class="meta rnone">No data in this period.</p>'; return; }
+  const step = (() => { const raw = mx / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; })(), top = Math.ceil(mx / step) * step;
+  const y = v => T + ph - v / top * ph, bw = pw / n, x = i => L + bw * i + bw / 2, ticks = []; for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
+  const short = v => v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : String(Math.round(v * 100) / 100);
+  const every = Math.max(1, Math.ceil(n / Math.floor(pw / 46))), mxi = pts.reduce((bi, p, i) => p.v > pts[bi].v ? i : bi, 0);
+  let marks = '';
+  if (type === 'bar') { const w = Math.max(2, Math.min(36, bw - 2)); marks = pts.map((p, i) => { if (!p.v) return ''; const h = Math.max(1.5, T + ph - y(p.v)), x0 = x(i) - w / 2, r = Math.min(4, w / 2, h); return `<path class="rbar ${i === mxi ? 'pk' : ''}" data-i="${i}" d="M${x0},${T + ph}V${T + ph - h + r}Q${x0},${T + ph - h} ${x0 + r},${T + ph - h}H${x0 + w - r}Q${x0 + w},${T + ph - h} ${x0 + w},${T + ph - h + r}V${T + ph}Z"/>`; }).join(''); }
+  else { const d = pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(p.v).toFixed(1)).join(''); marks = (type === 'area' ? `<path class="rarea" d="${d}L${x(n - 1)},${T + ph}L${x(0)},${T + ph}Z"/>` : '') + `<path class="rline" d="${d}"/>` + (n <= 31 ? pts.map((p, i) => `<circle class="rdot" cx="${x(i)}" cy="${y(p.v)}" r="2.5"/>`).join('') : ''); }
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)} chart">
+    ${ticks.map(v => `<line class="rgridl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="raxis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(fmt(0).startsWith('₱') || fmt(0).startsWith('P') ? '₱' + short(v) : short(v))}</text>`).join('')}
+    ${pts.map((p, i) => i % every ? '' : `<text class="raxis" x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(p.label)}</text>`).join('')}
+    ${marks}<line class="rcross" id="${el.id}X" x1="0" x2="0" y1="${T}" y2="${T + ph}" style="display:none"/><circle class="rhov" id="${el.id}C" r="5" style="display:none"/>
+    <rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent" class="rhit"/></svg><div class="rtip" hidden></div>`;
+  const svg = el.querySelector('svg'), tip = el.querySelector('.rtip'), cx = el.querySelector('#' + el.id + 'X'), cc = el.querySelector('#' + el.id + 'C');
+  const show = ev => { const r = svg.getBoundingClientRect(), px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left, i = Math.min(n - 1, Math.max(0, Math.floor((px - L) / bw))), p = pts[i];
+    svg.querySelectorAll('.rbar').forEach(bb => bb.classList.toggle('hov', +bb.dataset.i === i));
+    if (type !== 'bar') { cx.setAttribute('x1', x(i)); cx.setAttribute('x2', x(i)); cx.style.display = ''; cc.setAttribute('cx', x(i)); cc.setAttribute('cy', y(p.v)); cc.style.display = ''; }
+    tip.hidden = false; tip.innerHTML = `<b>${esc(p.long || p.label)}</b><span>${esc(name)}: ${esc(fmt(p.v))}</span>${p.n != null && name !== 'Orders' ? `<span>${p.n} order${p.n === 1 ? '' : 's'}</span>` : ''}`;
+    const tx = Math.min(W - tip.offsetWidth - 4, Math.max(4, x(i) - tip.offsetWidth / 2)); tip.style.left = tx + 'px'; tip.style.top = Math.max(0, (type === 'bar' ? y(p.v) : y(p.v)) - tip.offsetHeight - 10) + 'px'; };
+  const hide = () => { tip.hidden = true; cx.style.display = 'none'; cc.style.display = 'none'; svg.querySelectorAll('.rbar').forEach(bb => bb.classList.remove('hov')); };
+  svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show); svg.addEventListener('pointerleave', hide);
+}
+window.addEventListener('resize', () => { clearTimeout(window._rcT); window._rcT = setTimeout(() => { if (window._rcDraw && document.getElementById('rcTrend')) window._rcDraw(); }, 200); });
 
 </script>
 </body>
