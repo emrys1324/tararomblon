@@ -1911,7 +1911,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208111448';
+var BUILD_ID = '20261208112317';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5052,7 +5052,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208111448';
+const APP_BUILD = '20261208112317';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {

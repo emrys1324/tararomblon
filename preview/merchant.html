@@ -1911,7 +1911,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208111448';
+var BUILD_ID = '20261208112317';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5052,7 +5052,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208111448';
+const APP_BUILD = '20261208112317';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -7225,6 +7225,7 @@ async function vProfile() {
 const HSET0 = [['order', 'Order handling'], ['notify', 'Notifications'], ['payments', 'Payments & payout'], ['delivery', 'Delivery fees'], ['rewards', 'Rewards & stamp card'], ['messages', 'Auto-replies'], ['fees', 'Packaging fee & taxes'], ['security', 'Login & security'], ['close', 'Close store']];
 let HSET = HSET0;
 async function vHubSettings(rent) {
+  rent = rent == null ? (typeof hasRentHub === 'function' && hasRentHub()) : !!rent;   /* sub-menu taps reload without the flag: rentals & stays must keep their own list */
   HSET = rent ? [['order', 'Booking handling'], ['notify', 'Notifications'], ['payments', 'Payments & payout'], ['messages', 'Auto-replies & reminders'], ['sync', 'Calendar sync'], ...(rhHas('stay') ? [['guide', 'Arrival guide']] : []), ['fees', 'Taxes'], ['security', 'Login & security'], ['close', 'Close store']] : HSET0;
   if (!HSET.some(x => x[0] === MP.hset)) MP.hset = 'order';
   const F = hubF() || {}, z = hubZ(), k = MP.hset;
@@ -7262,15 +7263,15 @@ async function vHubSettings(rent) {
     $('#pbody').innerHTML = `<div class="acard"><h3>Notifications</h3><div class="tscroll"><table class="btable perm ntab"><tr><th>Event</th><th>In app &amp; push</th><th>Email</th></tr>${ev.map(([id, l]) => `<tr><td><b>${l}</b></td><td><span class="pchk y" title="Always on">✓</span></td><td><button type="button" class="pchk ${np[id] !== false ? 'y' : ''}" data-np="${id}">${np[id] !== false ? '✓' : '–'}</button></td></tr>`).join('')}</table></div>
       ${tog('snMail', nt.emails !== false, 'Send emails to the store', 'Turn off to stop every email to this store.')}
       ${tog('snTeam', !!nt.teamEmails, 'Also email my team', 'Merchant Staff receive the same emails.')}
-      <div class="rowbtns mt"><button class="btn" id="snSave">Save notifications</button></div><p class="hint">In-app alerts and push notifications are always on so you never miss an order. SMS alerts aren't available yet.</p></div>`;
+      <div class="rowbtns mt"><button class="btn" id="snSave">Save notifications</button></div><p class="hint">In-app alerts and push notifications are always on so you never miss ${rent ? 'a booking' : 'an order'}. SMS alerts aren't available yet.</p></div>`;
     wrap(); document.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { const on = !b.classList.contains('y'); b.classList.toggle('y', on); b.textContent = on ? '✓' : '–'; });
     $('#snSave').onclick = () => { const prefs = {}; document.querySelectorAll('[data-np]').forEach(b => { prefs[b.dataset.np] = b.classList.contains('y'); }); save({ notifyPrefs: prefs, notify: { emails: $('#snMail').checked, teamEmails: $('#snTeam').checked } }, 'Notifications saved'); };
     return; }
   if (k === 'fees') {
-    $('#pbody').innerHTML = `<div class="acard"><h3>${rent ? 'Taxes' : 'Packaging fee &amp; taxes'}</h3><div class="pf3"><div class="field" ${rent ? 'hidden' : ''}><label>Packaging fee per order (₱)</label><input id="sfPk" type="number" min="0" value="${esc(F.packFee || '')}" placeholder="None"></div>
+    $('#pbody').innerHTML = `<div class="acard"><h3>${rent ? 'Taxes' : 'Packaging fee &amp; taxes'}</h3><div class="${rent ? 'row2' : 'pf3'}">${rent ? '' : `<div class="field"><label>Packaging fee per order (₱)</label><input id="sfPk" type="number" min="0" value="${esc(F.packFee || '')}" placeholder="None"></div>`}
       <div class="field"><label>Tax registration</label><select id="sfTx"><option value="nonvat" ${z.taxReg !== 'vat' ? 'selected' : ''}>Non-VAT registered</option><option value="vat" ${z.taxReg === 'vat' ? 'selected' : ''}>VAT registered</option></select></div>
       <div class="field"><label>TIN on receipts</label><input id="sfTin" maxlength="17" value="${esc((z.tin || '').replace(/(\d{3})(?=\d)/g, '$1-'))}" placeholder="000-000-000-000"></div></div>
-      <p class="hint">Packaging per item is set on each item (Menu &amp; items › Stock &amp; rules). Your TIN and tax status are kept for your receipts and payout statements.</p><div class="rowbtns mt"><button class="btn" id="sfFee">Save</button></div></div>`;
+      <p class="hint">${rent ? '' : 'Packaging per item is set on each item (Menu &amp; items › Stock &amp; rules).'} Your TIN and tax status are kept for your receipts and payout statements.</p><div class="rowbtns mt"><button class="btn" id="sfFee">Save</button></div></div>`;
     wrap(); $('#sfFee').onclick = () => save(Object.assign({ taxReg: $('#sfTx').value, tin: $('#sfTin').value }, rent ? {} : { packFee: $('#sfPk').value }), 'Saved'); return; }
   if (k === 'security') {
     $('#pbody').innerHTML = `<div class="acard"><h3>Login &amp; security</h3>
