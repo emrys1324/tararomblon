@@ -1212,3 +1212,5 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .rkind.ext{color:#8a5fbf}.rcsync{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute);background:#f3eefa;border-radius:999px;padding:5px 12px}.rcsync svg{color:#8a5fbf}.rcsync.bad{background:#fde8e8;color:#b42318}.rcsync .link{font-size:13.5px;padding:0;margin-left:4px}
 button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .rcsync{margin-left:auto}
 .gclegend .rcsync{width:auto;height:auto;margin-right:0;border-radius:999px;display:inline-flex}
+.storehead .sm{color:var(--navy)}.storehead .sm.haslogo,.eatpv .sm.haslogo{overflow:hidden;background:#fff;padding:0}.storehead .sm img,.eatpv .sm img{width:100%;height:100%;object-fit:cover}
+.eatpv{display:flex;gap:12px;align-items:center;background:linear-gradient(160deg,#1b3f73,#0a1c36);color:var(--marble);border-radius:14px;padding:12px 14px;max-width:380px}.eatpv .sm{width:46px;height:46px;border-radius:12px;background:var(--marble);color:var(--navy);display:grid;place-items:center;flex:none}.eatpv small{display:block;opacity:.8;font-size:12.5px}
