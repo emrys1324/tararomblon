@@ -77,11 +77,26 @@ function rhHome() {
 }
 
 /* ---------- Booking calendar (two weeks, one row per unit) ---------- */
+const addD = (d, n) => Pricing.phDate(new Date(Date.parse(d + 'T00:00:00+08:00') + n * 864e5).toISOString());
+function rhCalSide(ref) { const b = MP.bookings.find(x => x.ref === ref); if (!b) return; const l = b.lines[0], dep = +(b.quote && b.quote.deposit) || 0;
+  $('#gcSide').innerHTML = `<span class="rkind ${b.kind}">${esc(b.status.toUpperCase())}</span><h3>${esc(b.customer.name)}</h3><p class="meta">${esc(l.label)} · #${esc(b.ref)}</p>
+    <div class="gcfacts"><div><span>${b.kind === 'stay' ? 'Check-in' : 'Pickup'}</span><b>${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ', ' + rhTime(l.start) : ''}</b></div><div><span>${b.kind === 'stay' ? 'Check-out' : 'Return'}</span><b>${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ', ' + rhTime(l.end) : ''}</b></div><div><span>Total</span><b>${peso(Rules.payable(b))}</b></div><div><span>Deposit</span><b>${dep ? peso(dep) : '–'}</b></div></div>
+    <p class="hint">${Rules.balanceDue(b) > 0.004 ? 'Balance ' + peso(Rules.balanceDue(b)) + ' to collect at ' + (b.kind === 'stay' ? 'check-in' : 'pickup') + '.' : 'Paid in full.'}${dep ? ' Deposit is collected at handover and refunded after inspection.' : ''}</p>
+    <button class="btn full" data-det="${esc(b.ref)}">Open booking</button><div class="row2 mt"><button class="btn ghost" onclick="Chat.open({ref:'${esc(b.ref)}'})">Message</button>${notStarted(b) && b.kind !== 'tour' ? `<button class="btn ghost" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkin' : 'pickup'}';render()">${b.kind === 'stay' ? 'Check in' : 'Start pickup'}</button>` : ''}</div>`;
+  if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+const rhTone = b => b.status === 'Requested' || b.status === 'Awaiting Payment' ? 'req' : R_IN.includes(b.status) ? 'use' : R_BACK.includes(b.status) || b.status === 'Completed' ? 'done' : 'conf';
+/* every booking and block as day ranges [s, e) on the calendar */
+function rhSegs(U) { const out = [], bk = MP.bookings.filter(b => b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0);
+  U.forEach(u => { const id = u.it.id;
+    bk.forEach(b => b.lines.forEach(l => { if (l.itemId !== id) return; const s = rbDay(l.start); let e = rbDay(l.end); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, b, u, t: rhTone(b), label: rhName(b) + (b.status === 'Requested' ? ' (request)' : '') }); }));
+    ((MP.blocks || {})[id] || []).forEach(x => { const s = x.start.slice(0, 10); let e = x.end.slice(0, 10); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, u, t: 'blk', label: x.note || 'Blocked' }); }); });
+  return out.sort((a, b) => a.s < b.s ? -1 : a.s > b.s ? 1 : a.e > b.e ? -1 : 1); }
 function rhCalendar() {
+  if ((MP.rcv || 'month') === 'month') return rhMonth();
   const U = rhUnits().filter(u => u.kind !== 'tour'), days = 14, d0 = MP.rcStart || PHT(), D = Array.from({ length: days }, (_, i) => Pricing.phDate(new Date(Date.parse(d0 + 'T00:00:00+08:00') + i * 864e5).toISOString())), f = MP.rcf2 || 'all';
   if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'calendar') rhCalendar(); }).catch(() => {}); }
   const fmtR = d => new Date(d + 'T00:00:00+08:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
-  $('#hubAct').innerHTML = `<button class="btn ghost sm" data-cnav="-7">‹</button><b class="rcrange">${fmtR(D[0])} – ${fmtR(D[days - 1])}, ${D[days - 1].slice(0, 4)}</b><button class="btn ghost sm" data-cnav="7">›</button>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}${isAdm() ? '<button class="btn ghost sm" id="rcBlock">Block dates</button>' : ''}`;
+  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-cnav="-7">‹</button><b class="rcrange">${fmtR(D[0])} – ${fmtR(D[days - 1])}, ${D[days - 1].slice(0, 4)}</b><button class="btn ghost sm" data-cnav="7">›</button>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}${isAdm() ? '<button class="btn ghost sm" id="rcBlock">Block dates</button>' : ''}`;
   const bk = MP.bookings.filter(b => b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0);
   const tone = b => b.status === 'Requested' || b.status === 'Awaiting Payment' ? 'req' : R_IN.includes(b.status) ? 'use' : R_BACK.includes(b.status) || b.status === 'Completed' ? 'done' : 'conf';
   const row = u => { const id = u.it.id, segs = [];
@@ -93,15 +108,53 @@ function rhCalendar() {
   $('#pbody').innerHTML = `<div class="gclegend"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="blk"></span>Blocked / maintenance</div>
     <div class="gcwrap"><div class="acard gcard"><div class="gcscroll"><div class="gcgrid" style="--gcw:${100 / days}%"><div class="gchead"><div class="gcname">Unit</div><div class="gctrack">${D.map(d => { const x = new Date(d + 'T00:00:00+08:00'); return `<span class="${d === PHT() ? 'td' : ''}">${x.toLocaleDateString('en-PH', { weekday: 'short', timeZone: 'Asia/Manila' })}<b>${x.getUTCDate ? +d.slice(8) : ''}</b></span>`; }).join('')}</div></div>
       ${grp('rental', 'Vehicles')}${grp('stay', 'Stays')}</div></div></div><div class="acard gcside" id="gcSide"><p class="meta">Tap a booking to see it here.</p></div></div>`;
-  const side = ref => { const b = MP.bookings.find(x => x.ref === ref); if (!b) return; const l = b.lines[0], dep = +(b.quote && b.quote.deposit) || 0;
-    $('#gcSide').innerHTML = `<span class="rkind ${b.kind}">${esc(b.status.toUpperCase())}</span><h3>${esc(b.customer.name)}</h3><p class="meta">${esc(l.label)}</p>
-      <div class="gcfacts"><div><span>${b.kind === 'stay' ? 'Check-in' : 'Pickup'}</span><b>${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ', ' + rhTime(l.start) : ''}</b></div><div><span>${b.kind === 'stay' ? 'Check-out' : 'Return'}</span><b>${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ', ' + rhTime(l.end) : ''}</b></div><div><span>Total</span><b>${peso(Rules.payable(b))}</b></div><div><span>Deposit</span><b>${dep ? peso(dep) : '–'}</b></div></div>
-      <p class="hint">${Rules.balanceDue(b) > 0.004 ? 'Balance ' + peso(Rules.balanceDue(b)) + ' to collect at ' + (b.kind === 'stay' ? 'check-in' : 'pickup') + '.' : 'Paid in full.'}${dep ? ' Deposit is collected at handover and refunded after inspection.' : ''}</p>
-      <button class="btn full" data-det="${esc(b.ref)}">Open booking</button><div class="row2 mt"><button class="btn ghost" onclick="Chat.open({ref:'${esc(b.ref)}'})">Message</button>${notStarted(b) && b.kind !== 'tour' ? `<button class="btn ghost" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkin' : 'pickup'}';render()">${b.kind === 'stay' ? 'Check in' : 'Start pickup'}</button>` : ''}</div>`; };
-  document.querySelectorAll('[data-gcb]').forEach(x => x.onclick = () => { document.querySelectorAll('.gcbar.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); side(x.dataset.gcb); if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth' }); });
+  const side = rhCalSide;
+  document.querySelectorAll('[data-gcb]').forEach(x => x.onclick = () => { document.querySelectorAll('.gcbar.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); side(x.dataset.gcb); });
+  rcViewWire();
   document.querySelectorAll('[data-cnav]').forEach(x => x.onclick = () => { MP.rcStart = Pricing.phDate(new Date(Date.parse(D[0] + 'T00:00:00+08:00') + +x.dataset.cnav * 864e5).toISOString()); rhCalendar(); });
   document.querySelectorAll('[data-cf]').forEach(x => x.onclick = () => { MP.rcf2 = x.dataset.cf; rhCalendar(); });
   if ($('#rcBlock')) $('#rcBlock').onclick = () => { MP.cal = MP.cal || {}; blockSheet(U.map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })), PHT()); };
+}
+
+const rcViewSeg = () => `<div class="seg">${[['month', 'Month'], ['units', '2 weeks']].map(([k, l]) => `<button class="${(MP.rcv || 'month') === k ? 'on' : ''}" data-rcv="${k}">${l}</button>`).join('')}</div>`;
+const rcViewWire = () => document.querySelectorAll('[data-rcv]').forEach(x => x.onclick = () => { MP.rcv = x.dataset.rcv; rhCalendar(); });
+/* full month view: every booking as a bar across its days, week by week */
+function rhMonth() {
+  const td = PHT(), mo = MP.rcMonth || td.slice(0, 7), f = MP.rcf2 || 'all', uf = MP.rcu || '';
+  if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'calendar') rhCalendar(); }).catch(() => {}); }
+  const all = rhUnits().filter(u => u.kind !== 'tour'), U = all.filter(u => (f === 'all' || u.kind === f) && (!uf || u.it.id === uf));
+  const first = mo + '-01', dow = new Date(first + 'T12:00:00+08:00').getUTCDay(), g0 = addD(first, -((dow + 6) % 7)), nextMo = addD(addD(first, 32).slice(0, 7) + '-01', 0);
+  const weeks = []; for (let w = g0; w < nextMo; w = addD(w, 7)) weeks.push(Array.from({ length: 7 }, (_, i) => addD(w, i)));
+  const segs = rhSegs(U), shift = n => { const [y, m] = mo.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+  const title = new Date(first + 'T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
+  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-mnav="-1">‹</button><b class="rcrange">${title}</b><button class="btn ghost sm" data-mnav="1">›</button>${mo !== td.slice(0, 7) ? '<button class="btn ghost sm" data-mnav="0">Today</button>' : ''}${isAdm() ? '<button class="btn ghost sm" id="rcBlock">Block dates</button>' : ''}`;
+  const inMo = segs.filter(x => x.b && x.s < nextMo && x.e > first), count = new Set(inMo.map(x => x.b.ref)).size, nights = inMo.reduce((t, x) => { let n = 0; for (let d = x.s < first ? first : x.s; d < x.e && d < nextMo; d = addD(d, 1)) n++; return t + n; }, 0);
+  const cap = U.length * Number(addD(nextMo, -1).slice(8)), occ = cap ? Math.round(inMo.filter(x => x.t !== 'req').reduce((t, x) => { let n = 0; for (let d = x.s < first ? first : x.s; d < x.e && d < nextMo; d = addD(d, 1)) n++; return t + n; }, 0) / cap * 100) : 0;
+  const LANES = matchMedia('(max-width: 760px)').matches ? 3 : 4;
+  const week = W => { const a = W[0], z = addD(W[6], 1), ws = segs.filter(x => x.s < z && x.e > a), lanes = [], more = Array(7).fill(0), bars = [];
+    ws.forEach(x => { const c0 = Math.max(0, W.indexOf(x.s < a ? a : x.s)), c1 = x.e >= z ? 7 : W.indexOf(x.e); let L = lanes.findIndex(r => r.every(([p, q]) => c1 <= p || c0 >= q)); if (L < 0) { lanes.push([]); L = lanes.length - 1; } lanes[L].push([c0, c1]);
+      if (L >= LANES) { for (let c = c0; c < c1; c++) more[c]++; return; }
+      bars.push(`<button class="mbar ${x.t}${x.s < a ? ' cl' : ''}${x.e > z ? ' cr' : ''}" style="grid-column:${c0 + 1} / ${c1 + 1};grid-row:${L + 2}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : ''} title="${esc(x.u.it.name + ' · ' + x.label)}">${x.s >= a || c0 === 0 ? `<b>${esc(x.label)}</b><span>${esc(x.u.it.name)}</span>` : ''}</button>`); });
+    return `<div class="mweek" style="--ml:${LANES}">${W.map((d, i) => `<button class="mday ${d.slice(0, 7) !== mo ? 'out' : ''} ${d === td ? 'td' : ''} ${d === MP.rcDay ? 'sel' : ''}" style="grid-column:${i + 1}" data-mday="${d}"><em>${+d.slice(8)}</em>${more[i] ? `<small>+${more[i]} more</small>` : ''}</button>`).join('')}${bars.join('')}</div>`; };
+  $('#pbody').innerHTML = `<div class="mtools">${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}<select id="rcUnit"><option value="">All ${rhHas('rental') && !rhHas('stay') ? 'vehicles' : rhHas('stay') && !rhHas('rental') ? 'rooms' : 'units'} (${all.filter(u => f === 'all' || u.kind === f).length})</option>${all.filter(u => f === 'all' || u.kind === f).map(u => `<option value="${esc(u.it.id)}" ${uf === u.it.id ? 'selected' : ''}>${esc(u.it.name)}</option>`).join('')}</select>
+      <span class="mstats"><b>${count}</b> booking${count === 1 ? '' : 's'} · <b>${nights}</b> ${rhHas('stay') && !rhHas('rental') ? 'nights' : 'unit-days'} · <b>${occ}%</b> booked</span></div>
+    <div class="gclegend"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="done"></span>Finished <span class="blk"></span>Blocked / maintenance</div>
+    <div class="gcwrap"><div class="acard mcal"><div class="mhead">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>${weeks.map(week).join('')}</div><div class="acard gcside" id="gcSide"></div></div>`;
+  const dayList = d => { const on = segs.filter(x => x.s <= d && x.e > d), out = segs.filter(x => x.b && x.s === d), back = segs.filter(x => x.b && (x.u.kind === 'rental' ? addD(x.e, -1) : x.e) === d && x.s !== d);
+    const li = (x, why) => `<button class="mli ${x.t}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : ''}><i></i><span><b>${esc(x.label)}</b>${esc(x.u.it.name)}${why ? ' · ' + why : ''}</span></button>`;
+    const pick = rhHas('stay') && !rhHas('rental') ? ['Check-ins', 'Check-outs', 'Staying'] : ['Pickups & check-ins', 'Returns & check-outs', 'Out / in-house'];
+    $('#gcSide').innerHTML = `<h3>${new Date(d + 'T12:00:00+08:00').toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' })}</h3>
+      ${[[pick[0], out.map(x => li(x, rhTime(x.b.lines[0].start)))], [pick[1], back.map(x => li(x, rhTime(x.b.lines[0].end)))], [pick[2], on.filter(x => !out.includes(x) && !back.includes(x)).map(x => li(x, x.t === 'blk' ? '' : 'until ' + fmtD(x.u.kind === 'rental' ? addD(x.e, -1) : x.e).replace(/, \d{4}$/, '')))]].map(([h, l]) => `<div class="mgrp"><div class="gcgrp">${h} · ${l.length}</div>${l.join('') || '<p class="meta">None</p>'}</div>`).join('')}
+      <p class="meta">${U.length - new Set(on.map(x => x.u.it.id)).size} of ${U.length} free this day.</p>`;
+    document.querySelectorAll('#gcSide [data-gcb]').forEach(x => x.onclick = () => rhCalSide(x.dataset.gcb)); };
+  dayList(MP.rcDay && MP.rcDay.slice(0, 7) === mo ? MP.rcDay : mo === td.slice(0, 7) ? td : first);
+  document.querySelectorAll('.mcal [data-gcb]').forEach(x => x.onclick = e => { e.stopPropagation(); document.querySelectorAll('.mbar.sel').forEach(y => y.classList.remove('sel')); document.querySelectorAll(`.mbar[data-gcb="${x.dataset.gcb}"]`).forEach(y => y.classList.add('sel')); rhCalSide(x.dataset.gcb); });
+  document.querySelectorAll('[data-mday]').forEach(x => x.onclick = () => { MP.rcDay = x.dataset.mday; document.querySelectorAll('.mday.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); dayList(MP.rcDay); if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+  document.querySelectorAll('[data-mnav]').forEach(x => x.onclick = () => { MP.rcMonth = +x.dataset.mnav ? shift(+x.dataset.mnav) : td.slice(0, 7); MP.rcDay = null; rhMonth(); });
+  document.querySelectorAll('[data-cf]').forEach(x => x.onclick = () => { MP.rcf2 = x.dataset.cf; MP.rcu = ''; rhMonth(); });
+  $('#rcUnit').onchange = e => { MP.rcu = e.target.value; rhMonth(); };
+  if ($('#rcBlock')) $('#rcBlock').onclick = () => blockSheet(all.map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })), MP.rcDay || td);
+  rcViewWire();
 }
 
 /* ---------- Bookings & handover ---------- */
