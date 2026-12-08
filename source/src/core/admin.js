@@ -236,6 +236,24 @@
       S.forEach(function (x, i) { cat.tours.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, category: type === 'Service' ? 'service' : 'tour', name: x.name, location: a.address || town + ', Romblon', desc: x.desc || '', rate: x.price, rateUnit: x.unit === 'group' ? 'group' : 'person', maxPax: x.guests || 10, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false, durationHours: 2 }); }); }
   }
   /* listings sent by first-time merchants: approve (goes live, and the business counts as an approved merchant from now on) or send back with a note */
+  /* Merchants page: pause (hidden from customers for now), suspend (hidden; a serious problem), reactivate, or change the commission. A reason is always required and is recorded. */
+  A.adminBizStatus = async function (p) {
+    var who = await auth(p.token, 'super'), cat = await catalog(true), z = (cat.businesses || []).filter(function (b) { return b.id === p.bizId; })[0];
+    if (!z) err('Business not found.');
+    var reason = String(p.reason || '').trim().slice(0, 300); if (!reason) err('Give a reason. It is saved in the activity log and shown to the merchant.');
+    var act = p.op, txt;
+    if (act === 'pause' || act === 'suspend') { if (!z.hidden) z.hiddenByAdmin = true; z.hidden = true; z.adminStatus = act === 'pause' ? 'paused' : 'suspended'; z.adminReason = reason; z.adminAt = now();
+      txt = z.name + ' was ' + (act === 'pause' ? 'paused' : 'suspended') + ' by ' + (who.name || 'Super Admin') + '. Customers cannot see or order from it until it is reactivated. Reason: ' + reason; }
+    else if (act === 'activate') { if (!z.adminStatus) err(z.name + ' is not paused or suspended.'); if (z.hiddenByAdmin) delete z.hidden; delete z.hiddenByAdmin; delete z.adminStatus; delete z.adminReason; z.adminAt = now();
+      txt = z.name + ' was reactivated by ' + (who.name || 'Super Admin') + ' and is visible to customers again. Reason: ' + reason; }
+    else if (act === 'fee') { var f = p.platformFee || {}, v = +f.value; if (['percent', 'fixed'].indexOf(f.type) < 0 || !(v >= 0) || (f.type === 'percent' && v > 50)) err('Commission is 0–50% or a fixed amount.');
+      var old = z.platformFee || { type: 'percent', value: 10 }; z.platformFee = { type: f.type, value: Math.round(v * 100) / 100 };
+      txt = (who.name || 'Super Admin') + ' changed the commission for ' + z.name + ' from ' + (old.type === 'fixed' ? 'P' + old.value : old.value + '%') + ' to ' + (f.type === 'fixed' ? 'P' + z.platformFee.value : z.platformFee.value + '%') + '. Reason: ' + reason; }
+    else err('Unknown action.');
+    await env.db.kvPut('catalog', cat);
+    await event('admin', txt, ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id], act === 'fee' ? 'Your commission rate changed' : act === 'activate' ? 'Your store is live again' : 'Your store was ' + (act === 'pause' ? 'paused' : 'suspended'), '', who.email);
+    return { business: z, catalog: cat };
+  };
   A.adminListingQueue = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), out = [];
     [['stay', cat.stays], ['unit', cat.rentals.units], ['tour', cat.tours]].forEach(function (k) { k[1].forEach(function (x) { if (x.state === 'review') out.push({ kind: k[0], listing: x, biz: ((cat.businesses || []).filter(function (b) { return b.id === x.bizId; })[0] || {}).name || x.bizId }); }); });
