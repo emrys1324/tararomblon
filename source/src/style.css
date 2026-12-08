@@ -937,3 +937,8 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .ldadd{display:flex;gap:6px;margin-left:auto}.ldadd .btn{white-space:nowrap;padding:7px 11px;min-height:0}
 #ldBar #ldMsg{flex:1 1 auto;min-width:0}
 @media(max-width:520px){#ldBar .ldadd{order:-1;margin-left:0;width:100%;justify-content:flex-start}#ldBar .ldadd .btn{flex:1}}
+/* merchant menu search + category filter */
+.mtoolbar{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}.mtoolbar .msearch{flex:2 1 220px}
+.mtoolbar select{flex:1 1 180px;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.mfcount{margin:0 0 8px}.mfcount:empty{display:none}
+@media(max-width:520px){#ldBar:not(.dirty) #ldDiscard,#ldBar:not(.dirty) #ldSave{display:none}}
