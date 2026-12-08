@@ -224,11 +224,30 @@ function verifyCust(email, decision) {
   $('#vGo').onclick = async () => { try { await api('adminVerify', { token: ADM.token, email, decision, note: $('#vN') ? $('#vN').value : '' }); closeSheet(); toast('Customer ' + (decision === 'verified' ? 'verified' : 'rejected')); await reload(true); renderPortal(); } catch (x) { toast(x.message); } };
 }
 
+/* ---- new listings from first-time merchants: approve, or send back with a note ---- */
+async function listingQueue() {
+  const box = $('#lqBox'); if (!box) return; let q = [];
+  try { q = (await api('adminListingQueue', { token: ADM.token })).queue; } catch (x) { return; }
+  if (!$('#lqBox')) return;
+  if (!q.length) { box.innerHTML = ''; return; }
+  const what = { stay: 'Stay', unit: 'Vehicle', tour: 'Experience' };
+  box.innerHTML = `<div class="acard lq"><h3>New listings to approve · ${q.length}</h3><p class="hint">First-time merchants' listings wait here. Once a merchant has one approved listing, their next ones go live right away.</p>
+    ${q.map(({ kind, listing: x, biz }) => { const ph = (x.photos || []).concat(x.photo ? [x.photo] : []).filter(Boolean);
+      return `<details class="appd"><summary><b>${esc(x.name)}</b><span class="schip">${what[kind]}</span><span class="meta">${esc(biz)} · ${esc(x.town || '')} · ${peso(x.rate || x.dailyRate || 0)}${kind === 'stay' ? '/night' : ''} · sent ${esc(new Date(x.submitted || Date.now()).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }))}</span></summary>
+        <div class="kv">${[['Type', x.propertyType], ['Address', x.location], ['Guests', x.maxGuests], ['Bedrooms', x.bedrooms], ['Beds', x.beds], ['Bathrooms', x.baths], ['Check-in', x.checkInTime], ['Check-out', x.checkOutTime], ['Deposit', x.deposit ? peso(x.deposit) : ''], ['Instant book', x.instantBook === false ? 'No (request to book)' : 'Yes']].filter(r => r[1] != null && r[1] !== '').map(r => `<div><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>
+        ${x.desc ? `<p style="margin-top:10px;white-space:pre-line">${esc(x.desc)}</p>` : ''}${x.amenities ? `<p class="meta" style="white-space:pre-line"><b>Amenities</b>\n${esc(x.amenities)}</p>` : ''}${x.houseRules ? `<p class="meta" style="white-space:pre-line"><b>House rules</b>\n${esc(x.houseRules)}</p>` : ''}
+        ${ph.length ? `<div class="lbpv">${ph.map(p => `<span><img src="${esc(p)}"></span>`).join('')}</div>` : '<p class="meta">No photos yet.</p>'}
+        <div class="field mt"><label>Note to the merchant (needed to send back)</label><textarea rows="2" maxlength="500" data-lqn placeholder="e.g. Please add photos of the room and bathroom"></textarea></div>
+        <div class="rowbtns"><button class="btn ghost" data-lq="${kind}|${esc(x.id)}|0">Send back for changes</button><button class="btn" data-lq="${kind}|${esc(x.id)}|1">Approve &amp; publish</button></div></details>`; }).join('')}</div>`;
+  box.querySelectorAll('[data-lq]').forEach(b => b.onclick = async () => { const [kind, id, ok] = b.dataset.lq.split('|'), note = b.closest('details').querySelector('[data-lqn]').value;
+    try { await api('adminReviewListing', { token: ADM.token, kind, id, approve: ok === '1', note }); toast(ok === '1' ? 'Approved. It is live for customers now.' : 'Sent back to the merchant'); listingQueue(); } catch (x) { toast(x.message); } });
+}
 /* ---- Business applications (with platform fee and payout account) ---- */
 function vApps() {
+  setTimeout(listingQueue, 0);
   const A = bizApps().sort((a, b) => b.created.localeCompare(a.created));
   const F = [['type', 'Offers'], ['town', 'Town'], ['address', 'Address'], ['contactName', 'Contact'], ['position', 'Position'], ['phone', 'Mobile'], ['email', 'Email'], ['website', 'Facebook / website'], ['registration', 'DTI / SEC / CDA reg. no.'], ['permits', "Mayor's / Business permit"], ['capacity', 'Capacity'], ['priceRange', 'Price range'], ['startDate', 'Preferred start'], ['heardFrom', 'Heard from']];
-  P(`<div class="rowbtns"><span class="meta">${A.length} application${A.length === 1 ? '' : 's'} from the List Business page</span><button class="btn ghost sm" id="aDl">Download CSV</button></div>
+  P(`<div id="lqBox"></div><div class="rowbtns"><span class="meta">${A.length} application${A.length === 1 ? '' : 's'} from the List Business page</span><button class="btn ghost sm" id="aDl">Download CSV</button></div>
     <div class="rowbtns"><button class="btn ghost sm" onclick="document.querySelectorAll('details.appd').forEach(d=>d.open=true)">Expand all</button><button class="btn ghost sm" onclick="document.querySelectorAll('details.appd').forEach(d=>d.open=false)">Collapse all</button></div>
     ${A.map(a => { const pf = a.platformFee || { type: 'percent', value: 10 }; return `<details class="appd" ${AD.openApp === a.id ? 'open' : ''}><summary><b>${esc(a.businessName)}</b><span class="schip ${a.status === 'Approved' ? 'done' : a.status === 'Rejected' ? 'bad' : 'wait'}">${esc(a.status)}</span><span class="hint">${esc(a.type || '')} · ${esc(a.town || '')} · ${esc(a.contactName || '')} · ${dOnly(a.created)}</span></summary><div class="acard app" data-id="${a.id}"><p class="meta">Received ${dt(a.created)}${a.bizId ? ' · business ID ' + esc(a.bizId) : ''}</p>
       <div class="kv">${F.filter(f => a[f[0]]).map(f => `<div><span>${f[1]}</span><b>${esc(a[f[0]])}</b></div>`).join('')}</div>

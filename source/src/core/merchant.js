@@ -252,6 +252,7 @@
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), v = !!p.value;
     if (p.kind === 'store') { var st = Pricing.store(cat, who.bizId); if (!st) err('Listing not found.'); st.open = v; await env.db.kvPut('catalog', cat); return {}; }
     var it = findListing(cat, p.kind, p.id, who.bizId); if (!it) err('Listing not found.');
+    if (p.kind !== 'item' && it && it.state) err(it.state === 'review' ? 'This listing is waiting for Tara Romblon approval.' : it.state === 'draft' ? 'Send this draft first.' : 'Show this listing again first.');
     if (p.kind === 'item') { var F0 = Pricing.store(cat, who.bizId) || {}; it.available = v; if (v || !F0.resetDaily) delete it.offAt; else it.offAt = now(); } else it.active = v;   /* "reset daily" stores: switched off today = back on tomorrow morning */
     await env.db.kvPut('catalog', cat); return {};
   };
@@ -464,6 +465,79 @@
     await env.db.kvPut('catalog', cat);
     await event('listing', who.name + ' updated pricing for ' + (it.name || it.id), ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { listing: it };
+  };
+  /* ---------- merchants set up their own listings (stays now; vehicles and experiences next).
+     state: 'draft' (not sent), 'review' (waiting for Tara Romblon: first-time merchants), 'hidden' (merchant hid it); none = approved.
+     A listing that is not approved or is hidden is kept off the customer app with active:false. ---------- */
+  var STAY_TYPES = ['Room', 'Whole house', 'Villa', 'Apartment', 'Cottage', 'Cabin', 'Hostel bed', 'Tent / glamping'];
+  function lstList(cat, kind) { return kind === 'stay' ? cat.stays : kind === 'unit' ? cat.rentals.units : kind === 'tour' ? cat.tours : null; }
+  /* first-time merchant: no approved listing of any kind and no live food store yet */
+  function bizEstablished(cat, bizId) {
+    var mine = function (x) { return x.bizId === bizId && !x.state && (x.active !== false || !!x.approved); };
+    return cat.stays.some(mine) || cat.rentals.units.some(mine) || cat.tours.some(mine) || (cat.foods || []).some(function (f) { return f.bizId === bizId && f.items && f.items.length; }) || !!((cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}).established;
+  }
+  function stayContent(it, f, isNew) {
+    if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the listing a name (at least 3 letters).'); it.name = n; }
+    if (f.propertyType != null) { if (STAY_TYPES.indexOf(f.propertyType) < 0) err('Choose the type of place.'); it.propertyType = f.propertyType; }
+    if (f.town != null) it.town = str(f.town, 40);
+    if (f.location != null || isNew) { var l = str(f.location, 140); if (!l) err('Add the address or barangay.'); it.location = l; }
+    if (f.desc != null) it.desc = str(f.desc, 1500);
+    if (f.amenities != null) it.amenities = str(f.amenities, 1500);
+    if (f.houseRules != null) it.houseRules = str(f.houseRules, 1000);
+    ['maxGuests', 'bedrooms', 'beds', 'baths'].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0) || v > 99) err('Guests, bedrooms, beds and bathrooms must be between 0 and 99.'); it[k] = k === 'baths' ? Math.round(v * 2) / 2 : Math.floor(v); });
+    if (isNew && !(it.maxGuests >= 1)) err('How many guests can stay? At least 1.');
+    ['checkInTime', 'checkOutTime'].forEach(function (k) { if (f[k] != null && f[k] !== '') it[k] = str(f[k], 20); });
+    if (f.instantBook != null) it.instantBook = !!f.instantBook;
+  }
+  function upcomingFor(all, kind, id) { var t = env.today(), type = kind === 'unit' ? 'rental' : kind;
+    return all.filter(function (b) { return b.kind !== 'food' && Rules.CLOSED.indexOf(b.status) < 0 && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return l.type === type && l.itemId === id && String(l.end).slice(0, 10) >= t; }); }); }
+  A.mNewListing = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), kind = p.kind, L = lstList(cat, kind), f = p.fields || {};
+    if (kind !== 'stay') err('Adding this kind of listing is coming soon.');
+    var biz = (cat.businesses || []).filter(function (b) { return b.id === who.bizId; })[0] || {}, mineN = L.filter(function (x) { return x.bizId === who.bizId; }).length;
+    if (mineN >= 40) err('A business can have up to 40 listings of this kind.');
+    var id; do { id = (slug(f.name) || kind) + '-' + env.uuid().slice(0, 4); } while (L.some(function (x) { return x.id === id; }));
+    var it = { id: id, bizId: who.bizId, town: biz.town || '', photo: '', photos: [], promoPct: 0, active: false, created: now(), checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true };
+    stayContent(it, f, true);
+    EDITABLE.stay.forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
+    if (!(it.rate > 0)) err('Set the price per night.');
+    var est = bizEstablished(cat, who.bizId);
+    it.state = p.draft ? 'draft' : est ? '' : 'review'; if (!it.state) { delete it.state; it.active = true; } else if (it.state === 'review') it.submitted = now();
+    L.push(it); await env.db.kvPut('catalog', cat);
+    await event('listing', who.name + (it.state === 'review' ? ' sent a new listing for approval: ' : it.state === 'draft' ? ' saved a draft listing: ' : ' added a new listing: ') + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
+    return { listing: it, established: est };
+  };
+  /* edit the details of an own listing (any state). Prices still go through mListing. */
+  A.mListingInfo = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId);
+    if (!it || p.kind !== 'stay') err('Listing not found.');
+    stayContent(it, p.fields || {}, false); it.updated = now();
+    await env.db.kvPut('catalog', cat); return { listing: it };
+  };
+  /* to: 'hidden' | 'live' (show again) | 'submit' (send a draft: for approval, or live if already a merchant) | 'draft' (take back from review) */
+  A.mListingState = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId), to = p.to;
+    if (!it || !lstList(cat, p.kind)) err('Listing not found.');
+    if (to === 'hidden') { if (it.state === 'review' || it.state === 'draft') err('This listing is not live yet.'); it.state = 'hidden'; it.active = false; }
+    else if (to === 'live') { if (it.state !== 'hidden') err(it.state === 'review' ? 'This listing is waiting for Tara Romblon approval.' : 'Send this draft first.'); delete it.state; it.active = true; }
+    else if (to === 'submit') { if (it.state !== 'draft') err('Only a draft can be sent.'); if (!(it.rate > 0 || it.dailyRate > 0)) err('Set the price first.');
+      if (bizEstablished(cat, who.bizId)) { delete it.state; it.active = true; } else { it.state = 'review'; it.submitted = now(); delete it.reviewNote; } }
+    else if (to === 'draft') { if (it.state !== 'review') err('Only a listing waiting for approval can be taken back.'); it.state = 'draft'; }
+    else err('Unknown change.');
+    await env.db.kvPut('catalog', cat);
+    await event('listing', who.name + ({ hidden: ' hid ', live: ' showed again ', submit: it.state === 'review' ? ' sent for approval ' : ' published ', draft: ' took back ' })[to] + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
+    return { listing: it };
+  };
+  A.mRemoveListing = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), L = lstList(cat, p.kind), it = L && findListing(cat, p.kind, p.id, who.bizId);
+    if (!it) err('Listing not found.');
+    var up = upcomingFor(await allBookings(), p.kind, it.id);
+    if (up.length) err(it.name + ' has ' + up.length + ' upcoming booking' + (up.length > 1 ? 's' : '') + ' (' + up.slice(0, 3).map(function (b) { return b.ref; }).join(', ') + '). Hide it instead so no one new can book; you can remove it after these are done.');
+    L.splice(L.indexOf(it), 1); await env.db.kvPut('catalog', cat);
+    try { var ik = p.kind === 'stay' ? it.id : (p.kind === 'unit' ? 'rental:' : 'tour:') + it.id, d = (await env.db.kvGet('ical')) || {}; if (d[ik]) { delete d[ik]; await env.db.kvPut('ical', d); }
+      var B = (await env.db.kvGet('blocks')) || {}; if (B[it.id]) { delete B[it.id]; await env.db.kvPut('blocks', B); } } catch (x) { }
+    await event('listing', who.name + ' removed the listing ' + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
+    return { removed: it.id };
   };
   A.mTeam = async function (p) { var who = await auth(p.token, 'merchant'); return { team: teamOf(await staffAll(), who.bizId) }; };
   /* ---------- merchant self-signup: the onboarding wizard (Business → Documents → Payout → First listings → Review & submit).

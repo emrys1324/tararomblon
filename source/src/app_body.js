@@ -150,7 +150,10 @@ function openStay(id) {
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
     <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>
     <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc(st.checkInTime)} · check-out ${esc(st.checkOutTime)}</p>
-    <div class="amen"><b style="display:block;margin-bottom:4px">Amenities</b>${esc(st.amenities)}</div>
+    ${st.propertyType || st.bedrooms != null ? `<p class="meta">${[st.propertyType, st.bedrooms != null ? st.bedrooms + ' bedroom' + (st.bedrooms === 1 ? '' : 's') : '', st.beds != null ? st.beds + ' bed' + (st.beds === 1 ? '' : 's') : '', st.baths != null ? st.baths + ' bathroom' + (st.baths === 1 ? '' : 's') : ''].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
+    ${st.desc ? `<p class="sdesc">${esc(st.desc)}</p>` : ''}
+    ${st.amenities ? `<div class="amen"><b style="display:block;margin-bottom:4px">Amenities</b>${esc(st.amenities)}</div>` : ''}
+    ${st.houseRules ? `<div class="amen"><b style="display:block;margin-bottom:4px">House rules</b>${esc(st.houseRules)}</div>` : ''}
     <input type="hidden" id="bIn" value="${S.sIn}"><input type="hidden" id="bOut" value="${S.sOut}">
     <div class="rpick" id="bPick"></div>
     <div class="field mt"><label>Number of guests</label><select id="bG">${Array.from({ length: st.maxGuests }, (_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(+S.guests, st.maxGuests) ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('')}</select></div>

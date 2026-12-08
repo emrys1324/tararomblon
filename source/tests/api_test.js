@@ -367,6 +367,42 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
 
   console.log('Merchant Admin edits prices; tours bookable');
   const lito = await staffLogin('lito@k.ph', 'merchant');
+  console.log('Merchants set up their own stays: first-time merchants need approval, then new listings go live right away');
+  {
+    const kvC = () => DB.kv.find(r => r.key === 'catalog').value, stayOf = id => kvC().stays.find(x => x.id === id);
+    const base = { name: 'River Cabin', propertyType: 'Cabin', town: 'San Jose', location: 'Brgy. Poblacion', maxGuests: 3, bedrooms: 1, beds: 2, baths: 1, amenities: 'Wi-Fi\nKayak', rate: 1800, deposit: 500 };
+    await fails('mNewListing', { token: lito, kind: 'stay', fields: Object.assign({}, base, { name: 'X' }) }, /name/);
+    await fails('mNewListing', { token: lito, kind: 'stay', fields: Object.assign({}, base, { rate: 0 }) }, /price per night/);
+    await fails('mNewListing', { token: lito, kind: 'stay', fields: Object.assign({}, base, { propertyType: 'Castle' }) }, /type of place/);
+    const n1 = await ok('mNewListing', { token: lito, kind: 'stay', fields: base }), id1 = n1.listing.id;
+    assert(n1.established === false && stayOf(id1).state === 'review' && stayOf(id1).active === false && stayOf(id1).bizId === 'cantingas' && stayOf(id1).beds === 2, 'first-time merchant: the new stay waits for Tara Romblon approval and is hidden from customers');
+    await fails('mAvailability', { token: lito, kind: 'stay', id: id1, value: true }, /waiting for Tara Romblon approval/);
+    await fails('mListingState', { token: lito, kind: 'stay', id: id1, to: 'live' }, /waiting for Tara Romblon approval/);
+    await fails('mListingInfo', { token: await staffLogin('mgr@baybayin.ph', 'merchant'), kind: 'stay', id: id1, fields: { name: 'Taken over' } }, /not found/);
+    const q1 = await ok('adminListingQueue', { token: admin }); assert(q1.queue.some(x => x.listing.id === id1 && x.biz === 'Cantingas Kayaks'), 'Super Admin sees it in New listings to approve');
+    await fails('adminListingQueue', { token: lito }, /./);
+    await fails('adminReviewListing', { token: admin, kind: 'stay', id: id1, approve: false, note: '' }, /what to change/);
+    await ok('adminReviewListing', { token: admin, kind: 'stay', id: id1, approve: false, note: 'Please add photos' });
+    assert(stayOf(id1).state === 'draft' && stayOf(id1).reviewNote === 'Please add photos', 'sent back as a draft with the note');
+    await ok('mListingInfo', { token: lito, kind: 'stay', id: id1, fields: { desc: 'Quiet cabin by the river', houseRules: 'No smoking' } });
+    await ok('mListingState', { token: lito, kind: 'stay', id: id1, to: 'submit' }); assert(stayOf(id1).state === 'review' && !stayOf(id1).reviewNote, 'merchant fixes it and sends it again');
+    await ok('adminReviewListing', { token: admin, kind: 'stay', id: id1, approve: true });
+    assert(!stayOf(id1).state && stayOf(id1).active === true && stayOf(id1).desc === 'Quiet cabin by the river' && kvC().businesses.find(b => b.id === 'cantingas').established, 'approved: live for customers, and the business is now an approved merchant');
+    const n2 = await ok('mNewListing', { token: lito, kind: 'stay', fields: Object.assign({}, base, { name: 'Family Room' }) }), id2 = n2.listing.id;
+    assert(n2.established === true && !stayOf(id2).state && stayOf(id2).active === true, 'approved merchant: the next listing goes live right away');
+    const n3 = await ok('mNewListing', { token: lito, kind: 'stay', fields: Object.assign({}, base, { name: 'Loft draft' }), draft: true });
+    assert(stayOf(n3.listing.id).state === 'draft', 'merchant can save a draft first');
+    await ok('mListingState', { token: lito, kind: 'stay', id: n3.listing.id, to: 'submit' }); assert(!stayOf(n3.listing.id).state && stayOf(n3.listing.id).active, 'publishing a draft is immediate for an approved merchant');
+    /* a booked listing can only be hidden */
+    DB.bookings.push({ id: 'TSTUP', data: { ref: 'TSTUP', kind: 'stay', bizId: 'cantingas', status: 'Payment Confirmed', lines: [{ type: 'stay', itemId: id2, start: ph(20), end: ph(22) }], history: [] } });
+    await fails('mRemoveListing', { token: lito, kind: 'stay', id: id2 }, /upcoming booking.*Hide it instead/);
+    await ok('mListingState', { token: lito, kind: 'stay', id: id2, to: 'hidden' }); assert(stayOf(id2).state === 'hidden' && stayOf(id2).active === false, 'hidden: customers cannot book it');
+    await ok('mListingState', { token: lito, kind: 'stay', id: id2, to: 'live' }); assert(!stayOf(id2).state && stayOf(id2).active, 'shown again');
+    DB.bookings.splice(DB.bookings.findIndex(r => r.id === 'TSTUP'), 1);
+    for (const id of [id1, id2, n3.listing.id]) await ok('mRemoveListing', { token: lito, kind: 'stay', id });
+    assert(![id1, id2, n3.listing.id].some(stayOf), 'listings with no upcoming bookings are removed');
+    const bz = kvC().businesses.find(b => b.id === 'cantingas'); delete bz.established;   /* leave the rest of the run as before */
+  }
   await ok('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { rate: 800, promoPct: 10, deposit: 500 } });
   await fails('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { promoPct: 95 } }, /at most 90/);
   await fails('mListing', { token: lito, kind: 'stay', id: 'hiraya', fields: { rate: 1 } }, /not found/);

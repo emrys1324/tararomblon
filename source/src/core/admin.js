@@ -235,6 +235,21 @@
     if (type === 'Tour' || type === 'Service') { cat.tours = cat.tours.filter(function (t) { return t.bizId !== bid; });
       S.forEach(function (x, i) { cat.tours.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, category: type === 'Service' ? 'service' : 'tour', name: x.name, location: a.address || town + ', Romblon', desc: x.desc || '', rate: x.price, rateUnit: x.unit === 'group' ? 'group' : 'person', maxPax: x.guests || 10, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false, durationHours: 2 }); }); }
   }
+  /* listings sent by first-time merchants: approve (goes live, and the business counts as an approved merchant from now on) or send back with a note */
+  A.adminListingQueue = async function (p) {
+    await auth(p.token, 'super'); var cat = await catalog(), out = [];
+    [['stay', cat.stays], ['unit', cat.rentals.units], ['tour', cat.tours]].forEach(function (k) { k[1].forEach(function (x) { if (x.state === 'review') out.push({ kind: k[0], listing: x, biz: ((cat.businesses || []).filter(function (b) { return b.id === x.bizId; })[0] || {}).name || x.bizId }); }); });
+    return { queue: out.sort(function (a, b) { return String(a.listing.submitted) < String(b.listing.submitted) ? -1 : 1; }) };
+  };
+  A.adminReviewListing = async function (p) {
+    var who = await auth(p.token, 'super'), cat = await catalog(true), L = p.kind === 'stay' ? cat.stays : p.kind === 'unit' ? cat.rentals.units : p.kind === 'tour' ? cat.tours : [], it = L.filter(function (x) { return x.id === p.id; })[0];
+    if (!it || it.state !== 'review') err('This listing is not waiting for approval.');
+    if (p.approve) { delete it.state; delete it.reviewNote; it.active = true; it.approved = now(); var bz = (cat.businesses || []).filter(function (b) { return b.id === it.bizId; })[0]; if (bz) bz.established = true; }
+    else { var note = String(p.note || '').trim().slice(0, 500); if (!note) err('Tell the merchant what to change.'); it.state = 'draft'; it.reviewNote = note; }
+    await env.db.kvPut('catalog', cat);
+    await event('listing', p.approve ? it.name + ' was approved and is now live for customers.' : it.name + ' needs changes before it can go live: ' + it.reviewNote, ['super', 'biz:' + it.bizId], '', it.bizId, ['biz:' + it.bizId], p.approve ? 'Your listing is live' : 'Your listing needs changes', '', who.email);
+    return { listing: it };
+  };
   A.adminApproveApplication = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
     if (a.status === 'Approved') err('Already approved.');
