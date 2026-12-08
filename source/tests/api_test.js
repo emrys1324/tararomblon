@@ -427,6 +427,29 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(unitOf(f1.listing.id).state === 'review' && unitOf(f1.listing.id).active === false, 'a first-time merchant\'s vehicle waits for Tara Romblon approval');
     const fq = await ok('adminListingQueue', { token: admin }); assert(fq.queue.some(x => x.kind === 'unit' && x.listing.id === f1.listing.id), 'it shows in the Super Admin queue as a vehicle');
     await ok('mRemoveListing', { token: lito, kind: 'unit', id: f1.listing.id });
+
+    console.log('Operators set up their own experiences, with a stand-alone price and packages');
+    const tourOf = id => kvC().tours.find(x => x.id === id), d0 = ph(40);
+    const E = { name: 'Blue Hole Day Trip', category: 'tour', location: 'Port', desc: 'Boat trip', highlights: 'Swim\nSnorkel', includes: 'Boat\nGuide', excludes: 'Lunch', bring: 'Towel', times: ['08:00', '7:00'], durationHours: 8, minPax: 2, maxPax: 12, rateUnit: 'person', standalone: true, rate: 1500,
+      packages: [{ name: 'Tour + lunch', rate: 1950, rateUnit: 'person', includes: 'Lunch' }, { name: 'Private boat', rate: 12000, rateUnit: 'group', maxPax: 10 }] };
+    await fails('mNewListing', { token: bm, kind: 'tour', fields: Object.assign({}, E, { times: [] }) }, /start time/);
+    await fails('mNewListing', { token: bm, kind: 'tour', fields: Object.assign({}, E, { times: ['25:00'] }) }, /08:00/);
+    await fails('mNewListing', { token: bm, kind: 'tour', fields: Object.assign({}, E, { rate: 0 }) }, /stand-alone price/);
+    await fails('mNewListing', { token: bm, kind: 'tour', fields: Object.assign({}, E, { standalone: false, packages: [] }) }, /at least one package/);
+    await fails('mNewListing', { token: bm, kind: 'tour', fields: Object.assign({}, E, { packages: [{ name: 'Lunch', rate: 0 }] }) }, /price for the package/);
+    await fails('mNewListing', { token: bm, kind: 'tour', fields: Object.assign({}, E, { minPax: 20 }) }, /minimum group size/);
+    const e1 = await ok('mNewListing', { token: bm, kind: 'tour', fields: E }), t1 = tourOf(e1.listing.id), [pL, pP] = t1.packages;
+    assert(t1.active && !t1.state && t1.times === '07:00,08:00' && t1.packages.length === 2 && pL.id && pP.maxPax === 10 && t1.highlights === 'Swim\nSnorkel', 'an approved operator publishes an experience with 2 packages');
+    const T = l => Pricing.tour(kvC(), Object.assign({ itemId: t1.id, date: d0, time: '08:00', pax: 3 }, l));
+    assert(T({}).total === 4500 && T({}).pkg === '' && T({}).label === 'Blue Hole Day Trip', 'stand-alone: 3 x 1,500');
+    assert(T({ pkg: pL.id }).total === 5850 && T({ pkg: pL.id }).label === 'Blue Hole Day Trip · Tour + lunch' && T({ pkg: pL.id }).pkgName === 'Tour + lunch', 'package per person: 3 x 1,950, named on the booking');
+    assert(T({ pkg: pP.id, pax: 8 }).total === 12000 && T({ pkg: pP.id, pax: 8 }).rateUnit === 'group', 'package per group: one price for the boat');
+    assert(/between 2 and 10/.test(T({ pkg: pP.id, pax: 11 }).error) && /at least 2|between 2/.test(T({ pax: 1 }).error) && /no longer offered/.test(T({ pkg: 'nope' }).error), 'group size limits and unknown packages are checked');
+    const bk = Pricing.booking(kvC(), [{ type: 'tour', itemId: t1.id, pkg: pL.id, date: d0, time: '07:00', pax: 2 }]); assert(bk.lines[0].pkg === pL.id && bk.lines[0].total === 3900, 'the package stays on the booking line');
+    await ok('mListingInfo', { token: bm, kind: 'tour', id: t1.id, fields: { standalone: false, packages: [{ id: pL.id, name: 'Tour + lunch', rate: 2000, rateUnit: 'person' }, { id: pP.id, name: 'Private boat', rate: 12000, rateUnit: 'group', maxPax: 10 }] } });
+    assert(tourOf(t1.id).packages[0].id === pL.id && tourOf(t1.id).rate === 2000 && /Choose a package/.test(T({}).error) && T({ pkg: pL.id }).total === 6000, 'packages only: stand-alone off, "from" price = cheapest package, ids kept');
+    await fails('mListingInfo', { token: bm, kind: 'tour', id: t1.id, fields: { packages: [] } }, /at least one package/);
+    await ok('mRemoveListing', { token: bm, kind: 'tour', id: t1.id }); assert(!tourOf(t1.id), 'experience removed');
   }
   await ok('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { rate: 800, promoPct: 10, deposit: 500 } });
   await fails('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { promoPct: 95 } }, /at most 90/);

@@ -100,18 +100,27 @@ var Pricing = {
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */
+  /* Experience: the stand-alone price, or one of the operator's packages (each with its own price, duration and group size) */
+  tourPkg: function (t, id) { return id ? ((t && t.packages) || []).filter(function (p) { return p.id === id; })[0] || null : null; },
+  tourFrom: function (t) { var o = (t.standalone === false ? [] : [{ rate: +t.rate, rateUnit: t.rateUnit }]).concat((t.packages || []).map(function (p) { return { rate: +p.rate, rateUnit: p.rateUnit || t.rateUnit }; })).filter(function (x) { return x.rate > 0; });
+    o.sort(function (a, b) { return a.rate - b.rate; }); return o[0] || { rate: +t.rate || 0, rateUnit: t.rateUnit }; },
   tour: function (cat, l) {
     var t = Pricing.find(cat.tours, l.itemId);
     if (!t || !t.active) return { error: 'This tour or service is not available.' };
+    var pk = Pricing.tourPkg(t, l.pkg);
+    if (l.pkg && !pk) return { error: 'That package is no longer offered. Please choose another.' };
+    if (!pk && t.standalone === false && (t.packages || []).length) return { error: 'Choose a package.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(l.date || ''))) return { error: 'Choose a date.' };
     var times = String(t.times || '08:00').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     var time = l.time || times[0] || '08:00';
     if (times.length && times.indexOf(time) < 0) return { error: 'Choose one of the available start times.' };
-    var pax = Math.floor(+l.pax || 0), max = Math.max(1, +t.maxPax || 1);
-    if (pax < 1 || pax > max) return { error: 'Number of ' + (t.category === 'service' ? 'persons' : 'guests') + ' must be between 1 and ' + max + '.' };
-    var list = t.rateUnit === 'group' ? +t.rate : +t.rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
-    return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name, category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, (+t.durationHours || 1) * 60)), date: l.date, time: time,
-      pax: pax, rate: +t.rate, rateUnit: t.rateUnit || 'person', promoPct: pr, listTotal: list, total: Pricing.off(list, pr), deposit: +t.deposit || 0 };
+    var pax = Math.floor(+l.pax || 0), max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
+    if (pax < 1 || pax > max) return { error: 'Number of ' + who + ' must be between ' + min + ' and ' + max + '.' };
+    if (pax < min) return { error: 'This needs at least ' + min + ' ' + who + '.' };
+    var rate = pk ? +pk.rate : +t.rate, unit = (pk && pk.rateUnit) || t.rateUnit || 'person', hours = +(pk && pk.durationHours) || +t.durationHours || 1;
+    var list = unit === 'group' ? rate : rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
+    return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name + (pk ? ' · ' + pk.name : ''), pkg: pk ? pk.id : '', pkgName: pk ? pk.name : '', category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, hours * 60)), date: l.date, time: time,
+      pax: pax, rate: rate, rateUnit: unit, promoPct: pr, listTotal: list, total: Pricing.off(list, pr), deposit: +t.deposit || 0 };
   },
 
   /* Booking (stays + rentals): sum of lines; downpayment % due now; security deposits paid at pick-up */

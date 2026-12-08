@@ -505,7 +505,7 @@ function tourCard(t) {
   const pr = Pricing.promo(t);
   return `<button class="card" onclick="openTour('${t.id}')"><div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div>
   <div class="cbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3><span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
-  <div class="price">${pr ? `<span class="was">${peso(t.rate)}</span>` : ''}<b>${peso(Pricing.off(t.rate, pr))}</b> / ${t.rateUnit === 'group' ? 'group' : 'person'}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div></div></button>`;
+  <div class="price">${(f => `${(t.packages || []).length ? '<span class="meta">from</span> ' : ''}${pr ? `<span class="was">${peso(f.rate)}</span>` : ''}<b>${peso(Pricing.off(f.rate, pr))}</b> / ${f.rateUnit === 'group' ? 'group' : 'person'}`)(Pricing.tourFrom(t))}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div></div></button>`;
 }
 function renderTours() {
   const el = $('#toursBody'); if (!el) return;
@@ -521,18 +521,30 @@ function renderTours() {
 }
 function openTour(id) {
   const t = CAT.tours.find(x => x.id === id); if (!t) return;
-  const times = String(t.times || '08:00').split(',').map(x => x.trim()).filter(Boolean), pax = t.category === 'service' ? 'persons' : 'guests';
+  const times = String(t.times || '08:00').split(',').map(x => x.trim()).filter(Boolean), pax = t.category === 'service' ? 'persons' : 'guests', pr = Pricing.promo(t);
+  const opts = (t.standalone === false ? [] : [{ id: '', name: (t.packages || []).length ? (t.category === 'service' ? 'Service only' : 'Tour only') : '', rate: +t.rate, rateUnit: t.rateUnit, durationHours: t.durationHours, maxPax: t.maxPax, desc: '' }]).concat(t.packages || []);
+  const lines = x => String(x || '').split('\n').map(y => y.trim()).filter(Boolean), list = (h, x, cls) => lines(x).length ? `<div class="tlist ${cls || ''}"><b>${h}</b><ul>${lines(x).map(y => `<li>${esc(y)}</li>`).join('')}</ul></div>` : '';
+  const hrs = h => { h = +h || 1; return h >= 24 && h % 24 === 0 ? (h / 24) + ' day' + (h > 24 ? 's' : '') : h + ' hour' + (h !== 1 ? 's' : ''); };
+  const priceOf = o => `${pr ? `<span class="was">${peso(o.rate)}</span> ` : ''}<b>${peso(Pricing.off(o.rate, pr))}</b> / ${(o.rateUnit || t.rateUnit) === 'group' ? 'group' : 'person'}`;
   openSheet(`<div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div><div class="sbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
-    <p class="meta" style="margin-top:4px;white-space:pre-line">${esc(t.desc || '')}</p>${t.location ? `<p class="hint">${ic('pin', 14)} ${esc(t.location)}</p>` : ''}
-    <p class="hint">${(+t.durationHours || 1)} hour${+t.durationHours > 1 ? 's' : ''} · up to ${t.maxPax} ${pax}${t.deposit ? ' · ' + peso(t.deposit) + ' refundable deposit' : ''}</p>
+    <p class="hint">${ic('cal', 14)} ${hrs(t.durationHours)} · ${+t.minPax > 1 ? t.minPax + '–' : 'up to '}${t.maxPax} ${pax}${t.deposit ? ' · ' + peso(t.deposit) + ' refundable deposit' : ''}</p>
+    <p class="meta" style="margin-top:4px;white-space:pre-line">${esc(t.desc || '')}</p>
+    ${list('Highlights', t.highlights, 'hl')}
+    ${t.location ? `<p class="hint">${ic('pin', 14)} <b>Meeting point:</b> ${esc(t.location)}</p>` : ''}
+    ${opts.length > 1 || (t.packages || []).length ? `<div class="field mt"><label>Choose ${(t.packages || []).length && t.standalone !== false ? 'an option' : 'a package'}</label><div class="pkgs">${opts.map((o, k) => `<label class="pkg"><input type="radio" name="tpk" value="${esc(o.id)}" ${k === 0 ? 'checked' : ''}><span><b>${esc(o.name)}</b><em>${priceOf(o)}</em>${o.desc ? `<small>${esc(o.desc)}</small>` : ''}${o.includes ? `<small>${ic('check', 12)} ${esc(o.includes)}</small>` : ''}${o.durationHours && +o.durationHours !== +t.durationHours ? `<small>${hrs(o.durationHours)}</small>` : ''}${o.maxPax && +o.maxPax !== +t.maxPax ? `<small>Up to ${o.maxPax} ${pax}</small>` : ''}</span></label>`).join('')}</div></div>` : ''}
+    <div class="tcols">${list('Included', t.includes, 'inc')}${list('Not included', t.excludes, 'exc')}</div>${list('What to bring', t.bring)}
     <div class="row2 mt"><div class="field"><label>Date</label><input type="date" id="tD" min="${today}" value="${addDays(today, 1)}"></div><div class="field"><label>Start time</label><select id="tT">${times.map(x => `<option value="${x}">${fmtT(x)}</option>`).join('')}</select></div></div>
-    <div class="field mt"><label>Number of ${pax}</label><select id="tP">${Array.from({ length: Math.max(1, +t.maxPax || 1) }, (_, i) => `<option value="${i + 1}" ${i === 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></div>
+    <div class="field mt"><label>Number of ${pax}</label><select id="tP"></select></div>
     <div class="sum" id="tSum"></div>${rentGateHtml(true, 'tour')}<div class="err" id="tErr"></div><button class="btn full mt" id="tAdd">Add to cart</button></div>`);
-  const line = () => ({ type: 'tour', itemId: id, date: $('#tD').value, time: $('#tT').value, pax: +$('#tP').value });
+  const pkg = () => { const r = document.querySelector('[name=tpk]:checked'); return r ? r.value : ''; };
+  const paxOpts = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, max = Math.max(1, +o.maxPax || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), cur = +($('#tP').value || Math.max(min, 2));
+    $('#tP').innerHTML = Array.from({ length: max - min + 1 }, (_, i) => i + min).map(n => `<option value="${n}" ${n === Math.min(max, Math.max(min, cur)) ? 'selected' : ''}>${n}</option>`).join(''); };
+  const line = () => ({ type: 'tour', itemId: id, pkg: pkg(), date: $('#tD').value, time: $('#tT').value, pax: +$('#tP').value });
   const calc = () => { const l = line(), q = Pricing.tour(CAT, l); if (q.error) { $('#tSum').innerHTML = ''; $('#tErr').textContent = q.error; $('#tAdd').disabled = true; return; }
     const busy = isBusy('tour', id, q.start, q.end); $('#tErr').textContent = busy ? 'That time is already booked. Choose another date or time.' : ''; $('#tAdd').disabled = busy;
-    $('#tSum').innerHTML = `<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
-  ['tD', 'tT', 'tP'].forEach(x => $('#' + x).onchange = calc); calc();
+    $('#tSum').innerHTML = `${q.pkgName ? `<div class="l"><span>${esc(q.pkgName)}</span><span>${peso(q.rate)} / ${q.rateUnit === 'group' ? 'group' : 'person'}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
+  document.querySelectorAll('[name=tpk]').forEach(r => r.onchange = () => { paxOpts(); calc(); });
+  ['tD', 'tT', 'tP'].forEach(x => $('#' + x).onchange = calc); paxOpts(); calc();
   $('#tAdd').onclick = () => { cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
 }
 
@@ -553,7 +565,7 @@ function renderBadges() {
 function bookingLineHtml(c) {
   if (c.type === 'tour') {
     const t = CAT.tours.find(x => x.id === c.itemId), q = Pricing.tour(CAT, c);
-    return `<div class="citem"><div class="ci">${t && t.photo ? `<img src="${esc(t.photo)}">` : ic('boat', 22)}</div><div class="cx"><b>${esc(t ? t.name : 'Unavailable')}</b><div class="d">${q.ok ? fmtDT(q.start) : esc(c.date)} · ${c.pax} ${t && t.category === 'service' ? 'person' : 'guest'}${c.pax > 1 ? 's' : ''}</div>${q.error ? `<div class="err">${q.error}</div>` : ''}<button class="rm" onclick="rmB('${c.uid}')">Remove</button></div><b>${q.ok ? peso(q.total) : ''}</b></div>`;
+    return `<div class="citem"><div class="ci">${t && t.photo ? `<img src="${esc(t.photo)}">` : ic('boat', 22)}</div><div class="cx"><b>${esc(t ? t.name : 'Unavailable')}</b>${q.pkgName ? `<div class="d">${esc(q.pkgName)}</div>` : ''}<div class="d">${q.ok ? fmtDT(q.start) : esc(c.date)} · ${c.pax} ${t && t.category === 'service' ? 'person' : 'guest'}${c.pax > 1 ? 's' : ''}</div>${q.error ? `<div class="err">${q.error}</div>` : ''}<button class="rm" onclick="rmB('${c.uid}')">Remove</button></div><b>${q.ok ? peso(q.total) : ''}</b></div>`;
   }
   if (c.type === 'stay') {
     const st = CAT.stays.find(s => s.id === c.itemId), q = Pricing.stay(CAT, c);

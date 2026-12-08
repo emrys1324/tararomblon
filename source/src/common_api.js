@@ -13,7 +13,7 @@ async function api(action, data) {
   return j;
 }
 const DemoStore = {
-  KEY: 'tr8_demo', d: null,
+  KEY: 'tr9_demo', d: null,
   load() { this.d = store(this.KEY); if (!this.d) { this.d = { tables: {}, kv: {}, files: {}, cache: {} }; demoSeed(this.d); store(this.KEY, this.d); } },
   save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.d)); } catch (e) { } }
 };
@@ -99,6 +99,18 @@ function demoSeed(d) {
     { id: 'dc-2', code: 'KAPE20', name: 'Coffee break', desc: 'P20 off Pahuway Café orders of P150 or more', bizIds: ['pahuway'], type: 'fixed', value: 20, minOrder: 150, maxDiscount: 0, maxUses: 100, onePerCustomer: false, fundedBy: 'merchant', validFrom: '', validTo: '', active: true, created: at(-5, 9) }];
   T('applications', { id: 'app-2', appType: 'rider', created: at(0, 9, 20), status: 'New', adminNotes: '', name: 'Paolo Fabila', phone: '0920 555 0404', email: 'paolo@rider.demo', address: 'Brgy. Cabolutan, San Agustin', town: 'San Agustin', vehicle: 'Honda XRM 125', plate: '789 GHI', licenseNo: 'N03-22-998877', licenseExpiry: day(500), experience: '2 years delivering for a local grocery.', availability: 'Weekdays 10 AM - 8 PM', heardFrom: 'Friend', licenseFile: 'file-lic-3', bank: { accountName: 'Paolo Fabila', bank: 'GCash', accountNo: '0920 555 0404' }, photos: [] });
   T('applications', { id: 'app-3', appType: 'business', created: at(0, 10), status: 'New', adminNotes: '', platformFee: { type: 'percent', value: 10 }, businessName: 'Cantingas River Tours', type: 'Tour', town: 'San Jose', address: 'Brgy. Busay, San Jose', contactName: 'Lito Gadon', position: 'Owner', phone: '0918 555 0505', email: 'lito@tours.demo', website: '', registration: 'DTI 7654321', permits: 'BP-2026-0112', capacity: '12', priceRange: 'P800 / person', description: 'Half-day kayak and river tour with local guide, snacks included.', startDate: day(14), heardFrom: 'Facebook', photos: [], bank: { accountName: 'Lito Gadon', bank: 'GCash', accountNo: '0918 555 0505' } });
+  /* demo only: a tour operator with a sample experience (stand-alone price + packages), and Things to do switched on */
+  const dcat = clone(DEFAULT_CATALOG); dcat.settings = Object.assign({}, dcat.settings, { toursLive: true });
+  dcat.businesses.push({ id: 'islatours', name: 'Isla Tours Romblon', type: 'Tour', town: 'Romblon', email: '', phone: '', active: true, platformFee: { type: 'percent', value: 10 } });
+  dcat.tours = (dcat.tours || []).concat([{ id: 'bluehole-1day', bizId: 'islatours', category: 'tour', name: '1 Day Blue Hole Tour', town: 'Romblon', location: 'Romblon port, beside the ticket office',
+    desc: 'A full-day boat trip to the Blue Hole. Swim and snorkel in its deep blue water, then stop at a white-sand beach for lunch and a rest before heading back. Sample listing: the operator sets the real details.',
+    highlights: 'Swim and snorkel in the Blue Hole\nCoral garden snorkeling stop\nWhite-sand beach break on the way back',
+    includes: 'Boat transfer\nLicensed tour guide\nLife vest\nEnvironmental fee', excludes: 'Snorkel gear rental (₱150)\nLunch (included in Tour + lunch)\nTips', bring: 'Swimwear and towel\nReef-safe sunscreen\nWater and cash for snacks',
+    times: '07:00,08:00', durationHours: 8, minPax: 2, maxPax: 12, rate: 1500, rateUnit: 'person', standalone: true, deposit: 0, promoPct: 0, photo: '', active: true,
+    packages: [{ id: 'with-lunch', name: 'Tour + lunch', desc: 'Most popular', includes: 'Everything in the tour, snorkel gear and a grilled seafood lunch', rate: 1950, rateUnit: 'person' },
+      { id: 'private-boat', name: 'Private boat', desc: 'Just your group, flexible start time', includes: 'Private boat and guide, snorkel gear and lunch for everyone', rate: 12000, rateUnit: 'group', maxPax: 10 }] }]);
+  d.kv.catalog = dcat;
+  T('staff', { id: 'admin@tours.demo', email: 'admin@tours.demo', name: 'Isla Tours Admin', role: 'manager', bizId: 'islatours', phone: '0917 555 0130', tokens: [], available: false, lastSeen: '' });
 }
 
 /* ================= SHEETS, CSV & SHARED UI ================= */
