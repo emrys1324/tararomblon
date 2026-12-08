@@ -77,8 +77,10 @@ function progressBar(b, staff) {
   return `<div class="prog ${mood}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${esc(L(b.status))}">
     <div class="ptrack"><div class="pfill" style="width:${pct}%"></div>${vis.map((s, k) => `<span class="pdot ${k <= i && !bad ? 'on' : ''}" style="left:${k / last * 100}%" title="${esc(L(s))}"></span>`).join('')}
       <span class="prider" style="left:${pct}%">${ic(done ? 'check' : icon, 18)}</span>${b.kind === 'food' && b.fulfillment === 'delivery' ? `<span class="phome">${ic('home', 14)}</span>` : ''}</div>
-    <div class="pnow"><b>${esc(bad ? b.status : L(b.status))}</b>${bad ? '' : done ? '' : `<span>Step ${i + 1} of ${f.length}${nx ? ' · next: ' + esc(L(nx)) : ''}</span>`}</div>${bad || done || (!staff && b.status === 'Finding Rider') ? '' : etaLine(b)}</div>`;
+    <div class="pnow"><b>${esc(bad ? b.status : L(b.status))}</b>${bad ? '' : done ? '' : `<span>Step ${i + 1} of ${f.length}${nx ? ' · next: ' + esc(L(nx)) : ''}</span>`}</div>${bad || done || (!staff && b.status === 'Finding Rider') ? '' : etaLine(b)}${b.pickupAt && !bad && !done ? pickupLine(b) : ''}</div>`;
 }
+/* pre-orders: the pick-up time the customer chose */
+function pickupLine(b) { const d = new Date(b.pickupAt), same = d.toDateString() === new Date().toDateString(); return `<div class="peta pre">${ic('cal', 14)} Scheduled pick-up <b>${same ? 'today' : d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</b></div>`; }
 /* estimated delivery time window for a food delivery (customers, merchants and riders) */
 function etaLine(b) {
   const z = typeof CAT !== 'undefined' && CAT && (CAT.businesses || []).find(x => x.id === b.bizId), e = Rules.deliveryEta(b, z && z.prepMin != null ? z.prepMin : (typeof CAT !== 'undefined' && CAT && CAT.settings || {}).prepMin); if (!e) return '';

@@ -78,12 +78,20 @@ function storeHero() {
   const T = Rules.sales(MP.bookings, F.items, td, td), first = String(MP.me.name || '').trim().split(/\s+/)[0];
   const fresh = MP.bookings.filter(b => b.kind === 'food' && ['New', 'Payment Confirmed'].includes(b.status)).length, low = lowList(F), out = low.filter(i => +i.stock <= 0).length;
   const slim = MP.tab === 'messages' || MP.tab === 'store';
-  const status = F.open === false ? ['paused', 'Paused · not taking orders'] : sn.open ? ['open', 'Open now'] : ['closed', 'Closed' + (sn.next ? ' · opens ' + (/^\d/.test(sn.next) ? 'at ' : '') + sn.next : '')];
+  const status = F.open === false ? ['paused', 'Paused · not taking orders'] : sn.busy ? ['busy', 'Busy · orders open again at ' + sn.next] : sn.open ? ['open', 'Open now'] : ['closed', 'Closed' + (sn.next ? ' · opens ' + (/^\d/.test(sn.next) ? 'at ' : '') + sn.next : '')];
   const chip = (n, label, tab, tone, extra) => `<button class="hchip ${tone || ''}" onclick="${extra || ''}MP.tab='${tab}';render()">${n}<span>${label}</span></button>`;
   return `<div class="shero ${slim ? 'slim' : ''}" id="phero"><div class="shtop"><div class="bizlogo shlogo">${bizLogo(MP.me.bizId) ? `<img src="${esc(bizLogo(MP.me.bizId))}" alt="">` : esc(String(F.storeName || '?').charAt(0))}</div>
-    <div class="shname">${slim ? '' : `<span class="hint">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}</span>`}<b>${esc(F.storeName)}</b><span class="sstat ${status[0]}"><i></i>${esc(status[1])}</span></div>
+    <div class="shname">${slim ? '' : `<span class="hint">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + esc(first) : ''}</span>`}<b>${esc(F.storeName)}</b><span class="sstat ${status[0]}"><i></i>${esc(status[1])}</span>${F.open !== false ? `<button class="shbusy" onclick="busySheet()">${sn.busy ? 'End busy mode' : 'Busy? Pause orders'}</button>` : ''}</div>
     ${isAdm() || MP.me.role === 'manager' || true ? `<label class="toggle shtog" title="Accepting orders"><input type="checkbox" id="heroOpen" ${F.open !== false ? 'checked' : ''}><span>${F.open !== false ? 'On' : 'Off'}</span></label>` : ''}</div>
     ${slim ? '' : `<div class="hchips">${chip(peso(T.sales), T.orders + ' order' + (T.orders === 1 ? '' : 's') + ' today', isAdm() ? 'reports' : 'orders')}${chip(fresh, 'new to accept', 'orders', fresh ? 'hot' : '', "MP.view='active';")}${chip(low.length - out, 'running low', 'listings', low.length - out ? 'warn' : '', "MP.invMode='stock';MP.sfil='low';")}${chip(out, 'sold out', 'listings', out ? 'bad' : '', "MP.invMode='stock';MP.sfil='out';")}</div>`}</div>`;
+}
+function busySheet() {
+  const F = Pricing.store(CAT, MP.me.bizId), bu = Pricing.busy(F);
+  const go = async m => { loading(true, 'Saving…'); try { await api('mBusy', { token: MP.token, minutes: m }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); closeSheet(); toast(m ? 'New orders paused for ' + m + ' minutes' : 'Taking orders again'); render(); } catch (x) { loading(false); toast(x.message); } };
+  if (bu) return go(0);
+  openSheet(`<div class="sbody"><h2>Busy? Pause new orders</h2><p class="meta" style="margin-top:4px">Customers see that you're busy and when you'll take orders again. Orders you already have are not affected. Orders open again by themselves.</p>
+    <div class="busyopts mt">${[15, 30, 60].map(m => `<button class="btn ghost" data-busy="${m}">${m} minutes</button>`).join('')}</div><button class="btn ghost full mt" onclick="closeSheet()">Cancel</button></div>`);
+  document.querySelectorAll('[data-busy]').forEach(b => b.onclick = () => go(+b.dataset.busy));
 }
 document.addEventListener('change', async e => { if (e.target && e.target.id === 'heroOpen') { const cb = e.target; try { await api('mAvailability', { token: MP.token, kind: 'store', id: 'store', value: cb.checked }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); toast(cb.checked ? 'Accepting orders' : 'Store paused: no new orders'); render(); } catch (x) { cb.checked = !cb.checked; toast(x.message); } } });
 
@@ -220,7 +228,7 @@ function changeLine(b) {
 /* Merchant: change quantities, remove items, add items (with their add-ons) */
 function editItems(ref) {
   const b = MP.bookings.find(x => x.ref === ref), F = Pricing.store(CAT, b.bizId); if (!b || !F) return;
-  const rows = b.lines.map((l, i) => ({ keep: i, name: l.name, addons: l.addons || [], unit: +l.unit || (+l.total / (+l.qty || 1)), qty: +l.qty || 1 }));
+  const rows = b.lines.map((l, i) => ({ keep: i, name: l.name, addons: l.addons || [], unit: +l.unit || (+l.total / (+l.qty || 1)), qty: +l.qty || 1, pack: l.pack })).filter(r => !r.pack);
   const items = F.items.filter(i => i.available !== false), R = Rules.reductions(b), oldPay = Rules.payable(b), paidOnline = b.payMethod === 'online' && b.payStatus === 'Paid';
   const groupsHtml = it => Pricing.addonGroups(it).filter(g => g.active !== false).map(g => { const opts = g.options.filter(o => o.active !== false), multi = (+g.max || 1) > 1;
     return `<div class="field mt"><label>${esc(g.name)}${g.required ? ' *' : ''}</label>${multi ? `<div class="chips">${opts.map(o => `<label><input type="checkbox" data-ad="${esc(g.id)}:${esc(o.id)}"> ${esc(o.name)}${+o.price ? ' +' + peso(o.price) : ''}</label>`).join('')}</div>` : `<select data-ads="${esc(g.id)}">${g.required ? '' : '<option value="">None</option>'}${opts.map(o => `<option value="${esc(g.id)}:${esc(o.id)}">${esc(o.name)}${+o.price ? ' +' + peso(o.price) : ''}</option>`).join('')}</select>`}</div>`; }).join('');
@@ -538,7 +546,8 @@ function listingDraft() {
 const iv = v => v == null ? '' : v;
 function itemDraft(i) { const sc = i.sched || {};
   return { id: i.id, name: i.name, desc: i.desc || '', catId: i.catId || '', price: i.price, promoPct: i.promoPct || '', available: i.available !== false,
-    stock: iv(i.stock), stock0: iv(i.stock), lowAt: iv(i.lowAt), dailyStock: iv(i.dailyStock), maxPerOrder: iv(i.maxPerOrder), cost: iv(i.cost), saleFrom: i.saleFrom || '', saleTo: i.saleTo || '', days: (sc.days || []).slice(), from: sc.from || '', to: sc.to || '' };
+    stock: iv(i.stock), stock0: iv(i.stock), lowAt: iv(i.lowAt), dailyStock: iv(i.dailyStock), maxPerOrder: iv(i.maxPerOrder), cost: iv(i.cost), tags: (i.tags || []).slice(), prepMin: iv(i.prepMin), pack: iv(i.pack), only: i.only || '', sizes: (i.sizes || []).map(z => ({ id: z.id, name: z.name, price: z.price })), combo: (i.combo || []).map(c => ({ itemId: c.itemId, qty: c.qty })), pairs: (i.pairs || []).slice(),
+    saleFrom: i.saleFrom || '', saleTo: i.saleTo || '', days: (sc.days || []).slice(), from: sc.from || '', to: sc.to || '' };
 }
 /* one line under an item: its stock and rules at a glance */
 function invSummary(d) { const t = [];
@@ -546,6 +555,8 @@ function invSummary(d) { const t = [];
   if (d.cost !== '' && +d.price > 0) t.push('profit ' + peso(Rules.r2(Pricing.off(+d.price, +d.promoPct || 0) - +d.cost)));
   if (d.days.length || d.from || d.to) t.push(Pricing.schedText({ days: d.days, from: d.from, to: d.to }).replace('Available ', ''));
   if (d.saleFrom || d.saleTo) t.push('sale ' + (d.saleFrom || '…') + ' to ' + (d.saleTo || '…'));
+  if (d.sizes.length) t.push(d.sizes.length + ' sizes'); if (d.combo.length) t.push('combo'); if (d.only) t.push(d.only === 'pickup' ? 'pick-up only' : 'delivery only');
+  if (d.tags.length) t.push(d.tags.map(k => Pricing.TAGS[k]).join(', ')); if (d.prepMin !== '') t.push(d.prepMin + ' min prep'); if (d.pack !== '') t.push('packaging ' + peso(d.pack));
   return t.join(' · ') || 'Not counted · no limits';
 }
 /* items low on stock or sold out (live, from the menu customers see) */
@@ -653,7 +664,19 @@ function vListings() {
         <div class="invgrid"><div class="field"><label>From</label><input type="time" data-mt="${i}|from" value="${esc(d.from)}"></div><div class="field"><label>Until</label><input type="time" data-mt="${i}|to" value="${esc(d.to)}"></div>
           <div class="field"><label>Sale starts</label><input type="date" data-mt="${i}|saleFrom" value="${esc(d.saleFrom)}"></div><div class="field"><label>Sale ends</label><input type="date" data-mt="${i}|saleTo" value="${esc(d.saleTo)}"></div></div>
         <p class="hint">Times limit when the item can be ordered (e.g. breakfast 6–10 AM). Sale dates make the Discount (%) above apply only between those days.</p>
+        <div class="field"><label>Labels on the customer menu (up to 3)</label><div class="chips daychips">${Object.keys(Pricing.TAGS).map(k => `<label><input type="checkbox" data-mtag="${i}|${k}" ${d.tags.includes(k) ? 'checked' : ''}> ${Pricing.TAGS[k]}</label>`).join('')}</div></div>
+        <div class="invgrid"><div class="field"><label>Prep time (min)</label><input type="number" min="0" max="180" inputmode="numeric" data-mn="${i}|prepMin" value="${esc(d.prepMin)}" placeholder="Store default"></div>
+          <div class="field"><label>Packaging (₱ each)</label><input type="number" min="0" step="any" inputmode="decimal" data-mn="${i}|pack" value="${esc(d.pack)}" placeholder="None"></div>
+          <div class="field"><label>Available for</label><select data-mt="${i}|only"><option value="">Delivery &amp; pick-up</option><option value="delivery" ${d.only === 'delivery' ? 'selected' : ''}>Delivery only</option><option value="pickup" ${d.only === 'pickup' ? 'selected' : ''}>Pick-up only</option></select></div></div>
+        <div class="field"><label>Sizes <span class="hint">(customers must pick one; each size has its own price)</span></label>
+          ${d.sizes.map((z, k) => `<div class="szrow"><input data-msz="${i}|${k}|name" value="${esc(z.name)}" placeholder="e.g. Regular" maxlength="30"><input type="number" min="0" step="any" inputmode="decimal" data-msz="${i}|${k}|price" value="${esc(z.price)}" placeholder="₱"><button class="xbtn" data-mszx="${i}|${k}" aria-label="Remove size">${ic('x')}</button></div>`).join('')}
+          <button class="btn ghost sm" data-msza="${i}">${ic('plus', 14)} ${d.sizes.length ? 'Add size' : 'Add sizes (e.g. Regular / Large)'}</button></div>
+        <div class="field"><label>Combo: this item includes <span class="hint">(set the combo price above; stock comes from these items)</span></label>
+          ${d.combo.map((c, k) => `<div class="szrow"><select data-mcb="${i}|${k}|itemId">${D.items.filter(o => o.id && o.id !== d.id && !o.removed && !o.combo.length).map(o => `<option value="${esc(o.id)}" ${o.id === c.itemId ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select><input type="number" min="1" max="20" inputmode="numeric" data-mcb="${i}|${k}|qty" value="${esc(c.qty)}"><button class="xbtn" data-mcbx="${i}|${k}" aria-label="Remove">${ic('x')}</button></div>`).join('')}
+          ${d.id ? `<button class="btn ghost sm" data-mcba="${i}">${ic('plus', 14)} ${d.combo.length ? 'Add item' : 'Make this a combo'}</button>${comboSave(d)}` : '<span class="hint">Save the item first.</span>'}</div>
+        <div class="field"><label>Goes well with <span class="hint">(suggested after a customer adds this item; up to 3)</span></label><div class="chips daychips">${D.items.filter(o => o.id && o.id !== d.id && !o.removed).map(o => `<label><input type="checkbox" data-mpair="${i}|${esc(o.id)}" ${d.pairs.includes(o.id) ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</div></div>
       </details></div>`; };
+  const comboSave = d => { if (!d.combo.length) return ''; const sum = d.combo.reduce((t, c) => { const o = D.items.find(x => x.id === c.itemId); return t + (o ? Pricing.off(+o.price || 0, +o.promoPct || 0) * (+c.qty || 1) : 0); }, 0), p = Pricing.off(+d.price || 0, +d.promoPct || 0); return `<span class="hint" style="margin-left:8px">Separately ${peso(Rules.r2(sum))}${p && sum > p ? ' · customers save ' + peso(Rules.r2(sum - p)) : ''}</span>`; };
   const invBadge = it => { if (!it || it.stock == null || it.stock === '') return ''; const n = +it.stock; return `<span class="invbadge ${n <= 0 ? 'out' : +it.lowAt > 0 && n <= +it.lowAt ? 'low' : ''}">${n <= 0 ? 'Sold out' : n + ' left'}</span>`; };
   const catEditor = () => { const use = id => D.items.filter(x => !x.removed && x.catId === id).length;
     return `<details class="catbox" ${MP.catOpen ? 'open' : ''}><summary>${ic('box', 16)} Categories <span class="hint">${D.cats.length} · tap to add, rename, reorder or remove</span></summary>
@@ -715,6 +738,15 @@ function vListings() {
     document.querySelectorAll('[data-mn]').forEach(x => x.oninput = () => { const [i, k] = x.dataset.mn.split('|'); D.items[+i][k] = x.value === '' ? '' : +x.value; invRef(i); mark(); });
     document.querySelectorAll('[data-mt]').forEach(x => x.oninput = x.onchange = () => { const [i, k] = x.dataset.mt.split('|'); D.items[+i][k] = x.value; invRef(i); mark(); });
     document.querySelectorAll('[data-mday]').forEach(x => x.onchange = () => { const [i, k] = x.dataset.mday.split('|'), it = D.items[+i]; it.days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].filter(d => d === k ? x.checked : it.days.includes(d)); invRef(i); mark(); });
+    const keepOpen = i => { MP.invOpen = +i; vListings(); };
+    document.querySelectorAll('[data-mtag]').forEach(x => x.onchange = () => { const [i, k] = x.dataset.mtag.split('|'), it = D.items[+i]; if (x.checked && it.tags.length >= 3) { x.checked = false; toast('Up to 3 labels'); return; } it.tags = Object.keys(Pricing.TAGS).filter(t => t === k ? x.checked : it.tags.includes(t)); invRef(i); mark(); });
+    document.querySelectorAll('[data-msz]').forEach(x => x.oninput = () => { const [i, k, f] = x.dataset.msz.split('|'); D.items[+i].sizes[+k][f] = f === 'price' && x.value !== '' ? +x.value : x.value; mark(); });
+    document.querySelectorAll('[data-msza]').forEach(x => x.onclick = () => { const it = D.items[+x.dataset.msza]; if (it.sizes.length >= 6) return toast('Up to 6 sizes'); if (!it.sizes.length) it.sizes.push({ name: 'Regular', price: it.price }, { name: 'Large', price: '' }); else it.sizes.push({ name: '', price: '' }); keepOpen(x.dataset.msza); });
+    document.querySelectorAll('[data-mszx]').forEach(x => x.onclick = () => { const [i, k] = x.dataset.mszx.split('|'); D.items[+i].sizes.splice(+k, 1); if (D.items[+i].sizes.length === 1) D.items[+i].sizes = []; keepOpen(i); });
+    document.querySelectorAll('[data-mcb]').forEach(x => x.oninput = x.onchange = () => { const [i, k, f] = x.dataset.mcb.split('|'); D.items[+i].combo[+k][f] = f === 'qty' ? Math.max(1, +x.value || 1) : x.value; mark(); });
+    document.querySelectorAll('[data-mcba]').forEach(x => x.onclick = () => { const it = D.items[+x.dataset.mcba], first = D.items.find(o => o.id && o.id !== it.id && !o.removed && !o.combo.length); if (!first) return toast('Add other items first'); if (it.combo.length >= 8) return toast('Up to 8 items in a combo'); it.combo.push({ itemId: first.id, qty: 1 }); keepOpen(x.dataset.mcba); });
+    document.querySelectorAll('[data-mcbx]').forEach(x => x.onclick = () => { const [i, k] = x.dataset.mcbx.split('|'); D.items[+i].combo.splice(+k, 1); keepOpen(i); });
+    document.querySelectorAll('[data-mpair]').forEach(x => x.onchange = () => { const [i, id] = x.dataset.mpair.split('|'), it = D.items[+i]; if (x.checked && it.pairs.length >= 3) { x.checked = false; toast('Up to 3 suggestions'); return; } it.pairs = x.checked ? it.pairs.concat([id]) : it.pairs.filter(p => p !== id); mark(); });
     document.querySelectorAll('[data-inv]').forEach(x => x.ontoggle = () => { if (x.open) MP.invOpen = +x.dataset.inv; else if (MP.invOpen === +x.dataset.inv) MP.invOpen = null; });
     if ($('#mBulk')) $('#mBulk').onclick = () => bulkPrice(D, D.cats, () => vListings());
     document.querySelectorAll('[data-ibook]').forEach(x => x.onchange = () => { D.other[x.dataset.ibook].instantBook = x.checked; x.closest('.ibook').querySelector('.hint').textContent = x.checked ? 'Guests book and pay right away.' : 'Guests send a request; you approve or decline within 24 hours, then they pay.'; mark(); });
@@ -743,6 +775,7 @@ function vListings() {
       const base = listingDraft(), items = D.items.filter(x => !x.removed);
       if (D.cats.some(c => !c.name.trim())) { $('#ldErr').textContent = 'Give each category a name.'; return; }
       const badT = items.find(x => x.from && x.to && x.from === x.to); if (badT) { $('#ldErr').textContent = badT.name + ': the From and Until times are the same.'; return; }
+      const badZ = items.find(x => x.sizes.length && x.sizes.some(z => !String(z.name).trim() || !(+z.price > 0))); if (badZ) { $('#ldErr').textContent = badZ.name + ': give each size a name and a price.'; return; }
       const badS = items.find(x => x.saleFrom && x.saleTo && x.saleTo < x.saleFrom); if (badS) { $('#ldErr').textContent = badS.name + ': the sale ends before it starts.'; return; }
       const bad = items.findIndex(x => !String(x.name).trim() || !(+x.price > 0));
       if (bad >= 0) { $('#ldErr').textContent = (items[bad].name ? items[bad].name + ': enter a price.' : 'Enter a name and price for every item.'); const row = document.querySelector(`[data-mi="${D.items.indexOf(items[bad])}"]`); if (row) row.scrollIntoView({ block: 'center' }); return; }
@@ -751,7 +784,8 @@ function vListings() {
       loading(true, 'Saving…');
       try {
         if (F && (JSON.stringify(D.items) !== JSON.stringify(base.items) || JSON.stringify(D.cats) !== JSON.stringify(base.cats))) await api('mMenu', { token: MP.token, categories: D.cats, items: items.map(x => ({ id: x.id, name: x.name, desc: x.desc, catId: x.catId, price: x.price, promoPct: x.promoPct, available: x.available,
-          stock: x.stock, stock0: x.id ? x.stock0 : undefined, lowAt: x.lowAt, dailyStock: x.dailyStock, maxPerOrder: x.maxPerOrder, cost: x.cost, saleFrom: x.saleFrom, saleTo: x.saleTo, sched: { days: x.days, from: x.from, to: x.to } })) });
+          stock: x.stock, stock0: x.id ? x.stock0 : undefined, lowAt: x.lowAt, dailyStock: x.dailyStock, maxPerOrder: x.maxPerOrder, cost: x.cost, saleFrom: x.saleFrom, saleTo: x.saleTo, sched: { days: x.days, from: x.from, to: x.to },
+          tags: x.tags, prepMin: x.prepMin, pack: x.pack, only: x.only, sizes: x.sizes, combo: x.combo, pairs: x.pairs })) });
         for (const k in D.other) {
           const [kind, x] = k.split('|'), now = D.other[k], was = base.other[k]; if (!was) continue;
           const fields = {}; LFIELDS[kind].forEach(f => { if (now[f[0]] !== was[f[0]]) fields[f[0]] = now[f[0]]; });
@@ -901,6 +935,8 @@ async function vStore() {
         <input id="sfRR" class="mt" maxlength="200" value="${esc(z.rentalReturn || '')}" placeholder="Name customers see"></div></div>` : ''}
     <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Ordering</span></h3><div class="agrid">${fld('sfPrep', 'Preparation time for an order (minutes)', z.prepMin != null ? z.prepMin : '', 'number', 'Platform default: ' + ((CAT.settings || {}).prepMin != null ? CAT.settings.prepMin : 15))}</div><p class="hint">Used for the delivery and pick-up time customers, riders and you see. Leave empty to use the platform default.</p>
       ${F ? `<div class="agrid mt">${fld('sfMaxHr', 'Most orders per hour', F.maxPerHour || '', 'number', 'No limit')}</div><span class="hint">When reached, new customers are asked to try again in a few minutes.</span>
+      <div class="agrid mt">${fld('sfMinOrd', 'Minimum order for delivery (₱)', F.minOrder || '', 'number', 'No minimum')}${fld('sfPack', 'Packaging fee per order (₱)', F.packFee || '', 'number', 'None')}</div><span class="hint">Packaging per item is set in Inventory &gt; Menu editor &gt; Stock &amp; rules. Both show to customers as one "Packaging" line.</span>
+      <div class="mt">${tog('sfPre', 'Allow pre-orders (scheduled pick-up)', !!(F.preorder && F.preorder.enabled))}<select id="sfPreDays" class="presel"><option value="0" ${!(F.preorder && +F.preorder.days) ? 'selected' : ''}>Today only</option><option value="1" ${F.preorder && +F.preorder.days === 1 ? 'selected' : ''}>Today &amp; tomorrow</option><option value="2" ${F.preorder && +F.preorder.days === 2 ? 'selected' : ''}>Up to 2 days ahead</option></select><span class="hint">Customers choose a pick-up time within your opening hours, even while you're closed. Pick-up orders only.</span></div>
       <div class="mt">${tog('sfReset', 'Reset my menu every morning', !!F.resetDaily)}<span class="hint">From 4 AM: items with a daily stock get it back, and items switched off during the day come back on. Set the daily stock per item in Menu &gt; Stock &amp; rules.</span></div>
       <div class="mt">${tog('sfDayMail', 'Email me a daily sales summary', !!F.dailyEmail)}<span class="hint">Sent when the store closes: orders, sales, best sellers and orders by hour.</span></div>` : ''}</div>
     <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Daily operating hours</span></h3><div class="hours">${DAYS.map(([d, l]) => { const h = H[d] || { open: '08:00', close: '20:00' }; return `<div class="hr"><b>${l}</b>${tsel('ho_' + d, h.open)}${tsel('hc_' + d, h.close)}<label class="tog"><input type="checkbox" id="hx_${d}" ${h.closed ? 'checked' : ''}> Closed</label></div>`; }).join('')}</div>
@@ -959,7 +995,7 @@ async function vStore() {
     const v = id => $('#' + id) ? $('#' + id).value.trim() : undefined, c = id => $('#' + id) ? $('#' + id).checked : undefined, hours = {};
     DAYS.forEach(([d]) => hours[d] = { open: $('#ho_' + d).value, close: $('#hc_' + d).value, closed: $('#hx_' + d).checked });
     const fields = { name: v('sfN'), tagline: v('sfT'), phone: v('sfP'), email: v('sfE'), facebook: v('sfF'), town: v('sfTown'), address: v('sfA'), landmark: v('sfL'), description: $('#sfD').value.trim(), hours,
-      paymentMethods: [...document.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm), rentalDown: $('#sfRdT') ? { type: $('#sfRdT').value, value: +$('#sfRdV').value } : undefined, deliveryEnabled: c('sfDel'), alwaysOpen: $('#sfAutoClose') ? !$('#sfAutoClose').checked : undefined, resetDaily: c('sfReset'), dailyEmail: c('sfDayMail'), maxPerHour: $('#sfMaxHr') ? v('sfMaxHr') : undefined, pickupEnabled: c('sfPick'), codEnabled: c('sfCod'), onlineEnabled: c('sfOn'),
+      paymentMethods: [...document.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm), rentalDown: $('#sfRdT') ? { type: $('#sfRdT').value, value: +$('#sfRdV').value } : undefined, deliveryEnabled: c('sfDel'), alwaysOpen: $('#sfAutoClose') ? !$('#sfAutoClose').checked : undefined, resetDaily: c('sfReset'), dailyEmail: c('sfDayMail'), minOrder: $('#sfMinOrd') ? v('sfMinOrd') : undefined, packFee: $('#sfPack') ? v('sfPack') : undefined, preorder: $('#sfPre') ? { enabled: c('sfPre'), days: +$('#sfPreDays').value } : undefined, maxPerHour: $('#sfMaxHr') ? v('sfMaxHr') : undefined, pickupEnabled: c('sfPick'), codEnabled: c('sfCod'), onlineEnabled: c('sfOn'),
       checkInTime: v('sfIn'), checkOutTime: v('sfOut'), rentalPickup: $('#sfRP') ? v('sfRP') : undefined, rentalPickupAt: $('#sfRP') ? MP.rpGeo || null : undefined, rentalReturn: $('#sfRR') ? ($('#sfRSame').checked ? '' : v('sfRR')) : undefined, rentalReturnAt: $('#sfRR') ? ($('#sfRSame').checked ? null : MP.rrGeo || null) : undefined, acceptCodes: c('dcOn'), prepMin: v('sfPrep'), notify: { emails: c('ntOn'), teamEmails: c('ntTeam') },
       bank: v('pbA') || v('pbN') ? { accountName: v('pbN'), bank: v('pbB'), accountNo: v('pbA') } : undefined,
       stamps: $('#stOn') ? { enabled: c('stOn'), name: v('stName'), need: v('stNeed'), minOrder: v('stMin'), rewardMax: v('stMax'), items: [...document.querySelectorAll('[data-ste]:checked')].map(x => x.dataset.ste), rewardItems: [...document.querySelectorAll('[data-str]:checked')].map(x => x.dataset.str) } : undefined,

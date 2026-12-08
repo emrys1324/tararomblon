@@ -316,7 +316,9 @@ function requestRental(u, l, msg) {
 
 /* ================= FOOD (several restaurants; menus show only after choosing one) ================= */
 /* the store is open only within its opening hours (and while "Accepting orders" is on) */
-const snow = F => Pricing.storeNow(CAT, F), isOpenNow = F => snow(F).open, closedLabel = F => snow(F).next ? 'Closed · opens ' + snow(F).next : 'Closed';
+const snow = F => Pricing.storeNow(CAT, F), isOpenNow = F => snow(F).open, closedLabel = F => { const n = snow(F); return (n.busy ? 'Busy · back at ' + n.next : n.next ? 'Closed · opens ' + n.next : 'Closed') + (Pricing.canPreorder(F) ? ' · pre-order for pick-up' : ''); };
+/* customers can add items while the store is open, or (pre-orders) while it is closed or busy for a scheduled pick-up */
+const canOrder = F => isOpenNow(F) || Pricing.canPreorder(F);
 function storeCard(F) {
   const photo = F.photo || (F.items.find(i => i.photo) || {}).photo, n = F.items.filter(i => i.available).length;
   return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${n} item${n === 1 ? '' : 's'} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</span></div></button>`;
@@ -389,8 +391,11 @@ function renderFood() {
 }
 /* What's for you: items this customer orders here most (then most recently), then new things from the categories they like */
 /* a menu item right now: sold out, outside its hours, or a few left */
-const itOk = i => Pricing.itemNow(i).ok;
-function itLabel(i) { const n = Pricing.itemNow(i); if (!n.ok) return ` · <span class="itl">${n.sched ? esc(n.why) : 'Sold out'}</span>`; return n.left != null && n.left <= 5 ? ` · <span class="itl few">${n.left} left</span>` : ''; }
+const itemsOf = i => ((Pricing.stores(CAT).find(F => F.items.includes(i)) || {}).items);
+const itOk = i => Pricing.itemNow(i, null, itemsOf(i)).ok;
+function itLabel(i) { const n = Pricing.itemNow(i, null, itemsOf(i)); if (!n.ok) return ` · <span class="itl">${n.sched ? esc(n.why) : 'Sold out'}</span>`; return (n.left != null && n.left <= 5 ? ` · <span class="itl few">${n.left} left</span>` : '') + (i.only ? ` · <span class="itl only">${i.only === 'pickup' ? 'Pick-up only' : 'Delivery only'}</span>` : ''); }
+const tagsHtml = i => (i.tags || []).length ? `<span class="itags">${i.tags.map(t => `<span class="itag ${t}">${esc(Pricing.TAGS[t] || t)}</span>`).join('')}</span>` : '';
+const priceHtml = (i, pr) => { const b = Pricing.basePrice(i), sz = i.sizes && i.sizes.length; return `${sz ? '<small>from </small>' : ''}${pr ? `<span class="was">${peso(b)}</span>` : ''}${peso(Pricing.off(b, pr))}`; };
 function forYou(F, cats, rows) {
   const avail = itOk, catName = id => (cats.find(c => c.id === id) || {}).name || '';
   const mine = (window._myB || []).filter(b => b.kind === 'food' && b.bizId === F.bizId && !/Cancel|Reject|Expired/.test(b.status || ''));
@@ -412,9 +417,9 @@ function menuMix(lists, n) {
   return out;
 }
 function hlCard(i, F, tag) {
-  const pr = Pricing.promo(i), ok = itOk(i) && isOpenNow(F);
+  const pr = Pricing.promo(i), ok = itOk(i) && canOrder(F);
   return `<button class="hlcard ${ok ? '' : 'na'}" onclick="openItem('${i.id}','${esc(F.bizId)}')"><div class="hlph">${photoOr(i.photo, 'cup', 'x')}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div>
-    <div class="hlt">${tag ? `<span class="hlcat">${esc(tag)}</span>` : ''}<b>${esc(i.name)}</b><span class="hlp">${pr ? `<span class="was">${peso(i.price)}</span>` : ''}${peso(Pricing.off(i.price, pr))}${itLabel(i)}</span></div><span class="plus">+</span></button>`;
+    <div class="hlt">${tag ? `<span class="hlcat">${esc(tag)}</span>` : ''}<b>${esc(i.name)}</b>${tagsHtml(i)}<span class="hlp">${priceHtml(i, pr)}${itLabel(i)}</span></div><span class="plus">+</span></button>`;
 }
 /* the highlights glide along by themselves every few seconds; any touch, hover or scroll by the customer pauses them */
 let hlTimer = null;
@@ -428,8 +433,11 @@ function hlAuto() {
 }
 function menuItem(i, F) {
   const pr = Pricing.promo(i);
-  return `<button class="mitem ${itOk(i) && isOpenNow(F) ? '' : 'na'}" onclick="openItem('${i.id}','${esc(F.bizId)}')"><div class="mph">${photoOr(i.photo, 'cup', 'x')}</div>
-  <div class="mi"><b>${esc(i.name)}</b><div class="d">${esc(i.desc)}</div><div class="p">${pr ? `<span class="was">${peso(i.price)}</span>` : ''}${peso(Pricing.off(i.price, pr))}${pr ? `<span class="promo">-${pr}%</span>` : ''}${itLabel(i)}</div></div><span class="plus">+</span></button>`;
+  return `<button class="mitem ${itOk(i) && canOrder(F) ? '' : 'na'}" onclick="openItem('${i.id}','${esc(F.bizId)}')"><div class="mph">${photoOr(i.photo, 'cup', 'x')}</div>
+  <div class="mi"><b>${esc(i.name)}</b>${tagsHtml(i)}<div class="d">${esc(i.combo && i.combo.length ? comboText(i, F) : i.desc)}</div><div class="p">${priceHtml(i, pr)}${pr ? `<span class="promo">-${pr}%</span>` : ''}${itLabel(i)}</div></div><span class="plus">+</span></button>`;
+}
+function comboText(i, F) { return 'Includes ' + i.combo.map(c => { const o = F.items.find(x => x.id === c.itemId); return o ? (c.qty > 1 ? c.qty + '× ' : '') + o.name : ''; }).filter(Boolean).join(' + ') + (i.desc ? ' · ' + i.desc : ''); }
+function comboSaving(i, F) { const sep = i.combo.reduce((t, c) => { const o = F.items.find(x => x.id === c.itemId); return t + (o ? Pricing.off(Pricing.basePrice(o), Pricing.promo(o)) * (c.qty || 1) : 0); }, 0), p = Pricing.off(+i.price, Pricing.promo(i)); return sep > p ? Rules.r2(sep - p) : 0;
 }
 function addonHtml(it) {
   return Pricing.addonGroups(it).filter(g => g.active !== false && g.options.some(o => o.active !== false)).map(g => {
@@ -441,28 +449,30 @@ function addonHtml(it) {
 }
 function openItem(id, bizId) {
   const F = storeOf(bizId || S.store) || cartStore(), it = F.items.find(i => i.id === id); if (!it) return;
-  const nw = Pricing.itemNow(it), ok = nw.ok && isOpenNow(F), pr = Pricing.promo(it);
+  const nw = Pricing.itemNow(it, null, F.items), ok = nw.ok && canOrder(F), pr = Pricing.promo(it), sizes = it.sizes || [], save = it.combo && it.combo.length ? comboSaving(it, F) : 0;
   const inCart = cart.foodBiz === F.bizId ? cart.food.filter(l => l.itemId === id).reduce((t, l) => t + (+l.qty || 0), 0) : 0;
   const cap = Math.min(nw.left != null ? nw.left : 1e9, +it.maxPerOrder > 0 ? +it.maxPerOrder : 1e9) - inCart;
-  const note = !nw.ok ? (nw.sched ? nw.why : 'Sold out for now') : [nw.left != null && nw.left <= 10 ? 'Only ' + nw.left + ' left' : '', +it.maxPerOrder > 0 ? 'Up to ' + it.maxPerOrder + ' per order' : '', it.sched ? Pricing.schedText(it.sched) : ''].filter(Boolean).join(' · ');
+  const note = !nw.ok ? (nw.sched ? nw.why : 'Sold out for now') : [nw.left != null && nw.left <= 10 ? 'Only ' + nw.left + ' left' : '', +it.maxPerOrder > 0 ? 'Up to ' + it.maxPerOrder + ' per order' : '', it.sched ? Pricing.schedText(it.sched) : '', it.only ? (it.only === 'pickup' ? 'Pick-up only' : 'Delivery only') : '', !isOpenNow(F) && Pricing.canPreorder(F) ? (snow(F).busy ? 'Store busy now' : 'Store closed now') + ': pre-order for a scheduled pick-up' : ''].filter(Boolean).join(' · ');
   openSheet(`<div class="thumb" style="background:#f3e9dd">${photoOr(it.photo, 'cup')}</div><div class="sbody">
-    <span class="brandl">${esc(F.storeName)}</span><h2>${esc(it.name)}</h2><p class="meta" style="margin-top:4px">${esc(it.desc)}</p><p style="font-weight:600;font-size:18px;margin-top:6px">${pr ? `<span class="was">${peso(it.price)}</span>` : ''}${peso(Pricing.off(it.price, pr))}${pr ? `<span class="promo">-${pr}%</span>` : ''}</p>
+    <span class="brandl">${esc(F.storeName)}</span><h2>${esc(it.name)}</h2>${tagsHtml(it)}<p class="meta" style="margin-top:4px">${esc(it.combo && it.combo.length ? comboText(it, F) : it.desc)}</p><p style="font-weight:600;font-size:18px;margin-top:6px">${priceHtml(it, pr)}${pr ? `<span class="promo">-${pr}%</span>` : ''}${save ? `<span class="promo save">Save ${peso(save)}</span>` : ''}</p>
     ${note ? `<p class="itnote ${nw.ok ? '' : 'na'}">${ic('clock', 14)} ${esc(note)}${nw.ok && inCart && cap < 1e8 ? ' · ' + inCart + ' in your cart' : ''}</p>` : ''}
+    ${sizes.length ? `<div class="adgrp" data-size><div class="adh"><b>Size</b><span class="req">Required · choose 1</span></div>${sizes.map((z, k) => `<label class="check"><input type="radio" name="isz" data-sz="${esc(z.id)}" ${k === 0 ? 'checked' : ''}><span style="flex:1">${esc(z.name)}</span><b>${peso(Pricing.off(+z.price, pr))}</b></label>`).join('')}</div>` : ''}
     ${addonHtml(it)}
     <div class="field mt"><label>Note (optional)</label><input id="iNote" placeholder="e.g. less sweet, no onions"></div>
     <div style="display:flex;gap:12px;align-items:center;margin-top:14px"><div class="qty"><button onclick="iq(-1)">−</button><span id="iQ">1</span><button onclick="iq(1)">+</button></div>
-    <button class="btn" style="flex:1" id="iAdd" ${ok && cap > 0 ? '' : 'disabled'}>${!isOpenNow(F) ? 'Store closed' : !nw.ok ? (nw.sched ? 'Not available now' : 'Sold out') : cap > 0 ? 'Add' : 'Limit reached'}</button></div></div>`);
+    <button class="btn" style="flex:1" id="iAdd" ${ok && cap > 0 ? '' : 'disabled'}>${!canOrder(F) ? 'Store closed' : !nw.ok ? (nw.sched ? 'Not available now' : 'Sold out') : cap > 0 ? 'Add' : 'Limit reached'}</button></div></div>`);
   window.iq = d => { const q = Math.max(1, Math.min(Math.max(cap, 1), +$('#iQ').textContent + d)); if (d > 0 && q === +$('#iQ').textContent && cap < 1e8) toast(nw.left != null && cap + inCart >= nw.left ? 'Only ' + nw.left + ' left' : 'Up to ' + it.maxPerOrder + ' per order'); $('#iQ').textContent = q; calc(); };
-  const adds = () => [...$('#sheet').querySelectorAll('[data-ad]')].filter(x => x.checked).map(x => x.dataset.ad);
+  const adds = () => [...$('#sheet').querySelectorAll('[data-ad]')].filter(x => x.checked).map(x => x.dataset.ad), size = () => (($('#sheet').querySelector('[data-sz]:checked') || {}).dataset || {}).sz;
+  $('#sheet').querySelectorAll('[data-sz]').forEach(x => x.addEventListener('change', () => calc()));
   /* each group: radio when only 1 can be picked; otherwise checkboxes that stop at the group's maximum */
   $('#sheet').querySelectorAll('[data-grp]').forEach(box => { const max = +box.dataset.max; box.querySelectorAll('input[type=checkbox]').forEach(x => x.addEventListener('change', () => {
     const on = [...box.querySelectorAll('input:checked')]; box.querySelectorAll('input[type=checkbox]').forEach(y => { y.disabled = !y.checked && on.length >= max; }); })); });
-  const calc = () => { if (!ok || cap < 1) return; const q = Pricing.food({ foods: [{ ...F, deliveryEnabled: true, pickupEnabled: true }] }, { bizId: F.bizId, lines: [{ itemId: id, qty: +$('#iQ').textContent, addons: adds() }], fulfillment: 'quote' }); if (q.ok) $('#iAdd').textContent = 'Add · ' + peso(q.subtotal); };
+  const calc = () => { if (!ok || cap < 1) return; const q = Pricing.food({ foods: [{ ...F, deliveryEnabled: true, pickupEnabled: true }] }, { bizId: F.bizId, lines: [{ itemId: id, qty: +$('#iQ').textContent, addons: adds(), size: size() }], fulfillment: 'quote' }); if (q.ok) $('#iAdd').textContent = 'Add · ' + peso(q.lines[0].total); };
   $('#sheet').querySelectorAll('[data-ad]').forEach(x => x.addEventListener('change', calc)); calc();
   $('#iAdd').onclick = () => {
     const chk = Pricing.addonCheck(it, adds()); if (chk.error) { toast(chk.error.replace(it.name + ': ', '')); const g = $('#sheet').querySelector('[data-grp].need'); return; }
-    const line = { uid: uid(), itemId: id, qty: +$('#iQ').textContent, addons: adds(), note: $('#iNote').value.trim() };
-    const add = () => { cart.foodBiz = F.bizId; cart.food.push(line); saveCart(); closeSheet(); toast(it.name + ' added'); };
+    const line = { uid: uid(), itemId: id, qty: +$('#iQ').textContent, addons: adds(), note: $('#iNote').value.trim() }; if (sizes.length) line.size = size();
+    const add = () => { cart.foodBiz = F.bizId; cart.food.push(line); saveCart(); toast(it.name + ' added'); pairSheet(it, F); };
     if (cart.food.length && cart.foodBiz && cart.foodBiz !== F.bizId) {
       const other = storeOf(cart.foodBiz);
       openSheet(`<div class="sbody"><h2>Start a new order?</h2><p class="meta" style="margin-top:6px">Your cart has items from ${esc(other ? other.storeName : 'another restaurant')}. One food order can only be from one restaurant.</p><div class="row2 mt"><button class="btn ghost" onclick="closeSheet()">Keep current order</button><button class="btn" id="newOrd">Start new order</button></div></div>`);
@@ -471,6 +481,15 @@ function openItem(id, bizId) {
     }
     add();
   };
+}
+
+/* "goes well with": right after adding an item, suggest up to 3 items the store paired with it */
+function pairSheet(it, F) {
+  const L = (it.pairs || []).map(id => F.items.find(x => x.id === id)).filter(x => x && itOk(x)).slice(0, 3);
+  if (!L.length) return closeSheet();
+  openSheet(`<div class="sbody"><div class="okline" style="margin:4px 0 12px">${ic('check', 15)} ${esc(it.name)} added to your cart</div><h2>Goes well with</h2>
+    <div class="pairs mt">${L.map(i => `<button class="pairc" onclick="openItem('${esc(i.id)}','${esc(F.bizId)}')"><div class="mph">${photoOr(i.photo, 'cup', 'x')}</div><b>${esc(i.name)}</b><span>${priceHtml(i, Pricing.promo(i))}</span><span class="plus">+</span></button>`).join('')}</div>
+    <div class="row2 mt"><button class="btn ghost" onclick="closeSheet()">Keep browsing</button><button class="btn navy" onclick="closeSheet();go('cart')">View cart</button></div></div>`);
 }
 
 /* ================= TOURS & OTHER SERVICES ================= */
@@ -539,7 +558,7 @@ function bookingLineHtml(c) {
 function cartIssue(c) {
   const it = (cartStore() || { items: [] }).items.find(x => x.id === c.itemId);
   if (!it || it.available === false) return { kind: 'gone', tag: it ? 'Sold out' : 'No longer on the menu', fix: 'remove' };
-  const n = Pricing.itemNow(it); if (!n.ok) return n.sched ? { kind: 'sched', tag: 'Not available now', note: n.why, fix: 'remove' } : { kind: 'out', tag: 'Sold out', fix: 'remove' };
+  const n = Pricing.itemNow(it, null, (cartStore() || {}).items); if (!n.ok) return n.sched ? { kind: 'sched', tag: 'Not available now', note: n.why, fix: 'remove' } : { kind: 'out', tag: 'Sold out', fix: 'remove' };
   const total = cart.food.filter(l => l.itemId === c.itemId).reduce((t, l) => t + (+l.qty || 0), 0), others = total - c.qty;
   const cap = Math.min(n.left != null ? n.left : 1e9, +it.maxPerOrder > 0 ? +it.maxPerOrder : 1e9);
   if (total > cap) { const to = Math.max(0, cap - others); return { kind: 'qty', tag: n.left != null && cap === n.left ? 'Only ' + n.left + ' left' : 'Up to ' + it.maxPerOrder + ' per order', fix: to > 0 ? 'qty' : 'remove', to }; }
@@ -547,11 +566,11 @@ function cartIssue(c) {
 }
 function foodLineHtml(c, i) {
   const it = (cartStore() || { items: [] }).items.find(x => x.id === c.itemId), bad = cartIssue(c);
-  const q = it && !bad ? Pricing.food(CAT, { bizId: cart.foodBiz, lines: [c], fulfillment: 'quote' }) : {};
+  const q = it && !bad ? Pricing.food(CAT, { bizId: cart.foodBiz, lines: [c], fulfillment: 'quote' }) : {}, szn = it && c.size ? ((it.sizes || []).find(z => z.id === c.size) || {}).name : '';
   const adds = it ? Pricing.addonCheck(it, c.addons).names || [] : [];
   const dead = bad && bad.fix === 'remove';
-  return `<div class="citem ${dead ? 'dead' : ''} ${bad ? 'bad' : ''}"><div class="ci" style="background:#f3e9dd">${it && it.photo ? `<img src="${esc(it.photo)}">` : ic('cup', 22)}</div><div class="cx"><b>${esc(it ? it.name : c.name || 'Item')}</b>${bad ? `<span class="ctag ${bad.kind === 'qty' ? 'amber' : ''}">${esc(bad.tag)}</span>` : ''}<div class="d">${bad && bad.note ? esc(bad.note) : (adds.length ? esc(adds.join(', ')) : 'No add-ons') + (c.note ? ' · “' + esc(c.note) + '”' : '')}</div>
-  ${dead ? `<button class="btn sm cfix" onclick="rmF(${i})">${ic('x', 14)} Remove</button>` : `<div class="cqrow"><div class="qty"><button onclick="fq(${i},-1)" aria-label="Less">−</button><span>${c.qty}</span><button onclick="fq(${i},1)" aria-label="More" ${bad ? 'disabled' : ''}>+</button></div>${bad ? `<button class="btn sm cfix" onclick="fsetQ(${i},${bad.to})">Change to ${bad.to}</button>` : ''}</div>`}</div><b>${q.ok ? peso(q.subtotal) : ''}</b></div>`;
+  return `<div class="citem ${dead ? 'dead' : ''} ${bad ? 'bad' : ''}"><div class="ci" style="background:#f3e9dd">${it && it.photo ? `<img src="${esc(it.photo)}">` : ic('cup', 22)}</div><div class="cx"><b>${esc(it ? it.name : c.name || 'Item')}${szn ? ' (' + esc(szn) + ')' : ''}</b>${bad ? `<span class="ctag ${bad.kind === 'qty' ? 'amber' : ''}">${esc(bad.tag)}</span>` : ''}<div class="d">${bad && bad.note ? esc(bad.note) : (adds.length ? esc(adds.join(', ')) : 'No add-ons') + (c.note ? ' · “' + esc(c.note) + '”' : '')}</div>
+  ${dead ? `<button class="btn sm cfix" onclick="rmF(${i})">${ic('x', 14)} Remove</button>` : `<div class="cqrow"><div class="qty"><button onclick="fq(${i},-1)" aria-label="Less">−</button><span>${c.qty}</span><button onclick="fq(${i},1)" aria-label="More" ${bad ? 'disabled' : ''}>+</button></div>${bad ? `<button class="btn sm cfix" onclick="fsetQ(${i},${bad.to})">Change to ${bad.to}</button>` : ''}</div>`}</div><b>${q.ok ? peso(q.lines[0].total) : ''}</b></div>`;
 }
 function rmF(i) { const n = (cart.food[i] && ((cartStore() || { items: [] }).items.find(x => x.id === cart.food[i].itemId) || {}).name) || 'Item'; cart.food.splice(i, 1); if (!cart.food.length) cart.foodBiz = null; saveCart(); renderCart(); toast(n + ' removed'); }
 function fsetQ(i, n) { if (!cart.food[i]) return; cart.food[i].qty = n; saveCart(); renderCart(); }
@@ -572,7 +591,7 @@ function renderCart() {
     const issues = cart.food.map(cartIssue).filter(Boolean), F0 = cartStore() || {};
     h += `<div class="cgroup"><h3>${esc(F0.storeName || 'Food')} order</h3>${cart.food.map(foodLineHtml).join('')}
       ${issues.length ? `<div class="cwarn">${ic('info', 16)}<div><b>${issues.length === 1 ? '1 item needs' : issues.length + ' items need'} your attention</b><span>${(r => r && issues.every(x => x.fix === 'remove') ? 'Sold out or not available right now. Remove ' + (issues.length > 1 ? 'them' : 'it') + ' to continue.' : r ? 'Remove the sold-out items and change the quantity to continue.' : 'Less is left than you picked. Change the quantity to continue.')(issues.some(x => x.fix === 'remove'))}</span>${F0.bizId ? `<button class="link" onclick="openStore('${esc(F0.bizId)}')">Pick something else from ${esc(F0.storeName)} →</button>` : ''}</div></div>` : ''}
-      ${issues.length ? '' : q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div><div class="l"><span>Delivery fee</span><span>calculated at checkout</span></div>${earnText(cart.foodBiz, q.subtotal) ? `<div class="l earn"><span>${ic('star', 14)} Earn ${earnText(cart.foodBiz, q.subtotal)} reward points with this order</span><span></span></div>` : ''}</div>` : `<div class="err">${q.error}</div>`}
+      ${issues.length ? '' : q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div>${q.packaging ? `<div class="l"><span class="hint">incl. packaging</span><span class="hint">${peso(q.packaging)}</span></div>` : ''}<div class="l"><span>Delivery fee</span><span>calculated at checkout</span></div>${+F0.minOrder > 0 && q.subtotal - (q.packaging || 0) < +F0.minOrder ? `<div class="hint" style="margin-top:4px">${ic('info', 13)} Delivery needs a minimum order of ${peso(F0.minOrder)} (add ${peso(Rules.r2(+F0.minOrder - q.subtotal + (q.packaging || 0)))} more). Pick-up has no minimum.</div>` : ''}${earnText(cart.foodBiz, q.subtotal) ? `<div class="l earn"><span>${ic('star', 14)} Earn ${earnText(cart.foodBiz, q.subtotal)} reward points with this order</span><span></span></div>` : ''}</div>` : `<div class="err">${q.error}</div>`}
       <button class="btn navy full mt" onclick="checkoutFood()" ${q.ok && !issues.length ? '' : 'disabled'}>Checkout food order</button></div>`;
   }
   $('#cartBody').innerHTML = h;
@@ -1046,20 +1065,36 @@ async function googlePicker(elId, F, setPin, fallback) {
 }
 
 /* ================= CHECKOUT: FOOD ================= */
+/* pre-order pick-up times: every 30 minutes inside opening hours, from prep time from now, today (and up to N days ahead) */
+function pickupSlots(F) {
+  const z = bizRec(F.bizId) || {}, prep = Math.max(z.prepMin != null ? +z.prepMin : ((CAT.settings || {}).prepMin != null ? +CAT.settings.prepMin : 15), ...cart.food.map(l => +((F.items.find(i => i.id === l.itemId) || {}).prepMin) || 0));
+  const days = Math.min(7, Math.max(0, +(F.preorder || {}).days || 0)), lastDay = Pricing.phDate(new Date(Date.now() + days * 864e5).toISOString()), bu = Pricing.busy(F);
+  let t = Math.ceil((Date.now() + prep * 6e4) / 18e5) * 18e5; const out = [];
+  for (let k = 0; k < 400 && out.length < 60; k++, t += 18e5) {
+    const iso = new Date(t).toISOString(), d = Pricing.phDate(iso); if (d > lastDay) break;
+    if (bu && t < Date.parse(bu)) continue; if (z.hours && !F.alwaysOpen && !Pricing.hoursOpen(z.hours, iso)) continue;
+    const today = d === Pricing.phDate(), tm = Pricing.t12(Pricing.phClock(iso).hm);
+    out.push({ iso, label: (today ? 'Today' : d === Pricing.phDate(new Date(Date.now() + 864e5).toISOString()) ? 'Tomorrow' : new Date(t).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })) + ', ' + tm });
+  }
+  return out;
+}
 function checkoutFood() {
   requireSignIn(() => {
     const F = cartStore(), p = session.profile;
     const sn = Pricing.storeNow(CAT, F);
-    if (!sn.open) { openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('clock', 34)}</div><h2>Store closed</h2><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(sn.msg)} Your cart is saved, so you can order when it opens.</p><button class="btn full mt" onclick="closeSheet()">OK</button></div>`); return; }
-    const st = { ful: F.deliveryEnabled ? 'delivery' : 'pickup', lat: null, lng: null };
+    const pre = Pricing.canPreorder(F), slots = pre ? pickupSlots(F) : [];
+    if (!sn.open && !(pre && slots.length)) { openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('clock', 34)}</div><h2>Store closed</h2><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(sn.msg)} Your cart is saved, so you can order when it opens.</p><button class="btn full mt" onclick="closeSheet()">OK</button></div>`); return; }
+    const st = { ful: F.deliveryEnabled && sn.open ? 'delivery' : 'pickup', lat: null, lng: null };
     openSheet(`<div class="sbody"><h2>Checkout — ${esc(F.storeName)}</h2>
-      <div class="opts" style="margin-top:12px">${F.deliveryEnabled ? `<label><input type="radio" name="ful" value="delivery" ${st.ful === 'delivery' ? 'checked' : ''}> ${ic('scooter')} Delivery</label>` : ''}${F.pickupEnabled ? `<label><input type="radio" name="ful" value="pickup" ${st.ful === 'pickup' ? 'checked' : ''}> ${ic('store')} Pick-up</label>` : ''}</div>
+      ${!sn.open ? `<div class="warn" style="margin-top:12px">${ic('clock', 14)} ${esc(sn.msg)} You can pre-order now for a scheduled pick-up.</div>` : ''}
+      <div class="opts" style="margin-top:12px">${F.deliveryEnabled && sn.open ? `<label><input type="radio" name="ful" value="delivery" ${st.ful === 'delivery' ? 'checked' : ''}> ${ic('scooter')} Delivery</label>` : ''}${F.pickupEnabled ? `<label><input type="radio" name="ful" value="pickup" ${st.ful === 'pickup' ? 'checked' : ''}> ${ic('store')} Pick-up</label>` : ''}</div>
       <div id="delBox">
         <div class="field mt"><label>Pin your delivery location</label><span class="hint">Search your address, tap the map or drag the pin. Fee is based on distance from ${esc(F.storeName)}.</span></div><div id="mapSearch"></div><div id="savedPl"></div><div class="hint" id="pinAddr"></div>
         <div class="map" id="map"></div>
         <button class="btn ghost sm mt" id="geoBtn" type="button">${ic('nav')} Use my current location</button>
       </div>
-      <div id="pickBox" class="warn" style="display:none">Pick up at ${esc(F.storeName)}, ${esc(F.address)}. We'll text you when your order is ready.</div>
+      <div id="pickBox" style="display:none"><div class="warn">Pick up at ${esc(F.storeName)}, ${esc(F.address)}. We'll text you when your order is ready.</div>
+        ${pre && slots.length ? `<div class="field mt"><label>Pick-up time</label><select id="ckPick">${sn.open ? '<option value="">As soon as possible</option>' : ''}${slots.map(t => `<option value="${t.iso}">${esc(t.label)}</option>`).join('')}</select><span class="hint">Choose a later time to pre-order. The store starts preparing it before your pick-up time.</span></div>` : ''}</div>
       <h3 style="margin:18px 0 0;font-size:18px">Ordering as</h3>${accountLine(p)}
       <div class="field mt"><label>Notes for the store and rider (optional)</label><input id="ckN" placeholder="e.g. blue gate, call when near"></div>
       ${promoHtml()}
@@ -1135,7 +1170,7 @@ function checkoutFood() {
       if (!pay) { $('#ckErr').textContent = 'Choose a payment option.'; return; }
       loading(true, 'Placing your order…');
       try {
-        const r = await api('createBooking', { token: session.token, kind: 'food', bizId: F.bizId, lines: cart.food, fulfillment: st.ful, lat: st.lat, lng: st.lng, landmark: st.ful === 'delivery' ? (window._pinAddr || '').trim() : '', payMethod: pay, notes: $('#ckN').value.trim(), proofPhoto: pay === 'transfer' ? UP.fProof || '' : '', ...promoPayload() });
+        const r = await api('createBooking', { token: session.token, kind: 'food', bizId: F.bizId, lines: cart.food, fulfillment: st.ful, pickupAt: st.ful === 'pickup' && $('#ckPick') && $('#ckPick').value ? $('#ckPick').value : undefined, lat: st.lat, lng: st.lng, landmark: st.ful === 'delivery' ? (window._pinAddr || '').trim() : '', payMethod: pay, notes: $('#ckN').value.trim(), proofPhoto: pay === 'transfer' ? UP.fProof || '' : '', ...promoPayload() });
         cart.food = []; cart.foodBiz = null; saveCart(); loading(false); afterCreate(r);
       } catch (x) { loading(false); $('#ckErr').textContent = x.message; }
     };

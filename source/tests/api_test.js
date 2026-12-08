@@ -615,6 +615,47 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     Object.assign(PF(), keepF, { items: keep }); delete PF().maxPerHour; delete PF().resetDaily; delete PF().dailyEmail; delete PF().resetOn;
     kvC(); }
 
+
+  console.log('Menu settings: sizes, combos, delivery/pick-up only, minimum order, packaging, labels, prep time, pairings, busy mode, pre-orders');
+  { const kvC = () => DB.kv.find(r => r.key === 'catalog').value, PF = () => Pricing.store(kvC(), 'pahuway'), I = id => PF().items.find(i => i.id === id);
+    const keep = JSON.parse(JSON.stringify(PF().items)), keepF = JSON.parse(JSON.stringify(Object.assign({}, PF(), { items: undefined })));
+    const base = i => ({ id: i.id, name: i.name, desc: i.desc, catId: i.catId, price: i.price, promoPct: i.promoPct || '', available: i.available !== false, stock: i.stock == null ? '' : i.stock, stock0: i.stock == null ? '' : i.stock, tags: i.tags, prepMin: i.prepMin, pack: i.pack, only: i.only, sizes: i.sizes, combo: i.combo, pairs: i.pairs });
+    const save = (patch, extra) => api('mMenu', { token: pm2, items: PF().items.map(i => Object.assign(base(i), patch[i.id] || {})).concat(extra || []) });
+    const order = (lines, ex) => api('createBooking', Object.assign({ token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines }, ex || {}));
+    const CH = [{ itemId: 'chocomallow', qty: 1, addons: [] }];
+    assert(/at least 2 sizes/.test((await save({ chocomallow: { sizes: [{ name: 'Solo', price: 160 }] } })).error), 'one size alone is refused');
+    await ok('mMenu', { token: pm2, items: PF().items.map(i => Object.assign(base(i), i.id === 'chocomallow' ? { sizes: [{ name: 'Regular', price: 160 }, { name: 'Large', price: 190 }], tags: ['bestseller', 'spicy', 'bogus'], prepMin: 25, pairs: ['americano', 'nope'] } : i.id === 'spanish' ? { pack: 5 } : i.id === 'latte' ? { only: 'delivery' } : {})) });
+    assert(I('chocomallow').sizes.map(z => z.id).join() === 'regular,large' && I('chocomallow').tags.join() === 'bestseller,spicy' && I('chocomallow').prepMin === 25 && I('chocomallow').pairs.join() === 'americano', 'sizes get ids; labels, prep time and pairings saved (unknown ones dropped)');
+    assert(/Choose a size/.test((await order(CH)).error), 'an item with sizes needs a size');
+    const os = await order([{ itemId: 'chocomallow', qty: 1, addons: [], size: 'large' }]); assert(os.ok && os.bookings[0].lines[0].name === 'Choco-Mallow (Large)' && os.bookings[0].lines[0].unit === Pricing.off(190, Pricing.promo(I('chocomallow'))) && os.bookings[0].quote.itemPrep === 25, 'size price and name on the order; item prep time on the quote');
+    assert(/delivery only/.test((await order([{ itemId: 'latte', qty: 1, addons: ['temp:hot'] }])).error || (await order([{ itemId: 'latte', qty: 1, addons: [] }])).error), 'delivery-only item cannot be picked up');
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', packFee: 10, minOrder: 5000 } });
+    const op = await order([{ itemId: 'spanish', qty: 2, addons: Pricing.addonGroups(I('spanish')).filter(g => g.required).map(g => g.id + ':' + g.options[0].id) }]);
+    const pl = op.bookings[0].lines.find(l => l.pack); assert(op.ok && pl && pl.total === 20 && op.bookings[0].quote.packaging === 20 && op.bookings[0].quote.subtotal === Pricing.round(op.bookings[0].lines.reduce((t, l) => t + l.total, 0)), 'packaging (P5 each + P10 per order) added as one line and included in the subtotal');
+    await ok('mEditOrder', { token: pm2, ref: op.refs[0], lines: [{ keep: 0, qty: 1 }] });
+    const ed = (await ok('mBookings', { token: pm2 })).bookings.find(b => b.ref === op.refs[0]); assert(ed.lines.filter(l => l.pack).length === 1 && ed.lines.find(l => l.pack).total === 15, 'store edits the order: packaging recalculated, not doubled');
+    const AM = () => Pricing.addonGroups(I('americano')).filter(g => g.required).map(g => g.id + ':' + g.options[0].id);
+    { const md = await order([{ itemId: 'americano', qty: 1, addons: Pricing.addonGroups(I('americano')).filter(g => g.required).map(g => g.id + ':' + g.options[0].id) }], { fulfillment: 'delivery', payMethod: 'cod', lat: 12.572, lng: 122.133 }); if (!/inimum order for delivery/.test(md.error)) console.log('DBG', md.error); assert(/inimum order for delivery/.test(md.error), 'delivery below the minimum order is refused'); }
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', packFee: '', minOrder: '' } });
+    await ok('mMenu', { token: pm2, items: PF().items.map(i => Object.assign(base(i), i.id === 'americano' ? { stock: 1, stock0: '' } : {})).concat([{ name: 'Merienda set', price: 230, catId: I('americano').catId, available: true, combo: [{ itemId: 'americano', qty: 1 }, { itemId: 'chocomallow', qty: 1 }] }]) });
+    const set = PF().items.find(i => i.name === 'Merienda set'); assert(set && set.combo.length === 2, 'combo saved with its items');
+    assert(/only 1 left/.test((await order([{ itemId: set.id, qty: 2, addons: [] }])).error), 'combo limited by the stock of its items');
+    const oc = await order([{ itemId: set.id, qty: 1, addons: [] }]); assert(oc.ok && I('americano').stock === 0 && !Pricing.itemNow(set, null, PF().items).ok, 'combo order takes its items from stock; combo then sold out');
+    await ok('setStatus', { token: pm2, ref: oc.refs[0], status: 'Cancelled' }); assert(I('americano').stock === 1, 'cancelled combo puts its items back');
+    await fails('mBusy', { token: pm2, minutes: 7 }, /15, 30 or 60/);
+    await ok('mBusy', { token: pm2, minutes: 30 }); assert(/very busy/.test((await order(CH.map(l => Object.assign({ size: 'regular' }, l)))).error) && Pricing.storeNow(kvC(), PF()).busy, 'busy mode: new orders paused');
+    assert(/Scheduled pick-up is not available/.test((await order([{ itemId: 'chocomallow', qty: 1, addons: [], size: 'regular' }], { pickupAt: new Date(Date.now() + 2 * 36e5).toISOString() })).error), 'pre-orders off by default');
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', preorder: { enabled: true, days: 1 } } });
+    const L1 = [{ itemId: 'chocomallow', qty: 1, addons: [], size: 'regular' }];
+    assert(/busy until/.test((await order(L1, { pickupAt: new Date(Date.now() + 27 * 6e4).toISOString() })).error || ''), 'a pick-up time while the store is busy is refused');
+    const po = await order(L1, { pickupAt: new Date(Date.now() + 2 * 36e5).toISOString() }); assert(po.ok && po.bookings[0].pickupAt, 'pre-order accepted while busy, for a later pick-up time');
+    await ok('mBusy', { token: pm2, minutes: 0 }); assert(!Pricing.storeNow(kvC(), PF()).busy, 'busy mode ended');
+    assert(/at least 25 minutes/.test((await order(L1, { pickupAt: new Date(Date.now() + 5 * 6e4).toISOString() })).error), 'pick-up time must allow the prep time');
+    assert(/up to 1 day ahead/.test((await order(L1, { pickupAt: new Date(Date.now() + 3 * 864e5).toISOString() })).error), 'pick-up limited to the days ahead set by the store');
+    assert(/not available/.test((await order(L1, { fulfillment: 'delivery', payMethod: 'cod', lat: 12.572, lng: 122.133, pickupAt: new Date(Date.now() + 2 * 36e5).toISOString() })).error), 'scheduled time is for pick-up only');
+    for (const r of [os, op, po]) await api('setStatus', { token: pm2, ref: r.refs[0], status: 'Cancelled' });
+    Object.assign(PF(), keepF, { items: keep }); ['busyUntil', 'minOrder', 'packFee', 'preorder'].forEach(k => delete PF()[k]); }
+
   console.log('Customer accounts with passwords');
   await ok('sendOtp', { email: 'old@mail.com' }); const oldTok = (await ok('verifyOtp', { email: 'old@mail.com', code: lastCode('old@mail.com') })).token;
   await ok('saveProfile', { token: oldTok, profile: { name: 'Old Customer', phone: '0917 000 1111', address: 'Poblacion, San Agustin' } });

@@ -118,6 +118,9 @@
       if (f.resetDaily != null) { st.resetDaily = !!f.resetDaily; if (st.resetDaily) st.resetOn = Pricing.phDate(); }
       if (f.maxPerHour != null) { var mh = f.maxPerHour === '' ? 0 : Math.floor(+f.maxPerHour); if (!(mh >= 0) || mh > 999) err('Orders per hour must be 0 to 999 (0 = no limit).'); if (mh) st.maxPerHour = mh; else delete st.maxPerHour; }
       if (f.dailyEmail != null) st.dailyEmail = !!f.dailyEmail;
+      if (f.minOrder != null) { var mo = f.minOrder === '' ? 0 : +f.minOrder; if (!(mo >= 0) || mo > 99999) err('Minimum order must be 0 or more.'); if (mo) st.minOrder = Math.round(mo * 100) / 100; else delete st.minOrder; }
+      if (f.packFee != null) { var pf = f.packFee === '' ? 0 : +f.packFee; if (!(pf >= 0) || pf > 999) err('Packaging fee must be 0 to 999.'); if (pf) st.packFee = Math.round(pf * 100) / 100; else delete st.packFee; }
+      if (f.preorder != null) st.preorder = { enabled: !!f.preorder.enabled, days: Math.min(7, Math.max(0, Math.floor(+f.preorder.days || 0))) };
       if (z.hours) st.hours = hoursText(z.hours); }
     if (f.checkInTime || f.checkOutTime) cat.stays.forEach(function (x) { if (x.bizId === z.id) { if (f.checkInTime) x.checkInTime = str(f.checkInTime, 20); if (f.checkOutTime) x.checkOutTime = str(f.checkOutTime, 20); } });
     await env.db.kvPut('catalog', cat);
@@ -273,6 +276,15 @@
     await event('listing', who.name + ' updated add-ons for ' + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { item: it };
   };
+  /* busy mode: no new orders for 15 / 30 / 60 minutes (0 = take orders again now) */
+  A.mBusy = async function (p) {
+    var who = await auth(p.token, 'merchant'), cat = await catalog(true), F = Pricing.store(cat, who.bizId); if (!F) err('This business has no menu.');
+    var m = Math.floor(+p.minutes || 0); if ([0, 15, 30, 45, 60, 90, 120].indexOf(m) < 0) err('Choose 15, 30 or 60 minutes.');
+    if (m) F.busyUntil = new Date(Date.parse(now()) + m * 6e4).toISOString(); else delete F.busyUntil;
+    await env.db.kvPut('catalog', cat);
+    await event('listing', F.storeName + (m ? ' is busy: new orders paused for ' + m + ' minutes (by ' + (who.name || who.email) + ')' : ' is taking orders again (busy mode ended by ' + (who.name || who.email) + ')'), ['biz:' + who.bizId, 'super'], '', who.bizId, [], '', '', who.email);
+    return { busyUntil: F.busyUntil || null };
+  };
   /* end-of-day closing: the cash counted against what the app expected, kept for 90 days */
   A.mClosings = async function (p) { var who = await auth(p.token, 'merchant'); return { closings: (await env.db.kvGet('closings:' + who.bizId)) || [] }; };
   A.mClose = async function (p) {
@@ -333,7 +345,25 @@
         it.sched = { days: (sc.days || []).filter(function (d) { return DD.indexOf(d) >= 0; }), from: hm(sc.from), to: hm(sc.to) };
         if (it.sched.from && it.sched.to && it.sched.from === it.sched.to) err(name + ': the start and end times are the same.');
         if (!it.sched.days.length && !it.sched.from && !it.sched.to) delete it.sched; } else delete it.sched;
+      /* labels, prep time, packaging, delivery/pick-up only, sizes (combos and pairings are checked after every item has its id) */
+      var tg = (Array.isArray(x.tags) ? x.tags : []).filter(function (t, k, a) { return Pricing.TAGS[t] && a.indexOf(t) === k; }).slice(0, 3); if (tg.length) it.tags = tg; else delete it.tags;
+      var pp = num(x.prepMin, 'prep time', 180); if (pp) it.prepMin = Math.round(pp); else delete it.prepMin;
+      var pk = num(x.pack, 'packaging fee', 999); if (pk) it.pack = Math.round(pk * 100) / 100; else delete it.pack;
+      if (x.only === 'delivery' || x.only === 'pickup') it.only = x.only; else delete it.only;
+      if (Array.isArray(x.sizes) && x.sizes.filter(function (z) { return z && str(z.name, 30); }).length) {
+        var sz = x.sizes.filter(function (z) { return z && str(z.name, 30); }); if (sz.length > 6) err(name + ': up to 6 sizes.'); if (sz.length < 2) err(name + ': add at least 2 sizes, or remove the size.');
+        var sid = {}; it.sizes = sz.map(function (z) { var nm = str(z.name, 30), pr2 = +z.price; if (!(pr2 > 0)) err(name + ' (' + nm + '): enter a price.');
+          var b0 = slug(nm) || 'size', id = z.id && !sid[z.id] && /^[a-z0-9-]{1,30}$/.test(z.id) ? z.id : b0, k = 2; while (sid[id]) id = b0 + '-' + k++; sid[id] = 1; return { id: id, name: nm, price: Math.round(pr2 * 100) / 100 }; });
+      } else delete it.sizes;
+      it._combo = x.combo; it._pairs = x.pairs;
       return it;
+    });
+    var ids = {}; out.forEach(function (it) { ids[it.id] = it; });
+    out.forEach(function (it) {
+      var cb = (Array.isArray(it._combo) ? it._combo : []).filter(function (c) { return c && ids[c.itemId] && c.itemId !== it.id && !(ids[c.itemId]._combo && ids[c.itemId]._combo.length); }).slice(0, 8).map(function (c) { return { itemId: c.itemId, qty: Math.min(20, Math.max(1, Math.floor(+c.qty || 1))) }; });
+      if (cb.length) it.combo = cb; else delete it.combo;
+      var pr3 = (Array.isArray(it._pairs) ? it._pairs : []).filter(function (id, k, a) { return ids[id] && id !== it.id && a.indexOf(id) === k; }).slice(0, 3); if (pr3.length) it.pairs = pr3; else delete it.pairs;
+      delete it._combo; delete it._pairs;
     });
     var removed = F.items.filter(function (i) { return !used[i.id]; }).map(function (i) { return i.name; });
     F.items = out; F.categories = newCats; await env.db.kvPut('catalog', cat);

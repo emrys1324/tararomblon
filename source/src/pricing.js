@@ -14,8 +14,15 @@ var Pricing = {
   },
   phDate: function (iso) { return new Date((iso ? Date.parse(iso) : Date.now()) + 8 * 36e5).toISOString().slice(0, 10); },
   /* a menu item right now: switched on, in stock (when stock is counted) and inside its available days / hours */
-  itemNow: function (it, iso) {
+  itemNow: function (it, iso, items) {
     if (!it || it.available === false) return { ok: false, why: 'Not available' };
+    if (it.combo && it.combo.length && items) {   /* a combo can be ordered only while every item in it can */
+      var cl = null; for (var ci = 0; ci < it.combo.length; ci++) { var cc = it.combo[ci], cit = Pricing.find(items, cc.itemId), cn = Pricing.itemNow(cit, iso);
+        if (!cn.ok) return { ok: false, why: 'Sold out', soldOut: true }; if (cn.left != null) { var can = Math.floor(cn.left / Math.max(1, +cc.qty || 1)); cl = cl == null ? can : Math.min(cl, can); } }
+      if (cl === 0) return { ok: false, why: 'Sold out', soldOut: true };
+      var own = Pricing.itemNow(Object.assign({}, it, { combo: null }), iso); if (!own.ok) return own;
+      return { ok: true, left: own.left != null ? (cl != null ? Math.min(own.left, cl) : own.left) : cl };
+    }
     if (it.stock != null && it.stock !== '' && +it.stock <= 0) return { ok: false, why: 'Sold out', soldOut: true };
     var sc = it.sched; if (sc && ((sc.days && sc.days.length) || sc.from || sc.to)) {
       var c = Pricing.phClock(iso), okDay = !(sc.days && sc.days.length) || sc.days.indexOf(c.day) >= 0, from = sc.from || '00:00', to = sc.to || '24:00';
@@ -24,6 +31,14 @@ var Pricing = {
     }
     return { ok: true, left: it.stock != null && it.stock !== '' ? +it.stock : null };
   },
+  t12: function (hm) { var x = String(hm).split(':'), h = +x[0]; return (h % 12 || 12) + ':' + (x[1] || '00') + (h < 12 || h === 24 ? ' AM' : ' PM'); },
+  /* the price a customer sees on the menu: the item price, or "from" the cheapest size */
+  basePrice: function (it) { return it.sizes && it.sizes.length ? Math.min.apply(null, it.sizes.map(function (z) { return +z.price || 0; })) : +it.price; },
+  TAGS: { bestseller: 'Best seller', 'new': 'New', spicy: 'Spicy', vegetarian: 'Vegetarian', vegan: 'Vegan', recommended: 'Chef’s pick' },
+  /* busy mode: the store paused new orders for a while */
+  busy: function (F, iso) { var t = F && F.busyUntil ? Date.parse(F.busyUntil) : 0; return t && t > (iso ? Date.parse(iso) : Date.now()) ? F.busyUntil : null; },
+  /* pre-orders: scheduled pick-up later today (or up to N days ahead) */
+  canPreorder: function (F) { return !!(F && F.preorder && F.preorder.enabled && F.pickupEnabled && F.open !== false); },
   schedText: function (sc) {
     if (!sc) return ''; var f = function (t) { var x = String(t).split(':'), h = +x[0]; return (h % 12 || 12) + (x[1] && x[1] !== '00' ? ':' + x[1] : '') + (h < 12 || h === 24 ? ' AM' : ' PM'); };
     var D = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }, days = sc.days && sc.days.length && sc.days.length < 7 ? sc.days.map(function (d) { return D[d]; }).join(', ') + ' ' : '';
@@ -139,6 +154,7 @@ var Pricing = {
   storeNow: function (cat, F, iso) {
     if (!F) return { open: false, msg: 'This store is not available.' };
     if (F.open === false) return { open: false, manual: true, msg: (F.storeName || 'This store') + ' is not accepting orders right now.' };
+    var bu = Pricing.busy(F, iso); if (bu) return { open: false, busy: true, until: bu, next: Pricing.t12(Pricing.phClock(bu).hm), msg: (F.storeName || 'This store') + ' is very busy right now. Orders open again at ' + Pricing.t12(Pricing.phClock(bu).hm) + '.' };
     var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
     if (F.alwaysOpen || F.deliveryAnyTime || !H || Pricing.hoursOpen(H, iso)) return { open: true };
     var nx = Pricing.nextOpen(H, iso);
@@ -219,11 +235,14 @@ var Pricing = {
     if (!F) return { error: 'This restaurant is not available.' };
     if (!F.open) return { error: F.storeName + ' is not accepting orders right now.' };
     if (!p.lines || !p.lines.length) return { error: 'Your order is empty.' };
-    var out = [], sub = 0;
+    var out = [], sub = 0, pack = 0, prep = 0, need = {};
     for (var i = 0; i < p.lines.length; i++) {
-      var l = p.lines[i], it = Pricing.find(F.items, l.itemId);
+      var l = p.lines[i]; if (l.pack) continue;   /* the packaging line of a saved order is added again below */
+      var it = Pricing.find(F.items, l.itemId);
       if (!it || !it.available) return { error: 'An item in your order is no longer available.' };
-      var nowIt = Pricing.itemNow(it); if (!nowIt.ok) return { error: it.name + ': ' + (nowIt.soldOut ? 'sold out.' : nowIt.why + '.') };
+      var nowIt = Pricing.itemNow(it, null, F.items); if (!nowIt.ok) return { error: it.name + ': ' + (nowIt.soldOut ? 'sold out.' : nowIt.why + '.') };
+      if (it.only && (p.fulfillment === 'delivery' || p.fulfillment === 'pickup') && it.only !== p.fulfillment) return { error: it.name + ' is for ' + (it.only === 'pickup' ? 'pick-up' : 'delivery') + ' only.' };
+      var sz = null; if (it.sizes && it.sizes.length) { sz = Pricing.find(it.sizes, l.size); if (!sz) return { error: 'Choose a size for ' + it.name + '.' }; }
       var want = p.lines.filter(function (x) { return x.itemId === it.id; }).reduce(function (t, x) { return t + Math.max(1, Math.floor(+x.qty || 1)); }, 0);
       if (nowIt.left != null && want > nowIt.left) return { error: it.name + ': only ' + nowIt.left + ' left.' };
       if (+it.maxPerOrder > 0 && want > +it.maxPerOrder) return { error: it.name + ': up to ' + (+it.maxPerOrder) + ' per order.' };
@@ -231,10 +250,15 @@ var Pricing = {
       if (ch.error) return { error: ch.error };
       var adds = ch.names, addSum = ch.sum;
       var qty = Math.max(1, Math.floor(+l.qty || 1));
-      var unit = Pricing.off(+it.price, Pricing.promo(it)) + addSum, lt = Pricing.round(unit * qty);
-      out.push({ bizId: F.bizId || 'pahuway', itemId: it.id, name: it.name, qty: qty, unit: unit, addons: adds, note: l.note || '', total: lt });
-      sub += lt;
+      var unit = Pricing.off(sz ? +sz.price : +it.price, Pricing.promo(it)) + addSum, lt = Pricing.round(unit * qty);
+      var ln = { bizId: F.bizId || 'pahuway', itemId: it.id, name: it.name + (sz ? ' (' + sz.name + ')' : ''), qty: qty, unit: unit, addons: adds, note: l.note || '', total: lt }; if (sz) ln.size = sz.id;
+      out.push(ln); sub += lt; pack += (+it.pack || 0) * qty; prep = Math.max(prep, +it.prepMin || 0);
+      (it.combo && it.combo.length ? it.combo.map(function (c) { return [c.itemId, (+c.qty || 1) * qty]; }) : []).concat([[it.id, qty]]).forEach(function (x) { need[x[0]] = (need[x[0]] || 0) + x[1]; });
     }
+    for (var nid in need) { var ni = Pricing.find(F.items, nid); if (ni && ni.stock != null && ni.stock !== '' && need[nid] > +ni.stock) return { error: ni.name + ': only ' + (+ni.stock) + ' left' + '.' }; }
+    if (p.fulfillment === 'delivery' && +F.minOrder > 0 && sub < +F.minOrder - 1e-9) return { error: 'The minimum order for delivery from ' + F.storeName + ' is P' + (+F.minOrder) + '. Add P' + Pricing.round(+F.minOrder - sub) + ' more, or choose pick-up.', minOrder: +F.minOrder, short: Pricing.round(+F.minOrder - sub) };
+    pack = Pricing.round(pack + (+F.packFee || 0));
+    if (pack > 0) { out.push({ bizId: F.bizId || 'pahuway', itemId: '', pack: true, name: 'Packaging', qty: 1, unit: pack, addons: [], note: '', total: pack }); sub += pack; }
     var fee = 0, km = null, split = null;
     if (p.fulfillment === 'delivery') {
       if (!F.deliveryEnabled) return { error: 'Delivery is not available right now.' };
@@ -244,7 +268,7 @@ var Pricing = {
       if (!split) return { error: 'Sorry, that location is outside our delivery area.' };
       fee = split.fee;
     } else if (p.fulfillment === 'pickup' && !F.pickupEnabled) return { error: 'Pick-up is not available right now.' };
-    return { ok: true, bizId: F.bizId, storeName: F.storeName, lines: out, subtotal: Pricing.round(sub), km: km, deliveryFee: fee, total: Pricing.round(sub + fee),
+    return { ok: true, bizId: F.bizId, storeName: F.storeName, lines: out, subtotal: Pricing.round(sub), packaging: pack, itemPrep: prep, km: km, deliveryFee: fee, total: Pricing.round(sub + fee),
       riderFee: split ? split.riderFee : 0, storeDeliveryShare: split ? split.storeShare : 0, deliveryIncentive: split ? split.incentive || 0 : 0, riderSubsidy: split ? split.subsidy || 0 : 0, deliveryBand: split && split.band != null ? { from: split.fromKm, to: split.toKm } : null, extraKm: split ? split.extraKm || 0 : 0 };
   }
 };

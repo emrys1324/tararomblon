@@ -266,7 +266,7 @@ var Rules = {
      prep = typical preparation minutes; ride time comes from the delivery distance at ~25 km/h. */
   deliveryEta: function (b, prep, nowMs) {
     if (!b || b.kind !== 'food' || b.fulfillment !== 'delivery' || Rules.delivered(b) || Rules.CLOSED.indexOf(b.status) >= 0 || b.status === 'Awaiting Payment') return null;
-    prep = prep == null || isNaN(+prep) ? 15 : +prep; nowMs = nowMs || Date.now();
+    prep = Math.max(prep == null || isNaN(+prep) ? 15 : +prep, +(b.quote && b.quote.itemPrep) || 0); nowMs = nowMs || Date.now();
     var km = +(b.quote && b.quote.km) || 0, ride = Math.max(3, Math.round(km * 1.3 / 25 * 60));
     var since = function (s) { var h = (b.history || []).filter(function (x) { return x.status === s; }).pop(); return h ? Math.max(0, (nowMs - Date.parse(h.at)) / 6e4) : null; };
     var lo, hi;
