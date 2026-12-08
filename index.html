@@ -1133,6 +1133,30 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 @media(max-width:1100px){.rtiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.rgrid{grid-template-columns:minmax(0,1fr)}.rtiles{grid-template-columns:1fr 1fr}.rmet{margin-left:0}.rtile b{font-size:19px}}
 .rtip[hidden]{display:none}.rpshare span{display:block}
+/* store profile */
+.pfgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}.pfgrid .acard{margin:0 0 14px}
+.pfphotos{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px}.pfdrop{position:relative;border:2px dashed var(--line);border-radius:14px;min-height:150px;display:grid;place-items:center;text-align:center;color:var(--mute);overflow:hidden;cursor:pointer;background:#fffdfa}
+.pfdrop span{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px}.pfdrop small{font-size:12px}.pfdrop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pfdrop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.pfname{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}.pfprice{display:flex}.pfprice button{flex:1}
+.pfgrid textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
+.pchips{display:flex;flex-wrap:wrap;gap:8px}.pchip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:600;color:var(--ink);font-size:14.5px}.pchip.on{background:var(--sun-l);border-color:var(--coral);color:var(--coral-d)}
+.pfloc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.pfmap{background:var(--marble-2);border-radius:14px;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;color:var(--mute);text-align:center}
+.pfmap iframe{width:100%;height:220px;border:0}.pfmap small{padding:0 10px 8px;font-size:12px}
+.pfprev{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}.pfcover{height:150px;background:var(--marble-2);display:grid;place-items:center;color:var(--mute)}.pfcover img{width:100%;height:100%;object-fit:cover}
+.pfrow{display:flex;gap:12px;padding:0 14px 14px;align-items:flex-end}.pflogo{width:62px;height:62px;border-radius:14px;background:var(--navy);color:#fff;font-weight:800;font-size:24px;display:grid;place-items:center;margin-top:-26px;border:3px solid #fff;overflow:hidden;flex:none}.pflogo img{width:100%;height:100%;object-fit:cover;background:#fff}
+.pfrow>div{display:flex;flex-direction:column;min-width:0}.pfrow b{font-size:17px}.pfrow span{font-size:13.5px;color:var(--mute)}
+.pfdoc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--marble-2)}.pfdoc>div{display:flex;flex-direction:column}.pfdoc .hint{margin:0}
+/* settings */
+#pbody.withnav{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}.withnav .ssecs{display:none}.setbody{min-width:0}.setbody>.acard:first-child{margin-top:0}
+.setnav{position:sticky;top:calc(var(--hh,64px) + 12px);display:flex;flex-direction:column;gap:2px}.setnav button{background:none;border:0;text-align:left;padding:10px 14px;border-radius:12px;font-size:15px;font-weight:600;color:var(--ink)}.setnav button.on{background:var(--sun-l);color:var(--coral-d)}.setnav button.danger{color:#b42318}.setsel{display:none}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:13px 0;border-bottom:1px solid var(--marble-2)}.setrow>div{display:flex;flex-direction:column}.setrow b{font-size:15.5px}.setrow span{color:var(--mute);font-size:13.5px}.setrow .toggle span{display:none}
+.stepper{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}.stepper button{width:48px;height:44px;border:0;background:var(--marble);font-size:20px;font-weight:700;color:var(--navy)}.stepper span{flex:1;text-align:center;font-weight:700}
+.ntab button.pchk{cursor:pointer;background:#fff}.ntab button.pchk.y{background:#e8f1ea}.pf3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dangerbox{border-color:#f3c9c4}.dangerbox h3{color:#b42318}.btn.danger{color:#b42318;border-color:#f3c9c4}
+@media(max-width:1000px){.pfgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){#pbody.withnav{grid-template-columns:minmax(0,1fr)}.setnav{position:static}.setnav button{display:none}.setsel{display:block;width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;font-weight:600}
+  .pfphotos{grid-template-columns:110px minmax(0,1fr)}.pfdrop{min-height:110px}.pfname,.pfloc,.pf3{grid-template-columns:minmax(0,1fr)}}
+.pfdrop,.pfdrop b,.pfdrop small{font-family:'Source Sans 3','Source Sans Pro',system-ui,sans-serif!important}.pfdrop b{font-size:15px;color:var(--ink)}
 
 </style>
 </head>
@@ -1525,6 +1549,7 @@ var Pricing = {
     var F = Pricing.store(cat, p.bizId);
     if (!F) return { error: 'This restaurant is not available.' };
     if (!F.open) return { error: F.storeName + ' is not accepting orders right now.' };
+    if (F.hidden) return { error: F.storeName + ' is not available right now.' };
     if (!p.lines || !p.lines.length) return { error: 'Your order is empty.' };
     var out = [], sub = 0, pack = 0, prep = 0, need = {};
     for (var i = 0; i < p.lines.length; i++) {
@@ -1542,7 +1567,7 @@ var Pricing = {
       var adds = ch.names, addSum = ch.sum;
       var qty = Math.max(1, Math.floor(+l.qty || 1));
       var unit = Pricing.off(sz ? +sz.price : +it.price, Pricing.promo(it)) + addSum, lt = Pricing.round(unit * qty);
-      var ln = { bizId: F.bizId || 'pahuway', itemId: it.id, name: it.name + (sz ? ' (' + sz.name + ')' : ''), qty: qty, unit: unit, addons: adds, note: l.note || '', total: lt }; if (sz) ln.size = sz.id;
+      var ln = { bizId: F.bizId || 'pahuway', itemId: it.id, name: it.name + (sz ? ' (' + sz.name + ')' : ''), qty: qty, unit: unit, addons: adds, note: F.notesOff ? '' : l.note || '', total: lt }; if (sz) ln.size = sz.id;
       out.push(ln); sub += lt; pack += (+it.pack || 0) * qty; prep = Math.max(prep, +it.prepMin || 0);
       (it.combo && it.combo.length ? it.combo.map(function (c) { return [c.itemId, (+c.qty || 1) * qty]; }) : []).concat([[it.id, qty]]).forEach(function (x) { need[x[0]] = (need[x[0]] || 0) + x[1]; });
     }
@@ -1940,7 +1965,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208083625';
+var BUILD_ID = '20261208085616';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2108,6 +2133,7 @@ function createCore(env) {
     var cat = await catalog(), st = settings(cat), sent = {};
     for (var i = 0; i < (mailTo || []).length; i++) {
       var a = mailTo[i]; if (!emailOk(a, st)) continue;
+      if (a.indexOf('biz:') === 0) { var zp = biz(cat, a.slice(4)), EV = { 'new': 'orders', status: 'updates', change: 'updates', refund: 'updates', stock: 'stock', summary: 'summary', payout: 'payout' }; if (zp && zp.notifyPrefs && EV[type] && zp.notifyPrefs[EV[type]] === false) continue; }   /* the store turned this email off (Settings > Notifications) */
       var list = await audEmails(a, cat);
       for (var j = 0; j < list.length; j++) {
         var m = list[j]; if (!m || sent[m] || m === actorEmail) continue; sent[m] = 1;
@@ -2381,7 +2407,14 @@ function createCore(env) {
       'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
     if (((b.kind === 'rental' && ['Payment Confirmed', 'Order Picked Up', 'Returned', 'Completed'].indexOf(status) >= 0) || (b.kind === 'stay' && status === 'Payment Confirmed')) && prev !== status) { try { await sweepSched(true); } catch (x) { console.error('rental messages', x.message); } }   /* the shop's confirmation / return / thank-you messages go out right away */
     if (status === 'Cancelled' || status === 'Rejected') return (await autoRefund(b)) || b;
+    if (b.kind === 'food' && (status === 'New' || status === 'Payment Confirmed')) { var aa = await autoAccept(b); if (aa) return aa; }
     return b;
+  }
+  /* stores with auto-accept on: orders that reach the store are accepted right away */
+  async function autoAccept(b) {
+    var F = Pricing.store(await catalog(), b.bizId); if (!F || !F.autoAccept || b.status === 'Accepted') return null;
+    if (Rules.allowed(b, { role: 'super' }).indexOf('Accepted') < 0) return null;
+    try { return await setStatus({ role: 'system', name: 'Auto-accept', email: '' }, b.ref, 'Accepted', 'Accepted automatically (store setting)'); } catch (x) { return null; }
   }
   async function createBooking(who, p) {
     var me = who.rec, cat = await catalog(true), st = settings(cat);
@@ -2508,6 +2541,7 @@ function createCore(env) {
       if (b.points) await addPoints(cat, member(me), b.bizId, -b.points.points, 'redeem', b.ref, 'Redeemed on ' + b.ref);
       if (b.stamp) await stampMove(me.email, b.bizId, -b.stamp.used, { type: 'redeem', ref: b.ref, item: b.stamp.name });
       if (b.kind === 'food') { var mv0 = await invMove(b.bizId, qtyBy(b.lines, -1)); if (Object.keys(mv0).length) b.stockTaken = mv0; }
+      if (b.kind === 'food' && b.cutleryOff == null && p.noCutlery && (Pricing.store(cat, b.bizId) || {}).cutlery) b.noCutlery = true;
       await env.db.put(T.book, b);
       if (b.dispatch) { await event('new', 'New delivery order ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + (b.status === 'Finding Rider' ? 'finding a rider' : b.status) + ')', ['super', 'cust:' + b.email], b.ref, b.bizId, [], '', '', me.email); if (b.status === 'Finding Rider') await startOffer(b, cat); continue; }
       if (b.request) { await event('request', 'New booking request ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - ' + summaryLine(b) + '. Approve or decline within 24 hours.', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
@@ -2517,6 +2551,7 @@ function createCore(env) {
     }
     if (p.request) { try { await env.mail(me.email, 'Booking request sent - ' + out[0].ref, 'Hi ' + me.name + ',\n\nWe sent your request to ' + bizName(cat, out[0].bizId) + '.\n\n' + summary(out[0]) + '\n\n' + (out[0].kind === 'rental' ? 'The shop checks your driver\'s license and answers' : 'The host answers') + ' within 24 hours. If they approve, you will get a link to pay the ' + (+cat.business.downpaymentPct || 50) + '% downpayment (P' + out[0].dueNow + '). Nothing is charged until then.'); } catch (x) { }
       return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: 0, payUrl: null, request: true, payMethod: 'online', bookings: out.map(function (b) { return strip(b); }) }; }
+    for (var ai = 0; ai < out.length; ai++) if (out[ai].kind === 'food' && out[ai].status === 'New') { var ab = await autoAccept(out[ai]); if (ab) Object.assign(out[ai], ab); }
     try { await env.mail(me.email, 'We received your ' + (out[0].kind === 'food' ? 'order' : 'booking') + ' ' + group, 'Hi ' + me.name + ',\n\n' + out.map(function (b) { return b.ref + ' - ' + bizName(cat, b.bizId) + '\n' + summary(b); }).join('\n\n') +
       (due ? '\n\nAmount due now: P' + due + (out[0].payUrl ? '\nPay here: ' + out[0].payUrl : out[0].payMethod === 'transfer' ? '\n' + st.transferInstructions : '') : '') + (out[0].kind !== 'food' ? '\n\nCancellation & refund policy:\n' + (cat.business.refundPolicy || '') : '')); } catch (x) { }
     return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: due, payUrl: out[0].payUrl || null, payMethod: out[0].payMethod, bookings: out.map(function (b) { return strip(b); }) };
@@ -3423,6 +3458,14 @@ function createCore(env) {
     if (f.rentalReturnAt !== undefined) z.rentalReturnAt = geo(f.rentalReturnAt);
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
       if (/^\d{2}:\d{2}$/.test(h.open2) && /^\d{2}:\d{2}$/.test(h.close2)) { if (!(h.open2 >= z.hours[d].close && z.hours[d].close > z.hours[d].open)) err('The second shift on ' + d + ' must start after the first one ends.'); z.hours[d].open2 = h.open2; z.hours[d].close2 = h.close2; } }); }
+    /* store profile & settings (Merchant Hub) */
+    var CUIS = ['Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
+    if (f.priceRange != null) { var pr0 = Math.floor(+f.priceRange || 0); if (pr0 < 0 || pr0 > 3) err('Choose a price range.'); if (pr0) z.priceRange = pr0; else delete z.priceRange; }
+    if (Array.isArray(f.cuisines)) { var cu = f.cuisines.filter(function (c, k, a) { return CUIS.indexOf(c) >= 0 && a.indexOf(c) === k; }); if (cu.length > 3) err('Pick up to 3 categories.'); z.cuisines = cu; }
+    if (Array.isArray(f.features)) z.features = f.features.filter(function (c, k, a) { return FEAT.indexOf(c) >= 0 && a.indexOf(c) === k; });
+    if (f.taxReg != null) z.taxReg = f.taxReg === 'vat' ? 'vat' : 'nonvat';
+    if (f.tin != null) { var tin = String(f.tin).replace(/\D/g, ''); if (tin && !(tin.length === 9 || tin.length === 12 || tin.length === 14)) err('Enter the TIN as 000-000-000-000.'); z.tin = tin; }
+    if (f.notifyPrefs) { z.notifyPrefs = {}; ['orders', 'updates', 'stock', 'summary', 'payout'].forEach(function (k) { if (f.notifyPrefs[k] === false) z.notifyPrefs[k] = false; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
     if (f.prepMin != null && f.prepMin !== '') { var pm = Math.round(+f.prepMin); if (!(pm >= 0 && pm <= 180)) err('Preparation time must be 0 to 180 minutes.'); z.prepMin = pm; }
@@ -3443,6 +3486,8 @@ function createCore(env) {
       if (f.dailyEmail != null) st.dailyEmail = !!f.dailyEmail;
       if (f.minOrder != null) { var mo = f.minOrder === '' ? 0 : +f.minOrder; if (!(mo >= 0) || mo > 99999) err('Minimum order must be 0 or more.'); if (mo) st.minOrder = Math.round(mo * 100) / 100; else delete st.minOrder; }
       if (f.packFee != null) { var pf = f.packFee === '' ? 0 : +f.packFee; if (!(pf >= 0) || pf > 999) err('Packaging fee must be 0 to 999.'); if (pf) st.packFee = Math.round(pf * 100) / 100; else delete st.packFee; }
+      ['autoAccept', 'cutlery', 'notesOff', 'hidden'].forEach(function (k) { if (f[k] != null) { if (f[k]) st[k] = true; else delete st[k]; } });
+      if (f.oosPolicy != null) st.oosPolicy = ['call', 'remove', 'cancel'].indexOf(f.oosPolicy) >= 0 ? f.oosPolicy : 'call';
       if (f.lastOrderMin != null) { var lo = Math.floor(+f.lastOrderMin || 0); if ([0, 15, 30, 45, 60].indexOf(lo) < 0) err('Choose when the last order is taken.'); if (lo) st.lastOrderMin = lo; else delete st.lastOrderMin; }
       if (f.prepPlus != null) { var pp2 = Math.floor(+f.prepPlus || 0); if ([0, 10, 20, 30].indexOf(pp2) < 0) err('Extra prep time must be 0, 10, 20 or 30 minutes.'); if (pp2) st.prepPlus = pp2; else delete st.prepPlus; }
       if (Array.isArray(f.closures)) { var dt = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }, hm2 = function (v) { v = String(v || ''); return /^([01]\d|2[0-4]):[0-5]\d$/.test(v) ? v : ''; };
@@ -3608,6 +3653,31 @@ function createCore(env) {
     await event('listing', who.name + ' updated add-ons for ' + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { item: it };
   };
+  /* business documents: kept privately; Tara Romblon checks them */
+  var BDOCS = [['registration', 'DTI or SEC registration'], ['permit', 'Mayor\'s / business permit', true], ['bir', 'BIR Certificate of Registration (2303)'], ['sanitary', 'Sanitary permit', true], ['bank', 'Bank account proof']];
+  A.mDocs = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {}, d = z.docs || {};
+    var app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === who.bizId || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {};
+    return { docs: BDOCS.map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
+  };
+  A.mDocUpload = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var k = BDOCS.filter(function (x) { return x[0] === p.key; })[0]; if (!k) err('Choose the document.'); if (!p.dataUrl) err('Choose a photo or PDF of the document.');
+    if (p.exp && !/^\d{4}-\d{2}-\d{2}$/.test(p.exp)) err('Enter the expiry date.');
+    z.docs = z.docs || {}; z.docs[k[0]] = { file: (await env.files.save(p.dataUrl, 'bizdoc-' + who.bizId + '-' + k[0], true)).id, at: now(), status: 'checking', exp: p.exp || '', by: who.email };
+    await env.db.kvPut('catalog', cat);
+    await event('application', z.name + ' uploaded ' + k[1] + ' - please check it', ['super'], '', who.bizId, ['super'], 'Document to check: ' + z.name, z.name + ' uploaded "' + k[1] + '"' + (p.exp ? ' (expires ' + p.exp + ')' : '') + '. Check it in Super Admin.', who.email);
+    return { ok: true };
+  };
+  /* close the store for good: a request to Tara Romblon (the final payout is settled first) */
+  A.mCloseRequest = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    z.closeRequest = { at: now(), by: who.email, reason: str(p.reason, 500) }; await env.db.kvPut('catalog', cat);
+    await event('application', z.name + ' asked to close their store' + (p.reason ? ': ' + str(p.reason, 200) : ''), ['super', 'biz:' + z.id], '', z.id, ['super'], 'Store closure request: ' + z.name, z.name + ' asked to close their store and end their contract.\nReason: ' + (str(p.reason, 500) || '-') + '\nRequested by ' + who.email, who.email);
+    return { closeRequest: z.closeRequest };
+  };
+  /* sign this user out of every device (including this one) */
+  A.mSignOutAll = async function (p) { var who = await auth(p.token, 'merchant'); await patch(T.staff, who.rec.id || who.email, function (r) { r.tokens = []; r.sessEpoch = (r.sessEpoch || 0) + 1; }); return {}; };
   /* busy mode: no new orders for 15 / 30 / 60 minutes (0 = take orders again now) */
   A.mBusy = async function (p) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), F = Pricing.store(cat, who.bizId); if (!F) err('This business has no menu.');
@@ -5006,7 +5076,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208083625';
+const APP_BUILD = '20261208085616';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -5597,6 +5667,7 @@ async function loadCatalog() {
   const cP = api('getCatalog'), aP = api('availability');   /* both requests at once */
   try { const r = await cP; window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) { CAT = r.catalog; if (!DEMO) store('tr_cat_cache', { at: Date.now(), cat: r.catalog, ai: !!r.ai, apps: r.apps || null }); } } catch (e) { toast('Could not load latest rates: ' + e.message); }
   try { const r = await aP; BUSY = r.busy || []; } catch (e) { }
+  if (CAT && CAT.foods) CAT.foods = CAT.foods.filter(f => !f.hidden);   /* stores the merchant deactivated are hidden from customers */
   applyAppLogo(CAT.settings);   /* header logo + name, and the same name in the footer */
   const c = [CAT.business.phone && 'Tel: ' + CAT.business.phone, CAT.business.facebook && CAT.business.facebook].filter(Boolean).join('\n');
   $('#footContact').textContent = c; if ($('#footYear')) $('#footYear').textContent = new Date().getFullYear();
@@ -5860,7 +5931,7 @@ const snow = F => Pricing.storeNow(CAT, F), isOpenNow = F => snow(F).open, close
 const canOrder = F => isOpenNow(F) || Pricing.canPreorder(F);
 function storeCard(F) {
   const photo = F.photo || (F.items.find(i => i.photo) || {}).photo, n = F.items.filter(i => i.available).length;
-  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${n} item${n === 1 ? '' : 's'} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</span></div></button>`;
+  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${(z => [z.priceRange ? '₱'.repeat(z.priceRange) : '', ...(z.cuisines || [])].filter(Boolean).join(' · '))(bizRec(F.bizId) || {}) || n + ' item' + (n === 1 ? '' : 's')} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</span></div></button>`;
 }
 /* ===== Ads carousel on the home screen (merchant ads approved by Tara Romblon) ===== */
 let ADS = [], adTimer = null;
@@ -5997,7 +6068,7 @@ function openItem(id, bizId) {
     ${note ? `<p class="itnote ${nw.ok ? '' : 'na'}">${ic('clock', 14)} ${esc(note)}${nw.ok && inCart && cap < 1e8 ? ' · ' + inCart + ' in your cart' : ''}</p>` : ''}
     ${sizes.length ? `<div class="adgrp" data-size><div class="adh"><b>Size</b><span class="req">Required · choose 1</span></div>${sizes.map((z, k) => `<label class="check"><input type="radio" name="isz" data-sz="${esc(z.id)}" ${k === 0 ? 'checked' : ''}><span style="flex:1">${esc(z.name)}</span><b>${peso(Pricing.off(+z.price, pr))}</b></label>`).join('')}</div>` : ''}
     ${addonHtml(it)}
-    <div class="field mt"><label>Note (optional)</label><input id="iNote" placeholder="e.g. less sweet, no onions"></div>
+    <div class="field mt" ${F.notesOff ? 'hidden' : ''}><label>Note (optional)</label><input id="iNote" placeholder="e.g. less sweet, no onions"></div>
     <div style="display:flex;gap:12px;align-items:center;margin-top:14px"><div class="qty"><button onclick="iq(-1)">−</button><span id="iQ">1</span><button onclick="iq(1)">+</button></div>
     <button class="btn" style="flex:1" id="iAdd" ${ok && cap > 0 ? '' : 'disabled'}>${!canOrder(F) ? 'Store closed' : !nw.ok ? (nw.sched ? 'Not available now' : 'Sold out') : cap > 0 ? 'Add' : 'Limit reached'}</button></div></div>`);
   window.iq = d => { const q = Math.max(1, Math.min(Math.max(cap, 1), +$('#iQ').textContent + d)); if (d > 0 && q === +$('#iQ').textContent && cap < 1e8) toast(nw.left != null && cap + inCart >= nw.left ? 'Only ' + nw.left + ' left' : 'Up to ' + it.maxPerOrder + ' per order'); $('#iQ').textContent = q; calc(); };
@@ -6636,6 +6707,8 @@ function checkoutFood() {
         ${pre && slots.length ? `<div class="field mt"><label>Pick-up time</label><select id="ckPick">${sn.open ? '<option value="">As soon as possible</option>' : ''}${slots.map(t => `<option value="${t.iso}">${esc(t.label)}</option>`).join('')}</select><span class="hint">Choose a later time to pre-order. The store starts preparing it before your pick-up time.</span></div>` : ''}</div>
       <h3 style="margin:18px 0 0;font-size:18px">Ordering as</h3>${accountLine(p)}
       <div class="field mt"><label>Notes for the store and rider (optional)</label><input id="ckN" placeholder="e.g. blue gate, call when near"></div>
+      ${F.cutlery ? '<label class="tog mt"><input type="checkbox" id="ckCut"> No cutlery or utensils needed</label>' : ''}
+      ${F.oosPolicy ? `<p class="hint mt">${ic('info', 13)} If an item runs out after you order, the store will ${F.oosPolicy === 'remove' ? 'remove it and refund you for it' : F.oosPolicy === 'cancel' ? 'cancel the order and refund you' : 'call you first'}.</p>` : ''}
       ${promoHtml()}
       <h3 style="margin:18px 0 0;font-size:18px">Payment</h3><div class="opts one" id="payOpts"></div><div id="codWhy"></div>
       <div id="ftrBox" style="display:none"><div class="warn">${esc(SET().transferInstructions)}</div>${uploadField('fProof', 'Payment proof (receipt screenshot)', SET().proofUpload)}</div>
@@ -6709,7 +6782,7 @@ function checkoutFood() {
       if (!pay) { $('#ckErr').textContent = 'Choose a payment option.'; return; }
       loading(true, 'Placing your order…');
       try {
-        const r = await api('createBooking', { token: session.token, kind: 'food', bizId: F.bizId, lines: cart.food, fulfillment: st.ful, pickupAt: st.ful === 'pickup' && $('#ckPick') && $('#ckPick').value ? $('#ckPick').value : undefined, lat: st.lat, lng: st.lng, landmark: st.ful === 'delivery' ? (window._pinAddr || '').trim() : '', payMethod: pay, notes: $('#ckN').value.trim(), proofPhoto: pay === 'transfer' ? UP.fProof || '' : '', ...promoPayload() });
+        const r = await api('createBooking', { token: session.token, kind: 'food', bizId: F.bizId, lines: cart.food, noCutlery: !!($('#ckCut') && $('#ckCut').checked), fulfillment: st.ful, pickupAt: st.ful === 'pickup' && $('#ckPick') && $('#ckPick').value ? $('#ckPick').value : undefined, lat: st.lat, lng: st.lng, landmark: st.ful === 'delivery' ? (window._pinAddr || '').trim() : '', payMethod: pay, notes: $('#ckN').value.trim(), proofPhoto: pay === 'transfer' ? UP.fProof || '' : '', ...promoPayload() });
         cart.food = []; cart.foodBiz = null; saveCart(); loading(false); afterCreate(r);
       } catch (x) { loading(false); $('#ckErr').textContent = x.message; }
     };
