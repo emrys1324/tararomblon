@@ -428,6 +428,23 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const fq = await ok('adminListingQueue', { token: admin }); assert(fq.queue.some(x => x.kind === 'unit' && x.listing.id === f1.listing.id), 'it shows in the Super Admin queue as a vehicle');
     await ok('mRemoveListing', { token: lito, kind: 'unit', id: f1.listing.id });
   }
+  console.log('Super Admin pauses, suspends and reactivates merchants, and changes commission, always with a reason');
+  {
+    const Z = () => DB.kv.find(r => r.key === 'catalog').value.businesses.find(b => b.id === 'cantingas');
+    await fails('adminBizStatus', { token: admin, bizId: 'cantingas', op: 'pause', reason: '' }, /Give a reason/);
+    await fails('adminBizStatus', { token: lito, bizId: 'cantingas', op: 'pause', reason: 'x' }, /./);
+    await ok('adminBizStatus', { token: admin, bizId: 'cantingas', op: 'pause', reason: '6 missed orders in a row' });
+    assert(Z().hidden && Z().hiddenByAdmin && Z().adminStatus === 'paused' && Z().adminReason === '6 missed orders in a row', 'paused: hidden from customers, with the reason');
+    assert(DB.events.some(r => r.data.type === 'admin' && /paused/.test(r.data.text) && r.data.aud.includes('biz:cantingas') && r.data.by), 'the pause is logged with who did it, and the merchant is told');
+    await fails('mSaveStore', { token: lito, fields: { name: Z().name, bizHidden: false } }, /paused by Tara Romblon/);
+    await ok('adminBizStatus', { token: admin, bizId: 'cantingas', op: 'suspend', reason: 'Insurance expired' }); assert(Z().adminStatus === 'suspended', 'suspended');
+    await ok('adminBizStatus', { token: admin, bizId: 'cantingas', op: 'activate', reason: 'Insurance renewed' }); assert(!Z().hidden && !Z().adminStatus && !Z().hiddenByAdmin, 'reactivated: visible again');
+    await fails('adminBizStatus', { token: admin, bizId: 'cantingas', op: 'activate', reason: 'again' }, /not paused/);
+    await fails('adminBizStatus', { token: admin, bizId: 'cantingas', op: 'fee', reason: 'x', platformFee: { type: 'percent', value: 80 } }, /0–50%/);
+    const f0 = Z().platformFee; await ok('adminBizStatus', { token: admin, bizId: 'cantingas', op: 'fee', reason: 'Partner pricing', platformFee: { type: 'percent', value: 9 } });
+    assert(Z().platformFee.value === 9 && DB.events.some(r => /changed the commission/.test(r.data.text) && /Partner pricing/.test(r.data.text)), 'commission changed and logged with the reason');
+    Z().platformFee = f0;
+  }
   await ok('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { rate: 800, promoPct: 10, deposit: 500 } });
   await fails('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { promoPct: 95 } }, /at most 90/);
   await fails('mListing', { token: lito, kind: 'stay', id: 'hiraya', fields: { rate: 1 } }, /not found/);

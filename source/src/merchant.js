@@ -53,7 +53,11 @@ async function reload(quiet) {
   } catch (x) { toast(x.message); if (/sign in/i.test(x.message)) signOutStaff(); }
   loading(false);
 }
-function render() {
+function render() { render0(); adminBanner(); }
+/* paused or suspended by Tara Romblon: say so on every page */
+function adminBanner() { const z = (CAT.businesses || []).find(b => b.id === (MP.me || {}).bizId), ph = document.getElementById('phero') || document.getElementById('pbody'); if (!z || !z.adminStatus || !ph || document.getElementById('admBan')) return;
+  ph.insertAdjacentHTML('afterbegin', `<div class="unote bad" id="admBan"><b>Your store is ${esc(z.adminStatus)} by Tara Romblon</b>Customers can't see or order from it right now. Reason: ${esc(z.adminReason || 'see your notifications')}. Message Tara Romblon to reopen it.</div>`); }
+function render0() {
   if (isFoodStore() && typeof hubRender === 'function') return hubRender();   /* food stores: the Merchant Hub layout */
   if (typeof hasRentHub === 'function' && hasRentHub()) return rhRender();   /* rentals, stays and tours: their Merchant Hub */
   document.body.classList.remove('hub');
