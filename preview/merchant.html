@@ -946,9 +946,18 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .pbl.tot{font-weight:800;border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:2px}.pbl.tot b{font-weight:800}
 .pbl.paid,.pbl.paid b{color:#1d7a3a}.pbl.due b{color:var(--navy);font-weight:800}.pbl.ok b{color:#1d7a3a}
 .balwarn{display:flex;gap:8px;align-items:flex-start;margin:10px 0 4px}
-.ldadd{display:flex;gap:6px;margin-left:auto}.ldadd .btn{white-space:nowrap;padding:7px 11px;min-height:0}
-#ldBar #ldMsg{flex:1 1 auto;min-width:0}
-@media(max-width:520px){#ldBar .ldadd{order:-1;margin-left:0;width:100%;justify-content:flex-start}#ldBar .ldadd .btn{flex:1}}
+
+/* merchant menu search + category filter */
+.mtoolbar{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}.mtoolbar .msearch{flex:2 1 220px}
+.mtoolbar select{flex:1 1 180px;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.mfcount{margin:0 0 8px}.mfcount:empty{display:none}
+@media(max-width:520px){#ldBar:not(.dirty) #ldDiscard,#ldBar:not(.dirty) #ldSave{display:none}}
+
+/* merchant menu: the Add menu item / Add category row is pinned under the header while scrolling (phones and laptops) */
+.menutop{position:sticky;top:var(--hdrH,64px);z-index:15;background:#fff;margin:4px -16px 12px;padding:10px 16px;border-bottom:1px solid transparent;transition:box-shadow .2s,border-color .2s}
+.menutop.stuck{border-bottom-color:var(--line);box-shadow:0 6px 14px -10px rgba(19,48,90,.35)}
+.menutop{display:flex;flex-wrap:nowrap;gap:8px}.menutop .btn{flex:1 1 0;white-space:nowrap;min-width:0;justify-content:center}
+@media(min-width:700px){.menutop .btn{flex:0 0 auto}}
 
 </style>
 </head>
@@ -1549,7 +1558,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208035936';
+var BUILD_ID = '20261208044608';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4473,7 +4482,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208035936';
+const APP_BUILD = '20261208044608';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -5487,6 +5496,24 @@ function vCalSync() {
   const keys = groups.flatMap(g => g[2].map(x => x[0])); if (ICAL && !ICAL.stays.some(x => keys.includes(x.id))) ICAL = null;
   icalFill();
 }
+function pinTop() { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hdrH', h.offsetHeight + 'px'); }
+window.addEventListener('resize', () => pinTop());
+window.addEventListener('scroll', () => { const t = document.querySelector('.menutop'); if (!t) return; const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdrH')) || 64; t.classList.toggle('stuck', t.getBoundingClientRect().top <= top + 1); }, { passive: true });
+const foldTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function menuFilter() {
+  const words = foldTxt(MP.mq).trim().split(/\s+/).filter(Boolean), cat = MP.mcat || 'all'; let shown = 0, total = 0;
+  document.querySelectorAll('#menuCard .mrow[data-mi]').forEach(r => { const i = r.dataset.mi, v = k => (r.querySelector(`[data-m="${i}|${k}"]`) || {}).value || '';
+    const ok = (cat === 'all' || v('catId') === cat) && words.every(w => foldTxt(v('name') + ' ' + v('desc')).includes(w)); r.style.display = ok ? '' : 'none'; total++; if (ok) shown++; });
+  document.querySelectorAll('#menuCard [data-sfi]').forEach(r => { const ok = (cat === 'all' || r.dataset.sfi === cat) && words.every(w => foldTxt(r.dataset.sfn).includes(w)); r.style.display = ok ? '' : 'none'; total++; if (ok) shown++; });
+  const c = $('#mfcount'); if (c) c.textContent = words.length || cat !== 'all' ? (shown ? `Showing ${shown} of ${total} items` : 'No items match. Try another word or category.') : '';
+}
+/* the category the merchant is looking at: the one picked in the filter, else the category of the item in the middle of the screen */
+function viewedCat() {
+  if (MP.mcat && MP.mcat !== 'all') return MP.mcat;
+  let best = null, bd = 1e9; const mid = innerHeight / 2;
+  document.querySelectorAll('#menuCard .mrow[data-mi]').forEach(r => { if (r.style.display === 'none') return; const b = r.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return; const d = Math.abs((b.top + b.bottom) / 2 - mid); if (d < bd) { bd = d; best = r; } });
+  const sel = best && best.querySelector('select[data-m$="|catId"]'); return sel && sel.value !== '__new' ? sel.value : '';
+}
 function vListings() {
   const id = MP.me.bizId, F = Pricing.store(CAT, id), adm = isAdm();
   const stays = CAT.stays.filter(s => s.bizId === id), units = CAT.rentals.units.filter(u => u.bizId === id), tours = CAT.tours.filter(t => t.bizId === id);
@@ -5523,14 +5550,16 @@ function vListings() {
     ${F ? `<div class="acard"><h3>${esc(F.storeName)}</h3><div class="avrow"><div class="lphoto">${thumb('item', F)}<div><b>Accepting orders</b><span class="hint">Turn off to close the store (takes effect right away)</span></div></div>${tog('store', 'store', F.open)}</div>${(sn => sn.closed ? `<p class="hint" style="margin:4px 0 0">${ic('clock', 14)} Closed now because you are outside your opening hours${sn.next ? '; opens again ' + (/^\d/.test(sn.next) ? 'at ' : '') + esc(sn.next) : ''}. Customers can't order until then.</p>` : '')(Pricing.storeNow(CAT, F))}${adm ? `<div class="acts" style="margin-top:6px"><label class="btn ghost sm">${ic('upload', 14)} ${F.photo ? 'Change' : 'Add'} store logo / photo<input type="file" accept="image/*" hidden data-ph="store|store"></label></div>` : ''}</div>
       <div class="acard" id="menuCard"><h3>Menu items <span class="hint">${adm ? nItems + ' items · ' + D.cats.length + ' categories' : F.items.length + ' items'}</span></h3>
       ${adm ? `<div class="rowbtns menutop"><button class="btn" id="mAdd">${ic('plus')} Add menu item</button><button class="btn ghost" data-newcat>${ic('plus')} Add category</button></div>` : ''}
+      ${(adm ? D.items.length : F.items.length) > 0 ? `<div class="mtoolbar"><div class="msearch">${ic('search', 17)}<input id="mfq" type="search" placeholder="Search menu items" autocomplete="off" value="${esc(MP.mq || '')}" aria-label="Search menu items"><button type="button" id="mfqx" aria-label="Clear search" ${MP.mq ? '' : 'hidden'}>${ic('x', 15)}</button></div>
+        <select id="mfcat" aria-label="Show category"><option value="all">All categories</option>${(adm ? D.cats : F.categories).map(c => `<option value="${esc(c.id)}" ${MP.mcat === c.id ? 'selected' : ''}>${esc(c.name)} (${(adm ? D.items.filter(x => !x.removed) : F.items).filter(x => x.catId === c.id).length})</option>`).join('')}</select></div><p class="hint mfcount" id="mfcount"></p>` : ''}
       ${adm ? catEditor() : ''}
       ${adm ? (D.items.map(itemRow).join('') || '<p class="meta">No menu items yet. Tap <b>Add menu item</b> above.</p>')
-        : F.items.map(i => staffRow('item', i, i.name, peso(Pricing.off(i.price, Pricing.promo(i))) + (Pricing.promo(i) ? ' (was ' + peso(i.price) + ')' : ''))).join('') || '<p class="meta">No menu items yet.</p>'}</div>` : ''}
+        : F.items.map(i => `<div data-sfi="${esc(i.catId || '')}" data-sfn="${esc(((i.name || '') + ' ' + (i.desc || '')).toLowerCase())}">` + staffRow('item', i, i.name, peso(Pricing.off(i.price, Pricing.promo(i))) + (Pricing.promo(i) ? ' (was ' + peso(i.price) + ')' : '')) + '</div>').join('') || '<p class="meta">No menu items yet.</p>'}</div>` : ''}
     ${stays.length ? `<div class="acard"><h3>Stays</h3>${stays.map(x => adm ? otherRow('stay', x, x.name, peso(x.rate) + ' / night') : staffRow('stay', x, x.name, peso(x.rate) + ' / night')).join('')}</div>` : ''}
     ${units.length ? `<div class="acard"><h3>Rental units</h3>${units.map(x => adm ? otherRow('unit', x, x.name, peso(x.dailyRate) + ' / day · ' + peso(x.hourlyRate) + ' / extra hour') : staffRow('unit', x, x.name, peso(x.dailyRate) + ' / day')).join('')}</div>` : ''}
     ${tours.length ? `<div class="acard"><h3>Tours & services</h3>${tours.map(x => adm ? otherRow('tour', x, x.name, peso(x.rate) + ' / ' + (x.rateUnit === 'group' ? 'group' : 'person')) : staffRow('tour', x, x.name, peso(x.rate))).join('')}</div>` : ''}
     ${!F && !stays.length && !units.length && !tours.length ? '<div class="empty">No listings yet. Ask Beyond Tech Solutions to add your listings.</div>' : ''}
-    ${adm && (F || stays.length || units.length || tours.length) ? `<div class="savebar ${dirty ? 'dirty' : ''}" id="ldBar"><span id="ldMsg">${dirty ? 'You have unsaved changes' : 'All changes saved'}</span><div class="err" id="ldErr"></div>${F && nItems > 6 ? `<span class="ldadd"><button class="btn ghost sm" id="mAdd2" type="button" title="Add menu item" aria-label="Add menu item">${ic('plus', 14)} Item</button><button class="btn ghost sm" data-newcat type="button" title="Add category" aria-label="Add category">${ic('plus', 14)} Category</button></span>` : ''}<button class="btn ghost" id="ldDiscard" ${dirty ? '' : 'disabled'}>Discard</button><button class="btn" id="ldSave" ${dirty ? '' : 'disabled'}>Save all changes</button></div>` : ''}`;
+    ${adm && (F || stays.length || units.length || tours.length) ? `<div class="savebar ${dirty ? 'dirty' : ''}" id="ldBar"><span id="ldMsg">${dirty ? 'You have unsaved changes' : 'All changes saved'}</span><div class="err" id="ldErr"></div><button class="btn ghost" id="ldDiscard" ${dirty ? '' : 'disabled'}>Discard</button><button class="btn" id="ldSave" ${dirty ? '' : 'disabled'}>Save all changes</button></div>` : ''}`;
   const fresh = async () => { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); };
   const mark = () => { const d = ldDirty(), bar = $('#ldBar'); if (!bar) return; bar.classList.toggle('dirty', !!d); $('#ldMsg').textContent = d ? 'You have unsaved changes' : 'All changes saved'; $('#ldSave').disabled = $('#ldDiscard').disabled = !d; };
   document.querySelectorAll('[data-av]').forEach(cb => cb.onchange = async () => {
@@ -5561,7 +5590,7 @@ function vListings() {
       $('#ncOk').onclick = go; $('#ncName').onkeydown = e => { if (e.key === 'Enter') go(); }; setTimeout(() => $('#ncName').focus(), 50);
     }
     if ($('#cAdd')) { $('#cAdd').onclick = addCat; $('#cNew').onkeydown = e => { if (e.key === 'Enter') addCat(); }; }
-    document.querySelectorAll('#mAdd, #mAdd2').forEach(btn => btn.onclick = () => { D.items.push({ id: '', name: '', desc: '', catId: (cats[0] || {}).id || '', price: '', promoPct: '', available: true }); vListings(); const r = document.querySelectorAll('.mrow'), last = r[r.length - 1]; if (last) { last.scrollIntoView({ block: 'center' }); last.querySelector('input').focus(); } });
+    document.querySelectorAll('#mAdd').forEach(btn => btn.onclick = () => { MP.mq = ''; D.items.push({ id: '', name: '', desc: '', catId: viewedCat() || (cats[0] || {}).id || '', price: '', promoPct: '', available: true }); vListings(); const r = document.querySelectorAll('.mrow'), last = r[r.length - 1]; if (last) { last.scrollIntoView({ block: 'center' }); last.querySelector('input').focus(); } });
     if ($('#ldDiscard')) $('#ldDiscard').onclick = () => { MP.ld = null; vListings(); toast('Changes discarded'); };
     if ($('#ldSave')) $('#ldSave').onclick = async () => {
       const base = listingDraft(), items = D.items.filter(x => !x.removed);
@@ -5583,6 +5612,15 @@ function vListings() {
         await fresh(); MP.ld = null; loading(false); toast('All changes saved'); vListings();
       } catch (e) { loading(false); await fresh().catch(() => {}); $('#ldErr').textContent = e.message; }
     };
+  }
+  /* the Add menu item / Add category row stays pinned just under the app header while scrolling the menu */
+  pinTop();
+  /* menu search + category filter (rows are shown / hidden in place, so typing keeps focus) */
+  if ($('#mfq')) {
+    let tq; $('#mfq').oninput = e => { clearTimeout(tq); tq = setTimeout(() => { MP.mq = e.target.value; $('#mfqx').hidden = !MP.mq; menuFilter(); }, 100); };
+    $('#mfqx').onclick = () => { MP.mq = ''; $('#mfq').value = ''; $('#mfqx').hidden = true; menuFilter(); $('#mfq').focus(); };
+    $('#mfcat').onchange = e => { MP.mcat = e.target.value; menuFilter(); };
+    menuFilter();
   }
   document.querySelectorAll('[data-ph]').forEach(inp => inp.onchange = async () => {
     const [kind, x] = inp.dataset.ph.split('|'), f = inp.files[0]; if (!f) return;
