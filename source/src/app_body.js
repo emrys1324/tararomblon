@@ -211,10 +211,13 @@ function requestStay(st, l, msg) {
 
 /* ================= RENTALS ================= */
 const rStart = () => S.rD + 'T' + S.rT, rEnd = () => S.rRD + 'T' + S.rRT;
+/* vehicle type and specs set by the rental shop, e.g. "Car · Automatic · 5 seats · Gasoline · 2022" */
+const vehSpecs = u => [u.vtype, u.transmission, u.engine ? u.engine + (/^\d+$/.test(u.engine) ? 'cc' : '') : '', u.seats ? u.seats + ' seat' + (u.seats > 1 ? 's' : '') : '', u.fuel && u.fuel !== 'None' ? u.fuel : '', u.year].filter(Boolean).join(' · ');
+const noHelmet = u => ['Car', 'Van', 'Tricycle'].includes(u.vtype);
 function rideCard(u) {
   const free = !isBusy('rental', u.id, rStart(), rEnd());
   const q = Pricing.rental(CAT, { itemId: u.id, start: rStart(), end: rEnd(), helmets: 1 });
-  return `<button class="card" onclick="openRide('${u.id}')"><div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt('ride'))}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked for these times'}</span></div>
+  return `<button class="card" onclick="openRide('${u.id}')"><div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride'))}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked for these times'}</span></div>
   <div class="cbody"><span class="brandl">${bizTag(u.bizId || 'baybayin')} · ${esc(townOf(u))}</span><h3>${esc(u.name)}</h3><span class="meta">${esc(u.desc)}</span>
   <span class="meta">${peso(u.hourlyRate)}/extra hour · ${peso(u.deposit)} deposit</span>
   <div class="price">${Pricing.promo(u) ? `<span class="was">${peso(u.dailyRate)}</span>` : ''}<b>${peso(Pricing.off(u.dailyRate, Pricing.promo(u)))}</b> / 24 hrs${Pricing.promo(u) ? `<span class="promo">-${Pricing.promo(u)}%</span>` : ''}${q.ok ? ` · ${peso(Pricing.off(q.base + q.extra, Pricing.promo(u)))} for your dates` : ''}</div></div></button>`;
@@ -238,13 +241,13 @@ function renderRides() {
 }
 function openRide(id) {
   const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals, spot = Pricing.rentalSpots(CAT, u.bizId || 'baybayin');
-  openSheet(`<div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt('ride'))}</div><div class="sbody">
-    <span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${esc(u.name)}</h2><p class="meta">${esc(u.desc)}</p>
+  openSheet(`<div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride'))}</div><div class="sbody">
+    <span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${esc(u.name)}</h2>${vehSpecs(u) ? `<p class="meta">${esc(vehSpecs(u))}</p>` : ''}<p class="meta">${esc(u.desc)}</p>${u.includes ? `<p class="meta">${ic('check', 14)} Included: ${esc(u.includes)}</p>` : ''}
     <div class="sum" style="margin-top:10px"><div class="l"><span>Daily rate (per 24 hours)</span><span>${peso(u.dailyRate)}</span></div><div class="l"><span>Each extra hour</span><span>${peso(u.hourlyRate)}</span></div><div class="l"><span>Security deposit (refundable)</span><span>${peso(u.deposit)}</span></div></div>
     <input type="hidden" id="kD" value="${S.rD}"><input type="hidden" id="kRD" value="${S.rRD}">
     <div class="rpick" id="kPick"></div>
     <div class="row2 mt"><div class="field"><label>Pick-up time</label><select id="kT">${timeOpts(S.rT)}</select></div><div class="field"><label>Return time</label><select id="kRT">${timeOpts(S.rRT)}</select></div></div>
-    <div class="field mt"><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
+    <div class="field mt" ${noHelmet(u) ? 'style="display:none"' : ''}><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
     <div class="sum mt rspots"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}${spot.pickupAt ? `<a href="${mapsUrl(spot.pickupAt.lat, spot.pickupAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}${spot.retAt ? `<a href="${mapsUrl(spot.retAt.lat, spot.retAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div></div>
     <div class="sum" id="kSum"></div><div id="kPlan"></div><div class="err" id="kErr"></div>
     ${rentGateHtml(true)}
@@ -1532,12 +1535,13 @@ function wireMyBookings() {
 
 /* ================= HOME CARDS / EXPLORE / MESSAGES ================= */
 function sceneArt(kind) {
-  const sky = { beach: ['#f7c59f', '#e98a5f'], house: ['#f2d6bd', '#b98c9a'], ride: ['#f9d29d', '#7d88b8'], cafe: ['#e9cdb0', '#6b4a2f'], boat: ['#fbd3a6', '#3b4f86'], sunset: ['#f7b38a', '#5b5f8f'], group: ['#f4c7b8', '#ee7a35'] }[kind] || ['#f7c59f', '#13305a'];
+  const sky = { car: ['#f9d29d', '#7d88b8'], beach: ['#f7c59f', '#e98a5f'], house: ['#f2d6bd', '#b98c9a'], ride: ['#f9d29d', '#7d88b8'], cafe: ['#e9cdb0', '#6b4a2f'], boat: ['#fbd3a6', '#3b4f86'], sunset: ['#f7b38a', '#5b5f8f'], group: ['#f4c7b8', '#ee7a35'] }[kind] || ['#f7c59f', '#13305a'];
   const id = 'sa' + kind + Math.random().toString(36).slice(2, 6);
   const palm = (x, s) => `<g transform="translate(${x} ${300 - 160 * s}) scale(${s})" fill="none" stroke="#0a1c36" stroke-linecap="round"><path d="M20 160c4-50 10-90 2-130" stroke-width="7"/><path d="M22 30c-28-14-52-6-60 12M22 30c18-24 46-24 60-12M22 30c-8-24-28-34-48-30M22 30c24-10 48 0 52 20M22 30c-20 2-36 18-38 34" stroke-width="8"/></g>`;
   const fg = {
     beach: `<path d="M0 230 Q75 214 150 226 T300 222 V400 H0Z" fill="#13305a" opacity=".85"/><path d="M0 268 Q150 250 300 270 V400 H0Z" fill="#f1dcb8"/>${palm(30, 1.1)}${palm(230, .8)}`,
     house: `<path d="M0 262 Q150 246 300 262 V400 H0Z" fill="#f1dcb8"/><rect x="70" y="172" width="160" height="96" rx="4" fill="#f6f4f1"/><path d="M58 178h184l-92-58z" fill="#1b1f2a"/><rect x="92" y="196" width="34" height="30" fill="#b9c6e4"/><rect x="174" y="196" width="34" height="30" fill="#b9c6e4"/><rect x="134" y="214" width="32" height="54" fill="#6b4a2f"/>${palm(240, .75)}`,
+    car: `<rect y="260" width="300" height="140" fill="#1b3f73"/><path d="M0 300h300" stroke="#f6f4f1" stroke-width="4" stroke-dasharray="26 18"/><g transform="translate(40 170)"><path d="M14 84 L14 62 Q14 52 26 50 L58 46 L86 18 Q92 12 102 12 L158 12 Q168 12 174 20 L196 46 L214 50 Q226 52 226 64 L226 84 Q226 92 218 92 L22 92 Q14 92 14 84Z" fill="#ee7a35"/><path d="M68 46 L92 22 Q95 19 100 19 L128 19 L128 46Z M136 19 L158 19 Q164 19 167 23 L186 46 L136 46Z" fill="#f6f4f1" opacity=".9"/><circle cx="62" cy="92" r="20" fill="#0a1c36"/><circle cx="62" cy="92" r="8" fill="#f6f4f1"/><circle cx="180" cy="92" r="20" fill="#0a1c36"/><circle cx="180" cy="92" r="8" fill="#f6f4f1"/><rect x="214" y="58" width="10" height="8" rx="2" fill="#fbd3a6"/></g>`,
     ride: `<rect y="260" width="300" height="140" fill="#1b3f73"/><path d="M0 300h300" stroke="#f6f4f1" stroke-width="4" stroke-dasharray="26 18"/><g transform="translate(60 168)"><circle cx="38" cy="96" r="26" fill="#0a1c36"/><circle cx="168" cy="96" r="26" fill="#0a1c36"/><path d="M24 84 Q36 46 86 54 L138 54 Q156 54 162 72 L180 88 Q174 94 162 92 L50 92 Q30 94 24 84Z" fill="#ee7a35"/><path d="M86 54 Q98 34 124 36 L138 36" stroke="#0a1c36" stroke-width="7" fill="none"/><path d="M146 22 L158 70" stroke="#0a1c36" stroke-width="7"/><path d="M138 20h26" stroke="#0a1c36" stroke-width="7" stroke-linecap="round"/></g>`,
     cafe: `<rect y="270" width="300" height="130" fill="#4a321f"/><g transform="translate(84 130)"><path d="M10 40h110v70a40 40 0 0 1-40 40H50a40 40 0 0 1-40-40z" fill="#f6f4f1"/><path d="M120 60h14a20 20 0 0 1 0 40h-14" stroke="#f6f4f1" stroke-width="10" fill="none"/><path d="M40 0c-8 12 8 18 0 30M70 0c-8 12 8 18 0 30M100 0c-8 12 8 18 0 30" stroke="#fff" stroke-width="5" fill="none" opacity=".7" stroke-linecap="round"/></g>`,
     boat: `<path d="M0 240 Q75 228 150 236 T300 234 V400 H0Z" fill="#13305a"/><g transform="translate(70 196)"><path d="M0 40h160l-24 26H22z" fill="#f6f4f1"/><path d="M-20 52 Q80 70 180 52" stroke="#f6f4f1" stroke-width="4" fill="none"/><rect x="60" y="14" width="44" height="26" fill="#ee7a35"/></g><path d="M0 300 Q150 286 300 300" stroke="#b9c6e4" stroke-width="3" fill="none" opacity=".6"/>`,

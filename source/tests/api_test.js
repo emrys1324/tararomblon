@@ -403,6 +403,31 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(![id1, id2, n3.listing.id].some(stayOf), 'listings with no upcoming bookings are removed');
     const bz = kvC().businesses.find(b => b.id === 'cantingas'); delete bz.established;   /* leave the rest of the run as before */
   }
+  console.log('Rental shops set up their own vehicles');
+  {
+    const kvC = () => DB.kv.find(r => r.key === 'catalog').value, unitOf = id => kvC().rentals.units.find(x => x.id === id);
+    const bm = await staffLogin('mgr@baybayin.ph', 'merchant');
+    const V = { name: 'Toyota Vios', vtype: 'Car', transmission: 'Automatic', engine: '1300', seats: 5, fuel: 'Gasoline', year: 2021, plate: 'NBC 1234', odometer: 42000, includes: 'Full tank', needs: ['license', 'id', 'bogus'], dailyRate: 2500, hourlyRate: 200, deposit: 5000 };
+    await fails('mNewListing', { token: bm, kind: 'unit', fields: Object.assign({}, V, { vtype: 'Rocket' }) }, /type of vehicle/);
+    await fails('mNewListing', { token: bm, kind: 'unit', fields: Object.assign({}, V, { dailyRate: 0 }) }, /daily rate/);
+    await fails('mNewListing', { token: bm, kind: 'unit', fields: Object.assign({}, V, { seats: 99 }) }, /Seats/);
+    await fails('mNewListing', { token: bm, kind: 'unit', fields: Object.assign({}, V, { promoPct: 95 }) }, /at most 90/);
+    const v1 = await ok('mNewListing', { token: bm, kind: 'unit', fields: V }), u1 = unitOf(v1.listing.id);
+    assert(v1.established && u1.active && !u1.state && u1.bizId === 'baybayin' && u1.vtype === 'Car' && u1.seats === 5 && u1.dailyRate === 2500 && u1.needs.join() === 'license,id', 'an approved rental shop adds a car: live right away, with its specs');
+    const q = Pricing.rental(kvC(), { itemId: u1.id, start: ph(30) + 'T09:00', end: ph(32) + 'T11:00', helmets: 1 }); assert(q.ok && q.total === 2 * 2500 + 2 * 200 && q.deposit === 5000, 'priced like any vehicle: 2 days + 2 extra hours');
+    const v2 = await ok('mNewListing', { token: bm, kind: 'unit', fields: Object.assign({}, V, { name: 'Toyota Vios (Unit 2)', plate: '' }) }); assert(unitOf(v2.listing.id).name === 'Toyota Vios (Unit 2)', 'add another of the same model');
+    await ok('mListingInfo', { token: bm, kind: 'unit', id: u1.id, fields: { transmission: 'Manual', odometer: 42500 } }); assert(unitOf(u1.id).transmission === 'Manual' && unitOf(u1.id).odometer === 42500, 'edit the specs');
+    await fails('mListingInfo', { token: lito, kind: 'unit', id: u1.id, fields: { name: 'Mine now' } }, /not found/);
+    DB.bookings.push({ id: 'TSTVR', data: { ref: 'TSTVR', kind: 'rental', bizId: 'baybayin', status: 'Payment Confirmed', lines: [{ type: 'rental', itemId: u1.id, start: ph(30) + 'T09:00', end: ph(32) + 'T11:00' }], history: [] } });
+    await fails('mRemoveListing', { token: bm, kind: 'unit', id: u1.id }, /upcoming booking/);
+    await ok('mListingState', { token: bm, kind: 'unit', id: u1.id, to: 'hidden' }); assert(unitOf(u1.id).active === false, 'a booked vehicle can be hidden');
+    DB.bookings.splice(DB.bookings.findIndex(r => r.id === 'TSTVR'), 1);
+    for (const id of [u1.id, v2.listing.id]) await ok('mRemoveListing', { token: bm, kind: 'unit', id }); assert(!unitOf(u1.id) && !unitOf(v2.listing.id), 'vehicles removed once no bookings are left');
+    const f1 = await ok('mNewListing', { token: lito, kind: 'unit', fields: Object.assign({}, V, { vtype: 'Scooter', name: 'Honda Beat' }) });
+    assert(unitOf(f1.listing.id).state === 'review' && unitOf(f1.listing.id).active === false, 'a first-time merchant\'s vehicle waits for Tara Romblon approval');
+    const fq = await ok('adminListingQueue', { token: admin }); assert(fq.queue.some(x => x.kind === 'unit' && x.listing.id === f1.listing.id), 'it shows in the Super Admin queue as a vehicle');
+    await ok('mRemoveListing', { token: lito, kind: 'unit', id: f1.listing.id });
+  }
   await ok('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { rate: 800, promoPct: 10, deposit: 500 } });
   await fails('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { promoPct: 95 } }, /at most 90/);
   await fails('mListing', { token: lito, kind: 'stay', id: 'hiraya', fields: { rate: 1 } }, /not found/);
