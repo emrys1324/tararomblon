@@ -55,6 +55,7 @@ async function reload(quiet) {
 }
 function render() {
   if (isFoodStore() && typeof hubRender === 'function') return hubRender();   /* food stores: the Merchant Hub layout */
+  if (typeof hasRentHub === 'function' && hasRentHub()) return rhRender();   /* rentals, stays and tours: their Merchant Hub */
   document.body.classList.remove('hub');
   const unread = MP.threads.filter(t => Chat.unread(t)).length;
   const cal = hasCal() ? [['calendar', 'cal', 'Calendar']] : [];
@@ -435,7 +436,7 @@ function blockSheet(stays, day) {
     const n = a && b ? Math.round((new Date(b) - new Date(a)) / 864e5) + 1 : 0; $('#bkSum').textContent = n > 0 ? (veh ? n + ' day' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ', all day.' : n + ' night' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ' (guests could check out on ' + fmtD(addDays(b, 1)) + ').') : ''; };
   ['bkFrom', 'bkTo', 'bkStay'].forEach(i => $('#' + i) && $('#' + i).addEventListener('change', sum)); sum();
   $('#bkGo').onclick = async () => { const stayId = $('#bkStay') ? $('#bkStay').value : sel.id;
-    loading(true, 'Blocking…'); try { const r = await api('mBlock', { token: MP.token, stayId, start: $('#bkFrom').value, end: addDays($('#bkTo').value, 1), note: $('#bkNote').value }); loading(false); MP.blocks[stayId] = r.blocks; closeSheet(); toast('Dates blocked'); vCalendar(); }
+    loading(true, 'Blocking…'); try { const r = await api('mBlock', { token: MP.token, stayId, start: $('#bkFrom').value, end: addDays($('#bkTo').value, 1), note: $('#bkNote').value }); loading(false); MP.blocks[stayId] = r.blocks; closeSheet(); toast('Dates blocked'); render(); }
     catch (x) { loading(false); $('#bkErr').textContent = x.message; } };
 }
 

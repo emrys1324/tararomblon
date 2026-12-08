@@ -18,7 +18,7 @@ APIDEMO="  apiUrl: '',"; APILIVE="  apiUrl: '/api',"
 assert APIDEMO in common
 PAGES=[('template.html',R('app_body.js'),'index.html','',''),
        ('portal_template.html',R('admin_catalog.js')+'\n'+R('admin.js'),'admin.html','Tara Romblon — Super Admin','SUPER ADMIN'),
-       ('portal_template.html',R('merchant.js')+'\n'+R('merchant_hub.js'),'merchant.html','Tara Romblon — Merchant','MERCHANT'),
+       ('portal_template.html',R('merchant.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js'),'merchant.html','Tara Romblon — Merchant','MERCHANT'),
        ('portal_template.html',R('rider.js'),'rider.html','Tara Romblon — Rider','RIDER')]
 def page(tpl,app,title,role,live):
     c=common.replace(APIDEMO,APILIVE) if live else common

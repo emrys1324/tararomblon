@@ -59,6 +59,7 @@ async function loadCatalog() {
   try { const r = await cP; window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) { CAT = r.catalog; if (!DEMO) store('tr_cat_cache', { at: Date.now(), cat: r.catalog, ai: !!r.ai, apps: r.apps || null }); } } catch (e) { toast('Could not load latest rates: ' + e.message); }
   try { const r = await aP; BUSY = r.busy || []; } catch (e) { }
   if (CAT && CAT.foods) CAT.foods = CAT.foods.filter(f => !f.hidden);   /* stores the merchant deactivated are hidden from customers */
+  if (CAT && CAT.businesses) { const hid = CAT.businesses.filter(z => z.hidden).map(z => z.id); if (hid.length) { CAT.stays = (CAT.stays || []).filter(x => !hid.includes(x.bizId)); CAT.tours = (CAT.tours || []).filter(x => !hid.includes(x.bizId)); if (CAT.rentals) CAT.rentals.units = (CAT.rentals.units || []).filter(x => !hid.includes(x.bizId || 'baybayin')); } }
   applyAppLogo(CAT.settings);   /* header logo + name, and the same name in the footer */
   const c = [CAT.business.phone && 'Tel: ' + CAT.business.phone, CAT.business.facebook && CAT.business.facebook].filter(Boolean).join('\n');
   $('#footContact').textContent = c; if ($('#footYear')) $('#footYear').textContent = new Date().getFullYear();
