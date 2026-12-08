@@ -439,6 +439,7 @@ function vReports() {
     <div class="acard"><h3>Remittance (HitPay & other non-cash payments)</h3><div class="tscroll"><table class="btable"><tr><th>Ref</th><th>Date</th><th>Payment</th><th>Gross</th><th>Discount</th><th>Platform fee</th><th>Net</th><th>Received online</th><th>Remit to you</th></tr>
       ${rem.map(x => `<tr><td>${esc(x.b.ref)}</td><td>${fmtD(dayOf(x.b.created))}</td><td>${esc(Rules.PAY_LABEL[x.b.payMethod])}</td><td>${peso(x.m.gross)}</td><td>${peso(x.m.discount)}</td><td>${peso(x.m.fee)}</td><td>${peso(x.m.net)}</td><td>${peso(x.m.collectedOnline)}</td><td>${peso(x.m.remit)}</td></tr>`).join('') || '<tr><td colspan="9">No non-cash payments in this period.</td></tr>'}</table></div>
       <p class="hint mt">For stays and rentals, only the downpayment is received online; you collect the balance on arrival. Remit = received online − delivery fee (food) − discount − platform fee.</p></div>`;
+  foodReports(r);
   $('#pbody').insertAdjacentHTML('beforeend', '<div class="acard" id="rwRep"><h3>Reward points & discounts by customer</h3><p class="meta">Loading…</p></div>');
   api('mRewardsReport', { token: MP.token }).then(r => { const el = $('#rwRep'); if (!el) return; window._rw = r; const P = r.program, C = r.customers.sort((a, b) => b.balance - a.balance || (b.stamps || 0) - (a.stamps || 0) || b.codeAmount - a.codeAmount), T = k => C.reduce((t, c) => t + (+c[k] || 0), 0), ST = !!(r.stampCard && (r.stampCard.enabled || C.some(c => c.stampsEarned)));
     el.innerHTML = `<h3>Reward points & discounts by customer</h3><p class="meta">${P.enabled ? `Rewards on · 1 point per ${peso(P.pesoPerPoint)} · 1 point = ${peso(P.pointValue)}${P.loyverse ? ' · synced with Loyverse' : ''}` : 'Rewards are off. Turn them on in Store settings.'} · Discount codes ${r.acceptCodes ? 'accepted' : 'not accepted'}</p>
@@ -448,6 +449,54 @@ function vReports() {
       <button class="btn ghost sm mt" onclick="dlRewards()">Download CSV</button>`; }).catch(x => { const el = $('#rwRep'); if (el) el.innerHTML = '<div class="err">' + esc(x.message) + '</div>'; });
   $('#rf').onchange = $('#rt').onchange = () => { MP.r = { from: $('#rf').value, to: $('#rt').value }; vReports(); };
 }
+/* food stores: today / this week, item sales with cost & profit, end-of-day closing */
+function foodReports(r) {
+  const F = Pricing.store(CAT, MP.me.bizId); if (!F) return;
+  const td = Pricing.phDate(), wk = Pricing.phDate(new Date(Date.now() - 6 * 864e5).toISOString()), mine = MP.bookings.filter(b => b.kind === 'food');
+  const T = Rules.sales(mine, F.items, td, td), W = Rules.sales(mine, F.items, wk, td), R = Rules.sales(mine, F.items, r.from || '0000-00-00', r.to || '9999-12-31');
+  const catName = id => (F.categories.find(c => c.id === id) || {}).name || 'Other';
+  window._items = { R, catName, from: r.from, to: r.to };
+  const card = (t, X) => `<div class="dsum"><h4>${t}</h4><div class="kpis"><div class="kpi"><span>Orders</span><b>${X.orders}</b></div><div class="kpi"><span>Sales</span><b>${peso(X.sales)}</b></div><div class="kpi"><span>Average order</span><b>${peso(X.avg)}</b></div>
+    <div class="kpi"><span>Gross profit</span><b>${X.cost ? peso(X.profit) : '–'}</b><small>${X.cost ? (X.costKnown ? 'sales − item cost' : 'some items have no cost') : 'add item costs in Menu'}</small></div></div>
+    <p class="hint">Best sellers: ${X.top.slice(0, 3).map(x => esc(x.name) + ' (' + x.qty + ')').join(', ') || 'none yet'}</p></div>`;
+  const hrs = T.hours.map((h, k) => ({ k, ...h })).filter(h => h.k >= 5), mx = Math.max(1, ...hrs.map(h => h.orders));
+  const hl = k => (k % 12 || 12) + (k < 12 ? 'a' : 'p');
+  const html = `<div class="acard" id="foodRep"><h3>${ic('chart')} ${esc(F.storeName)} sales</h3>
+    <div class="dgrid">${card('Today', T)}${card('Last 7 days', W)}</div>
+    <h4 class="mt">Orders by hour today</h4><div class="hbars" role="img" aria-label="Orders by hour today">${hrs.map(h => `<div class="hb" title="${hl(h.k)}: ${h.orders} orders, ${peso(h.sales)}">${h.orders ? `<em>${h.orders}</em>` : ''}<i style="height:${Math.round(h.orders / mx * 80)}%"></i><span>${h.k % 3 === 0 ? hl(h.k) : ''}</span></div>`).join('')}</div>
+    <p class="hint">Daily summary email: ${F.dailyEmail ? 'on' : 'off'} (Settings &gt; Ordering).</p></div>
+  <div class="acard"><h3>Item sales ${r.from || r.to ? '<span class="hint">' + esc((r.from ? fmtD(r.from) : 'start') + ' to ' + (r.to ? fmtD(r.to) : 'today')) + '</span>' : '<span class="hint">all dates · set From / To above</span>'}</h3>
+    <div class="kpis"><div class="kpi"><span>Items sold</span><b>${R.top.reduce((t, x) => t + x.qty, 0)}</b><small>${R.orders} orders</small></div><div class="kpi"><span>Item sales</span><b>${peso(R.sales)}</b></div><div class="kpi"><span>Item cost</span><b>${peso(R.cost)}</b><small>${R.costKnown ? 'from the cost per item' : 'some items have no cost set'}</small></div><div class="kpi"><span>Gross profit</span><b>${peso(R.profit)}</b><small>${R.sales ? Math.round(R.profit / R.sales * 100) + '% · before discounts & fees' : 'before discounts & fees'}</small></div></div>
+    <div class="tscroll"><table class="btable"><tr><th>Item</th><th>Category</th><th>Qty</th><th>Sales</th><th>Cost</th><th>Profit</th></tr>${R.top.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(catName(x.catId))}</td><td>${x.qty}</td><td>${peso(x.sales)}</td><td>${x.cost ? peso(x.cost) : '–'}</td><td>${x.cost ? peso(x.profit) : '–'}</td></tr>`).join('') || '<tr><td colspan="6">No items sold in this period.</td></tr>'}</table></div>
+    <h4 class="mt">By category</h4><div class="tscroll"><table class="btable"><tr><th>Category</th><th>Qty</th><th>Sales</th><th>Profit</th></tr>${Object.keys(R.cats).sort((a, b) => R.cats[b].sales - R.cats[a].sales).map(k => `<tr><td>${esc(catName(k))}</td><td>${R.cats[k].qty}</td><td>${peso(R.cats[k].sales)}</td><td>${R.cats[k].cost ? peso(R.cats[k].sales - R.cats[k].cost) : '–'}</td></tr>`).join('') || '<tr><td colspan="4">No data</td></tr>'}</table></div>
+    <button class="btn ghost sm mt" onclick="dlItems()">Download item sales (CSV)</button>
+    <p class="hint mt">Cost uses each item's current cost per item. Recipe/ingredient stock is not tracked.</p></div>
+  <div class="acard" id="closeCard"><h3>${ic('cash')} End-of-day closing</h3><div id="closeBody"></div></div>`;
+  $('#pbody').insertAdjacentHTML('beforeend', html);
+  MP.closeDay = MP.closeDay || td; closingView(F, mine);
+  api('mClosings', { token: MP.token }).then(x => { MP.closings = x.closings; closingView(F, mine); }).catch(() => {});
+}
+function closingView(F, mine) {
+  const el = $('#closeBody'); if (!el) return; const d = MP.closeDay, X = Rules.sales(mine, F.items, d, d), saved = (MP.closings || []).find(c => c.date === d);
+  const open = X.list.filter(b => !Rules.CLOSED.includes(b.status) && !Rules.DELIVERED.includes(b.status) && Rules.CASH.includes(b.payMethod)).length;
+  el.innerHTML = `<div class="filters2"><label>Day <input type="date" id="clDay" value="${d}" max="${Pricing.phDate()}"></label></div>
+    <div class="clrows"><div><span>Orders</span><b>${X.orders}</b></div><div><span>Item sales</span><b>${peso(X.sales)}</b></div><div><span>Paid online (HitPay / transfer)</span><b>${peso(X.online)}</b></div><div><span>Cash orders (customers paid in cash)</span><b>${peso(X.cash)}</b></div>
+      <div class="tot"><span><b>Cash you should have</b><small class="hint">cash handed to the store for delivered / picked-up orders${open ? ' · ' + open + ' cash order' + (open > 1 ? 's' : '') + ' not finished yet' : ''}</small></span><b>${peso(X.cashDone)}</b></div></div>
+    <div class="agrid mt"><div class="field"><label>Cash you counted (₱)</label><input id="clCount" type="number" min="0" step="any" inputmode="decimal" value="${saved ? saved.counted : ''}" placeholder="${X.cashDone}"></div><div class="field"><label>Note (optional)</label><input id="clNote" maxlength="300" value="${esc(saved ? saved.note : '')}" placeholder="e.g. P20 change given from tips"></div></div>
+    <p class="hint" id="clDiff"></p><div class="err" id="clErr"></div>
+    <div class="rowbtns mt"><button class="btn" id="clSave">${saved ? 'Update closing' : 'Save closing'}</button><button class="btn ghost" id="clShare">${ic('upload', 14)} Share</button><button class="btn ghost" onclick="window.print()">Print</button></div>
+    ${saved ? `<p class="hint mt">Saved by ${esc(saved.by)} · ${esc(new Date(saved.at).toLocaleString())}</p>` : ''}
+    ${(MP.closings || []).length ? `<h4 class="mt">Past closings</h4><div class="tscroll"><table class="btable"><tr><th>Day</th><th>Expected</th><th>Counted</th><th>Difference</th><th>By</th></tr>${MP.closings.slice(0, 14).map(c => `<tr><td>${fmtD(c.date)}</td><td>${peso(c.expected)}</td><td>${peso(c.counted)}</td><td class="${c.diff < 0 ? 'neg' : ''}">${c.diff ? (c.diff > 0 ? '+' : '−') + peso(Math.abs(c.diff)) : 'exact'}</td><td>${esc(c.by)}</td></tr>`).join('')}</table></div>` : ''}`;
+  const diff = () => { const v = $('#clCount').value; if (v === '') { $('#clDiff').textContent = ''; return; } const df = Rules.r2(+v - X.cashDone); $('#clDiff').textContent = df === 0 ? 'Exact. Nice!' : (df > 0 ? 'Over by ' : 'Short by ') + peso(Math.abs(df)); $('#clDiff').className = 'hint ' + (df < 0 ? 'neg' : ''); };
+  $('#clCount').oninput = diff; diff();
+  $('#clDay').onchange = e => { MP.closeDay = e.target.value || Pricing.phDate(); closingView(F, mine); };
+  const text = () => `${F.storeName} - day report ${fmtD(d)}\nOrders: ${X.orders}\nItem sales: ${peso(X.sales)}\nPaid online: ${peso(X.online)}\nCash orders: ${peso(X.cash)}\nCash expected: ${peso(X.cashDone)}${$('#clCount').value !== '' ? '\nCash counted: ' + peso(+$('#clCount').value) + ' (' + $('#clDiff').textContent + ')' : ''}\nBest sellers: ${X.top.slice(0, 5).map(x => x.name + ' x' + x.qty).join(', ') || 'none'}${$('#clNote').value ? '\nNote: ' + $('#clNote').value : ''}`;
+  $('#clShare').onclick = async () => { const t = text(); try { if (navigator.share) { await navigator.share({ title: F.storeName + ' day report', text: t }); return; } } catch (e) { if (e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(t); toast('Day report copied. Paste it in Messenger or email.'); } catch (e) { toast('Could not share on this device'); } };
+  $('#clSave').onclick = async () => { $('#clErr').textContent = ''; if ($('#clCount').value === '') { $('#clErr').textContent = 'Enter the cash you counted.'; return; }
+    loading(true, 'Saving…'); try { const x = await api('mClose', { token: MP.token, date: d, expected: X.cashDone, counted: $('#clCount').value, online: X.online, cash: X.cash, orders: X.orders, sales: X.sales, note: $('#clNote').value }); MP.closings = x.closings; loading(false); toast('Closing saved'); closingView(F, mine); }
+    catch (e) { loading(false); $('#clErr').textContent = e.message; } };
+}
+function dlItems() { const I = window._items; downloadCSV(MP.me.bizId + '-item-sales-' + (I.from || 'start') + '-to-' + (I.to || Pricing.phDate()) + '.csv', [['Item', 'Category', 'Qty sold', 'Sales', 'Cost per item', 'Total cost', 'Gross profit'], ...I.R.top.map(x => [x.name, I.catName(x.catId), x.qty, x.sales, x.unitCost || '', x.cost || '', x.cost ? x.profit : '']), [], ['Category', '', 'Qty sold', 'Sales', '', 'Total cost', 'Gross profit'], ...Object.keys(I.R.cats).map(k => [I.catName(k), '', I.R.cats[k].qty, Rules.r2(I.R.cats[k].sales), '', Rules.r2(I.R.cats[k].cost), I.R.cats[k].cost ? Rules.r2(I.R.cats[k].sales - I.R.cats[k].cost) : ''])]); }
 function dlRewards() { const r = window._rw; downloadCSV(MP.me.bizId + '-rewards-' + today + '.csv', [['Customer', 'Email', 'Points earned', 'Bonus points', 'Points redeemed', 'Balance', 'Loyverse balance', 'Points discount', 'Codes used', 'Codes', 'Code discounts', 'Other discounts', 'Stamps now', 'Stamps earned', 'Free items used'], ...r.customers.map(c => [c.name, c.email, c.earned, c.bonus, c.redeemed, c.balance, c.loyverseBalance == null ? '' : c.loyverseBalance, c.pointsAmount, c.codeUses, c.codes.join(' '), c.codeAmount, c.manual, c.stamps || 0, c.stampsEarned || 0, c.stampsUsed || 0])]); }
 function dlMerchant() {
   const R = window._mrep;
@@ -464,9 +513,49 @@ function listingDraft() {
   CAT.rentals.units.filter(x => x.bizId === id).forEach(x => o['unit|' + x.id] = x);
   CAT.tours.filter(x => x.bizId === id).forEach(x => o['tour|' + x.id] = x);
   const other = {}; for (const k in o) { const kind = k.split('|')[0], r = { active: o[k].active !== false, instantBook: o[k].instantBook !== false }; LFIELDS[kind].forEach(f => r[f[0]] = o[k][f[0]] == null ? '' : o[k][f[0]]); other[k] = r; }
-  return { cats: F ? F.categories.map(c => ({ id: c.id, name: c.name })) : [], items: F ? F.items.map(i => ({ id: i.id, name: i.name, desc: i.desc || '', catId: i.catId || '', price: i.price, promoPct: i.promoPct || '', available: i.available !== false })) : [], other };
+  return { cats: F ? F.categories.map(c => ({ id: c.id, name: c.name })) : [], items: F ? F.items.map(i => itemDraft(i)) : [], other };
 }
-const ldDirty = () => MP.ld && JSON.stringify(MP.ld) !== JSON.stringify(listingDraft());
+const iv = v => v == null ? '' : v;
+function itemDraft(i) { const sc = i.sched || {};
+  return { id: i.id, name: i.name, desc: i.desc || '', catId: i.catId || '', price: i.price, promoPct: i.promoPct || '', available: i.available !== false,
+    stock: iv(i.stock), stock0: iv(i.stock), lowAt: iv(i.lowAt), dailyStock: iv(i.dailyStock), maxPerOrder: iv(i.maxPerOrder), cost: iv(i.cost), saleFrom: i.saleFrom || '', saleTo: i.saleTo || '', days: (sc.days || []).slice(), from: sc.from || '', to: sc.to || '' };
+}
+/* one line under an item: its stock and rules at a glance */
+function invSummary(d) { const t = [];
+  if (d.stock !== '') t.push(+d.stock <= 0 ? 'Sold out' : d.stock + ' left'); if (d.dailyStock !== '') t.push(d.dailyStock + ' daily'); if (d.maxPerOrder !== '') t.push('max ' + d.maxPerOrder + '/order');
+  if (d.cost !== '' && +d.price > 0) t.push('profit ' + peso(Rules.r2(Pricing.off(+d.price, +d.promoPct || 0) - +d.cost)));
+  if (d.days.length || d.from || d.to) t.push(Pricing.schedText({ days: d.days, from: d.from, to: d.to }).replace('Available ', ''));
+  if (d.saleFrom || d.saleTo) t.push('sale ' + (d.saleFrom || '…') + ' to ' + (d.saleTo || '…'));
+  return t.join(' · ') || 'Not counted · no limits';
+}
+/* items low on stock or sold out (live, from the menu customers see) */
+function lowList(F) { return (F ? F.items : []).filter(i => i.stock != null && i.stock !== '' && (+i.stock <= 0 || (+i.lowAt > 0 && +i.stock <= +i.lowAt))).sort((a, b) => a.stock - b.stock); }
+function bulkPrice(D, cats, after) {
+  openSheet(`<div class="sbody"><h2>Bulk price change</h2><p class="meta" style="margin-top:4px">Change many items at once. Nothing is saved until you tap <b>Save all changes</b>.</p>
+    <div class="field mt"><label>Items</label><select id="bpCat"><option value="all">All categories</option>${cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
+    <div class="field mt"><label>Change</label><select id="bpAct"><option value="up">Raise prices</option><option value="down">Lower prices</option><option value="sale">Put on sale (discount %)</option><option value="nosale">End sale / remove discount</option></select></div>
+    <div class="row2 mt" id="bpAmtRow"><div class="field"><label id="bpAmtL">By</label><input id="bpAmt" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 10"></div><div class="field" id="bpUnitBox"><label>In</label><select id="bpUnit"><option value="pct">Percent (%)</option><option value="peso">Pesos (₱)</option></select></div></div>
+    <div class="row2 mt" id="bpDates" hidden><div class="field"><label>Sale starts (optional)</label><input id="bpFrom" type="date"></div><div class="field"><label>Sale ends (optional)</label><input id="bpTo" type="date"></div></div>
+    <label class="tog mt" id="bpRoundBox"><input type="checkbox" id="bpRound" checked> Round to the nearest peso</label>
+    <p class="hint mt" id="bpInfo"></p><div class="err" id="bpErr"></div>
+    <div class="row2 mt"><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" id="bpOk">Apply</button></div></div>`);
+  const pick = () => D.items.filter(x => !x.removed && ($('#bpCat').value === 'all' || x.catId === $('#bpCat').value));
+  const upd = () => { const a = $('#bpAct').value; $('#bpAmtRow').hidden = a === 'nosale'; $('#bpUnitBox').hidden = a === 'sale'; $('#bpDates').hidden = a !== 'sale'; $('#bpRoundBox').hidden = a === 'sale' || a === 'nosale';
+    $('#bpAmtL').textContent = a === 'sale' ? 'Discount (%)' : 'By'; const n = pick().length; $('#bpInfo').textContent = n + ' item' + (n === 1 ? '' : 's') + ' will change.' + (a === 'sale' ? ' Without dates, the sale starts now and runs until you end it.' : ''); };
+  ['bpCat', 'bpAct'].forEach(k => $('#' + k).onchange = upd); upd();
+  $('#bpOk').onclick = () => { const a = $('#bpAct').value, v = +$('#bpAmt').value, L = pick(); $('#bpErr').textContent = '';
+    if (!L.length) { $('#bpErr').textContent = 'No items in that category.'; return; }
+    if (a !== 'nosale' && !(v > 0)) { $('#bpErr').textContent = 'Enter an amount more than zero.'; return; }
+    if (a === 'sale' && v > 90) { $('#bpErr').textContent = 'A discount can be up to 90%.'; return; }
+    if (a === 'sale' && $('#bpFrom').value && $('#bpTo').value && $('#bpTo').value < $('#bpFrom').value) { $('#bpErr').textContent = 'The sale ends before it starts.'; return; }
+    if (a === 'up' || a === 'down') { const pct = $('#bpUnit').value === 'pct', rd = $('#bpRound').checked, nv = L.map(x => { let p = +x.price || 0; p = pct ? p * (1 + (a === 'up' ? v : -v) / 100) : p + (a === 'up' ? v : -v); return rd ? Math.round(p) : Rules.r2(p); });
+      if (nv.some(p => !(p > 0))) { $('#bpErr').textContent = 'That would bring some prices to zero or below.'; return; }
+      L.forEach((x, k) => x.price = nv[k]); }
+    if (a === 'sale') L.forEach(x => { x.promoPct = v; x.saleFrom = $('#bpFrom').value; x.saleTo = $('#bpTo').value; });
+    if (a === 'nosale') L.forEach(x => { x.promoPct = ''; x.saleFrom = ''; x.saleTo = ''; });
+    closeSheet(); after(); toast(L.length + ' item' + (L.length === 1 ? '' : 's') + ' changed. Tap Save all changes to keep it.'); };
+}
+const ldDirty = () => MP.ld && JSON.stringify(MP.ld) !== MP.ld0;
 window.addEventListener('beforeunload', e => { if (ldDirty()) { e.preventDefault(); e.returnValue = ''; } });
 /* Calendar sync tab: one card per stay, rental unit and tour (import other calendars, export ours) */
 const syncItems = () => { const id = MP.me.bizId; return [
@@ -504,7 +593,7 @@ function viewedCat() {
 function vListings() {
   const id = MP.me.bizId, F = Pricing.store(CAT, id), adm = isAdm();
   const stays = CAT.stays.filter(s => s.bizId === id), units = CAT.rentals.units.filter(u => u.bizId === id), tours = CAT.tours.filter(t => t.bizId === id);
-  if (adm && !MP.ld) MP.ld = listingDraft();
+  if (adm && !MP.ld) { MP.ld = listingDraft(); MP.ld0 = JSON.stringify(MP.ld); }
   const D = MP.ld;
   const tog = (kind, x, on, draft) => `<label class="toggle"><input type="checkbox" ${draft ? `data-dav="${draft}"` : `data-av="${kind}|${esc(x)}"`} ${on ? 'checked' : ''}><span>${on ? 'Available' : 'Off'}</span></label>`;
   const pr = it => Pricing.promo(it) ? `<span class="promo">-${Pricing.promo(it)}%</span>` : '';
@@ -524,7 +613,22 @@ function vListings() {
       <div class="field fprice"><label>Price (P)</label><input type="number" min="0" step="any" data-m="${i}|price" value="${esc(d.price)}" placeholder="0"></div>
       <div class="field fdisc"><label>Discount (%)</label><input type="number" min="0" max="90" step="any" data-m="${i}|promoPct" value="${esc(d.promoPct)}" placeholder="0"></div>
       ${tog('item', d.id, d.available, 'item|' + i)}
-      <button class="xbtn" title="Remove item" aria-label="Remove ${esc(d.name)}" data-mdel="${i}">${ic('x')}</button></div>`; };
+      <button class="xbtn" title="Remove item" aria-label="Remove ${esc(d.name)}" data-mdel="${i}">${ic('x')}</button>
+      ${invBadge(live)}<details class="minv" data-inv="${i}" ${MP.invOpen === i ? 'open' : ''}><summary>${ic('box', 14)} Stock &amp; rules <span class="hint" data-invsum="${i}">${esc(invSummary(d))}</span></summary>
+        <div class="invgrid">
+          <div class="field"><label>Stock left</label><input type="number" min="0" step="1" inputmode="numeric" data-mn="${i}|stock" value="${esc(d.stock)}" placeholder="Not counted"></div>
+          <div class="field"><label>Alert me at</label><input type="number" min="0" step="1" inputmode="numeric" data-mn="${i}|lowAt" value="${esc(d.lowAt)}" placeholder="e.g. 5"></div>
+          <div class="field"><label>Daily stock</label><input type="number" min="0" step="1" inputmode="numeric" data-mn="${i}|dailyStock" value="${esc(d.dailyStock)}" placeholder="None"></div>
+          <div class="field"><label>Max per order</label><input type="number" min="0" step="1" inputmode="numeric" data-mn="${i}|maxPerOrder" value="${esc(d.maxPerOrder)}" placeholder="No limit"></div>
+          <div class="field"><label>Cost per item (₱)</label><input type="number" min="0" step="any" inputmode="decimal" data-mn="${i}|cost" value="${esc(d.cost)}" placeholder="For profit"></div>
+        </div>
+        <p class="hint">Stock goes down with each order and back up when an order is cancelled. At 0 customers see "Sold out". Leave empty if you don't count it. Daily stock is restored every morning when <b>Reset my menu every morning</b> is on (Settings &gt; Ordering).</p>
+        <div class="field"><label>Available on (leave all unticked for every day)</label><div class="chips daychips">${[['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']].map(([k, l]) => `<label><input type="checkbox" data-mday="${i}|${k}" ${d.days.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>
+        <div class="invgrid"><div class="field"><label>From</label><input type="time" data-mt="${i}|from" value="${esc(d.from)}"></div><div class="field"><label>Until</label><input type="time" data-mt="${i}|to" value="${esc(d.to)}"></div>
+          <div class="field"><label>Sale starts</label><input type="date" data-mt="${i}|saleFrom" value="${esc(d.saleFrom)}"></div><div class="field"><label>Sale ends</label><input type="date" data-mt="${i}|saleTo" value="${esc(d.saleTo)}"></div></div>
+        <p class="hint">Times limit when the item can be ordered (e.g. breakfast 6–10 AM). Sale dates make the Discount (%) above apply only between those days.</p>
+      </details></div>`; };
+  const invBadge = it => { if (!it || it.stock == null || it.stock === '') return ''; const n = +it.stock; return `<span class="invbadge ${n <= 0 ? 'out' : +it.lowAt > 0 && n <= +it.lowAt ? 'low' : ''}">${n <= 0 ? 'Sold out' : n + ' left'}</span>`; };
   const catEditor = () => { const use = id => D.items.filter(x => !x.removed && x.catId === id).length;
     return `<details class="catbox" ${MP.catOpen ? 'open' : ''}><summary>${ic('box', 16)} Categories <span class="hint">${D.cats.length} · tap to add, rename, reorder or remove</span></summary>
       ${D.cats.map((c, i) => `<div class="catrow"><input data-c="${i}" value="${esc(c.name)}" placeholder="Category name" aria-label="Category name"><span class="hint">${use(c.id)} item${use(c.id) === 1 ? '' : 's'}</span>
@@ -538,7 +642,8 @@ function vListings() {
       <div class="acard" id="menuCard"><h3>Menu items <span class="hint">${adm ? nItems + ' items · ' + D.cats.length + ' categories' : F.items.length + ' items'}</span></h3>
       ${adm ? `<div class="rowbtns menutop"><button class="btn" id="mAdd">${ic('plus')} Add menu item</button><button class="btn ghost" data-newcat>${ic('plus')} Add category</button></div>` : ''}
       ${(adm ? D.items.length : F.items.length) > 0 ? `<div class="mtoolbar"><div class="msearch">${ic('search', 17)}<input id="mfq" type="search" placeholder="Search menu items" autocomplete="off" value="${esc(MP.mq || '')}" aria-label="Search menu items"><button type="button" id="mfqx" aria-label="Clear search" ${MP.mq ? '' : 'hidden'}>${ic('x', 15)}</button></div>
-        <select id="mfcat" aria-label="Show category"><option value="all">All categories</option>${(adm ? D.cats : F.categories).map(c => `<option value="${esc(c.id)}" ${MP.mcat === c.id ? 'selected' : ''}>${esc(c.name)} (${(adm ? D.items.filter(x => !x.removed) : F.items).filter(x => x.catId === c.id).length})</option>`).join('')}</select></div><p class="hint mfcount" id="mfcount"></p>` : ''}
+        <select id="mfcat" aria-label="Show category"><option value="all">All categories</option>${(adm ? D.cats : F.categories).map(c => `<option value="${esc(c.id)}" ${MP.mcat === c.id ? 'selected' : ''}>${esc(c.name)} (${(adm ? D.items.filter(x => !x.removed) : F.items).filter(x => x.catId === c.id).length})</option>`).join('')}</select>${adm ? `<button class="btn ghost sm" id="mBulk">${ic('tag', 14)} Bulk price change</button>` : ''}</div><p class="hint mfcount" id="mfcount"></p>` : ''}
+      ${(L => L.length ? `<div class="lowbox"><b>${ic('info', 15)} Running low</b>${L.map(i => `<span class="${+i.stock <= 0 ? 'out' : ''}">${esc(i.name)}: ${+i.stock <= 0 ? 'sold out' : i.stock + ' left'}</span>`).join('')}${adm ? '<span class="hint">Add stock in the item’s Stock &amp; rules, then Save.</span>' : '<span class="hint">Ask your Merchant Admin to add stock.</span>'}</div>` : '')(lowList(F))}
       ${adm ? catEditor() : ''}
       ${adm ? (D.items.map(itemRow).join('') || '<p class="meta">No menu items yet. Tap <b>Add menu item</b> above.</p>')
         : F.items.map(i => `<div data-sfi="${esc(i.catId || '')}" data-sfn="${esc(((i.name || '') + ' ' + (i.desc || '')).toLowerCase())}">` + staffRow('item', i, i.name, peso(Pricing.off(i.price, Pricing.promo(i))) + (Pricing.promo(i) ? ' (was ' + peso(i.price) + ')' : '')) + '</div>').join('') || '<p class="meta">No menu items yet.</p>'}</div>` : ''}
@@ -557,6 +662,12 @@ function vListings() {
   if (adm) {
     document.querySelectorAll('[data-dav]').forEach(cb => cb.onchange = () => { const v = cb.dataset.dav, on = cb.checked; if (v.startsWith('item|')) { D.items[+v.split('|')[1]].available = on; cb.closest('.mrow').classList.toggle('off', !on); } else D.other[v].active = on; cb.nextElementSibling.textContent = on ? 'Available' : 'Off'; mark(); });
     document.querySelectorAll('[data-m]').forEach(x => x.oninput = x.onchange = () => { const [i, k] = x.dataset.m.split('|'); if (k === 'catId' && x.value === '__new') { x.value = D.items[+i].catId; newCategory(id => { D.items[+i].catId = id; }); return; } D.items[+i][k] = (k === 'price' || k === 'promoPct') && x.value !== '' ? +x.value : x.value; mark(); });
+    const invRef = i => { const e = document.querySelector(`[data-invsum="${i}"]`); if (e) e.textContent = invSummary(D.items[+i]); };
+    document.querySelectorAll('[data-mn]').forEach(x => x.oninput = () => { const [i, k] = x.dataset.mn.split('|'); D.items[+i][k] = x.value === '' ? '' : +x.value; invRef(i); mark(); });
+    document.querySelectorAll('[data-mt]').forEach(x => x.oninput = x.onchange = () => { const [i, k] = x.dataset.mt.split('|'); D.items[+i][k] = x.value; invRef(i); mark(); });
+    document.querySelectorAll('[data-mday]').forEach(x => x.onchange = () => { const [i, k] = x.dataset.mday.split('|'), it = D.items[+i]; it.days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].filter(d => d === k ? x.checked : it.days.includes(d)); invRef(i); mark(); });
+    document.querySelectorAll('[data-inv]').forEach(x => x.ontoggle = () => { if (x.open) MP.invOpen = +x.dataset.inv; else if (MP.invOpen === +x.dataset.inv) MP.invOpen = null; });
+    if ($('#mBulk')) $('#mBulk').onclick = () => bulkPrice(D, D.cats, () => vListings());
     document.querySelectorAll('[data-ibook]').forEach(x => x.onchange = () => { D.other[x.dataset.ibook].instantBook = x.checked; x.closest('.ibook').querySelector('.hint').textContent = x.checked ? 'Guests book and pay right away.' : 'Guests send a request; you approve or decline within 24 hours, then they pay.'; mark(); });
     document.querySelectorAll('[data-dlp]').forEach(x => x.oninput = () => { const v = x.dataset.dlp.split('|'); D.other[v[0] + '|' + v[1]][v[2]] = x.value === '' ? '' : +x.value; mark(); });
     document.querySelectorAll('[data-mdel]').forEach(x => x.onclick = () => { const i = +x.dataset.mdel; if (!D.items[i].id) D.items.splice(i, 1); else D.items[i].removed = true; vListings(); });
@@ -577,18 +688,21 @@ function vListings() {
       $('#ncOk').onclick = go; $('#ncName').onkeydown = e => { if (e.key === 'Enter') go(); }; setTimeout(() => $('#ncName').focus(), 50);
     }
     if ($('#cAdd')) { $('#cAdd').onclick = addCat; $('#cNew').onkeydown = e => { if (e.key === 'Enter') addCat(); }; }
-    document.querySelectorAll('#mAdd').forEach(btn => btn.onclick = () => { MP.mq = ''; D.items.push({ id: '', name: '', desc: '', catId: viewedCat() || (cats[0] || {}).id || '', price: '', promoPct: '', available: true }); vListings(); const r = document.querySelectorAll('.mrow'), last = r[r.length - 1]; if (last) { last.scrollIntoView({ block: 'center' }); last.querySelector('input').focus(); } });
+    document.querySelectorAll('#mAdd').forEach(btn => btn.onclick = () => { MP.mq = ''; D.items.push(Object.assign(itemDraft({ id: '', name: '', available: true }), { catId: viewedCat() || (cats[0] || {}).id || '', price: '' })); vListings(); const r = document.querySelectorAll('.mrow'), last = r[r.length - 1]; if (last) { last.scrollIntoView({ block: 'center' }); last.querySelector('input').focus(); } });
     if ($('#ldDiscard')) $('#ldDiscard').onclick = () => { MP.ld = null; vListings(); toast('Changes discarded'); };
     if ($('#ldSave')) $('#ldSave').onclick = async () => {
       const base = listingDraft(), items = D.items.filter(x => !x.removed);
       if (D.cats.some(c => !c.name.trim())) { $('#ldErr').textContent = 'Give each category a name.'; return; }
+      const badT = items.find(x => x.from && x.to && x.from === x.to); if (badT) { $('#ldErr').textContent = badT.name + ': the From and Until times are the same.'; return; }
+      const badS = items.find(x => x.saleFrom && x.saleTo && x.saleTo < x.saleFrom); if (badS) { $('#ldErr').textContent = badS.name + ': the sale ends before it starts.'; return; }
       const bad = items.findIndex(x => !String(x.name).trim() || !(+x.price > 0));
       if (bad >= 0) { $('#ldErr').textContent = (items[bad].name ? items[bad].name + ': enter a price.' : 'Enter a name and price for every item.'); const row = document.querySelector(`[data-mi="${D.items.indexOf(items[bad])}"]`); if (row) row.scrollIntoView({ block: 'center' }); return; }
       const removed = D.items.filter(x => x.removed && x.id).length;
       if (removed && !confirm('Remove ' + removed + ' menu item' + (removed > 1 ? 's' : '') + '? Customers will no longer see ' + (removed > 1 ? 'them' : 'it') + '.')) return;
       loading(true, 'Saving…');
       try {
-        if (F && (JSON.stringify(D.items) !== JSON.stringify(base.items) || JSON.stringify(D.cats) !== JSON.stringify(base.cats))) await api('mMenu', { token: MP.token, categories: D.cats, items: items.map(x => ({ id: x.id, name: x.name, desc: x.desc, catId: x.catId, price: x.price, promoPct: x.promoPct, available: x.available })) });
+        if (F && (JSON.stringify(D.items) !== JSON.stringify(base.items) || JSON.stringify(D.cats) !== JSON.stringify(base.cats))) await api('mMenu', { token: MP.token, categories: D.cats, items: items.map(x => ({ id: x.id, name: x.name, desc: x.desc, catId: x.catId, price: x.price, promoPct: x.promoPct, available: x.available,
+          stock: x.stock, stock0: x.id ? x.stock0 : undefined, lowAt: x.lowAt, dailyStock: x.dailyStock, maxPerOrder: x.maxPerOrder, cost: x.cost, saleFrom: x.saleFrom, saleTo: x.saleTo, sched: { days: x.days, from: x.from, to: x.to } })) });
         for (const k in D.other) {
           const [kind, x] = k.split('|'), now = D.other[k], was = base.other[k]; if (!was) continue;
           const fields = {}; LFIELDS[kind].forEach(f => { if (now[f[0]] !== was[f[0]]) fields[f[0]] = now[f[0]]; });
@@ -736,7 +850,10 @@ async function vStore() {
       <label class="tog mt"><input type="checkbox" id="sfRSame" ${z.rentalReturn ? '' : 'checked'}> Return to the same place</label>
       <div class="field mt" id="rrBox" style="${z.rentalReturn ? '' : 'display:none'}"><label>Return location</label><div id="rrSearch" class="mapsearch"></div><div class="placed" id="rrShown"></div>
         <input id="sfRR" class="mt" maxlength="200" value="${esc(z.rentalReturn || '')}" placeholder="Name customers see"></div></div>` : ''}
-    <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Ordering</span></h3><div class="agrid">${fld('sfPrep', 'Preparation time for an order (minutes)', z.prepMin != null ? z.prepMin : '', 'number', 'Platform default: ' + ((CAT.settings || {}).prepMin != null ? CAT.settings.prepMin : 15))}</div><p class="hint">Used for the delivery and pick-up time customers, riders and you see. Leave empty to use the platform default.</p></div>
+    <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Ordering</span></h3><div class="agrid">${fld('sfPrep', 'Preparation time for an order (minutes)', z.prepMin != null ? z.prepMin : '', 'number', 'Platform default: ' + ((CAT.settings || {}).prepMin != null ? CAT.settings.prepMin : 15))}</div><p class="hint">Used for the delivery and pick-up time customers, riders and you see. Leave empty to use the platform default.</p>
+      ${F ? `<div class="agrid mt">${fld('sfMaxHr', 'Most orders per hour', F.maxPerHour || '', 'number', 'No limit')}</div><span class="hint">When reached, new customers are asked to try again in a few minutes.</span>
+      <div class="mt">${tog('sfReset', 'Reset my menu every morning', !!F.resetDaily)}<span class="hint">From 4 AM: items with a daily stock get it back, and items switched off during the day come back on. Set the daily stock per item in Menu &gt; Stock &amp; rules.</span></div>
+      <div class="mt">${tog('sfDayMail', 'Email me a daily sales summary', !!F.dailyEmail)}<span class="hint">Sent when the store closes: orders, sales, best sellers and orders by hour.</span></div>` : ''}</div>
     <div class="acard" data-sec="hours"><h3><span class="hl">${ic('clock')} Daily operating hours</span></h3><div class="hours">${DAYS.map(([d, l]) => { const h = H[d] || { open: '08:00', close: '20:00' }; return `<div class="hr"><b>${l}</b>${tsel('ho_' + d, h.open)}${tsel('hc_' + d, h.close)}<label class="tog"><input type="checkbox" id="hx_${d}" ${h.closed ? 'checked' : ''}> Closed</label></div>`; }).join('')}</div>
       <button class="link mt" type="button" id="hCopy">Copy Monday to all days</button>
       ${F ? `<div class="mt">${tog('sfAutoClose', 'Close my store automatically outside these hours (no delivery or pick-up orders)', !(F.alwaysOpen || F.deliveryAnyTime))}<span class="hint">The store opens again by itself at the next opening time. "Accepting orders" in Listings still closes it any time.</span></div>` : ''}</div>
@@ -793,7 +910,7 @@ async function vStore() {
     const v = id => $('#' + id) ? $('#' + id).value.trim() : undefined, c = id => $('#' + id) ? $('#' + id).checked : undefined, hours = {};
     DAYS.forEach(([d]) => hours[d] = { open: $('#ho_' + d).value, close: $('#hc_' + d).value, closed: $('#hx_' + d).checked });
     const fields = { name: v('sfN'), tagline: v('sfT'), phone: v('sfP'), email: v('sfE'), facebook: v('sfF'), town: v('sfTown'), address: v('sfA'), landmark: v('sfL'), description: $('#sfD').value.trim(), hours,
-      paymentMethods: [...document.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm), rentalDown: $('#sfRdT') ? { type: $('#sfRdT').value, value: +$('#sfRdV').value } : undefined, deliveryEnabled: c('sfDel'), alwaysOpen: $('#sfAutoClose') ? !$('#sfAutoClose').checked : undefined, pickupEnabled: c('sfPick'), codEnabled: c('sfCod'), onlineEnabled: c('sfOn'),
+      paymentMethods: [...document.querySelectorAll('[data-pm]')].filter(x => x.checked).map(x => x.dataset.pm), rentalDown: $('#sfRdT') ? { type: $('#sfRdT').value, value: +$('#sfRdV').value } : undefined, deliveryEnabled: c('sfDel'), alwaysOpen: $('#sfAutoClose') ? !$('#sfAutoClose').checked : undefined, resetDaily: c('sfReset'), dailyEmail: c('sfDayMail'), maxPerHour: $('#sfMaxHr') ? v('sfMaxHr') : undefined, pickupEnabled: c('sfPick'), codEnabled: c('sfCod'), onlineEnabled: c('sfOn'),
       checkInTime: v('sfIn'), checkOutTime: v('sfOut'), rentalPickup: $('#sfRP') ? v('sfRP') : undefined, rentalPickupAt: $('#sfRP') ? MP.rpGeo || null : undefined, rentalReturn: $('#sfRR') ? ($('#sfRSame').checked ? '' : v('sfRR')) : undefined, rentalReturnAt: $('#sfRR') ? ($('#sfRSame').checked ? null : MP.rrGeo || null) : undefined, acceptCodes: c('dcOn'), prepMin: v('sfPrep'), notify: { emails: c('ntOn'), teamEmails: c('ntTeam') },
       bank: v('pbA') || v('pbN') ? { accountName: v('pbN'), bank: v('pbB'), accountNo: v('pbA') } : undefined,
       stamps: $('#stOn') ? { enabled: c('stOn'), name: v('stName'), need: v('stNeed'), minOrder: v('stMin'), rewardMax: v('stMax'), items: [...document.querySelectorAll('[data-ste]:checked')].map(x => x.dataset.ste), rewardItems: [...document.querySelectorAll('[data-str]:checked')].map(x => x.dataset.str) } : undefined,

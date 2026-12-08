@@ -8,7 +8,27 @@ var Pricing = {
   },
   round: function (n) { return Math.round(n * 100) / 100; },
   /* Listing promo discount (% off), set by the Merchant Admin or Super Admin */
-  promo: function (x) { return Math.min(Math.max(+(x && x.promoPct) || 0, 0), 90); },
+  promo: function (x) {
+    if (x && (x.saleFrom || x.saleTo)) { var d = Pricing.phDate(); if ((x.saleFrom && d < x.saleFrom) || (x.saleTo && d > x.saleTo)) return 0; }   /* scheduled sale: only between its dates (Philippine time) */
+    return Math.min(Math.max(+(x && x.promoPct) || 0, 0), 90);
+  },
+  phDate: function (iso) { return new Date((iso ? Date.parse(iso) : Date.now()) + 8 * 36e5).toISOString().slice(0, 10); },
+  /* a menu item right now: switched on, in stock (when stock is counted) and inside its available days / hours */
+  itemNow: function (it, iso) {
+    if (!it || it.available === false) return { ok: false, why: 'Not available' };
+    if (it.stock != null && it.stock !== '' && +it.stock <= 0) return { ok: false, why: 'Sold out', soldOut: true };
+    var sc = it.sched; if (sc && ((sc.days && sc.days.length) || sc.from || sc.to)) {
+      var c = Pricing.phClock(iso), okDay = !(sc.days && sc.days.length) || sc.days.indexOf(c.day) >= 0, from = sc.from || '00:00', to = sc.to || '24:00';
+      var okTime = to > from ? c.hm >= from && c.hm < to : c.hm >= from || c.hm < to;
+      if (!okDay || !okTime) return { ok: false, why: Pricing.schedText(sc), sched: true };
+    }
+    return { ok: true, left: it.stock != null && it.stock !== '' ? +it.stock : null };
+  },
+  schedText: function (sc) {
+    if (!sc) return ''; var f = function (t) { var x = String(t).split(':'), h = +x[0]; return (h % 12 || 12) + (x[1] && x[1] !== '00' ? ':' + x[1] : '') + (h < 12 || h === 24 ? ' AM' : ' PM'); };
+    var D = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }, days = sc.days && sc.days.length && sc.days.length < 7 ? sc.days.map(function (d) { return D[d]; }).join(', ') + ' ' : '';
+    return 'Available ' + days + (sc.from || sc.to ? f(sc.from || '00:00') + '–' + f(sc.to || '24:00') : '').trim();
+  },
   off: function (amount, pct) { return Pricing.round(amount * (100 - pct) / 100); },
   addMin: function (s, m) { return new Date((Pricing.minutes(s) + m) * 6e4).toISOString().slice(0, 16); },
   /* Food stores: one per food business (older catalogs had a single "food" store) */
@@ -203,6 +223,10 @@ var Pricing = {
     for (var i = 0; i < p.lines.length; i++) {
       var l = p.lines[i], it = Pricing.find(F.items, l.itemId);
       if (!it || !it.available) return { error: 'An item in your order is no longer available.' };
+      var nowIt = Pricing.itemNow(it); if (!nowIt.ok) return { error: it.name + ': ' + (nowIt.soldOut ? 'sold out.' : nowIt.why + '.') };
+      var want = p.lines.filter(function (x) { return x.itemId === it.id; }).reduce(function (t, x) { return t + Math.max(1, Math.floor(+x.qty || 1)); }, 0);
+      if (nowIt.left != null && want > nowIt.left) return { error: it.name + ': only ' + nowIt.left + ' left.' };
+      if (+it.maxPerOrder > 0 && want > +it.maxPerOrder) return { error: it.name + ': up to ' + (+it.maxPerOrder) + ' per order.' };
       var ch = Pricing.addonCheck(it, l.addons);
       if (ch.error) return { error: ch.error };
       var adds = ch.names, addSum = ch.sum;

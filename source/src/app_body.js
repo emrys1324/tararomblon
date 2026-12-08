@@ -388,8 +388,11 @@ function renderFood() {
   hlAuto();
 }
 /* What's for you: items this customer orders here most (then most recently), then new things from the categories they like */
+/* a menu item right now: sold out, outside its hours, or a few left */
+const itOk = i => Pricing.itemNow(i).ok;
+function itLabel(i) { const n = Pricing.itemNow(i); if (!n.ok) return ` · <span class="itl">${n.sched ? esc(n.why) : 'Sold out'}</span>`; return n.left != null && n.left <= 5 ? ` · <span class="itl few">${n.left} left</span>` : ''; }
 function forYou(F, cats, rows) {
-  const avail = i => i.available !== false, catName = id => (cats.find(c => c.id === id) || {}).name || '';
+  const avail = itOk, catName = id => (cats.find(c => c.id === id) || {}).name || '';
   const mine = (window._myB || []).filter(b => b.kind === 'food' && b.bizId === F.bizId && !/Cancel|Reject|Expired/.test(b.status || ''));
   if (!session || !mine.length) { const mix = menuMix(rows.map(r => r.list), 8); return { title: 'Menu highlights', sub: session ? 'Order once and we will suggest picks for you' : '', list: mix.map(i => ({ i, why: catName(i.catId) })) }; }
   const cnt = {}, last = {};
@@ -403,15 +406,15 @@ function forYou(F, cats, rows) {
   return { title: "What's for you", sub: 'Based on your past orders here', list: again.concat(fresh) };
 }
 function menuMix(lists, n) {
-  const rank = i => (i.available ? 0 : 4) + (Pricing.promo(i) ? 0 : 2) + (i.photo ? 0 : 1);
+  const rank = i => (itOk(i) ? 0 : 4) + (Pricing.promo(i) ? 0 : 2) + (i.photo ? 0 : 1);
   const q = lists.map(l => l.slice().sort((a, b) => rank(a) - rank(b))), out = [];
   for (let k = 0; out.length < n && q.some(l => l.length); k++) { const l = q[k % q.length]; if (l.length) out.push(l.shift()); }
   return out;
 }
 function hlCard(i, F, tag) {
-  const pr = Pricing.promo(i), ok = i.available && isOpenNow(F);
+  const pr = Pricing.promo(i), ok = itOk(i) && isOpenNow(F);
   return `<button class="hlcard ${ok ? '' : 'na'}" onclick="openItem('${i.id}','${esc(F.bizId)}')"><div class="hlph">${photoOr(i.photo, 'cup', 'x')}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div>
-    <div class="hlt">${tag ? `<span class="hlcat">${esc(tag)}</span>` : ''}<b>${esc(i.name)}</b><span class="hlp">${pr ? `<span class="was">${peso(i.price)}</span>` : ''}${peso(Pricing.off(i.price, pr))}${i.available ? '' : ' · Sold out'}</span></div><span class="plus">+</span></button>`;
+    <div class="hlt">${tag ? `<span class="hlcat">${esc(tag)}</span>` : ''}<b>${esc(i.name)}</b><span class="hlp">${pr ? `<span class="was">${peso(i.price)}</span>` : ''}${peso(Pricing.off(i.price, pr))}${itLabel(i)}</span></div><span class="plus">+</span></button>`;
 }
 /* the highlights glide along by themselves every few seconds; any touch, hover or scroll by the customer pauses them */
 let hlTimer = null;
@@ -425,8 +428,8 @@ function hlAuto() {
 }
 function menuItem(i, F) {
   const pr = Pricing.promo(i);
-  return `<button class="mitem ${i.available && isOpenNow(F) ? '' : 'na'}" onclick="openItem('${i.id}','${esc(F.bizId)}')"><div class="mph">${photoOr(i.photo, 'cup', 'x')}</div>
-  <div class="mi"><b>${esc(i.name)}</b><div class="d">${esc(i.desc)}</div><div class="p">${pr ? `<span class="was">${peso(i.price)}</span>` : ''}${peso(Pricing.off(i.price, pr))}${pr ? `<span class="promo">-${pr}%</span>` : ''}${i.available ? '' : ' · Sold out'}</div></div><span class="plus">+</span></button>`;
+  return `<button class="mitem ${itOk(i) && isOpenNow(F) ? '' : 'na'}" onclick="openItem('${i.id}','${esc(F.bizId)}')"><div class="mph">${photoOr(i.photo, 'cup', 'x')}</div>
+  <div class="mi"><b>${esc(i.name)}</b><div class="d">${esc(i.desc)}</div><div class="p">${pr ? `<span class="was">${peso(i.price)}</span>` : ''}${peso(Pricing.off(i.price, pr))}${pr ? `<span class="promo">-${pr}%</span>` : ''}${itLabel(i)}</div></div><span class="plus">+</span></button>`;
 }
 function addonHtml(it) {
   return Pricing.addonGroups(it).filter(g => g.active !== false && g.options.some(o => o.active !== false)).map(g => {
@@ -438,19 +441,23 @@ function addonHtml(it) {
 }
 function openItem(id, bizId) {
   const F = storeOf(bizId || S.store) || cartStore(), it = F.items.find(i => i.id === id); if (!it) return;
-  const ok = it.available && isOpenNow(F), pr = Pricing.promo(it);
+  const nw = Pricing.itemNow(it), ok = nw.ok && isOpenNow(F), pr = Pricing.promo(it);
+  const inCart = cart.foodBiz === F.bizId ? cart.food.filter(l => l.itemId === id).reduce((t, l) => t + (+l.qty || 0), 0) : 0;
+  const cap = Math.min(nw.left != null ? nw.left : 1e9, +it.maxPerOrder > 0 ? +it.maxPerOrder : 1e9) - inCart;
+  const note = !nw.ok ? (nw.sched ? nw.why : 'Sold out for now') : [nw.left != null && nw.left <= 10 ? 'Only ' + nw.left + ' left' : '', +it.maxPerOrder > 0 ? 'Up to ' + it.maxPerOrder + ' per order' : '', it.sched ? Pricing.schedText(it.sched) : ''].filter(Boolean).join(' · ');
   openSheet(`<div class="thumb" style="background:#f3e9dd">${photoOr(it.photo, 'cup')}</div><div class="sbody">
     <span class="brandl">${esc(F.storeName)}</span><h2>${esc(it.name)}</h2><p class="meta" style="margin-top:4px">${esc(it.desc)}</p><p style="font-weight:600;font-size:18px;margin-top:6px">${pr ? `<span class="was">${peso(it.price)}</span>` : ''}${peso(Pricing.off(it.price, pr))}${pr ? `<span class="promo">-${pr}%</span>` : ''}</p>
+    ${note ? `<p class="itnote ${nw.ok ? '' : 'na'}">${ic('clock', 14)} ${esc(note)}${nw.ok && inCart && cap < 1e8 ? ' · ' + inCart + ' in your cart' : ''}</p>` : ''}
     ${addonHtml(it)}
     <div class="field mt"><label>Note (optional)</label><input id="iNote" placeholder="e.g. less sweet, no onions"></div>
     <div style="display:flex;gap:12px;align-items:center;margin-top:14px"><div class="qty"><button onclick="iq(-1)">−</button><span id="iQ">1</span><button onclick="iq(1)">+</button></div>
-    <button class="btn" style="flex:1" id="iAdd" ${ok ? '' : 'disabled'}>${ok ? 'Add' : isOpenNow(F) ? 'Sold out' : 'Store closed'}</button></div></div>`);
-  window.iq = d => { const q = Math.max(1, +$('#iQ').textContent + d); $('#iQ').textContent = q; calc(); };
+    <button class="btn" style="flex:1" id="iAdd" ${ok && cap > 0 ? '' : 'disabled'}>${!isOpenNow(F) ? 'Store closed' : !nw.ok ? (nw.sched ? 'Not available now' : 'Sold out') : cap > 0 ? 'Add' : 'Limit reached'}</button></div></div>`);
+  window.iq = d => { const q = Math.max(1, Math.min(Math.max(cap, 1), +$('#iQ').textContent + d)); if (d > 0 && q === +$('#iQ').textContent && cap < 1e8) toast(nw.left != null && cap + inCart >= nw.left ? 'Only ' + nw.left + ' left' : 'Up to ' + it.maxPerOrder + ' per order'); $('#iQ').textContent = q; calc(); };
   const adds = () => [...$('#sheet').querySelectorAll('[data-ad]')].filter(x => x.checked).map(x => x.dataset.ad);
   /* each group: radio when only 1 can be picked; otherwise checkboxes that stop at the group's maximum */
   $('#sheet').querySelectorAll('[data-grp]').forEach(box => { const max = +box.dataset.max; box.querySelectorAll('input[type=checkbox]').forEach(x => x.addEventListener('change', () => {
     const on = [...box.querySelectorAll('input:checked')]; box.querySelectorAll('input[type=checkbox]').forEach(y => { y.disabled = !y.checked && on.length >= max; }); })); });
-  const calc = () => { if (!ok) return; const q = Pricing.food({ foods: [{ ...F, deliveryEnabled: true, pickupEnabled: true }] }, { bizId: F.bizId, lines: [{ itemId: id, qty: +$('#iQ').textContent, addons: adds() }], fulfillment: 'quote' }); if (q.ok) $('#iAdd').textContent = 'Add · ' + peso(q.subtotal); };
+  const calc = () => { if (!ok || cap < 1) return; const q = Pricing.food({ foods: [{ ...F, deliveryEnabled: true, pickupEnabled: true }] }, { bizId: F.bizId, lines: [{ itemId: id, qty: +$('#iQ').textContent, addons: adds() }], fulfillment: 'quote' }); if (q.ok) $('#iAdd').textContent = 'Add · ' + peso(q.subtotal); };
   $('#sheet').querySelectorAll('[data-ad]').forEach(x => x.addEventListener('change', calc)); calc();
   $('#iAdd').onclick = () => {
     const chk = Pricing.addonCheck(it, adds()); if (chk.error) { toast(chk.error.replace(it.name + ': ', '')); const g = $('#sheet').querySelector('[data-grp].need'); return; }

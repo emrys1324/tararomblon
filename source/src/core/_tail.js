@@ -1,5 +1,6 @@
   return {
     icsFeed: icsFeed,
+    dailyMails: dailyMails,
     handle: async function (action, p) { var h = A[action]; if (!h) err('Unknown action: ' + action); reqBiz = String((p && p.biz) || ''); return await h(p || {}); },
     /* Confirms HitPay payments found by the webhook or the daily check, and expires unpaid online bookings after 60 minutes */
     paymentWebhook: async function (ref) { var cb = await changeByRef(ref); if (cb) return await changePaid(cb); var bs = (await allBookings()).filter(function (b) { return b.group === ref || b.ref === ref; }); if (bs.length) return await checkHitpay(bs[0].group); return false; },
@@ -8,6 +9,7 @@
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
       /* closed in the last 3 days without payment: a payment may still have gone through (and must be refunded) */
       try { await sweepSched(true); } catch (x) { console.error('sweepSched', x.message); }
+      try { await dailyMails(); } catch (x) { console.error('dailyMails', x.message); }
       try { await hpRefresh(true); } catch (x) { console.error('hitpay transfers', x.message); }
       try { await sweepRequests(true); } catch (x) { console.error('sweepRequests', x.message); }
       var seenL = {}, closed = (await allBookings()).filter(function (b) { return ['Cancelled', 'Rejected', 'Expired'].indexOf(b.status) >= 0 && b.payMethod === 'online' && b.hitpayId && b.payStatus !== 'Paid' && b.payStatus !== 'Refunded' && !b.latePaid && Date.parse(now()) - Date.parse(b.updated) < 3 * 864e5; });

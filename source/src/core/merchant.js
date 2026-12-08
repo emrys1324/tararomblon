@@ -115,6 +115,9 @@
     var st = Pricing.store(cat, z.id);
     if (st) { st.storeName = z.name; if (z.address) st.address = z.address; if (z.town) st.town = z.town;
       ['deliveryEnabled', 'pickupEnabled', 'codEnabled', 'onlineEnabled'].forEach(function (k) { if (f[k] != null) st[k] = !!f[k]; }); if (f.alwaysOpen != null) { st.alwaysOpen = !!f.alwaysOpen; delete st.deliveryAnyTime; }
+      if (f.resetDaily != null) { st.resetDaily = !!f.resetDaily; if (st.resetDaily) st.resetOn = Pricing.phDate(); }
+      if (f.maxPerHour != null) { var mh = f.maxPerHour === '' ? 0 : Math.floor(+f.maxPerHour); if (!(mh >= 0) || mh > 999) err('Orders per hour must be 0 to 999 (0 = no limit).'); if (mh) st.maxPerHour = mh; else delete st.maxPerHour; }
+      if (f.dailyEmail != null) st.dailyEmail = !!f.dailyEmail;
       if (z.hours) st.hours = hoursText(z.hours); }
     if (f.checkInTime || f.checkOutTime) cat.stays.forEach(function (x) { if (x.bizId === z.id) { if (f.checkInTime) x.checkInTime = str(f.checkInTime, 20); if (f.checkOutTime) x.checkOutTime = str(f.checkOutTime, 20); } });
     await env.db.kvPut('catalog', cat);
@@ -219,7 +222,7 @@
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), v = !!p.value;
     if (p.kind === 'store') { var st = Pricing.store(cat, who.bizId); if (!st) err('Listing not found.'); st.open = v; await env.db.kvPut('catalog', cat); return {}; }
     var it = findListing(cat, p.kind, p.id, who.bizId); if (!it) err('Listing not found.');
-    if (p.kind === 'item') it.available = v; else it.active = v;
+    if (p.kind === 'item') { var F0 = Pricing.store(cat, who.bizId) || {}; it.available = v; if (v || !F0.resetDaily) delete it.offAt; else it.offAt = now(); } else it.active = v;   /* "reset daily" stores: switched off today = back on tomorrow morning */
     await env.db.kvPut('catalog', cat); return {};
   };
   /* Merchant Admin: photo for any of their listings (menu item, stay, rental unit, tour) or the store logo */
@@ -270,6 +273,18 @@
     await event('listing', who.name + ' updated add-ons for ' + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { item: it };
   };
+  /* end-of-day closing: the cash counted against what the app expected, kept for 90 days */
+  A.mClosings = async function (p) { var who = await auth(p.token, 'merchant'); return { closings: (await env.db.kvGet('closings:' + who.bizId)) || [] }; };
+  A.mClose = async function (p) {
+    var who = await auth(p.token, 'manager'), d = String(p.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) err('Choose the day.');
+    var n = function (v, k) { var x = +v; if (v === '' || v == null || !(x >= 0)) err('Enter the ' + k + '.'); return Math.round(x * 100) / 100; };
+    var rec = { date: d, expected: n(p.expected, 'cash expected'), counted: n(p.counted, 'cash you counted'), online: Math.round((+p.online || 0) * 100) / 100, cash: Math.round((+p.cash || 0) * 100) / 100, orders: Math.floor(+p.orders || 0), sales: Math.round((+p.sales || 0) * 100) / 100, note: str(p.note, 300), by: who.name || who.email, at: now() };
+    rec.diff = Math.round((rec.counted - rec.expected) * 100) / 100;
+    var L = ((await env.db.kvGet('closings:' + who.bizId)) || []).filter(function (x) { return x.date !== d; }).concat([rec]).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 90);
+    await env.db.kvPut('closings:' + who.bizId, L);
+    await event('closing', who.name + ' closed ' + d + ': cash counted P' + rec.counted + ' (expected P' + rec.expected + (rec.diff ? ', ' + (rec.diff > 0 ? 'over' : 'short') + ' P' + Math.abs(rec.diff) : ', exact') + ')', ['biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
+    return { closing: rec, closings: L };
+  };
   /* Merchant Admin: save the whole menu at once — add new items, edit name/category/description/price/discount/availability, remove items.
      Items not in the list are removed. Photos and add-ons of existing items are kept. */
   A.mMenu = async function (p) {
@@ -301,7 +316,23 @@
       used[it.id] = 1;
       it.name = name; it.desc = str(x.desc, 200); var want = cmap[x.catId]; if (x.catId && !want && Array.isArray(p.categories)) err(name + ': choose a category.'); it.catId = want || (it.catId && cats[it.catId] ? it.catId : (newCats[0] || {}).id || '');
       it.price = Math.round(pr * 100) / 100; if (pc) it.promoPct = Math.round(pc * 100) / 100; else delete it.promoPct;
-      it.available = x.available !== false;
+      var wasOn = !old[it.id] || old[it.id].available !== false; it.available = x.available !== false;
+      if (it.available) delete it.offAt; else if (wasOn && F.resetDaily) it.offAt = now();
+      /* inventory and rules (all optional) */
+      var num = function (v, k, max) { if (v == null || v === '') return null; var n = +v; if (!(n >= 0) || n > max) err(name + ': ' + k + ' must be 0 to ' + max + '.'); return n; };
+      var stk = num(x.stock, 'stock', 99999);
+      if (x.stock0 !== undefined && String(x.stock0 == null ? '' : x.stock0) === String(x.stock == null ? '' : x.stock) && old[it.id]) { /* not changed in the app: keep the live count (orders may have come in) */ }
+      else if (stk == null) delete it.stock; else it.stock = Math.floor(stk);
+      [['lowAt', 'low-stock level', 9999], ['dailyStock', 'daily stock', 99999], ['maxPerOrder', 'max per order', 999]].forEach(function (f) { var v = num(x[f[0]], f[2] ? f[1] : f[1], f[2]); if (v) it[f[0]] = Math.floor(v); else delete it[f[0]]; });
+      var cst = num(x.cost, 'cost', 999999); if (cst) it.cost = Math.round(cst * 100) / 100; else delete it.cost;
+      var dt = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; };
+      if (dt(x.saleFrom)) it.saleFrom = dt(x.saleFrom); else delete it.saleFrom; if (dt(x.saleTo)) it.saleTo = dt(x.saleTo); else delete it.saleTo;
+      if (it.saleFrom && it.saleTo && it.saleTo < it.saleFrom) err(name + ': the sale ends before it starts.');
+      var sc = x.sched, hm = function (v) { v = String(v || ''); return /^([01]\d|2[0-4]):[0-5]\d$/.test(v) ? v : ''; };
+      if (sc && ((sc.days && sc.days.length) || hm(sc.from) || hm(sc.to))) { var DD = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+        it.sched = { days: (sc.days || []).filter(function (d) { return DD.indexOf(d) >= 0; }), from: hm(sc.from), to: hm(sc.to) };
+        if (it.sched.from && it.sched.to && it.sched.from === it.sched.to) err(name + ': the start and end times are the same.');
+        if (!it.sched.days.length && !it.sched.from && !it.sched.to) delete it.sched; } else delete it.sched;
       return it;
     });
     var removed = F.items.filter(function (i) { return !used[i.id]; }).map(function (i) { return i.name; });

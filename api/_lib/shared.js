@@ -9,7 +9,27 @@ var Pricing = {
   },
   round: function (n) { return Math.round(n * 100) / 100; },
   /* Listing promo discount (% off), set by the Merchant Admin or Super Admin */
-  promo: function (x) { return Math.min(Math.max(+(x && x.promoPct) || 0, 0), 90); },
+  promo: function (x) {
+    if (x && (x.saleFrom || x.saleTo)) { var d = Pricing.phDate(); if ((x.saleFrom && d < x.saleFrom) || (x.saleTo && d > x.saleTo)) return 0; }   /* scheduled sale: only between its dates (Philippine time) */
+    return Math.min(Math.max(+(x && x.promoPct) || 0, 0), 90);
+  },
+  phDate: function (iso) { return new Date((iso ? Date.parse(iso) : Date.now()) + 8 * 36e5).toISOString().slice(0, 10); },
+  /* a menu item right now: switched on, in stock (when stock is counted) and inside its available days / hours */
+  itemNow: function (it, iso) {
+    if (!it || it.available === false) return { ok: false, why: 'Not available' };
+    if (it.stock != null && it.stock !== '' && +it.stock <= 0) return { ok: false, why: 'Sold out', soldOut: true };
+    var sc = it.sched; if (sc && ((sc.days && sc.days.length) || sc.from || sc.to)) {
+      var c = Pricing.phClock(iso), okDay = !(sc.days && sc.days.length) || sc.days.indexOf(c.day) >= 0, from = sc.from || '00:00', to = sc.to || '24:00';
+      var okTime = to > from ? c.hm >= from && c.hm < to : c.hm >= from || c.hm < to;
+      if (!okDay || !okTime) return { ok: false, why: Pricing.schedText(sc), sched: true };
+    }
+    return { ok: true, left: it.stock != null && it.stock !== '' ? +it.stock : null };
+  },
+  schedText: function (sc) {
+    if (!sc) return ''; var f = function (t) { var x = String(t).split(':'), h = +x[0]; return (h % 12 || 12) + (x[1] && x[1] !== '00' ? ':' + x[1] : '') + (h < 12 || h === 24 ? ' AM' : ' PM'); };
+    var D = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }, days = sc.days && sc.days.length && sc.days.length < 7 ? sc.days.map(function (d) { return D[d]; }).join(', ') + ' ' : '';
+    return 'Available ' + days + (sc.from || sc.to ? f(sc.from || '00:00') + '–' + f(sc.to || '24:00') : '').trim();
+  },
   off: function (amount, pct) { return Pricing.round(amount * (100 - pct) / 100); },
   addMin: function (s, m) { return new Date((Pricing.minutes(s) + m) * 6e4).toISOString().slice(0, 16); },
   /* Food stores: one per food business (older catalogs had a single "food" store) */
@@ -204,6 +224,10 @@ var Pricing = {
     for (var i = 0; i < p.lines.length; i++) {
       var l = p.lines[i], it = Pricing.find(F.items, l.itemId);
       if (!it || !it.available) return { error: 'An item in your order is no longer available.' };
+      var nowIt = Pricing.itemNow(it); if (!nowIt.ok) return { error: it.name + ': ' + (nowIt.soldOut ? 'sold out.' : nowIt.why + '.') };
+      var want = p.lines.filter(function (x) { return x.itemId === it.id; }).reduce(function (t, x) { return t + Math.max(1, Math.floor(+x.qty || 1)); }, 0);
+      if (nowIt.left != null && want > nowIt.left) return { error: it.name + ': only ' + nowIt.left + ' left.' };
+      if (+it.maxPerOrder > 0 && want > +it.maxPerOrder) return { error: it.name + ': up to ' + (+it.maxPerOrder) + ' per order.' };
       var ch = Pricing.addonCheck(it, l.addons);
       if (ch.error) return { error: ch.error };
       var adds = ch.names, addSum = ch.sum;
@@ -371,6 +395,31 @@ var Rules = {
     if (b.codToRider) return { mode: 'keepAll', payStore: 0, collect: collect, keep: collect };
     if (b.platformPaysRider) return { mode: 'handAll', payStore: collect, collect: collect, keep: 0 };
     return { mode: 'handFood', payStore: Rules.r2(collect - fee), collect: collect, keep: fee };
+  },
+  /* cash the store itself takes in for an order (COD paid to the store at pick-up or handed over by the rider, or paid at the counter) */
+  storeCash: function (b) { if (b.payMethod === 'pickup') return Rules.payable(b); var a = Rules.codAmounts(b); return a ? a.payStore : 0; },
+  /* food sales of one store between two Philippine dates (inclusive). Orders still unpaid online and closed orders are left out. */
+  sales: function (list, items, from, to) {
+    var ph = function (iso) { return new Date(Date.parse(iso) + 8 * 36e5).toISOString(); }, byId = {}, R = { orders: 0, sales: 0, cost: 0, costKnown: true, discounts: 0, online: 0, cash: 0, cashDone: 0, hours: [], days: {}, items: {}, cats: {}, list: [] };
+    (items || []).forEach(function (i) { byId[i.id] = i; }); for (var h = 0; h < 24; h++) R.hours.push({ orders: 0, sales: 0 });
+    (list || []).forEach(function (b) {
+      if (b.kind !== 'food' || Rules.FREE.indexOf(b.status) >= 0 || b.status === 'Awaiting Payment' || b.status === 'Requested') return;
+      var t = ph(b.created), d = t.slice(0, 10); if (d < from || d > to) return;
+      var g = Rules.gross(b), disc = Rules.r2(Rules.gross(b) - Rules.payable(b) + (+(b.quote && b.quote.deliveryFee) || 0)), hr = +t.slice(11, 13);
+      R.orders++; R.sales += g; R.discounts += Math.max(0, disc); R.list.push(b);
+      if (Rules.NONCASH.indexOf(b.payMethod) >= 0) R.online += Rules.payable(b); else { R.cash += Rules.payable(b); if (Rules.DELIVERED.indexOf(b.status) >= 0 || b.status === 'Completed') R.cashDone += Rules.storeCash(b); }
+      R.hours[hr].orders++; R.hours[hr].sales += g; var dd = R.days[d] = R.days[d] || { orders: 0, sales: 0, cost: 0 }; dd.orders++; dd.sales += g;
+      (b.lines || []).forEach(function (l) {
+        var it = byId[l.itemId] || {}, k = l.itemId || l.name, x = R.items[k] = R.items[k] || { id: k, name: l.name, catId: it.catId || '', qty: 0, sales: 0, cost: 0, unitCost: +it.cost || 0 };
+        var c = (+it.cost || 0) * (+l.qty || 0); if (!(+it.cost > 0)) R.costKnown = false;
+        x.qty += +l.qty || 0; x.sales += +l.total || 0; x.cost += c; R.cost += c; dd.cost += c;
+        var cc = R.cats[x.catId] = R.cats[x.catId] || { qty: 0, sales: 0, cost: 0 }; cc.qty += +l.qty || 0; cc.sales += +l.total || 0; cc.cost += c;
+      });
+    });
+    ['sales', 'cost', 'discounts', 'online', 'cash', 'cashDone'].forEach(function (k) { R[k] = Rules.r2(R[k]); });
+    R.avg = R.orders ? Rules.r2(R.sales / R.orders) : 0; R.profit = Rules.r2(R.sales - R.cost);
+    R.top = Object.keys(R.items).map(function (k) { var x = R.items[k]; x.sales = Rules.r2(x.sales); x.cost = Rules.r2(x.cost); x.profit = Rules.r2(x.sales - x.cost); return x; }).sort(function (a, b) { return b.qty - a.qty || b.sales - a.sales; });
+    return R;
   },
   cashExpected: function (b) {
     if (b.payMethod === 'cod' && b.riderPaysStore) return Rules.codAmounts(b).payStore;
@@ -573,7 +622,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208044608';
+var BUILD_ID = '20261208050106';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -587,7 +636,38 @@ function createCore(env) {
   function low(e) { return String(e || '').trim().toLowerCase(); }
   function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); return Pricing.norm(c); }
+  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); c = Pricing.norm(c); if (c) await invDaily(c); return c; }
+  /* ===== inventory: stock counts, low-stock alerts, the morning reset ===== */
+  var counted = function (it) { return !!it && it.stock != null && it.stock !== ''; };
+  function qtyBy(lines, sign) { var m = {}; (lines || []).forEach(function (l) { if (l.itemId) m[l.itemId] = (m[l.itemId] || 0) + (sign || 1) * (+l.qty || 0); }); return m; }
+  /* every morning (from 4 AM Philippine time) a store with "reset daily" on gets each item's daily stock back, and items switched off for the day come back on */
+  async function invDaily(c) {
+    var d = Pricing.phDate(), h = Pricing.phClock().hm, ch = false;
+    if (h < '04:00') return false;
+    Pricing.stores(c).forEach(function (F) {
+      if (!F.resetDaily || F.resetOn === d) return; F.resetOn = d; ch = true;
+      (F.items || []).forEach(function (it) { if (+it.dailyStock > 0) it.stock = +it.dailyStock; if (it.available === false && it.offAt) { it.available = true; delete it.offAt; } });
+    });
+    if (ch) await env.db.kvPut('catalog', c);
+    return ch;
+  }
+  /* add: {itemId: +n back / -n taken}; only items whose stock is counted move. Returns what moved. */
+  async function invMove(bizId, add) {
+    var c = await catalog(); if (!c) return {}; var F = Pricing.store(c, bizId); if (!F) return {};
+    var moved = {}, low = [], out = [];
+    Object.keys(add).forEach(function (id) {
+      var it = Pricing.find(F.items, id); if (!counted(it) || !add[id]) return;
+      var was = +it.stock; it.stock = Math.max(0, was + add[id]); if (it.stock === was) return; moved[id] = it.stock - was;
+      if (it.stock < was) { if (it.stock <= 0) out.push(it.name); else if (+it.lowAt > 0 && it.stock <= +it.lowAt && was > +it.lowAt) low.push(it.name + ' (' + it.stock + ' left)'); }
+    });
+    if (!Object.keys(moved).length) return moved;
+    await env.db.kvPut('catalog', c);
+    if (out.length) await event('stock', F.storeName + ': sold out - ' + out.join(', ') + '. Customers see "Sold out" until you add stock in Menu.', ['biz:' + bizId], '', bizId, [], '', '', '');
+    if (low.length) await event('stock', F.storeName + ': running low - ' + low.join(', ') + '.', ['biz:' + bizId], '', bizId, [], '', '', '');
+    return moved;
+  }
+  function addMoves(a, b) { var m = Object.assign({}, a || {}); Object.keys(b || {}).forEach(function (k) { m[k] = (m[k] || 0) + b[k]; if (!m[k]) delete m[k]; }); return m; }
+  function negate(m) { var o = {}; Object.keys(m || {}).forEach(function (k) { o[k] = -m[k]; }); return o; }
   function settings(cat) { var s = clone(DEFAULT_SETTINGS), x = (cat && cat.settings) || {}; for (var k in x) s[k] = x[k]; s.email = Object.assign({}, DEFAULT_SETTINGS.email, x.email || {}); return s; }
   function biz(cat, id) { return ((cat && cat.businesses) || []).filter(function (b) { return b.id === id; })[0] || null; }
   function bizName(cat, id) { var b = biz(cat, id); return b ? b.name : id; }
@@ -955,6 +1035,7 @@ function createCore(env) {
       if (!others.length) { var rr = await env.db.get(T.staff, b.rider); if (rr && rr.loc && !rr.available) { delete rr.loc; await env.db.put(T.staff, rr); } }
     }
     if (Rules.FREE.indexOf(status) >= 0) { await refundPoints(b, cat0); await returnStamps(b); }
+    if (['Cancelled', 'Rejected', 'Expired'].indexOf(status) >= 0 && b.stockTaken && !b.stockBack) { await invMove(b.bizId, negate(b.stockTaken)); b.stockBack = now(); }   /* the items go back on the shelf */
     b.history = (b.history || []).concat([{ at: now(), status: status, by: who.name || who.email || 'System', role: who.role, note: note || '' }]);
     b.updated = now(); await env.db.put(T.book, b);
     var cat = await catalog(), bn = bizName(cat, b.bizId), txt = b.ref + ' (' + bn + '): ' + prev + ' to ' + status;
@@ -994,6 +1075,8 @@ function createCore(env) {
       if (p.fulfillment === 'delivery' && (p.lat == null || p.lng == null || !isFinite(+p.lat) || !isFinite(+p.lng))) err('Pin your delivery location on the map.');
       var q = Pricing.food(cat, { bizId: p.bizId, lines: p.lines, fulfillment: p.fulfillment, lat: p.lat, lng: p.lng }); if (q.error) err(q.error); var sn = Pricing.storeNow(cat, Pricing.store(cat, p.bizId), now()); if (!sn.open) err(sn.msg);
       /* cash on delivery is for orders up to the ceiling (P500): a bigger order is paid online with GCash / HitPay automatically */
+      if (+F.maxPerHour > 0) { var hr = Date.parse(now()) - 3600e3, nH = (await allBookings()).filter(function (x) { return x.kind === 'food' && x.bizId === F.bizId && Date.parse(x.created) > hr && Rules.FREE.indexOf(x.status) < 0; }).length;
+        if (nH >= +F.maxPerHour) err(F.storeName + ' is very busy right now (up to ' + F.maxPerHour + ' orders an hour). Please try again in a few minutes.'); }
       if (pm === 'cod' && +st.codMax > 0 && q.total > +st.codMax + 1e-9) { if (!F.onlineEnabled) err('Cash on delivery is for orders up to P' + st.codMax + '. Please make your order smaller.'); pm = 'online'; }
       if (pm === 'cod') { var cb = Rules.codBlock(st, Rules.completedCount(await allBookings(), who.email), q.total, me.created); if (cb) err(cb); }
       drafts.push({ kind: 'food', bizId: F.bizId || 'pahuway', lines: q.lines, quote: q, payMethod: pm, fulfillment: p.fulfillment, landmark: String(p.landmark || '').slice(0, 200), lat: p.lat, lng: p.lng, dueNow: Rules.NONCASH.indexOf(pm) >= 0 ? q.total : 0 });
@@ -1093,6 +1176,7 @@ function createCore(env) {
       var b = out[i], bn = bizName(cat, b.bizId), what = b.kind === 'food' ? 'order' : 'booking';
       if (b.points) await addPoints(cat, member(me), b.bizId, -b.points.points, 'redeem', b.ref, 'Redeemed on ' + b.ref);
       if (b.stamp) await stampMove(me.email, b.bizId, -b.stamp.used, { type: 'redeem', ref: b.ref, item: b.stamp.name });
+      if (b.kind === 'food') { var mv0 = await invMove(b.bizId, qtyBy(b.lines, -1)); if (Object.keys(mv0).length) b.stockTaken = mv0; }
       await env.db.put(T.book, b);
       if (b.dispatch) { await event('new', 'New delivery order ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + (b.status === 'Finding Rider' ? 'finding a rider' : b.status) + ')', ['super', 'cust:' + b.email], b.ref, b.bizId, [], '', '', me.email); if (b.status === 'Finding Rider') await startOffer(b, cat); continue; }
       if (b.request) { await event('request', 'New booking request ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - ' + summaryLine(b) + '. Approve or decline within 24 hours.', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
@@ -1300,7 +1384,7 @@ function createCore(env) {
   /* ---------- actions ---------- */
   var A = {};
   /* public */
-  A.getCatalog = async function () { return { catalog: Pricing.norm(await env.db.kvGet('catalog')), maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null, apps: { merchant: modUrl('merchant'), rider: modUrl('rider'), admin: modUrl('admin') } }; };
+  A.getCatalog = async function () { var c0 = Pricing.norm(await env.db.kvGet('catalog')); if (c0) await invDaily(c0); return { catalog: c0, maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null, apps: { merchant: modUrl('merchant'), rider: modUrl('rider'), admin: modUrl('admin') } }; };
   A.availability = async function () { return { busy: await busy() }; };
   A.changePassword = async function (p) {
     var who = await auth(p.token); if (who.kind !== 'customer' && who.role !== 'rider') err('Not allowed.');
@@ -1347,7 +1431,8 @@ function createCore(env) {
   /* new items, same delivery fee: what the order looks like after the change */
   function editedDraft(cat, b, input) {
     var c2 = clone(cat), F = Pricing.store(c2, b.bizId); if (!F) err('This store is not available.');
-    F.open = true; (b.lines || []).forEach(function (l) { var it = Pricing.find(F.items, l.itemId); if (it) it.available = true; });   /* items already ordered can stay even if now out of stock */
+    F.open = true; delete F.maxPerHour; var took = qtyBy(b.lines);
+    (b.lines || []).forEach(function (l) { var it = Pricing.find(F.items, l.itemId); if (!it) return; it.available = true; delete it.sched; if (counted(it)) it.stock = +it.stock + (b.stockTaken ? -(b.stockTaken[l.itemId] || 0) : took[l.itemId] || 0); took[l.itemId] = 0; });   /* items already ordered can stay even if now sold out or outside their hours */
     var q = Pricing.food(c2, { bizId: b.bizId, lines: input, fulfillment: 'quote' }); if (q.error) err(q.error);
     var quote = Object.assign({}, b.quote, { subtotal: q.subtotal, total: Rules.r2(q.subtotal + (+b.quote.deliveryFee || 0)) }), d = Object.assign(clone(b), { lines: q.lines, quote: quote });
     if (d.stamp) { var rs = Rules.stampReward(Rules.stampsOf(biz(cat, b.bizId)), q.lines); d.stamp = Object.assign({}, d.stamp, rs ? { itemId: rs.itemId, name: rs.name, amount: rs.amount, earns: rs.earns } : { amount: 0 }); }
@@ -1364,6 +1449,7 @@ function createCore(env) {
   }
   async function applyChange(b, d, who, note) {
     var cat = await catalog(), was = itemsText(b.lines), oldPay = Rules.payable(b);
+    if (b.kind === 'food' && !b.stockBack) { var mv = await invMove(b.bizId, addMoves(qtyBy(b.lines), qtyBy(d.lines, -1))); if (Object.keys(mv).length) b.stockTaken = addMoves(b.stockTaken, mv); }   /* stock follows the change */
     b.lines = d.lines; b.quote = d.quote; b.code = d.code; b.points = d.points; b.fee = Rules.feeFor(biz(cat, b.bizId), Rules.gross(b));
     if (Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid') b.dueNow = Rules.payable(b);
     b.history = (b.history || []).concat([{ at: now(), status: b.status, by: (who && (who.name || who.email)) || 'Customer', role: (who && who.role) || 'customer', note: 'Items changed (' + note + '): ' + itemsText(b.lines) + ' · total P' + oldPay + ' -> P' + Rules.payable(b) }]);
@@ -1493,6 +1579,23 @@ function createCore(env) {
     return out;
   }
   /* merchants are paid the next day: everything Completed before today (Philippine time) and not yet paid out */
+  /* daily sales email to stores that turned it on: once a day, after the store closes (or at 11 PM) */
+  async function dailyMails() {
+    var cat = await catalog(); if (!cat) return 0; var d = Pricing.phDate(), hm = Pricing.phClock().hm, all = null, n = 0;
+    for (var i = 0; i < Pricing.stores(cat).length; i++) {
+      var F = Pricing.stores(cat)[i]; if (!F.dailyEmail) continue; d = Pricing.phDate();
+      if (hm < '12:00') d = Pricing.phDate(new Date(Date.now() - 864e5).toISOString());   /* morning: yesterday's, if it was not sent last night */
+      else if (Pricing.storeNow(cat, F).open && hm < '23:00') continue;
+      var key = 'dmail:' + F.bizId + ':' + d; if (await env.cache.get(key)) continue; await env.cache.put(key, '1', 2 * 86400);
+      all = all || await allBookings(); var R = Rules.sales(all.filter(function (b) { return b.bizId === F.bizId; }), F.items, d, d), P = function (v) { return 'P' + (+v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+      var best = R.top.slice(0, 5).map(function (x, k) { return (k + 1) + '. ' + x.name + ' - ' + x.qty + ' sold (' + P(x.sales) + ')'; }).join('\n') || 'No items sold.';
+      var hrs = R.hours.map(function (h, k) { return h.orders ? (k % 12 || 12) + (k < 12 ? ' AM' : ' PM') + ': ' + h.orders + ' order' + (h.orders > 1 ? 's' : '') + ' (' + P(h.sales) + ')' : ''; }).filter(Boolean).join('\n');
+      var body = 'Daily sales summary for ' + F.storeName + ' - ' + d + '\n\nOrders: ' + R.orders + '\nItem sales: ' + P(R.sales) + '\nAverage order: ' + P(R.avg) + '\nPaid online: ' + P(R.online) + '\nCash orders: ' + P(R.cash) +
+        (R.cost ? '\nItem cost: ' + P(R.cost) + '\nGross profit: ' + P(R.profit) + (R.costKnown ? '' : ' (some items have no cost set)') : '') + '\n\nBest sellers:\n' + best + (hrs ? '\n\nOrders by hour:\n' + hrs : '') + '\n\nOpen Reports in the Merchant app for the full report, item sales download and end-of-day closing.\n(Turn this email off in Settings > Ordering.)';
+      await event('summary', F.storeName + ': today ' + R.orders + ' orders, ' + P(R.sales) + ' sales', ['biz:' + F.bizId], '', F.bizId, ['biz:' + F.bizId], 'Daily sales - ' + F.storeName + ' - ' + d, body, ''); n++;
+    }
+    return n;
+  }
   async function merchantsDue() {
     var cat = await catalog(), st = settings(cat), td = env.today(), pay = await payees(), all = await allBookings(), out = [];
     var doneDay = function (b) { var h = (b.history || []).filter(function (x) { return x.status === 'Completed'; }).pop(); var at = (h && h.at) || b.updated || b.created; return new Date(Date.parse(at) + 8 * 3600e3).toISOString().slice(0, 10); };
@@ -2002,6 +2105,9 @@ function createCore(env) {
     var st = Pricing.store(cat, z.id);
     if (st) { st.storeName = z.name; if (z.address) st.address = z.address; if (z.town) st.town = z.town;
       ['deliveryEnabled', 'pickupEnabled', 'codEnabled', 'onlineEnabled'].forEach(function (k) { if (f[k] != null) st[k] = !!f[k]; }); if (f.alwaysOpen != null) { st.alwaysOpen = !!f.alwaysOpen; delete st.deliveryAnyTime; }
+      if (f.resetDaily != null) { st.resetDaily = !!f.resetDaily; if (st.resetDaily) st.resetOn = Pricing.phDate(); }
+      if (f.maxPerHour != null) { var mh = f.maxPerHour === '' ? 0 : Math.floor(+f.maxPerHour); if (!(mh >= 0) || mh > 999) err('Orders per hour must be 0 to 999 (0 = no limit).'); if (mh) st.maxPerHour = mh; else delete st.maxPerHour; }
+      if (f.dailyEmail != null) st.dailyEmail = !!f.dailyEmail;
       if (z.hours) st.hours = hoursText(z.hours); }
     if (f.checkInTime || f.checkOutTime) cat.stays.forEach(function (x) { if (x.bizId === z.id) { if (f.checkInTime) x.checkInTime = str(f.checkInTime, 20); if (f.checkOutTime) x.checkOutTime = str(f.checkOutTime, 20); } });
     await env.db.kvPut('catalog', cat);
@@ -2106,7 +2212,7 @@ function createCore(env) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), v = !!p.value;
     if (p.kind === 'store') { var st = Pricing.store(cat, who.bizId); if (!st) err('Listing not found.'); st.open = v; await env.db.kvPut('catalog', cat); return {}; }
     var it = findListing(cat, p.kind, p.id, who.bizId); if (!it) err('Listing not found.');
-    if (p.kind === 'item') it.available = v; else it.active = v;
+    if (p.kind === 'item') { var F0 = Pricing.store(cat, who.bizId) || {}; it.available = v; if (v || !F0.resetDaily) delete it.offAt; else it.offAt = now(); } else it.active = v;   /* "reset daily" stores: switched off today = back on tomorrow morning */
     await env.db.kvPut('catalog', cat); return {};
   };
   /* Merchant Admin: photo for any of their listings (menu item, stay, rental unit, tour) or the store logo */
@@ -2157,6 +2263,18 @@ function createCore(env) {
     await event('listing', who.name + ' updated add-ons for ' + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { item: it };
   };
+  /* end-of-day closing: the cash counted against what the app expected, kept for 90 days */
+  A.mClosings = async function (p) { var who = await auth(p.token, 'merchant'); return { closings: (await env.db.kvGet('closings:' + who.bizId)) || [] }; };
+  A.mClose = async function (p) {
+    var who = await auth(p.token, 'manager'), d = String(p.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) err('Choose the day.');
+    var n = function (v, k) { var x = +v; if (v === '' || v == null || !(x >= 0)) err('Enter the ' + k + '.'); return Math.round(x * 100) / 100; };
+    var rec = { date: d, expected: n(p.expected, 'cash expected'), counted: n(p.counted, 'cash you counted'), online: Math.round((+p.online || 0) * 100) / 100, cash: Math.round((+p.cash || 0) * 100) / 100, orders: Math.floor(+p.orders || 0), sales: Math.round((+p.sales || 0) * 100) / 100, note: str(p.note, 300), by: who.name || who.email, at: now() };
+    rec.diff = Math.round((rec.counted - rec.expected) * 100) / 100;
+    var L = ((await env.db.kvGet('closings:' + who.bizId)) || []).filter(function (x) { return x.date !== d; }).concat([rec]).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 90);
+    await env.db.kvPut('closings:' + who.bizId, L);
+    await event('closing', who.name + ' closed ' + d + ': cash counted P' + rec.counted + ' (expected P' + rec.expected + (rec.diff ? ', ' + (rec.diff > 0 ? 'over' : 'short') + ' P' + Math.abs(rec.diff) : ', exact') + ')', ['biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
+    return { closing: rec, closings: L };
+  };
   /* Merchant Admin: save the whole menu at once — add new items, edit name/category/description/price/discount/availability, remove items.
      Items not in the list are removed. Photos and add-ons of existing items are kept. */
   A.mMenu = async function (p) {
@@ -2188,7 +2306,23 @@ function createCore(env) {
       used[it.id] = 1;
       it.name = name; it.desc = str(x.desc, 200); var want = cmap[x.catId]; if (x.catId && !want && Array.isArray(p.categories)) err(name + ': choose a category.'); it.catId = want || (it.catId && cats[it.catId] ? it.catId : (newCats[0] || {}).id || '');
       it.price = Math.round(pr * 100) / 100; if (pc) it.promoPct = Math.round(pc * 100) / 100; else delete it.promoPct;
-      it.available = x.available !== false;
+      var wasOn = !old[it.id] || old[it.id].available !== false; it.available = x.available !== false;
+      if (it.available) delete it.offAt; else if (wasOn && F.resetDaily) it.offAt = now();
+      /* inventory and rules (all optional) */
+      var num = function (v, k, max) { if (v == null || v === '') return null; var n = +v; if (!(n >= 0) || n > max) err(name + ': ' + k + ' must be 0 to ' + max + '.'); return n; };
+      var stk = num(x.stock, 'stock', 99999);
+      if (x.stock0 !== undefined && String(x.stock0 == null ? '' : x.stock0) === String(x.stock == null ? '' : x.stock) && old[it.id]) { /* not changed in the app: keep the live count (orders may have come in) */ }
+      else if (stk == null) delete it.stock; else it.stock = Math.floor(stk);
+      [['lowAt', 'low-stock level', 9999], ['dailyStock', 'daily stock', 99999], ['maxPerOrder', 'max per order', 999]].forEach(function (f) { var v = num(x[f[0]], f[2] ? f[1] : f[1], f[2]); if (v) it[f[0]] = Math.floor(v); else delete it[f[0]]; });
+      var cst = num(x.cost, 'cost', 999999); if (cst) it.cost = Math.round(cst * 100) / 100; else delete it.cost;
+      var dt = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; };
+      if (dt(x.saleFrom)) it.saleFrom = dt(x.saleFrom); else delete it.saleFrom; if (dt(x.saleTo)) it.saleTo = dt(x.saleTo); else delete it.saleTo;
+      if (it.saleFrom && it.saleTo && it.saleTo < it.saleFrom) err(name + ': the sale ends before it starts.');
+      var sc = x.sched, hm = function (v) { v = String(v || ''); return /^([01]\d|2[0-4]):[0-5]\d$/.test(v) ? v : ''; };
+      if (sc && ((sc.days && sc.days.length) || hm(sc.from) || hm(sc.to))) { var DD = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+        it.sched = { days: (sc.days || []).filter(function (d) { return DD.indexOf(d) >= 0; }), from: hm(sc.from), to: hm(sc.to) };
+        if (it.sched.from && it.sched.to && it.sched.from === it.sched.to) err(name + ': the start and end times are the same.');
+        if (!it.sched.days.length && !it.sched.from && !it.sched.to) delete it.sched; } else delete it.sched;
       return it;
     });
     var removed = F.items.filter(function (i) { return !used[i.id]; }).map(function (i) { return i.name; });
@@ -2916,6 +3050,7 @@ function createCore(env) {
   A.ridersDue = async function (p) { await auth(p.token, 'super'); return { due: await ridersDue() }; };
   return {
     icsFeed: icsFeed,
+    dailyMails: dailyMails,
     handle: async function (action, p) { var h = A[action]; if (!h) err('Unknown action: ' + action); reqBiz = String((p && p.biz) || ''); return await h(p || {}); },
     /* Confirms HitPay payments found by the webhook or the daily check, and expires unpaid online bookings after 60 minutes */
     paymentWebhook: async function (ref) { var cb = await changeByRef(ref); if (cb) return await changePaid(cb); var bs = (await allBookings()).filter(function (b) { return b.group === ref || b.ref === ref; }); if (bs.length) return await checkHitpay(bs[0].group); return false; },
@@ -2924,6 +3059,7 @@ function createCore(env) {
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
       /* closed in the last 3 days without payment: a payment may still have gone through (and must be refunded) */
       try { await sweepSched(true); } catch (x) { console.error('sweepSched', x.message); }
+      try { await dailyMails(); } catch (x) { console.error('dailyMails', x.message); }
       try { await hpRefresh(true); } catch (x) { console.error('hitpay transfers', x.message); }
       try { await sweepRequests(true); } catch (x) { console.error('sweepRequests', x.message); }
       var seenL = {}, closed = (await allBookings()).filter(function (b) { return ['Cancelled', 'Rejected', 'Expired'].indexOf(b.status) >= 0 && b.payMethod === 'online' && b.hitpayId && b.payStatus !== 'Paid' && b.payStatus !== 'Refunded' && !b.latePaid && Date.parse(now()) - Date.parse(b.updated) < 3 * 864e5; });

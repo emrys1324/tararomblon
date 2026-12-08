@@ -143,6 +143,31 @@ var Rules = {
     if (b.platformPaysRider) return { mode: 'handAll', payStore: collect, collect: collect, keep: 0 };
     return { mode: 'handFood', payStore: Rules.r2(collect - fee), collect: collect, keep: fee };
   },
+  /* cash the store itself takes in for an order (COD paid to the store at pick-up or handed over by the rider, or paid at the counter) */
+  storeCash: function (b) { if (b.payMethod === 'pickup') return Rules.payable(b); var a = Rules.codAmounts(b); return a ? a.payStore : 0; },
+  /* food sales of one store between two Philippine dates (inclusive). Orders still unpaid online and closed orders are left out. */
+  sales: function (list, items, from, to) {
+    var ph = function (iso) { return new Date(Date.parse(iso) + 8 * 36e5).toISOString(); }, byId = {}, R = { orders: 0, sales: 0, cost: 0, costKnown: true, discounts: 0, online: 0, cash: 0, cashDone: 0, hours: [], days: {}, items: {}, cats: {}, list: [] };
+    (items || []).forEach(function (i) { byId[i.id] = i; }); for (var h = 0; h < 24; h++) R.hours.push({ orders: 0, sales: 0 });
+    (list || []).forEach(function (b) {
+      if (b.kind !== 'food' || Rules.FREE.indexOf(b.status) >= 0 || b.status === 'Awaiting Payment' || b.status === 'Requested') return;
+      var t = ph(b.created), d = t.slice(0, 10); if (d < from || d > to) return;
+      var g = Rules.gross(b), disc = Rules.r2(Rules.gross(b) - Rules.payable(b) + (+(b.quote && b.quote.deliveryFee) || 0)), hr = +t.slice(11, 13);
+      R.orders++; R.sales += g; R.discounts += Math.max(0, disc); R.list.push(b);
+      if (Rules.NONCASH.indexOf(b.payMethod) >= 0) R.online += Rules.payable(b); else { R.cash += Rules.payable(b); if (Rules.DELIVERED.indexOf(b.status) >= 0 || b.status === 'Completed') R.cashDone += Rules.storeCash(b); }
+      R.hours[hr].orders++; R.hours[hr].sales += g; var dd = R.days[d] = R.days[d] || { orders: 0, sales: 0, cost: 0 }; dd.orders++; dd.sales += g;
+      (b.lines || []).forEach(function (l) {
+        var it = byId[l.itemId] || {}, k = l.itemId || l.name, x = R.items[k] = R.items[k] || { id: k, name: l.name, catId: it.catId || '', qty: 0, sales: 0, cost: 0, unitCost: +it.cost || 0 };
+        var c = (+it.cost || 0) * (+l.qty || 0); if (!(+it.cost > 0)) R.costKnown = false;
+        x.qty += +l.qty || 0; x.sales += +l.total || 0; x.cost += c; R.cost += c; dd.cost += c;
+        var cc = R.cats[x.catId] = R.cats[x.catId] || { qty: 0, sales: 0, cost: 0 }; cc.qty += +l.qty || 0; cc.sales += +l.total || 0; cc.cost += c;
+      });
+    });
+    ['sales', 'cost', 'discounts', 'online', 'cash', 'cashDone'].forEach(function (k) { R[k] = Rules.r2(R[k]); });
+    R.avg = R.orders ? Rules.r2(R.sales / R.orders) : 0; R.profit = Rules.r2(R.sales - R.cost);
+    R.top = Object.keys(R.items).map(function (k) { var x = R.items[k]; x.sales = Rules.r2(x.sales); x.cost = Rules.r2(x.cost); x.profit = Rules.r2(x.sales - x.cost); return x; }).sort(function (a, b) { return b.qty - a.qty || b.sales - a.sales; });
+    return R;
+  },
   cashExpected: function (b) {
     if (b.payMethod === 'cod' && b.riderPaysStore) return Rules.codAmounts(b).payStore;
     if (b.payMethod === 'cod') return b.codToRider ? Rules.payable(b) : b.platformPaysRider ? Rules.payable(b) : Rules.r2(Rules.payable(b) - (+b.quote.deliveryFee || 0));
