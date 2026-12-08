@@ -1157,6 +1157,46 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 @media(max-width:760px){#pbody.withnav{grid-template-columns:minmax(0,1fr)}.setnav{position:static}.setnav button{display:none}.setsel{display:block;width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;font-weight:600}
   .pfphotos{grid-template-columns:110px minmax(0,1fr)}.pfdrop{min-height:110px}.pfname,.pfloc,.pf3{grid-template-columns:minmax(0,1fr)}}
 .pfdrop,.pfdrop b,.pfdrop small{font-family:'Source Sans 3','Source Sans Pro',system-ui,sans-serif!important}.pfdrop b{font-size:15px;color:var(--ink)}
+/* ===== Merchant Hub: rentals & stays ===== */
+.rcard2 h4{margin:4px 0 2px;font-size:16px}.rcard2 p{margin:2px 0}.rcard2 .btn.full{margin-top:8px}.rcard2.late{border:1.5px solid #f3c9c4}
+.rkind{font-size:12px;letter-spacing:.05em;font-weight:800;color:var(--navy)}.rkind.stay{color:#b4541a}.rkind.tour{color:#2a9d8f}
+.warnbtn{background:var(--sun)!important;border-color:var(--sun)!important}
+.rreq{padding:10px 0;border-bottom:1px solid var(--marble-2)}.rreqh{display:flex;justify-content:space-between;gap:8px}.rreq .sact{display:flex;gap:6px;margin-top:6px}.rreq .sact .btn{flex:1}.rreq .ovr{display:none}
+.rubar{display:grid;grid-template-columns:130px 1fr 30px;gap:10px;align-items:center;padding:6px 0;font-size:14px}.rubar i{height:10px;background:var(--marble-2);border-radius:5px;overflow:hidden}.rubar em{display:block;height:100%;border-radius:5px}.rubar b{text-align:right}
+.hatt b.neg{color:#b42318}.hatt b.warn{color:#b4541a}.hatt b.blue{color:#3567b0}
+.overbar{background:#fde8e8;border-color:#f3c9c4;margin-top:14px}.overbar b{color:#b42318}.overbar a{color:#b42318;font-weight:700;text-decoration:underline}
+/* booking calendar */
+.gclegend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:0 0 12px;font-size:14px;color:var(--mute)}.gclegend span{width:14px;height:14px;border-radius:4px;display:inline-block;margin-right:-10px}
+.gclegend .conf,.gcbar.conf{background:#13305a}.gclegend .use,.gcbar.use{background:#3567b0}.gclegend .req{background:#fff4dd;border:1.5px dashed #c98a12}.gclegend .blk,.gcbar.blk{background:#e7e2d9}
+.gcwrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}.gcwrap .acard{margin:0}.gcard{padding:8px 0}.gcscroll{overflow-x:auto}.gcgrid{min-width:820px}
+.gchead,.gcrow{display:grid;grid-template-columns:190px minmax(0,1fr)}.gchead .gctrack{display:grid;grid-template-columns:repeat(14,1fr)}.gchead .gctrack span{text-align:center;font-size:12px;color:var(--mute);padding:6px 0;border-radius:8px}.gchead .gctrack span b{display:block;font-size:16px;color:var(--ink)}.gchead .gctrack span.td{background:var(--sun-l)}.gchead .gctrack span.td b{color:var(--coral-d)}
+.gcname{padding:8px 14px;display:flex;flex-direction:column}.gcname span{font-size:12.5px;color:var(--mute)}.gcgrp{padding:12px 14px 4px;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
+.gcrow{border-top:1px solid var(--marble-2)}.gctrack{position:relative;display:grid;grid-template-columns:repeat(14,1fr)}.gcrow .gctrack i{border-left:1px solid var(--marble-2)}.gcrow .gctrack i.td{background:rgba(238,122,53,.06)}
+.gcbar{position:absolute;top:9px;height:34px;margin-left:2px;border-radius:9px;border:0;color:#fff;font-size:13px;font-weight:700;text-align:left;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.gcbar.req{background:#fff4dd;color:#8a5a00;border:1.5px dashed #c98a12}.gcbar.blk{color:#5f6676}.gcbar.done{background:#8a93a1}.gcbar.sel{outline:3px solid var(--coral);outline-offset:1px}.rcrange{font-size:15px;white-space:nowrap}
+.gcside h3{margin:6px 0 2px}.gcfacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.gcfacts>div{background:var(--marble);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}.gcfacts span{font-size:12.5px;color:var(--mute)}
+/* bookings & handover */
+.rblist{display:flex;flex-direction:column;gap:8px}.rbrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;flex-wrap:wrap}.rbmain{display:flex;flex-direction:column;gap:2px;min-width:0}.rbmain .hint{margin:0}.rbact{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rbact .ovr{display:none}
+.hdone{color:var(--coral-d)}.hprog{height:8px;background:var(--marble-2);border-radius:4px;overflow:hidden;margin:0 0 14px}.hprog i{display:block;height:100%;background:var(--coral)}
+.hstep{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;background:#fff}.hstep.ok{border-color:#bfe0c9;background:#f3faf5}
+.hnum{width:38px;height:38px;border-radius:50%;border:0;background:#8a93a1;color:#fff;font-weight:800;font-size:16px}.hstep.ok .hnum{background:#256b3a}.hstep b{font-size:16px}.hstep p{margin:2px 0 6px}.htags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.htags .pchip{padding:6px 12px;font-size:13.5px}
+.rcust{display:flex;align-items:center;gap:12px}.rcust>div{flex:1;display:flex;flex-direction:column}.pflogo.sm{width:46px;height:46px;font-size:16px;margin:0;border:0;background:var(--sun-l);color:var(--coral-d)}
+/* vehicles & rooms */
+.ugrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}.ucards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.ucard{background:#fff;border:1.5px solid var(--line);border-radius:16px;overflow:hidden;text-align:left;padding:0;display:flex;flex-direction:column}.ucard.on{border-color:var(--coral);box-shadow:0 0 0 1px var(--coral)}
+.uph{height:120px;background:var(--marble-2);display:grid;place-items:center;font-size:12px;color:var(--mute)}.uph img{width:100%;height:100%;object-fit:cover}.ubody{padding:10px 12px;display:flex;flex-direction:column;gap:2px}.uhd{display:flex;justify-content:space-between;gap:8px;align-items:center}.ubody .hint{margin:0}
+.uedit{margin:0;position:sticky;top:calc(var(--hh,64px) + 12px)}.uphotos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.uphotos span,.uadd{aspect-ratio:1;border-radius:10px;background:var(--marble-2);overflow:hidden;display:grid;place-items:center}.uphotos img{width:100%;height:100%;object-fit:cover}.uadd{border:2px dashed var(--line);background:#fff;color:var(--mute);font-size:13px;cursor:pointer}
+.uflds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.hbadge.blue{background:#e9effa;color:#1d4a80}
+/* rates & policies */
+.rr4{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)}.rpol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rchg{display:grid;grid-template-columns:minmax(0,1fr) 110px 32px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--marble-2)}.rchg>div{display:flex;flex-direction:column;gap:4px}.rchg input{border:1.5px solid var(--line);border-radius:9px;padding:7px 10px;background:#fff;font-size:15px;min-width:0}.rchg>div input:last-child{font-size:13px;color:var(--mute)}
+.rrule{display:grid;grid-template-columns:20px minmax(0,1fr) 32px;gap:8px;align-items:center;padding:6px 0;color:#256b3a}.rrule input{border:0;border-bottom:1px dashed var(--line);background:none;font-size:14.5px;color:var(--ink);padding:6px 2px}
+.egrid.e4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){.gcwrap,.ugrid{grid-template-columns:minmax(0,1fr)}.uedit{position:static}.egrid.e4{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.rpol,.rr4{grid-template-columns:minmax(0,1fr)}.ucards{grid-template-columns:1fr 1fr}.uph{height:90px}.egrid.e4{grid-template-columns:1fr}.gchead,.gcrow{grid-template-columns:130px minmax(0,1fr)}}
+.rchg .xbtn,.rrule .xbtn{width:32px;height:32px;min-width:0;padding:0;margin:0;display:grid;place-items:center;border-radius:8px}.rchg .xbtn svg,.rrule .xbtn svg{width:16px;height:16px}
+.rchg>div input{padding:6px 10px;margin:0}.rchg>div input:last-child{border:0;border-bottom:1px dashed var(--line);border-radius:0;padding:2px 10px 6px;background:none}.rchg>input{margin:0}
+.rrule input{margin:0;min-width:0}
 
 </style>
 </head>
@@ -1844,7 +1884,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208085616';
+var BUILD_ID = '20261208104638';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2331,6 +2371,9 @@ function createCore(env) {
       if (!st.staysLive && p.lines.some(function (l) { return l.type === 'stay'; })) err('Stays are coming soon. For now you can rent a scooter or order food.');
       if (!st.toursLive && p.lines.some(function (l) { return l.type === 'tour'; })) err('Things to do are coming soon. For now you can rent a scooter or order food.');
       var all = Pricing.booking(cat, p.lines); if (all.error) err(all.error);
+      all.lines.forEach(function (l) { var zb = biz(cat, l.bizId); if (zb && zb.hidden) err((zb.name || 'This business') + ' is not taking bookings right now.');
+        var d0 = String(l.start).slice(0, 10), cl = ((zb && zb.closures) || []).filter(function (c) { return c.from <= d0 && d0 <= c.to; })[0];
+        if (cl) err((zb.name || 'The office') + ' is closed on ' + d0 + (cl.name ? ' (' + cl.name + ')' : '') + ' for pick-ups and check-ins. Please choose another start date.'); });
       var hasRental = all.lines.some(function (l) { return l.type === 'rental'; });
       if (hasRental && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');
       /* stays that need the host's approval, and every rental (the shop checks the driver's license), are sent as a request first (no payment yet) */
@@ -3338,12 +3381,19 @@ function createCore(env) {
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
       if (/^\d{2}:\d{2}$/.test(h.open2) && /^\d{2}:\d{2}$/.test(h.close2)) { if (!(h.open2 >= z.hours[d].close && z.hours[d].close > z.hours[d].open)) err('The second shift on ' + d + ' must start after the first one ends.'); z.hours[d].open2 = h.open2; z.hours[d].close2 = h.close2; } }); }
     /* store profile & settings (Merchant Hub) */
-    var CUIS = ['Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
+    var CUIS = ['Scooter rental', 'Car rental', 'Rooms', 'Whole homes', 'Beachfront', 'Island tours', 'Long stays', 'Budget stays', 'Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Free port pickup', '24/7 roadside help', 'Self check-in', 'Pet-friendly rooms', 'Pay cash at pickup', 'Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
     if (f.priceRange != null) { var pr0 = Math.floor(+f.priceRange || 0); if (pr0 < 0 || pr0 > 3) err('Choose a price range.'); if (pr0) z.priceRange = pr0; else delete z.priceRange; }
     if (Array.isArray(f.cuisines)) { var cu = f.cuisines.filter(function (c, k, a) { return CUIS.indexOf(c) >= 0 && a.indexOf(c) === k; }); if (cu.length > 3) err('Pick up to 3 categories.'); z.cuisines = cu; }
     if (Array.isArray(f.features)) z.features = f.features.filter(function (c, k, a) { return FEAT.indexOf(c) >= 0 && a.indexOf(c) === k; });
     if (f.taxReg != null) z.taxReg = f.taxReg === 'vat' ? 'vat' : 'nonvat';
     if (f.tin != null) { var tin = String(f.tin).replace(/\D/g, ''); if (tin && !(tin.length === 9 || tin.length === 12 || tin.length === 14)) err('Enter the TIN as 000-000-000-000.'); z.tin = tin; }
+    if (f.cancelPolicy != null) z.cancelPolicy = ['flexible', 'moderate', 'strict'].indexOf(f.cancelPolicy) >= 0 ? f.cancelPolicy : 'moderate';
+    if (f.depositRefund != null) z.depositRefund = ['now', '24h', '3d', '7d'].indexOf(f.depositRefund) >= 0 ? f.depositRefund : '24h';
+    if (Array.isArray(f.charges)) { if (f.charges.length > 20) err('Up to 20 extra charges.'); z.charges = f.charges.map(function (c) { var a = +c.amount; if (!str(c.label, 60)) err('Name each extra charge.'); if (!(a >= 0)) err((c.label || 'Extra charge') + ': enter an amount.'); return { label: str(c.label, 60), unit: str(c.unit, 60), amount: Math.round(a * 100) / 100 }; }); }
+    if (Array.isArray(f.rentRules)) z.rentRules = f.rentRules.map(function (x) { return str(x, 160); }).filter(Boolean).slice(0, 12);
+    if (f.bizHidden != null) { if (f.bizHidden) z.hidden = true; else delete z.hidden; }
+    if (Array.isArray(f.bizClosures)) { var td0 = Pricing.phDate(), dd = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }; if (f.bizClosures.length > 30) err('Up to 30 closures.');
+      z.closures = f.bizClosures.map(function (c) { var from = dd(c.from), to = dd(c.to) || from; if (!from || to < from) err('Check the closure dates.'); return { from: from, to: to, name: str(c.name, 60), note: str(c.note, 120) }; }).filter(function (c) { return c.to >= td0; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; }); }
     if (f.notifyPrefs) { z.notifyPrefs = {}; ['orders', 'updates', 'stock', 'summary', 'payout'].forEach(function (k) { if (f.notifyPrefs[k] === false) z.notifyPrefs[k] = false; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
@@ -3533,11 +3583,12 @@ function createCore(env) {
     return { item: it };
   };
   /* business documents: kept privately; Tara Romblon checks them */
-  var BDOCS = [['registration', 'DTI or SEC registration'], ['permit', 'Mayor\'s / business permit', true], ['bir', 'BIR Certificate of Registration (2303)'], ['sanitary', 'Sanitary permit', true], ['bank', 'Bank account proof']];
+  var BDOCS = [['registration', 'DTI or SEC registration'], ['permit', 'Mayor\'s / business permit', true], ['bir', 'BIR Certificate of Registration (2303)'], ['sanitary', 'Sanitary permit', true, 'food'], ['orcr', 'Vehicle OR/CR & insurance', true, 'rental'], ['dot', 'DOT accreditation (optional)', true, 'stay'], ['bank', 'Bank account proof']];
   A.mDocs = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {}, d = z.docs || {};
     var app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === who.bizId || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {};
-    return { docs: BDOCS.map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
+    var kinds = { food: !!Pricing.store(cat, who.bizId), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === who.bizId; }), stay: cat.stays.some(function (x) { return x.bizId === who.bizId; }) };
+    return { docs: BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
   };
   A.mDocUpload = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
@@ -3547,6 +3598,18 @@ function createCore(env) {
     await env.db.kvPut('catalog', cat);
     await event('application', z.name + ' uploaded ' + k[1] + ' - please check it', ['super'], '', who.bizId, ['super'], 'Document to check: ' + z.name, z.name + ' uploaded "' + k[1] + '"' + (p.exp ? ' (expires ' + p.exp + ')' : '') + '. Check it in Super Admin.', who.email);
     return { ok: true };
+  };
+  /* handover checklists (vehicle pickup / return, room check-in / check-out): what was checked, deposit, fuel & odometer, extra charges */
+  A.mHandover = async function (p) {
+    var who = await auth(p.token, 'merchant'), b = await getB(p.ref); if (b.bizId !== who.bizId) err('Not allowed.');
+    if (['pickup', 'return', 'checkin', 'checkout'].indexOf(p.kind) < 0) err('Unknown handover.');
+    var ch = (Array.isArray(p.charges) ? p.charges : []).slice(0, 10).map(function (c) { var a = +c.amount; if (!(a > 0)) err('Enter the amount of each extra charge.'); return { label: str(c.label, 60), amount: Math.round(a * 100) / 100 }; });
+    var h = { at: now(), by: who.name || who.email, done: (p.done || []).map(function (x) { return str(x, 40); }).slice(0, 20), tags: (p.tags || []).map(function (x) { return str(x, 40); }).slice(0, 40),
+      fuel: str(p.fuel, 20), odometer: p.odometer === '' || p.odometer == null ? '' : Math.max(0, Math.floor(+p.odometer || 0)), depositMethod: str(p.depositMethod, 20), charges: ch, note: str(p.note, 300) };
+    b.handover = b.handover || {}; b.handover[p.kind] = h;
+    if (h.odometer !== '' && b.kind === 'rental') { var cat = await catalog(), u = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === (b.lines[0] || {}).itemId; })[0]; if (u && h.odometer >= (+u.odometer || 0)) { u.odometer = h.odometer; await env.db.kvPut('catalog', cat); } }
+    b.updated = now(); await env.db.put(T.book, b);
+    return { booking: strip(b) };
   };
   /* close the store for good: a request to Tara Romblon (the final payout is settled first) */
   A.mCloseRequest = async function (p) {
@@ -3667,6 +3730,9 @@ function createCore(env) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId), f = p.fields || {};
     if (!it || !EDITABLE[p.kind]) err('Listing not found.');
     if (p.kind === 'stay' && f.instantBook != null) it.instantBook = !!f.instantBook;   /* off = guests send a request the host approves first */
+    if (f.plate != null) it.plate = str(f.plate, 20); if (f.includes != null) it.includes = str(f.includes, 300);
+    if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
+    if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
     EDITABLE[p.kind].forEach(function (k) {
       if (f[k] == null || f[k] === '') return;
       var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.');
@@ -4955,7 +5021,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208085616';
+const APP_BUILD = '20261208104638';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -5543,6 +5609,7 @@ async function reload(quiet) {
 }
 function render() {
   if (isFoodStore() && typeof hubRender === 'function') return hubRender();   /* food stores: the Merchant Hub layout */
+  if (typeof hasRentHub === 'function' && hasRentHub()) return rhRender();   /* rentals, stays and tours: their Merchant Hub */
   document.body.classList.remove('hub');
   const unread = MP.threads.filter(t => Chat.unread(t)).length;
   const cal = hasCal() ? [['calendar', 'cal', 'Calendar']] : [];
@@ -5923,7 +5990,7 @@ function blockSheet(stays, day) {
     const n = a && b ? Math.round((new Date(b) - new Date(a)) / 864e5) + 1 : 0; $('#bkSum').textContent = n > 0 ? (veh ? n + ' day' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ', all day.' : n + ' night' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ' (guests could check out on ' + fmtD(addDays(b, 1)) + ').') : ''; };
   ['bkFrom', 'bkTo', 'bkStay'].forEach(i => $('#' + i) && $('#' + i).addEventListener('change', sum)); sum();
   $('#bkGo').onclick = async () => { const stayId = $('#bkStay') ? $('#bkStay').value : sel.id;
-    loading(true, 'Blocking…'); try { const r = await api('mBlock', { token: MP.token, stayId, start: $('#bkFrom').value, end: addDays($('#bkTo').value, 1), note: $('#bkNote').value }); loading(false); MP.blocks[stayId] = r.blocks; closeSheet(); toast('Dates blocked'); vCalendar(); }
+    loading(true, 'Blocking…'); try { const r = await api('mBlock', { token: MP.token, stayId, start: $('#bkFrom').value, end: addDays($('#bkTo').value, 1), note: $('#bkNote').value }); loading(false); MP.blocks[stayId] = r.blocks; closeSheet(); toast('Dates blocked'); render(); }
     catch (x) { loading(false); $('#bkErr').textContent = x.message; } };
 }
 
@@ -6966,12 +7033,12 @@ async function vEarnings() {
 }
 
 /* ---------- Staff & roles ---------- */
-function vStaff() {
+function vStaff(rent) {
   vTeam();
-  const rows = [['Accept & manage orders', 'Orders', 1, 1], ['Mark items sold out / switch items on or off', 'Menu', 1, 1], ['Open, pause or busy mode', 'Store', 1, 1], ['Reply to customer messages', 'Messages', 1, 1], ['Edit menu, prices & photos', 'Menu', 1, 0], ['Edit store hours & closures', 'Store', 1, 0], ['Create & stop promotions', 'Growth', 1, 0], ['View sales reports & closing', 'Finance', 1, 0], ['View payouts & bank details', 'Finance', 1, 0], ['Invite & remove staff', 'Account', 1, 0]];
+  const rows = rent ? [['Do pickups, returns & check-ins', 'Handover', 1, 1], ['Approve booking requests', 'Bookings', 1, 0], ['Collect balances & deposits', 'Handover', 1, 1], ['Set vehicles or rooms to maintenance', 'Units', 1, 1], ['Reply to customer messages', 'Messages', 1, 1], ['Edit rates, units & policies', 'Units', 1, 0], ['Block dates on the calendar', 'Bookings', 1, 0], ['Create & stop promotions', 'Growth', 1, 0], ['View revenue & payouts', 'Finance', 1, 0], ['Invite & remove staff', 'Account', 1, 0]] : [['Accept & manage orders', 'Orders', 1, 1], ['Mark items sold out / switch items on or off', 'Menu', 1, 1], ['Open, pause or busy mode', 'Store', 1, 1], ['Reply to customer messages', 'Messages', 1, 1], ['Edit menu, prices & photos', 'Menu', 1, 0], ['Edit store hours & closures', 'Store', 1, 0], ['Create & stop promotions', 'Growth', 1, 0], ['View sales reports & closing', 'Finance', 1, 0], ['View payouts & bank details', 'Finance', 1, 0], ['Invite & remove staff', 'Account', 1, 0]];
   $('#pbody').insertAdjacentHTML('beforeend', `<div class="acard"><div class="hsec"><h3>What each role can do</h3><span class="hint">Merchant Admin always has full access</span></div>
     <div class="tscroll"><table class="btable perm"><tr><th>Permission</th><th>Merchant Admin</th><th>Merchant Staff</th></tr>${rows.map(r => `<tr><td><b>${r[0]}</b><br><span class="hint">${r[1]}</span></td>${[r[2], r[3]].map(v => `<td><span class="pchk ${v ? 'y' : ''}">${v ? '✓' : '–'}</span></td>`).join('')}</tr>`).join('')}</table></div>
-    <p class="hint mt">Custom roles (like Cashier or Kitchen) with your own permissions are planned next.</p></div>`);
+    <p class="hint mt">Custom roles (like ${rent ? 'Front desk or Field crew' : 'Cashier or Kitchen'}) with your own permissions are planned next.</p></div>`);
 }
 
 /* ---------- Reports & insights: charts with a chart-type choice on each card ---------- */
@@ -7075,25 +7142,29 @@ window.addEventListener('resize', () => { clearTimeout(window._rcT); window._rcT
 
 /* ---------- Store profile ---------- */
 const CUISINES = ['Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEATURES = ['Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
+const RCATS = ['Scooter rental', 'Car rental', 'Rooms', 'Whole homes', 'Beachfront', 'Island tours', 'Long stays', 'Budget stays'], RFEATS = ['Free port pickup', '24/7 roadside help', 'Self check-in', 'Pet-friendly rooms', 'Pay cash at pickup'];
 async function vProfile() {
-  const F = hubF(); let info; $('#pbody').innerHTML = '<p class="meta">Loading…</p>';
+  const food = !!hubF(), F = hubF() || {}; let info; $('#pbody').innerHTML = '<p class="meta">Loading…</p>';
   try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
-  const z = info.business, P = MP.prof = MP.prof && MP.prof.id === z.id ? MP.prof : { id: z.id, name: z.name || '', tagline: z.tagline || '', priceRange: z.priceRange || 0, cuisines: (z.cuisines || []).slice(), features: (z.features || []).slice(), phone: z.phone || '', email: z.email || '', facebook: z.facebook || '', address: z.address || '', landmark: z.landmark || '', minOrder: F.minOrder || '' };
+  const z = info.business, P = MP.prof = MP.prof && MP.prof.id === z.id ? MP.prof : { id: z.id, name: z.name || '', tagline: z.tagline || '', priceRange: z.priceRange || 0, cuisines: (z.cuisines || []).slice(), features: (z.features || []).slice(), phone: z.phone || '', email: z.email || '', facebook: z.facebook || '', address: z.address || '', landmark: z.landmark || '', minOrder: F.minOrder || '', pickup: z.rentalPickup || '' };
+  const cover = F.photo || z.photo || '', U = food ? [] : rhUnits(), fromP = k => { const L = U.filter(u => u.kind === k).map(u => +(k === 'rental' ? u.it.dailyRate : u.it.rate) || 0).filter(Boolean); return L.length ? Math.min(...L) : 0; };
+  const subLine = () => food ? [z.prepMin != null ? z.prepMin + '–' + (+z.prepMin + 15) + ' min' : '', F.minOrder ? 'Min ' + peso(F.minOrder) : '', z.town || ''] : [fromP('rental') ? 'Vehicles from ' + peso(fromP('rental')) + '/day' : '', fromP('stay') ? 'Rooms from ' + peso(fromP('stay')) : '', z.town || ''];
   $('#hubAct').innerHTML = `<button class="btn ghost" onclick="window.open('${esc((window.APPS && APPS.app) || 'https://app.tararomblon.com')}/#food/${esc(z.id)}','_blank')">Preview store page</button><button class="btn" id="pfSave">Save changes</button>`;
   const chips = (list, sel, key) => list.map(c => `<button type="button" class="pchip ${sel.includes(c) ? 'on' : ''}" data-${key}="${esc(c)}">${esc(c)}</button>`).join('');
-  const prevCard = () => `<div class="pfprev"><div class="pfcover">${F.photo ? `<img src="${esc(F.photo)}" alt="">` : '<span>Cover photo</span>'}</div><div class="pfrow"><span class="pflogo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : esc((P.name || '?').charAt(0))}</span><div><b>${esc(P.name || 'Your store')}</b><span>${esc([P.priceRange ? '₱'.repeat(P.priceRange) : '', ...P.cuisines].filter(Boolean).join(' · ') || 'Add a price range and categories')}</span><span>${esc([z.prepMin != null ? z.prepMin + '–' + (+z.prepMin + 15) + ' min' : '', F.minOrder ? 'Min ' + peso(F.minOrder) : '', z.town || ''].filter(Boolean).join(' · '))}</span></div></div></div>`;
+  const prevCard = () => `<div class="pfprev"><div class="pfcover">${cover ? `<img src="${esc(cover)}" alt="">` : '<span>Cover photo</span>'}</div><div class="pfrow"><span class="pflogo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : esc((P.name || '?').charAt(0))}</span><div><b>${esc(P.name || 'Your store')}</b><span>${esc([P.priceRange ? '₱'.repeat(P.priceRange) : '', ...P.cuisines].filter(Boolean).join(' · ') || 'Add a price range and categories')}</span><span>${esc(subLine().filter(Boolean).join(' · '))}</span></div></div></div>`;
   $('#pbody').innerHTML = `<div class="pfgrid"><div>
     <div class="acard"><h3>Logo &amp; cover photo</h3><div class="pfphotos"><label class="pfdrop logo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : `<span>${ic('upload', 18)}<b>Logo</b><small>Square, 500 px+</small></span>`}<input type="file" accept="image/*" data-pfup="logo"></label>
-      <label class="pfdrop cover">${F.photo ? `<img src="${esc(F.photo)}" alt="">` : `<span>${ic('upload', 18)}<b>Cover photo</b><small>Your best dish or storefront · landscape 1600 × 900 px, no text on it</small></span>`}<input type="file" accept="image/*" data-pfup="store"></label></div>
+      <label class="pfdrop cover">${cover ? `<img src="${esc(cover)}" alt="">` : `<span>${ic('upload', 18)}<b>Cover photo</b><small>Your best dish or storefront · landscape 1600 × 900 px, no text on it</small></span>`}<input type="file" accept="image/*" data-pfup="store"></label></div>
       <p class="hint">Tap a box to change it. Photos save right away.</p></div>
     <div class="acard"><h3>Basic information</h3><div class="pfname"><div class="field"><label>Store name (as shown in app)</label><input id="pfN" maxlength="80" value="${esc(P.name)}"></div>
       <div class="field"><label>Price range</label><div class="seg pfprice">${[1, 2, 3].map(n => `<button type="button" class="${P.priceRange === n ? 'on' : ''}" data-pfpr="${n}">${'₱'.repeat(n)}</button>`).join('')}</div></div></div>
       <div class="field mt"><label>Short description</label><textarea id="pfT" rows="2" maxlength="120">${esc(P.tagline)}</textarea><span class="hint">Up to 120 characters. Shown under your name.</span></div>
-      <div class="field mt"><label>Categories customers can find you under (pick up to 3)</label><div class="pchips">${chips(CUISINES, P.cuisines, 'pfc')}</div></div>
-      <div class="field mt"><label>Store features</label><div class="pchips">${chips(FEATURES, P.features, 'pff')}</div></div></div>
+      <div class="field mt"><label>Categories customers can find you under (pick up to 3)</label><div class="pchips">${chips(food ? CUISINES : RCATS, P.cuisines, 'pfc')}</div></div>
+      <div class="field mt"><label>Store features</label><div class="pchips">${chips(food ? FEATURES : RFEATS, P.features, 'pff')}</div></div></div>
     <div class="acard"><h3>Location &amp; pick-up</h3><div class="pfloc"><div><div class="field"><label>Store address</label><input id="pfA" maxlength="160" value="${esc(P.address)}" placeholder="Street, barangay, town"></div>
-      <div class="field mt"><label>Pick-up instructions for riders</label><input id="pfL" maxlength="160" value="${esc(P.landmark)}" placeholder="e.g. Beside the pharmacy, use the side door"></div>
-      <div class="row2 mt"><div class="field"><label>Delivery area</label><button class="btn ghost full" type="button" onclick="MP.tab='settings';MP.sset='delivery';render()">Up to ${Math.max(0, ...Pricing.bands(F).map(b => +b.upToKm || 0)) || '–'} km · edit fees</button></div><div class="field"><label>Minimum order (₱)</label><input id="pfM" type="number" min="0" value="${esc(P.minOrder)}" placeholder="No minimum"></div></div></div>
+      <div class="field mt"><label>${food ? 'Pick-up instructions for riders' : 'Directions for customers'}</label><input id="pfL" maxlength="160" value="${esc(P.landmark)}" placeholder="${food ? 'e.g. Beside the pharmacy, use the side door' : 'e.g. Blue gate beside the pharmacy, 2 min walk from the port'}"></div>
+      ${food ? '' : `<div class="field mt"><label>Pick-up location for vehicles</label><input id="pfPk" maxlength="200" value="${esc(P.pickup)}" placeholder="e.g. Our office, or San Agustin Port"></div>`}
+      <div class="row2 mt" ${food ? '' : 'hidden'}><div class="field"><label>Delivery area</label><button class="btn ghost full" type="button" onclick="MP.tab='settings';MP.sset='delivery';render()">Up to ${Math.max(0, ...Pricing.bands(F).map(b => +b.upToKm || 0)) || '–'} km · edit fees</button></div><div class="field"><label>Minimum order (₱)</label><input id="pfM" type="number" min="0" value="${esc(P.minOrder)}" placeholder="No minimum"></div></div></div>
       <div class="pfmap">${F.lat && F.lng ? `<iframe title="Store location" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${+F.lng - 0.01}%2C${+F.lat - 0.006}%2C${+F.lng + 0.01}%2C${+F.lat + 0.006}&amp;layer=mapnik&amp;marker=${+F.lat}%2C${+F.lng}"></iframe>` : '<span>Map pin not set</span>'}<small>Your pin is set by Tara Romblon. Message us if it needs moving.</small></div></div></div></div>
     <div><div class="acard"><h3>How customers see you</h3><div id="pfPrev">${prevCard()}</div></div>
     <div class="acard"><h3>Contact details</h3><div class="field"><label>Store phone (for riders &amp; support)</label><input id="pfP" type="tel" maxlength="30" value="${esc(P.phone)}" placeholder="+63 9XX XXX XXXX"></div>
@@ -7101,14 +7172,14 @@ async function vProfile() {
       <div class="field mt"><label>Facebook or Instagram page (optional)</label><input id="pfFb" maxlength="160" value="${esc(P.facebook)}" placeholder="facebook.com/yourstore"></div></div>
     <div class="acard"><h3>Business documents</h3><p class="hint">Needed to stay listed and receive payouts. Kept private; only Tara Romblon sees them.</p><div id="pfDocs"><p class="meta">Loading…</p></div></div></div></div>
     <div class="err" id="pfErr"></div>`;
-  const sync = () => { P.name = $('#pfN').value; P.tagline = $('#pfT').value; P.address = $('#pfA').value; P.landmark = $('#pfL').value; P.minOrder = $('#pfM').value; P.phone = $('#pfP').value; P.email = $('#pfE').value; P.facebook = $('#pfFb').value; $('#pfPrev').innerHTML = prevCard(); };
+  const sync = () => { if ($('#pfPk')) P.pickup = $('#pfPk').value; P.name = $('#pfN').value; P.tagline = $('#pfT').value; P.address = $('#pfA').value; P.landmark = $('#pfL').value; P.minOrder = $('#pfM').value; P.phone = $('#pfP').value; P.email = $('#pfE').value; P.facebook = $('#pfFb').value; $('#pfPrev').innerHTML = prevCard(); };
   document.querySelectorAll('#pbody input:not([type=file]),#pbody textarea').forEach(i => i.oninput = sync);
   document.querySelectorAll('[data-pfpr]').forEach(b => b.onclick = () => { P.priceRange = P.priceRange === +b.dataset.pfpr ? 0 : +b.dataset.pfpr; document.querySelectorAll('[data-pfpr]').forEach(x => x.classList.toggle('on', +x.dataset.pfpr === P.priceRange)); sync(); });
   document.querySelectorAll('[data-pfc]').forEach(b => b.onclick = () => { const c = b.dataset.pfc; if (P.cuisines.includes(c)) P.cuisines = P.cuisines.filter(x => x !== c); else if (P.cuisines.length >= 3) return toast('Pick up to 3 categories'); else P.cuisines.push(c); b.classList.toggle('on', P.cuisines.includes(c)); sync(); });
   document.querySelectorAll('[data-pff]').forEach(b => b.onclick = () => { const c = b.dataset.pff; P.features = P.features.includes(c) ? P.features.filter(x => x !== c) : P.features.concat([c]); b.classList.toggle('on', P.features.includes(c)); });
   document.querySelectorAll('[data-pfup]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; loading(true, 'Uploading…'); try { await api('mPhoto', { token: MP.token, kind: inp.dataset.pfup, id: inp.dataset.pfup === 'store' ? 'store' : undefined, dataUrl: await resizeImage(f, inp.dataset.pfup === 'logo' ? 600 : 1600) }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Photo updated'); sync(); vProfile(); } catch (x) { loading(false); toast(x.message); } });
   $('#pfSave').onclick = async () => { sync(); if (!P.name.trim()) { $('#pfErr').textContent = 'Enter your store name.'; return; } loading(true, 'Saving…');
-    try { await api('mSaveStore', { token: MP.token, fields: { name: P.name.trim(), tagline: P.tagline.trim(), priceRange: P.priceRange, cuisines: P.cuisines, features: P.features, address: P.address.trim(), landmark: P.landmark.trim(), minOrder: P.minOrder, phone: P.phone.trim(), email: P.email.trim(), facebook: P.facebook.trim() } });
+    try { await api('mSaveStore', { token: MP.token, fields: { name: P.name.trim(), tagline: P.tagline.trim(), priceRange: P.priceRange, cuisines: P.cuisines, features: P.features, address: P.address.trim(), landmark: P.landmark.trim(), minOrder: food ? P.minOrder : undefined, phone: P.phone.trim(), email: P.email.trim(), facebook: P.facebook.trim(), rentalPickup: food ? undefined : P.pickup.trim() } });
       const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); MP.prof = null; loading(false); toast('Store profile saved'); vProfile(); } catch (x) { loading(false); $('#pfErr').textContent = x.message; toast(x.message); } };
   try { const d = (await api('mDocs', { token: MP.token })).docs, S = { verified: ['ok', 'Verified'], onfile: ['ok', 'On file'], checking: ['warn', 'Being checked'], missing: ['bad', 'Missing'] }, soon = x => x.exp && x.exp <= Pricing.phDate(new Date(Date.now() + 60 * 864e5).toISOString());
     $('#pfDocs').innerHTML = d.map(x => { const s = soon(x) ? ['warn', x.exp < Pricing.phDate() ? 'Expired' : 'Renew soon'] : S[x.status] || S.missing; return `<div class="pfdoc"><div><b>${esc(x.name)}</b><span class="hint">${x.status === 'missing' ? 'Not uploaded yet' : x.exp ? 'Expires ' + esc(fmtD(x.exp)) : x.at ? 'Uploaded ' + esc(fmtD(Pricing.phDate(x.at))) : ''}</span></div><span class="hbadge ${s[0]}">${s[1]}</span></div>`; }).join('') + `<button class="btn ghost full mt" id="pfUp">Upload document</button>`;
@@ -7120,16 +7191,27 @@ async function vProfile() {
 }
 
 /* ---------- Settings ---------- */
-const HSET = [['order', 'Order handling'], ['notify', 'Notifications'], ['payments', 'Payments & payout'], ['delivery', 'Delivery fees'], ['rewards', 'Rewards & stamp card'], ['messages', 'Auto-replies'], ['fees', 'Packaging fee & taxes'], ['security', 'Login & security'], ['close', 'Close store']];
-async function vHubSettings() {
+const HSET0 = [['order', 'Order handling'], ['notify', 'Notifications'], ['payments', 'Payments & payout'], ['delivery', 'Delivery fees'], ['rewards', 'Rewards & stamp card'], ['messages', 'Auto-replies'], ['fees', 'Packaging fee & taxes'], ['security', 'Login & security'], ['close', 'Close store']];
+let HSET = HSET0;
+async function vHubSettings(rent) {
+  HSET = rent ? [['order', 'Booking handling'], ['notify', 'Notifications'], ['payments', 'Payments & payout'], ['messages', 'Auto-replies & reminders'], ['sync', 'Calendar sync'], ...(rhHas('stay') ? [['guide', 'Arrival guide']] : []), ['fees', 'Taxes'], ['security', 'Login & security'], ['close', 'Close store']] : HSET0;
   if (!HSET.some(x => x[0] === MP.hset)) MP.hset = 'order';
-  const F = hubF(), z = hubZ(), k = MP.hset;
+  const F = hubF() || {}, z = hubZ(), k = MP.hset;
   const nav = `<nav class="setnav">${HSET.map(([id, l]) => `<button class="${k === id ? 'on' : ''} ${id === 'close' ? 'danger' : ''}" data-hset="${id}">${l}</button>`).join('')}<select class="setsel" id="hsetSel">${HSET.map(([id, l]) => `<option value="${id}" ${k === id ? 'selected' : ''}>${l}</option>`).join('')}</select></nav>`;
   const wrap = () => { const pb = $('#pbody'), box = document.createElement('div'); box.className = 'setbody'; while (pb.firstChild) box.appendChild(pb.firstChild); pb.innerHTML = nav; pb.appendChild(box); pb.classList.add('withnav');
     document.querySelectorAll('[data-hset]').forEach(b => b.onclick = () => { MP.hset = b.dataset.hset; vHubSettings(); window.scrollTo(0, 0); }); $('#hsetSel').onchange = e => { MP.hset = e.target.value; vHubSettings(); }; };
   const tog = (id, on, title, sub) => `<div class="setrow"><div><b>${title}</b><span>${sub}</span></div><label class="toggle"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label></div>`;
   const save = async (fields, msg) => { loading(true, 'Saving…'); try { await api('mSaveStore', { token: MP.token, fields: Object.assign({ name: z.name }, fields) }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast(msg || 'Saved'); vHubSettings(); } catch (x) { loading(false); toast(x.message); } };
-  if (['payments', 'delivery', 'rewards', 'messages'].includes(k)) { MP.sset = k; await vStore(); wrap(); return; }
+  if (['payments', 'delivery', 'rewards', 'messages', 'guide'].includes(k)) { MP.sset = k; await vStore(); wrap(); return; }
+  if (k === 'sync') { await vCalSync(); wrap(); return; }
+  if (k === 'order' && rent) { const S = CAT.stays.filter(s => s.bizId === z.id), allIb = S.length && S.every(s => s.instantBook !== false);
+    $('#pbody').innerHTML = `<div class="acard"><h3>Booking handling</h3>${S.length ? tog('sbIb', allIb, 'Instant book (all rooms & stays)', 'Confirm bookings automatically when dates are free. Off means you review each request first. You can also set it per room in ' + esc(rhNoun()) + '.') : ''}
+      ${rhHas('rental') ? '<div class="setrow"><div><b>Vehicle bookings</b><span>Every vehicle booking is a request: you check the driver&#39;s license, then approve. The customer then pays within 24 hours.</span></div><span class="hbadge ok">Always on</span></div>' : ''}
+      <div class="setrow"><div><b>Pick-up &amp; check-in reminders</b><span>Automatic messages before arrival and pick-up are set in Auto-replies &amp; reminders.</span></div><button class="btn ghost sm" onclick="MP.hset='messages';vHubSettings(true)">Open</button></div>
+      <div class="setrow"><div><b>Partial payment for rentals</b><span>The amount customers can pay ahead is set in Payments &amp; payout.</span></div><button class="btn ghost sm" onclick="MP.hset='payments';vHubSettings(true)">Open</button></div>
+      ${S.length ? '<div class="rowbtns mt"><button class="btn" id="sbSave">Save booking handling</button></div>' : ''}<p class="hint">Office hours, closures, cancellation policy and extra charges are in Rates, rules &amp; policies.</p></div>`;
+    wrap(); if ($('#sbSave')) $('#sbSave').onclick = async () => { const v = $('#sbIb').checked; loading(true, 'Saving…'); try { for (const s of S) await api('mListing', { token: MP.token, kind: 'stay', id: s.id, fields: { instantBook: v } }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Saved'); vHubSettings(true); } catch (x) { loading(false); toast(x.message); } };
+    return; }
   if (k === 'order') { let prep = z.prepMin != null ? +z.prepMin : ((CAT.settings || {}).prepMin != null ? +CAT.settings.prepMin : 15);
     $('#pbody').innerHTML = `<div class="acard"><h3>Order handling</h3>
       ${tog('soAuto', F.autoAccept, 'Auto-accept new orders', 'Skip the Accept tap. Best when you have steady staff and enough stock.')}
@@ -7145,7 +7227,7 @@ async function vHubSettings() {
     document.querySelectorAll('[data-prep]').forEach(b => b.onclick = () => { prep = Math.max(0, Math.min(180, prep + +b.dataset.prep)); $('#soPrep').textContent = prep + ' min'; });
     $('#soSave').onclick = () => save({ autoAccept: $('#soAuto').checked, notesOff: !$('#soNotes').checked, cutlery: $('#soCut').checked, prepMin: prep, oosPolicy: $('#soOos').value, maxPerHour: $('#soMax').value, packFee: $('#soPack').value, resetDaily: $('#soReset').checked, dailyEmail: $('#soMail').checked }, 'Order handling saved');
     return; }
-  if (k === 'notify') { const np = z.notifyPrefs || {}, nt = z.notify || {}, ev = [['orders', 'New order'], ['updates', 'Order changes & cancellations'], ['stock', 'Running low & sold out'], ['summary', 'Daily sales summary'], ['payout', 'Payout sent']];
+  if (k === 'notify') { const np = z.notifyPrefs || {}, nt = z.notify || {}, ev = rent ? [['orders', 'New booking or request'], ['updates', 'Booking changes & cancellations'], ['payout', 'Payout sent']] : [['orders', 'New order'], ['updates', 'Order changes & cancellations'], ['stock', 'Running low & sold out'], ['summary', 'Daily sales summary'], ['payout', 'Payout sent']];
     $('#pbody').innerHTML = `<div class="acard"><h3>Notifications</h3><div class="tscroll"><table class="btable perm ntab"><tr><th>Event</th><th>In app &amp; push</th><th>Email</th></tr>${ev.map(([id, l]) => `<tr><td><b>${l}</b></td><td><span class="pchk y" title="Always on">✓</span></td><td><button type="button" class="pchk ${np[id] !== false ? 'y' : ''}" data-np="${id}">${np[id] !== false ? '✓' : '–'}</button></td></tr>`).join('')}</table></div>
       ${tog('snMail', nt.emails !== false, 'Send emails to the store', 'Turn off to stop every email to this store.')}
       ${tog('snTeam', !!nt.teamEmails, 'Also email my team', 'Merchant Staff receive the same emails.')}
@@ -7154,11 +7236,11 @@ async function vHubSettings() {
     $('#snSave').onclick = () => { const prefs = {}; document.querySelectorAll('[data-np]').forEach(b => { prefs[b.dataset.np] = b.classList.contains('y'); }); save({ notifyPrefs: prefs, notify: { emails: $('#snMail').checked, teamEmails: $('#snTeam').checked } }, 'Notifications saved'); };
     return; }
   if (k === 'fees') {
-    $('#pbody').innerHTML = `<div class="acard"><h3>Packaging fee &amp; taxes</h3><div class="pf3"><div class="field"><label>Packaging fee per order (₱)</label><input id="sfPk" type="number" min="0" value="${esc(F.packFee || '')}" placeholder="None"></div>
+    $('#pbody').innerHTML = `<div class="acard"><h3>${rent ? 'Taxes' : 'Packaging fee &amp; taxes'}</h3><div class="pf3"><div class="field" ${rent ? 'hidden' : ''}><label>Packaging fee per order (₱)</label><input id="sfPk" type="number" min="0" value="${esc(F.packFee || '')}" placeholder="None"></div>
       <div class="field"><label>Tax registration</label><select id="sfTx"><option value="nonvat" ${z.taxReg !== 'vat' ? 'selected' : ''}>Non-VAT registered</option><option value="vat" ${z.taxReg === 'vat' ? 'selected' : ''}>VAT registered</option></select></div>
       <div class="field"><label>TIN on receipts</label><input id="sfTin" maxlength="17" value="${esc((z.tin || '').replace(/(\d{3})(?=\d)/g, '$1-'))}" placeholder="000-000-000-000"></div></div>
       <p class="hint">Packaging per item is set on each item (Menu &amp; items › Stock &amp; rules). Your TIN and tax status are kept for your receipts and payout statements.</p><div class="rowbtns mt"><button class="btn" id="sfFee">Save</button></div></div>`;
-    wrap(); $('#sfFee').onclick = () => save({ packFee: $('#sfPk').value, taxReg: $('#sfTx').value, tin: $('#sfTin').value }, 'Saved'); return; }
+    wrap(); $('#sfFee').onclick = () => save(Object.assign({ taxReg: $('#sfTx').value, tin: $('#sfTin').value }, rent ? {} : { packFee: $('#sfPk').value }), 'Saved'); return; }
   if (k === 'security') {
     $('#pbody').innerHTML = `<div class="acard"><h3>Login &amp; security</h3>
       <div class="setrow"><div><b>Sign-in</b><span>${esc(MP.me.email)} · sign in with your password or a one-time email code</span></div><span class="hbadge ok">On</span></div>
@@ -7166,15 +7248,273 @@ async function vHubSettings() {
       <div class="setrow"><div><b>Signed-in devices</b><span>Sign out of every phone, tablet and computer using this account, including this one.</span></div><button class="btn ghost sm" id="ssOut">Sign out everywhere</button></div>
       <div class="setrow"><div><b>Language</b><span>For menus and alerts on this device</span></div><select disabled><option>English</option></select></div></div>`;
     wrap(); $('#ssOut').onclick = async () => { if (!confirm('Sign out of all devices, including this one?')) return; try { await api('mSignOutAll', { token: MP.token }); signOutStaff(); } catch (x) { toast(x.message); } }; return; }
-  if (k === 'close') {
+  if (k === 'close') { if (rent) F.hidden = !!z.hidden;
     $('#pbody').innerHTML = `<div class="acard dangerbox"><h3>Deactivate or close store</h3><p class="meta">Deactivating hides your store from customers until you turn it back on. Closing ends your contract with Tara Romblon after your final payout.</p>
       <div class="setrow"><div><b>Store visible to customers</b><span>${F.hidden ? 'Hidden: customers can\'t find your store.' : 'Customers can find and order from your store.'}</span></div><span class="hbadge ${F.hidden ? 'bad' : 'ok'}">${F.hidden ? 'Hidden' : 'Visible'}</span></div>
       <div class="rowbtns mt"><button class="btn ghost" id="scHide">${F.hidden ? 'Show my store again' : 'Deactivate temporarily'}</button><button class="btn ghost danger" id="scClose" ${z.closeRequest ? 'disabled' : ''}>${z.closeRequest ? 'Closure requested' : 'Close store'}</button></div>
       ${z.closeRequest ? `<p class="hint mt">You asked to close on ${esc(fmtD(Pricing.phDate(z.closeRequest.at)))}. Tara Romblon will contact you about the final payout.</p>` : ''}</div>`;
     wrap();
-    $('#scHide').onclick = () => { if (!F.hidden && !confirm('Hide your store from customers? Orders you already have are not affected.')) return; save({ hidden: !F.hidden }, F.hidden ? 'Your store is visible again' : 'Your store is hidden'); };
+    $('#scHide').onclick = () => { if (!F.hidden && !confirm('Hide your store from customers? Orders you already have are not affected.')) return; save(rent ? { bizHidden: !F.hidden } : { hidden: !F.hidden }, F.hidden ? 'Your store is visible again' : 'Your store is hidden'); };
     $('#scClose').onclick = async () => { const why = prompt('Close your store for good? Tara Romblon will settle your final payout and end your contract.\n\nReason (optional):', ''); if (why === null) return; try { await api('mCloseRequest', { token: MP.token, reason: why }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); toast('Request sent to Tara Romblon'); vHubSettings(); } catch (x) { toast(x.message); } };
   }
+}
+
+/* ===== Merchant Hub for rentals & stays (and tours): Home, Booking calendar, Bookings & handover,
+   Vehicles & rooms, Rates/rules & policies, Store profile, Promotions, Reviews, Earnings, Reports, Staff & roles, Settings ===== */
+const rhUnits = () => { const id = MP.me.bizId;
+  return CAT.rentals.units.filter(u => (u.bizId || 'baybayin') === id).map(u => ({ kind: 'rental', it: u, unit: 'unit' })).concat(CAT.stays.filter(s => s.bizId === id).map(s => ({ kind: 'stay', it: s, unit: 'stay' })), CAT.tours.filter(t => t.bizId === id).map(t => ({ kind: 'tour', it: t, unit: 'tour' }))); };
+const hasRentHub = () => !isFoodStore() && rhUnits().length > 0;
+const rhHas = k => rhUnits().some(u => u.kind === k);
+const rhNoun = () => rhHas('rental') && rhHas('stay') ? 'Vehicles & rooms' : rhHas('rental') ? 'Vehicles' : rhHas('stay') ? 'Rooms & stays' : 'Tours & services';
+const RH_NAV = () => { const adm = isAdm(), n = [['Operations', [['home', 'home', 'Home', 1, 'Today'], ['calendar', 'cal', 'Booking calendar', 2, 'Calendar'], ['bookings', 'receipt', 'Bookings & handover'], ['messages', 'chat', 'Messages', adm ? 0 : 4]]],
+    ['Listings', [['units', 'box', rhNoun(), 3, 'Units']].concat(adm ? [['rules', 'doc', 'Rates, rules & policies'], ['profile', 'store', 'Store profile']] : [])]];
+  if (adm) n.push(['Growth', [['promos', 'tag', 'Promotions'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Reviews']]], ['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports']]], ['Account', [['staff', 'users', 'Staff & roles'], ['settings', 'gear', 'Settings']]]);
+  return n; };
+const RH_HEAD = { calendar: ['Operations', 'Booking calendar', ''], bookings: ['Operations', 'Bookings & handover', 'Every booking, with pick-up, return, check-in and check-out steps.'], messages: ['Operations', 'Messages', ''],
+  units: ['Listings', '', ''], rules: ['Listings', 'Rates, rules & policies', 'Customers agree to these when they book. Changes apply to new bookings only.'], profile: ['Store', 'Store profile', 'This is how customers find and recognise your business in the app.'],
+  promos: ['Growth', 'Promotions', ''], ads: ['Growth', 'Ads & boosts', ''], reviews: ['Growth', 'Reviews', ''], earnings: ['Finance', 'Earnings & payouts', ''], reports: ['Finance', 'Reports', ''], staff: ['Account', 'Staff & permissions', 'Give each person only what their job needs. Front desk handles handovers; field crew covers housekeeping and vehicle upkeep.'], settings: ['Account', 'Settings', ''] };
+const rbDay = iso => String(iso || '').slice(0, 10), PHT = () => Pricing.phDate();
+const R_START = ['Payment Confirmed', 'Accepted', 'Payment Collected'], R_IN = ['Order Picked Up', 'Checked In'], R_BACK = ['Returned', 'Checked Out'];
+const rhLive = () => MP.bookings.filter(b => b.kind !== 'food' && !Rules.CLOSED.includes(b.status));
+const notStarted = b => R_START.includes(b.status) && !(b.history || []).some(h => R_IN.includes(h.status));
+const rhKind = b => b.kind === 'rental' ? 'Vehicle' : b.kind === 'stay' ? 'Stay' : 'Tour';
+const rhTime = iso => { const s = String(iso || ''); if (s.length <= 10) return ''; const h = +s.slice(11, 13), m = s.slice(14, 16); return (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM'); };
+const rhName = b => { const n = String((b.customer || {}).name || '').trim().split(/\s+/); return n[0] + (n[1] ? ' ' + n[1].charAt(0) + '.' : ''); };
+const rhLen = l => l.type === 'stay' ? (l.nights || '') + ' night' + (l.nights > 1 ? 's' : '') : l.type === 'rental' ? (l.days ? l.days + ' day' + (l.days > 1 ? 's' : '') : '') + (l.extraHours ? ' ' + l.extraHours + ' h' : '') : (l.pax || '') + ' pax';
+function rhRender() {
+  const map = { orders: 'bookings', today: 'home', listings: 'units', store: MP.sset === 'business' ? 'profile' : 'settings', team: 'staff', calsync: 'settings' };
+  if (MP.tab === 'calsync') MP.hset = 'sync'; if (map[MP.tab]) MP.tab = map[MP.tab];
+  const nav = RH_NAV(), all = nav.reduce((a, g) => a.concat(g[1]), []); if (!all.some(t => t[0] === MP.tab) && MP.tab !== 'handover') MP.tab = 'home';
+  const unread = MP.threads.filter(t => Chat.unread(t)).length, reqs = rhLive().filter(b => b.status === 'Requested').length;
+  const badge = id => id === 'messages' ? unread : id === 'bookings' ? reqs : 0;
+  navTrack('mtab', MP.tab, t => { MP.tab = t; render(); });
+  document.body.classList.add('hub');
+  $('#root').innerHTML = `<div class="ptabs hubnav">${nav.map(([g, items]) => `<div class="pgrp">${g}</div>` + items.map(t => `<button class="${MP.tab === t[0] || (MP.tab === 'handover' && t[0] === 'bookings') ? 'on' : ''}" ${t[3] ? `data-bn="${t[3]}"` : ''} ${t[4] ? `data-short="${t[4]}"` : ''} onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${badge(t[0]) ? ` <i>${badge(t[0])}</i>` : ''}</button>`).join('')).join('')}</div><div id="phero"></div><div id="pbody"></div>`;
+  const h = RH_HEAD[MP.tab];
+  if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / ${h[0]}</div><h1>${h[1] || rhNoun()}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
+  ({ home: rhHome, calendar: rhCalendar, bookings: rhBookings, handover: rhHandover, messages: vMessages, units: rhUnitsPage, rules: rhRules, profile: vProfile, promos: rhPromos, ads: vAds, reviews: vReviews,
+    earnings: rhEarnings, reports: vReports, staff: () => vStaff(true), settings: () => vHubSettings(true) })[MP.tab]();
+}
+
+/* ---------- Home ---------- */
+function rhCard(b, col) {
+  const l = b.lines[0] || {}, td = PHT(), now = Date.now(), endMs = Date.parse(String(l.end).length > 10 ? l.end + ':00+08:00' : l.end + 'T12:00:00+08:00'), late = col === 'out' && now > endMs;
+  const lateMin = late ? Math.round((now - endMs) / 6e4) : 0, when = col === 'start' ? rhTime(l.start) || (l.type === 'stay' ? ((CAT.stays.find(s => s.id === l.itemId) || {}).checkInTime || '') : '') : col === 'out' ? (late ? 'Overdue ' + (lateMin > 90 ? Math.round(lateMin / 60) + ' h' : lateMin + ' min') : 'Due ' + (rhTime(l.end) || ((CAT.stays.find(s => s.id === l.itemId) || {}).checkOutTime || ''))) : '';
+  const dep = +(b.quote && b.quote.deposit) || 0, bal = Rules.balanceDue(b), act = b.kind === 'rental' ? (col === 'start' ? ['pickup', 'Start pickup'] : col === 'out' ? ['return', 'Mark returned'] : null) : b.kind === 'stay' ? (col === 'start' ? ['checkin', 'Check in guest'] : col === 'out' ? ['checkout', 'Check out guest'] : null) : null;
+  return `<div class="lcard rcard2 ${late ? 'late' : ''}"><div class="lch"><b class="rkind ${b.kind}">${rhKind(b).toUpperCase()}</b><span class="${late ? 'neg' : ''}">${esc(when)}</span></div>
+    <h4>${esc(l.label || l.name || '')}</h4><p>${esc(rhName(b))} · ${esc(rhLen(l))}${b.ref ? ' · #' + esc(b.ref.split('-').pop()) : ''}</p>
+    <p class="hint">${col === 'start' ? [b.kind === 'rental' ? 'License check' : 'ID check', dep ? peso(dep) + ' deposit' : '', bal > 0.004 ? peso(bal) + ' balance' : 'Paid'].filter(Boolean).join(' · ') : col === 'out' ? (late && b.kind === 'rental' ? 'Call the renter or add a late fee at return' : 'Due back ' + esc(fmtD(rbDay(l.end)))) : b.kind === 'rental' ? 'Returned · inspect fuel & photos' : 'Checked out · send to housekeeping'}</p>
+    ${act ? `<button class="btn full ${col === 'out' ? 'warnbtn' : ''}" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${act[0]}';render()">${act[1]}</button>` : statusActions(b, actor())}<button class="link lcdet" data-det="${esc(b.ref)}">Details</button></div>`;
+}
+function rhHome() {
+  const z = hubZ(), U = rhUnits(), td = PHT(), live = rhLive(), f = MP.rhf || 'all', okK = b => f === 'all' || (f === 'vehicles' ? b.kind === 'rental' : f === 'stays' ? b.kind === 'stay' : true);
+  const startToday = live.filter(b => notStarted(b) && rbDay((b.lines[0] || {}).start) <= td && okK(b)).sort((a, b) => String(a.lines[0].start).localeCompare(String(b.lines[0].start)));
+  const outToday = live.filter(b => R_IN.includes(b.status) && rbDay((b.lines[0] || {}).end) <= td && okK(b)), back = live.filter(b => R_BACK.includes(b.status) && okK(b));
+  const veh = U.filter(u => u.kind === 'rental'), rooms = U.filter(u => u.kind === 'stay'), inUse = id => live.some(b => R_IN.includes(b.status) && b.lines.some(l => l.itemId === id));
+  const tonight = id => live.concat(MP.bookings.filter(b => b.kind === 'stay' && ['Payment Confirmed', 'Checked In'].includes(b.status))).some(b => b.kind === 'stay' && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(l => l.itemId === id && rbDay(l.start) <= td && td < rbDay(l.end)));
+  const vOut = veh.filter(u => inUse(u.it.id)).length, rOn = rooms.filter(u => tonight(u.it.id)).length;
+  const wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString()), lw0 = Pricing.phDate(new Date(Date.parse(wk0 + 'T00:00:00+08:00') - 7 * 864e5).toISOString());
+  const rev = (a, b2) => Rules.r2(MP.bookings.filter(b => b.kind !== 'food' && Rules.confirmed(b) && rbDay(Pricing.phDate(b.created)) >= a && Pricing.phDate(b.created) < b2).reduce((t, b) => t + Rules.gross(b), 0));
+  const rw = rev(wk0, '9999'), rl = rev(lw0, wk0), chg = rl ? Math.round((rw - rl) / rl * 100) : null, deps = live.filter(b => R_IN.includes(b.status)).reduce((t, b) => t + (+(b.quote && b.quote.deposit) || 0), 0);
+  const reqs = live.filter(b => b.status === 'Requested'), pick = startToday.length, rets = outToday.length;
+  const hr = +Pricing.phClock().hm.slice(0, 2), oh = (z.hours || {})[Pricing.phClock().day];
+  const kpi = (lab, val, sub, tone) => `<div class="hkpi"><span>${lab}</span><b>${val}</b>${sub ? `<small class="${tone || ''}">${sub}</small>` : ''}</div>`;
+  const col = (k, t, L) => `<div class="lcol ${k}"><div class="lcolh"><i></i>${t}<span>${L.length}</span></div>${L.map(b => rhCard(b, k)).join('') || '<p class="meta lempty">Nothing here</p>'}</div>`;
+  const overdue = outToday.filter(b => Date.now() > Date.parse(String(b.lines[0].end).length > 10 ? b.lines[0].end + ':00+08:00' : b.lines[0].end + 'T12:00:00+08:00'));
+  const att = overdue.map(b => ['Overdue', `${esc(b.lines[0].label)} was due ${esc(rhTime(b.lines[0].end) || fmtD(rbDay(b.lines[0].end)))}. Call ${esc(rhName(b))}${b.customer.phone ? ' (' + esc(b.customer.phone) + ')' : ''}.`, 'neg'])
+    .concat(reqs.length ? [['Requests', `${reqs.length} booking request${reqs.length > 1 ? 's' : ''} waiting for your reply. They expire after 24 hours.`, '']] : [], back.length ? [['Cleaning', `${back.length} unit${back.length > 1 ? 's' : ''} to inspect or clean after return / check-out.`, 'warn']] : [], U.filter(u => u.it.active === false).length ? [['Maintenance', `${U.filter(u => u.it.active === false).map(u => esc(u.it.name)).join(', ')} switched off (maintenance).`, 'blue']] : []);
+  const avail = U.filter(u => u.kind !== 'tour' && u.it.active !== false && !inUse(u.it.id) && !tonight(u.it.id)).length, using = U.filter(u => u.kind !== 'tour' && (inUse(u.it.id) || tonight(u.it.id))).length, maint = U.filter(u => u.kind !== 'tour' && u.it.active === false).length, cleaning = back.length, totU = Math.max(1, avail + using + maint + cleaning);
+  $('#pbody').innerHTML = `<div class="hubhome"><div class="hubhead home"><div><h1>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${esc(String(MP.me.name || z.name).split(' ')[0])}</h1><p>${esc(new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }))}${oh && !oh.closed ? ' · Office open ' + esc(Pricing.t12(oh.open)) + ' – ' + esc(Pricing.t12(oh.close)) : ''}</p></div>
+      <div class="hubact"><button class="btn ghost" onclick="MP.tab='calendar';render()">Open calendar</button></div></div>
+    <div class="hkpis">${veh.length ? kpi('Vehicles out now', vOut + ' of ' + veh.length, Math.round(vOut / veh.length * 100) + '% in use', 'up') : ''}${rooms.length ? kpi('Rooms booked tonight', rOn + ' of ' + rooms.length, Math.round(rOn / rooms.length * 100) + '% occupancy', 'up') : ''}
+      ${kpi('Handovers today', pick + rets, pick + ' start' + (pick === 1 ? '' : 's') + ' · ' + rets + ' due back')}${kpi('Revenue this week', peso(rw), chg == null ? 'Bookings made this week' : (chg >= 0 ? '▲ ' : '▼ ') + Math.abs(chg) + '% vs last week', chg == null ? '' : chg >= 0 ? 'up' : 'down')}${kpi('Deposits to return', peso(deps), live.filter(b => R_IN.includes(b.status)).length + ' active booking' + (live.filter(b => R_IN.includes(b.status)).length === 1 ? '' : 's'))}</div>
+    <div class="hgrid"><div class="hmain"><div class="hsec"><h2>Today's handovers</h2>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['vehicles', 'Vehicles'], ['stays', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" onclick="MP.rhf='${k}';rhHome()">${l}</button>`).join('')}</div>` : ''}</div>
+      <div class="lboard">${col('start', rhHas('stay') && rhHas('rental') ? 'Pickups & check-ins' : rhHas('stay') ? 'Check-ins' : 'Pickups', startToday)}${col('out', rhHas('stay') && !rhHas('rental') ? 'Checking out today' : 'Out now · due back today', outToday)}${col('back', rhHas('stay') && !rhHas('rental') ? 'Checked out · clean' : 'Returned · inspect & clean', back)}</div></div>
+      <div class="hside"><div class="acard"><h3>Booking requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(rhName(b))} · ${esc(fmtD(rbDay(b.lines[0].start)))} – ${esc(fmtD(rbDay(b.lines[0].end)))}</span>${statusActions(b, actor())}</div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
+        <div class="acard"><h3>Units right now</h3>${[['Available', avail, '#2a9d8f'], ['Rented / in-house', using, '#3567b0'], ['Cleaning / inspect', cleaning, '#c98a12'], ['Maintenance', maint, '#d0587e']].map(([l, n, c]) => `<div class="rubar"><span>${l}</span><i><em style="width:${n / totU * 100}%;background:${c}"></em></i><b>${n}</b></div>`).join('')}</div>
+        <div class="acard"><h3>Needs your attention</h3>${att.map(a => `<div class="hatt"><b class="${a[2]}">${a[0]}</b> · ${a[1]}</div>`).join('') || '<p class="meta">All clear.</p>'}</div></div></div>
+    ${overdue[0] ? `<div class="hsoldbar overbar"><b>${esc(overdue[0].lines[0].label)} is overdue</b> · due ${esc(rhTime(overdue[0].lines[0].end) || fmtD(rbDay(overdue[0].lines[0].end)))}. ${overdue[0].customer.phone ? `<a href="tel:${esc(overdue[0].customer.phone)}">Call ${esc(rhName(overdue[0]))}</a>` : ''}</div>` : ''}</div>`;
+  wireCards($('#pbody')); goLiveCard();
+}
+
+/* ---------- Booking calendar (two weeks, one row per unit) ---------- */
+function rhCalendar() {
+  const U = rhUnits().filter(u => u.kind !== 'tour'), days = 14, d0 = MP.rcStart || PHT(), D = Array.from({ length: days }, (_, i) => Pricing.phDate(new Date(Date.parse(d0 + 'T00:00:00+08:00') + i * 864e5).toISOString())), f = MP.rcf2 || 'all';
+  if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'calendar') rhCalendar(); }).catch(() => {}); }
+  const fmtR = d => new Date(d + 'T00:00:00+08:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
+  $('#hubAct').innerHTML = `<button class="btn ghost sm" data-cnav="-7">‹</button><b class="rcrange">${fmtR(D[0])} – ${fmtR(D[days - 1])}, ${D[days - 1].slice(0, 4)}</b><button class="btn ghost sm" data-cnav="7">›</button>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}${isAdm() ? '<button class="btn ghost sm" id="rcBlock">Block dates</button>' : ''}`;
+  const bk = MP.bookings.filter(b => b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0);
+  const tone = b => b.status === 'Requested' || b.status === 'Awaiting Payment' ? 'req' : R_IN.includes(b.status) ? 'use' : R_BACK.includes(b.status) || b.status === 'Completed' ? 'done' : 'conf';
+  const row = u => { const id = u.it.id, segs = [];
+    bk.forEach(b => b.lines.forEach(l => { if (l.itemId !== id) return; let s = rbDay(l.start), e = rbDay(l.end); if (u.kind === 'rental') e = Pricing.phDate(new Date(Date.parse(e + 'T00:00:00+08:00') + 864e5).toISOString()); if (e <= D[0] || s > D[days - 1]) return; segs.push({ s, e, b, t: tone(b), label: rhName(b) + (b.status === 'Requested' ? ' (request)' : '') }); }));
+    ((MP.blocks || {})[id] || []).forEach(x => { const e = u.kind === 'rental' ? x.end.slice(0, 10) : x.end; if (e <= D[0] || x.start > D[days - 1]) return; segs.push({ s: x.start.slice(0, 10), e, t: 'blk', label: x.note || 'Blocked' }); });
+    const pos = d => Math.max(0, Math.min(days, D.indexOf(d) >= 0 ? D.indexOf(d) : d < D[0] ? 0 : days));
+    return `<div class="gcrow"><div class="gcname"><b>${esc(u.it.name)}</b><span>${u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' : (u.it.maxGuests ? u.it.maxGuests + ' guests · ' : '') + peso(u.it.rate) + '/night'}</span></div><div class="gctrack">${D.map(d => `<i class="${d === PHT() ? 'td' : ''}"></i>`).join('')}${segs.map(x => { const a = pos(x.s), e = pos(x.e); return e > a ? `<button class="gcbar ${x.t}" style="left:calc(${a} * var(--gcw));width:calc(${e - a} * var(--gcw) - 4px)" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : ''} title="${esc(x.label)}">${esc(x.label)}</button>` : ''; }).join('')}</div></div>`; };
+  const grp = (k, t) => U.filter(u => u.kind === k && (f === 'all' || f === k)).length ? `<div class="gcgrp">${t}</div>` + U.filter(u => u.kind === k).map(row).join('') : '';
+  $('#pbody').innerHTML = `<div class="gclegend"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="blk"></span>Blocked / maintenance</div>
+    <div class="gcwrap"><div class="acard gcard"><div class="gcscroll"><div class="gcgrid" style="--gcw:${100 / days}%"><div class="gchead"><div class="gcname">Unit</div><div class="gctrack">${D.map(d => { const x = new Date(d + 'T00:00:00+08:00'); return `<span class="${d === PHT() ? 'td' : ''}">${x.toLocaleDateString('en-PH', { weekday: 'short', timeZone: 'Asia/Manila' })}<b>${x.getUTCDate ? +d.slice(8) : ''}</b></span>`; }).join('')}</div></div>
+      ${grp('rental', 'Vehicles')}${grp('stay', 'Stays')}</div></div></div><div class="acard gcside" id="gcSide"><p class="meta">Tap a booking to see it here.</p></div></div>`;
+  const side = ref => { const b = MP.bookings.find(x => x.ref === ref); if (!b) return; const l = b.lines[0], dep = +(b.quote && b.quote.deposit) || 0;
+    $('#gcSide').innerHTML = `<span class="rkind ${b.kind}">${esc(b.status.toUpperCase())}</span><h3>${esc(b.customer.name)}</h3><p class="meta">${esc(l.label)}</p>
+      <div class="gcfacts"><div><span>${b.kind === 'stay' ? 'Check-in' : 'Pickup'}</span><b>${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ', ' + rhTime(l.start) : ''}</b></div><div><span>${b.kind === 'stay' ? 'Check-out' : 'Return'}</span><b>${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ', ' + rhTime(l.end) : ''}</b></div><div><span>Total</span><b>${peso(Rules.payable(b))}</b></div><div><span>Deposit</span><b>${dep ? peso(dep) : '–'}</b></div></div>
+      <p class="hint">${Rules.balanceDue(b) > 0.004 ? 'Balance ' + peso(Rules.balanceDue(b)) + ' to collect at ' + (b.kind === 'stay' ? 'check-in' : 'pickup') + '.' : 'Paid in full.'}${dep ? ' Deposit is collected at handover and refunded after inspection.' : ''}</p>
+      <button class="btn full" data-det="${esc(b.ref)}">Open booking</button><div class="row2 mt"><button class="btn ghost" onclick="Chat.open({ref:'${esc(b.ref)}'})">Message</button>${notStarted(b) && b.kind !== 'tour' ? `<button class="btn ghost" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkin' : 'pickup'}';render()">${b.kind === 'stay' ? 'Check in' : 'Start pickup'}</button>` : ''}</div>`; };
+  document.querySelectorAll('[data-gcb]').forEach(x => x.onclick = () => { document.querySelectorAll('.gcbar.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); side(x.dataset.gcb); if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth' }); });
+  document.querySelectorAll('[data-cnav]').forEach(x => x.onclick = () => { MP.rcStart = Pricing.phDate(new Date(Date.parse(D[0] + 'T00:00:00+08:00') + +x.dataset.cnav * 864e5).toISOString()); rhCalendar(); });
+  document.querySelectorAll('[data-cf]').forEach(x => x.onclick = () => { MP.rcf2 = x.dataset.cf; rhCalendar(); });
+  if ($('#rcBlock')) $('#rcBlock').onclick = () => { MP.cal = MP.cal || {}; blockSheet(U.map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })), PHT()); };
+}
+
+/* ---------- Bookings & handover ---------- */
+function rhBookings() {
+  const live = rhLive(), td = PHT(), groups = [['Requests', live.filter(b => b.status === 'Requested')], ['Waiting for payment', live.filter(b => b.status === 'Awaiting Payment')], ['Starting today or overdue', live.filter(b => notStarted(b) && rbDay(b.lines[0].start) <= td)],
+    ['In use / in-house', live.filter(b => R_IN.includes(b.status))], ['Returned · to inspect', live.filter(b => R_BACK.includes(b.status))], ['Upcoming', live.filter(b => notStarted(b) && rbDay(b.lines[0].start) > td)]];
+  $('#pbody').innerHTML = `<div class="hubtabs">${[['live', 'Active'], ['all', 'All bookings']].map(([k, l]) => `<button class="${(MP.rbv || 'live') === k ? 'on' : ''}" onclick="MP.rbv='${k}';rhBookings()">${l}</button>`).join('')}</div><div id="rbBody"></div>`;
+  if ((MP.rbv || 'live') === 'all') { const keep = $('#pbody').innerHTML; MP.view = MP.view === 'active' ? 'all' : MP.view; vOrders(); $('#pbody').insertAdjacentHTML('afterbegin', `<div class="hubtabs"><button onclick="MP.rbv='live';rhBookings()">Active</button><button class="on">All bookings</button></div>`); return; }
+  $('#rbBody').innerHTML = groups.filter(g => g[1].length).map(([t, L]) => `<h3 class="secttl">${t} <span class="hint">${L.length}</span></h3><div class="rblist">${L.map(b => { const l = b.lines[0], st = notStarted(b) && b.kind !== 'tour', inn = R_IN.includes(b.status) && b.kind !== 'tour';
+    return `<div class="acard rbrow"><div class="rbmain"><span class="rkind ${b.kind}">${rhKind(b)}</span><b>${esc(l.label)}</b><span>${esc(b.customer.name)} · ${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ' ' + rhTime(l.start) : ''} → ${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ' ' + rhTime(l.end) : ''} · ${esc(rhLen(l))}</span><span class="hint">#${esc(b.ref.split('-').pop())} · ${esc(b.status)} · ${peso(Rules.payable(b))}${Rules.balanceDue(b) > 0.004 ? ' · balance ' + peso(Rules.balanceDue(b)) : ''}</span></div>
+      <div class="rbact">${st ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkin' : 'pickup'}';render()">${b.kind === 'stay' ? 'Check in guest' : 'Start pickup'}</button>` : inn ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkout' : 'return'}';render()">${b.kind === 'stay' ? 'Check out guest' : 'Start return'}</button>` : statusActions(b, actor())}<button class="link" data-det="${esc(b.ref)}">Details</button></div></div>`; }).join('')}</div>`).join('') || `<div class="empty"><div class="big">${ic('cal', 40)}</div>No active bookings.</div>`;
+  wireCards($('#pbody'));
+}
+const H_STEPS = {
+  pickup: [['id', 'Check driver\'s license & ID', 'Name must match the booking. License must not be expired.', ['License photo', 'Valid ID photo', 'Not expired']], ['dep', 'Collect security deposit', 'Refunded after return inspection, minus any charges.', ['Cash', 'GCash', 'Card hold'], 'dep'],
+    ['insp', 'Inspect & photograph the vehicle', 'Walk around with the renter. Mark existing scratches so they aren\'t charged later.', ['Front', 'Back', 'Left', 'Right', 'Odometer', 'Fuel gauge']], ['fuel', 'Record fuel & odometer', 'Renter returns with the same fuel level.', null, 'fuel'],
+    ['sign', 'Renter agrees to the rental terms', 'They accepted the terms when booking. Go over the damage policy together.', ['Rental terms', 'Damage policy']], ['keys', 'Hand over keys & gear', 'Check everything listed is given.', 'inc']],
+  return: [['cond', 'Check the vehicle', 'Compare with the pickup photos.', ['Front', 'Back', 'Left', 'Right', 'No new damage']], ['fuel', 'Record fuel & odometer', 'Charge a fuel top-up if lower than at pickup.', null, 'fuel'], ['chg', 'Extra charges', 'Late return, fuel, cleaning or lost items. Taken from the deposit.', null, 'chg'],
+    ['gear', 'Keys & gear returned', '', 'inc'], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['Cash', 'GCash'], 'dep']],
+  checkin: [['id', 'Check guest ID', 'Name must match the booking.', ['Valid ID photo']], ['bal', 'Collect the balance', 'Anything not paid online yet.', ['Cash', 'GCash', 'Card'], 'bal'], ['dep', 'Collect security deposit', 'Refunded after check-out inspection.', ['Cash', 'GCash'], 'dep'],
+    ['tour', 'Show the room & house rules', 'Wi-Fi, check-out time, quiet hours.', ['Wi-Fi', 'Check-out time', 'House rules']], ['keys', 'Hand over keys', '', ['Room key', 'Gate key']]],
+  checkout: [['insp', 'Inspect the room', 'Check for damage and missing items.', ['Room', 'Bathroom', 'Linens', 'Minibar']], ['chg', 'Extra charges', 'Late check-out, extra guests, damage.', null, 'chg'], ['keys', 'Keys returned', '', ['Room key', 'Gate key']], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['Cash', 'GCash'], 'dep'], ['clean', 'Send to housekeeping', '', ['Housekeeping told']]]
+};
+function rhHandover() {
+  const b = MP.bookings.find(x => x.ref === MP.hRef); if (!b) { MP.tab = 'bookings'; return render(); }
+  const k = MP.hKind || (b.kind === 'stay' ? 'checkin' : 'pickup'), l = b.lines[0], unit = (b.kind === 'rental' ? CAT.rentals.units : CAT.stays).find(x => x.id === l.itemId) || {}, z = hubZ();
+  const prev = (b.handover || {})[k] || {}, S = MP.hs && MP.hs.ref === b.ref && MP.hs.k === k ? MP.hs : (MP.hs = { ref: b.ref, k, done: (prev.done || []).slice(), tags: (prev.tags || []).slice(), fuel: prev.fuel || '', odo: prev.odometer != null ? prev.odometer : (unit.odometer || ''), dm: prev.depositMethod || '', charges: (prev.charges || []).slice(), note: prev.note || '' });
+  const steps = H_STEPS[k].filter(s => !(s[0] === 'bal' && Rules.balanceDue(b) <= 0.004) && !((s[0] === 'dep' || s[0] === 'ref') && !(+(b.quote && b.quote.deposit) > 0))), dep = +(b.quote && b.quote.deposit) || 0, chTot = S.charges.reduce((t, c) => t + (+c.amount || 0), 0);
+  const inc = String(unit.includes || (b.kind === 'rental' ? 'Key, 2 helmets' : '')).split(/[,·\n]/).map(x => x.trim()).filter(Boolean).slice(0, 8);
+  const doneN = steps.filter(s => S.done.includes(s[0])).length, title = { pickup: 'Pickup', return: 'Return', checkin: 'Check-in', checkout: 'Check-out' }[k];
+  const kinds = b.kind === 'stay' ? [['checkin', 'Room check-in'], ['checkout', 'Room check-out']] : [['pickup', 'Vehicle pickup'], ['return', 'Vehicle return']];
+  $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / <a onclick="MP.tab='bookings';render()">Bookings</a> / #${esc(b.ref.split('-').pop())}</div><h1>${title} · ${esc(l.label)}</h1></div><div class="seg">${kinds.map(([x, t]) => `<button class="${k === x ? 'on' : ''}" onclick="MP.hKind='${x}';render()">${t}</button>`).join('')}</div></div>`;
+  const tagRow = (sid, list) => `<div class="htags">${list.map(t => `<button type="button" class="pchip ${S.tags.includes(sid + ':' + t) ? 'on' : ''}" data-htag="${esc(sid + ':' + t)}">${esc(t)}${S.tags.includes(sid + ':' + t) ? ' ✓' : ''}</button>`).join('')}</div>`;
+  const body = s => s[4] === 'fuel' ? `<div class="row2"><div class="field"><label>Fuel</label><select id="hFuel">${['', 'Full', '¾ tank', '½ tank', '¼ tank', 'Empty'].map(v => `<option ${S.fuel === v ? 'selected' : ''} value="${v}">${v || 'Choose'}</option>`).join('')}</select></div><div class="field"><label>Odometer (km)</label><input id="hOdo" type="number" min="0" value="${esc(S.odo)}"></div></div>${k === 'return' && (b.handover || {}).pickup ? `<p class="hint">At pickup: ${esc((b.handover.pickup.fuel || '–') + ' · ' + (b.handover.pickup.odometer !== '' ? b.handover.pickup.odometer + ' km' : '–'))}</p>` : ''}`
+    : s[4] === 'chg' ? `${S.charges.map((c, i) => `<div class="szrow"><span>${esc(c.label)}</span><b>${peso(c.amount)}</b><button class="xbtn" data-hcx="${i}">${ic('x')}</button></div>`).join('')}<div class="htags">${(z.charges || []).map((c, i) => `<button type="button" class="pchip" data-hca="${i}">+ ${esc(c.label)} ${peso(c.amount)}</button>`).join('')}<button type="button" class="pchip" data-hca="custom">+ Other</button></div>`
+    : s[4] === 'dep' ? `${s[0] === 'ref' ? `<p><b>Refund ${peso(Math.max(0, dep - chTot))}</b>${chTot ? ` (${peso(dep)} deposit − ${peso(chTot)} charges)` : ''}</p>` : `<p><b>${peso(dep)}</b> security deposit</p>`}${tagRow(s[0], s[3])}`
+    : s[4] === 'bal' ? `<p><b>${peso(Rules.balanceDue(b))}</b> balance</p>${tagRow(s[0], s[3])}` : s[3] === 'inc' ? tagRow(s[0], inc.length ? inc : ['Key']) : s[3] ? tagRow(s[0], s[3]) : '';
+  const files = [b.licenseFile && `<button type="button" class="pchip" onclick="viewUpload('${esc(b.licenseFile)}','License - ${esc(b.ref)}')">Open license photo</button>`, b.idFile && `<button type="button" class="pchip" onclick="viewUpload('${esc(b.idFile)}','ID - ${esc(b.ref)}')">Open ID photo</button>`].filter(Boolean).join('');
+  $('#pbody').innerHTML = `<div class="hgridh"><div class="acard"><div class="hsec"><h3>Handover checklist</h3><b class="hdone">${doneN} of ${steps.length} done</b></div><div class="hprog"><i style="width:${doneN / steps.length * 100}%"></i></div>
+      ${steps.map((s, i) => `<div class="hstep ${S.done.includes(s[0]) ? 'ok' : ''}"><button class="hnum" data-hstep="${s[0]}" aria-label="Mark step done">${S.done.includes(s[0]) ? '✓' : i + 1}</button><div><b>${s[1]}</b>${s[2] ? `<p class="hint">${s[2]}</p>` : ''}${s[0] === 'id' && files ? `<div class="htags">${files}</div>` : ''}${body(s)}</div></div>`).join('')}
+      <div class="field mt"><label>Note (optional)</label><input id="hNote" maxlength="300" value="${esc(S.note)}" placeholder="e.g. small scratch on the left mirror"></div><div class="err" id="hErr"></div>
+      <button class="btn full mt" id="hFinish" ${doneN < steps.length ? 'disabled' : ''}>${doneN < steps.length ? 'Finish all steps to continue' : 'Finish ' + title.toLowerCase()}</button></div>
+    <div><div class="acard"><div class="rcust"><span class="pflogo sm">${esc(String(b.customer.name || '?').split(' ').map(x => x.charAt(0)).slice(0, 2).join(''))}</span><div><b>${esc(b.customer.name)}</b><span class="hint">${MP.bookings.filter(x => x.email === b.email && x.bizId === b.bizId).length > 1 ? 'Returning customer' : 'First booking with you'}${b.customer.phone ? ' · ' + esc(b.customer.phone) : ''}</span></div>${b.customer.phone ? `<a class="btn ghost sm" href="tel:${esc(b.customer.phone)}">${ic('phone', 16)}</a>` : ''}</div>
+        <div class="gcfacts"><div><span>${b.kind === 'stay' ? 'Check-in' : 'Pickup'}</span><b>${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ', ' + rhTime(l.start) : ''}</b></div><div><span>${b.kind === 'stay' ? 'Check-out' : 'Return by'}</span><b>${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ', ' + rhTime(l.end) : ''}</b></div></div>
+        <p><b>${esc(l.label)}</b>${unit.plate ? ' · Plate ' + esc(unit.plate) : ''}${unit.odometer ? ' · ' + unit.odometer + ' km' : ''}</p></div>
+      <div class="acard"><h3>Payment</h3><div class="erow"><span>${esc(rhLen(l))} · ${esc(l.label)}</span><b>${peso(Rules.payable(b))}</b></div><div class="erow"><span>Paid ${b.payMethod === 'online' ? 'online' : 'so far'}</span><b class="neg">−${peso(Rules.paidNow(b))}</b></div>
+        ${Rules.balanceDue(b) > 0.004 ? `<div class="erow"><span>Balance to collect</span><b>${peso(Rules.balanceDue(b))}</b></div>` : ''}${dep && (k === 'pickup' || k === 'checkin') ? `<div class="erow"><span>Security deposit to collect</span><b>${peso(dep)}</b></div>` : ''}${chTot ? `<div class="erow"><span>Extra charges</span><b>${peso(chTot)}</b></div>` : ''}
+        <div class="erow tot"><b>${k === 'return' || k === 'checkout' ? 'Refund deposit' : 'Collect now'}</b><b>${peso(k === 'return' || k === 'checkout' ? Math.max(0, dep - chTot) : Rules.balanceDue(b) + dep)}</b></div></div></div></div>`;
+  const keep = () => { S.note = $('#hNote').value; if ($('#hFuel')) S.fuel = $('#hFuel').value; if ($('#hOdo')) S.odo = $('#hOdo').value; };
+  document.querySelectorAll('[data-hstep]').forEach(x => x.onclick = () => { keep(); const id = x.dataset.hstep; S.done = S.done.includes(id) ? S.done.filter(y => y !== id) : S.done.concat([id]); rhHandover(); });
+  document.querySelectorAll('[data-htag]').forEach(x => x.onclick = () => { keep(); const t = x.dataset.htag; S.tags = S.tags.includes(t) ? S.tags.filter(y => y !== t) : S.tags.concat([t]); const sid = t.split(':')[0]; if (!S.done.includes(sid) && S.tags.includes(t)) { const st = steps.find(s => s[0] === sid); if (st && (st[4] === 'dep' || st[4] === 'bal')) S.done.push(sid); } rhHandover(); });
+  document.querySelectorAll('[data-hca]').forEach(x => x.onclick = () => { keep(); if (x.dataset.hca === 'custom') { const lb = prompt('What is the charge for?'); if (!lb) return; const a = +prompt('Amount (₱)'); if (!(a > 0)) return; S.charges.push({ label: lb.slice(0, 60), amount: a }); } else { const c = z.charges[+x.dataset.hca]; S.charges.push({ label: c.label, amount: c.amount }); } rhHandover(); });
+  document.querySelectorAll('[data-hcx]').forEach(x => x.onclick = () => { keep(); S.charges.splice(+x.dataset.hcx, 1); rhHandover(); });
+  ['hFuel', 'hOdo'].forEach(id => { const e = $('#' + id); if (e) e.onchange = () => { keep(); if (S.fuel && String(S.odo) !== '' && !S.done.includes('fuel')) { S.done.push('fuel'); rhHandover(); } }; });
+  $('#hFinish').onclick = async () => { keep(); $('#hErr').textContent = ''; loading(true, 'Saving…');
+    const dm = S.tags.filter(t => /^(dep|ref):/.test(t)).map(t => t.split(':')[1])[0] || '';
+    try { await api('mHandover', { token: MP.token, ref: b.ref, kind: k, done: S.done, tags: S.tags, fuel: S.fuel, odometer: S.odo, depositMethod: dm, charges: S.charges, note: S.note });
+      const target = { pickup: 'Order Picked Up', return: 'Returned', checkin: 'Checked In', checkout: 'Checked Out' }[k];
+      if ((k === 'pickup' || k === 'checkin') && Rules.balanceDue(b) > 0.004 && Rules.flow(b).includes('Payment Collected') && b.status !== 'Payment Collected') await api('setStatus', { token: MP.token, ref: b.ref, status: 'Payment Collected', amount: Rules.balanceDue(b), note: 'Collected at ' + title.toLowerCase() });
+      if (b.status !== target) await api('setStatus', { token: MP.token, ref: b.ref, status: target, note: title + ' checklist done' + (S.charges.length ? ' · charges ' + S.charges.map(c => c.label + ' ' + peso(c.amount)).join(', ') : '') });
+      MP.hs = null; await reload(true); loading(false); toast(title + ' done'); MP.tab = 'home'; render();
+    } catch (x) { loading(false); $('#hErr').textContent = x.message; } };
+}
+
+/* ---------- Vehicles & rooms ---------- */
+function rhUnitsPage() {
+  const U = rhUnits(), kinds = [['rental', 'Vehicles'], ['stay', 'Rooms & stays'], ['tour', 'Tours & services']].filter(([k]) => U.some(u => u.kind === k)), tab = kinds.some(x => x[0] === MP.ut) ? MP.ut : kinds[0][0], L = U.filter(u => u.kind === tab), adm = isAdm();
+  const live = rhLive(), td = PHT(), stat = u => u.it.active === false ? ['bad', 'Maintenance'] : live.some(b => R_IN.includes(b.status) && b.lines.some(l => l.itemId === u.it.id)) ? ['blue', u.kind === 'stay' ? 'In-house' : 'Rented'] : ((MP.blocks || {})[u.it.id] || []).some(x => x.start.slice(0, 10) <= td && td < x.end.slice(0, 10)) ? ['warn', 'Blocked'] : ['ok', 'Available'];
+  if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'units') rhUnitsPage(); }).catch(() => {}); }
+  $('#hubAct').innerHTML = adm ? `<button class="btn" onclick="toast('New vehicles and rooms are added by Tara Romblon. Message us with the details and photos.')">${ic('plus', 14)} Add unit</button>` : '';
+  $('#phero').insertAdjacentHTML('beforeend', `<div class="hubtabs">${kinds.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="MP.ut='${k}';MP.usel=null;render()">${l} · ${U.filter(u => u.kind === k).length}</button>`).join('')}</div>`);
+  if (!L.some(u => u.it.id === MP.usel)) MP.usel = (L[0] || {}).it && L[0].it.id;
+  const sel = L.find(u => u.it.id === MP.usel), price = u => u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' + (u.it.hourlyRate ? ' · ' + peso(u.it.hourlyRate) + '/hr' : '') : u.kind === 'stay' ? peso(u.it.rate) + '/night' : peso(u.it.rate) + '/' + (u.it.rateUnit === 'group' ? 'group' : 'person');
+  const photo = u => (u.kind === 'stay' ? Pricing.stayPhotos(u.it)[0] : u.it.photo) || '';
+  $('#pbody').innerHTML = `<div class="ugrid"><div class="ucards">${L.map(u => { const s = stat(u); return `<button class="ucard ${u.it.id === MP.usel ? 'on' : ''}" data-usel="${esc(u.it.id)}"><span class="uph">${photo(u) ? `<img src="${esc(photo(u))}" alt="">` : 'PHOTO'}</span><span class="ubody"><span class="uhd"><b>${esc(u.it.name)}</b><span class="hbadge ${s[0]}">${s[1]}</span></span><span class="hint">${esc(u.it.desc || u.it.location || '')}${u.it.plate ? ' · ' + esc(u.it.plate) : ''}</span><b>${price(u)}</b></span></button>`; }).join('')}</div>
+    <div class="acard uedit" id="uEdit"></div></div>`;
+  if (sel) { const u = sel, it = u.it, s = stat(u), lf = LFIELDS[u.unit] || [], needs = it.needs || ['license', 'id', 'age18'];
+    $('#uEdit').innerHTML = `<div class="hsec"><h3>Edit · ${esc(it.name)}</h3><span class="hbadge ${s[0]}">${s[1]}</span></div>
+      <div class="uphotos">${(u.kind === 'stay' ? Pricing.stayPhotos(it) : [it.photo].filter(Boolean)).slice(0, 3).map(p => `<span><img src="${esc(p)}" alt=""></span>`).join('')}${adm ? (u.kind === 'stay' ? `<button class="uadd" onclick="galleryEditor('${esc(it.id)}', MP.token, () => render())">+ Photos</button>` : `<label class="uadd">+ Photo<input type="file" accept="image/*" hidden id="uPh"></label>`) : ''}</div>
+      ${u.kind === 'rental' ? `<div class="row2 mt"><div class="field"><label>Plate number</label><input id="uPlate" maxlength="20" value="${esc(it.plate || '')}" ${adm ? '' : 'disabled'}></div><div class="field"><label>Odometer (km)</label><input id="uOdo" type="number" min="0" value="${esc(it.odometer || '')}" ${adm ? '' : 'disabled'}></div></div>` : ''}
+      <div class="uflds">${lf.map(f => `<div class="field"><label>${f[1]}</label><input type="number" min="0" step="any" data-uf="${f[0]}" value="${esc(it[f[0]] == null ? '' : it[f[0]])}" ${adm ? '' : 'disabled'}></div>`).join('')}</div>
+      ${u.kind === 'rental' ? `<div class="field mt"><label>Renter must have</label><div class="pchips">${[['license', 'Driver\'s license'], ['id', 'Valid government ID'], ['age18', '18 years or older'], ['selfie', 'Selfie with ID'], ['address', 'Local address']].map(([k, l]) => `<button type="button" class="pchip ${needs.includes(k) ? 'on' : ''}" data-un="${k}" ${adm ? '' : 'disabled'}>${l}</button>`).join('')}</div></div>
+        <div class="field mt"><label>Included &amp; notes</label><textarea id="uInc" rows="2" maxlength="300" ${adm ? '' : 'disabled'} placeholder="e.g. 2 helmets, phone holder · return at the same fuel level · next service at 3,000 km">${esc(it.includes || '')}</textarea></div>` : ''}
+      ${u.kind === 'stay' ? `<label class="tog mt"><input type="checkbox" id="uIb" ${it.instantBook !== false ? 'checked' : ''} ${adm ? '' : 'disabled'}> Instant book (off: guests send a request you approve)</label>` : ''}
+      <div class="err" id="uErr"></div><div class="row2 mt"><button class="btn ghost" id="uMaint">${it.active === false ? 'Back in service' : 'Set to maintenance'}</button>${adm ? '<button class="btn" id="uSave">Save changes</button>' : ''}</div>`;
+    let need = needs.slice(); document.querySelectorAll('[data-un]').forEach(x => x.onclick = () => { need = need.includes(x.dataset.un) ? need.filter(y => y !== x.dataset.un) : need.concat([x.dataset.un]); x.classList.toggle('on'); });
+    $('#uMaint').onclick = async () => { try { await api('mAvailability', { token: MP.token, kind: u.unit, id: it.id, value: it.active === false }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); toast(it.active === false ? it.name + ' is back in service' : it.name + ' is off (maintenance). Customers can\'t book it.'); rhUnitsPage(); } catch (x) { toast(x.message); } };
+    const ph = $('#uPh'); if (ph) ph.onchange = async () => { const f = ph.files[0]; if (!f) return; loading(true, 'Uploading…'); try { await api('mPhoto', { token: MP.token, kind: u.unit, id: it.id, dataUrl: await resizeImage(f, 1400) }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Photo updated'); rhUnitsPage(); } catch (x) { loading(false); toast(x.message); } };
+    if ($('#uSave')) $('#uSave').onclick = async () => { const fields = {}; document.querySelectorAll('[data-uf]').forEach(x => { if (x.value !== '') fields[x.dataset.uf] = +x.value; });
+      if (u.kind === 'rental') Object.assign(fields, { plate: $('#uPlate').value.trim(), odometer: $('#uOdo').value, includes: $('#uInc').value.trim(), needs: need }); if (u.kind === 'stay') fields.instantBook = $('#uIb').checked;
+      loading(true, 'Saving…'); try { await api('mListing', { token: MP.token, kind: u.unit, id: it.id, fields }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Saved'); rhUnitsPage(); } catch (x) { loading(false); $('#uErr').textContent = x.message; } };
+  } else $('#uEdit').innerHTML = '<p class="meta">No listings yet. Tara Romblon adds your vehicles and rooms.</p>';
+  document.querySelectorAll('[data-usel]').forEach(x => x.onclick = () => { MP.usel = x.dataset.usel; rhUnitsPage(); if (matchMedia('(max-width: 1000px)').matches) $('#uEdit').scrollIntoView({ behavior: 'smooth' }); });
+}
+
+/* ---------- Rates, rules & policies ---------- */
+const POLICIES = { flexible: ['Flexible', 'Full refund up to 24 hours before pickup or check-in.'], moderate: ['Moderate', 'Full refund up to 3 days before. 50% refund after that.'], strict: ['Strict', '50% refund up to 7 days before. No refund after that.'] };
+const DEF_CHARGES = [{ label: 'Late return (vehicles)', unit: 'per hour, after 30-min grace', amount: 150 }, { label: 'Fuel top-up', unit: 'per ¼ tank short', amount: 120 }, { label: 'Lost key or helmet', unit: 'per item', amount: 800 }, { label: 'Cleaning (very dirty)', unit: 'vehicle or room', amount: 500 }, { label: 'Late check-out (rooms)', unit: 'per hour, if not approved', amount: 300 }, { label: 'Extra guest', unit: 'per night, above capacity', amount: 500 }];
+const DEF_RULES = ['Vehicle renters must be 18+ with a valid driver\'s license (motorcycle code for scooters)', 'One valid government ID for every booking', 'Vehicles stay on the island. No ferry crossings without written approval', 'Room guests: quiet hours 10 PM – 7 AM · no smoking indoors'];
+async function rhRules() {
+  let info; $('#pbody').innerHTML = '<p class="meta">Loading…</p>'; try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const z = info.business, U = rhUnits(), stay0 = CAT.stays.find(s => s.bizId === z.id) || {}, H = z.hours || {}, mon = H.mon || { open: '07:00', close: '20:00' };
+  const R = MP.rr && MP.rr.id === z.id ? MP.rr : (MP.rr = { id: z.id, policy: z.cancelPolicy || 'moderate', charges: (z.charges && z.charges.length ? z.charges : DEF_CHARGES.filter(c => (rhHas('rental') || !/vehicle|fuel|helmet/i.test(c.label)) && (rhHas('stay') || !/room|guest/i.test(c.label)))).map(c => Object.assign({}, c)), rules: (z.rentRules && z.rentRules.length ? z.rentRules : DEF_RULES).slice(), refund: z.depositRefund || '24h', closures: (z.closures || []).map(c => Object.assign({}, c)) });
+  const tsel = (id, v) => `<select id="${id}">${HALF.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select>`;
+  const deps = k => { const L = U.filter(u => u.kind === k).map(u => +u.it.deposit || 0).filter(Boolean); return L.length ? (Math.min(...L) === Math.max(...L) ? peso(L[0]) : peso(Math.min(...L)) + ' – ' + peso(Math.max(...L))) : '–'; };
+  $('#hubAct').innerHTML = `<button class="btn" id="rrSave">Save policies</button>`;
+  $('#pbody').innerHTML = `<div class="pfgrid"><div>
+    <div class="acard"><h3>Office hours &amp; handover times</h3><div class="pf3 rr4"><div class="field"><label>Office open (daily)</label><div class="hshift">${tsel('rrO', mon.open)}<span>–</span>${tsel('rrC', mon.close)}</div></div>
+      ${rhHas('stay') ? `<div class="field"><label>Room check-in from</label><input id="rrIn" value="${esc(stay0.checkInTime || '2:00 PM')}"></div><div class="field"><label>Room check-out by</label><input id="rrOut" value="${esc(stay0.checkOutTime || '12:00 NN')}"></div>` : ''}</div>
+      <p class="hint">Office hours apply every day. For different hours per day, use the Store hours settings. Each rental day is 24 hours from pick-up.</p></div>
+    <div class="acard"><h3>Cancellation policy</h3><div class="rpol">${Object.keys(POLICIES).map(k => `<button type="button" class="ptype ${R.policy === k ? 'on' : ''}" data-pol="${k}"><b>${POLICIES[k][0]}</b><span>${POLICIES[k][1]}</span></button>`).join('')}</div><p class="hint">Shown to customers on your listings and in booking emails.</p></div>
+    <div class="acard"><h3>Extra charges</h3><p class="hint">Taken from the deposit at return or check-out, with a note shown to the customer.</p><div class="rcharges">${R.charges.map((c, i) => `<div class="rchg"><div><input data-chl="${i}" value="${esc(c.label)}" maxlength="60"><input data-chu="${i}" value="${esc(c.unit || '')}" maxlength="60" placeholder="per hour, per item…"></div><input data-cha="${i}" type="number" min="0" value="${esc(c.amount)}"><button class="xbtn" data-chx="${i}">${ic('x')}</button></div>`).join('')}</div><button class="link" id="chAdd">+ Add a charge</button></div></div>
+    <div><div class="acard"><div class="hsec"><h3>Office closures</h3><button class="link" id="rcAdd">+ Add</button></div>${R.closures.map((c, i) => `<div class="hhol"><span class="hdate"><small>${esc(new Date(c.from + 'T00:00:00+08:00').toLocaleDateString('en-PH', { month: 'short', timeZone: 'Asia/Manila' }).toUpperCase())}</small>${+c.from.slice(8)}</span><div><b>${esc(c.name || 'Office closed')}</b><span class="hint">${esc(fmtD(c.from))}${c.to !== c.from ? ' – ' + esc(fmtD(c.to)) : ''} · no pickups or check-ins</span></div><span class="hbadge bad">Closed</span><button class="xbtn" data-rcx="${i}">${ic('x')}</button></div>`).join('') || '<p class="meta">No closures. Customers can\'t start a booking on a closed day.</p>'}
+        <p class="hint mt">Peak-season pricing (e.g. +20% at Christmas) is coming soon.</p></div>
+      <div class="acard"><h3>Deposits</h3><div class="row2">${rhHas('rental') ? `<div class="field"><label>Vehicles</label><input value="${deps('rental')}" disabled></div>` : ''}${rhHas('stay') ? `<div class="field"><label>Rooms</label><input value="${deps('stay')}" disabled></div>` : ''}</div>
+        <div class="field mt"><label>Refund within</label><select id="rrRef">${[['now', 'At return / check-out'], ['24h', '24 hours after return'], ['3d', '3 days after return'], ['7d', '7 days after return']].map(([k, l]) => `<option value="${k}" ${R.refund === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><p class="hint">Deposits are set per vehicle or room in ${esc(rhNoun())} and paid in the store.</p></div>
+      <div class="acard"><h3>Who can ${rhHas('rental') ? 'rent' : 'book'}</h3>${R.rules.map((r, i) => `<div class="rrule">${ic('check', 15)}<input data-rr="${i}" value="${esc(r)}" maxlength="160"><button class="xbtn" data-rrx="${i}">${ic('x')}</button></div>`).join('')}<button class="link" id="rrAdd">+ Add a rule</button></div></div></div><div class="err" id="rrErr"></div>`;
+  const keep = () => { document.querySelectorAll('[data-chl]').forEach(x => R.charges[+x.dataset.chl].label = x.value); document.querySelectorAll('[data-chu]').forEach(x => R.charges[+x.dataset.chu].unit = x.value); document.querySelectorAll('[data-cha]').forEach(x => R.charges[+x.dataset.cha].amount = x.value); document.querySelectorAll('[data-rr]').forEach(x => R.rules[+x.dataset.rr] = x.value); R.refund = $('#rrRef').value; };
+  document.querySelectorAll('[data-pol]').forEach(x => x.onclick = () => { keep(); R.policy = x.dataset.pol; rhRules(); });
+  $('#chAdd').onclick = () => { keep(); R.charges.push({ label: '', unit: '', amount: '' }); rhRules(); };
+  document.querySelectorAll('[data-chx]').forEach(x => x.onclick = () => { keep(); R.charges.splice(+x.dataset.chx, 1); rhRules(); });
+  $('#rrAdd').onclick = () => { keep(); R.rules.push(''); rhRules(); };
+  document.querySelectorAll('[data-rrx]').forEach(x => x.onclick = () => { keep(); R.rules.splice(+x.dataset.rrx, 1); rhRules(); });
+  $('#rcAdd').onclick = () => { keep(); openSheet(`<div class="sbody"><h2>Close the office</h2><div class="row2 mt"><div class="field"><label>From</label><input type="date" id="ocF" min="${PHT()}"></div><div class="field"><label>To</label><input type="date" id="ocT" min="${PHT()}"></div></div><div class="field mt"><label>Name (optional)</label><input id="ocN" maxlength="60" placeholder="e.g. Christmas Day"></div><div class="err" id="ocE"></div><button class="btn full mt" id="ocGo">Add closure</button></div>`);
+    $('#ocGo').onclick = () => { const f = $('#ocF').value, t = $('#ocT').value || f; if (!f || t < f) { $('#ocE').textContent = 'Check the dates.'; return; } R.closures.push({ from: f, to: t, name: $('#ocN').value.trim() }); closeSheet(); rhRules(); toast('Added. Tap Save policies to keep it.'); }; };
+  document.querySelectorAll('[data-rcx]').forEach(x => x.onclick = () => { keep(); R.closures.splice(+x.dataset.rcx, 1); rhRules(); });
+  $('#rrSave').onclick = async () => { keep(); const hours = {}; ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].forEach(d => hours[d] = { open: $('#rrO').value, close: $('#rrC').value, closed: false });
+    loading(true, 'Saving…'); try { await api('mSaveStore', { token: MP.token, fields: { name: z.name, hours, cancelPolicy: R.policy, charges: R.charges.filter(c => String(c.label).trim()), rentRules: R.rules.filter(r => String(r).trim()), depositRefund: R.refund, bizClosures: R.closures, checkInTime: $('#rrIn') ? $('#rrIn').value : undefined, checkOutTime: $('#rrOut') ? $('#rrOut').value : undefined } });
+      const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); MP.rr = null; loading(false); toast('Policies saved'); rhRules(); } catch (x) { loading(false); $('#rrErr').textContent = x.message; toast(x.message); } };
+}
+
+/* ---------- Promotions (listing discounts) ---------- */
+function rhPromos() {
+  const U = rhUnits(), on = U.filter(u => +u.it.promoPct > 0), live = MP.bookings.filter(b => b.kind !== 'food' && Rules.confirmed(b));
+  const types = [['pct', '% off listings', 'e.g. 15% off scooters or a room', 'on'], ['long', 'Long-rental discount', '% off for 7+ days or nights', 'soon'], ['early', 'Early bird', 'Reward guests who book far ahead', 'soon'], ['last', 'Last-minute deal', 'Fill empty units for tonight', 'soon'], ['bundle', 'Bundle', 'Room + scooter', 'soon'], ['voucher', 'Voucher codes', hubZ().acceptCodes ? 'You accept Tara Romblon codes' : 'Codes made by Tara Romblon', 'go']];
+  $('#pbody').innerHTML = `<div class="ptypes">${types.map(t => `<button class="ptype ${t[3]} ${t[0] === 'pct' ? 'on' : ''}" ${t[3] === 'soon' ? 'disabled' : ''} ${t[0] === 'voucher' ? `onclick="MP.tab='settings';MP.hset='payments';render()"` : ''}><b>${t[1]}</b><span>${t[3] === 'soon' ? 'Coming soon' : t[2]}</span></button>`).join('')}</div>
+    <div class="pgrid"><div class="acard"><h3>Running now</h3><div class="tscroll"><table class="btable ptable"><tr><th>Listing</th><th>Discount</th><th>Bookings</th><th>Revenue</th><th>On</th></tr>${on.map(u => { const B = live.filter(b => b.lines.some(l => l.itemId === u.it.id)); return `<tr><td><b>${esc(u.it.name)}</b></td><td>−${u.it.promoPct}%</td><td>${B.length}</td><td>${peso(B.reduce((t, b) => t + Rules.gross(b), 0))}</td><td><label class="toggle"><input type="checkbox" checked data-pend2="${esc(u.unit + '|' + u.it.id)}"><span></span></label></td></tr>`; }).join('') || '<tr><td colspan="5" class="meta">No discounts running. Create one on the right.</td></tr>'}</table></div><p class="hint mt">Bookings and revenue count all confirmed bookings of the listing. You fund listing discounts.</p></div>
+      <div class="acard"><h3>New promo · % off</h3><div class="row2 mt"><div class="field"><label>Discount (%)</label><input id="rpP" type="number" min="1" max="90" value="15"></div><div class="field"><label>Applies to</label><select id="rpTo">${[['all', 'All vehicles and rooms'], ...(rhHas('rental') ? [['rental', 'All vehicles']] : []), ...(rhHas('stay') ? [['stay', 'All rooms & stays']] : []), ...U.map(u => [u.it.id, u.it.name])].map(([k, l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('')}</select></div></div>
+        <div class="field mt"><label>How customers will see it</label><div class="pprev" id="rpPrev"></div></div><p class="hint">The discount shows on the listing until you switch it off.</p><div class="err" id="rpErr"></div><button class="btn full mt" id="rpGo">Launch promo</button></div></div>`;
+  const pick = () => { const t = $('#rpTo').value; return U.filter(u => t === 'all' ? u.kind !== 'tour' : t === 'rental' || t === 'stay' ? u.kind === t : u.it.id === t); };
+  const prev = () => { const u = pick()[0], p = Math.min(90, Math.max(0, +$('#rpP').value || 0)); if (!u) return; const base = u.kind === 'rental' ? +u.it.dailyRate : +u.it.rate; $('#rpPrev').innerHTML = `<span class="m3ph">${u.it.photo ? `<img src="${esc(u.it.photo)}" alt="">` : ''}</span><div><b>${esc(u.it.name)}</b><span><span class="was">${peso(base)}</span> ${peso(Pricing.off(base, p))}/${u.kind === 'rental' ? 'day' : 'night'} · ${esc(hubZ().name || '')}</span></div><span class="promo">-${p}%</span>`; };
+  $('#rpP').oninput = $('#rpTo').onchange = prev; prev();
+  $('#rpGo').onclick = async () => { const p = +$('#rpP').value, L = pick(); if (!(p >= 1 && p <= 90)) { $('#rpErr').textContent = 'Discount must be 1 to 90%.'; return; } loading(true, 'Launching…');
+    try { for (const u of L) await api('mListing', { token: MP.token, kind: u.unit, id: u.it.id, fields: { promoPct: p } }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast(p + '% off on ' + L.length + ' listing' + (L.length > 1 ? 's' : '')); rhPromos(); } catch (x) { loading(false); $('#rpErr').textContent = x.message; } };
+  document.querySelectorAll('[data-pend2]').forEach(x => x.onchange = async () => { const [k, id] = x.dataset.pend2.split('|'); if (!confirm('End this discount?')) { x.checked = true; return; } try { await api('mListing', { token: MP.token, kind: k, id, fields: { promoPct: 0 } }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); toast('Discount ended'); rhPromos(); } catch (e) { toast(e.message); x.checked = true; } });
+}
+
+/* ---------- Earnings (with deposits and upcoming bookings) ---------- */
+async function rhEarnings() {
+  await vEarnings();
+  const live = rhLive(), deps = live.filter(b => R_IN.includes(b.status)), td = PHT(), d30 = Pricing.phDate(new Date(Date.now() + 30 * 864e5).toISOString()), up = live.filter(b => notStarted(b) && rbDay(b.lines[0].start) <= d30);
+  const g = document.querySelector('.egrid'); if (g) { g.classList.add('e4'); g.children[1].insertAdjacentHTML('afterend', `<div class="ecard"><span>Deposits you're holding</span><b>${peso(deps.reduce((t, b) => t + (+(b.quote && b.quote.deposit) || 0), 0))}</b><small>${deps.length} active booking${deps.length === 1 ? '' : 's'} · not part of your earnings</small></div><div class="ecard"><span>Upcoming confirmed bookings</span><b>${peso(up.reduce((t, b) => t + Rules.gross(b), 0))}</b><small>Next 30 days · paid out after each rental ends</small></div>`); g.children[1].remove(); }
 }
 
 </script>

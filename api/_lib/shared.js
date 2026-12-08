@@ -660,7 +660,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208085616';
+var BUILD_ID = '20261208104638';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1147,6 +1147,9 @@ function createCore(env) {
       if (!st.staysLive && p.lines.some(function (l) { return l.type === 'stay'; })) err('Stays are coming soon. For now you can rent a scooter or order food.');
       if (!st.toursLive && p.lines.some(function (l) { return l.type === 'tour'; })) err('Things to do are coming soon. For now you can rent a scooter or order food.');
       var all = Pricing.booking(cat, p.lines); if (all.error) err(all.error);
+      all.lines.forEach(function (l) { var zb = biz(cat, l.bizId); if (zb && zb.hidden) err((zb.name || 'This business') + ' is not taking bookings right now.');
+        var d0 = String(l.start).slice(0, 10), cl = ((zb && zb.closures) || []).filter(function (c) { return c.from <= d0 && d0 <= c.to; })[0];
+        if (cl) err((zb.name || 'The office') + ' is closed on ' + d0 + (cl.name ? ' (' + cl.name + ')' : '') + ' for pick-ups and check-ins. Please choose another start date.'); });
       var hasRental = all.lines.some(function (l) { return l.type === 'rental'; });
       if (hasRental && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');
       /* stays that need the host's approval, and every rental (the shop checks the driver's license), are sent as a request first (no payment yet) */
@@ -2154,12 +2157,19 @@ function createCore(env) {
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
       if (/^\d{2}:\d{2}$/.test(h.open2) && /^\d{2}:\d{2}$/.test(h.close2)) { if (!(h.open2 >= z.hours[d].close && z.hours[d].close > z.hours[d].open)) err('The second shift on ' + d + ' must start after the first one ends.'); z.hours[d].open2 = h.open2; z.hours[d].close2 = h.close2; } }); }
     /* store profile & settings (Merchant Hub) */
-    var CUIS = ['Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
+    var CUIS = ['Scooter rental', 'Car rental', 'Rooms', 'Whole homes', 'Beachfront', 'Island tours', 'Long stays', 'Budget stays', 'Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Free port pickup', '24/7 roadside help', 'Self check-in', 'Pet-friendly rooms', 'Pay cash at pickup', 'Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
     if (f.priceRange != null) { var pr0 = Math.floor(+f.priceRange || 0); if (pr0 < 0 || pr0 > 3) err('Choose a price range.'); if (pr0) z.priceRange = pr0; else delete z.priceRange; }
     if (Array.isArray(f.cuisines)) { var cu = f.cuisines.filter(function (c, k, a) { return CUIS.indexOf(c) >= 0 && a.indexOf(c) === k; }); if (cu.length > 3) err('Pick up to 3 categories.'); z.cuisines = cu; }
     if (Array.isArray(f.features)) z.features = f.features.filter(function (c, k, a) { return FEAT.indexOf(c) >= 0 && a.indexOf(c) === k; });
     if (f.taxReg != null) z.taxReg = f.taxReg === 'vat' ? 'vat' : 'nonvat';
     if (f.tin != null) { var tin = String(f.tin).replace(/\D/g, ''); if (tin && !(tin.length === 9 || tin.length === 12 || tin.length === 14)) err('Enter the TIN as 000-000-000-000.'); z.tin = tin; }
+    if (f.cancelPolicy != null) z.cancelPolicy = ['flexible', 'moderate', 'strict'].indexOf(f.cancelPolicy) >= 0 ? f.cancelPolicy : 'moderate';
+    if (f.depositRefund != null) z.depositRefund = ['now', '24h', '3d', '7d'].indexOf(f.depositRefund) >= 0 ? f.depositRefund : '24h';
+    if (Array.isArray(f.charges)) { if (f.charges.length > 20) err('Up to 20 extra charges.'); z.charges = f.charges.map(function (c) { var a = +c.amount; if (!str(c.label, 60)) err('Name each extra charge.'); if (!(a >= 0)) err((c.label || 'Extra charge') + ': enter an amount.'); return { label: str(c.label, 60), unit: str(c.unit, 60), amount: Math.round(a * 100) / 100 }; }); }
+    if (Array.isArray(f.rentRules)) z.rentRules = f.rentRules.map(function (x) { return str(x, 160); }).filter(Boolean).slice(0, 12);
+    if (f.bizHidden != null) { if (f.bizHidden) z.hidden = true; else delete z.hidden; }
+    if (Array.isArray(f.bizClosures)) { var td0 = Pricing.phDate(), dd = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }; if (f.bizClosures.length > 30) err('Up to 30 closures.');
+      z.closures = f.bizClosures.map(function (c) { var from = dd(c.from), to = dd(c.to) || from; if (!from || to < from) err('Check the closure dates.'); return { from: from, to: to, name: str(c.name, 60), note: str(c.note, 120) }; }).filter(function (c) { return c.to >= td0; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; }); }
     if (f.notifyPrefs) { z.notifyPrefs = {}; ['orders', 'updates', 'stock', 'summary', 'payout'].forEach(function (k) { if (f.notifyPrefs[k] === false) z.notifyPrefs[k] = false; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
@@ -2349,11 +2359,12 @@ function createCore(env) {
     return { item: it };
   };
   /* business documents: kept privately; Tara Romblon checks them */
-  var BDOCS = [['registration', 'DTI or SEC registration'], ['permit', 'Mayor\'s / business permit', true], ['bir', 'BIR Certificate of Registration (2303)'], ['sanitary', 'Sanitary permit', true], ['bank', 'Bank account proof']];
+  var BDOCS = [['registration', 'DTI or SEC registration'], ['permit', 'Mayor\'s / business permit', true], ['bir', 'BIR Certificate of Registration (2303)'], ['sanitary', 'Sanitary permit', true, 'food'], ['orcr', 'Vehicle OR/CR & insurance', true, 'rental'], ['dot', 'DOT accreditation (optional)', true, 'stay'], ['bank', 'Bank account proof']];
   A.mDocs = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {}, d = z.docs || {};
     var app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === who.bizId || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {};
-    return { docs: BDOCS.map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
+    var kinds = { food: !!Pricing.store(cat, who.bizId), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === who.bizId; }), stay: cat.stays.some(function (x) { return x.bizId === who.bizId; }) };
+    return { docs: BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
   };
   A.mDocUpload = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
@@ -2363,6 +2374,18 @@ function createCore(env) {
     await env.db.kvPut('catalog', cat);
     await event('application', z.name + ' uploaded ' + k[1] + ' - please check it', ['super'], '', who.bizId, ['super'], 'Document to check: ' + z.name, z.name + ' uploaded "' + k[1] + '"' + (p.exp ? ' (expires ' + p.exp + ')' : '') + '. Check it in Super Admin.', who.email);
     return { ok: true };
+  };
+  /* handover checklists (vehicle pickup / return, room check-in / check-out): what was checked, deposit, fuel & odometer, extra charges */
+  A.mHandover = async function (p) {
+    var who = await auth(p.token, 'merchant'), b = await getB(p.ref); if (b.bizId !== who.bizId) err('Not allowed.');
+    if (['pickup', 'return', 'checkin', 'checkout'].indexOf(p.kind) < 0) err('Unknown handover.');
+    var ch = (Array.isArray(p.charges) ? p.charges : []).slice(0, 10).map(function (c) { var a = +c.amount; if (!(a > 0)) err('Enter the amount of each extra charge.'); return { label: str(c.label, 60), amount: Math.round(a * 100) / 100 }; });
+    var h = { at: now(), by: who.name || who.email, done: (p.done || []).map(function (x) { return str(x, 40); }).slice(0, 20), tags: (p.tags || []).map(function (x) { return str(x, 40); }).slice(0, 40),
+      fuel: str(p.fuel, 20), odometer: p.odometer === '' || p.odometer == null ? '' : Math.max(0, Math.floor(+p.odometer || 0)), depositMethod: str(p.depositMethod, 20), charges: ch, note: str(p.note, 300) };
+    b.handover = b.handover || {}; b.handover[p.kind] = h;
+    if (h.odometer !== '' && b.kind === 'rental') { var cat = await catalog(), u = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === (b.lines[0] || {}).itemId; })[0]; if (u && h.odometer >= (+u.odometer || 0)) { u.odometer = h.odometer; await env.db.kvPut('catalog', cat); } }
+    b.updated = now(); await env.db.put(T.book, b);
+    return { booking: strip(b) };
   };
   /* close the store for good: a request to Tara Romblon (the final payout is settled first) */
   A.mCloseRequest = async function (p) {
@@ -2483,6 +2506,9 @@ function createCore(env) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId), f = p.fields || {};
     if (!it || !EDITABLE[p.kind]) err('Listing not found.');
     if (p.kind === 'stay' && f.instantBook != null) it.instantBook = !!f.instantBook;   /* off = guests send a request the host approves first */
+    if (f.plate != null) it.plate = str(f.plate, 20); if (f.includes != null) it.includes = str(f.includes, 300);
+    if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
+    if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
     EDITABLE[p.kind].forEach(function (k) {
       if (f[k] == null || f[k] === '') return;
       var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.');
