@@ -483,6 +483,9 @@ function vCalSync() {
   const keys = groups.flatMap(g => g[2].map(x => x[0])); if (ICAL && !ICAL.stays.some(x => keys.includes(x.id))) ICAL = null;
   icalFill();
 }
+function pinTop() { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hdrH', h.offsetHeight + 'px'); }
+window.addEventListener('resize', () => pinTop());
+window.addEventListener('scroll', () => { const t = document.querySelector('.menutop'); if (!t) return; const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdrH')) || 64; t.classList.toggle('stuck', t.getBoundingClientRect().top <= top + 1); }, { passive: true });
 const foldTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function menuFilter() {
   const words = foldTxt(MP.mq).trim().split(/\s+/).filter(Boolean), cat = MP.mcat || 'all'; let shown = 0, total = 0;
@@ -543,7 +546,7 @@ function vListings() {
     ${units.length ? `<div class="acard"><h3>Rental units</h3>${units.map(x => adm ? otherRow('unit', x, x.name, peso(x.dailyRate) + ' / day · ' + peso(x.hourlyRate) + ' / extra hour') : staffRow('unit', x, x.name, peso(x.dailyRate) + ' / day')).join('')}</div>` : ''}
     ${tours.length ? `<div class="acard"><h3>Tours & services</h3>${tours.map(x => adm ? otherRow('tour', x, x.name, peso(x.rate) + ' / ' + (x.rateUnit === 'group' ? 'group' : 'person')) : staffRow('tour', x, x.name, peso(x.rate))).join('')}</div>` : ''}
     ${!F && !stays.length && !units.length && !tours.length ? '<div class="empty">No listings yet. Ask Beyond Tech Solutions to add your listings.</div>' : ''}
-    ${adm && (F || stays.length || units.length || tours.length) ? `<div class="savebar ${dirty ? 'dirty' : ''}" id="ldBar"><span id="ldMsg">${dirty ? 'You have unsaved changes' : 'All changes saved'}</span><div class="err" id="ldErr"></div>${F && nItems > 6 ? `<span class="ldadd"><button class="btn ghost sm" id="mAdd2" type="button" title="Add menu item" aria-label="Add menu item">${ic('plus', 14)} Item</button><button class="btn ghost sm" data-newcat type="button" title="Add category" aria-label="Add category">${ic('plus', 14)} Category</button></span>` : ''}<button class="btn ghost" id="ldDiscard" ${dirty ? '' : 'disabled'}>Discard</button><button class="btn" id="ldSave" ${dirty ? '' : 'disabled'}>Save all changes</button></div>` : ''}`;
+    ${adm && (F || stays.length || units.length || tours.length) ? `<div class="savebar ${dirty ? 'dirty' : ''}" id="ldBar"><span id="ldMsg">${dirty ? 'You have unsaved changes' : 'All changes saved'}</span><div class="err" id="ldErr"></div><button class="btn ghost" id="ldDiscard" ${dirty ? '' : 'disabled'}>Discard</button><button class="btn" id="ldSave" ${dirty ? '' : 'disabled'}>Save all changes</button></div>` : ''}`;
   const fresh = async () => { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); };
   const mark = () => { const d = ldDirty(), bar = $('#ldBar'); if (!bar) return; bar.classList.toggle('dirty', !!d); $('#ldMsg').textContent = d ? 'You have unsaved changes' : 'All changes saved'; $('#ldSave').disabled = $('#ldDiscard').disabled = !d; };
   document.querySelectorAll('[data-av]').forEach(cb => cb.onchange = async () => {
@@ -574,7 +577,7 @@ function vListings() {
       $('#ncOk').onclick = go; $('#ncName').onkeydown = e => { if (e.key === 'Enter') go(); }; setTimeout(() => $('#ncName').focus(), 50);
     }
     if ($('#cAdd')) { $('#cAdd').onclick = addCat; $('#cNew').onkeydown = e => { if (e.key === 'Enter') addCat(); }; }
-    document.querySelectorAll('#mAdd, #mAdd2').forEach(btn => btn.onclick = () => { MP.mq = ''; D.items.push({ id: '', name: '', desc: '', catId: viewedCat() || (cats[0] || {}).id || '', price: '', promoPct: '', available: true }); vListings(); const r = document.querySelectorAll('.mrow'), last = r[r.length - 1]; if (last) { last.scrollIntoView({ block: 'center' }); last.querySelector('input').focus(); } });
+    document.querySelectorAll('#mAdd').forEach(btn => btn.onclick = () => { MP.mq = ''; D.items.push({ id: '', name: '', desc: '', catId: viewedCat() || (cats[0] || {}).id || '', price: '', promoPct: '', available: true }); vListings(); const r = document.querySelectorAll('.mrow'), last = r[r.length - 1]; if (last) { last.scrollIntoView({ block: 'center' }); last.querySelector('input').focus(); } });
     if ($('#ldDiscard')) $('#ldDiscard').onclick = () => { MP.ld = null; vListings(); toast('Changes discarded'); };
     if ($('#ldSave')) $('#ldSave').onclick = async () => {
       const base = listingDraft(), items = D.items.filter(x => !x.removed);
@@ -597,6 +600,8 @@ function vListings() {
       } catch (e) { loading(false); await fresh().catch(() => {}); $('#ldErr').textContent = e.message; }
     };
   }
+  /* the Add menu item / Add category row stays pinned just under the app header while scrolling the menu */
+  pinTop();
   /* menu search + category filter (rows are shown / hidden in place, so typing keeps focus) */
   if ($('#mfq')) {
     let tq; $('#mfq').oninput = e => { clearTimeout(tq); tq = setTimeout(() => { MP.mq = e.target.value; $('#mfqx').hidden = !MP.mq; menuFilter(); }, 100); };
