@@ -660,7 +660,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208110713';
+var BUILD_ID = '20261208111448';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -949,6 +949,10 @@ function createCore(env) {
     });
     return out;
   }
+  /* which site a calendar link belongs to, for labels in the merchant's booking calendar */
+  function icsSrc(u) { var h = ''; try { h = new URL(String(u).replace(/^webcal:/i, 'https:')).hostname.toLowerCase(); } catch (x) { return 'Other calendar'; }
+    var m = [['airbnb', 'Airbnb'], ['booking.com', 'Booking.com'], ['vrbo', 'Vrbo'], ['homeaway', 'Vrbo'], ['google', 'Google Calendar'], ['agoda', 'Agoda'], ['klook', 'Klook'], ['expedia', 'Expedia'], ['tripadvisor', 'Tripadvisor'], ['outlook', 'Outlook'], ['icloud', 'iCloud']].filter(function (x) { return h.indexOf(x[0]) >= 0; })[0];
+    return m ? m[1] : h.replace(/^www\./, ''); }
   async function icalData(force) {
     var d = (await env.db.kvGet('ical')) || {}; if (!env.fetchText) return d;
     var t = Date.parse(now()), ids = Object.keys(d).filter(function (id) { return (d[id].urls || []).length; });
@@ -957,7 +961,7 @@ function createCore(env) {
     await env.cache.put('icslock', '1', 60);
     for (var i = 0; i < stale.length; i++) {
       var id = stale[i], evs = [], errs = [];
-      var got = await Promise.all(d[id].urls.map(function (u, j) { return env.fetchText(u).then(function (txt) { return parseIcs(txt); }, function (x) { errs.push((j + 1) + ': ' + String(x.message || x).slice(0, 80)); return []; }); }));   /* a listing's links download together */
+      var got = await Promise.all(d[id].urls.map(function (u, j) { return env.fetchText(u).then(function (txt) { return parseIcs(txt).map(function (e) { e.src = icsSrc(u); return e; }); }, function (x) { errs.push((j + 1) + ': ' + String(x.message || x).slice(0, 80)); return []; }); }));   /* a listing's links download together */
       got.forEach(function (g) { evs = evs.concat(g); });
       d[id].synced = now(); d[id].error = errs.join(' · ');
       if (evs.length || !errs.length) d[id].events = evs.filter(function (e) { return e.end >= env.today(); }).slice(0, 400);
@@ -2860,7 +2864,7 @@ function createCore(env) {
     var force = !sync ? null : sync === true ? true : calItem(cat, String(sync)) ? String(sync) : null;
     if (sync && force === null) { for (var i = 0; i < mine.length; i++) await icalData(mine[i].id); }
     var d = force ? await icalData(force) : ((await env.db.kvGet('ical')) || {});
-    return { live: !!env.fetchText, stays: mine.map(function (s) { var x = d[s.id] || {}; return { id: s.id, kind: s.kind, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
+    return { live: !!env.fetchText, stays: mine.map(function (s) { var x = d[s.id] || {}; return { id: s.id, kind: s.kind, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), events: (x.urls || []).length ? (x.events || []).map(function (e) { return Object.assign({}, e, { src: e.src || ((x.urls || []).length === 1 ? icsSrc(x.urls[0]) : 'Other calendar') }); }) : [], exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
   };
   A.adminSaveIcal = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), it = calItem(cat, String(p.stayId || '')); if (!it) err('Listing not found.');
