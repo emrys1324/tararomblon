@@ -656,6 +656,30 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     for (const r of [os, op, po]) await api('setStatus', { token: pm2, ref: r.refs[0], status: 'Cancelled' });
     Object.assign(PF(), keepF, { items: keep }); ['busyUntil', 'minOrder', 'packFee', 'preorder'].forEach(k => delete PF()[k]); }
 
+
+  console.log('Store hours: split shifts, holidays & special hours, last order, longer pauses, extra prep time');
+  { const kvC = () => DB.kv.find(r => r.key === 'catalog').value, PF = () => Pricing.store(kvC(), 'pahuway'), Z = () => kvC().businesses.find(z => z.id === 'pahuway');
+    const keepZ = JSON.parse(JSON.stringify(Z().hours || null)), keepF = JSON.parse(JSON.stringify(Object.assign({}, PF(), { items: undefined })));
+    const H = { mon: { open: '07:00', close: '14:00', open2: '16:00', close2: '22:00' } }, at = hm => '2026-12-07T' + hm + ':00+08:00';   /* Dec 7 2026 is a Monday */
+    assert(Pricing.hoursOpen(H, new Date(at('10:00')).toISOString()) && !Pricing.hoursOpen(H, new Date(at('15:00')).toISOString()) && Pricing.hoursOpen(H, new Date(at('17:30')).toISOString()), 'split shift: open in both shifts, closed in the break');
+    assert(Pricing.nextOpen(H, new Date(at('15:00')).toISOString()) === '4:00 PM', 'during the break the store says it opens again at 4:00 PM');
+    await fails('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', hours: { mon: { open: '07:00', close: '14:00', open2: '13:00', close2: '20:00' } } } }, /second shift/);
+    const F1 = Object.assign({}, PF(), { open: true, alwaysOpen: false, lastOrderMin: 30 }), cat1 = { businesses: [{ id: 'pahuway', hours: H }], foods: [F1] };
+    assert(Pricing.storeNow(cat1, F1, new Date(at('13:45')).toISOString()).lastOrder && Pricing.storeNow(cat1, F1, new Date(at('13:00')).toISOString()).open, 'last order 30 minutes before closing');
+    F1.closures = [{ from: '2026-12-07', to: '2026-12-07', type: 'closed', name: 'Holiday', msg: 'Back tomorrow!' }]; const c1 = Pricing.storeNow(cat1, F1, new Date(at('10:00')).toISOString());
+    assert(!c1.open && /closed today \(Holiday\)\. Back tomorrow!/.test(c1.msg), 'holiday closure overrides the weekly hours, with the store\'s message');
+    F1.closures = [{ from: '2026-12-07', type: 'hours', open: '07:00', close: '12:00', name: 'Short day' }];
+    assert(Pricing.storeNow(cat1, F1, new Date(at('11:45')).toISOString()).open === false && Pricing.storeNow(cat1, F1, new Date(at('12:30')).toISOString()).open === false && Pricing.storeNow(cat1, F1, new Date(at('09:00')).toISOString()).open, 'special hours: open only in the short window (with the last-order cut-off)');
+    const tom = Pricing.phDate(new Date(Date.now() + 864e5).toISOString()), past = Pricing.phDate(new Date(Date.now() - 3 * 864e5).toISOString());
+    await fails('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', closures: [{ from: tom, type: 'hours', open: '15:00', close: '09:00' }] } }, /opening and closing time/);
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', closures: [{ from: tom, to: tom, type: 'closed', name: 'Fiesta' }, { from: past, type: 'closed' }], lastOrderMin: 15, prepPlus: 10 } });
+    assert(PF().closures.length === 1 && PF().closures[0].name === 'Fiesta' && PF().lastOrderMin === 15 && PF().prepPlus === 10, 'closures saved (past ones dropped), last order and extra prep time saved');
+    await fails('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', prepPlus: 7 } }, /0, 10, 20 or 30/);
+    await ok('mBusy', { token: pm2, minutes: 180 }); assert(Date.parse(PF().busyUntil) - Date.now() > 170 * 6e4, 'pause for 3 hours');
+    await ok('mBusy', { token: pm2, minutes: 'eod' }); assert(Pricing.phDate(PF().busyUntil) === Pricing.phDate(), 'pause for the rest of the day (until midnight)');
+    await ok('mBusy', { token: pm2, minutes: 0 });
+    Object.assign(PF(), keepF); ['closures', 'lastOrderMin', 'prepPlus', 'busyUntil'].forEach(k => { if (keepF[k] === undefined) delete PF()[k]; }); Z().hours = keepZ; }
+
   console.log('Customer accounts with passwords');
   await ok('sendOtp', { email: 'old@mail.com' }); const oldTok = (await ok('verifyOtp', { email: 'old@mail.com', code: lastCode('old@mail.com') })).token;
   await ok('saveProfile', { token: oldTok, profile: { name: 'Old Customer', phone: '0917 000 1111', address: 'Poblacion, San Agustin' } });

@@ -63,7 +63,7 @@
   function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n || 200); }
   function cleanBank(b) { b = b || {}; return { accountName: str(b.accountName, 120), bank: str(b.bank, 80), accountNo: str(b.accountNo, 40), notes: str(b.notes, 200) }; }
   /* preparation minutes for delivery estimates: the store's own (Merchant → Settings) or the platform default */
-  function prepFor(cat, bizId) { var z = biz(cat, bizId), st = settings(cat); return z && z.prepMin != null ? +z.prepMin : st.prepMin == null ? 15 : +st.prepMin; }
+  function prepFor(cat, bizId) { var z = biz(cat, bizId), st = settings(cat), F = Pricing.store(cat, bizId); return (z && z.prepMin != null ? +z.prepMin : st.prepMin == null ? 15 : +st.prepMin) + (F && +F.prepPlus || 0); }   /* busy mode adds prep time */
   /* where each module lives: its own address when set (MERCHANT_URL, RIDER_URL, ADMIN_URL), else a path on the app's address */
   /* invite email for a user added to a business (or as Super Admin / rider): who added them, their role, how to log in the first time */
   async function sendInvite(u, role, bizId, by, existing) {

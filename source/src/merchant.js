@@ -54,6 +54,8 @@ async function reload(quiet) {
   loading(false);
 }
 function render() {
+  if (isFoodStore() && typeof hubRender === 'function') return hubRender();   /* food stores: the Merchant Hub layout */
+  document.body.classList.remove('hub');
   const unread = MP.threads.filter(t => Chat.unread(t)).length;
   const cal = hasCal() ? [['calendar', 'cal', 'Calendar']] : [];
   const stayBiz = CAT.stays.some(x => x.bizId === MP.me.bizId) && !Pricing.store(CAT, MP.me.bizId), ordT = stayBiz ? ['orders', 'bed', 'Bookings'] : ['orders', 'receipt', isAdm() ? 'Orders & bookings' : 'Orders'];   /* stays hosts see Bookings */
@@ -587,6 +589,10 @@ function bulkPrice(D, cats, after) {
     if (a === 'nosale') L.forEach(x => { x.promoPct = ''; x.saleFrom = ''; x.saleTo = ''; });
     closeSheet(); after(); toast(L.length + ' item' + (L.length === 1 ? '' : 's') + ' changed. Tap Save all changes to keep it.'); };
 }
+/* what the app sends to save one menu item (mMenu) */
+const menuPayload = x => ({ id: x.id, name: x.name, desc: x.desc, catId: x.catId, price: x.price, promoPct: x.promoPct, available: x.available,
+          stock: x.stock, stock0: x.id ? x.stock0 : undefined, lowAt: x.lowAt, dailyStock: x.dailyStock, maxPerOrder: x.maxPerOrder, cost: x.cost, saleFrom: x.saleFrom, saleTo: x.saleTo, sched: { days: x.days, from: x.from, to: x.to },
+          tags: x.tags, prepMin: x.prepMin, pack: x.pack, only: x.only, sizes: x.sizes, combo: x.combo, pairs: x.pairs });
 const ldDirty = () => MP.ld && JSON.stringify(MP.ld) !== MP.ld0;
 window.addEventListener('beforeunload', e => { if (ldDirty()) { e.preventDefault(); e.returnValue = ''; } });
 /* Calendar sync tab: one card per stay, rental unit and tour (import other calendars, export ours) */
@@ -783,9 +789,7 @@ function vListings() {
       if (removed && !confirm('Remove ' + removed + ' menu item' + (removed > 1 ? 's' : '') + '? Customers will no longer see ' + (removed > 1 ? 'them' : 'it') + '.')) return;
       loading(true, 'Saving…');
       try {
-        if (F && (JSON.stringify(D.items) !== JSON.stringify(base.items) || JSON.stringify(D.cats) !== JSON.stringify(base.cats))) await api('mMenu', { token: MP.token, categories: D.cats, items: items.map(x => ({ id: x.id, name: x.name, desc: x.desc, catId: x.catId, price: x.price, promoPct: x.promoPct, available: x.available,
-          stock: x.stock, stock0: x.id ? x.stock0 : undefined, lowAt: x.lowAt, dailyStock: x.dailyStock, maxPerOrder: x.maxPerOrder, cost: x.cost, saleFrom: x.saleFrom, saleTo: x.saleTo, sched: { days: x.days, from: x.from, to: x.to },
-          tags: x.tags, prepMin: x.prepMin, pack: x.pack, only: x.only, sizes: x.sizes, combo: x.combo, pairs: x.pairs })) });
+        if (F && (JSON.stringify(D.items) !== JSON.stringify(base.items) || JSON.stringify(D.cats) !== JSON.stringify(base.cats))) await api('mMenu', { token: MP.token, categories: D.cats, items: items.map(menuPayload) });
         for (const k in D.other) {
           const [kind, x] = k.split('|'), now = D.other[k], was = base.other[k]; if (!was) continue;
           const fields = {}; LFIELDS[kind].forEach(f => { if (now[f[0]] !== was[f[0]]) fields[f[0]] = now[f[0]]; });

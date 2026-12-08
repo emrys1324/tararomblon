@@ -83,7 +83,7 @@ function progressBar(b, staff) {
 function pickupLine(b) { const d = new Date(b.pickupAt), same = d.toDateString() === new Date().toDateString(); return `<div class="peta pre">${ic('cal', 14)} Scheduled pick-up <b>${same ? 'today' : d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</b></div>`; }
 /* estimated delivery time window for a food delivery (customers, merchants and riders) */
 function etaLine(b) {
-  const z = typeof CAT !== 'undefined' && CAT && (CAT.businesses || []).find(x => x.id === b.bizId), e = Rules.deliveryEta(b, z && z.prepMin != null ? z.prepMin : (typeof CAT !== 'undefined' && CAT && CAT.settings || {}).prepMin); if (!e) return '';
+  const z = typeof CAT !== 'undefined' && CAT && (CAT.businesses || []).find(x => x.id === b.bizId), e = Rules.deliveryEta(b, (z && z.prepMin != null ? +z.prepMin : +((typeof CAT !== 'undefined' && CAT && CAT.settings || {}).prepMin) || 15) + (+((typeof CAT !== 'undefined' && Pricing.store(CAT, b.bizId)) || {}).prepPlus || 0)); if (!e) return '';
   if (e.arrived) return `<div class="peta">${ic('home', 14)} The rider is at the customer's location</div>`;
   const t = m => new Date(Date.now() + m * 6e4).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
   return `<div class="peta" data-eta>${ic('clock', 14)} Estimated delivery <b>${t(e.lo)}–${t(e.hi)}</b> <span>(about ${e.lo}–${e.hi} min)</span></div>`;
@@ -435,12 +435,12 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
   /* phones: a bottom bar with the first items (all of them when 5 or fewer) and More for the rest */
   const short = s => { s = s.split(' & ')[0].trim(); return s.length > 11 ? s.split(' ')[0] : s; };
   const bottomBar = t => {
-    const bar = document.getElementById('pbnav'); if (!bar) return; const all = [...t.querySelectorAll('button')], fit = all.length <= 5 ? all : all.slice(0, 4), more = all.length > 5;
-    const onMore = more && all.slice(4).some(b => b.classList.contains('on'));
+    const bar = document.getElementById('pbnav'); if (!bar) return; const all = [...t.querySelectorAll('button')], pref = all.filter(b => +b.dataset.bn).sort((a, b) => a.dataset.bn - b.dataset.bn), fit = pref.length ? pref.slice(0, 4) : all.length <= 5 ? all : all.slice(0, 4), more = all.length > fit.length;
+    const onMore = more && all.filter(b => fit.indexOf(b) < 0).some(b => b.classList.contains('on'));
     bar.style.setProperty('--n', fit.length + (more ? 1 : 0));
-    bar.innerHTML = fit.map((b, i) => { const svg = b.querySelector('svg'), badge = b.querySelector('i'), lab = b.textContent.replace(badge ? badge.textContent : '', '').trim();
+    bar.innerHTML = fit.map((b, i) => { const svg = b.querySelector('svg'), badge = b.querySelector('i'), lab = b.dataset.short || b.textContent.replace(badge ? badge.textContent : '', '').trim();
       return `<button type="button" class="${b.classList.contains('on') ? 'on' : ''}" data-pb="${i}">${svg ? svg.outerHTML : ''}<span>${esc(short(lab))}</span>${badge ? `<i>${esc(badge.textContent)}</i>` : ''}</button>`; }).join('')
-      + (more ? `<button type="button" class="${onMore ? 'on' : ''}" data-pbmore aria-controls="sidenav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span>${(() => { const n = all.slice(4).reduce((t, b) => t + (parseInt((b.querySelector('i') || {}).textContent, 10) || 0), 0); return n ? `<i>${n > 99 ? '99+' : n}</i>` : all.slice(4).some(b => b.querySelector('i')) ? '<i class="dot"></i>' : ''; })()}</button>` : '');
+      + (more ? `<button type="button" class="${onMore ? 'on' : ''}" data-pbmore aria-controls="sidenav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span>${(() => { const n = all.filter(b => fit.indexOf(b) < 0).reduce((t, b) => t + (parseInt((b.querySelector('i') || {}).textContent, 10) || 0), 0); return n ? `<i>${n > 99 ? '99+' : n}</i>` : all.filter(b => fit.indexOf(b) < 0).some(b => b.querySelector('i')) ? '<i class="dot"></i>' : ''; })()}</button>` : '');
     bar.querySelectorAll('[data-pb]').forEach(x => x.onclick = () => fit[+x.dataset.pb].click());
     const m = bar.querySelector('[data-pbmore]'); if (m) m.onclick = () => sideNav(!document.body.classList.contains('sn-open'));
   };

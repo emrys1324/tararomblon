@@ -141,12 +141,16 @@ var Pricing = {
     if (!hours) return true; var c = Pricing.phClock(iso), h = hours[c.day], DY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], y = hours[DY[(c.dow + 6) % 7]];
     if (y && !y.closed && y.close <= y.open && c.hm < y.close) return true;   /* still open from last night (closes after midnight) */
     if (!h || h.closed) return false;
-    return h.close > h.open ? c.hm >= h.open && c.hm < h.close : c.hm >= h.open;
+    if (h.close > h.open ? c.hm >= h.open && c.hm < h.close : c.hm >= h.open) return true;
+    return !!(h.open2 && h.close2 && c.hm >= h.open2 && (h.close2 > h.open2 ? c.hm < h.close2 : true));   /* split shift: a second opening the same day */
   },
+  /* holidays & special hours set by the store (override the weekly hours for those dates) */
+  special: function (F, iso) { var d = Pricing.phDate(iso); return ((F && F.closures) || []).filter(function (x) { return x.from <= d && d <= (x.to || x.from); })[0] || null; },
   /* next opening as text, e.g. "8:00 AM" (today) or "Mon 8:00 AM" */
   nextOpen: function (hours, iso) {
     if (!hours) return ''; var c = Pricing.phClock(iso), DY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); };
-    for (var i = 0; i < 8; i++) { var d = DY[(c.dow + i) % 7], h = hours[d]; if (!h || h.closed) continue; if (i === 0 && c.hm >= h.open) continue;
+    for (var i = 0; i < 8; i++) { var d = DY[(c.dow + i) % 7], h = hours[d]; if (!h || h.closed) continue;
+      if (i === 0 && c.hm >= h.open) { if (h.open2 && c.hm < h.open2) return fmt(h.open2); continue; }
       return (i === 0 ? '' : i === 1 ? 'tomorrow ' : d.charAt(0).toUpperCase() + d.slice(1) + ' ') + fmt(h.open); }
     return '';
   },
@@ -156,7 +160,16 @@ var Pricing = {
     if (F.open === false) return { open: false, manual: true, msg: (F.storeName || 'This store') + ' is not accepting orders right now.' };
     var bu = Pricing.busy(F, iso); if (bu) return { open: false, busy: true, until: bu, next: Pricing.t12(Pricing.phClock(bu).hm), msg: (F.storeName || 'This store') + ' is very busy right now. Orders open again at ' + Pricing.t12(Pricing.phClock(bu).hm) + '.' };
     var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
-    if (F.alwaysOpen || F.deliveryAnyTime || !H || Pricing.hoursOpen(H, iso)) return { open: true };
+    var nm = F.storeName || 'This store', sp = Pricing.special(F, iso), hm = Pricing.phClock(iso).hm, later = new Date((iso ? Date.parse(iso) : Date.now()) + (+F.lastOrderMin || 0) * 6e4).toISOString(), why = sp ? (sp.name ? ' (' + sp.name + ')' : '') + '.' + (sp.msg ? ' ' + sp.msg : '') : '.';
+    if (sp && sp.type === 'closed') return { open: false, closed: true, special: sp, msg: nm + ' is closed today' + why };
+    if (sp && sp.type === 'hours') {
+      if (hm < sp.open) return { open: false, closed: true, special: sp, next: Pricing.t12(sp.open), msg: nm + ' opens at ' + Pricing.t12(sp.open) + ' today' + why };
+      if (hm >= sp.close || (+F.lastOrderMin > 0 && Pricing.phClock(later).hm >= sp.close && Pricing.phDate(later) === Pricing.phDate(iso))) return { open: false, closed: true, special: sp, msg: nm + ' has special hours today (' + Pricing.t12(sp.open) + '–' + Pricing.t12(sp.close) + ') and is closed now' + why };
+      return { open: true, special: sp };
+    }
+    if (F.alwaysOpen || F.deliveryAnyTime || !H) return { open: true };
+    if (Pricing.hoursOpen(H, iso)) { if (!(+F.lastOrderMin > 0) || Pricing.hoursOpen(H, later)) return { open: true };
+      var nx0 = Pricing.nextOpen(H, later); return { open: false, closed: true, lastOrder: true, next: nx0, msg: nm + ' takes its last orders ' + F.lastOrderMin + ' minutes before closing.' + (nx0 ? ' It opens again ' + (/^\d/.test(nx0) ? 'at ' : '') + nx0 + '.' : '') }; }
     var nx = Pricing.nextOpen(H, iso);
     return { open: false, closed: true, next: nx, msg: (F.storeName || 'This store') + ' is closed now.' + (nx ? ' It opens ' + (/^\d/.test(nx) ? 'at ' : '') + nx + '.' : '') };
   },

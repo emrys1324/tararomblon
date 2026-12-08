@@ -99,7 +99,8 @@
     var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
     if (f.rentalPickupAt !== undefined) z.rentalPickupAt = geo(f.rentalPickupAt);
     if (f.rentalReturnAt !== undefined) z.rentalReturnAt = geo(f.rentalReturnAt);
-    if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' }; }); }
+    if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
+      if (/^\d{2}:\d{2}$/.test(h.open2) && /^\d{2}:\d{2}$/.test(h.close2)) { if (!(h.open2 >= z.hours[d].close && z.hours[d].close > z.hours[d].open)) err('The second shift on ' + d + ' must start after the first one ends.'); z.hours[d].open2 = h.open2; z.hours[d].close2 = h.close2; } }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
     if (f.prepMin != null && f.prepMin !== '') { var pm = Math.round(+f.prepMin); if (!(pm >= 0 && pm <= 180)) err('Preparation time must be 0 to 180 minutes.'); z.prepMin = pm; }
@@ -120,6 +121,15 @@
       if (f.dailyEmail != null) st.dailyEmail = !!f.dailyEmail;
       if (f.minOrder != null) { var mo = f.minOrder === '' ? 0 : +f.minOrder; if (!(mo >= 0) || mo > 99999) err('Minimum order must be 0 or more.'); if (mo) st.minOrder = Math.round(mo * 100) / 100; else delete st.minOrder; }
       if (f.packFee != null) { var pf = f.packFee === '' ? 0 : +f.packFee; if (!(pf >= 0) || pf > 999) err('Packaging fee must be 0 to 999.'); if (pf) st.packFee = Math.round(pf * 100) / 100; else delete st.packFee; }
+      if (f.lastOrderMin != null) { var lo = Math.floor(+f.lastOrderMin || 0); if ([0, 15, 30, 45, 60].indexOf(lo) < 0) err('Choose when the last order is taken.'); if (lo) st.lastOrderMin = lo; else delete st.lastOrderMin; }
+      if (f.prepPlus != null) { var pp2 = Math.floor(+f.prepPlus || 0); if ([0, 10, 20, 30].indexOf(pp2) < 0) err('Extra prep time must be 0, 10, 20 or 30 minutes.'); if (pp2) st.prepPlus = pp2; else delete st.prepPlus; }
+      if (Array.isArray(f.closures)) { var dt = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }, hm2 = function (v) { v = String(v || ''); return /^([01]\d|2[0-4]):[0-5]\d$/.test(v) ? v : ''; };
+        if (f.closures.length > 40) err('Up to 40 holidays and special days.');
+        st.closures = f.closures.map(function (c) { var from = dt(c.from), to = dt(c.to) || from; if (!from) err('Choose the date of each holiday or special day.'); if (to < from) err('A closure ends before it starts.');
+          var o = { id: str(c.id, 20) || ('c' + Math.random().toString(36).slice(2, 8)), from: from, to: to, type: c.type === 'hours' ? 'hours' : 'closed', name: str(c.name, 60), msg: str(c.msg, 160) };
+          if (o.type === 'hours') { o.open = hm2(c.open); o.close = hm2(c.close); if (!o.open || !o.close || o.close <= o.open) err((o.name || from) + ': enter the opening and closing time.'); }
+          return o; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+        var today0 = Pricing.phDate(); st.closures = st.closures.filter(function (c) { return c.to >= today0; }); }
       if (f.preorder != null) st.preorder = { enabled: !!f.preorder.enabled, days: Math.min(7, Math.max(0, Math.floor(+f.preorder.days || 0))) };
       if (z.hours) st.hours = hoursText(z.hours); }
     if (f.checkInTime || f.checkOutTime) cat.stays.forEach(function (x) { if (x.bizId === z.id) { if (f.checkInTime) x.checkInTime = str(f.checkInTime, 20); if (f.checkOutTime) x.checkOutTime = str(f.checkOutTime, 20); } });
@@ -279,7 +289,8 @@
   /* busy mode: no new orders for 15 / 30 / 60 minutes (0 = take orders again now) */
   A.mBusy = async function (p) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), F = Pricing.store(cat, who.bizId); if (!F) err('This business has no menu.');
-    var m = Math.floor(+p.minutes || 0); if ([0, 15, 30, 45, 60, 90, 120].indexOf(m) < 0) err('Choose 15, 30 or 60 minutes.');
+    var m = p.minutes === 'eod' ? Math.max(1, Math.round((Date.parse(Pricing.phDate() + 'T23:59:00+08:00') - Date.parse(now())) / 6e4)) : Math.floor(+p.minutes || 0);   /* "rest of day" = until midnight */
+    if (p.minutes !== 'eod' && [0, 15, 30, 45, 60, 90, 120, 180].indexOf(m) < 0) err('Choose 15, 30 or 60 minutes.');
     if (m) F.busyUntil = new Date(Date.parse(now()) + m * 6e4).toISOString(); else delete F.busyUntil;
     await env.db.kvPut('catalog', cat);
     await event('listing', F.storeName + (m ? ' is busy: new orders paused for ' + m + ' minutes (by ' + (who.name || who.email) + ')' : ' is taking orders again (busy mode ended by ' + (who.name || who.email) + ')'), ['biz:' + who.bizId, 'super'], '', who.bizId, [], '', '', who.email);

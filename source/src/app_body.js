@@ -1067,7 +1067,7 @@ async function googlePicker(elId, F, setPin, fallback) {
 /* ================= CHECKOUT: FOOD ================= */
 /* pre-order pick-up times: every 30 minutes inside opening hours, from prep time from now, today (and up to N days ahead) */
 function pickupSlots(F) {
-  const z = bizRec(F.bizId) || {}, prep = Math.max(z.prepMin != null ? +z.prepMin : ((CAT.settings || {}).prepMin != null ? +CAT.settings.prepMin : 15), ...cart.food.map(l => +((F.items.find(i => i.id === l.itemId) || {}).prepMin) || 0));
+  const z = bizRec(F.bizId) || {}, prep = (+F.prepPlus || 0) + Math.max(z.prepMin != null ? +z.prepMin : ((CAT.settings || {}).prepMin != null ? +CAT.settings.prepMin : 15), ...cart.food.map(l => +((F.items.find(i => i.id === l.itemId) || {}).prepMin) || 0));
   const days = Math.min(7, Math.max(0, +(F.preorder || {}).days || 0)), lastDay = Pricing.phDate(new Date(Date.now() + days * 864e5).toISOString()), bu = Pricing.busy(F);
   let t = Math.ceil((Date.now() + prep * 6e4) / 18e5) * 18e5; const out = [];
   for (let k = 0; k < 400 && out.length < 60; k++, t += 18e5) {
