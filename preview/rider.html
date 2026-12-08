@@ -1207,6 +1207,18 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .udesc{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.umeta{font-size:12.5px;color:var(--navy);font-weight:600}
 .ufoot{margin-top:auto;padding-top:10px;border-top:1px solid var(--marble-2);display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.ufoot b{font-size:15px}.ufoot span{font-size:12.5px;color:var(--mute)}
 @media(max-width:760px){.ucards{grid-template-columns:1fr 1fr;gap:10px}.uph{height:auto}.ubody{padding:10px}.uname{font-size:14.5px}.udesc{display:none}.ufoot b{font-size:13.5px}.ufoot{flex-direction:column;gap:2px;align-items:flex-start}.uph .hbadge{top:6px;left:6px;font-size:11px;padding:3px 8px}}
+/* booking calendar: month view */
+#hubAct .seg{margin-right:4px}.gclegend .done,.mbar.done,.mli.done i{background:#8a93a1}
+.mtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px}.mtools select{border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff;font-size:14.5px;max-width:260px}.mstats{margin-left:auto;font-size:14px;color:var(--mute)}.mstats b{color:var(--ink)}
+.mcal{padding:0;overflow:hidden;margin:0}.mhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line);background:var(--marble)}.mhead span{padding:8px 10px;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--mute);text-transform:uppercase}
+.mweek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:30px repeat(var(--ml),26px) 22px;row-gap:3px;position:relative;border-bottom:1px solid var(--marble-2);min-height:calc(30px + var(--ml) * 29px + 22px)}.mweek:last-child{border-bottom:0}
+.mday{grid-row:1 / -1;border:0;border-left:1px solid var(--marble-2);background:none;text-align:left;padding:6px 8px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;min-width:0}.mday:first-child{border-left:0}.mday:hover{background:rgba(238,122,53,.04)}
+.mday em{font-style:normal;font-weight:700;font-size:14px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;margin:-2px 0 0 -4px}.mday.out em{color:#b9b3a8}.mday.out{background:rgba(0,0,0,.015)}.mday.td em{background:var(--coral);color:#fff}.mday.sel{background:var(--sun-l)}.mday small{font-size:11.5px;font-weight:700;color:var(--coral-d)}
+.mbar{position:relative;z-index:1;margin:0 3px;border:0;border-radius:7px;color:#fff;font-size:12.5px;padding:0 8px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;cursor:pointer;min-width:0;text-align:left}.mbar b{font-weight:700}.mbar span{opacity:.8;overflow:hidden;text-overflow:ellipsis}
+.mbar.conf{background:#13305a}.mbar.use{background:#3567b0}.mbar.req{background:#fff4dd;color:#8a5a00;border:1.5px dashed #c98a12}.mbar.blk{background:#e7e2d9;color:#5f6676}.mbar.cl{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}.mbar.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}.mbar.sel{outline:2.5px solid var(--coral);outline-offset:1px}
+.mgrp{margin:6px 0 4px}.mgrp .gcgrp{padding:8px 0 4px}.mli{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:var(--marble);border-radius:10px;padding:8px 10px;margin:0 0 6px;cursor:pointer;font-size:13.5px;color:var(--mute)}.mli span b{display:block;color:var(--ink);font-size:14.5px}.mli i{width:10px;height:10px;border-radius:3px;flex:none}.mli.conf i{background:#13305a}.mli.use i{background:#3567b0}.mli.req i{background:#c98a12}.mli.blk i{background:#cfc8bb}
+@media(max-width:760px){.mstats{margin-left:0;width:100%}.mhead span{padding:6px 2px;text-align:center;font-size:10.5px}.mweek{grid-template-rows:26px repeat(var(--ml),16px) 18px;row-gap:2px;min-height:calc(26px + var(--ml) * 18px + 18px)}.mday{padding:4px 3px}.mday em{font-size:12.5px;width:22px;height:22px;margin:0}.mday small{font-size:9.5px}
+  .mbar{font-size:10px;padding:0 4px;margin:0 1px;border-radius:4px}.mbar span{display:none}.mtools select{flex:1;max-width:none}#hubAct{flex-wrap:wrap}}
 
 </style>
 </head>
@@ -1894,7 +1906,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208105418';
+var BUILD_ID = '20261208110713';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5031,7 +5043,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208105418';
+const APP_BUILD = '20261208110713';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
