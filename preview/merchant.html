@@ -1197,6 +1197,16 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .rchg .xbtn,.rrule .xbtn{width:32px;height:32px;min-width:0;padding:0;margin:0;display:grid;place-items:center;border-radius:8px}.rchg .xbtn svg,.rrule .xbtn svg{width:16px;height:16px}
 .rchg>div input{padding:6px 10px;margin:0}.rchg>div input:last-child{border:0;border-bottom:1px dashed var(--line);border-radius:0;padding:2px 10px 6px;background:none}.rchg>input{margin:0}
 .rrule input{margin:0;min-width:0}
+/* vehicle & room cards v2 */
+.ucards{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));align-items:stretch}
+.ucard{cursor:pointer;transition:border-color .15s,box-shadow .15s;height:100%}@media(hover:hover){.ucard:hover{border-color:#f2b48f}}.umeta i{font-style:normal;color:var(--mute);font-weight:500}
+.uph{position:relative;height:auto;aspect-ratio:16/10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.uph.none{background:linear-gradient(135deg,var(--sun-l),var(--marble-2));color:var(--navy)}.uph.none svg{width:40px;height:40px;opacity:.55}.uph em{font-style:normal;font-size:12px;font-weight:700;color:var(--mute)}
+.uph .hbadge{position:absolute;top:10px;left:10px;box-shadow:0 1px 4px rgba(19,48,90,.15)}.uph .hbadge.ok{background:#e6f4ea}
+.ubody{flex:1;padding:12px 14px 14px;gap:3px}.uname{font-size:16px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.udesc{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.umeta{font-size:12.5px;color:var(--navy);font-weight:600}
+.ufoot{margin-top:auto;padding-top:10px;border-top:1px solid var(--marble-2);display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.ufoot b{font-size:15px}.ufoot span{font-size:12.5px;color:var(--mute)}
+@media(max-width:760px){.ucards{grid-template-columns:1fr 1fr;gap:10px}.uph{height:auto}.ubody{padding:10px}.uname{font-size:14.5px}.udesc{display:none}.ufoot b{font-size:13.5px}.ufoot{flex-direction:column;gap:2px;align-items:flex-start}.uph .hbadge{top:6px;left:6px;font-size:11px;padding:3px 8px}}
 
 </style>
 </head>
@@ -1884,7 +1894,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208104638';
+var BUILD_ID = '20261208105418';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5021,7 +5031,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208104638';
+const APP_BUILD = '20261208105418';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -7433,11 +7443,17 @@ function rhUnitsPage() {
   const live = rhLive(), td = PHT(), stat = u => u.it.active === false ? ['bad', 'Maintenance'] : live.some(b => R_IN.includes(b.status) && b.lines.some(l => l.itemId === u.it.id)) ? ['blue', u.kind === 'stay' ? 'In-house' : 'Rented'] : ((MP.blocks || {})[u.it.id] || []).some(x => x.start.slice(0, 10) <= td && td < x.end.slice(0, 10)) ? ['warn', 'Blocked'] : ['ok', 'Available'];
   if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'units') rhUnitsPage(); }).catch(() => {}); }
   $('#hubAct').innerHTML = adm ? `<button class="btn" onclick="toast('New vehicles and rooms are added by Tara Romblon. Message us with the details and photos.')">${ic('plus', 14)} Add unit</button>` : '';
+  $('#phero').querySelectorAll('.hubtabs').forEach(x => x.remove());
   $('#phero').insertAdjacentHTML('beforeend', `<div class="hubtabs">${kinds.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="MP.ut='${k}';MP.usel=null;render()">${l} · ${U.filter(u => u.kind === k).length}</button>`).join('')}</div>`);
   if (!L.some(u => u.it.id === MP.usel)) MP.usel = (L[0] || {}).it && L[0].it.id;
   const sel = L.find(u => u.it.id === MP.usel), price = u => u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' + (u.it.hourlyRate ? ' · ' + peso(u.it.hourlyRate) + '/hr' : '') : u.kind === 'stay' ? peso(u.it.rate) + '/night' : peso(u.it.rate) + '/' + (u.it.rateUnit === 'group' ? 'group' : 'person');
   const photo = u => (u.kind === 'stay' ? Pricing.stayPhotos(u.it)[0] : u.it.photo) || '';
-  $('#pbody').innerHTML = `<div class="ugrid"><div class="ucards">${L.map(u => { const s = stat(u); return `<button class="ucard ${u.it.id === MP.usel ? 'on' : ''}" data-usel="${esc(u.it.id)}"><span class="uph">${photo(u) ? `<img src="${esc(photo(u))}" alt="">` : 'PHOTO'}</span><span class="ubody"><span class="uhd"><b>${esc(u.it.name)}</b><span class="hbadge ${s[0]}">${s[1]}</span></span><span class="hint">${esc(u.it.desc || u.it.location || '')}${u.it.plate ? ' · ' + esc(u.it.plate) : ''}</span><b>${price(u)}</b></span></button>`; }).join('')}</div>
+  const fmtD = d => new Date(d.slice(0, 10) + 'T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
+  const nextOf = u => { const bs = live.filter(b => b.lines.some(l => l.itemId === u.it.id)), cur = bs.find(b => R_IN.includes(b.status));
+    if (cur) { const l = cur.lines.find(x => x.itemId === u.it.id); return (u.kind === 'stay' ? 'Check-out ' : 'Back ') + fmtD(String(l.end)); }
+    const up = bs.map(b => String(b.lines.find(l => l.itemId === u.it.id).start)).filter(d => d.slice(0, 10) >= td).sort()[0]; return up ? 'Next ' + fmtD(up) : 'No upcoming'; };
+  const meta = u => u.kind === 'rental' ? [u.it.plate ? esc(u.it.plate) : '<i>Plate not set</i>', u.it.odometer ? Number(u.it.odometer).toLocaleString() + ' km' : ''].filter(Boolean).join(' · ') : u.kind === 'stay' ? (u.it.maxGuests || u.it.guests ? 'Up to ' + (u.it.maxGuests || u.it.guests) + ' guests' : '') : esc(u.it.location || '');
+  $('#pbody').innerHTML = `<div class="ugrid"><div class="ucards">${L.map(u => { const s = stat(u); return `<button class="ucard ${u.it.id === MP.usel ? 'on' : ''}" data-usel="${esc(u.it.id)}"><span class="uph ${photo(u) ? '' : 'none'}">${photo(u) ? `<img src="${esc(photo(u))}" alt="">` : `${kindIcon(u.kind)}<em>${adm ? 'Add a photo' : 'No photo'}</em>`}<span class="hbadge ${s[0]}">${s[1]}</span></span><span class="ubody"><b class="uname">${esc(u.it.name)}</b><span class="udesc">${esc(u.it.desc || u.it.location || '')}</span><span class="umeta">${meta(u)}</span><span class="ufoot"><b>${price(u)}</b><span>${nextOf(u)}</span></span></span></button>`; }).join('')}</div>
     <div class="acard uedit" id="uEdit"></div></div>`;
   if (sel) { const u = sel, it = u.it, s = stat(u), lf = LFIELDS[u.unit] || [], needs = it.needs || ['license', 'id', 'age18'];
     $('#uEdit').innerHTML = `<div class="hsec"><h3>Edit · ${esc(it.name)}</h3><span class="hbadge ${s[0]}">${s[1]}</span></div>
