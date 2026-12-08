@@ -27,7 +27,7 @@
     var force = !sync ? null : sync === true ? true : calItem(cat, String(sync)) ? String(sync) : null;
     if (sync && force === null) { for (var i = 0; i < mine.length; i++) await icalData(mine[i].id); }
     var d = force ? await icalData(force) : ((await env.db.kvGet('ical')) || {});
-    return { live: !!env.fetchText, stays: mine.map(function (s) { var x = d[s.id] || {}; return { id: s.id, kind: s.kind, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
+    return { live: !!env.fetchText, stays: mine.map(function (s) { var x = d[s.id] || {}; return { id: s.id, kind: s.kind, name: s.name, urls: x.urls || [], synced: x.synced || '', error: x.error || '', nights: (x.events || []).reduce(function (t, e) { return t + Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 864e5)); }, 0), blocks: (x.events || []).slice(0, 30), events: (x.urls || []).length ? (x.events || []).map(function (e) { return Object.assign({}, e, { src: e.src || ((x.urls || []).length === 1 ? icsSrc(x.urls[0]) : 'Other calendar') }); }) : [], exportPath: env.sign ? '/api/ical?stay=' + encodeURIComponent(s.id) + '&key=' + env.sign('ical:' + s.id) : '' }; }) };
   };
   A.adminSaveIcal = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), it = calItem(cat, String(p.stayId || '')); if (!it) err('Listing not found.');

@@ -1123,6 +1123,8 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(v0.stays.length && v0.stays.every(x => x.kind !== 'stay' || CATALOG.stays.find(y => y.id === x.id).bizId === 'hiraya') && v0.stays[0].exportPath.includes('/api/ical?stay='), 'merchant sees only their stays, with the export link');
     const v1 = await ok('mSaveIcal', { token: hmI, stayId: hStay.id, urls: ['webcal://cal.test/airbnb.ics'] }), s1 = v1.stays.find(x => x.id === hStay.id);
     assert(s1.urls[0] === 'https://cal.test/airbnb.ics' && s1.synced && s1.nights > 0, 'merchant imports an Airbnb calendar: ' + JSON.stringify({ n: s1.nights, e: s1.error }));
+    assert(s1.events.length && s1.events.every(e => e.src === 'cal.test' && e.start && e.end), 'booking calendar gets every imported date, labelled with its calendar: ' + JSON.stringify(s1.events[0]));
+    assert((v1.stays.find(x => !x.urls.length) || { events: [] }).events.length === 0, 'listings with no connected calendar send no dates');
     await ok('mIcal', { token: hmI, sync: hStay.id });
     if (other) { await fails('mSaveIcal', { token: hmI, stayId: other.id, urls: [] }, /Listing not found/); await fails('mIcal', { token: hmI, sync: other.id }, /Listing not found/); }
     await fails('mSaveIcal', { token: cust, stayId: hStay.id, urls: [] }, /Not allowed|sign in|access/i);

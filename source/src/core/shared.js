@@ -280,6 +280,10 @@
     });
     return out;
   }
+  /* which site a calendar link belongs to, for labels in the merchant's booking calendar */
+  function icsSrc(u) { var h = ''; try { h = new URL(String(u).replace(/^webcal:/i, 'https:')).hostname.toLowerCase(); } catch (x) { return 'Other calendar'; }
+    var m = [['airbnb', 'Airbnb'], ['booking.com', 'Booking.com'], ['vrbo', 'Vrbo'], ['homeaway', 'Vrbo'], ['google', 'Google Calendar'], ['agoda', 'Agoda'], ['klook', 'Klook'], ['expedia', 'Expedia'], ['tripadvisor', 'Tripadvisor'], ['outlook', 'Outlook'], ['icloud', 'iCloud']].filter(function (x) { return h.indexOf(x[0]) >= 0; })[0];
+    return m ? m[1] : h.replace(/^www\./, ''); }
   async function icalData(force) {
     var d = (await env.db.kvGet('ical')) || {}; if (!env.fetchText) return d;
     var t = Date.parse(now()), ids = Object.keys(d).filter(function (id) { return (d[id].urls || []).length; });
@@ -288,7 +292,7 @@
     await env.cache.put('icslock', '1', 60);
     for (var i = 0; i < stale.length; i++) {
       var id = stale[i], evs = [], errs = [];
-      var got = await Promise.all(d[id].urls.map(function (u, j) { return env.fetchText(u).then(function (txt) { return parseIcs(txt); }, function (x) { errs.push((j + 1) + ': ' + String(x.message || x).slice(0, 80)); return []; }); }));   /* a listing's links download together */
+      var got = await Promise.all(d[id].urls.map(function (u, j) { return env.fetchText(u).then(function (txt) { return parseIcs(txt).map(function (e) { e.src = icsSrc(u); return e; }); }, function (x) { errs.push((j + 1) + ': ' + String(x.message || x).slice(0, 80)); return []; }); }));   /* a listing's links download together */
       got.forEach(function (g) { evs = evs.concat(g); });
       d[id].synced = now(); d[id].error = errs.join(' · ');
       if (evs.length || !errs.length) d[id].events = evs.filter(function (e) { return e.end >= env.today(); }).slice(0, 400);
