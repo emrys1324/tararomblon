@@ -1235,6 +1235,43 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .storehead .sm{color:var(--navy)}.storehead .sm.haslogo,.eatpv .sm.haslogo{overflow:hidden;background:#fff;padding:0}.storehead .sm img,.eatpv .sm img{width:100%;height:100%;object-fit:cover}
 .eatpv{display:flex;gap:12px;align-items:center;background:linear-gradient(160deg,#1b3f73,#0a1c36);color:var(--marble);border-radius:14px;padding:12px 14px;max-width:380px}.eatpv .sm{width:46px;height:46px;border-radius:12px;background:var(--marble);color:var(--navy);display:grid;place-items:center;flex:none}.eatpv small{display:block;opacity:.8;font-size:12.5px}
 .vspecs .field select,.vspecs .field input{min-width:0}
+/* experiences: packages and lists */
+.pkgs{display:flex;flex-direction:column;gap:8px}.pkg{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:14px;padding:12px;background:#fff;cursor:pointer}.pkg:has(input:checked){border-color:var(--coral);background:#fff8f2;box-shadow:0 0 0 1px var(--coral)}
+.pkg input{margin-top:3px;accent-color:var(--coral)}.pkg span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.pkg b{font-size:15.5px}.pkg em{font-style:normal;font-size:14px;color:var(--navy)}.pkg small{font-size:13px;color:var(--mute)}
+.tlist{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px}.tlist b{display:block;font-size:14px;margin-bottom:4px}.tlist ul{margin:0;padding-left:18px;font-size:14px;line-height:1.55;color:#343a48}
+.tlist.inc li::marker{content:'✓  ';color:#256b3a}.tlist.exc li::marker{content:'✕  ';color:#b42318}.tlist.hl{background:var(--sun-l);border-color:transparent}
+.tcols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tcols .tlist{margin-top:12px}@media(max-width:520px){.tcols{grid-template-columns:1fr}}
+.tpkh{margin:18px 0 8px;font-size:15px}.tpkh .hint{display:block;font-weight:400;margin-top:2px}
+.tpkrow{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:var(--marble)}.tpkhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.tpkrow .xbtn{width:30px;height:30px;padding:0;display:grid;place-items:center;border-radius:8px}.tpkrow .xbtn svg{width:15px;height:15px}
+.tpprice{display:flex;gap:6px}.tpprice input{flex:1;min-width:0}.tpprice select{width:auto;flex:none}
+.tpkh{margin:18px 0 8px;font-size:15px}.tpkh .hint{display:block;font-weight:400;margin-top:2px}
+.tpkrow{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px;background:var(--marble)}.tpkhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.tpkrow .xbtn{width:30px;height:30px;padding:0;display:grid;place-items:center;border-radius:8px}.tpkrow .xbtn svg{width:15px;height:15px}
+.tpprice{display:flex;gap:6px}.tpprice input{flex:1;min-width:0}.tpprice select{width:auto;flex:none}
+.field label.pkg{display:flex;font-size:14px;color:var(--ink);margin:0;text-transform:none;letter-spacing:0;font-weight:400}.field .pkg input{width:auto;flex:none;min-height:0;padding:0;margin:3px 0 0;border:0;box-shadow:none}
+/* ===== Admin hub ===== */
+.dangerbtn{background:#b42318!important;border-color:#b42318!important;color:#fff!important}
+.ovhead{align-items:center}.ovtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ovtools input{border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;min-width:300px;background:#fff;font-size:14.5px}
+.ovbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;height:220px;align-items:end;margin-top:10px}.ovbar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.ovbar i{display:block;width:100%;background:#c9d6ea;border-radius:8px 8px 3px 3px;min-height:3px}.ovbar.td i{background:var(--navy)}.ovbar em{font-style:normal;font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap}.ovbar span{font-size:12.5px;color:var(--mute)}
+.ovvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}.ovvs .acard{margin:0}.ovvh{display:flex;justify-content:space-between;align-items:center}.ovvh small{font-weight:700;font-size:13px}.ovvh small.up{color:#256b3a}.ovvh small.down{color:#b42318}
+.ovbig{font-size:28px;font-weight:800;color:var(--ink);margin:6px 0 2px}.ovalert{background:#fff4e8;color:#9a4a12;border-radius:10px;padding:8px 10px;font-size:13.5px;margin:8px 0}
+.ovq{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--marble-2);background:none;padding:10px 0;cursor:pointer}.ovq:first-of-type{border-top:0}.ovq span{display:flex;flex-direction:column}.ovq small{color:var(--mute);font-size:12.5px}
+.qn{font-style:normal;min-width:34px;text-align:center;border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px;background:var(--marble-2);color:var(--mute)}.qn.warn{background:#fff1d6;color:#8a5a00}.qn.bad{background:#fde8e8;color:#b42318}.qn.blue{background:#e9effa;color:#1d4a80}
+.ovalr{border-top:1px solid var(--marble-2);padding:9px 0}.ovalr:first-of-type{border-top:0}.ovalr p{margin:0;font-size:14px;line-height:1.4}.ovalr small{color:var(--mute);font-size:12.5px}.ovalr b.bad{color:#b42318}.ovalr b.warn{color:#b4541a}.ovalr b.blue{color:#3567b0}.ovalr b.ok{color:#256b3a}
+.btable td.r,.btable th.r{text-align:right}.btable tr.clk{cursor:pointer}.btable tr.clk:hover td{background:#fbf8f4}.btable tr.sel td{background:#fff4ec}
+.mtools2{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}.mtools2 input{flex:1;min-width:240px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff;font-size:14.5px}.mtools2 .seg small{opacity:.6;font-size:12px}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}.mgrid .acard{margin:0}.mlist td .hint{display:block;margin:0}.mside{position:sticky;top:calc(var(--hh,64px) + 12px)}
+.mhd{display:flex;gap:12px;align-items:center}.mhd>div{flex:1;min-width:0;display:flex;flex-direction:column}.mhd .hint{margin:0}.mav{width:48px;height:48px;border-radius:12px;background:var(--sun-l);color:var(--coral-d);display:grid;place-items:center;font-weight:800;overflow:hidden;flex:none}.mav img{width:100%;height:100%;object-fit:cover}
+.mh4{margin:14px 0 4px;font-size:14.5px}.mdoc{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--marble-2);font-size:14px}.mdoc small{display:block;color:var(--mute);font-size:12px}
+.dtxt{font-weight:700;font-size:13.5px}.dtxt.ok{color:#256b3a}.dtxt.warn{color:#b4541a}.dtxt.bad{color:#b42318}
+.mfee{display:flex;justify-content:space-between;align-items:center;background:var(--marble);border-radius:12px;padding:10px 12px;margin-top:12px}.mfee span{display:block;font-size:12.5px;color:var(--mute)}.mfee b{font-size:18px}
+@media(max-width:1100px){.mgrid,.ovvs{grid-template-columns:minmax(0,1fr)}.mside{position:static}.ovtools input{min-width:0;flex:1}}
+@media(max-width:760px){.ovbars{height:160px;gap:4px}.ovbar em{font-size:9.5px}.ovtools{width:100%}}
+.ovtop,.mlist .btable{min-width:0;width:100%}.ovtop td,.ovtop th{white-space:nowrap}.mlist .dtxt{white-space:normal}
+.tscroll .btable.ovtop,.mlist .tscroll .btable{min-width:0}
+@media(max-width:760px){.ovtools input{flex:1 1 100%}.ovtools .seg{width:100%;overflow-x:auto}}
 
 </style>
 </head>
@@ -1359,18 +1396,27 @@ var Pricing = {
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */
+  /* Experience: the stand-alone price, or one of the operator's packages (each with its own price, duration and group size) */
+  tourPkg: function (t, id) { return id ? ((t && t.packages) || []).filter(function (p) { return p.id === id; })[0] || null : null; },
+  tourFrom: function (t) { var o = (t.standalone === false ? [] : [{ rate: +t.rate, rateUnit: t.rateUnit }]).concat((t.packages || []).map(function (p) { return { rate: +p.rate, rateUnit: p.rateUnit || t.rateUnit }; })).filter(function (x) { return x.rate > 0; });
+    o.sort(function (a, b) { return a.rate - b.rate; }); return o[0] || { rate: +t.rate || 0, rateUnit: t.rateUnit }; },
   tour: function (cat, l) {
     var t = Pricing.find(cat.tours, l.itemId);
     if (!t || !t.active) return { error: 'This tour or service is not available.' };
+    var pk = Pricing.tourPkg(t, l.pkg);
+    if (l.pkg && !pk) return { error: 'That package is no longer offered. Please choose another.' };
+    if (!pk && t.standalone === false && (t.packages || []).length) return { error: 'Choose a package.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(l.date || ''))) return { error: 'Choose a date.' };
     var times = String(t.times || '08:00').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     var time = l.time || times[0] || '08:00';
     if (times.length && times.indexOf(time) < 0) return { error: 'Choose one of the available start times.' };
-    var pax = Math.floor(+l.pax || 0), max = Math.max(1, +t.maxPax || 1);
-    if (pax < 1 || pax > max) return { error: 'Number of ' + (t.category === 'service' ? 'persons' : 'guests') + ' must be between 1 and ' + max + '.' };
-    var list = t.rateUnit === 'group' ? +t.rate : +t.rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
-    return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name, category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, (+t.durationHours || 1) * 60)), date: l.date, time: time,
-      pax: pax, rate: +t.rate, rateUnit: t.rateUnit || 'person', promoPct: pr, listTotal: list, total: Pricing.off(list, pr), deposit: +t.deposit || 0 };
+    var pax = Math.floor(+l.pax || 0), max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
+    if (pax < 1 || pax > max) return { error: 'Number of ' + who + ' must be between ' + min + ' and ' + max + '.' };
+    if (pax < min) return { error: 'This needs at least ' + min + ' ' + who + '.' };
+    var rate = pk ? +pk.rate : +t.rate, unit = (pk && pk.rateUnit) || t.rateUnit || 'person', hours = +(pk && pk.durationHours) || +t.durationHours || 1;
+    var list = unit === 'group' ? rate : rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
+    return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name + (pk ? ' · ' + pk.name : ''), pkg: pk ? pk.id : '', pkgName: pk ? pk.name : '', category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, hours * 60)), date: l.date, time: time,
+      pax: pax, rate: rate, rateUnit: unit, promoPct: pr, listTotal: list, total: Pricing.off(list, pr), deposit: +t.deposit || 0 };
   },
 
   /* Booking (stays + rentals): sum of lines; downpayment % due now; security deposits paid at pick-up */
@@ -1922,7 +1968,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208123831';
+var BUILD_ID = '20261208133447';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3433,7 +3479,7 @@ function createCore(env) {
     if (f.depositRefund != null) z.depositRefund = ['now', '24h', '3d', '7d'].indexOf(f.depositRefund) >= 0 ? f.depositRefund : '24h';
     if (Array.isArray(f.charges)) { if (f.charges.length > 20) err('Up to 20 extra charges.'); z.charges = f.charges.map(function (c) { var a = +c.amount; if (!str(c.label, 60)) err('Name each extra charge.'); if (!(a >= 0)) err((c.label || 'Extra charge') + ': enter an amount.'); return { label: str(c.label, 60), unit: str(c.unit, 60), amount: Math.round(a * 100) / 100 }; }); }
     if (Array.isArray(f.rentRules)) z.rentRules = f.rentRules.map(function (x) { return str(x, 160); }).filter(Boolean).slice(0, 12);
-    if (f.bizHidden != null) { if (f.bizHidden) z.hidden = true; else delete z.hidden; }
+    if (f.bizHidden != null) { if (!f.bizHidden && z.adminStatus) err('Your store was ' + z.adminStatus + ' by Tara Romblon (' + (z.adminReason || 'see your notifications') + '). Message us to reopen it.'); if (f.bizHidden) z.hidden = true; else { delete z.hidden; delete z.hiddenByAdmin; } }
     if (Array.isArray(f.bizClosures)) { var td0 = Pricing.phDate(), dd = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }; if (f.bizClosures.length > 30) err('Up to 30 closures.');
       z.closures = f.bizClosures.map(function (c) { var from = dd(c.from), to = dd(c.to) || from; if (!from || to < from) err('Check the closure dates.'); return { from: from, to: to, name: str(c.name, 60), note: str(c.note, 120) }; }).filter(function (c) { return c.to >= td0; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; }); }
     if (f.notifyPrefs) { z.notifyPrefs = {}; ['orders', 'updates', 'stock', 'summary', 'payout'].forEach(function (k) { if (f.notifyPrefs[k] === false) z.notifyPrefs[k] = false; }); }
@@ -3826,20 +3872,49 @@ function createCore(env) {
     if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
     if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
   }
+  /* experiences: the stand-alone price and/or packages, plus what customers need to know */
+  function hhmm(x) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(x || '').trim()); if (!m || +m[1] > 23 || +m[2] > 59) err('Start times look like 08:00 or 13:30.'); return ('0' + +m[1]).slice(-2) + ':' + m[2]; }
+  function tourContent(it, f, isNew) {
+    if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the experience a name (at least 3 letters).'); it.name = n; }
+    if (f.category != null) { if (['tour', 'activity', 'service'].indexOf(f.category) < 0) err('Choose tour, activity or service.'); it.category = f.category; } else if (isNew) it.category = 'tour';
+    if (f.town != null) it.town = str(f.town, 40);
+    if (f.location != null) it.location = str(f.location, 140);
+    ['desc', 'highlights', 'includes', 'excludes', 'bring'].forEach(function (k) { if (f[k] != null) it[k] = str(f[k], k === 'desc' ? 1500 : 800); });
+    if (f.times != null) { var T = (Array.isArray(f.times) ? f.times : String(f.times).split(',')).map(function (x) { return String(x).trim(); }).filter(Boolean).map(hhmm).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); if (!T.length) err('Add at least one start time.'); it.times = T.join(','); } else if (isNew) it.times = '08:00';
+    if (f.durationHours != null && f.durationHours !== '') { var d = +f.durationHours; if (!(d >= 0.5 && d <= 240)) err('Duration must be between 30 minutes and 240 hours.'); it.durationHours = Math.round(d * 2) / 2; } else if (isNew) it.durationHours = 3;
+    ['minPax', 'maxPax'].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = Math.floor(+f[k]); if (!(v >= 1 && v <= 200)) err('Group size must be between 1 and 200.'); it[k] = v; });
+    if (isNew && !it.maxPax) it.maxPax = 10; if (it.minPax && it.minPax > it.maxPax) err('The minimum group size is more than the maximum.');
+    if (f.rateUnit != null) { if (['person', 'group'].indexOf(f.rateUnit) < 0) err('Price is per person or per group.'); it.rateUnit = f.rateUnit; } else if (isNew) it.rateUnit = 'person';
+    if (f.standalone != null) it.standalone = !!f.standalone;
+    if (Array.isArray(f.packages)) { if (f.packages.length > 10) err('Up to 10 packages.'); var used = {};
+      it.packages = f.packages.map(function (p) { var nm = str(p.name, 60); if (nm.length < 2) err('Give each package a name.'); var r = +p.rate; if (!(r > 0)) err('Set a price for the package "' + nm + '".');
+        var o = { id: (p.id && /^[a-z0-9-]{2,40}$/.test(p.id) && !used[p.id]) ? p.id : (slug(nm) || 'pkg') + '-' + env.uuid().slice(0, 4), name: nm, desc: str(p.desc, 300), includes: str(p.includes, 400), rate: Math.round(r * 100) / 100, rateUnit: p.rateUnit === 'group' ? 'group' : 'person' };
+        if (p.durationHours != null && p.durationHours !== '') { var dh = +p.durationHours; if (!(dh >= 0.5 && dh <= 240)) err('Package duration must be between 30 minutes and 240 hours.'); o.durationHours = Math.round(dh * 2) / 2; }
+        if (p.maxPax != null && p.maxPax !== '') { var mp = Math.floor(+p.maxPax); if (!(mp >= 1 && mp <= 200)) err('Package group size must be between 1 and 200.'); o.maxPax = mp; }
+        used[o.id] = 1; return o; }); }
+  }
+  function tourCheck(it) {
+    var pk = it.packages || [];
+    if (it.standalone === false && !pk.length) err('Turn on the stand-alone price or add at least one package.');
+    if (it.standalone !== false && !(+it.rate > 0)) err('Set the stand-alone price, or turn it off and use packages.');
+    if (it.standalone === false) { var lo = pk.slice().sort(function (a, b) { return a.rate - b.rate; })[0]; it.rate = lo.rate; it.rateUnit = lo.rateUnit; }   /* "from" price on cards */
+  }
   function upcomingFor(all, kind, id) { var t = env.today(), type = kind === 'unit' ? 'rental' : kind;
     return all.filter(function (b) { return b.kind !== 'food' && Rules.CLOSED.indexOf(b.status) < 0 && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return l.type === type && l.itemId === id && String(l.end).slice(0, 10) >= t; }); }); }
   A.mNewListing = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), kind = p.kind, L = lstList(cat, kind), f = p.fields || {};
-    if (kind !== 'stay' && kind !== 'unit') err('Adding this kind of listing is coming soon.');
+    if (['stay', 'unit', 'tour'].indexOf(kind) < 0) err('Unknown kind of listing.');
     var biz = (cat.businesses || []).filter(function (b) { return b.id === who.bizId; })[0] || {}, mineN = L.filter(function (x) { return x.bizId === who.bizId; }).length;
     if (mineN >= 40) err('A business can have up to 40 listings of this kind.');
     var id; do { id = (slug(f.name) || kind) + '-' + env.uuid().slice(0, 4); } while (L.some(function (x) { return x.id === id; }));
     var it = kind === 'stay' ? { id: id, bizId: who.bizId, town: biz.town || '', photo: '', photos: [], promoPct: 0, active: false, created: now(), checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true }
-      : { id: id, bizId: who.bizId, town: biz.town || '', photo: '', promoPct: 0, hourlyRate: 0, deposit: 0, active: false, created: now() };
-    if (kind === 'stay') stayContent(it, f, true); else unitContent(it, f, true);
+      : kind === 'unit' ? { id: id, bizId: who.bizId, town: biz.town || '', photo: '', promoPct: 0, hourlyRate: 0, deposit: 0, active: false, created: now() }
+      : { id: id, bizId: who.bizId, town: biz.town || '', photo: '', promoPct: 0, deposit: 0, rate: 0, active: false, created: now() };
+    if (kind === 'stay') stayContent(it, f, true); else if (kind === 'unit') unitContent(it, f, true); else tourContent(it, f, true);
     EDITABLE[kind].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
     if (kind === 'stay' && !(it.rate > 0)) err('Set the price per night.');
     if (kind === 'unit' && !(it.dailyRate > 0)) err('Set the daily rate.');
+    if (kind === 'tour') tourCheck(it);
     if (it.promoPct > 90) err('Discount can be at most 90%.');
     var est = bizEstablished(cat, who.bizId);
     it.state = p.draft ? 'draft' : est ? '' : 'review'; if (!it.state) { delete it.state; it.active = true; } else if (it.state === 'review') it.submitted = now();
@@ -3850,8 +3925,10 @@ function createCore(env) {
   /* edit the details of an own listing (any state). Prices still go through mListing. */
   A.mListingInfo = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId);
-    if (!it || (p.kind !== 'stay' && p.kind !== 'unit')) err('Listing not found.');
-    if (p.kind === 'stay') stayContent(it, p.fields || {}, false); else unitContent(it, p.fields || {}, false); it.updated = now();
+    if (!it || ['stay', 'unit', 'tour'].indexOf(p.kind) < 0) err('Listing not found.');
+    if (p.kind === 'stay') stayContent(it, p.fields || {}, false); else if (p.kind === 'unit') unitContent(it, p.fields || {}, false);
+    else { tourContent(it, p.fields || {}, false); var f0 = p.fields || {}; if (f0.rate != null && f0.rate !== '') { var r0 = +f0.rate; if (!(r0 >= 0)) err('Prices must be zero or more.'); it.rate = Math.round(r0 * 100) / 100; } tourCheck(it); }
+    it.updated = now();
     await env.db.kvPut('catalog', cat); return { listing: it };
   };
   /* to: 'hidden' | 'live' (show again) | 'submit' (send a draft: for approval, or live if already a merchant) | 'draft' (take back from review) */
@@ -4428,6 +4505,24 @@ function createCore(env) {
       S.forEach(function (x, i) { cat.tours.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, category: type === 'Service' ? 'service' : 'tour', name: x.name, location: a.address || town + ', Romblon', desc: x.desc || '', rate: x.price, rateUnit: x.unit === 'group' ? 'group' : 'person', maxPax: x.guests || 10, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false, durationHours: 2 }); }); }
   }
   /* listings sent by first-time merchants: approve (goes live, and the business counts as an approved merchant from now on) or send back with a note */
+  /* Merchants page: pause (hidden from customers for now), suspend (hidden; a serious problem), reactivate, or change the commission. A reason is always required and is recorded. */
+  A.adminBizStatus = async function (p) {
+    var who = await auth(p.token, 'super'), cat = await catalog(true), z = (cat.businesses || []).filter(function (b) { return b.id === p.bizId; })[0];
+    if (!z) err('Business not found.');
+    var reason = String(p.reason || '').trim().slice(0, 300); if (!reason) err('Give a reason. It is saved in the activity log and shown to the merchant.');
+    var act = p.op, txt;
+    if (act === 'pause' || act === 'suspend') { if (!z.hidden) z.hiddenByAdmin = true; z.hidden = true; z.adminStatus = act === 'pause' ? 'paused' : 'suspended'; z.adminReason = reason; z.adminAt = now();
+      txt = z.name + ' was ' + (act === 'pause' ? 'paused' : 'suspended') + ' by ' + (who.name || 'Super Admin') + '. Customers cannot see or order from it until it is reactivated. Reason: ' + reason; }
+    else if (act === 'activate') { if (!z.adminStatus) err(z.name + ' is not paused or suspended.'); if (z.hiddenByAdmin) delete z.hidden; delete z.hiddenByAdmin; delete z.adminStatus; delete z.adminReason; z.adminAt = now();
+      txt = z.name + ' was reactivated by ' + (who.name || 'Super Admin') + ' and is visible to customers again. Reason: ' + reason; }
+    else if (act === 'fee') { var f = p.platformFee || {}, v = +f.value; if (['percent', 'fixed'].indexOf(f.type) < 0 || !(v >= 0) || (f.type === 'percent' && v > 50)) err('Commission is 0–50% or a fixed amount.');
+      var old = z.platformFee || { type: 'percent', value: 10 }; z.platformFee = { type: f.type, value: Math.round(v * 100) / 100 };
+      txt = (who.name || 'Super Admin') + ' changed the commission for ' + z.name + ' from ' + (old.type === 'fixed' ? 'P' + old.value : old.value + '%') + ' to ' + (f.type === 'fixed' ? 'P' + z.platformFee.value : z.platformFee.value + '%') + '. Reason: ' + reason; }
+    else err('Unknown action.');
+    await env.db.kvPut('catalog', cat);
+    await event('admin', txt, ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id], act === 'fee' ? 'Your commission rate changed' : act === 'activate' ? 'Your store is live again' : 'Your store was ' + (act === 'pause' ? 'paused' : 'suspended'), '', who.email);
+    return { business: z, catalog: cat };
+  };
   A.adminListingQueue = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), out = [];
     [['stay', cat.stays], ['unit', cat.rentals.units], ['tour', cat.tours]].forEach(function (k) { k[1].forEach(function (x) { if (x.state === 'review') out.push({ kind: k[0], listing: x, biz: ((cat.businesses || []).filter(function (b) { return b.id === x.bizId; })[0] || {}).name || x.bizId }); }); });
@@ -4829,7 +4924,7 @@ async function api(action, data) {
   return j;
 }
 const DemoStore = {
-  KEY: 'tr8_demo', d: null,
+  KEY: 'tr9_demo', d: null,
   load() { this.d = store(this.KEY); if (!this.d) { this.d = { tables: {}, kv: {}, files: {}, cache: {} }; demoSeed(this.d); store(this.KEY, this.d); } },
   save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.d)); } catch (e) { } }
 };
@@ -4915,6 +5010,18 @@ function demoSeed(d) {
     { id: 'dc-2', code: 'KAPE20', name: 'Coffee break', desc: 'P20 off Pahuway Café orders of P150 or more', bizIds: ['pahuway'], type: 'fixed', value: 20, minOrder: 150, maxDiscount: 0, maxUses: 100, onePerCustomer: false, fundedBy: 'merchant', validFrom: '', validTo: '', active: true, created: at(-5, 9) }];
   T('applications', { id: 'app-2', appType: 'rider', created: at(0, 9, 20), status: 'New', adminNotes: '', name: 'Paolo Fabila', phone: '0920 555 0404', email: 'paolo@rider.demo', address: 'Brgy. Cabolutan, San Agustin', town: 'San Agustin', vehicle: 'Honda XRM 125', plate: '789 GHI', licenseNo: 'N03-22-998877', licenseExpiry: day(500), experience: '2 years delivering for a local grocery.', availability: 'Weekdays 10 AM - 8 PM', heardFrom: 'Friend', licenseFile: 'file-lic-3', bank: { accountName: 'Paolo Fabila', bank: 'GCash', accountNo: '0920 555 0404' }, photos: [] });
   T('applications', { id: 'app-3', appType: 'business', created: at(0, 10), status: 'New', adminNotes: '', platformFee: { type: 'percent', value: 10 }, businessName: 'Cantingas River Tours', type: 'Tour', town: 'San Jose', address: 'Brgy. Busay, San Jose', contactName: 'Lito Gadon', position: 'Owner', phone: '0918 555 0505', email: 'lito@tours.demo', website: '', registration: 'DTI 7654321', permits: 'BP-2026-0112', capacity: '12', priceRange: 'P800 / person', description: 'Half-day kayak and river tour with local guide, snacks included.', startDate: day(14), heardFrom: 'Facebook', photos: [], bank: { accountName: 'Lito Gadon', bank: 'GCash', accountNo: '0918 555 0505' } });
+  /* demo only: a tour operator with a sample experience (stand-alone price + packages), and Things to do switched on */
+  const dcat = clone(DEFAULT_CATALOG); dcat.settings = Object.assign({}, dcat.settings, { toursLive: true });
+  dcat.businesses.push({ id: 'islatours', name: 'Isla Tours Romblon', type: 'Tour', town: 'Romblon', email: '', phone: '', active: true, platformFee: { type: 'percent', value: 10 } });
+  dcat.tours = (dcat.tours || []).concat([{ id: 'bluehole-1day', bizId: 'islatours', category: 'tour', name: '1 Day Blue Hole Tour', town: 'Romblon', location: 'Romblon port, beside the ticket office',
+    desc: 'A full-day boat trip to the Blue Hole. Swim and snorkel in its deep blue water, then stop at a white-sand beach for lunch and a rest before heading back. Sample listing: the operator sets the real details.',
+    highlights: 'Swim and snorkel in the Blue Hole\nCoral garden snorkeling stop\nWhite-sand beach break on the way back',
+    includes: 'Boat transfer\nLicensed tour guide\nLife vest\nEnvironmental fee', excludes: 'Snorkel gear rental (₱150)\nLunch (included in Tour + lunch)\nTips', bring: 'Swimwear and towel\nReef-safe sunscreen\nWater and cash for snacks',
+    times: '07:00,08:00', durationHours: 8, minPax: 2, maxPax: 12, rate: 1500, rateUnit: 'person', standalone: true, deposit: 0, promoPct: 0, photo: '', active: true,
+    packages: [{ id: 'with-lunch', name: 'Tour + lunch', desc: 'Most popular', includes: 'Everything in the tour, snorkel gear and a grilled seafood lunch', rate: 1950, rateUnit: 'person' },
+      { id: 'private-boat', name: 'Private boat', desc: 'Just your group, flexible start time', includes: 'Private boat and guide, snorkel gear and lunch for everyone', rate: 12000, rateUnit: 'group', maxPax: 10 }] }]);
+  d.kv.catalog = dcat;
+  T('staff', { id: 'admin@tours.demo', email: 'admin@tours.demo', name: 'Isla Tours Admin', role: 'manager', bizId: 'islatours', phone: '0917 555 0130', tokens: [], available: false, lastSeen: '' });
 }
 
 /* ================= SHEETS, CSV & SHARED UI ================= */
@@ -5171,7 +5278,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208123831';
+const APP_BUILD = '20261208133447';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -5757,7 +5864,11 @@ async function reload(quiet) {
   } catch (x) { toast(x.message); if (/sign in/i.test(x.message)) signOutStaff(); }
   loading(false);
 }
-function render() {
+function render() { render0(); adminBanner(); }
+/* paused or suspended by Tara Romblon: say so on every page */
+function adminBanner() { const z = (CAT.businesses || []).find(b => b.id === (MP.me || {}).bizId), ph = document.getElementById('phero') || document.getElementById('pbody'); if (!z || !z.adminStatus || !ph || document.getElementById('admBan')) return;
+  ph.insertAdjacentHTML('afterbegin', `<div class="unote bad" id="admBan"><b>Your store is ${esc(z.adminStatus)} by Tara Romblon</b>Customers can't see or order from it right now. Reason: ${esc(z.adminReason || 'see your notifications')}. Message Tara Romblon to reopen it.</div>`); }
+function render0() {
   if (isFoodStore() && typeof hubRender === 'function') return hubRender();   /* food stores: the Merchant Hub layout */
   if (typeof hasRentHub === 'function' && hasRentHub()) return rhRender();   /* rentals, stays and tours: their Merchant Hub */
   document.body.classList.remove('hub');
@@ -7668,14 +7779,14 @@ function rhHandover() {
 
 /* ---------- Vehicles & rooms ---------- */
 function rhUnitsPage() {
-  if (MP.uedit) return (MP.ukind === 'rental' || CAT.rentals.units.some(x => x.id === MP.uedit && x.bizId === MP.me.bizId)) ? rhVehicleEditor() : rhStayEditor();
-  const U = rhUnits(), kinds = [['rental', 'Vehicles'], ['stay', 'Rooms & stays'], ['tour', 'Tours & services']].filter(([k]) => rhHas(k)), tab = kinds.some(x => x[0] === MP.ut) ? MP.ut : kinds[0][0], L = U.filter(u => u.kind === tab), adm = isAdm();
+  if (MP.uedit) return (MP.ukind === 'tour' || CAT.tours.some(x => x.id === MP.uedit && x.bizId === MP.me.bizId)) ? rhTourEditor() : (MP.ukind === 'rental' || CAT.rentals.units.some(x => x.id === MP.uedit && x.bizId === MP.me.bizId)) ? rhVehicleEditor() : rhStayEditor();
+  const U = rhUnits(), kinds = [['rental', 'Vehicles'], ['stay', 'Rooms & stays'], ['tour', 'Experiences']].filter(([k]) => rhHas(k)), tab = kinds.some(x => x[0] === MP.ut) ? MP.ut : kinds[0][0], L = U.filter(u => u.kind === tab), adm = isAdm();
   const live = rhLive(), td = PHT(), stat = u => u.it.state === 'draft' ? (u.it.reviewNote ? ['bad', 'Needs changes'] : ['warn', 'Draft']) : u.it.state === 'review' ? ['blue', 'Waiting for approval'] : u.it.state === 'hidden' ? ['warn', 'Hidden'] : u.it.active === false ? ['bad', 'Maintenance'] : live.some(b => R_IN.includes(b.status) && b.lines.some(l => l.itemId === u.it.id)) ? ['blue', u.kind === 'stay' ? 'In-house' : 'Rented'] : ((MP.blocks || {})[u.it.id] || []).some(x => x.start.slice(0, 10) <= td && td < x.end.slice(0, 10)) ? ['warn', 'Blocked'] : ['ok', 'Available'];
   if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'units') rhUnitsPage(); }).catch(() => {}); }
-  $('#hubAct').innerHTML = adm ? (tab === 'stay' || tab === 'rental' ? `<button class="btn" onclick="MP.uedit='new';MP.ukind='${tab}';MP.ucopy=null;render()">${ic('plus', 14)} Add ${tab === 'stay' ? 'listing' : 'vehicle'}</button>` : `<button class="btn" onclick="toast('Adding your own ${tab === 'rental' ? 'vehicles' : 'experiences'} is coming next. For now, message Tara Romblon with the details.')">${ic('plus', 14)} Add ${tab === 'rental' ? 'vehicle' : 'experience'}</button>`) : '';
+  $('#hubAct').innerHTML = adm ? `<button class="btn" onclick="MP.uedit='new';MP.ukind='${tab}';MP.ucopy=null;MP.tdraft=null;render()">${ic('plus', 14)} Add ${tab === 'stay' ? 'listing' : tab === 'rental' ? 'vehicle' : 'experience'}</button>` : '';
   $('#phero').querySelectorAll('.hubtabs').forEach(x => x.remove());
   $('#phero').insertAdjacentHTML('beforeend', `<div class="hubtabs">${kinds.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="MP.ut='${k}';MP.usel=null;render()">${l} · ${U.filter(u => u.kind === k).length}</button>`).join('')}</div>`);
-  if (!L.length) { $('#pbody').innerHTML = `<div class="acard uempty">${kindIcon(tab)}<h3>Add your first ${tab === 'stay' ? 'listing' : tab === 'rental' ? 'vehicle' : 'experience'}</h3><p class="meta">${rhEst() ? 'It goes live for customers as soon as you publish it.' : 'Tara Romblon reviews your first listing before customers can see it. After that, new listings go live right away.'}</p>${adm && (tab === 'stay' || tab === 'rental') ? `<button class="btn" onclick="MP.uedit='new';MP.ukind='${tab}';MP.ucopy=null;render()">${ic('plus', 14)} Add ${tab === 'stay' ? 'listing' : 'vehicle'}</button>` : ''}</div>`; return; }
+  if (!L.length) { $('#pbody').innerHTML = `<div class="acard uempty">${kindIcon(tab)}<h3>Add your first ${tab === 'stay' ? 'listing' : tab === 'rental' ? 'vehicle' : 'experience'}</h3><p class="meta">${rhEst() ? 'It goes live for customers as soon as you publish it.' : 'Tara Romblon reviews your first listing before customers can see it. After that, new listings go live right away.'}</p>${adm ? `<button class="btn" onclick="MP.uedit='new';MP.ukind='${tab}';MP.ucopy=null;MP.tdraft=null;render()">${ic('plus', 14)} Add ${tab === 'stay' ? 'listing' : tab === 'rental' ? 'vehicle' : 'experience'}</button>` : ''}</div>`; return; }
   if (!L.some(u => u.it.id === MP.usel)) MP.usel = (L[0] || {}).it && L[0].it.id;
   const sel = L.find(u => u.it.id === MP.usel), price = u => u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' + (u.it.hourlyRate ? ' · ' + peso(u.it.hourlyRate) + '/hr' : '') : u.kind === 'stay' ? peso(u.it.rate) + '/night' : peso(u.it.rate) + '/' + (u.it.rateUnit === 'group' ? 'group' : 'person');
   const photo = u => (u.kind === 'stay' ? Pricing.stayPhotos(u.it)[0] : u.it.photo) || '';
@@ -7683,12 +7794,12 @@ function rhUnitsPage() {
   const nextOf = u => { const bs = live.filter(b => b.lines.some(l => l.itemId === u.it.id)), cur = bs.find(b => R_IN.includes(b.status));
     if (cur) { const l = cur.lines.find(x => x.itemId === u.it.id); return (u.kind === 'stay' ? 'Check-out ' : 'Back ') + fmtD(String(l.end)); }
     const up = bs.map(b => String(b.lines.find(l => l.itemId === u.it.id).start)).filter(d => d.slice(0, 10) >= td).sort()[0]; return up ? 'Next ' + fmtD(up) : 'No upcoming'; };
-  const meta = u => u.kind === 'rental' ? [u.it.vtype ? esc(u.it.vtype) : '', u.it.plate ? esc(u.it.plate) : '<i>Plate not set</i>', u.it.odometer ? Number(u.it.odometer).toLocaleString() + ' km' : ''].filter(Boolean).join(' · ') : u.kind === 'stay' ? (u.it.maxGuests || u.it.guests ? 'Up to ' + (u.it.maxGuests || u.it.guests) + ' guests' : '') : esc(u.it.location || '');
+  const meta = u => u.kind === 'rental' ? [u.it.vtype ? esc(u.it.vtype) : '', u.it.plate ? esc(u.it.plate) : '<i>Plate not set</i>', u.it.odometer ? Number(u.it.odometer).toLocaleString() + ' km' : ''].filter(Boolean).join(' · ') : u.kind === 'stay' ? (u.it.maxGuests || u.it.guests ? 'Up to ' + (u.it.maxGuests || u.it.guests) + ' guests' : '') : [(u.it.packages || []).length ? (u.it.standalone === false ? '' : 'Stand-alone + ') + u.it.packages.length + ' package' + (u.it.packages.length > 1 ? 's' : '') : '', esc(u.it.location || '')].filter(Boolean).join(' · ');
   $('#pbody').innerHTML = `<div class="ugrid"><div class="ucards">${L.map(u => { const s = stat(u); return `<button class="ucard ${u.it.id === MP.usel ? 'on' : ''}" data-usel="${esc(u.it.id)}"><span class="uph ${photo(u) ? '' : 'none'}">${photo(u) ? `<img src="${esc(photo(u))}" alt="">` : `${kindIcon(u.kind)}<em>${adm ? 'Add a photo' : 'No photo'}</em>`}<span class="hbadge ${s[0]}">${s[1]}</span></span><span class="ubody"><b class="uname">${esc(u.it.name)}</b><span class="udesc">${esc(u.it.desc || u.it.location || '')}</span><span class="umeta">${meta(u)}</span><span class="ufoot"><b>${price(u)}</b><span>${nextOf(u)}</span></span></span></button>`; }).join('')}</div>
     <div class="acard uedit" id="uEdit"></div></div>`;
-  if (sel) { const u = sel, it = u.it, s = stat(u), lf = LFIELDS[u.unit] || [], needs = it.needs || ['license', 'id', 'age18'];
-    const stBox = !adm || u.kind === 'tour' ? '' : `${it.reviewNote && it.state === 'draft' ? `<div class="unote bad"><b>Tara Romblon asked for changes</b>${esc(it.reviewNote)}</div>` : ''}${it.state === 'review' ? '<div class="unote"><b>Waiting for Tara Romblon approval</b>Customers will see this listing once it is approved. You can still edit it.</div>' : ''}${it.state === 'draft' && !it.reviewNote ? `<div class="unote"><b>Draft</b>Only you can see this. ${rhEst() ? 'Publish it to make it bookable.' : 'Send it to Tara Romblon for approval when it is ready.'}</div>` : ''}${it.state === 'hidden' ? '<div class="unote"><b>Hidden</b>Customers can&#39;t see or book it. Existing bookings stay as they are.</div>' : ''}
-      <div class="uacts"><button class="btn ghost sm" onclick="MP.uedit='${esc(it.id)}';MP.ukind='${u.kind}';render()">Edit details</button>${u.kind === 'rental' ? `<button class="btn ghost sm" onclick="MP.uedit='new';MP.ukind='rental';MP.ucopy='${esc(it.id)}';render()">Add another like this</button>` : ''}${it.state === 'draft' ? `<button class="btn sm" data-ust="submit">${rhEst() ? 'Publish' : 'Send for approval'}</button>` : it.state === 'review' ? '<button class="btn ghost sm" data-ust="draft">Take back to draft</button>' : it.state === 'hidden' ? '<button class="btn sm" data-ust="live">Show to customers</button>' : '<button class="btn ghost sm" data-ust="hidden">Hide from customers</button>'}<button class="btn ghost sm danger" id="uRm">Remove</button></div>`;
+  if (sel) { const u = sel, it = u.it, s = stat(u), lf = (LFIELDS[u.unit] || []).filter(f => !(u.kind === 'tour' && it.standalone === false && f[0] === 'rate')), needs = it.needs || ['license', 'id', 'age18'];
+    const stBox = !adm ? '' : `${it.reviewNote && it.state === 'draft' ? `<div class="unote bad"><b>Tara Romblon asked for changes</b>${esc(it.reviewNote)}</div>` : ''}${it.state === 'review' ? '<div class="unote"><b>Waiting for Tara Romblon approval</b>Customers will see this listing once it is approved. You can still edit it.</div>' : ''}${it.state === 'draft' && !it.reviewNote ? `<div class="unote"><b>Draft</b>Only you can see this. ${rhEst() ? 'Publish it to make it bookable.' : 'Send it to Tara Romblon for approval when it is ready.'}</div>` : ''}${it.state === 'hidden' ? '<div class="unote"><b>Hidden</b>Customers can&#39;t see or book it. Existing bookings stay as they are.</div>' : ''}
+      <div class="uacts"><button class="btn ghost sm" onclick="MP.uedit='${esc(it.id)}';MP.ukind='${u.kind}';MP.tdraft=null;render()">Edit details</button>${u.kind === 'rental' ? `<button class="btn ghost sm" onclick="MP.uedit='new';MP.ukind='rental';MP.ucopy='${esc(it.id)}';render()">Add another like this</button>` : ''}${it.state === 'draft' ? `<button class="btn sm" data-ust="submit">${rhEst() ? 'Publish' : 'Send for approval'}</button>` : it.state === 'review' ? '<button class="btn ghost sm" data-ust="draft">Take back to draft</button>' : it.state === 'hidden' ? '<button class="btn sm" data-ust="live">Show to customers</button>' : '<button class="btn ghost sm" data-ust="hidden">Hide from customers</button>'}<button class="btn ghost sm danger" id="uRm">Remove</button></div>`;
     $('#uEdit').innerHTML = `<div class="hsec"><h3>Edit · ${esc(it.name)}</h3><span class="hbadge ${s[0]}">${s[1]}</span></div>${stBox}
       <div class="uphotos">${(u.kind === 'stay' ? Pricing.stayPhotos(it) : [it.photo].filter(Boolean)).slice(0, 3).map(p => `<span><img src="${esc(p)}" alt=""></span>`).join('')}${adm ? (u.kind === 'stay' ? `<button class="uadd" onclick="galleryEditor('${esc(it.id)}', MP.token, () => render())">+ Photos</button>` : `<label class="uadd">+ Photo<input type="file" accept="image/*" hidden id="uPh"></label>`) : ''}</div>
       ${u.kind === 'rental' ? `<div class="row2 mt"><div class="field"><label>Plate number</label><input id="uPlate" maxlength="20" value="${esc(it.plate || '')}" ${adm ? '' : 'disabled'}></div><div class="field"><label>Odometer (km)</label><input id="uOdo" type="number" min="0" value="${esc(it.odometer || '')}" ${adm ? '' : 'disabled'}></div></div>` : ''}
@@ -7792,6 +7903,59 @@ function rhVehicleEditor() {
       else { await api('mListingInfo', { token: MP.token, kind: 'unit', id: it.id, fields: f }); await api('mListing', { token: MP.token, kind: 'unit', id: it.id, fields: { dailyRate: f.dailyRate, hourlyRate: f.hourlyRate, deposit: f.deposit, promoPct: f.promoPct } }); await rhReloadCat(); loading(false); MP.uedit = null; render(); toast('Saved'); }
     } catch (x) { loading(false); $('#veErr').textContent = x.message; } };
   if ($('#veDraft')) $('#veDraft').onclick = () => go(true); if ($('#veGo')) $('#veGo').onclick = () => go(false); if ($('#veSave')) $('#veSave').onclick = () => go(false);
+}
+
+/* ---------- add / edit an experience with a stand-alone price and/or packages (merchant-owned) ---------- */
+function rhTourEditor() {
+  const isNew = MP.uedit === 'new', town0 = ((CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}).town || '';
+  const it = MP.tdraft && MP.tdraftFor === MP.uedit ? MP.tdraft : isNew ? { category: 'tour', town: town0, times: '08:00', durationHours: 4, minPax: 1, maxPax: 10, rateUnit: 'person', standalone: true, packages: [] } : CAT.tours.find(x => x.id === MP.uedit && x.bizId === MP.me.bizId);
+  if (!it) { MP.uedit = null; return rhUnitsPage(); }
+  const orig = isNew ? null : CAT.tours.find(x => x.id === MP.uedit), est = rhEst(), done = () => { MP.uedit = null; MP.tdraft = null; render(); };
+  const T = String(it.times || '08:00').split(',').map(x => x.trim()), HOURS = ['05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'], PK = it.packages || [];
+  $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';MP.uedit=null;MP.tdraft=null;render()">Home</a> / <a onclick="MP.uedit=null;MP.tdraft=null;render()">Experiences</a></div><h1>${isNew ? 'New experience' : 'Edit ' + esc(orig ? orig.name : it.name)}</h1><p>${isNew ? (est ? 'It goes live as soon as you publish.' : 'Your first listing is reviewed by Tara Romblon before customers can see it.') : 'Changes show to customers right away. Existing bookings keep the price they were booked at.'}</p></div><div class="hubact"><button class="btn ghost" id="teCancel">Cancel</button></div></div>`;
+  const inp = (id, l, v, ph, type, extra) => `<div class="field"><label>${l}</label><input id="${id}" ${type ? `type="${type}"` : ''} value="${esc(v == null ? '' : v)}" placeholder="${esc(ph || '')}" ${extra || ''}></div>`;
+  const ta = (id, l, v, ph, rows) => `<div class="field"><label>${l}</label><textarea id="${id}" rows="${rows || 3}" maxlength="800" placeholder="${esc(ph || '')}">${esc(v || '')}</textarea></div>`;
+  const unitSel = (cls, v) => `<select class="${cls}"><option value="person" ${v !== 'group' ? 'selected' : ''}>per person</option><option value="group" ${v === 'group' ? 'selected' : ''}>per group</option></select>`;
+  const pkRow = (p, k) => `<div class="tpkrow" data-k="${k}" data-id="${esc(p.id || '')}"><div class="tpkhd"><b>Package ${k + 1}</b><button type="button" class="xbtn" data-tpx="${k}" title="Remove package">${ic('x')}</button></div>
+    <div class="row2"><div class="field"><label>Name</label><input data-tp="name" maxlength="60" value="${esc(p.name || '')}" placeholder="e.g. Tour + lunch"></div><div class="field"><label>Price (₱)</label><div class="tpprice"><input data-tp="rate" type="number" min="1" value="${esc(p.rate || '')}" placeholder="e.g. 1950">${unitSel('tpunit', p.rateUnit)}</div></div></div>
+    <div class="row2"><div class="field"><label>What's included</label><input data-tp="includes" maxlength="400" value="${esc(p.includes || '')}" placeholder="e.g. Boat, guide, grilled seafood lunch"></div><div class="row2"><div class="field"><label>Hours (optional)</label><input data-tp="durationHours" type="number" min="0.5" step="0.5" value="${esc(p.durationHours || '')}" placeholder="Same"></div><div class="field"><label>Max guests (optional)</label><input data-tp="maxPax" type="number" min="1" value="${esc(p.maxPax || '')}" placeholder="Same"></div></div></div>
+    <div class="field"><label>Short note (optional)</label><input data-tp="desc" maxlength="300" value="${esc(p.desc || '')}" placeholder="e.g. Best for families"></div></div>`;
+  $('#pbody').innerHTML = `<div class="seditor">
+    <div class="acard"><h3>The experience</h3>${inp('teName', 'Name', it.name, 'e.g. 1 Day Island Hopping', '', 'maxlength="80"')}
+      <div class="row2"><div class="field"><label>Kind</label><select id="teCat"><option value="tour" ${it.category === 'tour' ? 'selected' : ''}>Tour</option><option value="activity" ${it.category === 'activity' ? 'selected' : ''}>Activity</option><option value="service" ${it.category === 'service' ? 'selected' : ''}>Service (transfer, guide, massage…)</option></select></div><div class="field"><label>Town</label><select id="teTown">${TOWNS.map(x => `<option ${x === (it.town || town0) ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div></div>
+      ${inp('teLoc', 'Meeting point', it.location, 'e.g. Romblon port, beside the ticket office', '', 'maxlength="140"')}
+      ${ta('teDesc', 'Describe it', it.desc, 'What guests will do and see, how long each stop is…', 4)}${ta('teHl', 'Highlights (one per line)', it.highlights, 'e.g. Swim in the blue lagoon', 3)}</div>
+    <div class="acard"><h3>Schedule &amp; group size</h3><div class="field"><label>Start times</label><div class="pchips">${HOURS.concat(T.filter(x => !HOURS.includes(x))).sort().map(h => `<button type="button" class="pchip ${T.includes(h) ? 'on' : ''}" data-tt="${h}">${fmtT(h)}</button>`).join('')}</div></div>
+      <div class="pf3">${inp('teHrs', 'Duration (hours)', it.durationHours, 'e.g. 8', 'number', 'min="0.5" step="0.5"')}${inp('teMin', 'Minimum guests', it.minPax || 1, '1', 'number', 'min="1"')}${inp('teMax', 'Maximum guests', it.maxPax, '10', 'number', 'min="1"')}</div></div>
+    <div class="acard"><h3>What's included</h3><div class="row2">${ta('teInc', 'Included (one per line)', it.includes, 'e.g. Boat transfer\nLicensed guide\nLife vest')}${ta('teExc', 'Not included (one per line)', it.excludes, 'e.g. Snorkel gear rental\nTips')}</div>${ta('teBring', 'What to bring (one per line)', it.bring, 'e.g. Swimwear and towel\nSunscreen', 2)}</div>
+    <div class="acard"><h3>Prices</h3>
+      <label class="tog"><input type="checkbox" id="teSa" ${it.standalone !== false ? 'checked' : ''}> Offer a stand-alone price (the experience on its own)</label>
+      <div class="pf3 mt" id="teSaBox"><div class="field"><label>Stand-alone price (₱)</label><div class="tpprice"><input id="teRate" type="number" min="1" value="${esc(it.standalone === false ? '' : it.rate || '')}" placeholder="e.g. 1500">${unitSel('teUnit', it.rateUnit)}</div></div>${inp('teDep', 'Security deposit (₱)', it.deposit || '', 'None', 'number', 'min="0"')}${inp('tePromo', 'Discount (%)', it.promoPct || '', 'None', 'number', 'min="0" max="90"')}</div>
+      <h4 class="tpkh">Packages <span class="hint">Optional. Bundles with their own price, e.g. with lunch, or a private boat for your group.</span></h4>
+      <div id="tePk">${PK.map(pkRow).join('')}</div><button type="button" class="btn ghost sm" id="tePkAdd" ${PK.length >= 10 ? 'disabled' : ''}>${ic('plus', 14)} Add a package</button></div>
+    ${isNew ? '<p class="hint">You add a photo right after saving.</p>' : ''}
+    <div class="err" id="teErr"></div>
+    <div class="rowbtns sebar">${isNew ? `<button class="btn ghost" id="teDraft">Save as draft</button><button class="btn" id="teGo">${est ? 'Publish experience' : 'Send for approval'}</button>` : '<button class="btn" id="teSave">Save changes</button>'}</div></div>`;
+  const readPk = () => [...document.querySelectorAll('.tpkrow')].map(r => { const o = { id: r.dataset.id || undefined }; r.querySelectorAll('[data-tp]').forEach(x => o[x.dataset.tp] = x.value.trim()); o.rateUnit = r.querySelector('.tpunit').value; return o; });
+  const collect = () => ({ name: $('#teName').value.trim(), category: $('#teCat').value, town: $('#teTown').value, location: $('#teLoc').value.trim(), desc: $('#teDesc').value.trim(), highlights: $('#teHl').value.trim(),
+    times: [...document.querySelectorAll('[data-tt].on')].map(b => b.dataset.tt), durationHours: $('#teHrs').value, minPax: $('#teMin').value, maxPax: $('#teMax').value,
+    includes: $('#teInc').value.trim(), excludes: $('#teExc').value.trim(), bring: $('#teBring').value.trim(), standalone: $('#teSa').checked, rateUnit: document.querySelector('.teUnit').value,
+    rate: $('#teSa').checked ? $('#teRate').value : '', deposit: $('#teDep').value || 0, promoPct: $('#tePromo').value || 0, packages: readPk() });
+  /* adding / removing a package re-draws the form: keep what was typed */
+  const redraw = pk => { const f = collect(); MP.tdraft = Object.assign({}, it, f, { times: f.times.join(',') || it.times, packages: pk(f.packages) }); MP.tdraftFor = MP.uedit; rhTourEditor(); };
+  document.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  const sa = () => { $('#teSaBox').style.opacity = $('#teSa').checked ? 1 : .45; $('#teRate').disabled = !$('#teSa').checked; }; $('#teSa').onchange = sa; sa();
+  $('#tePkAdd').onclick = () => redraw(p => p.concat([{ rateUnit: 'person' }]));
+  document.querySelectorAll('[data-tpx]').forEach(b => b.onclick = () => redraw(p => p.filter((_, k) => k !== +b.dataset.tpx)));
+  $('#teCancel').onclick = done;
+  const go = async draft => { const f = collect(); $('#teErr').textContent = ''; if (!f.name) return $('#teErr').textContent = 'Give the experience a name.'; if (!f.times.length) return $('#teErr').textContent = 'Choose at least one start time.';
+    if (!f.standalone && !f.packages.length) return $('#teErr').textContent = 'Turn on the stand-alone price or add at least one package.'; if (f.standalone && !(+f.rate > 0)) return $('#teErr').textContent = 'Set the stand-alone price.';
+    loading(true, 'Saving…'); try {
+      if (isNew) { const r = await api('mNewListing', { token: MP.token, kind: 'tour', fields: f, draft }); await rhReloadCat(); loading(false); MP.uedit = null; MP.tdraft = null; MP.ut = 'tour'; MP.usel = r.listing.id; render();
+        toast(r.listing.state === 'review' ? 'Sent to Tara Romblon for approval. Add a photo now.' : r.listing.state === 'draft' ? 'Draft saved. Add a photo, then publish.' : 'Your experience is live. Add a photo now.'); }
+      else { await api('mListingInfo', { token: MP.token, kind: 'tour', id: orig.id, fields: f }); await api('mListing', { token: MP.token, kind: 'tour', id: orig.id, fields: { deposit: f.deposit, promoPct: f.promoPct } }); await rhReloadCat(); loading(false); done(); toast('Saved'); }
+    } catch (x) { loading(false); $('#teErr').textContent = x.message; } };
+  if ($('#teDraft')) $('#teDraft').onclick = () => go(true); if ($('#teGo')) $('#teGo').onclick = () => go(false); if ($('#teSave')) $('#teSave').onclick = () => go(false);
 }
 
 /* ---------- Rates, rules & policies ---------- */

@@ -101,18 +101,27 @@ var Pricing = {
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */
+  /* Experience: the stand-alone price, or one of the operator's packages (each with its own price, duration and group size) */
+  tourPkg: function (t, id) { return id ? ((t && t.packages) || []).filter(function (p) { return p.id === id; })[0] || null : null; },
+  tourFrom: function (t) { var o = (t.standalone === false ? [] : [{ rate: +t.rate, rateUnit: t.rateUnit }]).concat((t.packages || []).map(function (p) { return { rate: +p.rate, rateUnit: p.rateUnit || t.rateUnit }; })).filter(function (x) { return x.rate > 0; });
+    o.sort(function (a, b) { return a.rate - b.rate; }); return o[0] || { rate: +t.rate || 0, rateUnit: t.rateUnit }; },
   tour: function (cat, l) {
     var t = Pricing.find(cat.tours, l.itemId);
     if (!t || !t.active) return { error: 'This tour or service is not available.' };
+    var pk = Pricing.tourPkg(t, l.pkg);
+    if (l.pkg && !pk) return { error: 'That package is no longer offered. Please choose another.' };
+    if (!pk && t.standalone === false && (t.packages || []).length) return { error: 'Choose a package.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(l.date || ''))) return { error: 'Choose a date.' };
     var times = String(t.times || '08:00').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     var time = l.time || times[0] || '08:00';
     if (times.length && times.indexOf(time) < 0) return { error: 'Choose one of the available start times.' };
-    var pax = Math.floor(+l.pax || 0), max = Math.max(1, +t.maxPax || 1);
-    if (pax < 1 || pax > max) return { error: 'Number of ' + (t.category === 'service' ? 'persons' : 'guests') + ' must be between 1 and ' + max + '.' };
-    var list = t.rateUnit === 'group' ? +t.rate : +t.rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
-    return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name, category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, (+t.durationHours || 1) * 60)), date: l.date, time: time,
-      pax: pax, rate: +t.rate, rateUnit: t.rateUnit || 'person', promoPct: pr, listTotal: list, total: Pricing.off(list, pr), deposit: +t.deposit || 0 };
+    var pax = Math.floor(+l.pax || 0), max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
+    if (pax < 1 || pax > max) return { error: 'Number of ' + who + ' must be between ' + min + ' and ' + max + '.' };
+    if (pax < min) return { error: 'This needs at least ' + min + ' ' + who + '.' };
+    var rate = pk ? +pk.rate : +t.rate, unit = (pk && pk.rateUnit) || t.rateUnit || 'person', hours = +(pk && pk.durationHours) || +t.durationHours || 1;
+    var list = unit === 'group' ? rate : rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
+    return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name + (pk ? ' · ' + pk.name : ''), pkg: pk ? pk.id : '', pkgName: pk ? pk.name : '', category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, hours * 60)), date: l.date, time: time,
+      pax: pax, rate: rate, rateUnit: unit, promoPct: pr, listTotal: list, total: Pricing.off(list, pr), deposit: +t.deposit || 0 };
   },
 
   /* Booking (stays + rentals): sum of lines; downpayment % due now; security deposits paid at pick-up */
@@ -660,7 +669,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208123831';
+var BUILD_ID = '20261208133447';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2171,7 +2180,7 @@ function createCore(env) {
     if (f.depositRefund != null) z.depositRefund = ['now', '24h', '3d', '7d'].indexOf(f.depositRefund) >= 0 ? f.depositRefund : '24h';
     if (Array.isArray(f.charges)) { if (f.charges.length > 20) err('Up to 20 extra charges.'); z.charges = f.charges.map(function (c) { var a = +c.amount; if (!str(c.label, 60)) err('Name each extra charge.'); if (!(a >= 0)) err((c.label || 'Extra charge') + ': enter an amount.'); return { label: str(c.label, 60), unit: str(c.unit, 60), amount: Math.round(a * 100) / 100 }; }); }
     if (Array.isArray(f.rentRules)) z.rentRules = f.rentRules.map(function (x) { return str(x, 160); }).filter(Boolean).slice(0, 12);
-    if (f.bizHidden != null) { if (f.bizHidden) z.hidden = true; else delete z.hidden; }
+    if (f.bizHidden != null) { if (!f.bizHidden && z.adminStatus) err('Your store was ' + z.adminStatus + ' by Tara Romblon (' + (z.adminReason || 'see your notifications') + '). Message us to reopen it.'); if (f.bizHidden) z.hidden = true; else { delete z.hidden; delete z.hiddenByAdmin; } }
     if (Array.isArray(f.bizClosures)) { var td0 = Pricing.phDate(), dd = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }; if (f.bizClosures.length > 30) err('Up to 30 closures.');
       z.closures = f.bizClosures.map(function (c) { var from = dd(c.from), to = dd(c.to) || from; if (!from || to < from) err('Check the closure dates.'); return { from: from, to: to, name: str(c.name, 60), note: str(c.note, 120) }; }).filter(function (c) { return c.to >= td0; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; }); }
     if (f.notifyPrefs) { z.notifyPrefs = {}; ['orders', 'updates', 'stock', 'summary', 'payout'].forEach(function (k) { if (f.notifyPrefs[k] === false) z.notifyPrefs[k] = false; }); }
@@ -2564,20 +2573,49 @@ function createCore(env) {
     if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
     if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
   }
+  /* experiences: the stand-alone price and/or packages, plus what customers need to know */
+  function hhmm(x) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(x || '').trim()); if (!m || +m[1] > 23 || +m[2] > 59) err('Start times look like 08:00 or 13:30.'); return ('0' + +m[1]).slice(-2) + ':' + m[2]; }
+  function tourContent(it, f, isNew) {
+    if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the experience a name (at least 3 letters).'); it.name = n; }
+    if (f.category != null) { if (['tour', 'activity', 'service'].indexOf(f.category) < 0) err('Choose tour, activity or service.'); it.category = f.category; } else if (isNew) it.category = 'tour';
+    if (f.town != null) it.town = str(f.town, 40);
+    if (f.location != null) it.location = str(f.location, 140);
+    ['desc', 'highlights', 'includes', 'excludes', 'bring'].forEach(function (k) { if (f[k] != null) it[k] = str(f[k], k === 'desc' ? 1500 : 800); });
+    if (f.times != null) { var T = (Array.isArray(f.times) ? f.times : String(f.times).split(',')).map(function (x) { return String(x).trim(); }).filter(Boolean).map(hhmm).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); if (!T.length) err('Add at least one start time.'); it.times = T.join(','); } else if (isNew) it.times = '08:00';
+    if (f.durationHours != null && f.durationHours !== '') { var d = +f.durationHours; if (!(d >= 0.5 && d <= 240)) err('Duration must be between 30 minutes and 240 hours.'); it.durationHours = Math.round(d * 2) / 2; } else if (isNew) it.durationHours = 3;
+    ['minPax', 'maxPax'].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = Math.floor(+f[k]); if (!(v >= 1 && v <= 200)) err('Group size must be between 1 and 200.'); it[k] = v; });
+    if (isNew && !it.maxPax) it.maxPax = 10; if (it.minPax && it.minPax > it.maxPax) err('The minimum group size is more than the maximum.');
+    if (f.rateUnit != null) { if (['person', 'group'].indexOf(f.rateUnit) < 0) err('Price is per person or per group.'); it.rateUnit = f.rateUnit; } else if (isNew) it.rateUnit = 'person';
+    if (f.standalone != null) it.standalone = !!f.standalone;
+    if (Array.isArray(f.packages)) { if (f.packages.length > 10) err('Up to 10 packages.'); var used = {};
+      it.packages = f.packages.map(function (p) { var nm = str(p.name, 60); if (nm.length < 2) err('Give each package a name.'); var r = +p.rate; if (!(r > 0)) err('Set a price for the package "' + nm + '".');
+        var o = { id: (p.id && /^[a-z0-9-]{2,40}$/.test(p.id) && !used[p.id]) ? p.id : (slug(nm) || 'pkg') + '-' + env.uuid().slice(0, 4), name: nm, desc: str(p.desc, 300), includes: str(p.includes, 400), rate: Math.round(r * 100) / 100, rateUnit: p.rateUnit === 'group' ? 'group' : 'person' };
+        if (p.durationHours != null && p.durationHours !== '') { var dh = +p.durationHours; if (!(dh >= 0.5 && dh <= 240)) err('Package duration must be between 30 minutes and 240 hours.'); o.durationHours = Math.round(dh * 2) / 2; }
+        if (p.maxPax != null && p.maxPax !== '') { var mp = Math.floor(+p.maxPax); if (!(mp >= 1 && mp <= 200)) err('Package group size must be between 1 and 200.'); o.maxPax = mp; }
+        used[o.id] = 1; return o; }); }
+  }
+  function tourCheck(it) {
+    var pk = it.packages || [];
+    if (it.standalone === false && !pk.length) err('Turn on the stand-alone price or add at least one package.');
+    if (it.standalone !== false && !(+it.rate > 0)) err('Set the stand-alone price, or turn it off and use packages.');
+    if (it.standalone === false) { var lo = pk.slice().sort(function (a, b) { return a.rate - b.rate; })[0]; it.rate = lo.rate; it.rateUnit = lo.rateUnit; }   /* "from" price on cards */
+  }
   function upcomingFor(all, kind, id) { var t = env.today(), type = kind === 'unit' ? 'rental' : kind;
     return all.filter(function (b) { return b.kind !== 'food' && Rules.CLOSED.indexOf(b.status) < 0 && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return l.type === type && l.itemId === id && String(l.end).slice(0, 10) >= t; }); }); }
   A.mNewListing = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), kind = p.kind, L = lstList(cat, kind), f = p.fields || {};
-    if (kind !== 'stay' && kind !== 'unit') err('Adding this kind of listing is coming soon.');
+    if (['stay', 'unit', 'tour'].indexOf(kind) < 0) err('Unknown kind of listing.');
     var biz = (cat.businesses || []).filter(function (b) { return b.id === who.bizId; })[0] || {}, mineN = L.filter(function (x) { return x.bizId === who.bizId; }).length;
     if (mineN >= 40) err('A business can have up to 40 listings of this kind.');
     var id; do { id = (slug(f.name) || kind) + '-' + env.uuid().slice(0, 4); } while (L.some(function (x) { return x.id === id; }));
     var it = kind === 'stay' ? { id: id, bizId: who.bizId, town: biz.town || '', photo: '', photos: [], promoPct: 0, active: false, created: now(), checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true }
-      : { id: id, bizId: who.bizId, town: biz.town || '', photo: '', promoPct: 0, hourlyRate: 0, deposit: 0, active: false, created: now() };
-    if (kind === 'stay') stayContent(it, f, true); else unitContent(it, f, true);
+      : kind === 'unit' ? { id: id, bizId: who.bizId, town: biz.town || '', photo: '', promoPct: 0, hourlyRate: 0, deposit: 0, active: false, created: now() }
+      : { id: id, bizId: who.bizId, town: biz.town || '', photo: '', promoPct: 0, deposit: 0, rate: 0, active: false, created: now() };
+    if (kind === 'stay') stayContent(it, f, true); else if (kind === 'unit') unitContent(it, f, true); else tourContent(it, f, true);
     EDITABLE[kind].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
     if (kind === 'stay' && !(it.rate > 0)) err('Set the price per night.');
     if (kind === 'unit' && !(it.dailyRate > 0)) err('Set the daily rate.');
+    if (kind === 'tour') tourCheck(it);
     if (it.promoPct > 90) err('Discount can be at most 90%.');
     var est = bizEstablished(cat, who.bizId);
     it.state = p.draft ? 'draft' : est ? '' : 'review'; if (!it.state) { delete it.state; it.active = true; } else if (it.state === 'review') it.submitted = now();
@@ -2588,8 +2626,10 @@ function createCore(env) {
   /* edit the details of an own listing (any state). Prices still go through mListing. */
   A.mListingInfo = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId);
-    if (!it || (p.kind !== 'stay' && p.kind !== 'unit')) err('Listing not found.');
-    if (p.kind === 'stay') stayContent(it, p.fields || {}, false); else unitContent(it, p.fields || {}, false); it.updated = now();
+    if (!it || ['stay', 'unit', 'tour'].indexOf(p.kind) < 0) err('Listing not found.');
+    if (p.kind === 'stay') stayContent(it, p.fields || {}, false); else if (p.kind === 'unit') unitContent(it, p.fields || {}, false);
+    else { tourContent(it, p.fields || {}, false); var f0 = p.fields || {}; if (f0.rate != null && f0.rate !== '') { var r0 = +f0.rate; if (!(r0 >= 0)) err('Prices must be zero or more.'); it.rate = Math.round(r0 * 100) / 100; } tourCheck(it); }
+    it.updated = now();
     await env.db.kvPut('catalog', cat); return { listing: it };
   };
   /* to: 'hidden' | 'live' (show again) | 'submit' (send a draft: for approval, or live if already a merchant) | 'draft' (take back from review) */
@@ -3166,6 +3206,24 @@ function createCore(env) {
       S.forEach(function (x, i) { cat.tours.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, category: type === 'Service' ? 'service' : 'tour', name: x.name, location: a.address || town + ', Romblon', desc: x.desc || '', rate: x.price, rateUnit: x.unit === 'group' ? 'group' : 'person', maxPax: x.guests || 10, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false, durationHours: 2 }); }); }
   }
   /* listings sent by first-time merchants: approve (goes live, and the business counts as an approved merchant from now on) or send back with a note */
+  /* Merchants page: pause (hidden from customers for now), suspend (hidden; a serious problem), reactivate, or change the commission. A reason is always required and is recorded. */
+  A.adminBizStatus = async function (p) {
+    var who = await auth(p.token, 'super'), cat = await catalog(true), z = (cat.businesses || []).filter(function (b) { return b.id === p.bizId; })[0];
+    if (!z) err('Business not found.');
+    var reason = String(p.reason || '').trim().slice(0, 300); if (!reason) err('Give a reason. It is saved in the activity log and shown to the merchant.');
+    var act = p.op, txt;
+    if (act === 'pause' || act === 'suspend') { if (!z.hidden) z.hiddenByAdmin = true; z.hidden = true; z.adminStatus = act === 'pause' ? 'paused' : 'suspended'; z.adminReason = reason; z.adminAt = now();
+      txt = z.name + ' was ' + (act === 'pause' ? 'paused' : 'suspended') + ' by ' + (who.name || 'Super Admin') + '. Customers cannot see or order from it until it is reactivated. Reason: ' + reason; }
+    else if (act === 'activate') { if (!z.adminStatus) err(z.name + ' is not paused or suspended.'); if (z.hiddenByAdmin) delete z.hidden; delete z.hiddenByAdmin; delete z.adminStatus; delete z.adminReason; z.adminAt = now();
+      txt = z.name + ' was reactivated by ' + (who.name || 'Super Admin') + ' and is visible to customers again. Reason: ' + reason; }
+    else if (act === 'fee') { var f = p.platformFee || {}, v = +f.value; if (['percent', 'fixed'].indexOf(f.type) < 0 || !(v >= 0) || (f.type === 'percent' && v > 50)) err('Commission is 0–50% or a fixed amount.');
+      var old = z.platformFee || { type: 'percent', value: 10 }; z.platformFee = { type: f.type, value: Math.round(v * 100) / 100 };
+      txt = (who.name || 'Super Admin') + ' changed the commission for ' + z.name + ' from ' + (old.type === 'fixed' ? 'P' + old.value : old.value + '%') + ' to ' + (f.type === 'fixed' ? 'P' + z.platformFee.value : z.platformFee.value + '%') + '. Reason: ' + reason; }
+    else err('Unknown action.');
+    await env.db.kvPut('catalog', cat);
+    await event('admin', txt, ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id], act === 'fee' ? 'Your commission rate changed' : act === 'activate' ? 'Your store is live again' : 'Your store was ' + (act === 'pause' ? 'paused' : 'suspended'), '', who.email);
+    return { business: z, catalog: cat };
+  };
   A.adminListingQueue = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), out = [];
     [['stay', cat.stays], ['unit', cat.rentals.units], ['tour', cat.tours]].forEach(function (k) { k[1].forEach(function (x) { if (x.state === 'review') out.push({ kind: k[0], listing: x, biz: ((cat.businesses || []).filter(function (b) { return b.id === x.bizId; })[0] || {}).name || x.bizId }); }); });
