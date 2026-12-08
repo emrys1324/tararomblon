@@ -983,6 +983,7 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .cltab td:last-child{text-align:right;white-space:nowrap}.neg{color:#b42318!important}
 .clrows>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--marble-2)}.clrows>div>b{white-space:nowrap}
 .clrows .tot{border-bottom:0}.clrows .tot small{display:block;margin:2px 0 0}
+#foodRep ~ .acard .tscroll .btable{min-width:0}#foodRep ~ .acard .btable td:not(:first-child),#foodRep ~ .acard .btable th:not(:first-child){text-align:right;white-space:nowrap}
 
 </style>
 </head>
@@ -1632,7 +1633,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208050106';
+var BUILD_ID = '20261208051137';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2601,7 +2602,7 @@ function createCore(env) {
       var best = R.top.slice(0, 5).map(function (x, k) { return (k + 1) + '. ' + x.name + ' - ' + x.qty + ' sold (' + P(x.sales) + ')'; }).join('\n') || 'No items sold.';
       var hrs = R.hours.map(function (h, k) { return h.orders ? (k % 12 || 12) + (k < 12 ? ' AM' : ' PM') + ': ' + h.orders + ' order' + (h.orders > 1 ? 's' : '') + ' (' + P(h.sales) + ')' : ''; }).filter(Boolean).join('\n');
       var body = 'Daily sales summary for ' + F.storeName + ' - ' + d + '\n\nOrders: ' + R.orders + '\nItem sales: ' + P(R.sales) + '\nAverage order: ' + P(R.avg) + '\nPaid online: ' + P(R.online) + '\nCash orders: ' + P(R.cash) +
-        (R.cost ? '\nItem cost: ' + P(R.cost) + '\nGross profit: ' + P(R.profit) + (R.costKnown ? '' : ' (some items have no cost set)') : '') + '\n\nBest sellers:\n' + best + (hrs ? '\n\nOrders by hour:\n' + hrs : '') + '\n\nOpen Reports in the Merchant app for the full report, item sales download and end-of-day closing.\n(Turn this email off in Settings > Ordering.)';
+        (R.cost ? '\nItem cost: ' + P(R.cost) + '\nGross profit: ' + P(R.profit) + (R.costKnown ? '' : ' (some items have no cost set)') : '') + '\n\nBest sellers:\n' + best + (hrs ? '\n\nOrders by hour:\n' + hrs : '') + '\n\nOpen Reports in the Merchant app for the full report, item sales download and end-of-day closing.\n(Turn this email off in Settings > Hours & ordering.)';
       await event('summary', F.storeName + ': today ' + R.orders + ' orders, ' + P(R.sales) + ' sales', ['biz:' + F.bizId], '', F.bizId, ['biz:' + F.bizId], 'Daily sales - ' + F.storeName + ' - ' + d, body, ''); n++;
     }
     return n;
@@ -4643,7 +4644,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208050106';
+const APP_BUILD = '20261208051137';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -5638,10 +5639,10 @@ function foodReports(r) {
   const html = `<div class="acard" id="foodRep"><h3>${ic('chart')} ${esc(F.storeName)} sales</h3>
     <div class="dgrid">${card('Today', T)}${card('Last 7 days', W)}</div>
     <h4 class="mt">Orders by hour today</h4><div class="hbars" role="img" aria-label="Orders by hour today">${hrs.map(h => `<div class="hb" title="${hl(h.k)}: ${h.orders} orders, ${peso(h.sales)}">${h.orders ? `<em>${h.orders}</em>` : ''}<i style="height:${Math.round(h.orders / mx * 80)}%"></i><span>${h.k % 3 === 0 ? hl(h.k) : ''}</span></div>`).join('')}</div>
-    <p class="hint">Daily summary email: ${F.dailyEmail ? 'on' : 'off'} (Settings &gt; Ordering).</p></div>
+    <p class="hint">Daily summary email: ${F.dailyEmail ? 'on' : 'off'} (Settings &gt; Hours &amp; ordering).</p></div>
   <div class="acard"><h3>Item sales ${r.from || r.to ? '<span class="hint">' + esc((r.from ? fmtD(r.from) : 'start') + ' to ' + (r.to ? fmtD(r.to) : 'today')) + '</span>' : '<span class="hint">all dates · set From / To above</span>'}</h3>
     <div class="kpis"><div class="kpi"><span>Items sold</span><b>${R.top.reduce((t, x) => t + x.qty, 0)}</b><small>${R.orders} orders</small></div><div class="kpi"><span>Item sales</span><b>${peso(R.sales)}</b></div><div class="kpi"><span>Item cost</span><b>${peso(R.cost)}</b><small>${R.costKnown ? 'from the cost per item' : 'some items have no cost set'}</small></div><div class="kpi"><span>Gross profit</span><b>${peso(R.profit)}</b><small>${R.sales ? Math.round(R.profit / R.sales * 100) + '% · before discounts & fees' : 'before discounts & fees'}</small></div></div>
-    <div class="tscroll"><table class="btable"><tr><th>Item</th><th>Category</th><th>Qty</th><th>Sales</th><th>Cost</th><th>Profit</th></tr>${R.top.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(catName(x.catId))}</td><td>${x.qty}</td><td>${peso(x.sales)}</td><td>${x.cost ? peso(x.cost) : '–'}</td><td>${x.cost ? peso(x.profit) : '–'}</td></tr>`).join('') || '<tr><td colspan="6">No items sold in this period.</td></tr>'}</table></div>
+    <div class="tscroll"><table class="btable"><tr><th>Item</th><th>Qty</th><th>Sales</th><th>Cost</th><th>Profit</th></tr>${R.top.map(x => `<tr><td>${esc(x.name)}<br><span class="hint">${esc(catName(x.catId))}</span></td><td>${x.qty}</td><td>${peso(x.sales)}</td><td>${x.cost ? peso(x.cost) : '–'}</td><td>${x.cost ? peso(x.profit) : '–'}</td></tr>`).join('') || '<tr><td colspan="5">No items sold in this period.</td></tr>'}</table></div>
     <h4 class="mt">By category</h4><div class="tscroll"><table class="btable"><tr><th>Category</th><th>Qty</th><th>Sales</th><th>Profit</th></tr>${Object.keys(R.cats).sort((a, b) => R.cats[b].sales - R.cats[a].sales).map(k => `<tr><td>${esc(catName(k))}</td><td>${R.cats[k].qty}</td><td>${peso(R.cats[k].sales)}</td><td>${R.cats[k].cost ? peso(R.cats[k].sales - R.cats[k].cost) : '–'}</td></tr>`).join('') || '<tr><td colspan="4">No data</td></tr>'}</table></div>
     <button class="btn ghost sm mt" onclick="dlItems()">Download item sales (CSV)</button>
     <p class="hint mt">Cost uses each item's current cost per item. Recipe/ingredient stock is not tracked.</p></div>
@@ -5714,7 +5715,8 @@ function bulkPrice(D, cats, after) {
     <p class="hint mt" id="bpInfo"></p><div class="err" id="bpErr"></div>
     <div class="row2 mt"><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" id="bpOk">Apply</button></div></div>`);
   const pick = () => D.items.filter(x => !x.removed && ($('#bpCat').value === 'all' || x.catId === $('#bpCat').value));
-  const upd = () => { const a = $('#bpAct').value; $('#bpAmtRow').hidden = a === 'nosale'; $('#bpUnitBox').hidden = a === 'sale'; $('#bpDates').hidden = a !== 'sale'; $('#bpRoundBox').hidden = a === 'sale' || a === 'nosale';
+  const show = (id, on) => { $('#' + id).hidden = !on; $('#' + id).style.display = on ? '' : 'none'; };
+  const upd = () => { const a = $('#bpAct').value; show('bpAmtRow', a !== 'nosale'); show('bpUnitBox', a !== 'sale'); show('bpDates', a === 'sale'); show('bpRoundBox', a === 'up' || a === 'down');
     $('#bpAmtL').textContent = a === 'sale' ? 'Discount (%)' : 'By'; const n = pick().length; $('#bpInfo').textContent = n + ' item' + (n === 1 ? '' : 's') + ' will change.' + (a === 'sale' ? ' Without dates, the sale starts now and runs until you end it.' : ''); };
   ['bpCat', 'bpAct'].forEach(k => $('#' + k).onchange = upd); upd();
   $('#bpOk').onclick = () => { const a = $('#bpAct').value, v = +$('#bpAmt').value, L = pick(); $('#bpErr').textContent = '';
@@ -5796,7 +5798,7 @@ function vListings() {
           <div class="field"><label>Max per order</label><input type="number" min="0" step="1" inputmode="numeric" data-mn="${i}|maxPerOrder" value="${esc(d.maxPerOrder)}" placeholder="No limit"></div>
           <div class="field"><label>Cost per item (₱)</label><input type="number" min="0" step="any" inputmode="decimal" data-mn="${i}|cost" value="${esc(d.cost)}" placeholder="For profit"></div>
         </div>
-        <p class="hint">Stock goes down with each order and back up when an order is cancelled. At 0 customers see "Sold out". Leave empty if you don't count it. Daily stock is restored every morning when <b>Reset my menu every morning</b> is on (Settings &gt; Ordering).</p>
+        <p class="hint">Stock goes down with each order and back up when an order is cancelled. At 0 customers see "Sold out". Leave empty if you don't count it. Daily stock is restored every morning when <b>Reset my menu every morning</b> is on (Settings &gt; Hours &amp; ordering).</p>
         <div class="field"><label>Available on (leave all unticked for every day)</label><div class="chips daychips">${[['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']].map(([k, l]) => `<label><input type="checkbox" data-mday="${i}|${k}" ${d.days.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div></div>
         <div class="invgrid"><div class="field"><label>From</label><input type="time" data-mt="${i}|from" value="${esc(d.from)}"></div><div class="field"><label>Until</label><input type="time" data-mt="${i}|to" value="${esc(d.to)}"></div>
           <div class="field"><label>Sale starts</label><input type="date" data-mt="${i}|saleFrom" value="${esc(d.saleFrom)}"></div><div class="field"><label>Sale ends</label><input type="date" data-mt="${i}|saleTo" value="${esc(d.saleTo)}"></div></div>

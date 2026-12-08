@@ -622,7 +622,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208050106';
+var BUILD_ID = '20261208051137';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1591,7 +1591,7 @@ function createCore(env) {
       var best = R.top.slice(0, 5).map(function (x, k) { return (k + 1) + '. ' + x.name + ' - ' + x.qty + ' sold (' + P(x.sales) + ')'; }).join('\n') || 'No items sold.';
       var hrs = R.hours.map(function (h, k) { return h.orders ? (k % 12 || 12) + (k < 12 ? ' AM' : ' PM') + ': ' + h.orders + ' order' + (h.orders > 1 ? 's' : '') + ' (' + P(h.sales) + ')' : ''; }).filter(Boolean).join('\n');
       var body = 'Daily sales summary for ' + F.storeName + ' - ' + d + '\n\nOrders: ' + R.orders + '\nItem sales: ' + P(R.sales) + '\nAverage order: ' + P(R.avg) + '\nPaid online: ' + P(R.online) + '\nCash orders: ' + P(R.cash) +
-        (R.cost ? '\nItem cost: ' + P(R.cost) + '\nGross profit: ' + P(R.profit) + (R.costKnown ? '' : ' (some items have no cost set)') : '') + '\n\nBest sellers:\n' + best + (hrs ? '\n\nOrders by hour:\n' + hrs : '') + '\n\nOpen Reports in the Merchant app for the full report, item sales download and end-of-day closing.\n(Turn this email off in Settings > Ordering.)';
+        (R.cost ? '\nItem cost: ' + P(R.cost) + '\nGross profit: ' + P(R.profit) + (R.costKnown ? '' : ' (some items have no cost set)') : '') + '\n\nBest sellers:\n' + best + (hrs ? '\n\nOrders by hour:\n' + hrs : '') + '\n\nOpen Reports in the Merchant app for the full report, item sales download and end-of-day closing.\n(Turn this email off in Settings > Hours & ordering.)';
       await event('summary', F.storeName + ': today ' + R.orders + ' orders, ' + P(R.sales) + ' sales', ['biz:' + F.bizId], '', F.bizId, ['biz:' + F.bizId], 'Daily sales - ' + F.storeName + ' - ' + d, body, ''); n++;
     }
     return n;

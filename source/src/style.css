@@ -971,3 +971,4 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .cltab td:last-child{text-align:right;white-space:nowrap}.neg{color:#b42318!important}
 .clrows>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--marble-2)}.clrows>div>b{white-space:nowrap}
 .clrows .tot{border-bottom:0}.clrows .tot small{display:block;margin:2px 0 0}
+#foodRep ~ .acard .tscroll .btable{min-width:0}#foodRep ~ .acard .btable td:not(:first-child),#foodRep ~ .acard .btable th:not(:first-child){text-align:right;white-space:nowrap}
