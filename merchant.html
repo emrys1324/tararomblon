@@ -984,6 +984,14 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .clrows>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--marble-2)}.clrows>div>b{white-space:nowrap}
 .clrows .tot{border-bottom:0}.clrows .tot small{display:block;margin:2px 0 0}
 #foodRep ~ .acard .tscroll .btable{min-width:0}#foodRep ~ .acard .btable td:not(:first-child),#foodRep ~ .acard .btable th:not(:first-child){text-align:right;white-space:nowrap}
+/* cart: items that can't be ordered as they are */
+.citem.bad{border-color:#f3c9c4}.citem.dead .ci,.citem.dead .cx>b,.citem.dead .d{opacity:.55}
+.ctag{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#fde8e8;color:#b42318;vertical-align:middle}.ctag.amber{background:#fff4dd;color:#8a5a00}
+.cqrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}.cfix{margin-top:8px}.cqrow .cfix{margin-top:0}
+.citem.dead .cfix{background:#fff;color:#b42318;border:1.5px solid #f3c9c4;box-shadow:none}
+.cwarn{display:flex;gap:10px;align-items:flex-start;background:#fff8e8;border:1px solid #f3dfb0;border-radius:14px;padding:12px 14px;margin:10px 0 0;color:#6b4a00;font-size:14px}
+.cwarn>div{display:flex;flex-direction:column;gap:4px}.cwarn .link{align-self:flex-start;font-weight:700;color:var(--navy);padding:0;margin-top:2px}
+.qty button:disabled{opacity:.35;cursor:not-allowed}
 
 </style>
 </head>
@@ -1633,7 +1641,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208051137';
+var BUILD_ID = '20261208052457';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4644,7 +4652,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208051137';
+const APP_BUILD = '20261208052457';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
