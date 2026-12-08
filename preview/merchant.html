@@ -946,6 +946,9 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .pbl.tot{font-weight:800;border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:2px}.pbl.tot b{font-weight:800}
 .pbl.paid,.pbl.paid b{color:#1d7a3a}.pbl.due b{color:var(--navy);font-weight:800}.pbl.ok b{color:#1d7a3a}
 .balwarn{display:flex;gap:8px;align-items:flex-start;margin:10px 0 4px}
+.ldadd{display:flex;gap:6px;margin-left:auto}.ldadd .btn{white-space:nowrap;padding:7px 11px;min-height:0}
+#ldBar #ldMsg{flex:1 1 auto;min-width:0}
+@media(max-width:520px){#ldBar .ldadd{order:-1;margin-left:0;width:100%;justify-content:flex-start}#ldBar .ldadd .btn{flex:1}}
 
 </style>
 </head>
@@ -1546,7 +1549,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261207110720';
+var BUILD_ID = '20261208035936';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4470,7 +4473,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261207110720';
+const APP_BUILD = '20261208035936';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -5527,7 +5530,7 @@ function vListings() {
     ${units.length ? `<div class="acard"><h3>Rental units</h3>${units.map(x => adm ? otherRow('unit', x, x.name, peso(x.dailyRate) + ' / day · ' + peso(x.hourlyRate) + ' / extra hour') : staffRow('unit', x, x.name, peso(x.dailyRate) + ' / day')).join('')}</div>` : ''}
     ${tours.length ? `<div class="acard"><h3>Tours & services</h3>${tours.map(x => adm ? otherRow('tour', x, x.name, peso(x.rate) + ' / ' + (x.rateUnit === 'group' ? 'group' : 'person')) : staffRow('tour', x, x.name, peso(x.rate))).join('')}</div>` : ''}
     ${!F && !stays.length && !units.length && !tours.length ? '<div class="empty">No listings yet. Ask Beyond Tech Solutions to add your listings.</div>' : ''}
-    ${adm && (F || stays.length || units.length || tours.length) ? `<div class="savebar ${dirty ? 'dirty' : ''}" id="ldBar"><span id="ldMsg">${dirty ? 'You have unsaved changes' : 'All changes saved'}</span><div class="err" id="ldErr"></div><button class="btn ghost" id="ldDiscard" ${dirty ? '' : 'disabled'}>Discard</button><button class="btn" id="ldSave" ${dirty ? '' : 'disabled'}>Save all changes</button></div>` : ''}`;
+    ${adm && (F || stays.length || units.length || tours.length) ? `<div class="savebar ${dirty ? 'dirty' : ''}" id="ldBar"><span id="ldMsg">${dirty ? 'You have unsaved changes' : 'All changes saved'}</span><div class="err" id="ldErr"></div>${F && nItems > 6 ? `<span class="ldadd"><button class="btn ghost sm" id="mAdd2" type="button" title="Add menu item" aria-label="Add menu item">${ic('plus', 14)} Item</button><button class="btn ghost sm" data-newcat type="button" title="Add category" aria-label="Add category">${ic('plus', 14)} Category</button></span>` : ''}<button class="btn ghost" id="ldDiscard" ${dirty ? '' : 'disabled'}>Discard</button><button class="btn" id="ldSave" ${dirty ? '' : 'disabled'}>Save all changes</button></div>` : ''}`;
   const fresh = async () => { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); };
   const mark = () => { const d = ldDirty(), bar = $('#ldBar'); if (!bar) return; bar.classList.toggle('dirty', !!d); $('#ldMsg').textContent = d ? 'You have unsaved changes' : 'All changes saved'; $('#ldSave').disabled = $('#ldDiscard').disabled = !d; };
   document.querySelectorAll('[data-av]').forEach(cb => cb.onchange = async () => {
@@ -5558,7 +5561,7 @@ function vListings() {
       $('#ncOk').onclick = go; $('#ncName').onkeydown = e => { if (e.key === 'Enter') go(); }; setTimeout(() => $('#ncName').focus(), 50);
     }
     if ($('#cAdd')) { $('#cAdd').onclick = addCat; $('#cNew').onkeydown = e => { if (e.key === 'Enter') addCat(); }; }
-    if ($('#mAdd')) $('#mAdd').onclick = () => { D.items.push({ id: '', name: '', desc: '', catId: (cats[0] || {}).id || '', price: '', promoPct: '', available: true }); vListings(); const r = document.querySelectorAll('.mrow'), last = r[r.length - 1]; if (last) { last.scrollIntoView({ block: 'center' }); last.querySelector('input').focus(); } };
+    document.querySelectorAll('#mAdd, #mAdd2').forEach(btn => btn.onclick = () => { D.items.push({ id: '', name: '', desc: '', catId: (cats[0] || {}).id || '', price: '', promoPct: '', available: true }); vListings(); const r = document.querySelectorAll('.mrow'), last = r[r.length - 1]; if (last) { last.scrollIntoView({ block: 'center' }); last.querySelector('input').focus(); } });
     if ($('#ldDiscard')) $('#ldDiscard').onclick = () => { MP.ld = null; vListings(); toast('Changes discarded'); };
     if ($('#ldSave')) $('#ldSave').onclick = async () => {
       const base = listingDraft(), items = D.items.filter(x => !x.removed);

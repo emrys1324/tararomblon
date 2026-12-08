@@ -946,6 +946,9 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .pbl.tot{font-weight:800;border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:2px}.pbl.tot b{font-weight:800}
 .pbl.paid,.pbl.paid b{color:#1d7a3a}.pbl.due b{color:var(--navy);font-weight:800}.pbl.ok b{color:#1d7a3a}
 .balwarn{display:flex;gap:8px;align-items:flex-start;margin:10px 0 4px}
+.ldadd{display:flex;gap:6px;margin-left:auto}.ldadd .btn{white-space:nowrap;padding:7px 11px;min-height:0}
+#ldBar #ldMsg{flex:1 1 auto;min-width:0}
+@media(max-width:520px){#ldBar .ldadd{order:-1;margin-left:0;width:100%;justify-content:flex-start}#ldBar .ldadd .btn{flex:1}}
 
 </style>
 </head>
@@ -1546,7 +1549,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261207110720';
+var BUILD_ID = '20261208035936';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4470,7 +4473,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261207110720';
+const APP_BUILD = '20261208035936';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
