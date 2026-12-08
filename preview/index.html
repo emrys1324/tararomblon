@@ -1030,6 +1030,86 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .sstat.busy i{background:#f5b041}.busyopts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .peta.pre{color:#1d4a80}
 .daychips label{white-space:nowrap}.presel{display:block;margin:8px 0 4px;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
+/* ===== Merchant Hub (food stores) ===== */
+.hubnav .pgrp{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:14px 12px 4px}.hubnav .pgrp:first-child{padding-top:2px}
+.hubnav button{font-size:14.5px!important;padding:9px 12px!important}
+.hub .invseg{display:none}
+.hubhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 16px;flex-wrap:wrap}.hubhead h1{font-size:28px;line-height:1.15;margin:2px 0 4px;color:var(--ink)}.hubhead p{color:var(--mute);margin:0;font-size:14.5px}
+.hubhead .crumb{font-size:13px;color:var(--mute)}.hubhead .crumb a{color:var(--coral-d);cursor:pointer;font-weight:600}
+.hubact{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hubhead.home{align-items:center}
+.sopen{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px;color:#fff;background:var(--navy)}.sopen i{width:9px;height:9px;border-radius:50%;background:#3ddc84}
+.sopen.closed i,.sopen.busy i{background:var(--sun)}.sopen.paused{background:#8a93a1}.sopen.paused i{background:#ff6b5b}
+.hubtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 16px;overflow-x:auto;scrollbar-width:none}.hubtabs::-webkit-scrollbar{display:none}
+.hubtabs button{flex:none;background:none;border:0;padding:10px 14px;font-weight:600;color:var(--mute);border-bottom:2.5px solid transparent;font-size:15px}.hubtabs button.on{color:var(--navy);border-bottom-color:var(--coral)}
+.hubtabs.in{margin:-4px 0 6px}
+.hsec{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px}.hsec h2{font-size:19px;margin:0}.hsec h3{margin:0}.hsec a,.hsec .link{color:var(--coral-d);font-weight:600;font-size:14px;cursor:pointer;text-decoration:underline}
+/* home */
+.hstore{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 18px;margin:0 0 14px;flex-wrap:wrap}
+.bigtog input{transform:scale(1.25);transform-origin:left center}.bigtog span{display:none}
+.hstxt{flex:1;min-width:220px;display:flex;flex-direction:column}.hstxt b{font-size:17px}.hstxt span{color:var(--mute);font-size:14px}
+.hsbusy{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hsbusy .seg button{padding:7px 12px}.hslinks{display:flex;gap:14px}.hslinks .link{color:var(--coral-d);font-weight:600;text-decoration:underline}
+.hkpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.hkpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}.hkpi span{color:var(--mute);font-size:13.5px}.hkpi b{font-size:26px;color:var(--ink);font-family:inherit;line-height:1.15}
+.hkpi small{font-size:12.5px;color:var(--mute);font-weight:600}.hkpi small.up{color:#256b3a}.hkpi small.down{color:#b42318}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}.hside{display:flex;flex-direction:column;gap:14px}.hside .acard{margin:0}
+.hgrid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:16px}.hgrid2 .acard{margin:0}
+.hqa{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hqa button{background:var(--marble);border:1px solid var(--line);border-radius:12px;padding:14px 12px;text-align:left;font-weight:600;color:var(--ink);font-size:14.5px}
+.hsold{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--marble-2)}.hsold>div{display:flex;flex-direction:column}.hsold .hint{margin:0}
+.hatt{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--marble-2);padding:10px 0;font-size:14px;color:var(--ink)}.hatt b{color:var(--coral-d)}
+.hbars2{display:flex;align-items:flex-end;gap:6px;height:180px;padding-bottom:20px}.hb2{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.hb2 i{display:block;width:100%;background:var(--sun-l);border-radius:6px 6px 0 0}.hb2.pk i{background:var(--coral)}.hb2 span{position:absolute;bottom:-18px;font-size:11px;color:var(--mute)}
+.htop{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--marble-2)}.htop b{color:var(--mute);font-weight:500}
+.hshort{display:none}.hsoldbar{background:#fff8e8;border:1px solid #f3dfb0;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14.5px}.hsoldbar b{color:#b4541a}.hsoldbar a{color:#b4541a;font-weight:700;text-decoration:underline;cursor:pointer}
+.hnew{display:none;background:#fff;border:2px solid var(--coral);border-radius:18px;padding:14px 16px;margin:0 0 14px}.hnewh{display:flex;justify-content:space-between;color:var(--coral-d);font-size:13px;text-transform:uppercase;letter-spacing:.04em}.hnew h3{margin:6px 0 4px}.hnew p{color:var(--mute);margin:0 0 6px}
+/* live board */
+.lboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.lcol{background:var(--marble-2);border-radius:16px;padding:10px;min-width:0}
+.lcolh{display:flex;align-items:center;gap:8px;font-weight:700;padding:4px 6px 10px}.lcolh i{width:9px;height:9px;border-radius:50%;background:var(--coral)}.lcol.prep .lcolh i{background:var(--sun)}.lcol.ready .lcolh i{background:#2f9e6b}
+.lcolh span{margin-left:auto;background:#fff;border-radius:999px;padding:1px 9px;font-size:13px}
+.lcard{background:#fff;border-radius:14px;padding:12px;margin:0 0 10px;box-shadow:0 2px 8px rgba(10,28,54,.05)}.lch{display:flex;justify-content:space-between;gap:8px}.lch span{color:var(--mute);font-size:13.5px}
+.lcard p{margin:6px 0;font-size:14px;color:var(--ink)}.lcm{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.lcm .hint{margin:0}
+.lcard .sact{display:flex;gap:6px;flex-wrap:wrap}.lcard .sact .btn{flex:1;justify-content:center;padding:10px}.lcard .ovr{display:none}.lcdet{font-size:13px;margin-top:6px;color:var(--mute)}.lempty{padding:6px}
+/* menu 3-pane */
+.m3{display:grid;grid-template-columns:230px minmax(0,1fr) 380px;gap:14px;align-items:start}.m3 .acard{margin:0}
+.m3cat{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-radius:10px;padding:10px 12px;font-size:15px;color:var(--ink);text-align:left}.m3cat.on{background:var(--sun-l);color:var(--coral-d);font-weight:700}.m3cat span{color:var(--mute)}
+.m3catsel{display:none}.m3tool{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.m3tool .msearch{flex:1 1 200px}
+.m3item{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;gap:12px;align-items:center;border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;margin:0 0 8px;cursor:pointer;background:#fff}.m3item.on{border-color:var(--coral);background:#fffaf5}
+.m3ph{width:56px;height:56px;border-radius:10px;background:var(--marble-2);display:grid;place-items:center;font-size:9px;color:var(--mute);overflow:hidden;text-align:center}.m3ph img{width:100%;height:100%;object-fit:cover}
+.m3x{display:flex;flex-direction:column;min-width:0}.m3x b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3x span{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3p{font-size:15px}
+.m3st{border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;border:1.5px solid}.m3st.on{background:#e8f1ea;color:#256b3a;border-color:#bfe0c9}.m3st.out{background:#fff4dd;color:#8a5a00;border-color:#f3dfb0}.m3st.off{background:#f1efeb;color:#6b7280;border-color:#e2dbd0}.m3st.sched{background:#e9effa;color:#1d4a80;border-color:#c8d6ef}
+.m3photo{position:relative;border:2px dashed var(--line);border-radius:14px;min-height:150px;display:grid;place-items:center;text-align:center;color:var(--mute);overflow:hidden}.m3photo img{width:100%;max-height:220px;object-fit:cover}.m3photo input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.m3opt{border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:0 0 6px;display:grid;grid-template-columns:1fr auto;gap:2px 8px}.m3opt span{font-size:12.5px;color:var(--mute)}.m3opt small{grid-column:1/-1;color:var(--ink);font-size:13.5px}
+.m3edit textarea,.m3sheet textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
+/* store hours */
+.hgridh{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}.hgridh .acard{margin:0 0 14px}
+.hrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--marble-2)}.hrow>b{width:96px}.hrow .toggle span{display:none}.hrow.off>b{color:var(--mute)}
+.hshift{display:flex;align-items:center;gap:6px}.hshift select{padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:15px}
+.hpause{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.hpause .btn{padding:12px 6px;justify-content:center}
+.hhol{display:grid;grid-template-columns:54px minmax(0,1fr) auto 32px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--marble-2)}.hhol>div{display:flex;flex-direction:column;min-width:0}.hhol .hint{margin:0}
+.hdate{background:var(--marble-2);border-radius:10px;text-align:center;font-weight:800;font-size:20px;line-height:1.05;padding:6px 0}.hdate small{display:block;font-size:11px;color:var(--mute)}
+.hbadge{border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}.hbadge.bad{background:#fde8e8;color:#b42318}.hbadge.warn{background:#fff4dd;color:#8a5a00}.hbadge.ok{background:#e8f1ea;color:#256b3a}
+/* promos */
+.ptypes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 16px}.ptype{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
+.ptype b{font-size:15px;color:var(--ink)}.ptype span{font-size:12.5px;color:var(--mute)}.ptype.on{border-color:var(--coral);background:#fffaf5}.ptype.soon{opacity:.55}
+.pgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}.pgrid .acard{margin:0}.ptable td{vertical-align:middle}.ptable .toggle span{display:none}
+.pprev{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;border:1.5px dashed var(--line);border-radius:14px;padding:10px}.pprev>div{display:flex;flex-direction:column}
+/* earnings */
+.egrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 16px}.ecard{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.ecard span{color:var(--mute);font-size:14px}.ecard b{font-size:28px;color:var(--ink)}.ecard small{color:var(--mute)}.ecard.hero{background:var(--navy);border-color:var(--navy)}.ecard.hero span,.ecard.hero small{color:rgba(255,255,255,.8)}.ecard.hero b{color:#fff;font-size:34px}
+.ecard .link{align-self:flex-start;color:var(--coral-d);font-weight:600;text-decoration:underline}
+.egrid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}.egrid2 .acard{margin:0}
+.erow{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--marble-2)}.erow>div{display:flex;flex-direction:column}.erow .hint{margin:0}.erow.tot{border-top:2px solid var(--ink);border-bottom:0;font-size:18px}
+/* staff */
+.perm td,.perm th{text-align:center;vertical-align:middle}.perm td:first-child,.perm th:first-child{text-align:left}.pchk{display:inline-grid;place-items:center;width:34px;height:30px;border-radius:9px;border:1.5px solid var(--line);color:var(--mute)}.pchk.y{background:#e8f1ea;border-color:#bfe0c9;color:#256b3a;font-weight:800}
+/* responsive */
+@media(max-width:1180px){.hkpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ptypes{grid-template-columns:repeat(3,minmax(0,1fr))}.m3{grid-template-columns:200px minmax(0,1fr) 320px}}
+@media(max-width:1000px){.hgrid,.hgrid2,.hgridh,.pgrid,.egrid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:899px){.m3{grid-template-columns:minmax(0,1fr)}.m3edit{display:none}.m3cat{display:none}.m3cats .hsec,.m3cats .hint{display:none}.m3catsel{display:block;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px}.m3cats{padding:10px}
+  .lboard{grid-template-columns:minmax(0,1fr)}.hnew{display:block}.hshort{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 4px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 8px;margin:0 0 14px}
+  .hshort button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink)}.hshort button span{width:52px;height:52px;border-radius:14px;background:var(--sun-l);color:var(--coral-d);display:grid;place-items:center}
+  .hkpis{grid-template-columns:1fr 1fr}.hkpis .hkpi:nth-child(5){grid-column:1/-1}.hkpi b{font-size:22px}.hubhead h1{font-size:24px}.hstore{padding:12px 14px}.hsbusy{width:100%}.hgrid .hmain .hsec{margin-top:4px}
+  .egrid{grid-template-columns:1fr}.ptypes{grid-template-columns:1fr 1fr}.hpause{grid-template-columns:1fr 1fr}.hrow>b{width:auto;flex:1}}
+.lch span{white-space:nowrap}.lch b{min-width:0}
+.hnew .ovr{display:none}.m3sheet .hsec .hint{display:none}
 
 </style>
 </head>
@@ -1316,12 +1396,16 @@ var Pricing = {
     if (!hours) return true; var c = Pricing.phClock(iso), h = hours[c.day], DY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], y = hours[DY[(c.dow + 6) % 7]];
     if (y && !y.closed && y.close <= y.open && c.hm < y.close) return true;   /* still open from last night (closes after midnight) */
     if (!h || h.closed) return false;
-    return h.close > h.open ? c.hm >= h.open && c.hm < h.close : c.hm >= h.open;
+    if (h.close > h.open ? c.hm >= h.open && c.hm < h.close : c.hm >= h.open) return true;
+    return !!(h.open2 && h.close2 && c.hm >= h.open2 && (h.close2 > h.open2 ? c.hm < h.close2 : true));   /* split shift: a second opening the same day */
   },
+  /* holidays & special hours set by the store (override the weekly hours for those dates) */
+  special: function (F, iso) { var d = Pricing.phDate(iso); return ((F && F.closures) || []).filter(function (x) { return x.from <= d && d <= (x.to || x.from); })[0] || null; },
   /* next opening as text, e.g. "8:00 AM" (today) or "Mon 8:00 AM" */
   nextOpen: function (hours, iso) {
     if (!hours) return ''; var c = Pricing.phClock(iso), DY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); };
-    for (var i = 0; i < 8; i++) { var d = DY[(c.dow + i) % 7], h = hours[d]; if (!h || h.closed) continue; if (i === 0 && c.hm >= h.open) continue;
+    for (var i = 0; i < 8; i++) { var d = DY[(c.dow + i) % 7], h = hours[d]; if (!h || h.closed) continue;
+      if (i === 0 && c.hm >= h.open) { if (h.open2 && c.hm < h.open2) return fmt(h.open2); continue; }
       return (i === 0 ? '' : i === 1 ? 'tomorrow ' : d.charAt(0).toUpperCase() + d.slice(1) + ' ') + fmt(h.open); }
     return '';
   },
@@ -1331,7 +1415,16 @@ var Pricing = {
     if (F.open === false) return { open: false, manual: true, msg: (F.storeName || 'This store') + ' is not accepting orders right now.' };
     var bu = Pricing.busy(F, iso); if (bu) return { open: false, busy: true, until: bu, next: Pricing.t12(Pricing.phClock(bu).hm), msg: (F.storeName || 'This store') + ' is very busy right now. Orders open again at ' + Pricing.t12(Pricing.phClock(bu).hm) + '.' };
     var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
-    if (F.alwaysOpen || F.deliveryAnyTime || !H || Pricing.hoursOpen(H, iso)) return { open: true };
+    var nm = F.storeName || 'This store', sp = Pricing.special(F, iso), hm = Pricing.phClock(iso).hm, later = new Date((iso ? Date.parse(iso) : Date.now()) + (+F.lastOrderMin || 0) * 6e4).toISOString(), why = sp ? (sp.name ? ' (' + sp.name + ')' : '') + '.' + (sp.msg ? ' ' + sp.msg : '') : '.';
+    if (sp && sp.type === 'closed') return { open: false, closed: true, special: sp, msg: nm + ' is closed today' + why };
+    if (sp && sp.type === 'hours') {
+      if (hm < sp.open) return { open: false, closed: true, special: sp, next: Pricing.t12(sp.open), msg: nm + ' opens at ' + Pricing.t12(sp.open) + ' today' + why };
+      if (hm >= sp.close || (+F.lastOrderMin > 0 && Pricing.phClock(later).hm >= sp.close && Pricing.phDate(later) === Pricing.phDate(iso))) return { open: false, closed: true, special: sp, msg: nm + ' has special hours today (' + Pricing.t12(sp.open) + '–' + Pricing.t12(sp.close) + ') and is closed now' + why };
+      return { open: true, special: sp };
+    }
+    if (F.alwaysOpen || F.deliveryAnyTime || !H) return { open: true };
+    if (Pricing.hoursOpen(H, iso)) { if (!(+F.lastOrderMin > 0) || Pricing.hoursOpen(H, later)) return { open: true };
+      var nx0 = Pricing.nextOpen(H, later); return { open: false, closed: true, lastOrder: true, next: nx0, msg: nm + ' takes its last orders ' + F.lastOrderMin + ' minutes before closing.' + (nx0 ? ' It opens again ' + (/^\d/.test(nx0) ? 'at ' : '') + nx0 + '.' : '') }; }
     var nx = Pricing.nextOpen(H, iso);
     return { open: false, closed: true, next: nx, msg: (F.storeName || 'This store') + ' is closed now.' + (nx ? ' It opens ' + (/^\d/.test(nx) ? 'at ' : '') + nx + '.' : '') };
   },
@@ -1824,7 +1917,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208075116';
+var BUILD_ID = '20261208082445';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1896,7 +1989,7 @@ function createCore(env) {
   function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n || 200); }
   function cleanBank(b) { b = b || {}; return { accountName: str(b.accountName, 120), bank: str(b.bank, 80), accountNo: str(b.accountNo, 40), notes: str(b.notes, 200) }; }
   /* preparation minutes for delivery estimates: the store's own (Merchant → Settings) or the platform default */
-  function prepFor(cat, bizId) { var z = biz(cat, bizId), st = settings(cat); return z && z.prepMin != null ? +z.prepMin : st.prepMin == null ? 15 : +st.prepMin; }
+  function prepFor(cat, bizId) { var z = biz(cat, bizId), st = settings(cat), F = Pricing.store(cat, bizId); return (z && z.prepMin != null ? +z.prepMin : st.prepMin == null ? 15 : +st.prepMin) + (F && +F.prepPlus || 0); }   /* busy mode adds prep time */
   /* where each module lives: its own address when set (MERCHANT_URL, RIDER_URL, ADMIN_URL), else a path on the app's address */
   /* invite email for a user added to a business (or as Super Admin / rider): who added them, their role, how to log in the first time */
   async function sendInvite(u, role, bizId, by, existing) {
@@ -3305,7 +3398,8 @@ function createCore(env) {
     var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
     if (f.rentalPickupAt !== undefined) z.rentalPickupAt = geo(f.rentalPickupAt);
     if (f.rentalReturnAt !== undefined) z.rentalReturnAt = geo(f.rentalReturnAt);
-    if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' }; }); }
+    if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
+      if (/^\d{2}:\d{2}$/.test(h.open2) && /^\d{2}:\d{2}$/.test(h.close2)) { if (!(h.open2 >= z.hours[d].close && z.hours[d].close > z.hours[d].open)) err('The second shift on ' + d + ' must start after the first one ends.'); z.hours[d].open2 = h.open2; z.hours[d].close2 = h.close2; } }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
     if (f.prepMin != null && f.prepMin !== '') { var pm = Math.round(+f.prepMin); if (!(pm >= 0 && pm <= 180)) err('Preparation time must be 0 to 180 minutes.'); z.prepMin = pm; }
@@ -3326,6 +3420,15 @@ function createCore(env) {
       if (f.dailyEmail != null) st.dailyEmail = !!f.dailyEmail;
       if (f.minOrder != null) { var mo = f.minOrder === '' ? 0 : +f.minOrder; if (!(mo >= 0) || mo > 99999) err('Minimum order must be 0 or more.'); if (mo) st.minOrder = Math.round(mo * 100) / 100; else delete st.minOrder; }
       if (f.packFee != null) { var pf = f.packFee === '' ? 0 : +f.packFee; if (!(pf >= 0) || pf > 999) err('Packaging fee must be 0 to 999.'); if (pf) st.packFee = Math.round(pf * 100) / 100; else delete st.packFee; }
+      if (f.lastOrderMin != null) { var lo = Math.floor(+f.lastOrderMin || 0); if ([0, 15, 30, 45, 60].indexOf(lo) < 0) err('Choose when the last order is taken.'); if (lo) st.lastOrderMin = lo; else delete st.lastOrderMin; }
+      if (f.prepPlus != null) { var pp2 = Math.floor(+f.prepPlus || 0); if ([0, 10, 20, 30].indexOf(pp2) < 0) err('Extra prep time must be 0, 10, 20 or 30 minutes.'); if (pp2) st.prepPlus = pp2; else delete st.prepPlus; }
+      if (Array.isArray(f.closures)) { var dt = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }, hm2 = function (v) { v = String(v || ''); return /^([01]\d|2[0-4]):[0-5]\d$/.test(v) ? v : ''; };
+        if (f.closures.length > 40) err('Up to 40 holidays and special days.');
+        st.closures = f.closures.map(function (c) { var from = dt(c.from), to = dt(c.to) || from; if (!from) err('Choose the date of each holiday or special day.'); if (to < from) err('A closure ends before it starts.');
+          var o = { id: str(c.id, 20) || ('c' + Math.random().toString(36).slice(2, 8)), from: from, to: to, type: c.type === 'hours' ? 'hours' : 'closed', name: str(c.name, 60), msg: str(c.msg, 160) };
+          if (o.type === 'hours') { o.open = hm2(c.open); o.close = hm2(c.close); if (!o.open || !o.close || o.close <= o.open) err((o.name || from) + ': enter the opening and closing time.'); }
+          return o; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; });
+        var today0 = Pricing.phDate(); st.closures = st.closures.filter(function (c) { return c.to >= today0; }); }
       if (f.preorder != null) st.preorder = { enabled: !!f.preorder.enabled, days: Math.min(7, Math.max(0, Math.floor(+f.preorder.days || 0))) };
       if (z.hours) st.hours = hoursText(z.hours); }
     if (f.checkInTime || f.checkOutTime) cat.stays.forEach(function (x) { if (x.bizId === z.id) { if (f.checkInTime) x.checkInTime = str(f.checkInTime, 20); if (f.checkOutTime) x.checkOutTime = str(f.checkOutTime, 20); } });
@@ -3485,7 +3588,8 @@ function createCore(env) {
   /* busy mode: no new orders for 15 / 30 / 60 minutes (0 = take orders again now) */
   A.mBusy = async function (p) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), F = Pricing.store(cat, who.bizId); if (!F) err('This business has no menu.');
-    var m = Math.floor(+p.minutes || 0); if ([0, 15, 30, 45, 60, 90, 120].indexOf(m) < 0) err('Choose 15, 30 or 60 minutes.');
+    var m = p.minutes === 'eod' ? Math.max(1, Math.round((Date.parse(Pricing.phDate() + 'T23:59:00+08:00') - Date.parse(now())) / 6e4)) : Math.floor(+p.minutes || 0);   /* "rest of day" = until midnight */
+    if (p.minutes !== 'eod' && [0, 15, 30, 45, 60, 90, 120, 180].indexOf(m) < 0) err('Choose 15, 30 or 60 minutes.');
     if (m) F.busyUntil = new Date(Date.parse(now()) + m * 6e4).toISOString(); else delete F.busyUntil;
     await env.db.kvPut('catalog', cat);
     await event('listing', F.storeName + (m ? ' is busy: new orders paused for ' + m + ' minutes (by ' + (who.name || who.email) + ')' : ' is taking orders again (busy mode ended by ' + (who.name || who.email) + ')'), ['biz:' + who.bizId, 'super'], '', who.bizId, [], '', '', who.email);
@@ -4879,7 +4983,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208075116';
+const APP_BUILD = '20261208082445';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -4992,7 +5096,7 @@ function progressBar(b, staff) {
 function pickupLine(b) { const d = new Date(b.pickupAt), same = d.toDateString() === new Date().toDateString(); return `<div class="peta pre">${ic('cal', 14)} Scheduled pick-up <b>${same ? 'today' : d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</b></div>`; }
 /* estimated delivery time window for a food delivery (customers, merchants and riders) */
 function etaLine(b) {
-  const z = typeof CAT !== 'undefined' && CAT && (CAT.businesses || []).find(x => x.id === b.bizId), e = Rules.deliveryEta(b, z && z.prepMin != null ? z.prepMin : (typeof CAT !== 'undefined' && CAT && CAT.settings || {}).prepMin); if (!e) return '';
+  const z = typeof CAT !== 'undefined' && CAT && (CAT.businesses || []).find(x => x.id === b.bizId), e = Rules.deliveryEta(b, (z && z.prepMin != null ? +z.prepMin : +((typeof CAT !== 'undefined' && CAT && CAT.settings || {}).prepMin) || 15) + (+((typeof CAT !== 'undefined' && Pricing.store(CAT, b.bizId)) || {}).prepPlus || 0)); if (!e) return '';
   if (e.arrived) return `<div class="peta">${ic('home', 14)} The rider is at the customer's location</div>`;
   const t = m => new Date(Date.now() + m * 6e4).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
   return `<div class="peta" data-eta>${ic('clock', 14)} Estimated delivery <b>${t(e.lo)}–${t(e.hi)}</b> <span>(about ${e.lo}–${e.hi} min)</span></div>`;
@@ -5344,12 +5448,12 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
   /* phones: a bottom bar with the first items (all of them when 5 or fewer) and More for the rest */
   const short = s => { s = s.split(' & ')[0].trim(); return s.length > 11 ? s.split(' ')[0] : s; };
   const bottomBar = t => {
-    const bar = document.getElementById('pbnav'); if (!bar) return; const all = [...t.querySelectorAll('button')], fit = all.length <= 5 ? all : all.slice(0, 4), more = all.length > 5;
-    const onMore = more && all.slice(4).some(b => b.classList.contains('on'));
+    const bar = document.getElementById('pbnav'); if (!bar) return; const all = [...t.querySelectorAll('button')], pref = all.filter(b => +b.dataset.bn).sort((a, b) => a.dataset.bn - b.dataset.bn), fit = pref.length ? pref.slice(0, 4) : all.length <= 5 ? all : all.slice(0, 4), more = all.length > fit.length;
+    const onMore = more && all.filter(b => fit.indexOf(b) < 0).some(b => b.classList.contains('on'));
     bar.style.setProperty('--n', fit.length + (more ? 1 : 0));
-    bar.innerHTML = fit.map((b, i) => { const svg = b.querySelector('svg'), badge = b.querySelector('i'), lab = b.textContent.replace(badge ? badge.textContent : '', '').trim();
+    bar.innerHTML = fit.map((b, i) => { const svg = b.querySelector('svg'), badge = b.querySelector('i'), lab = b.dataset.short || b.textContent.replace(badge ? badge.textContent : '', '').trim();
       return `<button type="button" class="${b.classList.contains('on') ? 'on' : ''}" data-pb="${i}">${svg ? svg.outerHTML : ''}<span>${esc(short(lab))}</span>${badge ? `<i>${esc(badge.textContent)}</i>` : ''}</button>`; }).join('')
-      + (more ? `<button type="button" class="${onMore ? 'on' : ''}" data-pbmore aria-controls="sidenav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span>${(() => { const n = all.slice(4).reduce((t, b) => t + (parseInt((b.querySelector('i') || {}).textContent, 10) || 0), 0); return n ? `<i>${n > 99 ? '99+' : n}</i>` : all.slice(4).some(b => b.querySelector('i')) ? '<i class="dot"></i>' : ''; })()}</button>` : '');
+      + (more ? `<button type="button" class="${onMore ? 'on' : ''}" data-pbmore aria-controls="sidenav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span>${(() => { const n = all.filter(b => fit.indexOf(b) < 0).reduce((t, b) => t + (parseInt((b.querySelector('i') || {}).textContent, 10) || 0), 0); return n ? `<i>${n > 99 ? '99+' : n}</i>` : all.filter(b => fit.indexOf(b) < 0).some(b => b.querySelector('i')) ? '<i class="dot"></i>' : ''; })()}</button>` : '');
     bar.querySelectorAll('[data-pb]').forEach(x => x.onclick = () => fit[+x.dataset.pb].click());
     const m = bar.querySelector('[data-pbmore]'); if (m) m.onclick = () => sideNav(!document.body.classList.contains('sn-open'));
   };
@@ -6479,7 +6583,7 @@ async function googlePicker(elId, F, setPin, fallback) {
 /* ================= CHECKOUT: FOOD ================= */
 /* pre-order pick-up times: every 30 minutes inside opening hours, from prep time from now, today (and up to N days ahead) */
 function pickupSlots(F) {
-  const z = bizRec(F.bizId) || {}, prep = Math.max(z.prepMin != null ? +z.prepMin : ((CAT.settings || {}).prepMin != null ? +CAT.settings.prepMin : 15), ...cart.food.map(l => +((F.items.find(i => i.id === l.itemId) || {}).prepMin) || 0));
+  const z = bizRec(F.bizId) || {}, prep = (+F.prepPlus || 0) + Math.max(z.prepMin != null ? +z.prepMin : ((CAT.settings || {}).prepMin != null ? +CAT.settings.prepMin : 15), ...cart.food.map(l => +((F.items.find(i => i.id === l.itemId) || {}).prepMin) || 0));
   const days = Math.min(7, Math.max(0, +(F.preorder || {}).days || 0)), lastDay = Pricing.phDate(new Date(Date.now() + days * 864e5).toISOString()), bu = Pricing.busy(F);
   let t = Math.ceil((Date.now() + prep * 6e4) / 18e5) * 18e5; const out = [];
   for (let k = 0; k < 400 && out.length < 60; k++, t += 18e5) {
