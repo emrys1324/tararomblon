@@ -1224,6 +1224,16 @@ body.has-sn .ov{z-index:70}   /* pop-ups sit above the bottom tab bar so their b
 .rkind.ext{color:#8a5fbf}.rcsync{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute);background:#f3eefa;border-radius:999px;padding:5px 12px}.rcsync svg{color:#8a5fbf}.rcsync.bad{background:#fde8e8;color:#b42318}.rcsync .link{font-size:13.5px;padding:0;margin-left:4px}
 button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .rcsync{margin-left:auto}
 .gclegend .rcsync{width:auto;height:auto;margin-right:0;border-radius:999px;display:inline-flex}
+/* merchant-owned listings */
+.uempty{text-align:center;padding:36px 20px;max-width:560px;margin:10px auto}.uempty svg{width:44px;height:44px;color:var(--navy);opacity:.6}.uempty h3{margin:10px 0 4px}.uempty .btn{margin-top:12px}
+.unote{background:#e9effa;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13.5px;color:#334}.unote b{display:block;color:var(--navy);font-size:14px;margin-bottom:2px}.unote.bad{background:#fde8e8}.unote.bad b{color:#b42318}
+.uacts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.btn.danger{color:#b42318}.hbadge.bad{background:#fde8e8;color:#b42318}
+.seditor{max-width:820px;display:flex;flex-direction:column;gap:14px}.seditor .acard{margin:0}.seditor h3{margin:0 0 10px}.snums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.sebar{position:sticky;bottom:12px;justify-content:flex-end;background:var(--marble);padding:10px;border-radius:14px;box-shadow:0 2px 12px rgba(19,48,90,.08)}
+@media(max-width:760px){.snums{grid-template-columns:1fr 1fr}.sebar{bottom:calc(var(--bnh,72px) + 8px)}.sebar .btn{flex:1}}
+.sdesc{white-space:pre-line;font-size:14.5px;line-height:1.5;color:#343a48;margin:10px 0 0}
+.lq details.appd{padding-bottom:14px}.lq details.appd>:not(summary){margin-left:16px;margin-right:16px}.lq .kv{margin-top:6px}
+.storehead .sm{color:var(--navy)}.storehead .sm.haslogo,.eatpv .sm.haslogo{overflow:hidden;background:#fff;padding:0}.storehead .sm img,.eatpv .sm img{width:100%;height:100%;object-fit:cover}
+.eatpv{display:flex;gap:12px;align-items:center;background:linear-gradient(160deg,#1b3f73,#0a1c36);color:var(--marble);border-radius:14px;padding:12px 14px;max-width:380px}.eatpv .sm{width:46px;height:46px;border-radius:12px;background:var(--marble);color:var(--navy);display:grid;place-items:center;flex:none}.eatpv small{display:block;opacity:.8;font-size:12.5px}
 
 </style>
 </head>
@@ -1911,7 +1921,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208112317';
+var BUILD_ID = '20261208122721';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3562,6 +3572,7 @@ function createCore(env) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), v = !!p.value;
     if (p.kind === 'store') { var st = Pricing.store(cat, who.bizId); if (!st) err('Listing not found.'); st.open = v; await env.db.kvPut('catalog', cat); return {}; }
     var it = findListing(cat, p.kind, p.id, who.bizId); if (!it) err('Listing not found.');
+    if (p.kind !== 'item' && it && it.state) err(it.state === 'review' ? 'This listing is waiting for Tara Romblon approval.' : it.state === 'draft' ? 'Send this draft first.' : 'Show this listing again first.');
     if (p.kind === 'item') { var F0 = Pricing.store(cat, who.bizId) || {}; it.available = v; if (v || !F0.resetDaily) delete it.offAt; else it.offAt = now(); } else it.active = v;   /* "reset daily" stores: switched off today = back on tomorrow morning */
     await env.db.kvPut('catalog', cat); return {};
   };
@@ -3774,6 +3785,79 @@ function createCore(env) {
     await env.db.kvPut('catalog', cat);
     await event('listing', who.name + ' updated pricing for ' + (it.name || it.id), ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { listing: it };
+  };
+  /* ---------- merchants set up their own listings (stays now; vehicles and experiences next).
+     state: 'draft' (not sent), 'review' (waiting for Tara Romblon: first-time merchants), 'hidden' (merchant hid it); none = approved.
+     A listing that is not approved or is hidden is kept off the customer app with active:false. ---------- */
+  var STAY_TYPES = ['Room', 'Whole house', 'Villa', 'Apartment', 'Cottage', 'Cabin', 'Hostel bed', 'Tent / glamping'];
+  function lstList(cat, kind) { return kind === 'stay' ? cat.stays : kind === 'unit' ? cat.rentals.units : kind === 'tour' ? cat.tours : null; }
+  /* first-time merchant: no approved listing of any kind and no live food store yet */
+  function bizEstablished(cat, bizId) {
+    var mine = function (x) { return x.bizId === bizId && !x.state && (x.active !== false || !!x.approved); };
+    return cat.stays.some(mine) || cat.rentals.units.some(mine) || cat.tours.some(mine) || (cat.foods || []).some(function (f) { return f.bizId === bizId && f.items && f.items.length; }) || !!((cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}).established;
+  }
+  function stayContent(it, f, isNew) {
+    if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the listing a name (at least 3 letters).'); it.name = n; }
+    if (f.propertyType != null) { if (STAY_TYPES.indexOf(f.propertyType) < 0) err('Choose the type of place.'); it.propertyType = f.propertyType; }
+    if (f.town != null) it.town = str(f.town, 40);
+    if (f.location != null || isNew) { var l = str(f.location, 140); if (!l) err('Add the address or barangay.'); it.location = l; }
+    if (f.desc != null) it.desc = str(f.desc, 1500);
+    if (f.amenities != null) it.amenities = str(f.amenities, 1500);
+    if (f.houseRules != null) it.houseRules = str(f.houseRules, 1000);
+    ['maxGuests', 'bedrooms', 'beds', 'baths'].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0) || v > 99) err('Guests, bedrooms, beds and bathrooms must be between 0 and 99.'); it[k] = k === 'baths' ? Math.round(v * 2) / 2 : Math.floor(v); });
+    if (isNew && !(it.maxGuests >= 1)) err('How many guests can stay? At least 1.');
+    ['checkInTime', 'checkOutTime'].forEach(function (k) { if (f[k] != null && f[k] !== '') it[k] = str(f[k], 20); });
+    if (f.instantBook != null) it.instantBook = !!f.instantBook;
+  }
+  function upcomingFor(all, kind, id) { var t = env.today(), type = kind === 'unit' ? 'rental' : kind;
+    return all.filter(function (b) { return b.kind !== 'food' && Rules.CLOSED.indexOf(b.status) < 0 && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return l.type === type && l.itemId === id && String(l.end).slice(0, 10) >= t; }); }); }
+  A.mNewListing = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), kind = p.kind, L = lstList(cat, kind), f = p.fields || {};
+    if (kind !== 'stay') err('Adding this kind of listing is coming soon.');
+    var biz = (cat.businesses || []).filter(function (b) { return b.id === who.bizId; })[0] || {}, mineN = L.filter(function (x) { return x.bizId === who.bizId; }).length;
+    if (mineN >= 40) err('A business can have up to 40 listings of this kind.');
+    var id; do { id = (slug(f.name) || kind) + '-' + env.uuid().slice(0, 4); } while (L.some(function (x) { return x.id === id; }));
+    var it = { id: id, bizId: who.bizId, town: biz.town || '', photo: '', photos: [], promoPct: 0, active: false, created: now(), checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true };
+    stayContent(it, f, true);
+    EDITABLE.stay.forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
+    if (!(it.rate > 0)) err('Set the price per night.');
+    var est = bizEstablished(cat, who.bizId);
+    it.state = p.draft ? 'draft' : est ? '' : 'review'; if (!it.state) { delete it.state; it.active = true; } else if (it.state === 'review') it.submitted = now();
+    L.push(it); await env.db.kvPut('catalog', cat);
+    await event('listing', who.name + (it.state === 'review' ? ' sent a new listing for approval: ' : it.state === 'draft' ? ' saved a draft listing: ' : ' added a new listing: ') + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
+    return { listing: it, established: est };
+  };
+  /* edit the details of an own listing (any state). Prices still go through mListing. */
+  A.mListingInfo = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId);
+    if (!it || p.kind !== 'stay') err('Listing not found.');
+    stayContent(it, p.fields || {}, false); it.updated = now();
+    await env.db.kvPut('catalog', cat); return { listing: it };
+  };
+  /* to: 'hidden' | 'live' (show again) | 'submit' (send a draft: for approval, or live if already a merchant) | 'draft' (take back from review) */
+  A.mListingState = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId), to = p.to;
+    if (!it || !lstList(cat, p.kind)) err('Listing not found.');
+    if (to === 'hidden') { if (it.state === 'review' || it.state === 'draft') err('This listing is not live yet.'); it.state = 'hidden'; it.active = false; }
+    else if (to === 'live') { if (it.state !== 'hidden') err(it.state === 'review' ? 'This listing is waiting for Tara Romblon approval.' : 'Send this draft first.'); delete it.state; it.active = true; }
+    else if (to === 'submit') { if (it.state !== 'draft') err('Only a draft can be sent.'); if (!(it.rate > 0 || it.dailyRate > 0)) err('Set the price first.');
+      if (bizEstablished(cat, who.bizId)) { delete it.state; it.active = true; } else { it.state = 'review'; it.submitted = now(); delete it.reviewNote; } }
+    else if (to === 'draft') { if (it.state !== 'review') err('Only a listing waiting for approval can be taken back.'); it.state = 'draft'; }
+    else err('Unknown change.');
+    await env.db.kvPut('catalog', cat);
+    await event('listing', who.name + ({ hidden: ' hid ', live: ' showed again ', submit: it.state === 'review' ? ' sent for approval ' : ' published ', draft: ' took back ' })[to] + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
+    return { listing: it };
+  };
+  A.mRemoveListing = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), L = lstList(cat, p.kind), it = L && findListing(cat, p.kind, p.id, who.bizId);
+    if (!it) err('Listing not found.');
+    var up = upcomingFor(await allBookings(), p.kind, it.id);
+    if (up.length) err(it.name + ' has ' + up.length + ' upcoming booking' + (up.length > 1 ? 's' : '') + ' (' + up.slice(0, 3).map(function (b) { return b.ref; }).join(', ') + '). Hide it instead so no one new can book; you can remove it after these are done.');
+    L.splice(L.indexOf(it), 1); await env.db.kvPut('catalog', cat);
+    try { var ik = p.kind === 'stay' ? it.id : (p.kind === 'unit' ? 'rental:' : 'tour:') + it.id, d = (await env.db.kvGet('ical')) || {}; if (d[ik]) { delete d[ik]; await env.db.kvPut('ical', d); }
+      var B = (await env.db.kvGet('blocks')) || {}; if (B[it.id]) { delete B[it.id]; await env.db.kvPut('blocks', B); } } catch (x) { }
+    await event('listing', who.name + ' removed the listing ' + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
+    return { removed: it.id };
   };
   A.mTeam = async function (p) { var who = await auth(p.token, 'merchant'); return { team: teamOf(await staffAll(), who.bizId) }; };
   /* ---------- merchant self-signup: the onboarding wizard (Business → Documents → Payout → First listings → Review & submit).
@@ -4323,6 +4407,21 @@ function createCore(env) {
     if (type === 'Tour' || type === 'Service') { cat.tours = cat.tours.filter(function (t) { return t.bizId !== bid; });
       S.forEach(function (x, i) { cat.tours.push({ id: i ? bid + '-' + (i + 1) : bid, bizId: bid, category: type === 'Service' ? 'service' : 'tour', name: x.name, location: a.address || town + ', Romblon', desc: x.desc || '', rate: x.price, rateUnit: x.unit === 'group' ? 'group' : 'person', maxPax: x.guests || 10, deposit: x.deposit || 0, photo: '', promoPct: 0, active: false, durationHours: 2 }); }); }
   }
+  /* listings sent by first-time merchants: approve (goes live, and the business counts as an approved merchant from now on) or send back with a note */
+  A.adminListingQueue = async function (p) {
+    await auth(p.token, 'super'); var cat = await catalog(), out = [];
+    [['stay', cat.stays], ['unit', cat.rentals.units], ['tour', cat.tours]].forEach(function (k) { k[1].forEach(function (x) { if (x.state === 'review') out.push({ kind: k[0], listing: x, biz: ((cat.businesses || []).filter(function (b) { return b.id === x.bizId; })[0] || {}).name || x.bizId }); }); });
+    return { queue: out.sort(function (a, b) { return String(a.listing.submitted) < String(b.listing.submitted) ? -1 : 1; }) };
+  };
+  A.adminReviewListing = async function (p) {
+    var who = await auth(p.token, 'super'), cat = await catalog(true), L = p.kind === 'stay' ? cat.stays : p.kind === 'unit' ? cat.rentals.units : p.kind === 'tour' ? cat.tours : [], it = L.filter(function (x) { return x.id === p.id; })[0];
+    if (!it || it.state !== 'review') err('This listing is not waiting for approval.');
+    if (p.approve) { delete it.state; delete it.reviewNote; it.active = true; it.approved = now(); var bz = (cat.businesses || []).filter(function (b) { return b.id === it.bizId; })[0]; if (bz) bz.established = true; }
+    else { var note = String(p.note || '').trim().slice(0, 500); if (!note) err('Tell the merchant what to change.'); it.state = 'draft'; it.reviewNote = note; }
+    await env.db.kvPut('catalog', cat);
+    await event('listing', p.approve ? it.name + ' was approved and is now live for customers.' : it.name + ' needs changes before it can go live: ' + it.reviewNote, ['super', 'biz:' + it.bizId], '', it.bizId, ['biz:' + it.bizId], p.approve ? 'Your listing is live' : 'Your listing needs changes', '', who.email);
+    return { listing: it };
+  };
   A.adminApproveApplication = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
     if (a.status === 'Approved') err('Already approved.');
@@ -5052,7 +5151,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208112317';
+const APP_BUILD = '20261208122721';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -7295,8 +7394,11 @@ async function vHubSettings(rent) {
    Vehicles & rooms, Rates/rules & policies, Store profile, Promotions, Reviews, Earnings, Reports, Staff & roles, Settings ===== */
 const rhUnits = () => { const id = MP.me.bizId;
   return CAT.rentals.units.filter(u => (u.bizId || 'baybayin') === id).map(u => ({ kind: 'rental', it: u, unit: 'unit' })).concat(CAT.stays.filter(s => s.bizId === id).map(s => ({ kind: 'stay', it: s, unit: 'stay' })), CAT.tours.filter(t => t.bizId === id).map(t => ({ kind: 'tour', it: t, unit: 'tour' }))); };
-const hasRentHub = () => !isFoodStore() && rhUnits().length > 0;
-const rhHas = k => rhUnits().some(u => u.kind === k);
+/* business type from sign-up, so a brand-new stays / rentals / tours business gets this hub before its first listing */
+const rhBizType = () => (((CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}).type || '');
+const RH_TYPE = { Stay: 'stay', Rental: 'rental', Tour: 'tour', Service: 'tour' };
+const hasRentHub = () => !isFoodStore() && (rhUnits().length > 0 || !!RH_TYPE[rhBizType()]);
+const rhHas = k => rhUnits().some(u => u.kind === k) || RH_TYPE[rhBizType()] === k;
 const rhNoun = () => rhHas('rental') && rhHas('stay') ? 'Vehicles & rooms' : rhHas('rental') ? 'Vehicles' : rhHas('stay') ? 'Rooms & stays' : 'Tours & services';
 const RH_NAV = () => { const adm = isAdm(), n = [['Operations', [['home', 'home', 'Home', 1, 'Today'], ['calendar', 'cal', 'Booking calendar', 2, 'Calendar'], ['bookings', 'receipt', 'Bookings & handover'], ['messages', 'chat', 'Messages', adm ? 0 : 4]]],
     ['Listings', [['units', 'box', rhNoun(), 3, 'Units']].concat(adm ? [['rules', 'doc', 'Rates, rules & policies'], ['profile', 'store', 'Store profile']] : [])]];
@@ -7546,12 +7648,14 @@ function rhHandover() {
 
 /* ---------- Vehicles & rooms ---------- */
 function rhUnitsPage() {
-  const U = rhUnits(), kinds = [['rental', 'Vehicles'], ['stay', 'Rooms & stays'], ['tour', 'Tours & services']].filter(([k]) => U.some(u => u.kind === k)), tab = kinds.some(x => x[0] === MP.ut) ? MP.ut : kinds[0][0], L = U.filter(u => u.kind === tab), adm = isAdm();
-  const live = rhLive(), td = PHT(), stat = u => u.it.active === false ? ['bad', 'Maintenance'] : live.some(b => R_IN.includes(b.status) && b.lines.some(l => l.itemId === u.it.id)) ? ['blue', u.kind === 'stay' ? 'In-house' : 'Rented'] : ((MP.blocks || {})[u.it.id] || []).some(x => x.start.slice(0, 10) <= td && td < x.end.slice(0, 10)) ? ['warn', 'Blocked'] : ['ok', 'Available'];
+  if (MP.uedit) return rhStayEditor();
+  const U = rhUnits(), kinds = [['rental', 'Vehicles'], ['stay', 'Rooms & stays'], ['tour', 'Tours & services']].filter(([k]) => rhHas(k)), tab = kinds.some(x => x[0] === MP.ut) ? MP.ut : kinds[0][0], L = U.filter(u => u.kind === tab), adm = isAdm();
+  const live = rhLive(), td = PHT(), stat = u => u.it.state === 'draft' ? (u.it.reviewNote ? ['bad', 'Needs changes'] : ['warn', 'Draft']) : u.it.state === 'review' ? ['blue', 'Waiting for approval'] : u.it.state === 'hidden' ? ['warn', 'Hidden'] : u.it.active === false ? ['bad', 'Maintenance'] : live.some(b => R_IN.includes(b.status) && b.lines.some(l => l.itemId === u.it.id)) ? ['blue', u.kind === 'stay' ? 'In-house' : 'Rented'] : ((MP.blocks || {})[u.it.id] || []).some(x => x.start.slice(0, 10) <= td && td < x.end.slice(0, 10)) ? ['warn', 'Blocked'] : ['ok', 'Available'];
   if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'units') rhUnitsPage(); }).catch(() => {}); }
-  $('#hubAct').innerHTML = adm ? `<button class="btn" onclick="toast('New vehicles and rooms are added by Tara Romblon. Message us with the details and photos.')">${ic('plus', 14)} Add unit</button>` : '';
+  $('#hubAct').innerHTML = adm ? (tab === 'stay' ? `<button class="btn" onclick="MP.uedit='new';render()">${ic('plus', 14)} Add listing</button>` : `<button class="btn" onclick="toast('Adding your own ${tab === 'rental' ? 'vehicles' : 'experiences'} is coming next. For now, message Tara Romblon with the details.')">${ic('plus', 14)} Add ${tab === 'rental' ? 'vehicle' : 'experience'}</button>`) : '';
   $('#phero').querySelectorAll('.hubtabs').forEach(x => x.remove());
   $('#phero').insertAdjacentHTML('beforeend', `<div class="hubtabs">${kinds.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="MP.ut='${k}';MP.usel=null;render()">${l} · ${U.filter(u => u.kind === k).length}</button>`).join('')}</div>`);
+  if (!L.length) { $('#pbody').innerHTML = `<div class="acard uempty">${kindIcon(tab)}<h3>Add your first ${tab === 'stay' ? 'listing' : tab === 'rental' ? 'vehicle' : 'experience'}</h3><p class="meta">${rhEst() ? 'It goes live for customers as soon as you publish it.' : 'Tara Romblon reviews your first listing before customers can see it. After that, new listings go live right away.'}</p>${adm && tab === 'stay' ? `<button class="btn" onclick="MP.uedit='new';render()">${ic('plus', 14)} Add listing</button>` : ''}</div>`; return; }
   if (!L.some(u => u.it.id === MP.usel)) MP.usel = (L[0] || {}).it && L[0].it.id;
   const sel = L.find(u => u.it.id === MP.usel), price = u => u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' + (u.it.hourlyRate ? ' · ' + peso(u.it.hourlyRate) + '/hr' : '') : u.kind === 'stay' ? peso(u.it.rate) + '/night' : peso(u.it.rate) + '/' + (u.it.rateUnit === 'group' ? 'group' : 'person');
   const photo = u => (u.kind === 'stay' ? Pricing.stayPhotos(u.it)[0] : u.it.photo) || '';
@@ -7563,22 +7667,72 @@ function rhUnitsPage() {
   $('#pbody').innerHTML = `<div class="ugrid"><div class="ucards">${L.map(u => { const s = stat(u); return `<button class="ucard ${u.it.id === MP.usel ? 'on' : ''}" data-usel="${esc(u.it.id)}"><span class="uph ${photo(u) ? '' : 'none'}">${photo(u) ? `<img src="${esc(photo(u))}" alt="">` : `${kindIcon(u.kind)}<em>${adm ? 'Add a photo' : 'No photo'}</em>`}<span class="hbadge ${s[0]}">${s[1]}</span></span><span class="ubody"><b class="uname">${esc(u.it.name)}</b><span class="udesc">${esc(u.it.desc || u.it.location || '')}</span><span class="umeta">${meta(u)}</span><span class="ufoot"><b>${price(u)}</b><span>${nextOf(u)}</span></span></span></button>`; }).join('')}</div>
     <div class="acard uedit" id="uEdit"></div></div>`;
   if (sel) { const u = sel, it = u.it, s = stat(u), lf = LFIELDS[u.unit] || [], needs = it.needs || ['license', 'id', 'age18'];
-    $('#uEdit').innerHTML = `<div class="hsec"><h3>Edit · ${esc(it.name)}</h3><span class="hbadge ${s[0]}">${s[1]}</span></div>
+    const stBox = !adm || u.kind !== 'stay' ? '' : `${it.reviewNote && it.state === 'draft' ? `<div class="unote bad"><b>Tara Romblon asked for changes</b>${esc(it.reviewNote)}</div>` : ''}${it.state === 'review' ? '<div class="unote"><b>Waiting for Tara Romblon approval</b>Customers will see this listing once it is approved. You can still edit it.</div>' : ''}${it.state === 'draft' && !it.reviewNote ? `<div class="unote"><b>Draft</b>Only you can see this. ${rhEst() ? 'Publish it to make it bookable.' : 'Send it to Tara Romblon for approval when it is ready.'}</div>` : ''}${it.state === 'hidden' ? '<div class="unote"><b>Hidden</b>Customers can&#39;t see or book it. Existing bookings stay as they are.</div>' : ''}
+      <div class="uacts"><button class="btn ghost sm" onclick="MP.uedit='${esc(it.id)}';render()">Edit details</button>${it.state === 'draft' ? `<button class="btn sm" data-ust="submit">${rhEst() ? 'Publish' : 'Send for approval'}</button>` : it.state === 'review' ? '<button class="btn ghost sm" data-ust="draft">Take back to draft</button>' : it.state === 'hidden' ? '<button class="btn sm" data-ust="live">Show to customers</button>' : '<button class="btn ghost sm" data-ust="hidden">Hide from customers</button>'}<button class="btn ghost sm danger" id="uRm">Remove</button></div>`;
+    $('#uEdit').innerHTML = `<div class="hsec"><h3>Edit · ${esc(it.name)}</h3><span class="hbadge ${s[0]}">${s[1]}</span></div>${stBox}
       <div class="uphotos">${(u.kind === 'stay' ? Pricing.stayPhotos(it) : [it.photo].filter(Boolean)).slice(0, 3).map(p => `<span><img src="${esc(p)}" alt=""></span>`).join('')}${adm ? (u.kind === 'stay' ? `<button class="uadd" onclick="galleryEditor('${esc(it.id)}', MP.token, () => render())">+ Photos</button>` : `<label class="uadd">+ Photo<input type="file" accept="image/*" hidden id="uPh"></label>`) : ''}</div>
       ${u.kind === 'rental' ? `<div class="row2 mt"><div class="field"><label>Plate number</label><input id="uPlate" maxlength="20" value="${esc(it.plate || '')}" ${adm ? '' : 'disabled'}></div><div class="field"><label>Odometer (km)</label><input id="uOdo" type="number" min="0" value="${esc(it.odometer || '')}" ${adm ? '' : 'disabled'}></div></div>` : ''}
       <div class="uflds">${lf.map(f => `<div class="field"><label>${f[1]}</label><input type="number" min="0" step="any" data-uf="${f[0]}" value="${esc(it[f[0]] == null ? '' : it[f[0]])}" ${adm ? '' : 'disabled'}></div>`).join('')}</div>
       ${u.kind === 'rental' ? `<div class="field mt"><label>Renter must have</label><div class="pchips">${[['license', 'Driver\'s license'], ['id', 'Valid government ID'], ['age18', '18 years or older'], ['selfie', 'Selfie with ID'], ['address', 'Local address']].map(([k, l]) => `<button type="button" class="pchip ${needs.includes(k) ? 'on' : ''}" data-un="${k}" ${adm ? '' : 'disabled'}>${l}</button>`).join('')}</div></div>
         <div class="field mt"><label>Included &amp; notes</label><textarea id="uInc" rows="2" maxlength="300" ${adm ? '' : 'disabled'} placeholder="e.g. 2 helmets, phone holder · return at the same fuel level · next service at 3,000 km">${esc(it.includes || '')}</textarea></div>` : ''}
       ${u.kind === 'stay' ? `<label class="tog mt"><input type="checkbox" id="uIb" ${it.instantBook !== false ? 'checked' : ''} ${adm ? '' : 'disabled'}> Instant book (off: guests send a request you approve)</label>` : ''}
-      <div class="err" id="uErr"></div><div class="row2 mt"><button class="btn ghost" id="uMaint">${it.active === false ? 'Back in service' : 'Set to maintenance'}</button>${adm ? '<button class="btn" id="uSave">Save changes</button>' : ''}</div>`;
+      <div class="err" id="uErr"></div><div class="row2 mt">${it.state ? '<span></span>' : `<button class="btn ghost" id="uMaint">${it.active === false ? 'Back in service' : 'Set to maintenance'}</button>`}${adm ? '<button class="btn" id="uSave">Save changes</button>' : ''}</div>`;
     let need = needs.slice(); document.querySelectorAll('[data-un]').forEach(x => x.onclick = () => { need = need.includes(x.dataset.un) ? need.filter(y => y !== x.dataset.un) : need.concat([x.dataset.un]); x.classList.toggle('on'); });
-    $('#uMaint').onclick = async () => { try { await api('mAvailability', { token: MP.token, kind: u.unit, id: it.id, value: it.active === false }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); toast(it.active === false ? it.name + ' is back in service' : it.name + ' is off (maintenance). Customers can\'t book it.'); rhUnitsPage(); } catch (x) { toast(x.message); } };
+    document.querySelectorAll('[data-ust]').forEach(b => b.onclick = async () => { loading(true, 'Saving…'); try { const r = await api('mListingState', { token: MP.token, kind: u.unit, id: it.id, to: b.dataset.ust }); await rhReloadCat(); loading(false);
+      toast({ submit: r.listing.state === 'review' ? 'Sent to Tara Romblon for approval' : 'Published. Customers can book it now.', live: 'Customers can see it again', hidden: 'Hidden from customers', draft: 'Back to draft' }[b.dataset.ust]); rhUnitsPage(); } catch (x) { loading(false); toast(x.message); } });
+    if ($('#uRm')) $('#uRm').onclick = async () => { if (!confirm('Remove ' + it.name + ' for good? Its photos, calendar sync and blocked dates are deleted too. A listing with upcoming bookings can only be hidden.')) return; loading(true, 'Removing…'); try { await api('mRemoveListing', { token: MP.token, kind: u.unit, id: it.id }); await rhReloadCat(); loading(false); MP.usel = null; toast(it.name + ' was removed'); rhUnitsPage(); } catch (x) { loading(false); toast(x.message); } };
+    if ($('#uMaint')) $('#uMaint').onclick = async () => { try { await api('mAvailability', { token: MP.token, kind: u.unit, id: it.id, value: it.active === false }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); toast(it.active === false ? it.name + ' is back in service' : it.name + ' is off (maintenance). Customers can\'t book it.'); rhUnitsPage(); } catch (x) { toast(x.message); } };
     const ph = $('#uPh'); if (ph) ph.onchange = async () => { const f = ph.files[0]; if (!f) return; loading(true, 'Uploading…'); try { await api('mPhoto', { token: MP.token, kind: u.unit, id: it.id, dataUrl: await resizeImage(f, 1400) }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Photo updated'); rhUnitsPage(); } catch (x) { loading(false); toast(x.message); } };
     if ($('#uSave')) $('#uSave').onclick = async () => { const fields = {}; document.querySelectorAll('[data-uf]').forEach(x => { if (x.value !== '') fields[x.dataset.uf] = +x.value; });
       if (u.kind === 'rental') Object.assign(fields, { plate: $('#uPlate').value.trim(), odometer: $('#uOdo').value, includes: $('#uInc').value.trim(), needs: need }); if (u.kind === 'stay') fields.instantBook = $('#uIb').checked;
       loading(true, 'Saving…'); try { await api('mListing', { token: MP.token, kind: u.unit, id: it.id, fields }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Saved'); rhUnitsPage(); } catch (x) { loading(false); $('#uErr').textContent = x.message; } };
   } else $('#uEdit').innerHTML = '<p class="meta">No listings yet. Tara Romblon adds your vehicles and rooms.</p>';
   document.querySelectorAll('[data-usel]').forEach(x => x.onclick = () => { MP.usel = x.dataset.usel; rhUnitsPage(); if (matchMedia('(max-width: 1000px)').matches) $('#uEdit').scrollIntoView({ behavior: 'smooth' }); });
+}
+
+/* ---------- add / edit a stay listing (merchant-owned) ---------- */
+const rhEst = () => { const id = MP.me.bizId, ok = x => x.bizId === id && !x.state && (x.active !== false || !!x.approved); return CAT.stays.some(ok) || CAT.rentals.units.some(ok) || CAT.tours.some(ok) || !!((CAT.businesses || []).find(b => b.id === id) || {}).established; };
+async function rhReloadCat() { const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); }
+const SE_AMEN = ['Wi-Fi', 'Air-conditioning', 'Hot shower', 'Private bathroom', 'Kitchen', 'Refrigerator', 'TV', 'Free parking', 'Beachfront', 'Sea view', 'Swimming pool', 'Towels & linens', 'Toiletries', 'Breakfast available', 'Backup power', 'Pet-friendly', 'Work desk', 'Laundry'];
+const SE_TYPES = ['Room', 'Whole house', 'Villa', 'Apartment', 'Cottage', 'Cabin', 'Hostel bed', 'Tent / glamping'];
+const SE_TIMES = ['6:00 AM', '7:00 AM', '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM', 'Flexible'];
+function rhStayEditor() {
+  const isNew = MP.uedit === 'new', it = isNew ? { maxGuests: 2, bedrooms: 1, beds: 1, baths: 1, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true, propertyType: 'Room', town: ((CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}).town || '' } : CAT.stays.find(x => x.id === MP.uedit && x.bizId === MP.me.bizId);
+  if (!it) { MP.uedit = null; return rhUnitsPage(); }
+  const lines = String(it.amenities || '').split('\n').map(x => x.trim()).filter(Boolean), on = SE_AMEN.filter(a => lines.some(l => l.toLowerCase() === a.toLowerCase())), other = lines.filter(l => !SE_AMEN.some(a => a.toLowerCase() === l.toLowerCase()));
+  const est = rhEst(), back = () => { MP.uedit = null; render(); };
+  $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';MP.uedit=null;render()">Home</a> / <a onclick="MP.uedit=null;render()">Rooms &amp; stays</a></div><h1>${isNew ? 'New listing' : 'Edit ' + esc(it.name)}</h1><p>${isNew ? (est ? 'It goes live as soon as you publish.' : 'Your first listing is reviewed by Tara Romblon before customers can see it.') : 'Changes show to customers right away.'}</p></div><div class="hubact"><button class="btn ghost" id="seCancel">Cancel</button></div></div>`;
+  const num = (id, l, v, min, max, step) => `<div class="field"><label>${l}</label><div class="stepper" data-num="${id}" data-min="${min}" data-max="${max}" data-step="${step || 1}"><button type="button" data-d="-1">−</button><span id="${id}">${v}</span><button type="button" data-d="1">+</button></div></div>`;
+  const sel = (id, l, list, v) => `<div class="field"><label>${l}</label><select id="${id}">${list.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+  $('#pbody').innerHTML = `<div class="seditor">
+    <div class="acard"><h3>The basics</h3><div class="field"><label>Listing name</label><input id="seName" maxlength="80" value="${esc(it.name || '')}" placeholder="e.g. Seaview Family Room"></div>
+      <div class="row2">${sel('seType', 'Type of place', SE_TYPES, it.propertyType || 'Room')}${sel('seTown', 'Town', TOWNS, it.town || TOWNS[0])}</div>
+      <div class="field"><label>Address or barangay</label><input id="seLoc" maxlength="140" value="${esc(it.location || '')}" placeholder="e.g. Brgy. Cabolutan, San Agustin"></div>
+      <div class="field"><label>Describe the place</label><textarea id="seDesc" rows="4" maxlength="1500" placeholder="What makes it special, the view, the beach, how far from the port…">${esc(it.desc || '')}</textarea></div></div>
+    <div class="acard"><h3>Guests &amp; rooms</h3><div class="snums">${num('seG', 'Guests', it.maxGuests || 2, 1, 50)}${num('seBr', 'Bedrooms', it.bedrooms != null ? it.bedrooms : 1, 0, 30)}${num('seBd', 'Beds', it.beds != null ? it.beds : 1, 0, 50)}${num('seBa', 'Bathrooms', it.baths != null ? it.baths : 1, 0, 20, 0.5)}</div></div>
+    <div class="acard"><h3>Amenities</h3><div class="pchips">${SE_AMEN.map(a => `<button type="button" class="pchip ${on.includes(a) ? 'on' : ''}" data-am="${esc(a)}">${esc(a)}</button>`).join('')}</div>
+      <div class="field mt"><label>Other amenities (one per line)</label><textarea id="seAmx" rows="3" maxlength="800" placeholder="e.g. Kayak for guests">${esc(other.join('\n'))}</textarea></div></div>
+    <div class="acard"><h3>Check-in &amp; house rules</h3><div class="row2">${sel('seIn', 'Check-in from', SE_TIMES, it.checkInTime || '2:00 PM')}${sel('seOut', 'Check-out by', SE_TIMES, it.checkOutTime || '12:00 NN')}</div>
+      <div class="field"><label>House rules</label><textarea id="seRules" rows="3" maxlength="1000" placeholder="e.g. Quiet hours 10 PM – 7 AM · No smoking inside · No parties">${esc(it.houseRules || '')}</textarea></div></div>
+    <div class="acard"><h3>Price &amp; booking</h3><div class="pf3"><div class="field"><label>Price per night (₱)</label><input id="seRate" type="number" min="1" value="${esc(it.rate || '')}" placeholder="e.g. 2500"></div><div class="field"><label>Security deposit (₱)</label><input id="seDep" type="number" min="0" value="${esc(it.deposit || '')}" placeholder="None"></div><div class="field"><label>Discount (%)</label><input id="sePromo" type="number" min="0" max="90" value="${esc(it.promoPct || '')}" placeholder="None"></div></div>
+      <label class="tog mt"><input type="checkbox" id="seIb" ${it.instantBook !== false ? 'checked' : ''}> Instant book (off: guests send a request you approve first)</label></div>
+    ${isNew ? '<p class="hint">You add photos right after saving. Listings with photos get far more bookings.</p>' : ''}
+    <div class="err" id="seErr"></div>
+    <div class="rowbtns sebar">${isNew ? `<button class="btn ghost" id="seDraft">Save as draft</button><button class="btn" id="seGo">${est ? 'Publish listing' : 'Send for approval'}</button>` : '<button class="btn" id="seSave">Save changes</button>'}</div></div>`;
+  document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  document.querySelectorAll('[data-num]').forEach(w => w.querySelectorAll('button').forEach(b => b.onclick = () => { const sp = w.querySelector('span'), st = +w.dataset.step; sp.textContent = Math.min(+w.dataset.max, Math.max(+w.dataset.min, Math.round((+sp.textContent + +b.dataset.d * st) * 2) / 2)); }));
+  $('#seCancel').onclick = back;
+  const collect = () => ({ name: $('#seName').value.trim(), propertyType: $('#seType').value, town: $('#seTown').value, location: $('#seLoc').value.trim(), desc: $('#seDesc').value.trim(),
+    maxGuests: +$('#seG').textContent, bedrooms: +$('#seBr').textContent, beds: +$('#seBd').textContent, baths: +$('#seBa').textContent,
+    amenities: [...document.querySelectorAll('[data-am].on')].map(b => b.dataset.am).concat($('#seAmx').value.split('\n').map(x => x.trim()).filter(Boolean)).join('\n'),
+    checkInTime: $('#seIn').value, checkOutTime: $('#seOut').value, houseRules: $('#seRules').value.trim(), instantBook: $('#seIb').checked, rate: $('#seRate').value, deposit: $('#seDep').value, promoPct: $('#sePromo').value });
+  const go = async draft => { const f = collect(); $('#seErr').textContent = ''; if (!f.name) return $('#seErr').textContent = 'Give the listing a name.'; if (!(+f.rate > 0)) return $('#seErr').textContent = 'Set the price per night.';
+    loading(true, 'Saving…'); try {
+      if (isNew) { const r = await api('mNewListing', { token: MP.token, kind: 'stay', fields: f, draft }); await rhReloadCat(); loading(false); MP.uedit = null; MP.ut = 'stay'; MP.usel = r.listing.id; render();
+        toast(r.listing.state === 'review' ? 'Sent to Tara Romblon for approval. Add photos now.' : r.listing.state === 'draft' ? 'Draft saved. Add photos, then publish.' : 'Your listing is live. Add photos now.'); }
+      else { await api('mListingInfo', { token: MP.token, kind: 'stay', id: it.id, fields: f }); await api('mListing', { token: MP.token, kind: 'stay', id: it.id, fields: { rate: f.rate, deposit: f.deposit === '' ? 0 : f.deposit, promoPct: f.promoPct === '' ? 0 : f.promoPct } }); await rhReloadCat(); loading(false); MP.uedit = null; render(); toast('Saved'); }
+    } catch (x) { loading(false); $('#seErr').textContent = x.message; } };
+  if ($('#seDraft')) $('#seDraft').onclick = () => go(true); if ($('#seGo')) $('#seGo').onclick = () => go(false); if ($('#seSave')) $('#seSave').onclick = () => go(false);
 }
 
 /* ---------- Rates, rules & policies ---------- */
