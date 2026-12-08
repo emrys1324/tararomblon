@@ -247,6 +247,7 @@ var Pricing = {
     var F = Pricing.store(cat, p.bizId);
     if (!F) return { error: 'This restaurant is not available.' };
     if (!F.open) return { error: F.storeName + ' is not accepting orders right now.' };
+    if (F.hidden) return { error: F.storeName + ' is not available right now.' };
     if (!p.lines || !p.lines.length) return { error: 'Your order is empty.' };
     var out = [], sub = 0, pack = 0, prep = 0, need = {};
     for (var i = 0; i < p.lines.length; i++) {
@@ -264,7 +265,7 @@ var Pricing = {
       var adds = ch.names, addSum = ch.sum;
       var qty = Math.max(1, Math.floor(+l.qty || 1));
       var unit = Pricing.off(sz ? +sz.price : +it.price, Pricing.promo(it)) + addSum, lt = Pricing.round(unit * qty);
-      var ln = { bizId: F.bizId || 'pahuway', itemId: it.id, name: it.name + (sz ? ' (' + sz.name + ')' : ''), qty: qty, unit: unit, addons: adds, note: l.note || '', total: lt }; if (sz) ln.size = sz.id;
+      var ln = { bizId: F.bizId || 'pahuway', itemId: it.id, name: it.name + (sz ? ' (' + sz.name + ')' : ''), qty: qty, unit: unit, addons: adds, note: F.notesOff ? '' : l.note || '', total: lt }; if (sz) ln.size = sz.id;
       out.push(ln); sub += lt; pack += (+it.pack || 0) * qty; prep = Math.max(prep, +it.prepMin || 0);
       (it.combo && it.combo.length ? it.combo.map(function (c) { return [c.itemId, (+c.qty || 1) * qty]; }) : []).concat([[it.id, qty]]).forEach(function (x) { need[x[0]] = (need[x[0]] || 0) + x[1]; });
     }

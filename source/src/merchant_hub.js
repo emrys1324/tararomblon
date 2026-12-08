@@ -16,14 +16,14 @@ const HUB_HEAD = {
   messages: ['Operations', 'Messages', ''],
   menu: ['Store', 'Menu & items', ''],
   hours: ['Store', 'Store hours', 'Customers only see your store as open during these hours. Times are Philippine time (GMT+8).'],
-  profile: ['Store', 'Store profile', 'Your name, logo, contact details and address as customers see them.'],
+  profile: ['Store', 'Store profile', 'This is how customers find and recognise your store in the app.'],
   promos: ['Growth', 'Promotions & vouchers', ''],
   ads: ['Growth', 'Ads & boosts', ''],
   reviews: ['Growth', 'Ratings & reviews', ''],
   earnings: ['Finance', 'Earnings & payouts', ''],
   reports: ['Finance', 'Reports & insights', 'Charts of your sales. Pick the period, what to show, and the chart type on each card.'],
   staff: ['Account', 'Staff & permissions', 'Give each person only what their job needs.'],
-  settings: ['Account', 'Settings', 'Payments, delivery fees, rewards, notifications and more.']
+  settings: ['Account', 'Settings', '']
 };
 const NEW_ST = ['New', 'Finding Rider', 'Payment Confirmed', 'Awaiting Payment'], PREP_ST = ['Accepted', 'Preparing'], READY_ST = ['Ready for Pick-up', 'Payment Collected', 'Out for Delivery', 'Rider Arrived', 'Order Picked Up', 'Delivered'];
 const hubF = () => Pricing.store(CAT, MP.me.bizId), hubZ = () => (CAT.businesses || []).find(z => z.id === MP.me.bizId) || {};
@@ -32,7 +32,9 @@ const needsAction = b => b.status === 'New' || (b.status === 'Payment Confirmed'
 const ago = iso => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 6e4)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
 function hubRender() {
   const map = { orders: 'live', today: 'home', listings: 'menu', store: MP.sset === 'hours' ? 'hours' : MP.sset === 'business' ? 'profile' : 'settings', team: 'staff', delivery: 'settings', calendar: 'home', calsync: 'home' };
+  if (MP.tab === 'store' || MP.tab === 'delivery' || MP.tab === 'team') MP._ssetIn = MP.tab === 'delivery' ? 'delivery' : { payments: 'payments', rewards: 'rewards', messages: 'messages', delivery: 'delivery' }[MP.sset] || null;
   if (map[MP.tab]) MP.tab = map[MP.tab];
+  if (MP.tab === 'settings' && MP.sset && { payments: 1, rewards: 1, messages: 1, delivery: 1 }[MP.sset] && MP._lastSset !== MP.sset) { MP.hset = MP.sset; } MP._lastSset = MP.sset;
   const nav = HUB_NAV(), all = nav.reduce((a, g) => a.concat(g[1]), []); if (!all.some(t => t[0] === MP.tab)) MP.tab = 'home';
   const unread = MP.threads.filter(t => Chat.unread(t)).length, fresh = liveFood().filter(needsAction).length, low = lowList(hubF()).length;
   const badge = id => id === 'messages' ? unread : id === 'live' ? fresh : id === 'menu' ? low : 0;
@@ -42,8 +44,8 @@ function hubRender() {
   const h = HUB_HEAD[MP.tab];
   if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / ${h[0]}</div><h1>${h[1]}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
   ({ home: vHubHome, live: vLive, history: () => { if (!MP._hist) { MP.view = 'all'; MP._hist = 1; } vOrders(); }, messages: vMessages, menu: vHubMenu, hours: vHours,
-    profile: () => { MP.sset = 'business'; vStore(); }, promos: vPromos, ads: vAds, reviews: vReviews, earnings: vEarnings, reports: vHubReports, staff: vStaff,
-    settings: () => { if (!MP.sset || MP.sset === 'business' || MP.sset === 'ads') MP.sset = 'payments'; vStore(); } })[MP.tab]();
+    profile: vProfile, promos: vPromos, ads: vAds, reviews: vReviews, earnings: vEarnings, reports: vHubReports, staff: vStaff,
+    settings: () => { if (MP._ssetIn) { MP.hset = MP._ssetIn; MP._ssetIn = null; } vHubSettings(); } })[MP.tab]();
 }
 
 /* ---------- Home ---------- */
@@ -120,7 +122,7 @@ async function saveOneItem(id, patch, catsIn) {
 function liveCard(b) {
   const items = b.lines.filter(l => !l.pack).map(l => l.qty + '× ' + l.name).join(', ');
   return `<div class="lcard"><div class="lch"><b>#${esc(b.ref.split('-').pop())} · ${esc(String(b.customer.name || '').split(' ')[0] + (String(b.customer.name || '').split(' ')[1] ? ' ' + String(b.customer.name).split(' ')[1].charAt(0) + '.' : ''))}</b><span>${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span></div>
-    <p>${esc(items)}</p>${b.pickupAt ? pickupLine(b) : ''}<div class="lcm"><span class="hint">${b.status === 'Finding Rider' ? 'Finding a rider' : b.status === 'Awaiting Payment' ? 'Waiting for payment' : PREP_ST.includes(b.status) ? 'Preparing · ' + ago((b.history || []).filter(h => PREP_ST.includes(h.status)).map(h => h.at)[0] || b.created).replace(' ago', '') : esc(b.status) + ' · ' + ago(b.created)}</span><b>${peso(Rules.payable(b))}</b></div>
+    <p>${esc(items)}</p>${b.noCutlery ? '<span class="hbadge warn">No cutlery</span>' : ''}${b.pickupAt ? pickupLine(b) : ''}<div class="lcm"><span class="hint">${b.status === 'Finding Rider' ? 'Finding a rider' : b.status === 'Awaiting Payment' ? 'Waiting for payment' : PREP_ST.includes(b.status) ? 'Preparing · ' + ago((b.history || []).filter(h => PREP_ST.includes(h.status)).map(h => h.at)[0] || b.created).replace(' ago', '') : esc(b.status) + ' · ' + ago(b.created)}</span><b>${peso(Rules.payable(b))}</b></div>
     ${statusActions(b, actor())}<button class="link lcdet" data-det="${esc(b.ref)}">Details</button></div>`;
 }
 function liveBoard(limit) {
@@ -410,3 +412,107 @@ function rcPlot(el, pts, type, fmt, name) {
   svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show); svg.addEventListener('pointerleave', hide);
 }
 window.addEventListener('resize', () => { clearTimeout(window._rcT); window._rcT = setTimeout(() => { if (window._rcDraw && document.getElementById('rcTrend')) window._rcDraw(); }, 200); });
+
+/* ---------- Store profile ---------- */
+const CUISINES = ['Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEATURES = ['Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
+async function vProfile() {
+  const F = hubF(); let info; $('#pbody').innerHTML = '<p class="meta">Loading…</p>';
+  try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const z = info.business, P = MP.prof = MP.prof && MP.prof.id === z.id ? MP.prof : { id: z.id, name: z.name || '', tagline: z.tagline || '', priceRange: z.priceRange || 0, cuisines: (z.cuisines || []).slice(), features: (z.features || []).slice(), phone: z.phone || '', email: z.email || '', facebook: z.facebook || '', address: z.address || '', landmark: z.landmark || '', minOrder: F.minOrder || '' };
+  $('#hubAct').innerHTML = `<button class="btn ghost" onclick="window.open('${esc((window.APPS && APPS.app) || 'https://app.tararomblon.com')}/#food/${esc(z.id)}','_blank')">Preview store page</button><button class="btn" id="pfSave">Save changes</button>`;
+  const chips = (list, sel, key) => list.map(c => `<button type="button" class="pchip ${sel.includes(c) ? 'on' : ''}" data-${key}="${esc(c)}">${esc(c)}</button>`).join('');
+  const prevCard = () => `<div class="pfprev"><div class="pfcover">${F.photo ? `<img src="${esc(F.photo)}" alt="">` : '<span>Cover photo</span>'}</div><div class="pfrow"><span class="pflogo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : esc((P.name || '?').charAt(0))}</span><div><b>${esc(P.name || 'Your store')}</b><span>${esc([P.priceRange ? '₱'.repeat(P.priceRange) : '', ...P.cuisines].filter(Boolean).join(' · ') || 'Add a price range and categories')}</span><span>${esc([z.prepMin != null ? z.prepMin + '–' + (+z.prepMin + 15) + ' min' : '', F.minOrder ? 'Min ' + peso(F.minOrder) : '', z.town || ''].filter(Boolean).join(' · '))}</span></div></div></div>`;
+  $('#pbody').innerHTML = `<div class="pfgrid"><div>
+    <div class="acard"><h3>Logo &amp; cover photo</h3><div class="pfphotos"><label class="pfdrop logo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : `<span>${ic('upload', 18)}<b>Logo</b><small>Square, 500 px+</small></span>`}<input type="file" accept="image/*" data-pfup="logo"></label>
+      <label class="pfdrop cover">${F.photo ? `<img src="${esc(F.photo)}" alt="">` : `<span>${ic('upload', 18)}<b>Cover photo</b><small>Your best dish or storefront · landscape 1600 × 900 px, no text on it</small></span>`}<input type="file" accept="image/*" data-pfup="store"></label></div>
+      <p class="hint">Tap a box to change it. Photos save right away.</p></div>
+    <div class="acard"><h3>Basic information</h3><div class="pfname"><div class="field"><label>Store name (as shown in app)</label><input id="pfN" maxlength="80" value="${esc(P.name)}"></div>
+      <div class="field"><label>Price range</label><div class="seg pfprice">${[1, 2, 3].map(n => `<button type="button" class="${P.priceRange === n ? 'on' : ''}" data-pfpr="${n}">${'₱'.repeat(n)}</button>`).join('')}</div></div></div>
+      <div class="field mt"><label>Short description</label><textarea id="pfT" rows="2" maxlength="120">${esc(P.tagline)}</textarea><span class="hint">Up to 120 characters. Shown under your name.</span></div>
+      <div class="field mt"><label>Categories customers can find you under (pick up to 3)</label><div class="pchips">${chips(CUISINES, P.cuisines, 'pfc')}</div></div>
+      <div class="field mt"><label>Store features</label><div class="pchips">${chips(FEATURES, P.features, 'pff')}</div></div></div>
+    <div class="acard"><h3>Location &amp; pick-up</h3><div class="pfloc"><div><div class="field"><label>Store address</label><input id="pfA" maxlength="160" value="${esc(P.address)}" placeholder="Street, barangay, town"></div>
+      <div class="field mt"><label>Pick-up instructions for riders</label><input id="pfL" maxlength="160" value="${esc(P.landmark)}" placeholder="e.g. Beside the pharmacy, use the side door"></div>
+      <div class="row2 mt"><div class="field"><label>Delivery area</label><button class="btn ghost full" type="button" onclick="MP.tab='settings';MP.sset='delivery';render()">Up to ${Math.max(0, ...Pricing.bands(F).map(b => +b.upToKm || 0)) || '–'} km · edit fees</button></div><div class="field"><label>Minimum order (₱)</label><input id="pfM" type="number" min="0" value="${esc(P.minOrder)}" placeholder="No minimum"></div></div></div>
+      <div class="pfmap">${F.lat && F.lng ? `<iframe title="Store location" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${+F.lng - 0.01}%2C${+F.lat - 0.006}%2C${+F.lng + 0.01}%2C${+F.lat + 0.006}&amp;layer=mapnik&amp;marker=${+F.lat}%2C${+F.lng}"></iframe>` : '<span>Map pin not set</span>'}<small>Your pin is set by Tara Romblon. Message us if it needs moving.</small></div></div></div></div>
+    <div><div class="acard"><h3>How customers see you</h3><div id="pfPrev">${prevCard()}</div></div>
+    <div class="acard"><h3>Contact details</h3><div class="field"><label>Store phone (for riders &amp; support)</label><input id="pfP" type="tel" maxlength="30" value="${esc(P.phone)}" placeholder="+63 9XX XXX XXXX"></div>
+      <div class="field mt"><label>Business email</label><input id="pfE" type="email" maxlength="120" value="${esc(P.email)}" placeholder="store@example.com"></div>
+      <div class="field mt"><label>Facebook or Instagram page (optional)</label><input id="pfFb" maxlength="160" value="${esc(P.facebook)}" placeholder="facebook.com/yourstore"></div></div>
+    <div class="acard"><h3>Business documents</h3><p class="hint">Needed to stay listed and receive payouts. Kept private; only Tara Romblon sees them.</p><div id="pfDocs"><p class="meta">Loading…</p></div></div></div></div>
+    <div class="err" id="pfErr"></div>`;
+  const sync = () => { P.name = $('#pfN').value; P.tagline = $('#pfT').value; P.address = $('#pfA').value; P.landmark = $('#pfL').value; P.minOrder = $('#pfM').value; P.phone = $('#pfP').value; P.email = $('#pfE').value; P.facebook = $('#pfFb').value; $('#pfPrev').innerHTML = prevCard(); };
+  document.querySelectorAll('#pbody input:not([type=file]),#pbody textarea').forEach(i => i.oninput = sync);
+  document.querySelectorAll('[data-pfpr]').forEach(b => b.onclick = () => { P.priceRange = P.priceRange === +b.dataset.pfpr ? 0 : +b.dataset.pfpr; document.querySelectorAll('[data-pfpr]').forEach(x => x.classList.toggle('on', +x.dataset.pfpr === P.priceRange)); sync(); });
+  document.querySelectorAll('[data-pfc]').forEach(b => b.onclick = () => { const c = b.dataset.pfc; if (P.cuisines.includes(c)) P.cuisines = P.cuisines.filter(x => x !== c); else if (P.cuisines.length >= 3) return toast('Pick up to 3 categories'); else P.cuisines.push(c); b.classList.toggle('on', P.cuisines.includes(c)); sync(); });
+  document.querySelectorAll('[data-pff]').forEach(b => b.onclick = () => { const c = b.dataset.pff; P.features = P.features.includes(c) ? P.features.filter(x => x !== c) : P.features.concat([c]); b.classList.toggle('on', P.features.includes(c)); });
+  document.querySelectorAll('[data-pfup]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; loading(true, 'Uploading…'); try { await api('mPhoto', { token: MP.token, kind: inp.dataset.pfup, id: inp.dataset.pfup === 'store' ? 'store' : undefined, dataUrl: await resizeImage(f, inp.dataset.pfup === 'logo' ? 600 : 1600) }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Photo updated'); sync(); vProfile(); } catch (x) { loading(false); toast(x.message); } });
+  $('#pfSave').onclick = async () => { sync(); if (!P.name.trim()) { $('#pfErr').textContent = 'Enter your store name.'; return; } loading(true, 'Saving…');
+    try { await api('mSaveStore', { token: MP.token, fields: { name: P.name.trim(), tagline: P.tagline.trim(), priceRange: P.priceRange, cuisines: P.cuisines, features: P.features, address: P.address.trim(), landmark: P.landmark.trim(), minOrder: P.minOrder, phone: P.phone.trim(), email: P.email.trim(), facebook: P.facebook.trim() } });
+      const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); MP.prof = null; loading(false); toast('Store profile saved'); vProfile(); } catch (x) { loading(false); $('#pfErr').textContent = x.message; toast(x.message); } };
+  try { const d = (await api('mDocs', { token: MP.token })).docs, S = { verified: ['ok', 'Verified'], onfile: ['ok', 'On file'], checking: ['warn', 'Being checked'], missing: ['bad', 'Missing'] }, soon = x => x.exp && x.exp <= Pricing.phDate(new Date(Date.now() + 60 * 864e5).toISOString());
+    $('#pfDocs').innerHTML = d.map(x => { const s = soon(x) ? ['warn', x.exp < Pricing.phDate() ? 'Expired' : 'Renew soon'] : S[x.status] || S.missing; return `<div class="pfdoc"><div><b>${esc(x.name)}</b><span class="hint">${x.status === 'missing' ? 'Not uploaded yet' : x.exp ? 'Expires ' + esc(fmtD(x.exp)) : x.at ? 'Uploaded ' + esc(fmtD(Pricing.phDate(x.at))) : ''}</span></div><span class="hbadge ${s[0]}">${s[1]}</span></div>`; }).join('') + `<button class="btn ghost full mt" id="pfUp">Upload document</button>`;
+    $('#pfUp').onclick = () => { openSheet(`<div class="sbody"><h2>Upload a document</h2><div class="field mt"><label>Document</label><select id="duK">${d.map(x => `<option value="${x.key}" data-exp="${x.expires ? 1 : ''}" ${x.status === 'missing' ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="field mt" id="duExpBox"><label>Expiry date</label><input type="date" id="duExp"></div><div class="field mt"><label>Photo or scan</label><input type="file" id="duF" accept="image/*"></div><div class="err" id="duErr"></div><button class="btn full mt" id="duGo">Upload</button></div>`);
+      const ex = () => { $('#duExpBox').style.display = $('#duK').selectedOptions[0].dataset.exp ? '' : 'none'; }; $('#duK').onchange = ex; ex();
+      $('#duGo').onclick = async () => { const f = $('#duF').files[0]; if (!f) { $('#duErr').textContent = 'Choose a photo of the document.'; return; } loading(true, 'Uploading…'); try { await api('mDocUpload', { token: MP.token, key: $('#duK').value, exp: $('#duExpBox').style.display === 'none' ? '' : $('#duExp').value, dataUrl: await resizeImage(f, 1800) }); loading(false); closeSheet(); toast('Uploaded. Tara Romblon will check it.'); vProfile(); } catch (x) { loading(false); $('#duErr').textContent = x.message; } }; };
+  } catch (x) { $('#pfDocs').innerHTML = `<p class="meta">${esc(x.message)}</p>`; }
+}
+
+/* ---------- Settings ---------- */
+const HSET = [['order', 'Order handling'], ['notify', 'Notifications'], ['payments', 'Payments & payout'], ['delivery', 'Delivery fees'], ['rewards', 'Rewards & stamp card'], ['messages', 'Auto-replies'], ['fees', 'Packaging fee & taxes'], ['security', 'Login & security'], ['close', 'Close store']];
+async function vHubSettings() {
+  if (!HSET.some(x => x[0] === MP.hset)) MP.hset = 'order';
+  const F = hubF(), z = hubZ(), k = MP.hset;
+  const nav = `<nav class="setnav">${HSET.map(([id, l]) => `<button class="${k === id ? 'on' : ''} ${id === 'close' ? 'danger' : ''}" data-hset="${id}">${l}</button>`).join('')}<select class="setsel" id="hsetSel">${HSET.map(([id, l]) => `<option value="${id}" ${k === id ? 'selected' : ''}>${l}</option>`).join('')}</select></nav>`;
+  const wrap = () => { const pb = $('#pbody'), box = document.createElement('div'); box.className = 'setbody'; while (pb.firstChild) box.appendChild(pb.firstChild); pb.innerHTML = nav; pb.appendChild(box); pb.classList.add('withnav');
+    document.querySelectorAll('[data-hset]').forEach(b => b.onclick = () => { MP.hset = b.dataset.hset; vHubSettings(); window.scrollTo(0, 0); }); $('#hsetSel').onchange = e => { MP.hset = e.target.value; vHubSettings(); }; };
+  const tog = (id, on, title, sub) => `<div class="setrow"><div><b>${title}</b><span>${sub}</span></div><label class="toggle"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label></div>`;
+  const save = async (fields, msg) => { loading(true, 'Saving…'); try { await api('mSaveStore', { token: MP.token, fields: Object.assign({ name: z.name }, fields) }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast(msg || 'Saved'); vHubSettings(); } catch (x) { loading(false); toast(x.message); } };
+  if (['payments', 'delivery', 'rewards', 'messages'].includes(k)) { MP.sset = k; await vStore(); wrap(); return; }
+  if (k === 'order') { let prep = z.prepMin != null ? +z.prepMin : ((CAT.settings || {}).prepMin != null ? +CAT.settings.prepMin : 15);
+    $('#pbody').innerHTML = `<div class="acard"><h3>Order handling</h3>
+      ${tog('soAuto', F.autoAccept, 'Auto-accept new orders', 'Skip the Accept tap. Best when you have steady staff and enough stock.')}
+      ${tog('soNotes', !F.notesOff, 'Allow customer notes', 'e.g. "less ice", "no onions"')}
+      ${tog('soCut', F.cutlery, 'Allow cutlery opt-out', 'Customers can say they don\'t need utensils. It shows on the order.')}
+      <div class="row2 mt"><div class="field"><label>Default prep time</label><div class="stepper"><button type="button" data-prep="-5">−</button><span id="soPrep">${prep} min</span><button type="button" data-prep="5">+</button></div></div>
+        <div class="field"><label>If an item runs out after ordering</label><select id="soOos"><option value="call" ${(F.oosPolicy || 'call') === 'call' ? 'selected' : ''}>Call the customer first</option><option value="remove" ${F.oosPolicy === 'remove' ? 'selected' : ''}>Remove the item and refund it</option><option value="cancel" ${F.oosPolicy === 'cancel' ? 'selected' : ''}>Cancel the order and refund</option></select></div></div>
+      <div class="row2 mt"><div class="field"><label>Most orders per hour</label><input id="soMax" type="number" min="0" value="${esc(F.maxPerHour || '')}" placeholder="No limit"></div><div class="field"><label>Packaging fee per order (₱)</label><input id="soPack" type="number" min="0" value="${esc(F.packFee || '')}" placeholder="None"></div></div>
+      ${tog('soReset', F.resetDaily, 'Reset my menu every morning', 'From 4 AM: daily stock comes back and items switched off during the day are on again.')}
+      ${tog('soMail', F.dailyEmail, 'Email me a daily sales summary', 'Sent when the store closes.')}
+      <div class="rowbtns mt"><button class="btn" id="soSave">Save order handling</button></div><p class="hint">Opening hours, last order and scheduled orders are in Store hours.</p></div>`;
+    wrap();
+    document.querySelectorAll('[data-prep]').forEach(b => b.onclick = () => { prep = Math.max(0, Math.min(180, prep + +b.dataset.prep)); $('#soPrep').textContent = prep + ' min'; });
+    $('#soSave').onclick = () => save({ autoAccept: $('#soAuto').checked, notesOff: !$('#soNotes').checked, cutlery: $('#soCut').checked, prepMin: prep, oosPolicy: $('#soOos').value, maxPerHour: $('#soMax').value, packFee: $('#soPack').value, resetDaily: $('#soReset').checked, dailyEmail: $('#soMail').checked }, 'Order handling saved');
+    return; }
+  if (k === 'notify') { const np = z.notifyPrefs || {}, nt = z.notify || {}, ev = [['orders', 'New order'], ['updates', 'Order changes & cancellations'], ['stock', 'Running low & sold out'], ['summary', 'Daily sales summary'], ['payout', 'Payout sent']];
+    $('#pbody').innerHTML = `<div class="acard"><h3>Notifications</h3><div class="tscroll"><table class="btable perm ntab"><tr><th>Event</th><th>In app &amp; push</th><th>Email</th></tr>${ev.map(([id, l]) => `<tr><td><b>${l}</b></td><td><span class="pchk y" title="Always on">✓</span></td><td><button type="button" class="pchk ${np[id] !== false ? 'y' : ''}" data-np="${id}">${np[id] !== false ? '✓' : '–'}</button></td></tr>`).join('')}</table></div>
+      ${tog('snMail', nt.emails !== false, 'Send emails to the store', 'Turn off to stop every email to this store.')}
+      ${tog('snTeam', !!nt.teamEmails, 'Also email my team', 'Merchant Staff receive the same emails.')}
+      <div class="rowbtns mt"><button class="btn" id="snSave">Save notifications</button></div><p class="hint">In-app alerts and push notifications are always on so you never miss an order. SMS alerts aren't available yet.</p></div>`;
+    wrap(); document.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { const on = !b.classList.contains('y'); b.classList.toggle('y', on); b.textContent = on ? '✓' : '–'; });
+    $('#snSave').onclick = () => { const prefs = {}; document.querySelectorAll('[data-np]').forEach(b => { prefs[b.dataset.np] = b.classList.contains('y'); }); save({ notifyPrefs: prefs, notify: { emails: $('#snMail').checked, teamEmails: $('#snTeam').checked } }, 'Notifications saved'); };
+    return; }
+  if (k === 'fees') {
+    $('#pbody').innerHTML = `<div class="acard"><h3>Packaging fee &amp; taxes</h3><div class="pf3"><div class="field"><label>Packaging fee per order (₱)</label><input id="sfPk" type="number" min="0" value="${esc(F.packFee || '')}" placeholder="None"></div>
+      <div class="field"><label>Tax registration</label><select id="sfTx"><option value="nonvat" ${z.taxReg !== 'vat' ? 'selected' : ''}>Non-VAT registered</option><option value="vat" ${z.taxReg === 'vat' ? 'selected' : ''}>VAT registered</option></select></div>
+      <div class="field"><label>TIN on receipts</label><input id="sfTin" maxlength="17" value="${esc((z.tin || '').replace(/(\d{3})(?=\d)/g, '$1-'))}" placeholder="000-000-000-000"></div></div>
+      <p class="hint">Packaging per item is set on each item (Menu &amp; items › Stock &amp; rules). Your TIN and tax status are kept for your receipts and payout statements.</p><div class="rowbtns mt"><button class="btn" id="sfFee">Save</button></div></div>`;
+    wrap(); $('#sfFee').onclick = () => save({ packFee: $('#sfPk').value, taxReg: $('#sfTx').value, tin: $('#sfTin').value }, 'Saved'); return; }
+  if (k === 'security') {
+    $('#pbody').innerHTML = `<div class="acard"><h3>Login &amp; security</h3>
+      <div class="setrow"><div><b>Sign-in</b><span>${esc(MP.me.email)} · sign in with your password or a one-time email code</span></div><span class="hbadge ok">On</span></div>
+      <div class="setrow"><div><b>Password</b><span>Forgot it? Use "Forgot password" on the sign-in page to get a reset link by email.</span></div></div>
+      <div class="setrow"><div><b>Signed-in devices</b><span>Sign out of every phone, tablet and computer using this account, including this one.</span></div><button class="btn ghost sm" id="ssOut">Sign out everywhere</button></div>
+      <div class="setrow"><div><b>Language</b><span>For menus and alerts on this device</span></div><select disabled><option>English</option></select></div></div>`;
+    wrap(); $('#ssOut').onclick = async () => { if (!confirm('Sign out of all devices, including this one?')) return; try { await api('mSignOutAll', { token: MP.token }); signOutStaff(); } catch (x) { toast(x.message); } }; return; }
+  if (k === 'close') {
+    $('#pbody').innerHTML = `<div class="acard dangerbox"><h3>Deactivate or close store</h3><p class="meta">Deactivating hides your store from customers until you turn it back on. Closing ends your contract with Tara Romblon after your final payout.</p>
+      <div class="setrow"><div><b>Store visible to customers</b><span>${F.hidden ? 'Hidden: customers can\'t find your store.' : 'Customers can find and order from your store.'}</span></div><span class="hbadge ${F.hidden ? 'bad' : 'ok'}">${F.hidden ? 'Hidden' : 'Visible'}</span></div>
+      <div class="rowbtns mt"><button class="btn ghost" id="scHide">${F.hidden ? 'Show my store again' : 'Deactivate temporarily'}</button><button class="btn ghost danger" id="scClose" ${z.closeRequest ? 'disabled' : ''}>${z.closeRequest ? 'Closure requested' : 'Close store'}</button></div>
+      ${z.closeRequest ? `<p class="hint mt">You asked to close on ${esc(fmtD(Pricing.phDate(z.closeRequest.at)))}. Tara Romblon will contact you about the final payout.</p>` : ''}</div>`;
+    wrap();
+    $('#scHide').onclick = () => { if (!F.hidden && !confirm('Hide your store from customers? Orders you already have are not affected.')) return; save({ hidden: !F.hidden }, F.hidden ? 'Your store is visible again' : 'Your store is hidden'); };
+    $('#scClose').onclick = async () => { const why = prompt('Close your store for good? Tara Romblon will settle your final payout and end your contract.\n\nReason (optional):', ''); if (why === null) return; try { await api('mCloseRequest', { token: MP.token, reason: why }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); toast('Request sent to Tara Romblon'); vHubSettings(); } catch (x) { toast(x.message); } };
+  }
+}

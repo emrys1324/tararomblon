@@ -260,7 +260,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(food.refs.length === 1, 'COD order placed once 3 transactions are completed');
   anaRec.created = anaWas;
   console.log('Nearby riders accept the delivery before the merchant gets it');
-  const pstaff = await staffLogin('staff@pahuway.ph', 'merchant');
+  let pstaff = await staffLogin('staff@pahuway.ph', 'merchant');
   assert(DB.bookings.find(r => r.id === fref).data.status === 'Finding Rider', 'delivery order starts as Finding Rider');
   assert(!(await ok('mBookings', { token: pstaff })).bookings.some(b => b.ref === fref), 'merchant does not see it yet');
   assert(!DB.events.some(r => r.data.ref === fref && r.data.aud.includes('biz:pahuway')), 'merchant not notified yet');
@@ -679,6 +679,35 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await ok('mBusy', { token: pm2, minutes: 'eod' }); assert(Pricing.phDate(PF().busyUntil) === Pricing.phDate(), 'pause for the rest of the day (until midnight)');
     await ok('mBusy', { token: pm2, minutes: 0 });
     Object.assign(PF(), keepF); ['closures', 'lastOrderMin', 'prepPlus', 'busyUntil'].forEach(k => { if (keepF[k] === undefined) delete PF()[k]; }); Z().hours = keepZ; }
+
+
+  console.log('Store profile & settings: categories, features, documents, auto-accept, cutlery, notes, email choices, hide, close request');
+  { const kvC = () => DB.kv.find(r => r.key === 'catalog').value, PF = () => Pricing.store(kvC(), 'pahuway'), Z = () => kvC().businesses.find(z => z.id === 'pahuway');
+    const keepF = JSON.parse(JSON.stringify(Object.assign({}, PF(), { items: undefined }))), keepZ = JSON.parse(JSON.stringify(Z())), keepI = JSON.parse(JSON.stringify(PF().items));
+    await fails('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', cuisines: ['Coffee', 'Bakery', 'Desserts', 'Filipino'] } }, /up to 3/);
+    await fails('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', tin: '123' } }, /000-000-000-000/);
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', priceRange: 2, cuisines: ['Coffee', 'Bakery', 'Nope'], features: ['Halal', 'Free Wi-Fi'], taxReg: 'vat', tin: '123-456-789-000', autoAccept: true, cutlery: true, notesOff: true, oosPolicy: 'remove', notifyPrefs: { stock: false } } });
+    assert(Z().priceRange === 2 && Z().cuisines.join() === 'Coffee,Bakery' && Z().features.length === 2 && Z().tin === '123456789000' && Z().taxReg === 'vat' && PF().autoAccept && PF().cutlery && PF().notesOff && PF().oosPolicy === 'remove', 'profile and order-handling settings saved');
+    const ad = Pricing.addonGroups(PF().items.find(i => i.id === 'caramel')).filter(g => g.required).map(g => g.id + ':' + g.options[0].id);
+    const o = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', noCutlery: true, lines: [{ itemId: 'caramel', qty: 1, addons: ad, note: 'less ice' }] });
+    const ob = DB.bookings.find(r => r.data.ref === o.refs[0]).data; assert(ob.status === 'Accepted' && ob.history.some(h => /automatically/.test(h.note || '')), 'auto-accept: the order is accepted right away');
+    assert(ob.noCutlery === true && ob.lines[0].note === '', 'no-cutlery request kept; item notes dropped when the store turned notes off');
+    await ok('setStatus', { token: pm2, ref: o.refs[0], status: 'Cancelled' });
+    const m0 = MAILS.length; await api('mMenu', { token: pm2, items: PF().items.map(i => ({ id: i.id, name: i.name, desc: i.desc, catId: i.catId, price: i.price, promoPct: i.promoPct || '', available: i.available !== false, stock: i.id === 'caramel' ? 1 : i.stock == null ? '' : i.stock, stock0: i.stock == null ? '' : i.stock, sizes: i.sizes, tags: i.tags })) });
+    const o2 = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: 'caramel', qty: 1, addons: ad }] });
+    assert(DB.events.some(r => /sold out - Caramel/.test(JSON.stringify(r.data))) && !MAILS.slice(m0).some(m => /sold out/i.test(m.text || '') && (m.to || []).includes('mgr@pahuway.ph')), 'email choices: sold-out alert shows in the app but no email when the store turned stock emails off');
+    await ok('setStatus', { token: pm2, ref: o2.refs[0], status: 'Cancelled' });
+    await fails('mDocUpload', { token: pm2, key: 'permit' }, /photo or PDF/);
+    await ok('mDocUpload', { token: pm2, key: 'permit', exp: ph(30), dataUrl: IMG }); const dd = (await ok('mDocs', { token: pm2 })).docs;
+    assert(dd.find(d => d.key === 'permit').status === 'checking' && dd.find(d => d.key === 'permit').exp === ph(30) && dd.some(d => d.status === 'missing'), 'business documents: upload kept privately and listed as being checked');
+    await fails('mDocs', { token: pstaff }, /Merchant Admin/);
+    await ok('mSaveStore', { token: pm2, fields: { name: 'Pahuway Café', hidden: true } });
+    assert(/not available/.test((await api('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: 'americano', qty: 1, addons: [] }] })).error), 'deactivated store cannot take orders');
+    const cr = await ok('mCloseRequest', { token: pm2, reason: 'Moving away' }); assert(cr.closeRequest && Z().closeRequest.reason === 'Moving away' && MAILS.some(m => /Store closure request/.test(m.subject || '')), 'close-store request sent to Tara Romblon');
+    { const t1 = await staffLogin('staff@pahuway.ph', 'merchant'); await ok('mSignOutAll', { token: t1 }); const r1 = await api('mTeam', { token: t1 }), r2 = await api('mTeam', { token: pstaff });
+      assert(!r1.ok && !r2.ok, 'sign out everywhere ends every session of that user'); pstaff = await staffLogin('staff@pahuway.ph', 'merchant'); }
+    Object.assign(PF(), keepF, { items: keepI }); ['autoAccept', 'cutlery', 'notesOff', 'oosPolicy', 'hidden'].forEach(k => { if (keepF[k] === undefined) delete PF()[k]; });
+    kvC().businesses[kvC().businesses.findIndex(z => z.id === 'pahuway')] = keepZ; }
 
   console.log('Customer accounts with passwords');
   await ok('sendOtp', { email: 'old@mail.com' }); const oldTok = (await ok('verifyOtp', { email: 'old@mail.com', code: lastCode('old@mail.com') })).token;

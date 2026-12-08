@@ -159,6 +159,7 @@
     var cat = await catalog(), st = settings(cat), sent = {};
     for (var i = 0; i < (mailTo || []).length; i++) {
       var a = mailTo[i]; if (!emailOk(a, st)) continue;
+      if (a.indexOf('biz:') === 0) { var zp = biz(cat, a.slice(4)), EV = { 'new': 'orders', status: 'updates', change: 'updates', refund: 'updates', stock: 'stock', summary: 'summary', payout: 'payout' }; if (zp && zp.notifyPrefs && EV[type] && zp.notifyPrefs[EV[type]] === false) continue; }   /* the store turned this email off (Settings > Notifications) */
       var list = await audEmails(a, cat);
       for (var j = 0; j < list.length; j++) {
         var m = list[j]; if (!m || sent[m] || m === actorEmail) continue; sent[m] = 1;
@@ -432,7 +433,14 @@
       'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
     if (((b.kind === 'rental' && ['Payment Confirmed', 'Order Picked Up', 'Returned', 'Completed'].indexOf(status) >= 0) || (b.kind === 'stay' && status === 'Payment Confirmed')) && prev !== status) { try { await sweepSched(true); } catch (x) { console.error('rental messages', x.message); } }   /* the shop's confirmation / return / thank-you messages go out right away */
     if (status === 'Cancelled' || status === 'Rejected') return (await autoRefund(b)) || b;
+    if (b.kind === 'food' && (status === 'New' || status === 'Payment Confirmed')) { var aa = await autoAccept(b); if (aa) return aa; }
     return b;
+  }
+  /* stores with auto-accept on: orders that reach the store are accepted right away */
+  async function autoAccept(b) {
+    var F = Pricing.store(await catalog(), b.bizId); if (!F || !F.autoAccept || b.status === 'Accepted') return null;
+    if (Rules.allowed(b, { role: 'super' }).indexOf('Accepted') < 0) return null;
+    try { return await setStatus({ role: 'system', name: 'Auto-accept', email: '' }, b.ref, 'Accepted', 'Accepted automatically (store setting)'); } catch (x) { return null; }
   }
   async function createBooking(who, p) {
     var me = who.rec, cat = await catalog(true), st = settings(cat);
@@ -559,6 +567,7 @@
       if (b.points) await addPoints(cat, member(me), b.bizId, -b.points.points, 'redeem', b.ref, 'Redeemed on ' + b.ref);
       if (b.stamp) await stampMove(me.email, b.bizId, -b.stamp.used, { type: 'redeem', ref: b.ref, item: b.stamp.name });
       if (b.kind === 'food') { var mv0 = await invMove(b.bizId, qtyBy(b.lines, -1)); if (Object.keys(mv0).length) b.stockTaken = mv0; }
+      if (b.kind === 'food' && b.cutleryOff == null && p.noCutlery && (Pricing.store(cat, b.bizId) || {}).cutlery) b.noCutlery = true;
       await env.db.put(T.book, b);
       if (b.dispatch) { await event('new', 'New delivery order ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + (b.status === 'Finding Rider' ? 'finding a rider' : b.status) + ')', ['super', 'cust:' + b.email], b.ref, b.bizId, [], '', '', me.email); if (b.status === 'Finding Rider') await startOffer(b, cat); continue; }
       if (b.request) { await event('request', 'New booking request ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - ' + summaryLine(b) + '. Approve or decline within 24 hours.', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
@@ -568,6 +577,7 @@
     }
     if (p.request) { try { await env.mail(me.email, 'Booking request sent - ' + out[0].ref, 'Hi ' + me.name + ',\n\nWe sent your request to ' + bizName(cat, out[0].bizId) + '.\n\n' + summary(out[0]) + '\n\n' + (out[0].kind === 'rental' ? 'The shop checks your driver\'s license and answers' : 'The host answers') + ' within 24 hours. If they approve, you will get a link to pay the ' + (+cat.business.downpaymentPct || 50) + '% downpayment (P' + out[0].dueNow + '). Nothing is charged until then.'); } catch (x) { }
       return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: 0, payUrl: null, request: true, payMethod: 'online', bookings: out.map(function (b) { return strip(b); }) }; }
+    for (var ai = 0; ai < out.length; ai++) if (out[ai].kind === 'food' && out[ai].status === 'New') { var ab = await autoAccept(out[ai]); if (ab) Object.assign(out[ai], ab); }
     try { await env.mail(me.email, 'We received your ' + (out[0].kind === 'food' ? 'order' : 'booking') + ' ' + group, 'Hi ' + me.name + ',\n\n' + out.map(function (b) { return b.ref + ' - ' + bizName(cat, b.bizId) + '\n' + summary(b); }).join('\n\n') +
       (due ? '\n\nAmount due now: P' + due + (out[0].payUrl ? '\nPay here: ' + out[0].payUrl : out[0].payMethod === 'transfer' ? '\n' + st.transferInstructions : '') : '') + (out[0].kind !== 'food' ? '\n\nCancellation & refund policy:\n' + (cat.business.refundPolicy || '') : '')); } catch (x) { }
     return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: due, payUrl: out[0].payUrl || null, payMethod: out[0].payMethod, bookings: out.map(function (b) { return strip(b); }) };

@@ -101,6 +101,14 @@
     if (f.rentalReturnAt !== undefined) z.rentalReturnAt = geo(f.rentalReturnAt);
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
       if (/^\d{2}:\d{2}$/.test(h.open2) && /^\d{2}:\d{2}$/.test(h.close2)) { if (!(h.open2 >= z.hours[d].close && z.hours[d].close > z.hours[d].open)) err('The second shift on ' + d + ' must start after the first one ends.'); z.hours[d].open2 = h.open2; z.hours[d].close2 = h.close2; } }); }
+    /* store profile & settings (Merchant Hub) */
+    var CUIS = ['Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
+    if (f.priceRange != null) { var pr0 = Math.floor(+f.priceRange || 0); if (pr0 < 0 || pr0 > 3) err('Choose a price range.'); if (pr0) z.priceRange = pr0; else delete z.priceRange; }
+    if (Array.isArray(f.cuisines)) { var cu = f.cuisines.filter(function (c, k, a) { return CUIS.indexOf(c) >= 0 && a.indexOf(c) === k; }); if (cu.length > 3) err('Pick up to 3 categories.'); z.cuisines = cu; }
+    if (Array.isArray(f.features)) z.features = f.features.filter(function (c, k, a) { return FEAT.indexOf(c) >= 0 && a.indexOf(c) === k; });
+    if (f.taxReg != null) z.taxReg = f.taxReg === 'vat' ? 'vat' : 'nonvat';
+    if (f.tin != null) { var tin = String(f.tin).replace(/\D/g, ''); if (tin && !(tin.length === 9 || tin.length === 12 || tin.length === 14)) err('Enter the TIN as 000-000-000-000.'); z.tin = tin; }
+    if (f.notifyPrefs) { z.notifyPrefs = {}; ['orders', 'updates', 'stock', 'summary', 'payout'].forEach(function (k) { if (f.notifyPrefs[k] === false) z.notifyPrefs[k] = false; }); }
     if (f.paymentMethods) z.paymentMethods = f.paymentMethods.filter(function (m) { return PAY_METHODS.indexOf(m) >= 0; });
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
     if (f.prepMin != null && f.prepMin !== '') { var pm = Math.round(+f.prepMin); if (!(pm >= 0 && pm <= 180)) err('Preparation time must be 0 to 180 minutes.'); z.prepMin = pm; }
@@ -121,6 +129,8 @@
       if (f.dailyEmail != null) st.dailyEmail = !!f.dailyEmail;
       if (f.minOrder != null) { var mo = f.minOrder === '' ? 0 : +f.minOrder; if (!(mo >= 0) || mo > 99999) err('Minimum order must be 0 or more.'); if (mo) st.minOrder = Math.round(mo * 100) / 100; else delete st.minOrder; }
       if (f.packFee != null) { var pf = f.packFee === '' ? 0 : +f.packFee; if (!(pf >= 0) || pf > 999) err('Packaging fee must be 0 to 999.'); if (pf) st.packFee = Math.round(pf * 100) / 100; else delete st.packFee; }
+      ['autoAccept', 'cutlery', 'notesOff', 'hidden'].forEach(function (k) { if (f[k] != null) { if (f[k]) st[k] = true; else delete st[k]; } });
+      if (f.oosPolicy != null) st.oosPolicy = ['call', 'remove', 'cancel'].indexOf(f.oosPolicy) >= 0 ? f.oosPolicy : 'call';
       if (f.lastOrderMin != null) { var lo = Math.floor(+f.lastOrderMin || 0); if ([0, 15, 30, 45, 60].indexOf(lo) < 0) err('Choose when the last order is taken.'); if (lo) st.lastOrderMin = lo; else delete st.lastOrderMin; }
       if (f.prepPlus != null) { var pp2 = Math.floor(+f.prepPlus || 0); if ([0, 10, 20, 30].indexOf(pp2) < 0) err('Extra prep time must be 0, 10, 20 or 30 minutes.'); if (pp2) st.prepPlus = pp2; else delete st.prepPlus; }
       if (Array.isArray(f.closures)) { var dt = function (v) { v = String(v || ''); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }, hm2 = function (v) { v = String(v || ''); return /^([01]\d|2[0-4]):[0-5]\d$/.test(v) ? v : ''; };
@@ -286,6 +296,31 @@
     await event('listing', who.name + ' updated add-ons for ' + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { item: it };
   };
+  /* business documents: kept privately; Tara Romblon checks them */
+  var BDOCS = [['registration', 'DTI or SEC registration'], ['permit', 'Mayor\'s / business permit', true], ['bir', 'BIR Certificate of Registration (2303)'], ['sanitary', 'Sanitary permit', true], ['bank', 'Bank account proof']];
+  A.mDocs = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {}, d = z.docs || {};
+    var app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === who.bizId || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {};
+    return { docs: BDOCS.map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
+  };
+  A.mDocUpload = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var k = BDOCS.filter(function (x) { return x[0] === p.key; })[0]; if (!k) err('Choose the document.'); if (!p.dataUrl) err('Choose a photo or PDF of the document.');
+    if (p.exp && !/^\d{4}-\d{2}-\d{2}$/.test(p.exp)) err('Enter the expiry date.');
+    z.docs = z.docs || {}; z.docs[k[0]] = { file: (await env.files.save(p.dataUrl, 'bizdoc-' + who.bizId + '-' + k[0], true)).id, at: now(), status: 'checking', exp: p.exp || '', by: who.email };
+    await env.db.kvPut('catalog', cat);
+    await event('application', z.name + ' uploaded ' + k[1] + ' - please check it', ['super'], '', who.bizId, ['super'], 'Document to check: ' + z.name, z.name + ' uploaded "' + k[1] + '"' + (p.exp ? ' (expires ' + p.exp + ')' : '') + '. Check it in Super Admin.', who.email);
+    return { ok: true };
+  };
+  /* close the store for good: a request to Tara Romblon (the final payout is settled first) */
+  A.mCloseRequest = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    z.closeRequest = { at: now(), by: who.email, reason: str(p.reason, 500) }; await env.db.kvPut('catalog', cat);
+    await event('application', z.name + ' asked to close their store' + (p.reason ? ': ' + str(p.reason, 200) : ''), ['super', 'biz:' + z.id], '', z.id, ['super'], 'Store closure request: ' + z.name, z.name + ' asked to close their store and end their contract.\nReason: ' + (str(p.reason, 500) || '-') + '\nRequested by ' + who.email, who.email);
+    return { closeRequest: z.closeRequest };
+  };
+  /* sign this user out of every device (including this one) */
+  A.mSignOutAll = async function (p) { var who = await auth(p.token, 'merchant'); await patch(T.staff, who.rec.id || who.email, function (r) { r.tokens = []; r.sessEpoch = (r.sessEpoch || 0) + 1; }); return {}; };
   /* busy mode: no new orders for 15 / 30 / 60 minutes (0 = take orders again now) */
   A.mBusy = async function (p) {
     var who = await auth(p.token, 'merchant'), cat = await catalog(true), F = Pricing.store(cat, who.bizId); if (!F) err('This business has no menu.');

@@ -58,6 +58,7 @@ async function loadCatalog() {
   const cP = api('getCatalog'), aP = api('availability');   /* both requests at once */
   try { const r = await cP; window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) { CAT = r.catalog; if (!DEMO) store('tr_cat_cache', { at: Date.now(), cat: r.catalog, ai: !!r.ai, apps: r.apps || null }); } } catch (e) { toast('Could not load latest rates: ' + e.message); }
   try { const r = await aP; BUSY = r.busy || []; } catch (e) { }
+  if (CAT && CAT.foods) CAT.foods = CAT.foods.filter(f => !f.hidden);   /* stores the merchant deactivated are hidden from customers */
   applyAppLogo(CAT.settings);   /* header logo + name, and the same name in the footer */
   const c = [CAT.business.phone && 'Tel: ' + CAT.business.phone, CAT.business.facebook && CAT.business.facebook].filter(Boolean).join('\n');
   $('#footContact').textContent = c; if ($('#footYear')) $('#footYear').textContent = new Date().getFullYear();
@@ -321,7 +322,7 @@ const snow = F => Pricing.storeNow(CAT, F), isOpenNow = F => snow(F).open, close
 const canOrder = F => isOpenNow(F) || Pricing.canPreorder(F);
 function storeCard(F) {
   const photo = F.photo || (F.items.find(i => i.photo) || {}).photo, n = F.items.filter(i => i.available).length;
-  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${n} item${n === 1 ? '' : 's'} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</span></div></button>`;
+  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${(z => [z.priceRange ? '₱'.repeat(z.priceRange) : '', ...(z.cuisines || [])].filter(Boolean).join(' · '))(bizRec(F.bizId) || {}) || n + ' item' + (n === 1 ? '' : 's')} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</span></div></button>`;
 }
 /* ===== Ads carousel on the home screen (merchant ads approved by Tara Romblon) ===== */
 let ADS = [], adTimer = null;
@@ -458,7 +459,7 @@ function openItem(id, bizId) {
     ${note ? `<p class="itnote ${nw.ok ? '' : 'na'}">${ic('clock', 14)} ${esc(note)}${nw.ok && inCart && cap < 1e8 ? ' · ' + inCart + ' in your cart' : ''}</p>` : ''}
     ${sizes.length ? `<div class="adgrp" data-size><div class="adh"><b>Size</b><span class="req">Required · choose 1</span></div>${sizes.map((z, k) => `<label class="check"><input type="radio" name="isz" data-sz="${esc(z.id)}" ${k === 0 ? 'checked' : ''}><span style="flex:1">${esc(z.name)}</span><b>${peso(Pricing.off(+z.price, pr))}</b></label>`).join('')}</div>` : ''}
     ${addonHtml(it)}
-    <div class="field mt"><label>Note (optional)</label><input id="iNote" placeholder="e.g. less sweet, no onions"></div>
+    <div class="field mt" ${F.notesOff ? 'hidden' : ''}><label>Note (optional)</label><input id="iNote" placeholder="e.g. less sweet, no onions"></div>
     <div style="display:flex;gap:12px;align-items:center;margin-top:14px"><div class="qty"><button onclick="iq(-1)">−</button><span id="iQ">1</span><button onclick="iq(1)">+</button></div>
     <button class="btn" style="flex:1" id="iAdd" ${ok && cap > 0 ? '' : 'disabled'}>${!canOrder(F) ? 'Store closed' : !nw.ok ? (nw.sched ? 'Not available now' : 'Sold out') : cap > 0 ? 'Add' : 'Limit reached'}</button></div></div>`);
   window.iq = d => { const q = Math.max(1, Math.min(Math.max(cap, 1), +$('#iQ').textContent + d)); if (d > 0 && q === +$('#iQ').textContent && cap < 1e8) toast(nw.left != null && cap + inCart >= nw.left ? 'Only ' + nw.left + ' left' : 'Up to ' + it.maxPerOrder + ' per order'); $('#iQ').textContent = q; calc(); };
@@ -1097,6 +1098,8 @@ function checkoutFood() {
         ${pre && slots.length ? `<div class="field mt"><label>Pick-up time</label><select id="ckPick">${sn.open ? '<option value="">As soon as possible</option>' : ''}${slots.map(t => `<option value="${t.iso}">${esc(t.label)}</option>`).join('')}</select><span class="hint">Choose a later time to pre-order. The store starts preparing it before your pick-up time.</span></div>` : ''}</div>
       <h3 style="margin:18px 0 0;font-size:18px">Ordering as</h3>${accountLine(p)}
       <div class="field mt"><label>Notes for the store and rider (optional)</label><input id="ckN" placeholder="e.g. blue gate, call when near"></div>
+      ${F.cutlery ? '<label class="tog mt"><input type="checkbox" id="ckCut"> No cutlery or utensils needed</label>' : ''}
+      ${F.oosPolicy ? `<p class="hint mt">${ic('info', 13)} If an item runs out after you order, the store will ${F.oosPolicy === 'remove' ? 'remove it and refund you for it' : F.oosPolicy === 'cancel' ? 'cancel the order and refund you' : 'call you first'}.</p>` : ''}
       ${promoHtml()}
       <h3 style="margin:18px 0 0;font-size:18px">Payment</h3><div class="opts one" id="payOpts"></div><div id="codWhy"></div>
       <div id="ftrBox" style="display:none"><div class="warn">${esc(SET().transferInstructions)}</div>${uploadField('fProof', 'Payment proof (receipt screenshot)', SET().proofUpload)}</div>
@@ -1170,7 +1173,7 @@ function checkoutFood() {
       if (!pay) { $('#ckErr').textContent = 'Choose a payment option.'; return; }
       loading(true, 'Placing your order…');
       try {
-        const r = await api('createBooking', { token: session.token, kind: 'food', bizId: F.bizId, lines: cart.food, fulfillment: st.ful, pickupAt: st.ful === 'pickup' && $('#ckPick') && $('#ckPick').value ? $('#ckPick').value : undefined, lat: st.lat, lng: st.lng, landmark: st.ful === 'delivery' ? (window._pinAddr || '').trim() : '', payMethod: pay, notes: $('#ckN').value.trim(), proofPhoto: pay === 'transfer' ? UP.fProof || '' : '', ...promoPayload() });
+        const r = await api('createBooking', { token: session.token, kind: 'food', bizId: F.bizId, lines: cart.food, noCutlery: !!($('#ckCut') && $('#ckCut').checked), fulfillment: st.ful, pickupAt: st.ful === 'pickup' && $('#ckPick') && $('#ckPick').value ? $('#ckPick').value : undefined, lat: st.lat, lng: st.lng, landmark: st.ful === 'delivery' ? (window._pinAddr || '').trim() : '', payMethod: pay, notes: $('#ckN').value.trim(), proofPhoto: pay === 'transfer' ? UP.fProof || '' : '', ...promoPayload() });
         cart.food = []; cart.foodBiz = null; saveCart(); loading(false); afterCreate(r);
       } catch (x) { loading(false); $('#ckErr').textContent = x.message; }
     };
