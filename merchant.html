@@ -1234,6 +1234,7 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .lq details.appd{padding-bottom:14px}.lq details.appd>:not(summary){margin-left:16px;margin-right:16px}.lq .kv{margin-top:6px}
 .storehead .sm{color:var(--navy)}.storehead .sm.haslogo,.eatpv .sm.haslogo{overflow:hidden;background:#fff;padding:0}.storehead .sm img,.eatpv .sm img{width:100%;height:100%;object-fit:cover}
 .eatpv{display:flex;gap:12px;align-items:center;background:linear-gradient(160deg,#1b3f73,#0a1c36);color:var(--marble);border-radius:14px;padding:12px 14px;max-width:380px}.eatpv .sm{width:46px;height:46px;border-radius:12px;background:var(--marble);color:var(--navy);display:grid;place-items:center;flex:none}.eatpv small{display:block;opacity:.8;font-size:12.5px}
+.vspecs .field select,.vspecs .field input{min-width:0}
 
 </style>
 </head>
@@ -1336,7 +1337,7 @@ var Pricing = {
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
-    if (!u || !u.active) return { error: 'This scooter is not available.' };
+    if (!u || !u.active) return { error: 'This vehicle is not available.' };
     if (!l.start || !l.end) return { error: 'Choose pick-up and return date and time.' };
     var mins = Pricing.minutes(l.end) - Pricing.minutes(l.start);
     if (!(mins > 0)) return { error: 'Return must be after pick-up.' };
@@ -1921,7 +1922,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208122721';
+var BUILD_ID = '20261208123831';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3809,18 +3810,37 @@ function createCore(env) {
     ['checkInTime', 'checkOutTime'].forEach(function (k) { if (f[k] != null && f[k] !== '') it[k] = str(f[k], 20); });
     if (f.instantBook != null) it.instantBook = !!f.instantBook;
   }
+  var VEH_TYPES = ['Scooter', 'Motorbike', 'Car', 'Van', 'Tricycle', 'E-bike', 'Bicycle'];
+  function unitContent(it, f, isNew) {
+    if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the vehicle a name, e.g. Honda Click 125 (at least 3 letters).'); it.name = n; }
+    if (f.vtype != null || isNew) { if (VEH_TYPES.indexOf(f.vtype) < 0) err('Choose the type of vehicle.'); it.vtype = f.vtype; }
+    if (f.transmission != null) { if (['', 'Automatic', 'Manual', 'Semi-automatic'].indexOf(f.transmission) < 0) err('Choose the transmission.'); it.transmission = f.transmission; }
+    if (f.fuel != null) { if (['', 'Gasoline', 'Diesel', 'Electric', 'None'].indexOf(f.fuel) < 0) err('Choose the fuel.'); it.fuel = f.fuel; }
+    if (f.engine != null) it.engine = str(f.engine, 20);
+    if (f.desc != null) it.desc = str(f.desc, 300);
+    if (f.includes != null) it.includes = str(f.includes, 300);
+    if (f.plate != null) it.plate = str(f.plate, 20);
+    if (f.town != null) it.town = str(f.town, 40);
+    if (f.seats != null && f.seats !== '') { var se = Math.floor(+f.seats); if (!(se >= 1 && se <= 30)) err('Seats must be between 1 and 30.'); it.seats = se; }
+    if (f.year != null && f.year !== '') { var y = Math.floor(+f.year); if (!(y >= 1980 && y <= 2100)) err('Enter the model year, e.g. 2022.'); it.year = y; }
+    if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
+    if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
+  }
   function upcomingFor(all, kind, id) { var t = env.today(), type = kind === 'unit' ? 'rental' : kind;
     return all.filter(function (b) { return b.kind !== 'food' && Rules.CLOSED.indexOf(b.status) < 0 && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return l.type === type && l.itemId === id && String(l.end).slice(0, 10) >= t; }); }); }
   A.mNewListing = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), kind = p.kind, L = lstList(cat, kind), f = p.fields || {};
-    if (kind !== 'stay') err('Adding this kind of listing is coming soon.');
+    if (kind !== 'stay' && kind !== 'unit') err('Adding this kind of listing is coming soon.');
     var biz = (cat.businesses || []).filter(function (b) { return b.id === who.bizId; })[0] || {}, mineN = L.filter(function (x) { return x.bizId === who.bizId; }).length;
     if (mineN >= 40) err('A business can have up to 40 listings of this kind.');
     var id; do { id = (slug(f.name) || kind) + '-' + env.uuid().slice(0, 4); } while (L.some(function (x) { return x.id === id; }));
-    var it = { id: id, bizId: who.bizId, town: biz.town || '', photo: '', photos: [], promoPct: 0, active: false, created: now(), checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true };
-    stayContent(it, f, true);
-    EDITABLE.stay.forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
-    if (!(it.rate > 0)) err('Set the price per night.');
+    var it = kind === 'stay' ? { id: id, bizId: who.bizId, town: biz.town || '', photo: '', photos: [], promoPct: 0, active: false, created: now(), checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true }
+      : { id: id, bizId: who.bizId, town: biz.town || '', photo: '', promoPct: 0, hourlyRate: 0, deposit: 0, active: false, created: now() };
+    if (kind === 'stay') stayContent(it, f, true); else unitContent(it, f, true);
+    EDITABLE[kind].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
+    if (kind === 'stay' && !(it.rate > 0)) err('Set the price per night.');
+    if (kind === 'unit' && !(it.dailyRate > 0)) err('Set the daily rate.');
+    if (it.promoPct > 90) err('Discount can be at most 90%.');
     var est = bizEstablished(cat, who.bizId);
     it.state = p.draft ? 'draft' : est ? '' : 'review'; if (!it.state) { delete it.state; it.active = true; } else if (it.state === 'review') it.submitted = now();
     L.push(it); await env.db.kvPut('catalog', cat);
@@ -3830,8 +3850,8 @@ function createCore(env) {
   /* edit the details of an own listing (any state). Prices still go through mListing. */
   A.mListingInfo = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId);
-    if (!it || p.kind !== 'stay') err('Listing not found.');
-    stayContent(it, p.fields || {}, false); it.updated = now();
+    if (!it || (p.kind !== 'stay' && p.kind !== 'unit')) err('Listing not found.');
+    if (p.kind === 'stay') stayContent(it, p.fields || {}, false); else unitContent(it, p.fields || {}, false); it.updated = now();
     await env.db.kvPut('catalog', cat); return { listing: it };
   };
   /* to: 'hidden' | 'live' (show again) | 'submit' (send a draft: for approval, or live if already a merchant) | 'draft' (take back from review) */
@@ -5151,7 +5171,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208122721';
+const APP_BUILD = '20261208123831';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -7648,14 +7668,14 @@ function rhHandover() {
 
 /* ---------- Vehicles & rooms ---------- */
 function rhUnitsPage() {
-  if (MP.uedit) return rhStayEditor();
+  if (MP.uedit) return (MP.ukind === 'rental' || CAT.rentals.units.some(x => x.id === MP.uedit && x.bizId === MP.me.bizId)) ? rhVehicleEditor() : rhStayEditor();
   const U = rhUnits(), kinds = [['rental', 'Vehicles'], ['stay', 'Rooms & stays'], ['tour', 'Tours & services']].filter(([k]) => rhHas(k)), tab = kinds.some(x => x[0] === MP.ut) ? MP.ut : kinds[0][0], L = U.filter(u => u.kind === tab), adm = isAdm();
   const live = rhLive(), td = PHT(), stat = u => u.it.state === 'draft' ? (u.it.reviewNote ? ['bad', 'Needs changes'] : ['warn', 'Draft']) : u.it.state === 'review' ? ['blue', 'Waiting for approval'] : u.it.state === 'hidden' ? ['warn', 'Hidden'] : u.it.active === false ? ['bad', 'Maintenance'] : live.some(b => R_IN.includes(b.status) && b.lines.some(l => l.itemId === u.it.id)) ? ['blue', u.kind === 'stay' ? 'In-house' : 'Rented'] : ((MP.blocks || {})[u.it.id] || []).some(x => x.start.slice(0, 10) <= td && td < x.end.slice(0, 10)) ? ['warn', 'Blocked'] : ['ok', 'Available'];
   if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'units') rhUnitsPage(); }).catch(() => {}); }
-  $('#hubAct').innerHTML = adm ? (tab === 'stay' ? `<button class="btn" onclick="MP.uedit='new';render()">${ic('plus', 14)} Add listing</button>` : `<button class="btn" onclick="toast('Adding your own ${tab === 'rental' ? 'vehicles' : 'experiences'} is coming next. For now, message Tara Romblon with the details.')">${ic('plus', 14)} Add ${tab === 'rental' ? 'vehicle' : 'experience'}</button>`) : '';
+  $('#hubAct').innerHTML = adm ? (tab === 'stay' || tab === 'rental' ? `<button class="btn" onclick="MP.uedit='new';MP.ukind='${tab}';MP.ucopy=null;render()">${ic('plus', 14)} Add ${tab === 'stay' ? 'listing' : 'vehicle'}</button>` : `<button class="btn" onclick="toast('Adding your own ${tab === 'rental' ? 'vehicles' : 'experiences'} is coming next. For now, message Tara Romblon with the details.')">${ic('plus', 14)} Add ${tab === 'rental' ? 'vehicle' : 'experience'}</button>`) : '';
   $('#phero').querySelectorAll('.hubtabs').forEach(x => x.remove());
   $('#phero').insertAdjacentHTML('beforeend', `<div class="hubtabs">${kinds.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="MP.ut='${k}';MP.usel=null;render()">${l} · ${U.filter(u => u.kind === k).length}</button>`).join('')}</div>`);
-  if (!L.length) { $('#pbody').innerHTML = `<div class="acard uempty">${kindIcon(tab)}<h3>Add your first ${tab === 'stay' ? 'listing' : tab === 'rental' ? 'vehicle' : 'experience'}</h3><p class="meta">${rhEst() ? 'It goes live for customers as soon as you publish it.' : 'Tara Romblon reviews your first listing before customers can see it. After that, new listings go live right away.'}</p>${adm && tab === 'stay' ? `<button class="btn" onclick="MP.uedit='new';render()">${ic('plus', 14)} Add listing</button>` : ''}</div>`; return; }
+  if (!L.length) { $('#pbody').innerHTML = `<div class="acard uempty">${kindIcon(tab)}<h3>Add your first ${tab === 'stay' ? 'listing' : tab === 'rental' ? 'vehicle' : 'experience'}</h3><p class="meta">${rhEst() ? 'It goes live for customers as soon as you publish it.' : 'Tara Romblon reviews your first listing before customers can see it. After that, new listings go live right away.'}</p>${adm && (tab === 'stay' || tab === 'rental') ? `<button class="btn" onclick="MP.uedit='new';MP.ukind='${tab}';MP.ucopy=null;render()">${ic('plus', 14)} Add ${tab === 'stay' ? 'listing' : 'vehicle'}</button>` : ''}</div>`; return; }
   if (!L.some(u => u.it.id === MP.usel)) MP.usel = (L[0] || {}).it && L[0].it.id;
   const sel = L.find(u => u.it.id === MP.usel), price = u => u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' + (u.it.hourlyRate ? ' · ' + peso(u.it.hourlyRate) + '/hr' : '') : u.kind === 'stay' ? peso(u.it.rate) + '/night' : peso(u.it.rate) + '/' + (u.it.rateUnit === 'group' ? 'group' : 'person');
   const photo = u => (u.kind === 'stay' ? Pricing.stayPhotos(u.it)[0] : u.it.photo) || '';
@@ -7663,12 +7683,12 @@ function rhUnitsPage() {
   const nextOf = u => { const bs = live.filter(b => b.lines.some(l => l.itemId === u.it.id)), cur = bs.find(b => R_IN.includes(b.status));
     if (cur) { const l = cur.lines.find(x => x.itemId === u.it.id); return (u.kind === 'stay' ? 'Check-out ' : 'Back ') + fmtD(String(l.end)); }
     const up = bs.map(b => String(b.lines.find(l => l.itemId === u.it.id).start)).filter(d => d.slice(0, 10) >= td).sort()[0]; return up ? 'Next ' + fmtD(up) : 'No upcoming'; };
-  const meta = u => u.kind === 'rental' ? [u.it.plate ? esc(u.it.plate) : '<i>Plate not set</i>', u.it.odometer ? Number(u.it.odometer).toLocaleString() + ' km' : ''].filter(Boolean).join(' · ') : u.kind === 'stay' ? (u.it.maxGuests || u.it.guests ? 'Up to ' + (u.it.maxGuests || u.it.guests) + ' guests' : '') : esc(u.it.location || '');
+  const meta = u => u.kind === 'rental' ? [u.it.vtype ? esc(u.it.vtype) : '', u.it.plate ? esc(u.it.plate) : '<i>Plate not set</i>', u.it.odometer ? Number(u.it.odometer).toLocaleString() + ' km' : ''].filter(Boolean).join(' · ') : u.kind === 'stay' ? (u.it.maxGuests || u.it.guests ? 'Up to ' + (u.it.maxGuests || u.it.guests) + ' guests' : '') : esc(u.it.location || '');
   $('#pbody').innerHTML = `<div class="ugrid"><div class="ucards">${L.map(u => { const s = stat(u); return `<button class="ucard ${u.it.id === MP.usel ? 'on' : ''}" data-usel="${esc(u.it.id)}"><span class="uph ${photo(u) ? '' : 'none'}">${photo(u) ? `<img src="${esc(photo(u))}" alt="">` : `${kindIcon(u.kind)}<em>${adm ? 'Add a photo' : 'No photo'}</em>`}<span class="hbadge ${s[0]}">${s[1]}</span></span><span class="ubody"><b class="uname">${esc(u.it.name)}</b><span class="udesc">${esc(u.it.desc || u.it.location || '')}</span><span class="umeta">${meta(u)}</span><span class="ufoot"><b>${price(u)}</b><span>${nextOf(u)}</span></span></span></button>`; }).join('')}</div>
     <div class="acard uedit" id="uEdit"></div></div>`;
   if (sel) { const u = sel, it = u.it, s = stat(u), lf = LFIELDS[u.unit] || [], needs = it.needs || ['license', 'id', 'age18'];
-    const stBox = !adm || u.kind !== 'stay' ? '' : `${it.reviewNote && it.state === 'draft' ? `<div class="unote bad"><b>Tara Romblon asked for changes</b>${esc(it.reviewNote)}</div>` : ''}${it.state === 'review' ? '<div class="unote"><b>Waiting for Tara Romblon approval</b>Customers will see this listing once it is approved. You can still edit it.</div>' : ''}${it.state === 'draft' && !it.reviewNote ? `<div class="unote"><b>Draft</b>Only you can see this. ${rhEst() ? 'Publish it to make it bookable.' : 'Send it to Tara Romblon for approval when it is ready.'}</div>` : ''}${it.state === 'hidden' ? '<div class="unote"><b>Hidden</b>Customers can&#39;t see or book it. Existing bookings stay as they are.</div>' : ''}
-      <div class="uacts"><button class="btn ghost sm" onclick="MP.uedit='${esc(it.id)}';render()">Edit details</button>${it.state === 'draft' ? `<button class="btn sm" data-ust="submit">${rhEst() ? 'Publish' : 'Send for approval'}</button>` : it.state === 'review' ? '<button class="btn ghost sm" data-ust="draft">Take back to draft</button>' : it.state === 'hidden' ? '<button class="btn sm" data-ust="live">Show to customers</button>' : '<button class="btn ghost sm" data-ust="hidden">Hide from customers</button>'}<button class="btn ghost sm danger" id="uRm">Remove</button></div>`;
+    const stBox = !adm || u.kind === 'tour' ? '' : `${it.reviewNote && it.state === 'draft' ? `<div class="unote bad"><b>Tara Romblon asked for changes</b>${esc(it.reviewNote)}</div>` : ''}${it.state === 'review' ? '<div class="unote"><b>Waiting for Tara Romblon approval</b>Customers will see this listing once it is approved. You can still edit it.</div>' : ''}${it.state === 'draft' && !it.reviewNote ? `<div class="unote"><b>Draft</b>Only you can see this. ${rhEst() ? 'Publish it to make it bookable.' : 'Send it to Tara Romblon for approval when it is ready.'}</div>` : ''}${it.state === 'hidden' ? '<div class="unote"><b>Hidden</b>Customers can&#39;t see or book it. Existing bookings stay as they are.</div>' : ''}
+      <div class="uacts"><button class="btn ghost sm" onclick="MP.uedit='${esc(it.id)}';MP.ukind='${u.kind}';render()">Edit details</button>${u.kind === 'rental' ? `<button class="btn ghost sm" onclick="MP.uedit='new';MP.ukind='rental';MP.ucopy='${esc(it.id)}';render()">Add another like this</button>` : ''}${it.state === 'draft' ? `<button class="btn sm" data-ust="submit">${rhEst() ? 'Publish' : 'Send for approval'}</button>` : it.state === 'review' ? '<button class="btn ghost sm" data-ust="draft">Take back to draft</button>' : it.state === 'hidden' ? '<button class="btn sm" data-ust="live">Show to customers</button>' : '<button class="btn ghost sm" data-ust="hidden">Hide from customers</button>'}<button class="btn ghost sm danger" id="uRm">Remove</button></div>`;
     $('#uEdit').innerHTML = `<div class="hsec"><h3>Edit · ${esc(it.name)}</h3><span class="hbadge ${s[0]}">${s[1]}</span></div>${stBox}
       <div class="uphotos">${(u.kind === 'stay' ? Pricing.stayPhotos(it) : [it.photo].filter(Boolean)).slice(0, 3).map(p => `<span><img src="${esc(p)}" alt=""></span>`).join('')}${adm ? (u.kind === 'stay' ? `<button class="uadd" onclick="galleryEditor('${esc(it.id)}', MP.token, () => render())">+ Photos</button>` : `<label class="uadd">+ Photo<input type="file" accept="image/*" hidden id="uPh"></label>`) : ''}</div>
       ${u.kind === 'rental' ? `<div class="row2 mt"><div class="field"><label>Plate number</label><input id="uPlate" maxlength="20" value="${esc(it.plate || '')}" ${adm ? '' : 'disabled'}></div><div class="field"><label>Odometer (km)</label><input id="uOdo" type="number" min="0" value="${esc(it.odometer || '')}" ${adm ? '' : 'disabled'}></div></div>` : ''}
@@ -7697,7 +7717,7 @@ const SE_AMEN = ['Wi-Fi', 'Air-conditioning', 'Hot shower', 'Private bathroom', 
 const SE_TYPES = ['Room', 'Whole house', 'Villa', 'Apartment', 'Cottage', 'Cabin', 'Hostel bed', 'Tent / glamping'];
 const SE_TIMES = ['6:00 AM', '7:00 AM', '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '12:00 NN', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM', 'Flexible'];
 function rhStayEditor() {
-  const isNew = MP.uedit === 'new', it = isNew ? { maxGuests: 2, bedrooms: 1, beds: 1, baths: 1, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true, propertyType: 'Room', town: ((CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}).town || '' } : CAT.stays.find(x => x.id === MP.uedit && x.bizId === MP.me.bizId);
+  MP.ukind = 'stay'; const isNew = MP.uedit === 'new', it = isNew ? { maxGuests: 2, bedrooms: 1, beds: 1, baths: 1, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true, propertyType: 'Room', town: ((CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}).town || '' } : CAT.stays.find(x => x.id === MP.uedit && x.bizId === MP.me.bizId);
   if (!it) { MP.uedit = null; return rhUnitsPage(); }
   const lines = String(it.amenities || '').split('\n').map(x => x.trim()).filter(Boolean), on = SE_AMEN.filter(a => lines.some(l => l.toLowerCase() === a.toLowerCase())), other = lines.filter(l => !SE_AMEN.some(a => a.toLowerCase() === l.toLowerCase()));
   const est = rhEst(), back = () => { MP.uedit = null; render(); };
@@ -7733,6 +7753,45 @@ function rhStayEditor() {
       else { await api('mListingInfo', { token: MP.token, kind: 'stay', id: it.id, fields: f }); await api('mListing', { token: MP.token, kind: 'stay', id: it.id, fields: { rate: f.rate, deposit: f.deposit === '' ? 0 : f.deposit, promoPct: f.promoPct === '' ? 0 : f.promoPct } }); await rhReloadCat(); loading(false); MP.uedit = null; render(); toast('Saved'); }
     } catch (x) { loading(false); $('#seErr').textContent = x.message; } };
   if ($('#seDraft')) $('#seDraft').onclick = () => go(true); if ($('#seGo')) $('#seGo').onclick = () => go(false); if ($('#seSave')) $('#seSave').onclick = () => go(false);
+}
+
+/* ---------- add / edit a vehicle (merchant-owned) ---------- */
+const VE_TYPES = ['Scooter', 'Motorbike', 'Car', 'Van', 'Tricycle', 'E-bike', 'Bicycle'];
+function rhVehicleEditor() {
+  const isNew = MP.uedit === 'new', src = MP.ucopy && CAT.rentals.units.find(x => x.id === MP.ucopy && x.bizId === MP.me.bizId), town0 = ((CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}).town || '';
+  const it = isNew ? (src ? Object.assign({}, src, { name: src.name.replace(/\s*\(Unit \d+\)$/, '') + ' (Unit ' + (CAT.rentals.units.filter(x => x.bizId === MP.me.bizId && x.name.replace(/\s*\(Unit \d+\)$/, '') === src.name.replace(/\s*\(Unit \d+\)$/, '')).length + 1) + ')', plate: '', odometer: '' }) : { vtype: 'Scooter', transmission: 'Automatic', fuel: 'Gasoline', seats: 2, needs: ['license', 'id', 'age18'], town: town0 })
+    : CAT.rentals.units.find(x => x.id === MP.uedit && x.bizId === MP.me.bizId);
+  if (!it) { MP.uedit = null; return rhUnitsPage(); }
+  const est = rhEst(), needs = it.needs || ['license', 'id', 'age18'], back = () => { MP.uedit = null; MP.ucopy = null; render(); };
+  $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';MP.uedit=null;render()">Home</a> / <a onclick="MP.uedit=null;render()">Vehicles</a></div><h1>${isNew ? (src ? 'Add another ' + esc(src.name.replace(/\s*\(Unit \d+\)$/, '')) : 'New vehicle') : 'Edit ' + esc(it.name)}</h1><p>${isNew ? (src ? 'Copied from ' + esc(src.name) + '. Add its own plate number and odometer.' : est ? 'It goes live as soon as you publish.' : 'Your first listing is reviewed by Tara Romblon before customers can see it.') : 'Changes show to customers right away.'}</p></div><div class="hubact"><button class="btn ghost" id="veCancel">Cancel</button></div></div>`;
+  const sel = (id, l, list, v) => `<div class="field"><label>${l}</label><select id="${id}">${list.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+  const inp = (id, l, v, ph, type, extra) => `<div class="field"><label>${l}</label><input id="${id}" ${type ? `type="${type}"` : ''} value="${esc(v == null ? '' : v)}" placeholder="${esc(ph || '')}" ${extra || ''}></div>`;
+  $('#pbody').innerHTML = `<div class="seditor">
+    <div class="acard"><h3>The vehicle</h3>${inp('veName', 'Make &amp; model', it.name, 'e.g. Honda Click 125', '', 'maxlength="80"')}
+      <div class="row2">${sel('veType', 'Type', VE_TYPES, it.vtype || 'Scooter')}${sel('veTown', 'Town', TOWNS, it.town || town0 || TOWNS[0])}</div>
+      <div class="field"><label>Short description</label><input id="veDesc" maxlength="300" value="${esc(it.desc || '')}" placeholder="e.g. Easy to ride, roomy for two, phone holder"></div></div>
+    <div class="acard"><h3>Specs</h3><div class="snums vspecs">${sel('veTr', 'Transmission', ['Automatic', 'Manual', 'Semi-automatic'], it.transmission || 'Automatic')}${inp('veEng', 'Engine (cc)', it.engine, 'e.g. 125', '', 'maxlength="20"')}${inp('veSeats', 'Seats', it.seats, '2', 'number', 'min="1" max="30"')}${sel('veFuel', 'Fuel', ['Gasoline', 'Diesel', 'Electric', 'None'], it.fuel || 'Gasoline')}</div>
+      <div class="pf3 mt">${inp('veYear', 'Model year', it.year, 'e.g. 2022', 'number', 'min="1980" max="2100"')}${inp('vePlate', 'Plate number', it.plate, 'e.g. 123 ABC', '', 'maxlength="20"')}${inp('veOdo', 'Odometer (km)', it.odometer, 'e.g. 4200', 'number', 'min="0"')}</div>
+      <p class="hint">Plate number and odometer are only shown to you, not to customers.</p></div>
+    <div class="acard"><h3>Renter requirements &amp; inclusions</h3><div class="field"><label>Renter must have</label><div class="pchips">${[['license', 'Driver&#39;s license'], ['id', 'Valid government ID'], ['age18', '18 years or older'], ['selfie', 'Selfie with ID'], ['address', 'Local address']].map(([k, l]) => `<button type="button" class="pchip ${needs.includes(k) ? 'on' : ''}" data-ven="${k}">${l}</button>`).join('')}</div></div>
+      <div class="field"><label>Included</label><input id="veInc" maxlength="300" value="${esc(it.includes || '')}" placeholder="e.g. 2 helmets, phone holder, full tank"></div></div>
+    <div class="acard"><h3>Price</h3><div class="snums">${inp('veDay', 'Daily rate (₱ per 24 h)', it.dailyRate, 'e.g. 500', 'number', 'min="1"')}${inp('veHr', 'Each extra hour (₱)', it.hourlyRate || '', 'e.g. 50', 'number', 'min="0"')}${inp('veDep', 'Security deposit (₱)', it.deposit || '', 'e.g. 1000', 'number', 'min="0"')}${inp('vePromo', 'Discount (%)', it.promoPct || '', 'None', 'number', 'min="0" max="90"')}</div>
+      <p class="hint">Pick-up and return spots, office hours and extra charges are set once for all vehicles in Rates, rules &amp; policies.</p></div>
+    ${isNew ? '<p class="hint">You add a photo right after saving. Vehicles with photos get far more bookings.</p>' : ''}
+    <div class="err" id="veErr"></div>
+    <div class="rowbtns sebar">${isNew ? `<button class="btn ghost" id="veDraft">Save as draft</button><button class="btn" id="veGo">${est ? 'Publish vehicle' : 'Send for approval'}</button>` : '<button class="btn" id="veSave">Save changes</button>'}</div></div>`;
+  document.querySelectorAll('[data-ven]').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  $('#veCancel').onclick = back;
+  const collect = () => ({ name: $('#veName').value.trim(), vtype: $('#veType').value, town: $('#veTown').value, desc: $('#veDesc').value.trim(), transmission: $('#veTr').value, engine: $('#veEng').value.trim(), seats: $('#veSeats').value, fuel: $('#veFuel').value,
+    year: $('#veYear').value, plate: $('#vePlate').value.trim(), odometer: $('#veOdo').value, needs: [...document.querySelectorAll('[data-ven].on')].map(b => b.dataset.ven), includes: $('#veInc').value.trim(),
+    dailyRate: $('#veDay').value, hourlyRate: $('#veHr').value || 0, deposit: $('#veDep').value || 0, promoPct: $('#vePromo').value || 0 });
+  const go = async draft => { const f = collect(); $('#veErr').textContent = ''; if (!f.name) return $('#veErr').textContent = 'Give the vehicle a name.'; if (!(+f.dailyRate > 0)) return $('#veErr').textContent = 'Set the daily rate.';
+    loading(true, 'Saving…'); try {
+      if (isNew) { const r = await api('mNewListing', { token: MP.token, kind: 'unit', fields: f, draft }); await rhReloadCat(); loading(false); MP.uedit = null; MP.ucopy = null; MP.ut = 'rental'; MP.usel = r.listing.id; render();
+        toast(r.listing.state === 'review' ? 'Sent to Tara Romblon for approval. Add a photo now.' : r.listing.state === 'draft' ? 'Draft saved. Add a photo, then publish.' : 'Your vehicle is live. Add a photo now.'); }
+      else { await api('mListingInfo', { token: MP.token, kind: 'unit', id: it.id, fields: f }); await api('mListing', { token: MP.token, kind: 'unit', id: it.id, fields: { dailyRate: f.dailyRate, hourlyRate: f.hourlyRate, deposit: f.deposit, promoPct: f.promoPct } }); await rhReloadCat(); loading(false); MP.uedit = null; render(); toast('Saved'); }
+    } catch (x) { loading(false); $('#veErr').textContent = x.message; } };
+  if ($('#veDraft')) $('#veDraft').onclick = () => go(true); if ($('#veGo')) $('#veGo').onclick = () => go(false); if ($('#veSave')) $('#veSave').onclick = () => go(false);
 }
 
 /* ---------- Rates, rules & policies ---------- */

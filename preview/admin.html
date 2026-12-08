@@ -1234,6 +1234,7 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .lq details.appd{padding-bottom:14px}.lq details.appd>:not(summary){margin-left:16px;margin-right:16px}.lq .kv{margin-top:6px}
 .storehead .sm{color:var(--navy)}.storehead .sm.haslogo,.eatpv .sm.haslogo{overflow:hidden;background:#fff;padding:0}.storehead .sm img,.eatpv .sm img{width:100%;height:100%;object-fit:cover}
 .eatpv{display:flex;gap:12px;align-items:center;background:linear-gradient(160deg,#1b3f73,#0a1c36);color:var(--marble);border-radius:14px;padding:12px 14px;max-width:380px}.eatpv .sm{width:46px;height:46px;border-radius:12px;background:var(--marble);color:var(--navy);display:grid;place-items:center;flex:none}.eatpv small{display:block;opacity:.8;font-size:12.5px}
+.vspecs .field select,.vspecs .field input{min-width:0}
 
 </style>
 </head>
@@ -1336,7 +1337,7 @@ var Pricing = {
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
-    if (!u || !u.active) return { error: 'This scooter is not available.' };
+    if (!u || !u.active) return { error: 'This vehicle is not available.' };
     if (!l.start || !l.end) return { error: 'Choose pick-up and return date and time.' };
     var mins = Pricing.minutes(l.end) - Pricing.minutes(l.start);
     if (!(mins > 0)) return { error: 'Return must be after pick-up.' };
@@ -1921,7 +1922,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208122721';
+var BUILD_ID = '20261208123831';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3809,18 +3810,37 @@ function createCore(env) {
     ['checkInTime', 'checkOutTime'].forEach(function (k) { if (f[k] != null && f[k] !== '') it[k] = str(f[k], 20); });
     if (f.instantBook != null) it.instantBook = !!f.instantBook;
   }
+  var VEH_TYPES = ['Scooter', 'Motorbike', 'Car', 'Van', 'Tricycle', 'E-bike', 'Bicycle'];
+  function unitContent(it, f, isNew) {
+    if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the vehicle a name, e.g. Honda Click 125 (at least 3 letters).'); it.name = n; }
+    if (f.vtype != null || isNew) { if (VEH_TYPES.indexOf(f.vtype) < 0) err('Choose the type of vehicle.'); it.vtype = f.vtype; }
+    if (f.transmission != null) { if (['', 'Automatic', 'Manual', 'Semi-automatic'].indexOf(f.transmission) < 0) err('Choose the transmission.'); it.transmission = f.transmission; }
+    if (f.fuel != null) { if (['', 'Gasoline', 'Diesel', 'Electric', 'None'].indexOf(f.fuel) < 0) err('Choose the fuel.'); it.fuel = f.fuel; }
+    if (f.engine != null) it.engine = str(f.engine, 20);
+    if (f.desc != null) it.desc = str(f.desc, 300);
+    if (f.includes != null) it.includes = str(f.includes, 300);
+    if (f.plate != null) it.plate = str(f.plate, 20);
+    if (f.town != null) it.town = str(f.town, 40);
+    if (f.seats != null && f.seats !== '') { var se = Math.floor(+f.seats); if (!(se >= 1 && se <= 30)) err('Seats must be between 1 and 30.'); it.seats = se; }
+    if (f.year != null && f.year !== '') { var y = Math.floor(+f.year); if (!(y >= 1980 && y <= 2100)) err('Enter the model year, e.g. 2022.'); it.year = y; }
+    if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
+    if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
+  }
   function upcomingFor(all, kind, id) { var t = env.today(), type = kind === 'unit' ? 'rental' : kind;
     return all.filter(function (b) { return b.kind !== 'food' && Rules.CLOSED.indexOf(b.status) < 0 && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return l.type === type && l.itemId === id && String(l.end).slice(0, 10) >= t; }); }); }
   A.mNewListing = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), kind = p.kind, L = lstList(cat, kind), f = p.fields || {};
-    if (kind !== 'stay') err('Adding this kind of listing is coming soon.');
+    if (kind !== 'stay' && kind !== 'unit') err('Adding this kind of listing is coming soon.');
     var biz = (cat.businesses || []).filter(function (b) { return b.id === who.bizId; })[0] || {}, mineN = L.filter(function (x) { return x.bizId === who.bizId; }).length;
     if (mineN >= 40) err('A business can have up to 40 listings of this kind.');
     var id; do { id = (slug(f.name) || kind) + '-' + env.uuid().slice(0, 4); } while (L.some(function (x) { return x.id === id; }));
-    var it = { id: id, bizId: who.bizId, town: biz.town || '', photo: '', photos: [], promoPct: 0, active: false, created: now(), checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true };
-    stayContent(it, f, true);
-    EDITABLE.stay.forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
-    if (!(it.rate > 0)) err('Set the price per night.');
+    var it = kind === 'stay' ? { id: id, bizId: who.bizId, town: biz.town || '', photo: '', photos: [], promoPct: 0, active: false, created: now(), checkInTime: '2:00 PM', checkOutTime: '12:00 NN', instantBook: true }
+      : { id: id, bizId: who.bizId, town: biz.town || '', photo: '', promoPct: 0, hourlyRate: 0, deposit: 0, active: false, created: now() };
+    if (kind === 'stay') stayContent(it, f, true); else unitContent(it, f, true);
+    EDITABLE[kind].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
+    if (kind === 'stay' && !(it.rate > 0)) err('Set the price per night.');
+    if (kind === 'unit' && !(it.dailyRate > 0)) err('Set the daily rate.');
+    if (it.promoPct > 90) err('Discount can be at most 90%.');
     var est = bizEstablished(cat, who.bizId);
     it.state = p.draft ? 'draft' : est ? '' : 'review'; if (!it.state) { delete it.state; it.active = true; } else if (it.state === 'review') it.submitted = now();
     L.push(it); await env.db.kvPut('catalog', cat);
@@ -3830,8 +3850,8 @@ function createCore(env) {
   /* edit the details of an own listing (any state). Prices still go through mListing. */
   A.mListingInfo = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId);
-    if (!it || p.kind !== 'stay') err('Listing not found.');
-    stayContent(it, p.fields || {}, false); it.updated = now();
+    if (!it || (p.kind !== 'stay' && p.kind !== 'unit')) err('Listing not found.');
+    if (p.kind === 'stay') stayContent(it, p.fields || {}, false); else unitContent(it, p.fields || {}, false); it.updated = now();
     await env.db.kvPut('catalog', cat); return { listing: it };
   };
   /* to: 'hidden' | 'live' (show again) | 'submit' (send a draft: for approval, or live if already a merchant) | 'draft' (take back from review) */
@@ -5151,7 +5171,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261208122721';
+const APP_BUILD = '20261208123831';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -6057,11 +6077,11 @@ async function listingQueue() {
   const what = { stay: 'Stay', unit: 'Vehicle', tour: 'Experience' };
   box.innerHTML = `<div class="acard lq"><h3>New listings to approve · ${q.length}</h3><p class="hint">First-time merchants' listings wait here. Once a merchant has one approved listing, their next ones go live right away.</p>
     ${q.map(({ kind, listing: x, biz }) => { const ph = (x.photos || []).concat(x.photo ? [x.photo] : []).filter(Boolean);
-      return `<details class="appd"><summary><b>${esc(x.name)}</b><span class="schip">${what[kind]}</span><span class="meta">${esc(biz)} · ${esc(x.town || '')} · ${peso(x.rate || x.dailyRate || 0)}${kind === 'stay' ? '/night' : ''} · sent ${esc(new Date(x.submitted || Date.now()).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }))}</span></summary>
-        <div class="kv">${[['Type', x.propertyType], ['Address', x.location], ['Guests', x.maxGuests], ['Bedrooms', x.bedrooms], ['Beds', x.beds], ['Bathrooms', x.baths], ['Check-in', x.checkInTime], ['Check-out', x.checkOutTime], ['Deposit', x.deposit ? peso(x.deposit) : ''], ['Instant book', x.instantBook === false ? 'No (request to book)' : 'Yes']].filter(r => r[1] != null && r[1] !== '').map(r => `<div><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>
+      return `<details class="appd"><summary><b>${esc(x.name)}</b><span class="schip">${what[kind]}</span><span class="meta">${esc(biz)} · ${esc(x.town || '')} · ${peso(x.rate || x.dailyRate || 0)}${kind === 'stay' ? '/night' : kind === 'unit' ? '/day' : ''} · sent ${esc(new Date(x.submitted || Date.now()).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }))}</span></summary>
+        <div class="kv">${(kind === 'unit' ? [['Type', x.vtype], ['Transmission', x.transmission], ['Engine', x.engine], ['Seats', x.seats], ['Fuel', x.fuel], ['Year', x.year], ['Plate', x.plate], ['Extra hour', x.hourlyRate ? peso(x.hourlyRate) : ''], ['Deposit', x.deposit ? peso(x.deposit) : ''], ['Included', x.includes], ['Renter needs', (x.needs || []).join(', ')]] : [['Type', x.propertyType], ['Address', x.location], ['Guests', x.maxGuests], ['Bedrooms', x.bedrooms], ['Beds', x.beds], ['Bathrooms', x.baths], ['Check-in', x.checkInTime], ['Check-out', x.checkOutTime], ['Deposit', x.deposit ? peso(x.deposit) : ''], ['Instant book', x.instantBook === false ? 'No (request to book)' : 'Yes']]).filter(r => r[1] != null && r[1] !== '').map(r => `<div><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join('')}</div>
         ${x.desc ? `<p style="margin-top:10px;white-space:pre-line">${esc(x.desc)}</p>` : ''}${x.amenities ? `<p class="meta" style="white-space:pre-line"><b>Amenities</b>\n${esc(x.amenities)}</p>` : ''}${x.houseRules ? `<p class="meta" style="white-space:pre-line"><b>House rules</b>\n${esc(x.houseRules)}</p>` : ''}
         ${ph.length ? `<div class="lbpv">${ph.map(p => `<span><img src="${esc(p)}"></span>`).join('')}</div>` : '<p class="meta">No photos yet.</p>'}
-        <div class="field mt"><label>Note to the merchant (needed to send back)</label><textarea rows="2" maxlength="500" data-lqn placeholder="e.g. Please add photos of the room and bathroom"></textarea></div>
+        <div class="field mt"><label>Note to the merchant (needed to send back)</label><textarea rows="2" maxlength="500" data-lqn placeholder="${kind === 'unit' ? 'e.g. Please add a clear photo of the vehicle' : kind === 'tour' ? 'e.g. Please add photos and what is included' : 'e.g. Please add photos of the room and bathroom'}"></textarea></div>
         <div class="rowbtns"><button class="btn ghost" data-lq="${kind}|${esc(x.id)}|0">Send back for changes</button><button class="btn" data-lq="${kind}|${esc(x.id)}|1">Approve &amp; publish</button></div></details>`; }).join('')}</div>`;
   box.querySelectorAll('[data-lq]').forEach(b => b.onclick = async () => { const [kind, id, ok] = b.dataset.lq.split('|'), note = b.closest('details').querySelector('[data-lqn]').value;
     try { await api('adminReviewListing', { token: ADM.token, kind, id, approve: ok === '1', note }); toast(ok === '1' ? 'Approved. It is live for customers now.' : 'Sent back to the merchant'); listingQueue(); } catch (x) { toast(x.message); } });
