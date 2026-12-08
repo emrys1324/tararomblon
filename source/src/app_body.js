@@ -535,14 +535,26 @@ function bookingLineHtml(c) {
   const u = CAT.rentals.units.find(x => x.id === c.itemId), q = Pricing.rental(CAT, c);
   return `<div class="citem"><div class="ci">${u && u.photo ? `<img src="${esc(u.photo)}">` : ic('scooter', 22)}</div><div class="cx"><b>${esc(u ? u.name : 'Unavailable')}</b><div class="d">${fmtDT(c.start)} → ${fmtDT(c.end)} · ${q.days || '?'}d${q.extraHours ? ' ' + q.extraHours + 'h' : ''} · ${c.helmets} helmet${c.helmets > 1 ? 's' : ''}<br>${q.ok ? esc(q.pickup) + (q.ret !== q.pickup ? ' → ' + esc(q.ret) : '') : ''}</div>${q.error ? `<div class="err">${q.error}</div>` : ''}<button class="rm" onclick="rmB('${c.uid}')">Remove</button></div><b>${q.ok ? peso(q.total) : ''}</b></div>`;
 }
-function foodLineHtml(c, i) {
+/* a cart line that can't be ordered as it is: sold out, outside its hours, off the menu, or more than what's left / allowed */
+function cartIssue(c) {
   const it = (cartStore() || { items: [] }).items.find(x => x.id === c.itemId);
-  if (!it) return '';
-  const q = Pricing.food(CAT, { bizId: cart.foodBiz, lines: [c], fulfillment: 'quote' });
-  const ck = Pricing.addonCheck(it, c.addons), adds = ck.names || [];
-  return `<div class="citem"><div class="ci" style="background:#f3e9dd">${it.photo ? `<img src="${esc(it.photo)}">` : ic('cup', 22)}</div><div class="cx"><b>${esc(it.name)}</b><div class="d">${adds.length ? esc(adds.join(', ')) : 'No add-ons'}${c.note ? ' · “' + esc(c.note) + '”' : ''}</div>
-  <div class="qty" style="margin-top:6px"><button onclick="fq(${i},-1)">−</button><span>${c.qty}</span><button onclick="fq(${i},1)">+</button></div></div><b>${q.ok ? peso(q.subtotal) : ''}</b></div>`;
+  if (!it || it.available === false) return { kind: 'gone', tag: it ? 'Sold out' : 'No longer on the menu', fix: 'remove' };
+  const n = Pricing.itemNow(it); if (!n.ok) return n.sched ? { kind: 'sched', tag: 'Not available now', note: n.why, fix: 'remove' } : { kind: 'out', tag: 'Sold out', fix: 'remove' };
+  const total = cart.food.filter(l => l.itemId === c.itemId).reduce((t, l) => t + (+l.qty || 0), 0), others = total - c.qty;
+  const cap = Math.min(n.left != null ? n.left : 1e9, +it.maxPerOrder > 0 ? +it.maxPerOrder : 1e9);
+  if (total > cap) { const to = Math.max(0, cap - others); return { kind: 'qty', tag: n.left != null && cap === n.left ? 'Only ' + n.left + ' left' : 'Up to ' + it.maxPerOrder + ' per order', fix: to > 0 ? 'qty' : 'remove', to }; }
+  return null;
 }
+function foodLineHtml(c, i) {
+  const it = (cartStore() || { items: [] }).items.find(x => x.id === c.itemId), bad = cartIssue(c);
+  const q = it && !bad ? Pricing.food(CAT, { bizId: cart.foodBiz, lines: [c], fulfillment: 'quote' }) : {};
+  const adds = it ? Pricing.addonCheck(it, c.addons).names || [] : [];
+  const dead = bad && bad.fix === 'remove';
+  return `<div class="citem ${dead ? 'dead' : ''} ${bad ? 'bad' : ''}"><div class="ci" style="background:#f3e9dd">${it && it.photo ? `<img src="${esc(it.photo)}">` : ic('cup', 22)}</div><div class="cx"><b>${esc(it ? it.name : c.name || 'Item')}</b>${bad ? `<span class="ctag ${bad.kind === 'qty' ? 'amber' : ''}">${esc(bad.tag)}</span>` : ''}<div class="d">${bad && bad.note ? esc(bad.note) : (adds.length ? esc(adds.join(', ')) : 'No add-ons') + (c.note ? ' · “' + esc(c.note) + '”' : '')}</div>
+  ${dead ? `<button class="btn sm cfix" onclick="rmF(${i})">${ic('x', 14)} Remove</button>` : `<div class="cqrow"><div class="qty"><button onclick="fq(${i},-1)" aria-label="Less">−</button><span>${c.qty}</span><button onclick="fq(${i},1)" aria-label="More" ${bad ? 'disabled' : ''}>+</button></div>${bad ? `<button class="btn sm cfix" onclick="fsetQ(${i},${bad.to})">Change to ${bad.to}</button>` : ''}</div>`}</div><b>${q.ok ? peso(q.subtotal) : ''}</b></div>`;
+}
+function rmF(i) { const n = (cart.food[i] && ((cartStore() || { items: [] }).items.find(x => x.id === cart.food[i].itemId) || {}).name) || 'Item'; cart.food.splice(i, 1); if (!cart.food.length) cart.foodBiz = null; saveCart(); renderCart(); toast(n + ' removed'); }
+function fsetQ(i, n) { if (!cart.food[i]) return; cart.food[i].qty = n; saveCart(); renderCart(); }
 function rmB(u) { cart.booking = cart.booking.filter(x => x.uid !== u); saveCart(); renderCart(); renderStays(); renderRides(); }
 function fq(i, d) { cart.food[i].qty += d; if (cart.food[i].qty < 1) cart.food.splice(i, 1); if (!cart.food.length) cart.foodBiz = null; saveCart(); renderCart(); }
 function renderCart() {
@@ -557,9 +569,11 @@ function renderCart() {
   }
   if (hasF) {
     const q = Pricing.food(CAT, { bizId: cart.foodBiz, lines: cart.food, fulfillment: 'quote' });
-    h += `<div class="cgroup"><h3>${esc((cartStore() || {}).storeName || 'Food')} order</h3>${cart.food.map(foodLineHtml).join('')}
-      ${q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div><div class="l"><span>Delivery fee</span><span>calculated at checkout</span></div>${earnText(cart.foodBiz, q.subtotal) ? `<div class="l earn"><span>${ic('star', 14)} Earn ${earnText(cart.foodBiz, q.subtotal)} reward points with this order</span><span></span></div>` : ''}</div>` : `<div class="err">${q.error}</div>`}
-      <button class="btn navy full mt" onclick="checkoutFood()" ${q.ok ? '' : 'disabled'}>Checkout food order</button></div>`;
+    const issues = cart.food.map(cartIssue).filter(Boolean), F0 = cartStore() || {};
+    h += `<div class="cgroup"><h3>${esc(F0.storeName || 'Food')} order</h3>${cart.food.map(foodLineHtml).join('')}
+      ${issues.length ? `<div class="cwarn">${ic('info', 16)}<div><b>${issues.length === 1 ? '1 item needs' : issues.length + ' items need'} your attention</b><span>${(r => r && issues.every(x => x.fix === 'remove') ? 'Sold out or not available right now. Remove ' + (issues.length > 1 ? 'them' : 'it') + ' to continue.' : r ? 'Remove the sold-out items and change the quantity to continue.' : 'Less is left than you picked. Change the quantity to continue.')(issues.some(x => x.fix === 'remove'))}</span>${F0.bizId ? `<button class="link" onclick="openStore('${esc(F0.bizId)}')">Pick something else from ${esc(F0.storeName)} →</button>` : ''}</div></div>` : ''}
+      ${issues.length ? '' : q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div><div class="l"><span>Delivery fee</span><span>calculated at checkout</span></div>${earnText(cart.foodBiz, q.subtotal) ? `<div class="l earn"><span>${ic('star', 14)} Earn ${earnText(cart.foodBiz, q.subtotal)} reward points with this order</span><span></span></div>` : ''}</div>` : `<div class="err">${q.error}</div>`}
+      <button class="btn navy full mt" onclick="checkoutFood()" ${q.ok && !issues.length ? '' : 'disabled'}>Checkout food order</button></div>`;
   }
   $('#cartBody').innerHTML = h;
 }
