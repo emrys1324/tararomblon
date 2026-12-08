@@ -76,7 +76,7 @@ function stayCard(st) {
 }
 /* Stays and Things to do are "coming soon" until a Super Admin opens them (Settings) */
 const isLive = k => !!(CAT.settings || {})[k + 'Live'];
-function soonBlock(icon, title, text) { return `<div class="empty soonbox" style="grid-column:1/-1;padding-top:30px"><div class="big">${ic(icon, 40)}</div><span class="soonb on">Coming soon</span><h2 style="font-size:28px;color:var(--ink);margin-top:8px">${title}</h2><p style="margin:8px auto 16px;max-width:420px">${text}</p><div class="rowbtns" style="justify-content:center"><button class="btn" data-go="food">Order food</button><button class="btn ghost" data-go="rentals">Rent a scooter</button></div></div>`; }
+function soonBlock(icon, title, text) { return `<div class="empty soonbox" style="grid-column:1/-1;padding-top:30px"><div class="big">${ic(icon, 40)}</div><span class="soonb on">Coming soon</span><h2 style="font-size:28px;color:var(--ink);margin-top:8px">${title}</h2><p style="margin:8px auto 16px;max-width:420px">${text}</p><div class="rowbtns" style="justify-content:center"><button class="btn" data-go="food">Order food</button><button class="btn ghost" data-go="rentals">Rent a vehicle</button></div></div>`; }
 function renderSoon() {
   document.querySelectorAll('[data-soonb]').forEach(el => el.classList.toggle('on', !isLive(el.dataset.soonb)));
   const sec = $('#homeStaysSec'); if (sec) sec.style.display = isLive('stays') ? '' : 'none';
@@ -85,7 +85,7 @@ function renderSoon() {
 }
 function renderStays() {
   renderSoon();
-  if (!isLive('stays')) { $('#staysGrid').innerHTML = soonBlock('home', 'Stays are coming soon', 'Beach houses, resorts and homestays across Romblon, bookable right here. Meanwhile, order food or rent a scooter.'); $('#homeStays').innerHTML = ''; setTxt('#hStays', ''); return; }
+  if (!isLive('stays')) { $('#staysGrid').innerHTML = soonBlock('home', 'Stays are coming soon', 'Beach houses, resorts and homestays across Romblon, bookable right here. Meanwhile, order food or rent a vehicle.'); $('#homeStays').innerHTML = ''; setTxt('#hStays', ''); return; }
   if ($('#stayGate')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
   const list = CAT.stays.filter(s => s.active && inTown(townOf(s)));
   const g = +S.guests;
@@ -224,10 +224,10 @@ function rideCard(u) {
 }
 /* renting needs an account and a verified ID: tell visitors what to do before they pick a vehicle */
 function rentGateHtml(compact, kind) {
-  const stay = kind === 'stay', tour = kind === 'tour', what = stay ? 'book a stay' : tour ? 'book tours and services' : 'rent', thing = stay ? 'book a stay' : tour ? 'book a tour or service' : 'request a scooter', redo = stay ? 'renderStays()' : tour ? 'renderTours()' : 'renderRides()';
+  const stay = kind === 'stay', tour = kind === 'tour', what = stay ? 'book a stay' : tour ? 'book tours and services' : 'rent', thing = stay ? 'book a stay' : tour ? 'book a tour or service' : 'request a vehicle', redo = stay ? 'renderStays()' : tour ? 'renderTours()' : 'renderRides()';
   const needId = SET().requireIdVerification, v = session && session.profile ? ((session.profile.verify || {}).status || 'unverified') : '';
   if (session && session.profile && (!needId || v === 'verified')) return '';
-  const steps = `<ol class="gsteps"><li class="${session ? 'done' : ''}"><b>Create an account</b><span>Free, with your email or Google.</span></li>${needId ? `<li class="${v === 'pending' ? 'wait' : ''}"><b>Verify your account</b><span>Upload a valid government ID. IDs that match are approved in seconds.</span></li>` : ''}${tour ? `<li><b>Book your activity</b><span>Choose a date, time and number of people, then pay the downpayment at checkout.</span></li>` : stay ? `<li><b>Book your stay</b><span>Book now and pay the downpayment, or send a request when the host approves bookings first.</span></li>` : `<li><b>Request your scooter</b><span>Add a photo of your driver's license. You pay only after the shop approves.</span></li>`}</ol>`;
+  const steps = `<ol class="gsteps"><li class="${session ? 'done' : ''}"><b>Create an account</b><span>Free, with your email or Google.</span></li>${needId ? `<li class="${v === 'pending' ? 'wait' : ''}"><b>Verify your account</b><span>Upload a valid government ID. IDs that match are approved in seconds.</span></li>` : ''}${tour ? `<li><b>Book your activity</b><span>Choose a date, time and number of people, then pay the downpayment at checkout.</span></li>` : stay ? `<li><b>Book your stay</b><span>Book now and pay the downpayment, or send a request when the host approves bookings first.</span></li>` : `<li><b>Request your vehicle</b><span>Add a photo of your driver's license. You pay only after the shop approves.</span></li>`}</ol>`;
   if (!session) return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Sign up and verify your ID to ${what}</b><span>You need an account with a verified ID before you can ${thing}.</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="openSignUp(()=>{closeSheet();${redo}})">Create account</button><button class="btn ghost sm" type="button" onclick="openSignIn(()=>{closeSheet();${redo}})">Log in</button></div></div>`;
   if (v === 'pending') return `<div class="rgate wait"><div class="rghead">${ic('clock', 20)}<div><b>Your ID is being reviewed</b><span>You can ${thing} as soon as it is approved. We'll notify you in the app and by email.</span></div></div></div>`;
   return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to ${what}</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that match are approved in seconds.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();${redo}})">${ic('upload', 15)} Upload my ID</button></div></div>`;
@@ -235,9 +235,9 @@ function rentGateHtml(compact, kind) {
 function renderRides() {
   const list = CAT.rentals.units.filter(u => u.active && inTown(townOf(u)));
   if ($('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
-  $('#ridesGrid').innerHTML = list.map(rideCard).join('') || emptyTown('scooter rentals');
-  $('#homeRides').innerHTML = list.map(rideCard).join('') || emptyTown('scooter rentals');
-  setTxt('#hRides', list.length ? list.length + ' scooters · from ' + peso(Math.min(...list.map(u => u.dailyRate))) + '/day' : '');
+  $('#ridesGrid').innerHTML = list.map(rideCard).join('') || emptyTown('vehicle rentals');
+  $('#homeRides').innerHTML = list.map(rideCard).join('') || emptyTown('vehicle rentals');
+  setTxt('#hRides', list.length ? list.length + (list.length === 1 ? ' vehicle' : ' vehicles') + ' · from ' + peso(Math.min(...list.map(u => u.dailyRate))) + '/day' : '');
 }
 function openRide(id) {
   const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals, spot = Pricing.rentalSpots(CAT, u.bizId || 'baybayin');
@@ -258,7 +258,7 @@ function openRide(id) {
   const line = () => ({ itemId: id, start: $('#kD').value + 'T' + $('#kT').value, end: $('#kRD').value + 'T' + $('#kRT').value, helmets: +$('#kH').value });
   const calc = () => {
     const l = line(), q = Pricing.rental(CAT, l);
-    const err = q.error || (isBusy('rental', id, l.start, l.end) ? 'This scooter is already booked during those times.' : '');
+    const err = q.error || (isBusy('rental', id, l.start, l.end) ? 'This vehicle is already booked during those times.' : '');
     $('#kErr').textContent = err; $('#kAdd').disabled = !!err;
     if (q.error) { $('#kSum').innerHTML = '<div class="l">Choose pick-up and return</div>'; $('#kPlan').innerHTML = ''; return; }
     const plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, q.deposit, CAT); if (!plans.some(x => x.id === S.rPlan)) S.rPlan = plans[0].id;
@@ -509,7 +509,7 @@ function tourCard(t) {
 }
 function renderTours() {
   const el = $('#toursBody'); if (!el) return;
-  if (!isLive('tours')) { el.innerHTML = `<div class="locslot" style="margin-bottom:10px"></div>` + soonBlock('boat', 'Things to do are coming soon', 'Island hopping, guided tours and other services from local operators. Meanwhile, order food or rent a scooter.'); renderLocSlots(); return; }
+  if (!isLive('tours')) { el.innerHTML = `<div class="locslot" style="margin-bottom:10px"></div>` + soonBlock('boat', 'Things to do are coming soon', 'Island hopping, guided tours and other services from local operators. Meanwhile, order food or rent a vehicle.'); renderLocSlots(); return; }
   const all = CAT.tours.filter(t => t.active), list = all.filter(t => inTown(townOf(t))), T = list.filter(t => t.category !== 'service'), Sv = list.filter(t => t.category === 'service');
   if (!all.length) { el.innerHTML = `<div class="empty" style="padding-top:30px"><div class="big">${ic('boat', 40)}</div><h2 style="font-size:28px;color:var(--ink)">Tours & other services</h2><p style="margin-top:8px">Coming soon! Island hopping, guided tours, transfers and more from partners across Romblon.</p><div class="soonlist"><span>Island hopping</span><span>Waterfall & river trips</span><span>Port & airport transfers</span><span>Laundry & errands</span></div><button class="btn ghost mt" data-go="list">List your tour or service</button></div>`; return; }
   el.innerHTML = `<div class="locslot" style="margin-bottom:10px"></div><h2 class="kh" style="margin-top:0">Things to do</h2>
@@ -586,7 +586,7 @@ function rmB(u) { cart.booking = cart.booking.filter(x => x.uid !== u); saveCart
 function fq(i, d) { cart.food[i].qty += d; if (cart.food[i].qty < 1) cart.food.splice(i, 1); if (!cart.food.length) cart.foodBiz = null; saveCart(); renderCart(); }
 function renderCart() {
   const hasB = cart.booking.length, hasF = cart.food.length;
-  if (!hasB && !hasF) { $('#cartBody').innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><p>Your cart is empty.</p><div style="display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap"><button class="btn navy" data-go="stays">Find a stay</button><button class="btn ghost" data-go="rentals">Rent a scooter</button><button class="btn ghost" data-go="food">Order food</button></div></div>`; return; }
+  if (!hasB && !hasF) { $('#cartBody').innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><p>Your cart is empty.</p><div style="display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap"><button class="btn navy" data-go="stays">Find a stay</button><button class="btn ghost" data-go="rentals">Rent a vehicle</button><button class="btn ghost" data-go="food">Order food</button></div></div>`; return; }
   let h = '';
   if (hasB) {
     const q = Pricing.booking(CAT, cart.booking);
@@ -764,7 +764,7 @@ function renderWelcome() {
   let seen = false; try { seen = localStorage.getItem('tr_welcomed') === '1'; } catch (e) { }
   if (session || seen) { el.innerHTML = ''; return; }
   el.innerHTML = `<div class="welcome"><button class="xbtn" id="wcX" aria-label="Close">${ic('x')}</button><b>Welcome to ${esc(CAT.business.name || 'Tara Romblon')}!</b>
-    <div class="wcpts"><span>${ic('cup', 16)} Food delivered by local riders</span><span>${ic('bed', 16)} Stays, scooters and tours across 17 towns</span><span>${ic('shield', 16)} Pay with GCash; not delivered = refunded automatically</span></div>
+    <div class="wcpts"><span>${ic('cup', 16)} Food delivered by local riders</span><span>${ic('bed', 16)} Stays, vehicle rentals and tours across 17 towns</span><span>${ic('shield', 16)} Pay with GCash; not delivered = refunded automatically</span></div>
     <div class="rowbtns"><button class="btn sm" id="wcUp">Create a free account</button><button class="btn ghost sm" id="wcIn">Log in</button></div></div>`;
   const done = () => { try { localStorage.setItem('tr_welcomed', '1'); } catch (e) { } el.innerHTML = ''; };
   $('#wcX').onclick = done; $('#wcUp').onclick = () => { done(); openSignUp(); }; $('#wcIn').onclick = () => { done(); openSignIn(); };
@@ -1404,7 +1404,7 @@ async function renderOrders(quiet) {
     <div class="kpills ssecs ordsec"><button type="button" class="${ORD.sec === 'bookings' ? 'on' : ''}" data-ordsec="bookings">${ic('bed', 15)} My Bookings${nB ? ` <i>${nB}</i>` : ''}</button><button type="button" class="${ORD.sec === 'orders' ? 'on' : ''}" data-ordsec="orders">${ic('cup', 15)} My Orders${nO ? ` <i>${nO}</i>` : ''}</button></div>
     <div class="seg ordtabs"><button class="${ORD.tab === 'active' ? 'on' : ''}" data-ordtab="active">Active <span>${act.length}</span></button><button class="${ORD.tab === 'history' ? 'on' : ''}" data-ordtab="history">History <span>${hist.length}</span></button></div>
     ${F.filter(f => f[0] === 'all' || cnt(f[0])).length > 2 ? `<div class="chips ordf">${F.filter(f => f[0] === 'all' || cnt(f[0])).map(f => `<button class="${ORD.f === f[0] ? 'on' : ''}" data-ordf="${f[0]}">${f[1]} <span>${cnt(f[0])}</span></button>`).join('')}</div>` : ''}
-    <div id="myB">${pick.length ? pick.map(b => ORD.tab === 'history' ? histCard(b) : bookingCard(b)).join('') : `<div class="empty">${empty}${list.length ? '' : `<p class="mt"><button class="btn" data-go="food">Order food</button> <button class="btn ghost" data-go="rentals">Rent a scooter</button></p>`}</div>`}</div>`;
+    <div id="myB">${pick.length ? pick.map(b => ORD.tab === 'history' ? histCard(b) : bookingCard(b)).join('') : `<div class="empty">${empty}${list.length ? '' : `<p class="mt"><button class="btn" data-go="food">Order food</button> <button class="btn ghost" data-go="rentals">Rent a vehicle</button></p>`}</div>`}</div>`;
   document.querySelectorAll('[data-ordtab]').forEach(x => x.onclick = () => { ORD.tab = x.dataset.ordtab; ORD.f = 'all'; renderOrders(true); });
   document.querySelectorAll('[data-ordsec]').forEach(x => x.onclick = () => { ORD.sec = x.dataset.ordsec; ORD.tab = 'active'; ORD.f = 'all'; navTrack('ordsec', ORD.sec, k => { ORD.sec = k; renderOrders(true); }); renderOrders(true); });
   document.querySelectorAll('#ordBody details.alog').forEach((d, i) => { d.dataset.ref = pick[i] && pick[i].ref; if (open.includes(d.dataset.ref)) d.open = true; });
@@ -1559,7 +1559,7 @@ function searchAll(q) {
   Pricing.stores(CAT).forEach(F => { const catName = id => (F.categories.find(c => c.id === id) || {}).name || ''; if (inTown(townOf(F))) F.items.forEach(i => { if (hit(i.name, i.desc, catName(i.catId), F.storeName, townOf(F), isl(townOf(F)), 'food drink eat restaurant')) food.push(Object.assign({ store: F }, i)); }); });
   return {
     stays: !isLive('stays') ? [] : CAT.stays.filter(s => s.active && inTown(townOf(s)) && hit(s.name, s.location, s.amenities, townOf(s), isl(townOf(s)), 'stay accommodation room beach house')),
-    rides: CAT.rentals.units.filter(u => u.active && inTown(townOf(u)) && hit(u.name, u.desc, townOf(u), isl(townOf(u)), 'scooter motor rental rent ride')),
+    rides: CAT.rentals.units.filter(u => u.active && inTown(townOf(u)) && hit(u.name, u.desc, townOf(u), isl(townOf(u)), 'scooter motor motorbike car van vehicle rental rent ride')),
     tours: !isLive('tours') ? [] : CAT.tours.filter(t => t.active && inTown(townOf(t)) && hit(t.name, t.desc, t.location, townOf(t), isl(townOf(t)), bizName(t.bizId), t.category === 'service' ? 'service' : 'tour activity trip island')),
     food
   };
@@ -1597,7 +1597,7 @@ function renderExplore() {
   if (!q) h += `<div class="kpills xcats"><button data-go="food">${ic('cup')} Food</button><button data-go="rentals">${ic('scooter')} Rentals</button><button data-go="stays">${ic('home')} Stays${isLive('stays') ? '' : '<span class="soonb on">Soon</span>'}</button><button data-go="tours">${ic('palm')} Things to do${isLive('tours') ? '' : '<span class="soonb on">Soon</span>'}</button></div>`;
   if (q) h += `<p class="meta" style="margin-top:14px">${n} result${n === 1 ? '' : 's'} for “${esc(q)}”</p>`;
   if (r.stays.length) h += `<div class="xsec">Stays</div>` + r.stays.map(s => xrow(s.photo, 'bed', s.name, s.location + ' · up to ' + s.maxGuests + ' guests', peso(s.rate) + '/night', `openStay('${s.id}')`)).join('');
-  if (r.rides.length) h += `<div class="xsec">Scooter rentals</div>` + r.rides.map(u => xrow(u.photo, 'scooter', u.name, u.desc, peso(u.dailyRate) + '/day', `openRide('${u.id}')`)).join('');
+  if (r.rides.length) h += `<div class="xsec">Vehicle rentals</div>` + r.rides.map(u => xrow(u.photo, 'scooter', u.name, u.desc, peso(u.dailyRate) + '/day', `openRide('${u.id}')`)).join('');
   if (r.tours.length) h += `<div class="xsec">Tours & services</div>` + r.tours.map(t => xrow(t.photo, 'boat', t.name, bizName(t.bizId) + ' · ' + townOf(t), peso(Pricing.off(t.rate, Pricing.promo(t))) + '/' + (t.rateUnit === 'group' ? 'group' : 'pax'), `openTour('${t.id}')`)).join('');
   if (r.food.length) h += `<div class="xsec">Food</div>` + r.food.map(i => xrow(i.photo, 'cup', i.name, i.store.storeName + ' · ' + i.desc, peso(Pricing.off(i.price, Pricing.promo(i))), `S.store='${esc(i.store.bizId)}';openItem('${i.id}','${esc(i.store.bizId)}')`)).join('');
   const tq = q.trim().toLowerCase(), townHit = tq && TOWNS.find(t => t.toLowerCase() === tq || t.toLowerCase().startsWith(tq));
@@ -1729,7 +1729,7 @@ async function showInstall() {
   if ($('#ov') && $('#ov').classList.contains('show')) { setTimeout(showInstall, 2000); return; } /* wait until other pop-ups are closed */
   const icon = installIcon(), d = document.createElement('div'); d.id = 'instOv'; d.className = 'instov'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'instT');
   d.innerHTML = `<div class="instbox"><div class="ihead">${icon ? `<img src="${esc(icon)}" alt="">` : ''}<div><h3 id="instT">Install the Tara Romblon app</h3><span class="hint">Free · no app store needed</span></div></div>
-    <ul><li>Order food, rent scooters and book in one tap from your home screen</li><li>Faster to open, works like a regular app</li><li>Get updates on your orders and bookings</li></ul>
+    <ul><li>Order food, rent vehicles and book in one tap from your home screen</li><li>Faster to open, works like a regular app</li><li>Get updates on your orders and bookings</li></ul>
     <div class="ihow" id="instHow"></div><div class="row2"><button class="btn ghost" id="instNo">Not now</button><button class="btn" id="instGo">Install app</button></div><button type="button" class="link instdone" id="instHave">I already installed it</button></div>`;
   document.body.appendChild(d); installButtons();
   $('#instNo').onclick = closeInstall; $('#instHave').onclick = () => { markInstalled(); closeInstall(); toast('Got it. We won\'t ask again on this phone.'); }; d.addEventListener('click', e => { if (e.target === d) closeInstall(); });
