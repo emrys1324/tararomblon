@@ -611,9 +611,17 @@ function logoCard(st) {
         <div class="agrid mt"><div class="field"><label>Name shown</label><input data-lgname="${app}" maxlength="40" value="${esc(raw.name || '')}" placeholder="${esc(app === 'customer' ? (ADM.draft.business || {}).name || 'Tara Romblon' : 'Tara Romblon')}"></div></div>
         <div class="rowbtns mt"><label class="btn ghost sm">${ic('upload', 14)} ${raw.url ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-lgf="${app}"></label>${raw.url ? `<button class="btn ghost sm" data-lgdel="${app}">Use default</button>` : ''}
           ${raw.url ? `<label class="tog"><input type="checkbox" data-lgshow="${app}" ${raw.hideName ? '' : 'checked'}> Show name</label>` : ''}</div></div></div>`; }).join('')}
+    <div class="iconset appicon"><div style="flex:1;min-width:0"><b>&ldquo;Where to eat&rdquo; card</b> <span class="hint">Food page in the customer app</span>
+      <p class="hint" style="margin:4px 0 0">The square at the left of the &ldquo;Where to eat&rdquo; card above the list of restaurants. Square PNG or JPG, 300 px or more. Without one, a cup icon is shown.</p>
+      <div class="eatpv mt"><span class="sm ${st.eatLogo ? 'haslogo' : ''}">${st.eatLogo ? `<img src="${esc(st.eatLogo)}" alt="">` : ic('cup', 24)}</span><div><b>Where to eat</b><small>Choose a restaurant to see its menu.</small></div></div>
+      <div class="rowbtns mt"><label class="btn ghost sm">${ic('upload', 14)} ${st.eatLogo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden id="eatLgF"></label>${st.eatLogo ? '<button class="btn ghost sm" id="eatLgDel">Remove</button>' : ''}</div></div></div>
     <p class="hint">Tap Save to apply. Open apps update the next time they load.</p></div>`;
 }
 function wireLogoCard() {
+  const ef = $('#eatLgF'); if (ef) ef.onchange = async () => { const file = ef.files[0]; if (!file) return; loading(true, 'Uploading logo…');
+    try { const dataUrl = await resizeImage(file, 600, 'image/png'); const r = await api('uploadPhoto', { token: ADM.token, dataUrl, name: 'where-to-eat-logo' }); ADM.draft.settings.eatLogo = r.url; admDirty(); loading(false); toast('Logo uploaded. Tap Save to apply.'); vSettings(); }
+    catch (e) { loading(false); toast(e.message); } };
+  if ($('#eatLgDel')) $('#eatLgDel').onclick = () => { delete ADM.draft.settings.eatLogo; admDirty(); vSettings(); };
   document.querySelectorAll('[data-lgf]').forEach(f => f.onchange = async () => { const app = f.dataset.lgf, file = f.files[0]; if (!file) return; loading(true, 'Uploading logo…');
     try { const dataUrl = await resizeImage(file, 600, 'image/png');
       const r = await api('uploadPhoto', { token: ADM.token, dataUrl, name: 'logo-' + app }); setAppLogo(app, { url: r.url }); loading(false); toast('Logo uploaded. Tap Save to apply.'); vSettings(); }

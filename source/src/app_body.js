@@ -353,7 +353,7 @@ function renderFood() {
   if (!F) {
     S.store = null;
     $('#foodNotice').innerHTML = '';
-    $('#storeHead').innerHTML = `<div class="sm">${ic('cup', 28)}</div><div><h2>Where to eat</h2><p>Choose a restaurant to see its menu. Delivery and pick-up${S.town === 'all' ? ' across Romblon' : ' in ' + esc(locLabel())}.</p></div>`;
+    $('#storeHead').innerHTML = `<div class="sm ${(CAT.settings || {}).eatLogo ? 'haslogo' : ''}">${(CAT.settings || {}).eatLogo ? `<img src="${esc(CAT.settings.eatLogo)}" alt="">` : ic('cup', 28)}</div><div><h2>Where to eat</h2><p>Choose a restaurant to see its menu. Delivery and pick-up${S.town === 'all' ? ' across Romblon' : ' in ' + esc(locLabel())}.</p></div>`;
     $('#mcats').innerHTML = ''; $('#mcats').className = 'mcats'; $('#storeHead').className = 'storehead'; $('#msearch').innerHTML = ''; S.q = ''; S.qStore = null;
     $('#menu').className = 'menu'; $('#menu').innerHTML = `<div class="storecards">${(here.length ? here : stores).map(storeCard).join('')}</div>${!here.length && stores.length ? `<p class="hint mt">No restaurants in ${esc(locLabel())} yet. Showing all of Romblon.</p>` : ''}`;
     return;

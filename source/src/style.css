@@ -1220,3 +1220,5 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 @media(max-width:760px){.snums{grid-template-columns:1fr 1fr}.sebar{bottom:calc(var(--bnh,72px) + 8px)}.sebar .btn{flex:1}}
 .sdesc{white-space:pre-line;font-size:14.5px;line-height:1.5;color:#343a48;margin:10px 0 0}
 .lq details.appd{padding-bottom:14px}.lq details.appd>:not(summary){margin-left:16px;margin-right:16px}.lq .kv{margin-top:6px}
+.storehead .sm{color:var(--navy)}.storehead .sm.haslogo,.eatpv .sm.haslogo{overflow:hidden;background:#fff;padding:0}.storehead .sm img,.eatpv .sm img{width:100%;height:100%;object-fit:cover}
+.eatpv{display:flex;gap:12px;align-items:center;background:linear-gradient(160deg,#1b3f73,#0a1c36);color:var(--marble);border-radius:14px;padding:12px 14px;max-width:380px}.eatpv .sm{width:46px;height:46px;border-radius:12px;background:var(--marble);color:var(--navy);display:grid;place-items:center;flex:none}.eatpv small{display:block;opacity:.8;font-size:12.5px}
