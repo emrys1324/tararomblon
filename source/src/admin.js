@@ -37,7 +37,7 @@ async function start(token, me) {
   Chat.token = () => ADM.token; Chat.me = { email: me.email, name: me.name || me.email, role: 'super' };
   $('#who').innerHTML = `<span>${esc(me.name || me.email)}</span><button class="link" onclick="signOutStaff()">Sign out</button>`; $('#bellSlot').innerHTML = bellBtn();
   const snap = snapGet('tr5_ac_' + me.email);
-  if (snap && snap.r) { AD.data = snap.r; AD.staff = clone(snap.r.staff); AD.queues = snap.queues; AD.checks = snap.checks; renderPortal();
+  if (snap && snap.r) { AD.data = snap.r; AD.dataAt = snap.at || 0; AD.staff = clone(snap.r.staff); AD.queues = snap.queues; AD.checks = snap.checks; renderPortal();
     reload(true).then(() => { const a = document.activeElement, typing = a && /INPUT|TEXTAREA|SELECT/.test(a.tagName), sheet = $('#ov') && $('#ov').classList.contains('show'); if (!ADM.edited && !typing && !sheet) renderPortal(); }); }
   else { await reload(); renderPortal(); }
   window.READ_ALL = { threads: () => (AD.data && AD.data.threads) || [], after: () => renderPortal() };
@@ -45,9 +45,17 @@ async function start(token, me) {
   Notif.start(token, 'a_' + me.email, async () => { if (!ADM.edited) { await reload(true); renderPortal(); } });
 }
 function signOutStaff() { store('tr5_staff_admin', null); snapClear('tr5_ac_'); Notif.stop(); location.reload(); }
-async function reload(quiet) { if (!quiet) loading(true, 'Loading data…'); try { const [r, c] = await Promise.all([api('adminData', { token: ADM.token }), api('getCatalog').catch(() => null), loadQueues()]); AD.data = r;
+async function reload(quiet) { if (!quiet) loading(true, 'Loading data…'); try { const [r, c] = await Promise.all([api('adminData', { token: ADM.token }), api('getCatalog').catch(() => null), loadQueues()]); AD.data = r; AD.loadErr = ''; AD.dataAt = Date.now(); paintLoadErr();
     /* documents, closure requests and listings sent for approval live in the catalog: refresh it too (unless there are unsaved edits) */
-    if (c && c.catalog && !ADM.dirty && !ADM.edited) { CAT = Pricing.norm(c.catalog); CAT.businesses = CAT.businesses || clone(DEFAULT_CATALOG.businesses); CAT.settings = Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {}); ADM.draft = clone(CAT); window.CAT_SAVED = true; snapSet('tr_cat_cache_a', { cat: c.catalog, ai: c.ai || null }); } if (!ADM.edited) AD.staff = clone(r.staff); snapSet('tr5_ac_' + ADM.me.email, { r, queues: AD.queues, checks: AD.checks }); } catch (x) { toast(x.message); if (/sign in|Super Admin/i.test(x.message)) signOutStaff(); } loading(false); }
+    if (c && c.catalog && !ADM.dirty && !ADM.edited) { CAT = Pricing.norm(c.catalog); CAT.businesses = CAT.businesses || clone(DEFAULT_CATALOG.businesses); CAT.settings = Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {}); ADM.draft = clone(CAT); window.CAT_SAVED = true; snapSet('tr_cat_cache_a', { cat: c.catalog, ai: c.ai || null }); } if (!ADM.edited) AD.staff = clone(r.staff); snapSet('tr5_ac_' + ADM.me.email, { r, queues: AD.queues, checks: AD.checks }); } catch (x) { if (/sign in|Super Admin/i.test(x.message)) { toast(x.message); signOutStaff(); } else if (AD.data) { AD.loadErr = x.message || 'Network error'; paintLoadErr(); } else toast(x.message); } loading(false); }
+/* the latest data could not be loaded: say so until it works (a pop-up that fades is easy to miss, and the page would quietly keep showing an older copy) */
+function loadErrBar() {
+  if (!AD.loadErr) return '';
+  const at = AD.dataAt ? new Date(AD.dataAt) : null, when = !at ? 'an earlier visit' : (at.toDateString() === new Date().toDateString() ? '' : at.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) + ', ') + at.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
+  return `<div class="loaderr" role="alert">${ic('bell', 18)}<div><b>Couldn't load the latest data.</b> Showing a copy from ${esc(when)}. New IDs, applications and orders may be missing.<span class="hint">${esc(AD.loadErr)}</span></div><button class="btn sm" onclick="retryLoad()">Retry</button></div>`;
+}
+function paintLoadErr() { const el = $('#aerr'); if (el) el.innerHTML = loadErrBar(); }
+async function retryLoad() { await reload(); if (!AD.loadErr) { toast('Up to date'); renderPortal(); } }
 function setTab(t) { if (ADM.edited && ['listings', 'biz', 'settings', 'discounts'].includes(AD.tab) && t !== AD.tab && !(['listings', 'settings'].includes(AD.tab) && ['listings', 'settings'].includes(t))) { toast('Save or discard your changes first.'); return; } AD.tab = t; renderPortal(); scrollTo(0, 0); }
 const bizApps = () => AD.data.applications.filter(a => a.appType !== 'rider' && a.status !== 'Draft'),   /* drafts are sign-ups still filling in the wizard */
    riderApps = () => AD.data.applications.filter(a => a.appType === 'rider');

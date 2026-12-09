@@ -40,12 +40,12 @@
     var c = await env.db.get(T.cust, e), created = !c;
     if (!c) c = { id: e, email: e, name: g.name || '', phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'google' };
     else if (!c.name && g.name) c.name = g.name;
-    var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: created };
+    var t = addToken(c); c = await custSave(c, ['tokens', 'name']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: created };
   };
   A.verifyOtp = async function (p) {
     var e = low(p.email); await check('cust:' + e, p.code);
     var c = (await env.db.get(T.cust, e)) || { id: e, email: e, name: '', phone: '', address: '', created: now(), verify: { status: 'unverified' } };
-    delete c.deleted; var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    delete c.deleted; var t = addToken(c); c = await custSave(c, ['tokens', 'deleted']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Customers: create an account with email + password, log in, reset a forgotten password */
   A.signUp = async function (p) {
@@ -65,7 +65,7 @@
     if (!c.pw) err('NO_PASSWORD: This account has no password yet' + (c.signup === 'google' ? ' (you signed up with Google; you can keep using Continue with Google)' : '') + '. Tap "Forgot password?" to set one.');
     if (!(await pwMatches(c, p.password))) await pwFail('cust:' + e, n);
     await env.cache.remove('lgn_cust:' + e);
-    delete c.deleted; var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    delete c.deleted; var t = addToken(c); c = await custSave(c, ['tokens', 'deleted']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Forgot password (customers and riders): a one-time code by email, then a new password */
   function staffKindOk(kind, rec) { return kind === 'cust' || (kind === 'rider' ? rec.role === 'rider' : ['manager', 'staff', 'applicant'].indexOf(rec.role) >= 0 || riderMerchant(rec)); }
@@ -90,17 +90,17 @@
     c.name = String(pr.name).slice(0, 120); c.phone = mob; if (pr.address != null) c.address = String(pr.address).slice(0, 300); c.updated = now();
     if (pr.consent && !c.consent) c.consent = { at: now(), v: PRIVACY_V };
     if (pr.birthday != null) { if (pr.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(pr.birthday)) err('Enter a valid birthday.'); c.birthday = pr.birthday || ''; }
-    await env.db.put(T.cust, c); await lvProfileSync(c); return { profile: pubCust(c) };
+    c = await custSave(c, ['name', 'phone', 'address', 'updated', 'consent', 'birthday']); await lvProfileSync(c); return { profile: pubCust(c) };
   };
   /* the customer's own GCash account (name + number): used as the HitPay contact number and shown to Super Admin / the store for refunds.
      Not an auto-debit link: every payment is still approved by the customer in GCash. */
   A.saveGcash = async function (p) {
     var who = await auth(p.token, 'customer'), c = who.rec, g = p.gcash;
-    if (!g) { delete c.gcash; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) }; }
+    if (!g) { delete c.gcash; c.updated = now(); c = await custSave(c, ['gcash', 'updated']); return { profile: pubCust(c) }; }
     var name = String(g.name || '').replace(/\s+/g, ' ').trim(), num = Rules.mobile(g.number);
     if (name.length < 2 || name.length > 80) err('Enter the name on your GCash account.');
     if (!num) err('Enter your GCash mobile number (e.g. 0917 123 4567).');
-    c.gcash = { name: name, number: num, linked: now() }; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) };
+    c.gcash = { name: name, number: num, linked: now() }; c.updated = now(); c = await custSave(c, ['gcash', 'updated']); return { profile: pubCust(c) };
   };
   /* compares the ID photo with what the guest typed and their account name (needs Gemini; otherwise Super Admin reviews) */
   function nameKey(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1; }); }
@@ -134,15 +134,31 @@
     var fmt = Rules.idFormatError(t.k, num, exp, env.today()); if (fmt) err(fmt);
     var f = await env.files.save(p.dataUrl, 'verify-' + c.email, true);
     c.verify = { status: 'pending', idType: t.name, idKey: t.k, idNumber: num, idExpiry: exp, country: t.k === 'intl' ? str(p.country, 60) : 'Philippines', file: f.id, submitted: now() };
-    await env.db.put(T.cust, c);   /* saved as pending first: if the photo check is slow or fails, the ID still reaches the Super Admin review queue */
+    c = await custSave(c, ['verify']);   /* saved as pending first: if the photo check is slow or fails, the ID is already in the Super Admin review queue */
+    /* tell Super Admin straight away (bell + live refresh of an open Admin page), before the photo check: if the check runs too long and the request is cut off, the ID is still seen */
+    await event('verification', (c.name || c.email) + ' uploaded an ID (' + t.name + '). Automatic check running', ['super'], '', '', []);
     /* automatic check: the number fits the format (above) AND Gemini reads the same number, the account holder's name and a valid date from the photo */
-    var chk = await idPhotoCheck(c, t, num, exp, p.dataUrl); c.verify.check = chk;
-    if (chk.ok) { c.verify.status = 'verified'; c.verify.decided = now(); c.verify.by = 'Automatic check'; }
-    await env.db.put(T.cust, c);
-    if (chk.ok) { await event('verification', 'ID verified automatically for ' + (c.name || c.email) + ' (' + t.name + ')', ['cust:' + c.email, 'super'], '', '', ['cust:' + c.email], 'Your account is verified', 'Hi ' + (c.name || '') + ', your ' + t.name + ' was checked and approved. You can now book stays and rentals.'); return { profile: pubCust(c), auto: true }; }
-    await event('verification', (c.name || c.email) + ' submitted an ID for verification', ['super', 'cust:' + c.email], '', '', ['super'], 'ID verification request - ' + (c.name || c.email), (c.name || '') + ' (' + c.email + ', ' + (c.phone || '') + ') uploaded a ' + c.verify.idType + '. Review it in the Super Admin app > Customers.');
+    var chk = await idPhotoCheck(c, t, num, exp, p.dataUrl), sub = c.verify.submitted;
+    var fresh = await (env.db.fresh || env.db.get).call(env.db, T.cust, c.id || c.email); if (fresh && fresh.verify && fresh.verify.submitted === sub && fresh.verify.status === 'pending') c = fresh; else return { profile: pubCust(fresh || c) };   /* decided meanwhile (e.g. by Super Admin): leave it */
+    c.verify.check = chk;
+    if (chk.ok) { c.verify.status = 'verified'; c.verify.decided = now(); c.verify.by = 'Automatic check'; } else c.verify.alerted = now();
+    c = await custSave(c, ['verify']);
+    if (chk.ok) { await event('verification', 'ID verified automatically for ' + (c.name || c.email) + ' (' + t.name + '). Nothing to review', ['cust:' + c.email, 'super'], '', '', ['cust:' + c.email], 'Your account is verified', 'Hi ' + (c.name || '') + ', your ' + t.name + ' was checked and approved. You can now book stays and rentals.'); return { profile: pubCust(c), auto: true }; }
+    await idAlert(c);
     return { profile: pubCust(c) };
   };
+  /* the "please review" email + bell for Super Admin */
+  async function idAlert(c) {
+    await event('verification', (c.name || c.email) + ' submitted an ID for verification', ['super', 'cust:' + c.email], '', '', ['super'], 'ID verification request - ' + (c.name || c.email), (c.name || '') + ' (' + c.email + ', ' + (c.phone || '') + ') uploaded a ' + c.verify.idType + '. Review it in the Super Admin app > Customers.');
+  }
+  /* safety net (runs with the regular background checks): an ID still pending 10+ minutes after upload with no review email sent, because the upload request was cut off during the photo check */
+  async function idAlerts() {
+    var cut = Date.now() - 10 * 60e3, L = (await env.db.all(T.cust)).filter(function (c) { return !c.deleted && c.verify && c.verify.status === 'pending' && !c.verify.alerted && Date.parse(c.verify.submitted || 0) < cut; });
+    for (var i = 0; i < L.length; i++) {
+      var r = await patch(T.cust, L[i].id || L[i].email, function (x) { if (x.verify && x.verify.status === 'pending' && !x.verify.alerted) x.verify.alerted = now(); });
+      if (r && r.verify.alerted && r.verify.status === 'pending') await idAlert(r);
+    }
+  }
   A.createBooking = async function (p) { return await createBooking(await auth(p.token, 'customer'), p); };
   A.verifyPayment = async function (p) {
     var cb = await changeByRef(p.group);
@@ -170,7 +186,7 @@
     /* used once: it stays valid for 10 more minutes only (GCash / HitPay may open the return link twice), then it is gone */
     if (parts[2] !== 'used') await env.cache.put('hand:' + code, parts[0] + '|' + parts[1] + '|used', 600);
     var c = await env.db.get(T.cust, parts[0]); if (!c || c.deleted) err('Please log in to see your order.');
-    var t = addToken(c); await env.db.put(T.cust, c); await remember(T.cust, c, t);
+    var t = addToken(c); c = await custSave(c, ['tokens']); await remember(T.cust, c, t);
     return { token: t, profile: pubCust(c) };
   };
   /* ---------- ads carousel on the customer home screen (merchants create, Super Admin approves) ---------- */
@@ -306,9 +322,9 @@
     c.addresses = L.map(function (x) { var lat = +x.lat, lng = +x.lng, label = str(x.label, 30);
       if (!label) err('Give each place a name, e.g. Home or Work.'); if (!(lat > 4 && lat < 22 && lng > 116 && lng < 127)) err('Pin ' + label + ' on the map first.');
       return { id: str(x.id, 40) || env.uuid().slice(0, 8), label: label, text: str(x.text, 200), lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 }; });
-    c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) };
+    c.updated = now(); c = await custSave(c, ['addresses', 'updated']); return { profile: pubCust(c) };
   };
-  A.custPrefs = async function (p) { var who = await auth(p.token, 'customer'), c = who.rec; if (p.notify) c.notify = { emails: p.notify.emails !== false }; c.updated = now(); await env.db.put(T.cust, c); return { profile: pubCust(c) }; };
+  A.custPrefs = async function (p) { var who = await auth(p.token, 'customer'), c = who.rec; if (p.notify) c.notify = { emails: p.notify.emails !== false }; c.updated = now(); c = await custSave(c, ['notify', 'updated']); return { profile: pubCust(c) }; };
   /* personal details and the ID photo are erased and every session signed out; past orders stay for the stores' records */
   async function eraseCustomer(c, by) {
     var file = c.verify && c.verify.file; if (file && env.files.remove) { try { await env.files.remove(file); } catch (x) { console.error('remove ID photo', x.message); } }

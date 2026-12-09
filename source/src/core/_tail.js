@@ -12,6 +12,7 @@
       try { await dailyMails(); } catch (x) { console.error('dailyMails', x.message); }
       try { await hpRefresh(true); } catch (x) { console.error('hitpay transfers', x.message); }
       try { await sweepRequests(true); } catch (x) { console.error('sweepRequests', x.message); }
+      try { await idAlerts(); } catch (x) { console.error('idAlerts', x.message); }
       var seenL = {}, closed = (await allBookings()).filter(function (b) { return ['Cancelled', 'Rejected', 'Expired'].indexOf(b.status) >= 0 && b.payMethod === 'online' && b.hitpayId && b.payStatus !== 'Paid' && b.payStatus !== 'Refunded' && !b.latePaid && Date.parse(now()) - Date.parse(b.updated) < 3 * 864e5; });
       for (var c = 0; c < closed.length; c++) { if (seenL[closed[c].group]) continue; seenL[closed[c].group] = 1; try { await checkLate(closed[c].group); } catch (x) { console.error('late payment check', x.message); } }
       var seen = {}, list = (await allBookings()).filter(function (b) { return b.status === 'Awaiting Payment' && b.payMethod === 'online'; });

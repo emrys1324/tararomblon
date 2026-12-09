@@ -89,6 +89,18 @@
   /* ---------- auth ---------- */
   /* change a few fields on the latest copy of a record (never write back an older copy: it could drop a session created meanwhile on another device) */
   async function patch(t, id, fn) { var g = env.db.fresh || env.db.get; var r = await g.call(env.db, t, id); if (!r) return null; fn(r); await env.db.put(t, r); return r; }
+  /* save only the named fields of a customer onto the latest copy, so two saves at the same moment (e.g. signing in on a phone while an ID upload is still running) can't wipe each other's changes.
+     Sessions are merged, never dropped. A customer not saved yet is written whole. Returns the saved record. */
+  async function custSave(c, keys) {
+    var r = await patch(T.cust, c.id || c.email, function (x) {
+      keys.forEach(function (k) {
+        if (k === 'tokens') { var seen = {}; x.tokens = (c.tokens || []).concat(x.tokens || []).filter(function (t) { return !seen[t] && (seen[t] = 1); }).slice(0, 10); }
+        else if (c[k] === undefined) delete x[k]; else x[k] = c[k];
+      });
+    });
+    if (!r) { await env.db.put(T.cust, c); r = c; }
+    return r;
+  }
   function addToken(rec) { var t = env.uuid() + env.uuid().slice(0, 8); rec.tokens = [t].concat(rec.tokens || []).slice(0, 10); return t; }
   /* every session is also kept on its own (cache table, 180 days), so a background save of the account can never sign someone out.
      sessEpoch goes up on password reset / deactivation / role change, which ends all older sessions on purpose. */

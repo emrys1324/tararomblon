@@ -56,7 +56,7 @@ global.fetch = async (url, opt = {}) => {
   }
   if (u.host === 'generativelanguage.googleapis.com') {
     if (h['x-goog-api-key'] !== 'gem-key') return J({ error: { message: 'API key not valid' } }, 400);
-    if (/identity documents/.test(JSON.parse(opt.body).systemInstruction.parts[0].text)) { const bd = JSON.parse(opt.body); GEM.idCalls = (GEM.idCalls || 0) + 1; GEM.lastIdImage = !!bd.contents[0].parts.some(x => x.inlineData);
+    if (/identity documents/.test(JSON.parse(opt.body).systemInstruction.parts[0].text)) { const bd = JSON.parse(opt.body); GEM.idCalls = (GEM.idCalls || 0) + 1; GEM.lastIdImage = !!bd.contents[0].parts.some(x => x.inlineData); if (GEM.idHold) await GEM.idHold;
       return J({ candidates: [{ content: { parts: [{ text: JSON.stringify(GEM.id || { isIdDocument: false, readable: false, number: '', fullName: '', expiry: '' }) }] } }] }); }
     const body = JSON.parse(opt.body), user = body.contents[0].parts[0].text, L = JSON.parse(user.split('\nListings: ')[1]), q = JSON.parse(user.split('\nSearch: ')[1].split('\n')[0]);
     GEM.calls.push({ path: u.pathname, q, n: L.length, sys: body.systemInstruction.parts[0].text, cfg: body.generationConfig });
@@ -1666,6 +1666,38 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const idBad = await ok('submitId', { token: idT2, dataUrl: IMG, idType: 'dl', idNumber: 'N01-12-345678', idExpiry: '2029-05-31' });
   const idRec = DB.customers.find(r => r.id === 'idguy2@cust.ph').data.verify;
   assert(!idBad.auto && idBad.profile.verify.status === 'pending' && idRec.check.reasons.length === 2 && /does not match what was typed/.test(idRec.check.reasons.join()) && /name on the ID/.test(idRec.check.reasons.join()), 'a different number or name on the photo goes to Super Admin with the reasons');
+  // an ID upload reaches Super Admin even while (or if) the photo check is slow, and other saves meanwhile are never lost
+  await ok('sendOtp', { email: 'jack@cust.ph' }); const jkT = (await ok('verifyOtp', { email: 'jack@cust.ph', code: lastCode('jack@cust.ph') })).token;
+  await ok('saveProfile', { token: jkT, profile: { name: 'Jack Bauer', phone: '0918 777 3333', address: 'Romblon, Romblon' } });
+  let jkGo; GEM.idHold = new Promise(r => { jkGo = r; }); const jkM = MAILS.length, jkE = DB.events.length;
+  const jkP = api('submitId', { token: jkT, dataUrl: IMG, idType: 'dl', idNumber: 'N01-12-345678', idExpiry: '2029-05-31' });
+  const jkRec = () => DB.customers.find(r => r.id === 'jack@cust.ph').data;
+  for (let i = 0; i < 200 && (jkRec().verify || {}).status !== 'pending'; i++) await new Promise(r => setTimeout(r, 5));
+  for (let i = 0; i < 200 && !DB.events.slice(jkE).some(r => /uploaded an ID/.test(r.data.text)); i++) await new Promise(r => setTimeout(r, 5));
+  assert(jkRec().verify.status === 'pending' && DB.events.slice(jkE).some(r => r.data.aud.includes('super') && /Jack Bauer uploaded an ID/.test(r.data.text)), 'Super Admin is alerted as soon as the ID is saved, before the photo check finishes');
+  assert((await ok('adminData', { token: admin })).customers.some(c => c.email === 'jack@cust.ph' && c.verify.status === 'pending'), 'the pending ID is in the Super Admin queue while the photo check is still running');
+  await ok('sendOtp', { email: 'jack@cust.ph' }); const jkT2 = (await ok('verifyOtp', { email: 'jack@cust.ph', code: lastCode('jack@cust.ph') })).token;
+  assert(jkRec().verify.status === 'pending', 'signing in on another device during the upload keeps the ID');
+  await ok('saveProfile', { token: jkT2, profile: { name: 'Jack Bauer', phone: '0918 777 3333', address: 'Odiongan, Romblon' } });
+  GEM.id = { isIdDocument: true, readable: true, documentType: 'LTO Driver License', number: 'N01-12-000000', fullName: 'JACK BAUER', expiry: '2029-05-31' };
+  jkGo(); GEM.idHold = null; const jkR = await jkP;
+  assert(jkR.ok && jkR.profile.verify.status === 'pending' && jkRec().verify.alerted && jkRec().address === 'Odiongan, Romblon' && (jkRec().tokens || []).includes(jkT2) && (jkRec().tokens || []).includes(jkT), 'after the check: still pending for review, and the profile change and new sign-in made meanwhile are kept');
+  assert(MAILS.slice(jkM).some(m => /ID verification request - Jack Bauer/.test(m.subject)), 'review email sent once the check could not approve it');
+  await ok('me', { token: jkT2 });
+  // Super Admin decides while the photo check is still running: the check does not undo it
+  await ok('adminVerify', { token: admin, email: 'jack@cust.ph', decision: 'rejected' });
+  GEM.idHold = new Promise(r => { jkGo = r; });
+  const jkP2 = api('submitId', { token: jkT, dataUrl: IMG, idType: 'dl', idNumber: 'N01-12-345678', idExpiry: '2029-05-31' });
+  for (let i = 0; i < 200 && (jkRec().verify || {}).status !== 'pending'; i++) await new Promise(r => setTimeout(r, 5));
+  await ok('adminVerify', { token: admin, email: 'jack@cust.ph', decision: 'verified' });
+  jkGo(); GEM.idHold = null; await jkP2;
+  assert(jkRec().verify.status === 'verified' && jkRec().verify.by !== 'Automatic check', 'a Super Admin decision made during the photo check is kept');
+  // the upload request was cut off during the photo check: the background check sends the review email
+  const cutRec = jkRec(); cutRec.verify = { status: 'pending', idType: 'Passport', submitted: new Date(Date.now() - 11 * 60e3).toISOString(), file: 'x' };
+  const cutM = MAILS.length; let cutR = mkRes(); await cronFn({ headers: { authorization: 'Bearer cron123' } }, cutR);
+  assert(jkRec().verify.alerted && MAILS.slice(cutM).filter(m => /ID verification request - Jack Bauer/.test(m.subject)).length >= 1, 'an ID left pending without a review email (upload cut off) is emailed to Super Admin by the background check');
+  const cutM2 = MAILS.length; cutR = mkRes(); await cronFn({ headers: { authorization: 'Bearer cron123' } }, cutR);
+  assert(!MAILS.slice(cutM2).some(m => /ID verification request - Jack Bauer/.test(m.subject)), 'and only once');
   GEM.id = null;
   // Customer → Account: saved places, email choice, delete account
   await fails('saveAddresses', { token: cust, addresses: [{ label: 'Home', lat: 0, lng: 0 }] }, /Pin Home on the map/);
