@@ -34,7 +34,7 @@ const OBE = {
   answer(step, d) { const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => { const x = OBE.answer(Object.assign({ type: 'text' }, f), d); return x && f.type === 'stepper' ? x + ' ' + tx(f.label).toLowerCase() : x; }).filter(Boolean).join(' · ');
     if (OBE.empty(v)) return ''; if (step.type === 'choice' || step.type === 'pills') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
     if (step.type === 'multi') return v.map(x => { const o = (step.options || []).find(o => o[0] === x); return o ? tx(o[1]) : x; }).join(', ');
-    if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'list') return v.length + ' · ' + v.slice(0, 3).map(r => r[(step.cols || [])[0].key]).filter(Boolean).join(', ') + (v.length > 3 ? '…' : ''); if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
+    if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'list') return v.length + ' · ' + v.slice(0, 3).map(r => r[((step.cols || []).find(c => c.type !== 'photo') || {}).key]).filter(Boolean).join(', ') + (v.length > 3 ? '…' : ''); if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
     if (step.type === 'place') return v && (v.name || v.address) ? '📍 ' + (v.name || v.address) : '';
     if (step.mask) return step.mask(v); return String(v).length > 80 ? String(v).slice(0, 80) + '…' : String(v); }
 };
