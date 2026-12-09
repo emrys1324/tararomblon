@@ -1015,7 +1015,7 @@ async function vStore() {
     catch (x) { loading(false); $('#sfErr').textContent = x.message; }
   };
 }
-initPortal();
+/* started by build.py at the very end of the page script, once every part (e.g. the hub pages) is loaded */
 
 /* ================= MERCHANT SIGN-UP WIZARD (new businesses, until approved) ================= */
 const OB = { token: null, me: null, a: null, steps: {}, step: 0 };

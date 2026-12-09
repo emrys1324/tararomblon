@@ -16,10 +16,12 @@ common=R('common_head.js')+'\n'+R('common_api.js')+'\n'+R('common_ui.js')
 common=common.replace("'/*BUILD*/'", repr(BUILD))
 APIDEMO="  apiUrl: '',"; APILIVE="  apiUrl: '/api',"
 assert APIDEMO in common
+# the staff apps start only after every part of their script has loaded: starting earlier (from a saved copy) hit hub code not loaded yet and stopped before refreshing
+START="\n;initPortal();\n"
 PAGES=[('template.html',R('app_body.js'),'index.html','',''),
-       ('portal_template.html',R('admin_catalog.js')+'\n'+R('admin.js')+'\n'+R('admin_hub.js'),'admin.html','Tara Romblon — Super Admin','SUPER ADMIN'),
-       ('portal_template.html',R('merchant.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js'),'merchant.html','Tara Romblon — Merchant','MERCHANT'),
-       ('portal_template.html',R('rider.js'),'rider.html','Tara Romblon — Rider','RIDER')]
+       ('portal_template.html',R('admin_catalog.js')+'\n'+R('admin.js')+'\n'+R('admin_hub.js')+START,'admin.html','Tara Romblon — Super Admin','SUPER ADMIN'),
+       ('portal_template.html',R('merchant.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js')+START,'merchant.html','Tara Romblon — Merchant','MERCHANT'),
+       ('portal_template.html',R('rider.js')+START,'rider.html','Tara Romblon — Rider','RIDER')]
 def page(tpl,app,title,role,live):
     c=common.replace(APIDEMO,APILIVE) if live else common
     t0=R(tpl)

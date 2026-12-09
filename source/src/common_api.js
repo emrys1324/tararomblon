@@ -371,7 +371,8 @@ const APP_BUILD = '/*BUILD*/';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
-    if (DEMO || this.timer) return; this.opts = opts || {};
+    if (opts) this.opts = opts;   /* the app passes its options when it is ready; the version check itself is already running from page load */
+    if (DEMO || this.timer) return;
     this.timer = setInterval(() => this.check(), 15000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
     window.addEventListener('focus', () => this.check());
@@ -394,3 +395,24 @@ const Live = {
   reloadWhenSafe() { clearTimeout(this.rt); if (!this.busy()) { location.reload(); return; } this.rt = setTimeout(() => this.reloadWhenSafe(), 3000); },
   catWhenSafe() { clearTimeout(this.ct); if (this.busy()) { this.ct = setTimeout(() => this.catWhenSafe(), 3000); return; } if (this.opts.onCatalog) Promise.resolve(this.opts.onCatalog()).catch(() => {}); }
 };
+/* the version check runs from the moment the page loads, before (and whatever happens to) the app's own start,
+   so an open page always picks up a new deploy, even one that fixes a problem in starting the app */
+if (!DEMO) setTimeout(() => Live.start(), 0);
+/* safe start: if the page breaks while starting (for example a saved copy from an older version that no longer fits),
+   forget the copies saved on this device and load once more from the server. Sign-ins are kept. At most once a minute. */
+const SafeBoot = {
+  t0: Date.now(), done: false,
+  ok() { this.done = true; },
+  fail(err) {
+    /* only a fault in the page's own code: not a network hiccup or being offline (reloading would not help) */
+    const msg = String((err && err.message) || err || '');
+    if (DEMO || this.done || Date.now() - this.t0 > 20000 || !navigator.onLine || !(err instanceof ReferenceError || err instanceof TypeError || err instanceof SyntaxError) || /fetch|network|load failed|abort/i.test(msg)) return;
+    let last = 0; try { last = +sessionStorage.getItem('tr_safeboot') || 0; } catch (e) { }
+    if (Date.now() - last < 60000) return;
+    try { sessionStorage.setItem('tr_safeboot', String(Date.now())); } catch (e) { }
+    try { Object.keys(localStorage).filter(k => /^(tr5_ac_|tr5_mc_|tr5_rc_|tr_cat_cache)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) { }
+    console.error('Start failed, reloading without saved copies:', msg); location.reload();
+  }
+};
+if (!DEMO) { window.addEventListener('error', e => SafeBoot.fail(e.error)); window.addEventListener('unhandledrejection', e => SafeBoot.fail(e.reason)); }
+
