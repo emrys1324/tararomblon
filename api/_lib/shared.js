@@ -669,7 +669,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261209032441';
+var BUILD_ID = '20261209043234';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -779,6 +779,10 @@ function createCore(env) {
     if (!r) { await env.db.put(T.cust, c); r = c; }
     return r;
   }
+  /* a deleted customer account is gone only while nobody is signed in to it (deleting signs out everywhere).
+     Signing in again with the same email (Google, password reset, code) re-opens it as a fresh account. */
+  function custGone(c) { return !!(c && c.deleted && !(c.tokens || []).length); }
+  function reopen(c) { if (!c || !c.deleted) return c; delete c.deleted; delete c.deletedBy; c.reopened = now(); return c; }   /* the ID was already cleared when it was deleted */
   function addToken(rec) { var t = env.uuid() + env.uuid().slice(0, 8); rec.tokens = [t].concat(rec.tokens || []).slice(0, 10); return t; }
   /* every session is also kept on its own (cache table, 180 days), so a background save of the account can never sign someone out.
      sessEpoch goes up on password reset / deactivation / role change, which ends all older sessions on purpose. */
@@ -796,6 +800,7 @@ function createCore(env) {
     if (!token) err('Please sign in again.');
     var c = env.db.byToken ? await env.db.byToken(T.cust, token) : (await env.db.all(T.cust)).filter(function (x) { return (x.tokens || []).indexOf(token) >= 0; })[0];
     if (!c) c = await fromSession(T.cust, token);
+    if (c && c.deleted) c = (await patch(T.cust, c.id || c.email, reopen)) || c;   /* re-opened before this fix without clearing the mark: heal it */
     if (c) { if (need && need !== 'customer') err('Not allowed.'); return { kind: 'customer', role: 'customer', email: c.email, name: c.name, rec: c }; }
     var s = env.db.byToken ? await env.db.byToken(T.staff, token) : (await staffAll()).filter(function (x) { return (x.tokens || []).indexOf(token) >= 0; })[0];
     if (!s) s = await fromSession(T.staff, token);
@@ -832,7 +837,7 @@ function createCore(env) {
 
   /* ---------- notifications ---------- */
   async function audEmails(a, cat) {
-    if (a.indexOf('cust:') === 0) { var cr = await env.db.get(T.cust, a.slice(5)); return cr && (cr.deleted || (cr.notify && cr.notify.emails === false)) ? [] : [a.slice(5)]; }   /* the customer's email choice (Account → Notifications) */
+    if (a.indexOf('cust:') === 0) { var cr = await env.db.get(T.cust, a.slice(5)); return cr && (custGone(cr) || (cr.notify && cr.notify.emails === false)) ? [] : [a.slice(5)]; }   /* the customer's email choice (Account → Notifications) */
     if (a.indexOf('rider:') === 0) { var rr = await env.db.get(T.staff, a.slice(6)); return rr && rr.notify && rr.notify.emails === false ? [] : [a.slice(6)]; }
     var all = await staffAll();
     if (a === 'super') return all.filter(function (s) { return s.role === 'super'; }).map(function (s) { return s.email; }).concat(env.notifyEmail ? [env.notifyEmail] : []);
@@ -1738,19 +1743,19 @@ function createCore(env) {
     if (!validEmail(e)) err('Google sign-in failed. Please try again.');
     var c = await env.db.get(T.cust, e), created = !c;
     if (!c) c = { id: e, email: e, name: g.name || '', phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'google' };
-    else if (!c.name && g.name) c.name = g.name;
-    var t = addToken(c); c = await custSave(c, ['tokens', 'name']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: created };
+    var wasGone = c.deleted; reopen(c); if (!c.name && g.name) c.name = g.name;
+    var t = addToken(c); c = await custSave(c, wasGone ? ['tokens', 'name', 'deleted', 'deletedBy', 'reopened'] : ['tokens', 'name']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: created };
   };
   A.verifyOtp = async function (p) {
     var e = low(p.email); await check('cust:' + e, p.code);
     var c = (await env.db.get(T.cust, e)) || { id: e, email: e, name: '', phone: '', address: '', created: now(), verify: { status: 'unverified' } };
-    delete c.deleted; var t = addToken(c); c = await custSave(c, ['tokens', 'deleted']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    reopen(c); var t = addToken(c); c = await custSave(c, ['tokens', 'deleted', 'deletedBy', 'reopened']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Customers: create an account with email + password, log in, reset a forgotten password */
   A.signUp = async function (p) {
     var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
     var n = +((await env.cache.get('sgn_' + e)) || 0); if (n >= 5) err('Too many attempts. Please try again later.'); await env.cache.put('sgn_' + e, String(n + 1), 3600);
-    var c = await env.db.get(T.cust, e);
+    var c = await env.db.get(T.cust, e); if (custGone(c)) c = null;   /* a deleted account's email can sign up again as a new account */
     if (c && c.pw) err('An account with this email already exists. Log in instead.');
     if (c) err('NO_PASSWORD: This email already has an account without a password. Tap "Forgot password?" to set one.');
     if (!p.consent) err('Please allow us to collect and use your data (tick the box) to create your account.');
@@ -1764,7 +1769,7 @@ function createCore(env) {
     if (!c.pw) err('NO_PASSWORD: This account has no password yet' + (c.signup === 'google' ? ' (you signed up with Google; you can keep using Continue with Google)' : '') + '. Tap "Forgot password?" to set one.');
     if (!(await pwMatches(c, p.password))) await pwFail('cust:' + e, n);
     await env.cache.remove('lgn_cust:' + e);
-    delete c.deleted; var t = addToken(c); c = await custSave(c, ['tokens', 'deleted']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    reopen(c); var t = addToken(c); c = await custSave(c, ['tokens', 'deleted', 'deletedBy', 'reopened']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Forgot password (customers and riders): a one-time code by email, then a new password */
   function staffKindOk(kind, rec) { return kind === 'cust' || (kind === 'rider' ? rec.role === 'rider' : ['manager', 'staff', 'applicant'].indexOf(rec.role) >= 0 || riderMerchant(rec)); }
@@ -1778,6 +1783,7 @@ function createCore(env) {
     var e = low(p.email), kind = p.kind === 'rider' || p.kind === 'merchant' ? p.kind : 'cust', tb = kind === 'cust' ? T.cust : T.staff;
     var pw = await makePw(p.password); await check('reset:' + kind + ':' + e, p.code);
     var rec = await env.db.get(tb, e); if (!rec || !staffKindOk(kind, rec)) err('Account not found.');
+    if (kind === 'cust') reopen(rec);
     rec.pw = pw; rec.tokens = []; rec.mtok = []; rec.sessEpoch = (rec.sessEpoch || 0) + 1; var mk = kind === 'merchant' && riderMerchant(rec), t = mk ? merchantToken(rec) : addToken(rec); await env.db.put(tb, rec); await remember(tb, rec, t); await env.cache.remove('lgn_' + kind + ':' + e);
     return kind === 'cust' ? { token: t, profile: pubCust(rec) } : { token: t, me: mk ? pubMerchant(rec) : pubStaff(rec) };
   };
@@ -1852,7 +1858,7 @@ function createCore(env) {
   }
   /* safety net (runs with the regular background checks): an ID still pending 10+ minutes after upload with no review email sent, because the upload request was cut off during the photo check */
   async function idAlerts() {
-    var cut = Date.now() - 10 * 60e3, L = (await env.db.all(T.cust)).filter(function (c) { return !c.deleted && c.verify && c.verify.status === 'pending' && !c.verify.alerted && Date.parse(c.verify.submitted || 0) < cut; });
+    var cut = Date.now() - 10 * 60e3, L = (await env.db.all(T.cust)).filter(function (c) { return !custGone(c) && c.verify && c.verify.status === 'pending' && !c.verify.alerted && Date.parse(c.verify.submitted || 0) < cut; });
     for (var i = 0; i < L.length; i++) {
       var r = await patch(T.cust, L[i].id || L[i].email, function (x) { if (x.verify && x.verify.status === 'pending' && !x.verify.alerted) x.verify.alerted = now(); });
       if (r && r.verify.alerted && r.verify.status === 'pending') await idAlert(r);
@@ -1884,7 +1890,7 @@ function createCore(env) {
     var parts = String(v).split('|'); if (p.group && parts[1] !== p.group) err('Please log in to see your order.');
     /* used once: it stays valid for 10 more minutes only (GCash / HitPay may open the return link twice), then it is gone */
     if (parts[2] !== 'used') await env.cache.put('hand:' + code, parts[0] + '|' + parts[1] + '|used', 600);
-    var c = await env.db.get(T.cust, parts[0]); if (!c || c.deleted) err('Please log in to see your order.');
+    var c = await env.db.get(T.cust, parts[0]); if (!c || custGone(c)) err('Please log in to see your order.');
     var t = addToken(c); c = await custSave(c, ['tokens']); await remember(T.cust, c, t);
     return { token: t, profile: pubCust(c) };
   };
@@ -2053,7 +2059,7 @@ function createCore(env) {
 
   /* Super Admin removes a customer (spam, duplicate or on request): same erasure as deleting their own account */
   A.adminDeleteCustomer = async function (p) {
-    var who = await auth(p.token, 'super'), e = low(p.email), c = await env.db.get(T.cust, e); if (!c || c.deleted) err('Customer not found.');
+    var who = await auth(p.token, 'super'), e = low(p.email), c = await env.db.get(T.cust, e); if (!c || custGone(c)) err('Customer not found.');
     if (low(p.confirm) !== e) err('Type the customer\'s email to confirm.');
     var open = (await allBookings()).filter(function (b) { return b.email === e && Rules.CLOSED.indexOf(b.status) < 0; });
     if (open.length) err('This customer has ' + open.length + ' open order(s) or booking(s): ' + open.map(function (b) { return b.ref; }).slice(0, 5).join(', ') + '. Cancel or complete them first.');
@@ -3104,7 +3110,7 @@ function createCore(env) {
   };
   A.adminData = async function (p) {
     await auth(p.token, 'super');
-    return { bookings: (await allBookings()).map(function (b) { return strip(b, true); }), customers: (await env.db.all(T.cust)).filter(function (c) { return !c.deleted; }).map(pubCust), applications: (await env.db.all(T.app)).map(function (a) { var c = clone(a); delete c.pw; return c; }), staff: staffRows(await staffAll()),
+    return { bookings: (await allBookings()).map(function (b) { return strip(b, true); }), customers: (await env.db.all(T.cust)).filter(function (c) { return !custGone(c); }).map(pubCust), applications: (await env.db.all(T.app)).map(function (a) { var c = clone(a); delete c.pw; return c; }), staff: staffRows(await staffAll()),
       threads: await env.db.all(T.thr), events: await env.db.tail(T.ev, 100), payees: await payees(), payouts: await env.db.all(T.pay), discounts: await discounts() };
   };
   A.adminUpdate = async function (p) {
