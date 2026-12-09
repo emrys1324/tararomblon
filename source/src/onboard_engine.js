@@ -15,11 +15,12 @@ const OBE = {
     if (step.type === 'group') { for (const f of step.fields || []) { if (f.skip && f.skip(d)) continue; const m = OBE.check(Object.assign({}, f, { type: f.type || 'text' }), d); if (m) return (tx(f.label) ? tx(f.label) + ': ' : '') + m; } return step.validate ? step.validate(null, d) || '' : ''; }
     if (['info', 'review'].includes(step.type)) return '';
     const v = d[step.key];
-    if (OBE.empty(v)) return step.required ? t('required') : '';
+    if (OBE.empty(v)) return step.required ? (step.type === 'photos' && step.minCount ? t('minPhotos', { n: step.minCount }) : t('required')) : '';
     if (['text', 'textarea'].includes(step.type) && step.minLen && String(v).trim().length < step.minLen) return t('tooShort', { n: step.minLen });
     if (step.type === 'phone' && !/^09\d{9}$/.test(String(v).replace(/[\s-]/g, ''))) return t('badMobile');
     if (['number', 'money', 'stepper'].includes(step.type)) { const n = +v; if (!isFinite(n) || String(v).trim() === '') return t('badNumber'); if (step.min != null && n < step.min) return t('minVal', { n: step.min }); if (step.max != null && n > step.max) return t('maxVal', { n: step.max }); }
     if (step.type === 'multi' && step.required && !(v || []).length) return t('required');
+    if (step.type === 'photos' && step.minCount && v.length < step.minCount) return t('minPhotos', { n: step.minCount });
     return step.validate ? step.validate(v, d) || '' : '';
   },
   /* the first step that still needs an answer (for "resume" and the review screen) */
@@ -28,8 +29,8 @@ const OBE = {
   /* the newer of the phone copy and the server copy wins */
   newer(a, b) { if (!a) return b || null; if (!b) return a; return String(a.updated || '') >= String(b.updated || '') ? a : b; },
   /* answers shown on the review screen */
-  answer(step, d) { const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => OBE.answer(Object.assign({ type: 'text' }, f), d)).filter(Boolean).join(' · ');
-    if (OBE.empty(v)) return ''; if (step.type === 'choice') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
+  answer(step, d) { const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => { const x = OBE.answer(Object.assign({ type: 'text' }, f), d); return x && f.type === 'stepper' ? x + ' ' + tx(f.label).toLowerCase() : x; }).filter(Boolean).join(' · ');
+    if (OBE.empty(v)) return ''; if (step.type === 'choice' || step.type === 'pills') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
     if (step.type === 'multi') return v.map(x => { const o = (step.options || []).find(o => o[0] === x); return o ? tx(o[1]) : x; }).join(', ');
     if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
     if (step.mask) return step.mask(v); return String(v).length > 80 ? String(v).slice(0, 80) + '…' : String(v); }
@@ -73,6 +74,7 @@ function obwField(f, d) {
   if (ty === 'textarea') return `<div class="field">${lab}<textarea id="${id}" data-k="${f.key}" rows="${f.rows || 5}" maxlength="${f.maxLen || 2000}" placeholder="${esc(ph)}">${esc(v || '')}</textarea>${f.maxLen ? `<div class="obcount"><span data-cnt="${f.key}">${String(v || '').length}</span>/${f.maxLen}</div>` : ''}</div>`;
   if (['text', 'phone', 'number', 'money'].includes(ty)) return `<div class="field">${lab}<div class="${ty === 'money' ? 'obmoney' : ''}"><input id="${id}" data-k="${f.key}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph)}" ${ty === 'phone' ? 'inputmode="tel" autocomplete="tel"' : ty === 'number' || ty === 'money' ? 'inputmode="decimal"' : ''} maxlength="${f.maxLen || 200}" ${f.auto ? 'autocomplete="' + f.auto + '"' : ''}></div></div>`;
   if (ty === 'choice') return `<div class="obchoices" role="radiogroup" aria-label="${esc(tx(f.label) || t('choose'))}">${(f.options || []).map(o => `<label class="obchoice ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${o[2] ? ic(o[2], 22) : ''}<span><b>${esc(tx(o[1]))}</b>${o[3] ? `<small>${esc(tx(o[3]))}</small>` : ''}</span></label>`).join('')}</div>`;
+  if (ty === 'pills') return `<div class="field">${lab}<div class="obchips" role="radiogroup">${(f.options || []).map(o => `<label class="obchip ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${esc(tx(o[1]))}</label>`).join('')}</div></div>`;
   if (ty === 'multi') return `<div class="obchips" role="group">${(f.options || []).map(o => `<label class="obchip ${(v || []).includes(o[0]) ? 'on' : ''}"><input type="checkbox" data-k="${f.key}" value="${esc(o[0])}" ${(v || []).includes(o[0]) ? 'checked' : ''}>${esc(tx(o[1]))}</label>`).join('')}</div>`;
   if (ty === 'toggle') return `<label class="check obtoggle"><input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''}><span>${esc(tx(f.label || f.title))}</span></label>`;
   if (ty === 'stepper') return `<div class="obstepper">${lab}<div><button type="button" class="btn ghost" data-step="${f.key}|-1" aria-label="−">−</button><output id="${id}" aria-live="polite">${v == null ? f.min || 0 : v}</output><button type="button" class="btn ghost" data-step="${f.key}|1" aria-label="+">+</button></div></div>`;
@@ -165,3 +167,12 @@ OB_CFGS.profile = {
   ],
   preview: (d, c) => `<div class="obprev">${d.cover ? `<img class="obprevcv" src="${esc(d.cover)}" alt="">` : '<div class="obprevcv"></div>'}<div class="obprevhd">${d.logo ? `<img src="${esc(d.logo)}" alt="">` : `<span>${esc((c.businessName || '?').slice(0, 1))}</span>`}<div><b>${esc(c.businessName || '')}</b><small>${esc(d.tagline || '')}</small></div></div><p>${esc(d.description || '')}</p></div>`
 };
+/* after the first listing is sent */
+function obSent(r, next) {
+  window.scrollTo(0, 0); const live = !r.review;
+  $('#root').innerHTML = `<div class="login apply obwait"><div class="lmark" style="color:#2e8b57">${ic('check', 40)}</div><h2>${live ? tx({ en: 'Your listing is live!', fil: 'Live na ang listing mo!' }) : tx({ en: 'Sent for review!', fil: 'Naipasa para masuri!' })}</h2>
+    <p class="meta">${esc(live ? tx({ en: 'Travellers can now find and book {n}.', fil: 'Makikita at mabu-book na ng mga biyahero ang {n}.' }, { n: r.listing.name }) : tx({ en: 'We check {n} within 1 business day and email you when it goes live. Meanwhile, explore your Merchant Hub.', fil: 'Susuriin namin ang {n} sa loob ng 1 araw at ie-email ka namin kapag live na. Habang naghihintay, tingnan ang Merchant Hub mo.' }, { n: r.listing.name }))}</p>
+    <ol class="apnext"><li class="done">${tx({ en: 'Account created', fil: 'Nagawa na ang account' })}</li><li class="done">${tx({ en: 'Business profile', fil: 'Business profile' })}</li><li class="${live ? 'done' : ''}">${tx({ en: 'Listing checked and live', fil: 'Nasuri at live ang listing' })}</li></ol>
+    <button class="btn navy full mt" type="button" id="obGo">${tx({ en: 'Go to my Merchant Hub', fil: 'Pumunta sa Merchant Hub' })}</button></div>`;
+  $('#obGo').onclick = next;
+}

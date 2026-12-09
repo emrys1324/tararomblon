@@ -331,3 +331,40 @@
     await event('admin', z.name + ' finished their business profile', ['super'], '', z.id, [], '', '', who.email);
     return { onboarding: z.onboarding };
   };
+
+  /* ===================== Phase 6+: the first listing from the wizard → the real listing, sent for review ===================== */
+  var AMEN_EN = { wifi: 'Wi-Fi', aircon: 'Air-conditioning', fan: 'Electric fan', hotshower: 'Hot shower', kitchen: 'Kitchen', fridge: 'Refrigerator', tv: 'TV', parking: 'Free parking', beachfront: 'Beachfront', seaview: 'Sea view', pool: 'Swimming pool', breakfast: 'Breakfast included', linens: 'Towels and bed sheets', toiletries: 'Toiletries', generator: 'Backup power / generator', workspace: 'Work desk', pets: 'Pets allowed', pickup: 'Port pick-up' };
+  var RULES_EN = { nosmoking: 'No smoking inside', nopets: 'No pets', noparties: 'No parties or events', quiet: 'Quiet hours 10 PM to 6 AM', novisitors: 'No visitors after 10 PM', shoes: 'Shoes off inside' };
+  var STAY_IN = ['12:00 NN', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM'], STAY_OUT = ['10:00 AM', '11:00 AM', '12:00 NN', '1:00 PM'];
+  function photoList(L, min, max) { L = Array.isArray(L) ? L.filter(function (u, i, a) { return typeof u === 'string' && (/^https:\/\//.test(u) || (env.demo && /^data:image\//.test(u))) && a.indexOf(u) === i; }).slice(0, max) : [];
+    if (L.length < min) err('Add at least ' + min + ' different photos.'); return L; }
+  function stayFromDraft(it, d) {
+    var am = (Array.isArray(d.amen) ? d.amen : []).filter(function (k) { return AMEN_EN[k]; }); if (!am.length) err('Choose at least one thing your place offers.');
+    var desc = str(d.desc, 1500); if (desc.length < 50) err('Describe the place in at least 50 characters.');
+    var rate = +d.rate; if (!(rate >= 100 && rate <= 100000)) err('Set the price per night (₱100 to ₱100,000).');
+    if (STAY_IN.indexOf(d.checkInTime) < 0 || STAY_OUT.indexOf(d.checkOutTime) < 0) err('Choose the check-in and check-out times.');
+    if (['instant', 'request'].indexOf(d.instantBook) < 0) err('Choose how guests book.');
+    if (!(+d.beds >= 1)) err('How many beds? At least 1.');
+    var rules = (Array.isArray(d.ruleKeys) ? d.ruleKeys : []).filter(function (k) { return RULES_EN[k]; }).map(function (k) { return RULES_EN[k]; }), more = str(d.rulesMore, 600);
+    stayContent(it, { name: d.name, propertyType: d.propertyType, location: d.location, desc: desc, amenities: am.map(function (k) { return AMEN_EN[k]; }).join(', '), houseRules: rules.concat(more ? [more] : []).join('\n'),
+      maxGuests: d.maxGuests, bedrooms: d.bedrooms || 0, beds: d.beds, baths: d.baths || 0, checkInTime: d.checkInTime, checkOutTime: d.checkOutTime, instantBook: d.instantBook === 'instant' }, true);
+    it.amenityKeys = am; it.ruleKeys = (d.ruleKeys || []).filter(function (k) { return RULES_EN[k]; }); it.landmark = str(d.landmark, 140); it.rate = Math.round(rate);
+    it.photos = photoList(d.photos, 5, 20); it.photo = it.photos[0];
+  }
+  A.mDraftSubmitListing = async function (p) {
+    var who = await auth(p.token, 'manager'), k = String(p.category || ''), d = p.data || {}, cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var allowed = z.approvedCategories || [((z.onboarding || {}).category) || '']; if (allowed.indexOf(k) < 0) err('Your business is not approved for this category yet.');
+    if (k !== 'stay') err('This setup is not ready yet.');
+    /* reuse the empty placeholder created at approval, else add a new listing */
+    var it = cat.stays.filter(function (x) { return x.bizId === who.bizId && !x.state && x.active === false && !(x.rate > 0) && !Pricing.stayPhotos(x).length; })[0], isNew = !it;
+    if (isNew) { if (cat.stays.filter(function (x) { return x.bizId === who.bizId; }).length >= 40) err('A business can have up to 40 stays.'); it = { id: '', bizId: who.bizId, town: z.town || '', promoPct: 0, deposit: 0, active: false, created: now() }; }
+    stayFromDraft(it, d);
+    if (isNew) { var id; do { id = (slug(it.name) || 'stay') + '-' + env.uuid().slice(0, 4); } while (cat.stays.some(function (x) { return x.id === id; })); it.id = id; cat.stays.push(it); }
+    it.town = z.town || it.town; it.fromSetup = now();
+    var est = bizEstablished(cat, who.bizId); if (est) { delete it.state; it.active = true; } else { it.state = 'review'; it.submitted = now(); delete it.reviewNote; it.active = false; }
+    z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: 'stay', id: it.id } }); await env.db.kvPut('catalog', cat);
+    var D = await draftsAll(); if (D[who.bizId]) { delete D[who.bizId][k]; await env.db.kvPut('obdrafts', D); }
+    await audit(who, 'onboarding.listing', { kind: 'listing', id: it.id, name: it.name }, 'Stay ' + it.name + ' (₱' + it.rate + '/night, ' + it.photos.length + ' photos) ' + (it.state === 'review' ? 'sent for review' : 'published'));
+    await event('listing', who.name + (it.state === 'review' ? ' sent a new listing for approval: ' : ' added a new listing: ') + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, it.state === 'review' ? ['super'] : [], it.state === 'review' ? 'New listing to review: ' + it.name : '', it.state === 'review' ? z.name + ' sent "' + it.name + '" from the setup wizard.\n\nReview it in Super Admin → Applications → New listings.' : '', who.email);
+    return { listing: it, onboarding: z.onboarding, review: it.state === 'review' };
+  };

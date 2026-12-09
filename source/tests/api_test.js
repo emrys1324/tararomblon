@@ -2338,5 +2338,33 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert((await ok('adminAudit', { token: admin, q: 'onboarding.profile' })).audit.some(e => /···· 4567/.test(e.details) && !/09171234567/.test(e.details)), 'audit log records it with the account number masked');
     const sx = DB.staff.map(x => x.data).find(x => x.role === 'staff' && x.active !== false); if (sx) { const staffTok = await staffLogin(sx.email, 'merchant'); await fails('mDraft', { token: staffTok, category: 'profile' }, /Merchant Admin|Not allowed|admin|allowed/i); }
   }
+  console.log('Setup wizard: Stays listing → the real stay, sent for review');
+  { const E = 'lia@poctoy.ph', up = async k => (await ok('applyUpload', { email: E, key: k, dataUrl: IMG })).upId, docs = {};
+    for (const k of ['id', 'permit', 'registration', 'bir']) docs[k] = await up(k);
+    const ref = (await ok('applySubmit', { application: { category: 'stay', subType: 'Homestay', town: 'Odiongan', barangay: 'Poctoy', landmark: 'Near the church', businessName: 'Lia Homestay', bizForm: 'dti', size: '1', description: 'Quiet homestay near Poctoy beach, with breakfast.', contactName: 'Lia Cruz', phone: '09171112222', email: E, docs, terms: true, consent: true } })).ref;
+    const ap = DB.applications.map(x => x.data).find(x => x.ref === ref); for (const k of Object.keys(ap.docs)) await ok('adminAppDoc', { token: admin, id: ap.id, key: k, op: 'ok' });
+    let n0 = MAILS.length; await ok('adminApproveApplication', { token: admin, id: ap.id, bizId: 'lia-homestay', type: 'Stay', platformFee: { type: 'percent', value: 12 }, managerEmail: E, managerName: 'Lia Cruz', payoutSchedule: 'monthly' });
+    const it = (MAILS.slice(n0).find(m => m.to[0] === E).text.match(/#invite=([a-f0-9]+)/) || [])[1];
+    const L = await ok('inviteAccept', { token: it, password: 'poctoy2026', password2: 'poctoy2026' }), B = { token: L.token, biz: 'lia-homestay' };
+    assert(L.welcome.category === 'stay', 'stay merchant signed in, setup is for Stays');
+    await ok('mDraftSubmitProfile', Object.assign({ data: { description: 'Quiet homestay near Poctoy beach, with breakfast and a garden for guests.', phone: '09171112222', payMethod: 'maya', accountName: 'Lia Cruz', accountNo: '09171112222' } }, B));
+    const pre = await ok('mDraft', Object.assign({ category: 'stay' }, B)); assert(pre.prefill.barangay === 'Poctoy' && pre.prefill.landmark === 'Near the church' && /5th/.test(pre.prefill.payout), 'stay setup prefilled with barangay, landmark and payout schedule');
+    const P = []; for (let i = 0; i < 5; i++) P.push((await ok('mDraftPhoto', Object.assign({ dataUrl: IMG }, B))).url);
+    const d = { propertyType: 'Room', name: 'Garden room with sea view', location: 'Poctoy, Odiongan', landmark: 'Near the church', maxGuests: 2, bedrooms: 1, beds: 1, baths: 1, amen: ['wifi', 'aircon', 'breakfast', 'hacker'], photos: P,
+      desc: 'A bright garden room 3 minutes from Poctoy beach, with breakfast and a hammock.', rate: 1800, instantBook: 'request', checkInTime: '2:00 PM', checkOutTime: '12:00 NN', ruleKeys: ['nosmoking', 'quiet'], rulesMore: 'Please rinse sand off before entering.' };
+    await fails('mDraftSubmitListing', Object.assign({ category: 'food', data: d }, B), /not approved for this category/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'stay', data: Object.assign({}, d, { photos: P.slice(0, 3) }) }, B), /at least 5 different photos/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'stay', data: Object.assign({}, d, { rate: 50 }) }, B), /price per night/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'stay', data: Object.assign({}, d, { propertyType: 'Castle' }) }, B), /type of place/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'stay', data: Object.assign({}, d, { photos: P.slice(0, 4).concat(['http://evil.example/x.jpg']) }) }, B), /at least 5 different photos/);
+    n0 = MAILS.length; const r = await ok('mDraftSubmitListing', Object.assign({ category: 'stay', data: d }, B));
+    const cat = DB.kv.find(k => k.key === 'catalog').value, st = cat.stays.find(x => x.id === r.listing.id), mine = cat.stays.filter(x => x.bizId === 'lia-homestay');
+    assert(r.review && st.state === 'review' && st.active === false && st.rate === 1800 && st.photos.length === 5 && st.photo === P[0] && st.instantBook === false && st.checkInTime === '2:00 PM', 'stay saved with price, photos (first = cover), booking mode and times, waiting for review');
+    assert(mine.length === 1 && st.id === 'lia-homestay', 'the empty placeholder made at approval is filled in, not duplicated');
+    assert(/Wi-Fi, Air-conditioning, Breakfast included/.test(st.amenities) && !/hacker/.test(st.amenities) && /No smoking inside\nQuiet hours/.test(st.houseRules) && /rinse sand/.test(st.houseRules), 'amenities and house rules saved as text guests can read; unknown values ignored');
+    assert(cat.businesses.find(b => b.id === 'lia-homestay').onboarding.listingSubmitted && MAILS.slice(n0).some(m => /New listing to review: Garden room/.test(m.subject)), 'Super Admin is emailed the new listing to review');
+    assert(!(await ok('mDraft', Object.assign({ category: 'stay' }, B))).draft, 'stay draft cleared after sending');
+    assert(!(await ok('getCatalog', {})).catalog.stays.find(x => x.id === st.id).active, 'not visible to travellers until approved');
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

@@ -36,9 +36,12 @@ async function start(token, me) {
   /* new business, setup not finished: the setup wizard first ("Save & exit" goes to the hub for this session) */
   const zb = (CAT.businesses || []).find(b => b.id === cur.bizId), obk = 'tr_obskip_' + cur.bizId;
   let skipped = false; try { skipped = !!sessionStorage.getItem(obk); } catch (e) { }
-  if (cur.role === 'manager' && zb && zb.onboarding && zb.onboarding.status === 'pending' && !zb.onboarding.profileDone && !skipped && typeof obWizard === 'function') {
+  const ob = zb && zb.onboarding, obCat = ob && ob.category, obNext = !ob || ob.status !== 'pending' ? '' : !ob.profileDone ? 'profile' : !ob.listingSubmitted && typeof OB_CFGS !== 'undefined' && OB_CFGS[obCat] ? obCat : '';
+  if (cur.role === 'manager' && obNext && !skipped && typeof obWizard === 'function') {
     MP.token = token; const me0 = me;
-    return obWizard('profile', { token, bizId: cur.bizId, businessName: zb.name }, r => { try { sessionStorage.setItem(obk, '1'); } catch (e) { } if (r && r.onboarding) zb.onboarding = r.onboarding; start(token, me0); });
+    /* finishing a part opens the next one; "Save & exit" (no result) goes to the hub for this session */
+    return obWizard(obNext, { token, bizId: cur.bizId, businessName: zb.name }, r => { if (r && r.onboarding) zb.onboarding = r.onboarding; else { try { sessionStorage.setItem(obk, '1'); } catch (e) { } }
+      if (r && r.listing) return obSent(r, () => { try { sessionStorage.setItem(obk, '1'); } catch (e) { } start(token, me0); }); start(token, me0); });
   }
   MP.token = token; MP.me = me; MP.tab = 'orders';
   Chat.token = () => MP.token; Chat.me = { email: me.email, name: me.name, role: me.role };

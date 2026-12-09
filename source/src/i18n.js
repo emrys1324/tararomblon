@@ -8,7 +8,7 @@ const I18N = {
     stepOf: 'Step {n} of {m}', phase: 'Part {n}', review: 'Review', edit: 'Edit', notAnswered: 'Not answered', resume: 'Welcome back! You are on step {n}.', photoOffline: 'Photos need internet. You can add them later.',
     tooShort: 'Please write at least {n} characters.', badMobile: 'Enter an 11-digit mobile number that starts with 09.', badNumber: 'Enter a number.', minVal: 'The lowest is {n}.', maxVal: 'The highest is {n}.',
     lang: 'Language', done: 'Done', previewTitle: 'What travellers will see', close: 'Close', choose: 'Choose one', chooseMany: 'Choose all that apply',
-    submitted: 'Sent! We will check it and let you know.', submitFail: 'Not sent yet. Check your connection and try again.'
+    submitted: 'Sent! We will check it and let you know.', minPhotos: 'Add at least {n} photos.', perNight: 'per night', guests: 'guests', submitFail: 'Not sent yet. Check your connection and try again.'
   },
   fil: {
     next: 'Susunod', back: 'Bumalik', saveExit: 'I-save at lumabas', saved: 'Naka-save', saving: 'Sine-save…', savedDevice: 'Naka-save sa phone na ito. Isi-sync ito kapag may internet na.', offline: 'Walang internet',
@@ -16,7 +16,7 @@ const I18N = {
     stepOf: 'Hakbang {n} sa {m}', phase: 'Bahagi {n}', review: 'Suriin', edit: 'Baguhin', notAnswered: 'Wala pang sagot', resume: 'Welcome back! Nasa hakbang {n} ka.', photoOffline: 'Kailangan ng internet para sa mga larawan. Puwede mo itong idagdag mamaya.',
     tooShort: 'Pakisulat ng hindi bababa sa {n} na letra.', badMobile: 'Ilagay ang 11-digit na mobile number na nagsisimula sa 09.', badNumber: 'Maglagay ng numero.', minVal: 'Ang pinakamababa ay {n}.', maxVal: 'Ang pinakamataas ay {n}.',
     lang: 'Wika', done: 'Tapos', previewTitle: 'Ito ang makikita ng mga biyahero', close: 'Isara', choose: 'Pumili ng isa', chooseMany: 'Piliin lahat ng angkop',
-    submitted: 'Naipasa na! Susuriin namin ito at sasabihan ka namin.', submitFail: 'Hindi pa naipasa. Tingnan ang internet mo at subukan ulit.'
+    submitted: 'Naipasa na! Susuriin namin ito at sasabihan ka namin.', minPhotos: 'Magdagdag ng hindi bababa sa {n} na larawan.', perNight: 'bawat gabi', guests: 'bisita', submitFail: 'Hindi pa naipasa. Tingnan ang internet mo at subukan ulit.'
   }
 };
 let LANG = (() => { try { return localStorage.getItem('tr_lang') === 'fil' ? 'fil' : 'en'; } catch (e) { return 'en'; } })();

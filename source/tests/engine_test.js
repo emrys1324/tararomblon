@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const store = {}, ctx = { window: { addEventListener() { } }, navigator: { onLine: true }, localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
   $: () => null, esc: s => String(s == null ? '' : s), ic: () => '', toast() { }, loading() { }, api: async () => ({}), console };
 vm.createContext(ctx);
-vm.runInContext(['i18n.js', 'onboard_engine.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/' + f), 'utf8')).join('\n') + ';this.OBE=OBE;this.OB_CFGS=OB_CFGS;this.t=t;this.tx=tx;this.setLang=setLang;this.I18N=I18N;', ctx);
+vm.runInContext(['i18n.js', 'onboard_engine.js', 'onboard_stays.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/' + f), 'utf8')).join('\n') + ';this.OBE=OBE;this.OB_CFGS=OB_CFGS;this.t=t;this.tx=tx;this.setLang=setLang;this.I18N=I18N;', ctx);
 const { OBE, OB_CFGS, t, tx, setLang, I18N } = ctx; let n = 0;
 const ok = (c, m) => { if (!c) { console.error('FAILED: ' + m); process.exit(1); } n++; console.log('  ok -', m); };
 
