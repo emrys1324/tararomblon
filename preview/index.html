@@ -1314,6 +1314,57 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .ovride{margin-bottom:14px}.ovride h3{display:flex;align-items:center;gap:8px}.livedot{width:9px;height:9px;border-radius:50%;background:#2a9d8f;box-shadow:0 0 0 4px rgba(42,157,143,.18);display:inline-block}
 .ovrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:24px}.ovrgrid .ovrr:last-child{border-bottom:1px solid var(--marble-2)}
 @media(max-width:1400px) and (min-width:1101px){.ovvs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* ===== Merchant Hub: Things to do ===== */
+.rtdep{display:grid;grid-template-columns:78px minmax(0,1.4fr) minmax(150px,1fr) auto auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--marble-2)}.rtdep:last-child{border-bottom:0}.rtdep.done{opacity:.7}
+.rtdt b{display:block;font-size:17px;color:var(--ink)}.rtdt span,.rtdn span{font-size:13px;color:var(--mute)}.rtdn b{display:block}
+.rtdb div{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}.rtdb i,.rtbar{display:block;height:7px;border-radius:99px;background:var(--marble-2);overflow:hidden;margin-top:5px}.rtdb em,.rtbar em{display:block;height:100%;background:var(--navy);border-radius:99px}
+.rtalm{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--marble-2);padding:9px 0;text-align:left;cursor:pointer;font:inherit;color:inherit}.rtalm:last-child{border-bottom:0}.rtalm b{display:block}.rtalm small{color:var(--mute)}.rtalm em{font-style:normal;color:var(--coral-d);font-weight:700;white-space:nowrap}
+.rtg{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--marble-2)}.rtg .hint{display:block}
+.rtgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}.rtgrid .acard{margin:0}.rtside{position:sticky;top:calc(var(--hh,64px) + 150px)}
+.rttab{width:100%;border-collapse:collapse;min-width:700px;table-layout:fixed}.rttab th:first-child{width:170px}.rttab th{font-weight:600;color:var(--mute);font-size:13px;padding:6px 4px;text-align:center}.rttab th:first-child{text-align:left}.rttab th small{display:block;font-size:12px}.rttab th b{font-size:17px;color:var(--ink)}.rttab th.td{background:#fff3ea;border-radius:10px}.rttab th.td b{color:var(--coral-d)}
+.rttab td{padding:6px 4px;border-top:1px solid var(--marble-2);vertical-align:top}.rtname{min-width:150px}.rtname b{display:block}.rtname span{font-size:12.5px;color:var(--mute)}
+.rtcell{display:block;width:100%;min-width:64px;margin:0 0 6px;border-radius:10px;border:1.5px solid #bfe0d9;background:#eef8f5;color:#1f6f60;padding:5px 4px;cursor:pointer;font:inherit;line-height:1.2;text-align:center}.rtcell b{display:block;font-size:13px}.rtcell span{font-size:12.5px}
+.rtcell.almost{border-color:#f3c79e;background:#fff4ea;color:#b4541a}.rtcell.sold{border-color:var(--navy);background:var(--navy);color:#fff}.rtcell.closed{border-color:var(--line);background:#f3f1ee;color:var(--mute)}.rtcell.past{opacity:.5}.rtcell.sel{outline:3px solid var(--coral);outline-offset:1px}
+.rtleg .open{background:#eef8f5;border:1.5px solid #bfe0d9}.rtleg .almost{background:#fff4ea;border:1.5px solid #f3c79e}.rtleg .sold{background:var(--navy)}.rtleg .closed{background:#f3f1ee;border:1.5px solid var(--line)}
+.rtseat{display:flex;gap:6px}.rtseat input{min-width:0}.rtprice{padding:10px 0;font-weight:700}
+@media(max-width:1000px){.rtgrid{grid-template-columns:minmax(0,1fr)}.rtside{position:static}}
+@media(max-width:700px){.rtdep{grid-template-columns:64px minmax(0,1fr) auto;row-gap:8px}.rtdb{grid-column:2 / 4}.rtdep .hbadge{grid-column:2;justify-self:start}.rtdep .btn{grid-column:3;grid-row:3}}
+/* Customer: tour ticket */
+.tkt h2{margin-bottom:2px}.tktqr{width:220px;max-width:70%;margin:16px auto 6px;background:#fff;border-radius:14px;padding:8px;border:1px solid var(--line)}.tktqr svg{display:block;width:100%;height:auto}.tktref{text-align:center;font-weight:800;letter-spacing:.06em;font-size:18px;color:var(--ink)}
+/* Things to do: check-in & manifests */
+.ck4{grid-template-columns:repeat(4,minmax(0,1fr))}.hkpi b.pos{color:#1f7a5a}.hkpi b.neg{color:#b42318}
+.ckgrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}.ckgrid .acard{margin:0 0 14px}
+.cktools{display:flex;gap:8px;margin-bottom:6px}.cktools input{flex:1;min-width:0}.cktools .btn{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.ckrow{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--marble-2)}.ckrow:last-child{border-bottom:0}.ckrow.ns{opacity:.6}
+.ckwho{min-width:0}.ckwho>span{display:block;font-size:13.5px;color:var(--mute)}.ckwho .cknote{color:#b4541a}.ckacts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.ckwv{border:0;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:#fde8e8;color:#b42318}.ckwv.ok{background:#e6f4f1;color:#1f7a5a}
+.ckin{min-width:104px}.ckdone{background:var(--navy);color:#fff;cursor:default;display:inline-flex;gap:6px;align-items:center}.btn.on{background:#fde8e8;color:#b42318;border-color:#f3b4b4}
+.ckdl{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--marble-2);font-size:14px}.ckdl span{color:var(--mute)}.ckdl b{text-align:right}
+.ckwatch{background:#eef3fb;border:1px solid #c8d6ef;color:#24406f;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px}
+.ckbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ckbtns .ckcancel{grid-column:1/-1}.cksel{min-width:260px;max-width:100%}.ckvid{width:100%;border-radius:14px;background:#000;aspect-ratio:1}
+@media(max-width:1000px){.ckgrid{grid-template-columns:minmax(0,1fr)}.ck4{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.ckrow{flex-direction:column;align-items:stretch}.ckacts{justify-content:flex-start}.cktools{flex-wrap:wrap}.cktools .btn{width:100%;justify-content:center}.cksel{min-width:0;width:100%}}
+.ckwho>span.ckref{display:inline;font-size:13px;color:var(--mute)}
+/* Activities & tickets editor: ticket types, add-ons, itinerary */
+.tixbox{display:grid;gap:6px}.tixhd,.tixrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 110px auto 32px;gap:6px;align-items:center}.tixhd span{font-size:12px;color:var(--mute);font-weight:600}.tixrow input{min-width:0}.tixbox>.btn{justify-self:start}
+.tog.sm{font-size:13px;white-space:nowrap}.adrow{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 32px;gap:6px;margin:0 0 6px}.itrow{display:grid;grid-template-columns:120px minmax(0,1fr) 32px;gap:6px;margin:0 0 6px}.adrow input,.itrow input{min-width:0}
+@media(max-width:640px){.tixhd{display:none}.tixrow{grid-template-columns:1fr 1fr;padding:8px 0;border-bottom:1px dashed var(--line)}.tixrow .xbtn{justify-self:end}.adrow{grid-template-columns:1fr 90px}.adrow select{grid-column:1}.itrow{grid-template-columns:100px minmax(0,1fr) 32px}}
+/* customer activity page: itinerary, ticket counters, add-ons */
+.titin{margin:12px 0;padding:12px 14px;background:var(--marble);border-radius:14px}.titin>b{display:block;margin-bottom:6px}.titin div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;padding:3px 0;font-size:14px}.titin em{font-style:normal;font-weight:700;color:var(--coral-d)}
+.tixq{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--marble-2)}.tixq .hint{display:block}.qbtns{display:flex;align-items:center;gap:10px}.qbtns button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:18px;cursor:pointer;color:var(--ink)}.qbtns b{min-width:18px;text-align:center}
+.taddons{display:grid;gap:6px}
+/* Things to do: rules & policies, promotions */
+.trtog{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--marble-2);padding-top:12px}.trtog small{display:block;color:var(--mute);font-weight:400}
+.ckdl select{max-width:170px}.trsea{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--marble-2)}.trsea>div{flex:1}.trsea .hint{display:block}
+.ptypes.p6{grid-template-columns:repeat(6,minmax(0,1fr))}.rttabs{margin-bottom:8px}
+@media(max-width:1100px){.ptypes.p6{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:640px){.ptypes.p6{grid-template-columns:1fr 1fr}}
+.toffers{margin:10px 0;padding:9px 12px;border-radius:12px;background:#fff3ea;color:#b4541a;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.sum .l.okl span{color:#1f7a5a;font-weight:700}
+.rtpromo .ptable{min-width:0}.ptable td:last-child{white-space:nowrap}.ptable td:last-child .xbtn{vertical-align:middle;margin-left:4px}.ptable th:nth-child(4),.ptable td:nth-child(4){text-align:center}
+/* Things to do: team jobs, permissions grid, payout breakdown */
+.ujob{grid-column:1/-1;display:grid;grid-template-columns:180px minmax(0,1fr);gap:8px;margin-top:-2px}.ujob input,.ujob select{min-width:0}
+.rtperm th small{display:block;font-weight:400;color:var(--mute);font-size:12px}.rtperm button.pchk{border:0;cursor:pointer;font:inherit}.rtperm tr.fx td{opacity:.75}
+.rtearn{margin-top:14px}.eline{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--marble-2)}.eline .hint{display:block}.eline b.neg{color:#b42318}.eline.tot{border-top:2px solid var(--ink);border-bottom:0;font-size:17px;margin-top:4px}
+@media(max-width:640px){.ujob{grid-template-columns:1fr}}
 
 </style>
 </head>
@@ -1563,6 +1614,28 @@ var Pricing = {
   tourPkg: function (t, id) { return id ? ((t && t.packages) || []).filter(function (p) { return p.id === id; })[0] || null : null; },
   tourFrom: function (t) { var o = (t.standalone === false ? [] : [{ rate: +t.rate, rateUnit: t.rateUnit }]).concat((t.packages || []).map(function (p) { return { rate: +p.rate, rateUnit: p.rateUnit || t.rateUnit }; })).filter(function (x) { return x.rate > 0; });
     o.sort(function (a, b) { return a.rate - b.rate; }); return o[0] || { rate: +t.rate || 0, rateUnit: t.rateUnit }; },
+  /* departures: the daily start times, plus one-off extra times for a date ("YYYY-MM-DDTHH:MM" in extraSlots) */
+  tourTimes: function (t, date) { var T = String((t && t.times) || '08:00').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    ((t && t.extraSlots) || []).forEach(function (k) { if (String(k).slice(0, 10) === date) T.push(String(k).slice(11, 16)); });
+    return T.filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); },
+  /* seats on one departure (shared by every booking on it): a per-departure override, else the activity's seats, else its group size */
+  tourSeats: function (t, date, time) { var o = ((t && t.slotOv) || {})[date + 'T' + time] || {}; return Math.max(1, +o.cap || +t.seats || +t.maxPax || 10); },
+  tourClosed: function (t, date, time) { return !!((((t && t.slotOv) || {})[date + 'T' + time] || {}).closed); },
+  /* the best running promotion for this booking: { id, name, amount } or null */
+  tourDeal: function (z, t, o) {
+    var td = Pricing.phDate(), best = null, mins = (Date.parse(o.start + ':00+08:00') - Date.now()) / 6e4, days = Math.round((Date.parse(o.date + 'T00:00:00+08:00') - Date.parse(td + 'T00:00:00+08:00')) / 864e5);
+    ((z && z.tourPromos) || []).forEach(function (p) {
+      if (p.on === false || (p.applies && p.applies !== 'all' && p.applies !== t.id) || (p.from && o.date < p.from) || (p.to && o.date > p.to)) return;
+      var pct = Math.min(90, Math.max(0, +p.pct || 0)), amt = 0;
+      if (p.type === 'group' && o.pax >= (+p.minPax || 2)) amt = o.list * pct / 100;
+      else if (p.type === 'early' && days >= (+p.days || 30)) amt = o.list * pct / 100;
+      else if (p.type === 'last' && mins > 0 && mins <= (+p.hours || 48) * 60) amt = o.list * pct / 100;
+      else if (p.type === 'kids') { var ad = (o.tix || []).filter(function (x) { return /adult/i.test(x.name); }).reduce(function (n, x) { return n + x.qty; }, 0), kids = (o.tix || []).filter(function (x) { return /child|kid/i.test(x.name); });
+        var free = Math.min(ad, kids.reduce(function (n, x) { return n + x.qty; }, 0)); kids.sort(function (a, b) { return a.rate - b.rate; }).forEach(function (x) { var k = Math.min(free, x.qty); amt += k * x.rate; free -= k; }); }
+      amt = Math.round(amt * 100) / 100; if (amt > 0 && (!best || amt > best.amount)) best = { id: p.id, name: p.name || Pricing.DEAL_NAMES[p.type] || 'Promo', type: p.type, amount: amt }; });
+    return best;
+  },
+  DEAL_NAMES: { group: 'Group discount', early: 'Early bird', last: 'Last-minute deal', kids: 'Kids go free' },
   tour: function (cat, l) {
     var t = Pricing.find(cat.tours, l.itemId);
     if (!t || !t.active) return { error: 'This tour or service is not available.' };
@@ -1570,16 +1643,34 @@ var Pricing = {
     if (l.pkg && !pk) return { error: 'That package is no longer offered. Please choose another.' };
     if (!pk && t.standalone === false && (t.packages || []).length) return { error: 'Choose a package.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(l.date || ''))) return { error: 'Choose a date.' };
-    var times = String(t.times || '08:00').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var times = Pricing.tourTimes(t, l.date);
     var time = l.time || times[0] || '08:00';
     if (times.length && times.indexOf(time) < 0) return { error: 'Choose one of the available start times.' };
-    var pax = Math.floor(+l.pax || 0), max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
+    if (Pricing.tourClosed(t, l.date, time)) return { error: 'The ' + time + ' departure on ' + l.date + ' is closed. Please choose another time.' };
+    var unit0 = (pk && pk.rateUnit) || t.rateUnit || 'person', tix = unit0 === 'person' ? (((pk || t).tickets) || []) : [], tl = [], tsum = 0, guests = 0, pax;
+    if (tix.length) {   /* ticket types: Adult / Child / Infant… (seats = tickets that take a seat) */
+      var tq = l.tix || {}; pax = 0;
+      if (!l.tix && +l.pax > 0) { var t1 = tix.filter(function (k) { return !k.noSeat && k.rate > 0; })[0]; tq = {}; tq[t1.id] = Math.floor(+l.pax); }   /* a plain guest count (older app): all on the first ticket type */
+      tix.forEach(function (k) { var n = Math.max(0, Math.floor(+tq[k.id] || 0)); if (!n) return; guests += n; if (!k.noSeat) pax += n; tsum += n * (+k.rate || 0); tl.push({ id: k.id, name: k.name, qty: n, rate: +k.rate || 0 }); });
+      if (!guests) return { error: 'Choose how many tickets.' }; if (!pax) return { error: 'Add at least one ticket that takes a seat (e.g. an adult).' };
+    } else { pax = Math.floor(+l.pax || 0); guests = pax; }
+    var max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
     if (pax < 1 || pax > max) return { error: 'Number of ' + who + ' must be between ' + min + ' and ' + max + '.' };
     if (pax < min) return { error: 'This needs at least ' + min + ' ' + who + '.' };
     var rate = pk ? +pk.rate : +t.rate, unit = (pk && pk.rateUnit) || t.rateUnit || 'person', hours = +(pk && pk.durationHours) || +t.durationHours || 1;
-    var list = unit === 'group' ? rate : rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
+    var list = unit === 'group' ? rate : tix.length ? Math.round(tsum * 100) / 100 : rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
+    /* peak / low seasons of the business: +/- % on the price for those dates (optionally some weekdays only) */
+    var zb = (cat.businesses || []).filter(function (b) { return b.id === t.bizId; })[0] || {}, dow = new Date(l.date + 'T12:00:00+08:00').getUTCDay();
+    var sn = (zb.seasons || []).filter(function (x) { return x.from <= l.date && l.date <= (x.to || x.from) && (!(x.days || []).length || x.days.indexOf(dow) >= 0); })[0];
+    if (sn && +sn.pct) { list = Math.round(list * (1 + +sn.pct / 100) * 100) / 100; tl.forEach(function (x) { x.rate = Math.round(x.rate * (1 + +sn.pct / 100) * 100) / 100; }); }
+    /* promotions of the business (group, early bird, last-minute, kids go free): the best one, never stacked with the listing discount */
+    var deal = Pricing.tourDeal(zb, t, { date: l.date, start: start, pax: pax, tix: tl, list: list });
+    var promoOff = list - Pricing.off(list, pr);
+    if (deal && deal.amount > promoOff + 0.004) pr = 0; else deal = null;
+    /* add-ons guests can buy (GoPro, hotel pickup…): per booking or per guest; no promo on add-ons */
+    var al = [], at = 0; (Array.isArray(l.adds) ? l.adds : []).forEach(function (id) { var a = ((t.addons) || []).filter(function (x) { return x.id === id; })[0]; if (!a || al.some(function (x) { return x.id === id; })) return; var q = a.per === 'person' ? guests : 1, tt = Math.round(a.price * q * 100) / 100; at += tt; al.push({ id: a.id, name: a.name, price: a.price, per: a.per, qty: q, total: tt }); });
     return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name + (pk ? ' · ' + pk.name : ''), pkg: pk ? pk.id : '', pkgName: pk ? pk.name : '', category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, hours * 60)), date: l.date, time: time,
-      pax: pax, rate: rate, rateUnit: unit, promoPct: pr, listTotal: list, total: Pricing.off(list, pr), deposit: +t.deposit || 0 };
+      pax: pax, guests: guests, tix: tl, addons: al, addTotal: Math.round(at * 100) / 100, rate: rate, rateUnit: unit, promoPct: pr, listTotal: Math.round((list + at) * 100) / 100, total: Math.round(((deal ? list - deal.amount : Pricing.off(list, pr)) + at) * 100) / 100, deal: deal, season: sn ? { name: sn.name, pct: +sn.pct } : null, deposit: +t.deposit || 0 };
   },
 
   /* Booking (stays + rentals): sum of lines; downpayment % due now; security deposits paid at pick-up */
@@ -1814,6 +1905,18 @@ var Rules = {
   completedCount: function (list, email) { return (list || []).filter(function (b) { return (!email || b.email === email) && b.status === 'Completed'; }).length; },
   /* Customers can cancel an order or booking that is not paid yet and not being prepared / in progress (or while still finding a rider) */
   CUST_CANCEL: ['Requested', 'Awaiting Payment', 'Finding Rider', 'New', 'Accepted'],
+  /* Things to do: cancellation tiers [hours before start, % refunded] */
+  TOUR_POLICY: { flexible: [[24, 100], [0, 0]], moderate: [[72, 100], [0, 50]], strict: [[168, 100], [0, 0]] },
+  TOUR_POLICY_TEXT: { flexible: ['Flexible', 'Full refund up to 24 hours before the activity starts.'], moderate: ['Moderate', 'Full refund up to 3 days before. 50% refund after that.'], strict: ['Strict', 'Full refund up to 7 days before. No refund after that.'] },
+  tourRefundPct: function (pol, hours) { var T = Rules.TOUR_POLICY[pol] || Rules.TOUR_POLICY.moderate; for (var i = 0; i < T.length; i++) if (hours >= T[i][0]) return T[i][1]; return 0; },
+  /* booking window and arrival rules of a Things to do business (with defaults) */
+  tourRules: function (z) { var r = (z && z.tourRules) || {}, n = function (v, d) { return v === '' || v == null || isNaN(+v) ? d : +v; };
+    return { cutoffH: n(r.cutoffH, 0), aheadM: n(r.aheadM, 6), arriveMin: n(r.arriveMin, 15), lateMin: n(r.lateMin, 15), reschedH: n(r.reschedH, 24), instant: r.instant !== false, noShow: r.noShow === 'half' ? 'half' : 'none', minGroup: n(r.minGroup, 0), minBy: r.minBy || '18:00' }; },
+  /* Things to do: what each staff job can do (the Merchant Admin can do everything) */
+  TOUR_PERMS: [['checkin', 'Check guests in & mark no-shows', 'Tours'], ['guests', 'See guest list & phone numbers', 'Tours'], ['delay', 'Delay a departure & message guests', 'Tours'], ['approve', 'Approve private tour requests', 'Bookings']],
+  TOUR_PERM_DEF: { staff: { checkin: true, guests: true, delay: true, approve: true }, guide: { checkin: true, guests: true, delay: true, approve: false }, crew: { checkin: true, guests: false, delay: false, approve: false } },
+  JOBS: [['', 'Desk staff'], ['guide', 'Guide'], ['crew', 'Crew & drivers']],
+  tourCan: function (z, job, key) { var j = job === 'guide' || job === 'crew' ? job : 'staff', P = ((z && z.tourPerms) || {})[j]; return P && P[key] != null ? !!P[key] : !!Rules.TOUR_PERM_DEF[j][key]; },
   custCanCancel: function (b) {
     if (!b || Rules.CUST_CANCEL.indexOf(b.status) < 0) return false;
     if (b.status === 'Finding Rider') return true;
@@ -2131,7 +2234,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261209084951';
+var BUILD_ID = '20261209134035';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2195,7 +2298,7 @@ function createCore(env) {
   function pubMerchant(s) { var a = accessOf(s); return Object.assign(pubStaff(s), { role: a[0].role, bizId: a[0].bizId, access: a, alsoRider: true }); }
   function roleIn(s, bizId) { var a = accessOf(s).filter(function (x) { return x.bizId === bizId; })[0]; return a ? a.role : ''; }
   function setAccess(s, list) { s.access = list; if (list.length) { s.role = list[0].role; s.bizId = list[0].bizId; } return s; }
-  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (isMerchantRole(s.role) || riderMerchant(s)) o.access = accessOf(s); return o; }
+  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (s.jobs) o.jobs = s.jobs; if (isMerchantRole(s.role) || riderMerchant(s)) o.access = accessOf(s); return o; }
   /* one row per business, for the Super Admin user editor */
   function staffRows(list) { var out = []; list.forEach(function (s) { var a = accessOf(s); if (s.role === 'rider') { out.push(adminStaff(s)); a.forEach(function (x) { out.push(Object.assign(pubStaff(s), { role: x.role, bizId: x.bizId })); }); return; } if (a.length > 1) a.forEach(function (x) { out.push(Object.assign(adminStaff(s), { role: x.role, bizId: x.bizId })); }); else out.push(adminStaff(s)); }); return out; }
   var RIDER_FIELDS = ['address', 'town', 'vehicle', 'plate', 'licenseNo', 'licenseExpiry', 'licenseFile', 'licenseStatus', 'licenseNote', 'active', 'joined', 'appId'];
@@ -2420,6 +2523,10 @@ function createCore(env) {
   /* ---------- bookings ---------- */
   async function allBookings() { return await env.db.all(T.book); }
   async function getB(ref) { var b = await env.db.get(T.book, ref); if (!b) err('Booking not found.'); return b; }
+  /* guests booked per tour departure: { 'tourId|YYYY-MM-DDTHH:MM': pax } (open bookings only) */
+  async function tourTaken() { var o = {};
+    (await allBookings()).forEach(function (b) { if (b.kind === 'food' || Rules.FREE.indexOf(b.status) >= 0) return; (b.lines || []).forEach(function (l) { if (l.type === 'tour') { var k = l.itemId + '|' + l.start; o[k] = (o[k] || 0) + (+l.pax || 0); } }); });
+    return o; }
   async function busy() {
     var own = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; })
       .reduce(function (o, b) { return o.concat(b.lines.map(function (l) { return { type: l.type, itemId: l.itemId, start: l.start, end: l.end }; })); }, []);
@@ -2497,7 +2604,7 @@ function createCore(env) {
   function summary(b) {
     var s = b.lines.map(function (l) {
       return l.type === 'stay' ? l.label + ': ' + l.start + ' to ' + l.end + ' (' + l.nights + ' night/s, ' + l.guests + ' guest/s) P' + l.total
-        : l.type === 'tour' ? l.label + ': ' + l.start.replace('T', ' ') + ' (' + l.pax + ' ' + (l.category === 'service' ? 'person/s' : 'guest/s') + ') P' + l.total
+        : l.type === 'tour' ? l.label + ': ' + l.start.replace('T', ' ') + ' (' + ((l.tix || []).length ? l.tix.map(function (x) { return x.qty + ' ' + x.name; }).join(', ') : l.pax + ' ' + (l.category === 'service' ? 'person/s' : 'guest/s')) + ')' + ((l.addons || []).length ? ' + ' + l.addons.map(function (a) { return a.name; }).join(', ') : '') + ' P' + l.total
         : l.type === 'rental' ? l.label + ': ' + l.start.replace('T', ' ') + ' to ' + l.end.replace('T', ' ') + ' (' + l.days + 'd ' + l.extraHours + 'h, ' + l.helmets + ' helmet/s) ' + l.pickup + ' to ' + l.ret + ' P' + l.total + (l.pickupAt ? '\n  Pick-up on the map: https://www.google.com/maps/search/?api=1&query=' + l.pickupAt.lat + ',' + l.pickupAt.lng : '') + (l.retAt && (!l.pickupAt || l.retAt.lat !== l.pickupAt.lat || l.retAt.lng !== l.pickupAt.lng) ? '\n  Return on the map: https://www.google.com/maps/search/?api=1&query=' + l.retAt.lat + ',' + l.retAt.lng : '')
         : l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : '') + (l.note ? ' "' + l.note + '"' : '') + ' P' + l.total;
     }).join('\n');
@@ -2647,17 +2754,31 @@ function createCore(env) {
       var hasRental = all.lines.some(function (l) { return l.type === 'rental'; });
       if (hasRental && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');
       /* stays that need the host's approval, and every rental (the shop checks the driver's license), are sent as a request first (no payment yet) */
-      var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
+      var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; if (l.type === 'tour') return !Rules.tourRules(biz(cat, l.bizId)).instant; var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
+      var tourReq = all.lines.some(function (l) { return l.type === 'tour' && !Rules.tourRules(biz(cat, l.bizId)).instant; });
+      if (needAppr && !p.request && tourReq && !hasRental) err('NEEDS_REQUEST: ' + bizName(cat, all.lines.filter(function (l) { return l.type === 'tour'; })[0].bizId) + ' confirms each booking first. Tap "Request to book".');
       if (needAppr && !p.request) err(hasRental ? 'NEEDS_REQUEST: Rentals need the shop\'s approval first. Open the vehicle and tap "Request to book".' : 'NEEDS_REQUEST: This stay needs the host\'s approval first. Tap "Request to book".');
       if (p.request && (!needAppr || p.lines.length !== 1)) err('Only a stay that needs the host\'s approval or a rental can be requested, one at a time.');
       if (p.request && hasRental && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
       await syncBeforeBooking(all.lines);
       var bz = await busy();
       all.lines.forEach(function (l) {
-        bz.forEach(function (x) { if (x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start) err(l.label + ' is already booked for those dates. Please choose other dates.'); });
+        bz.forEach(function (x) { if (l.type === 'tour' && !x.ext && !x.blocked) return;   /* tours share seats (checked below); a date taken on a connected calendar still blocks them */
+          if (x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start) err(l.label + ' is already booked for those dates. Please choose other dates.'); });
         if (l.type === 'stay' && l.start < env.today()) err('Check-in date has passed.');
         if (l.type === 'tour' && l.start.slice(0, 10) < env.today()) err('That date has passed.');
+        if (l.type === 'tour') { var zt = biz(cat, l.bizId), TR = Rules.tourRules(zt), mins = (Date.parse(l.start + ':00+08:00') - Date.now()) / 6e4;
+          if (mins <= 0) err('The ' + l.start.slice(11, 16) + ' departure has already left. Choose a later time.');
+          if (TR.cutoffH && mins < TR.cutoffH * 60) err('Bookings for ' + l.label + ' close ' + TR.cutoffH + ' hour' + (TR.cutoffH === 1 ? '' : 's') + ' before the start. Choose a later departure.');
+          if (l.start.slice(0, 10) > dayAdd(env.today(), Math.round(TR.aheadM * 30.5))) err(l.label + ' can be booked up to ' + TR.aheadM + ' month' + (TR.aheadM === 1 ? '' : 's') + ' ahead.'); }
       });
+      /* tours: every booking on a departure shares its seats */
+      var want = {};
+      all.lines.forEach(function (l) { if (l.type !== 'tour') return; var k = l.itemId + '|' + l.start; want[k] = (want[k] || 0) + (+l.pax || 0); });
+      var wk = Object.keys(want);
+      if (wk.length) { var taken = await tourTaken();
+        wk.forEach(function (k) { var pr = k.split('|'), t0 = Pricing.find(cat.tours, pr[0]), d0 = pr[1].slice(0, 10), h0 = pr[1].slice(11, 16), cap = Pricing.tourSeats(t0, d0, h0), left = cap - (taken[k] || 0);
+          if (want[k] > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on the ' + h0 + ' departure of ' + t0.name + ' on ' + d0 + '. Please book fewer guests or choose another time.' : 'The ' + h0 + ' departure of ' + t0.name + ' on ' + d0 + ' is sold out. Please choose another time or date.'); }); }
       var groups = {};
       p.lines.forEach(function (l, i) { var id = all.lines[i].bizId; (groups[id] = groups[id] || []).push(l); });
       Object.keys(groups).forEach(function (id) {
@@ -3090,6 +3211,8 @@ function createCore(env) {
   A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: isMerchantSess(who.rec, p.token) ? pubMerchant(who.rec) : pubStaff(who.rec) }; };
   A.setStatus = async function (p) {
     var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.');
+    /* Things to do: answering a private tour request needs the "approve" permission of the staff member's job */
+    if (who.role === 'staff' && ['Awaiting Payment', 'Rejected', 'Declined'].indexOf(p.status) >= 0) { var tb0 = await getB(p.ref); if (tb0.kind === 'tour' && tb0.status === 'Requested' && tb0.bizId === who.bizId && !Rules.tourCan(biz(await catalog(), who.bizId), (((who.rec || {}).jobs || {})[who.bizId] || {}).job || '', 'approve')) err('Your role can\'t answer tour requests. Ask your Merchant Admin.'); }
     /* proof of delivery: the rider must add a photo when marking a delivery Delivered (seen by the store, the customer and Super Admin) */
     var pod = null;
     if (who.role === 'rider' && p.status === 'Delivered') {
@@ -3110,7 +3233,7 @@ function createCore(env) {
   }
   /* Merchant Admin: prices, promo discount and security deposit of their own listings */
   var EDITABLE = { stay: ['rate', 'deposit', 'promoPct'], unit: ['dailyRate', 'hourlyRate', 'deposit', 'promoPct'], tour: ['rate', 'deposit', 'promoPct'], item: ['price', 'promoPct'] };
-  function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId }); }); }
+  function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { var j = (s.jobs || {})[bizId] || {}; return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId, job: j.job || '', certs: j.certs || '' }); }); }
   A.viewUpload = async function (p) {
     var who = await auth(p.token), id = p.fileId, ok = who.role === 'super';
     /* proof-of-delivery photos: the store, the customer who ordered and the rider who delivered can see them */
@@ -3433,6 +3556,62 @@ function createCore(env) {
     var who = p.token ? await auth(p.token, 'customer') : null, cat = await catalog(true), d = await findCode(p.code, who && who.email);
     return { code: pubCode(d), split: codeSplit(d, cat, p.amounts || {}) };
   };
+  /* customers: seats left on each departure of an activity for a date */
+  A.tourAvail = async function (p) {
+    var cat = await catalog(), t = Pricing.find(cat.tours, p.tourId || p.itemId); if (!t || !t.active) err('This activity is not available.');
+    var d = String(p.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) err('Choose a date.');
+    var taken = await tourTaken(), ext = (await busy()).filter(function (x) { return x.type === 'tour' && x.itemId === t.id && (x.ext || x.blocked); }), mins = Math.max(30, (+t.durationHours || 1) * 60);
+    return { date: d, slots: Pricing.tourTimes(t, d).map(function (h) { var cap = Pricing.tourSeats(t, d, h), bk = taken[t.id + '|' + d + 'T' + h] || 0, st = d + 'T' + h, en = Pricing.addMin(st, mins);
+      var off = ext.some(function (x) { return st < x.end && en > x.start; });   /* taken on a connected calendar */
+      return { time: h, seats: cap, left: off ? 0 : Math.max(0, cap - bk), closed: Pricing.tourClosed(t, d, h) || off }; }) };
+  };
+  /* the operator cancelled a departure: the guest moves it to another date / time for free, or takes a full refund */
+  A.custTourChoice = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email) err('Booking not found.');
+    var cat = await catalog(), li = b.lines.findIndex(function (l) { return l.type === 'tour'; }), l0 = b.lines[li], t = l0 && Pricing.find(cat.tours, l0.itemId);
+    /* no cancelled departure: a free reschedule is allowed up to the business's limit before the start */
+    var own = !b.weather;
+    if (own) { if (p.op !== 'move' || !l0) err('This booking does not need a choice.'); var TR = Rules.tourRules(biz(cat, b.bizId)), hrs = (Date.parse(l0.start + ':00+08:00') - Date.now()) / 36e5;
+      if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Payment Collected', 'Completed', 'Requested'].indexOf(b.status) >= 0) err('This booking can no longer be moved.');
+      if (!TR.reschedH || hrs < TR.reschedH) err(TR.reschedH ? 'Free reschedule is only possible up to ' + TR.reschedH + ' hours before the start. Message ' + bizName(cat, b.bizId) + '.' : bizName(cat, b.bizId) + ' does not offer free reschedules. Message them.'); }
+    if (p.op === 'move') {
+      if (!t || !t.active) err('This activity is not available any more. Choose a refund instead.');
+      var q = Pricing.tour(cat, { itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax, tix: (l0.tix || []).reduce(function (o, x) { o[x.id] = x.qty; return o; }, {}) }); if (q.error) err(q.error);
+      if (q.start < env.today()) err('Choose today or a later date.'); if (q.start === l0.start) err('Choose a different date or time.');
+      var left = Pricing.tourSeats(t, q.date, q.time) - (((await tourTaken())[t.id + '|' + q.start]) || 0); if (l0.pax > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on that departure.' : 'That departure is sold out.');
+      var was = l0.start; l0.start = q.start; l0.end = q.end; l0.date = q.date; l0.time = q.time; b.lines[li] = l0;
+      b.history = (b.history || []).concat([{ status: b.status, at: now(), by: who.email, note: 'Moved for free from ' + was.replace('T', ' ') + ' to ' + q.start.replace('T', ' ') + (own ? ' (free reschedule)' : ' (departure cancelled: ' + b.weather.reason + ')') }]);
+      if (own) b.rescheduled = (b.rescheduled || 0) + 1; else { b.weatherDone = Object.assign({}, b.weather, { choice: 'move', from: was, decided: now() }); delete b.weather; } b.updated = now(); await env.db.put(T.book, b);
+      await event('tour', b.ref + ': ' + (b.customer.name || '') + ' moved to ' + q.start.replace('T', ' ') + (own ? ' (free reschedule)' : ' (free, after the cancelled departure)'), ['biz:' + b.bizId, 'cust:' + b.email], b.ref, b.bizId, ['biz:' + b.bizId], 'Booking moved: ' + b.ref, (b.customer.name || '') + ' moved ' + b.ref + ' from ' + was.replace('T', ' ') + ' to ' + q.start.replace('T', ' ') + '.');
+      return { booking: strip(b) };
+    }
+    if (p.op === 'refund' && own) err('This booking does not need a choice.');
+    if (p.op === 'refund') {
+      var reason = b.weather.reason; b.weatherDone = Object.assign({}, b.weather, { choice: 'refund', decided: now() }); delete b.weather; b.updated = now(); await env.db.put(T.book, b);
+      b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', 'Departure cancelled by the operator (' + reason + '): full refund chosen');
+      var info = Rules.refundInfo(b);
+      if (info && info.left > 0) { if (info.hitpay && b.hitpayId) b = (await autoRefund(b, true)) || b;
+        else { b = await getB(b.ref); b.refund = b.refund || {}; b.refund.requested = { amount: info.left, reason: 'Departure cancelled by the operator (' + reason + '): full refund', by: 'Automatic', at: now() }; b.updated = now(); await env.db.put(T.book, b);
+          await event('refund', b.ref + ': full refund of P' + info.left + ' to send (departure cancelled by the operator)', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): the operator cancelled the departure (' + reason + ') and the guest chose a full refund of P' + info.left + ' (' + b.payMethod + '). Send it in Super Admin > Orders & bookings.'); } }
+      return { booking: strip(await getB(b.ref)) };
+    }
+    err('Unknown choice.');
+  };
+  /* a paid Things to do booking cancelled by the guest: refund by the business's cancellation policy (preview: true only shows it) */
+  A.custTourCancel = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email || b.kind !== 'tour') err('Booking not found.');
+    if (b.weather) err('This departure was cancelled: choose a free move or a full refund instead.');
+    if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) err('This booking can no longer be cancelled.');
+    if (Rules.custCanCancel(b)) err('USE_CANCEL');
+    var cat = await catalog(), z = biz(cat, b.bizId) || {}, pol = z.cancelPolicy || 'moderate', l = b.lines.filter(function (x) { return x.type === 'tour'; })[0], hrs = (Date.parse(l.start + ':00+08:00') - Date.now()) / 36e5;
+    var pct = Rules.tourRefundPct(pol, hrs), info = Rules.refundInfo(b), paid = info ? info.left : 0, amt = Rules.r2(paid * pct / 100);
+    if (p.preview) return { policy: pol, text: Rules.TOUR_POLICY_TEXT[pol][1], pct: pct, paid: paid, refund: amt };
+    var why = 'Cancelled by the guest (' + Rules.TOUR_POLICY_TEXT[pol][0] + ' policy: ' + pct + '% refund)';
+    b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', why);
+    if (amt > 0) { b = await getB(b.ref); b.refund = b.refund || {}; b.refund.requested = { amount: amt, reason: why, by: 'Automatic', at: now() }; b.updated = now(); await env.db.put(T.book, b);
+      await event('refund', b.ref + ': refund of P' + amt + ' to send (' + why + ')', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): ' + why + '. Send P' + amt + ' of P' + paid + ' paid (' + b.payMethod + ') in Super Admin > Orders & bookings.'); }
+    return { booking: strip(await getB(b.ref)), refund: amt, pct: pct };
+  };
   A.myRewards = async function (p) {
     var who = await auth(p.token, 'customer'), cat = await catalog(true); await birthdayBonus(who.rec, cat);
     var me = member(who.rec), rows = await pointsRows(me), out = [];
@@ -3671,13 +3850,25 @@ function createCore(env) {
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
       if (/^\d{2}:\d{2}$/.test(h.open2) && /^\d{2}:\d{2}$/.test(h.close2)) { if (!(h.open2 >= z.hours[d].close && z.hours[d].close > z.hours[d].open)) err('The second shift on ' + d + ' must start after the first one ends.'); z.hours[d].open2 = h.open2; z.hours[d].close2 = h.close2; } }); }
     /* store profile & settings (Merchant Hub) */
-    var CUIS = ['Scooter rental', 'Car rental', 'Rooms', 'Whole homes', 'Beachfront', 'Island tours', 'Long stays', 'Budget stays', 'Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Free port pickup', '24/7 roadside help', 'Self check-in', 'Pet-friendly rooms', 'Pay cash at pickup', 'Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
+    var CUIS = ['Island hopping', 'Snorkeling & diving', 'Hiking', 'Adventure', 'Food & culture', 'Kayak & paddleboard', 'Private tours', 'Family-friendly', 'Scooter rental', 'Car rental', 'Rooms', 'Whole homes', 'Beachfront', 'Island tours', 'Long stays', 'Budget stays', 'Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Free hotel pickup', 'Life vests in all sizes', 'Eco-certified', 'Pay cash at the desk', 'Senior-friendly options', 'Free port pickup', '24/7 roadside help', 'Self check-in', 'Pet-friendly rooms', 'Pay cash at pickup', 'Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
     if (f.priceRange != null) { var pr0 = Math.floor(+f.priceRange || 0); if (pr0 < 0 || pr0 > 3) err('Choose a price range.'); if (pr0) z.priceRange = pr0; else delete z.priceRange; }
     if (Array.isArray(f.cuisines)) { var cu = f.cuisines.filter(function (c, k, a) { return CUIS.indexOf(c) >= 0 && a.indexOf(c) === k; }); if (cu.length > 3) err('Pick up to 3 categories.'); z.cuisines = cu; }
     if (Array.isArray(f.features)) z.features = f.features.filter(function (c, k, a) { return FEAT.indexOf(c) >= 0 && a.indexOf(c) === k; });
     if (f.taxReg != null) z.taxReg = f.taxReg === 'vat' ? 'vat' : 'nonvat';
     if (f.tin != null) { var tin = String(f.tin).replace(/\D/g, ''); if (tin && !(tin.length === 9 || tin.length === 12 || tin.length === 14)) err('Enter the TIN as 000-000-000-000.'); z.tin = tin; }
     if (f.cancelPolicy != null) z.cancelPolicy = ['flexible', 'moderate', 'strict'].indexOf(f.cancelPolicy) >= 0 ? f.cancelPolicy : 'moderate';
+    /* Things to do: booking window, arrival, reschedule and no-show rules; peak / low seasons; promotions */
+    if (f.tourRules) { var tr = f.tourRules, num = function (v, lo, hi, msg) { if (v === '' || v == null) return undefined; var x = +v; if (!(x >= lo && x <= hi)) err(msg); return x; };
+      z.tourRules = { cutoffH: num(tr.cutoffH, 0, 72, 'Stop bookings 0 to 72 hours before.'), aheadM: num(tr.aheadM, 1, 24, 'Book up to 1 to 24 months ahead.'), arriveMin: num(tr.arriveMin, 0, 120, 'Arrive 0 to 120 minutes early.'), lateMin: num(tr.lateMin, 0, 120, 'Late arrival 0 to 120 minutes.'),
+        reschedH: num(tr.reschedH, 0, 168, 'Free reschedule 0 to 168 hours before.'), instant: tr.instant !== false, noShow: tr.noShow === 'half' ? 'half' : 'none', minGroup: num(tr.minGroup, 0, 50, 'Minimum group 0 to 50.'), minBy: /^\d{2}:\d{2}$/.test(tr.minBy || '') ? tr.minBy : '18:00' }; }
+    if (Array.isArray(f.seasons)) { if (f.seasons.length > 12) err('Up to 12 seasons.'); var dok = function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')); };
+      z.seasons = f.seasons.map(function (x) { var nm = str(x.name, 50), pc = Math.round(+x.pct); if (!nm) err('Name each season.'); if (!dok(x.from) || (x.to && !dok(x.to)) || (x.to && x.to < x.from)) err('Check the dates of ' + nm + '.'); if (!(pc >= -50 && pc <= 100) || !pc) err(nm + ': price change must be -50% to +100%.');
+        return { name: nm, from: x.from, to: x.to || x.from, pct: pc, days: (x.days || []).map(Number).filter(function (d, k, a) { return d >= 0 && d <= 6 && a.indexOf(d) === k; }) }; }).sort(function (a, b) { return a.from.localeCompare(b.from); }); }
+    if (Array.isArray(f.tourPromos)) { if (f.tourPromos.length > 20) err('Up to 20 promotions.');
+      z.tourPromos = f.tourPromos.map(function (p) { if (['group', 'early', 'last', 'kids'].indexOf(p.type) < 0) err('Unknown promotion type.'); var pc = Math.round(+p.pct || 0); if (p.type !== 'kids' && !(pc >= 1 && pc <= 90)) err('Discount must be 1 to 90%.');
+        var o = { id: (p.id && /^[a-z0-9-]{3,40}$/.test(p.id)) ? p.id : p.type + '-' + env.uuid().slice(0, 6), type: p.type, name: str(p.name, 50) || Pricing.DEAL_NAMES[p.type], pct: p.type === 'kids' ? 0 : pc, applies: str(p.applies, 60) || 'all', on: p.on !== false, created: p.created || now() };
+        if (p.type === 'group') o.minPax = Math.max(2, Math.min(50, Math.floor(+p.minPax || 6))); if (p.type === 'early') o.days = Math.max(1, Math.min(365, Math.floor(+p.days || 30))); if (p.type === 'last') o.hours = Math.max(1, Math.min(168, Math.floor(+p.hours || 48)));
+        ['from', 'to'].forEach(function (k) { if (p[k] && /^\d{4}-\d{2}-\d{2}$/.test(p[k])) o[k] = p[k]; }); if (o.from && o.to && o.to < o.from) err('Check the promo dates.'); return o; }); }
     if (f.depositRefund != null) z.depositRefund = ['now', '24h', '3d', '7d'].indexOf(f.depositRefund) >= 0 ? f.depositRefund : '24h';
     if (Array.isArray(f.charges)) { if (f.charges.length > 20) err('Up to 20 extra charges.'); z.charges = f.charges.map(function (c) { var a = +c.amount; if (!str(c.label, 60)) err('Name each extra charge.'); if (!(a >= 0)) err((c.label || 'Extra charge') + ': enter an amount.'); return { label: str(c.label, 60), unit: str(c.unit, 60), amount: Math.round(a * 100) / 100 }; }); }
     if (Array.isArray(f.rentRules)) z.rentRules = f.rentRules.map(function (x) { return str(x, 160); }).filter(Boolean).slice(0, 12);
@@ -3753,7 +3944,7 @@ function createCore(env) {
   A.mLoyverse = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); return { data: await lvData(z.id) }; };
   A.mSaveTeam = async function (p) {
     var who = await auth(p.token, 'manager'), all = await staffAll(), bid = who.bizId;
-    var team = (p.team || []).map(function (u) { return { email: low(u.email), name: str(u.name, 80), role: u.role === 'manager' ? 'manager' : 'staff', bizId: bid, phone: str(u.phone, 30) }; }).filter(function (u) { return u.email; });
+    var team = (p.team || []).map(function (u) { return { email: low(u.email), name: str(u.name, 80), role: u.role === 'manager' ? 'manager' : 'staff', bizId: bid, phone: str(u.phone, 30), job: u.role === 'manager' ? '' : (u.job === 'guide' || u.job === 'crew' ? u.job : ''), certs: str(u.certs, 120), hasJob: u.job !== undefined || u.certs !== undefined }; }).filter(function (u) { return u.email; });
     if (!team.some(function (u) { return u.email === who.email && u.role === 'manager'; })) err('You can\'t remove your own Merchant Admin access.');
     var byEmail = {}; all.forEach(function (s) { byEmail[s.email] = s; });
     team.forEach(function (u) { var o = byEmail[u.email]; if (o && !isMerchantRole(o.role) && o.role !== 'rider') err(u.email + ' is a ' + (Rules.ROLE_LABEL[o.role] || o.role) + ' account and can\'t be added to a business. Use a different email.'); });   /* riders can also work for a business */
@@ -3766,10 +3957,10 @@ function createCore(env) {
         if (!rk.length) delete s.mtok; s.access = rk; out.push(s); return; }   /* a rider keeps the rider role; business access is added beside it */
       if (!isMerchantRole(s.role)) { out.push(s); return; }
       var keep = accessOf(s).filter(function (x) { return x.bizId !== bid; }), mine = team.filter(function (u) { return u.email === s.email; })[0];
-      if (mine) { keep = keep.concat([{ bizId: bid, role: mine.role }]); if (mine.name) s.name = mine.name; if (mine.phone) s.phone = mine.phone; if (!roleIn(s, bid)) added.push(mine); }
+      if (mine) { keep = keep.concat([{ bizId: bid, role: mine.role }]); if (mine.name) s.name = mine.name; if (mine.phone) s.phone = mine.phone; if (mine.hasJob) { s.jobs = s.jobs || {}; s.jobs[bid] = { job: mine.job, certs: mine.certs }; } if (!roleIn(s, bid)) added.push(mine); }
       if (keep.length) out.push(setAccess(s, keep));
     });
-    team.forEach(function (u) { if (!byEmail[u.email]) { out.push(setAccess({ id: u.email, email: u.email, name: u.name, phone: u.phone, tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: u.role }])); added.push(u); } });
+    team.forEach(function (u) { if (!byEmail[u.email]) { var ns = { id: u.email, email: u.email, name: u.name, phone: u.phone, tokens: [], sessEpoch: Date.parse(now()) }; if (u.hasJob) ns.jobs = (function (o) { o[bid] = { job: u.job, certs: u.certs }; return o; })({}); out.push(setAccess(ns, [{ bizId: bid, role: u.role }])); added.push(u); } });
     await env.db.replaceAll(T.staff, out);
     for (var i = 0; i < added.length; i++) await sendInvite(added[i], added[i].role, bid, who.name || who.email, !!byEmail[added[i].email]);
     return { team: teamOf(out, bid) };
@@ -3797,7 +3988,8 @@ function createCore(env) {
     if (who.role === 'staff') list = list.filter(function (b) { return Rules.CLOSED.indexOf(b.status) < 0 || b.created.slice(0, 10) === td || String(b.updated || '').slice(0, 10) === td; });
     var Sb = Rules.stampsOf(biz(await catalog(), who.bizId)), stByEmail = {};
     if (Sb.enabled) (await env.db.all(T.cust)).forEach(function (cu) { var s0 = (cu.stamps || {})[who.bizId]; if (s0) stByEmail[cu.email] = s0.count || 0; });
-    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
+    var hideG = who.role === 'staff' && !(await tourCan(who, 'guests'));   /* jobs without guest-list access: no phone numbers or emails */
+    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (hideG && b.kind === 'tour') { c.customer = Object.assign({}, c.customer, { phone: '', email: '' }); c.email = ''; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
   };
   A.mUpdate = async function (p) {
     var who = await auth(p.token, 'manager'), b = await getB(p.ref); if (b.bizId !== who.bizId) err('Booking not found.');
@@ -4076,6 +4268,15 @@ function createCore(env) {
   }
   /* experiences: the stand-alone price and/or packages, plus what customers need to know */
   function hhmm(x) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(x || '').trim()); if (!m || +m[1] > 23 || +m[2] > 59) err('Start times look like 08:00 or 13:30.'); return ('0' + +m[1]).slice(-2) + ':' + m[2]; }
+  /* ticket types of an option (stand-alone or a package): Adult / Child / Infant…; infants on a lap can be set to take no seat */
+  function cleanTix(arr, what) {
+    if (!Array.isArray(arr)) return undefined; if (arr.length > 6) err('Up to 6 ticket types for ' + what + '.'); var used = {};
+    var out = arr.filter(function (x) { return x && str(x.name, 40); }).map(function (x) { var nm = str(x.name, 40), r = +x.rate; if (!(r >= 0) || x.rate === '' || x.rate == null) err('Set a price for the "' + nm + '" ticket (0 for free).');
+      var id = (x.id && /^[a-z0-9-]{1,30}$/.test(x.id) && !used[x.id]) ? x.id : (slug(nm) || 'tix').slice(0, 20) + (used[slug(nm)] ? '-' + env.uuid().slice(0, 3) : ''); used[id] = 1;
+      return Object.assign({ id: id, name: nm, desc: str(x.desc, 60), rate: Math.round(r * 100) / 100 }, x.noSeat ? { noSeat: true } : {}); });
+    if (out.length && !out.some(function (x) { return !x.noSeat && x.rate > 0; })) err('At least one ticket type for ' + what + ' needs a price and a seat.');
+    return out;
+  }
   function tourContent(it, f, isNew) {
     if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the experience a name (at least 3 letters).'); it.name = n; }
     if (f.category != null) { if (['tour', 'activity', 'service'].indexOf(f.category) < 0) err('Choose tour, activity or service.'); it.category = f.category; } else if (isNew) it.category = 'tour';
@@ -4084,15 +4285,25 @@ function createCore(env) {
     ['desc', 'highlights', 'includes', 'excludes', 'bring'].forEach(function (k) { if (f[k] != null) it[k] = str(f[k], k === 'desc' ? 1500 : 800); });
     if (f.times != null) { var T = (Array.isArray(f.times) ? f.times : String(f.times).split(',')).map(function (x) { return String(x).trim(); }).filter(Boolean).map(hhmm).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); if (!T.length) err('Add at least one start time.'); it.times = T.join(','); } else if (isNew) it.times = '08:00';
     if (f.durationHours != null && f.durationHours !== '') { var d = +f.durationHours; if (!(d >= 0.5 && d <= 240)) err('Duration must be between 30 minutes and 240 hours.'); it.durationHours = Math.round(d * 2) / 2; } else if (isNew) it.durationHours = 3;
+    if (f.seats != null && f.seats !== '') { var se = Math.floor(+f.seats); if (!(se >= 1 && se <= 500)) err('Seats per departure must be between 1 and 500.'); it.seats = se; }
     ['minPax', 'maxPax'].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = Math.floor(+f[k]); if (!(v >= 1 && v <= 200)) err('Group size must be between 1 and 200.'); it[k] = v; });
     if (isNew && !it.maxPax) it.maxPax = 10; if (it.minPax && it.minPax > it.maxPax) err('The minimum group size is more than the maximum.');
     if (f.rateUnit != null) { if (['person', 'group'].indexOf(f.rateUnit) < 0) err('Price is per person or per group.'); it.rateUnit = f.rateUnit; } else if (isNew) it.rateUnit = 'person';
     if (f.standalone != null) it.standalone = !!f.standalone;
+    if (f.tickets !== undefined) { var tk = cleanTix(f.tickets || [], 'the stand-alone price'); if (tk && tk.length) { it.tickets = tk; it.rate = tk.filter(function (x) { return !x.noSeat && x.rate > 0; })[0].rate; it.rateUnit = 'person'; } else delete it.tickets; }
+    if (Array.isArray(f.addons)) { if (f.addons.length > 10) err('Up to 10 add-ons.'); var ua = {};
+      it.addons = f.addons.filter(function (a) { return a && str(a.name, 50); }).map(function (a) { var nm = str(a.name, 50), pr = +a.price; if (!(pr >= 0)) err('Set a price for the add-on "' + nm + '".');
+        var id = (a.id && /^[a-z0-9-]{1,30}$/.test(a.id) && !ua[a.id]) ? a.id : (slug(nm) || 'add').slice(0, 20) + '-' + env.uuid().slice(0, 3); ua[id] = 1; return { id: id, name: nm, price: Math.round(pr * 100) / 100, per: a.per === 'person' ? 'person' : 'booking' }; }); }
+    if (Array.isArray(f.itinerary)) { if (f.itinerary.length > 15) err('Up to 15 itinerary stops.');
+      it.itinerary = f.itinerary.filter(function (s) { return s && str(s.text, 120); }).map(function (s) { return { time: s.time ? hhmm(s.time) : '', text: str(s.text, 120) }; }).sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); }); }
+    if (f.languages != null) it.languages = str(f.languages, 80);
     if (Array.isArray(f.packages)) { if (f.packages.length > 10) err('Up to 10 packages.'); var used = {};
-      it.packages = f.packages.map(function (p) { var nm = str(p.name, 60); if (nm.length < 2) err('Give each package a name.'); var r = +p.rate; if (!(r > 0)) err('Set a price for the package "' + nm + '".');
+      it.packages = f.packages.map(function (p) { var nm = str(p.name, 60); if (nm.length < 2) err('Give each package a name.'); var ptk = p.rateUnit === 'group' ? [] : cleanTix(p.tickets || [], 'the package "' + nm + '"') || [];
+        var r = ptk.length ? ptk.filter(function (x) { return !x.noSeat && x.rate > 0; })[0].rate : +p.rate; if (!(r > 0)) err('Set a price for the package "' + nm + '".');
         var o = { id: (p.id && /^[a-z0-9-]{2,40}$/.test(p.id) && !used[p.id]) ? p.id : (slug(nm) || 'pkg') + '-' + env.uuid().slice(0, 4), name: nm, desc: str(p.desc, 300), includes: str(p.includes, 400), rate: Math.round(r * 100) / 100, rateUnit: p.rateUnit === 'group' ? 'group' : 'person' };
         if (p.durationHours != null && p.durationHours !== '') { var dh = +p.durationHours; if (!(dh >= 0.5 && dh <= 240)) err('Package duration must be between 30 minutes and 240 hours.'); o.durationHours = Math.round(dh * 2) / 2; }
         if (p.maxPax != null && p.maxPax !== '') { var mp = Math.floor(+p.maxPax); if (!(mp >= 1 && mp <= 200)) err('Package group size must be between 1 and 200.'); o.maxPax = mp; }
+        if (ptk.length) o.tickets = ptk;
         used[o.id] = 1; return o; }); }
   }
   function tourCheck(it) {
@@ -4133,6 +4344,82 @@ function createCore(env) {
     it.updated = now();
     await env.db.kvPut('catalog', cat); return { listing: it };
   };
+  /* ---------- Things to do: departures (Schedule & availability) ---------- */
+  function tourSlotKey(p) { var d = String(p.date || ''), h = hhmm(p.time || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) err('Choose a date.'); return { d: d, h: h, k: d + 'T' + h }; }
+  function pruneSlots(it) { var td = env.today(); if (it.slotOv) Object.keys(it.slotOv).forEach(function (k) { if (k.slice(0, 10) < td) delete it.slotOv[k]; }); if (it.extraSlots) it.extraSlots = it.extraSlots.filter(function (k) { return k.slice(0, 10) >= td; }); }
+  /* one departure: change its seats, close it or open it again. op: 'seats' (cap) | 'close' (note) | 'open' */
+  A.mTourSlot = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, 'tour', p.id, who.bizId); if (!it) err('Activity not found.');
+    var S = tourSlotKey(p); if (S.d < env.today()) err('That departure has passed.');
+    if (Pricing.tourTimes(it, S.d).indexOf(S.h) < 0) err('There is no ' + S.h + ' departure on ' + S.d + '.');
+    var booked = ((await tourTaken())[it.id + '|' + S.k]) || 0; it.slotOv = it.slotOv || {}; var o = it.slotOv[S.k] || {};
+    if (p.op === 'seats') { var c = Math.floor(+p.cap); if (!(c >= 1 && c <= 500)) err('Seats must be between 1 and 500.'); if (c < booked) err(booked + ' guests are already booked on this departure. Seats can\'t go below that.'); o.cap = c; }
+    else if (p.op === 'close') { if (booked) err(booked + ' guest' + (booked === 1 ? ' is' : 's are') + ' booked on this departure. Cancel or move their bookings first (Check-in & manifests).'); o.closed = true; o.note = str(p.note, 80); o.by = who.name || who.email; o.at = now(); }
+    else if (p.op === 'open') { delete o.closed; delete o.note; }
+    else err('Unknown change.');
+    if (Object.keys(o).filter(function (k) { return ['by', 'at'].indexOf(k) < 0; }).length) it.slotOv[S.k] = o; else delete it.slotOv[S.k];
+    pruneSlots(it); it.updated = now(); await env.db.kvPut('catalog', cat);
+    return { listing: it, booked: booked };
+  };
+  /* ---------- Things to do: check-in & manifests ---------- */
+  function tourBookingsAt(all, it, key) { return all.filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return l.type === 'tour' && l.itemId === it.id && l.start === key; }); }); }
+  function tourLineOf(b) { return (b.lines || []).filter(function (l) { return l.type === 'tour'; })[0] || {}; }
+  /* one booking at the meeting point: 'in' (check in) | 'noshow' | 'show' (undo no-show) | 'waiver' (value true/false: signed on site) */
+  /* what this staff member may do on Things to do (the Merchant Admin may do everything) */
+  async function tourCan(who, key) { if (who.role === 'manager') return true; var z = biz(await catalog(), who.bizId), j = (((who.rec || {}).jobs || {})[who.bizId] || {}).job || ''; return Rules.tourCan(z, j, key); }
+  async function needTour(who, key, msg) { if (!(await tourCan(who, key))) err(msg + ' Ask your Merchant Admin for access.'); }
+  A.mTourGuest = async function (p) {
+    var who = await auth(p.token, 'merchant'), b = await getB(p.ref); if (b.bizId !== who.bizId || b.kind !== 'tour') err('Booking not found.');
+    await needTour(who, 'checkin', 'Your role can\'t check guests in.');
+    if (Rules.FREE.indexOf(b.status) >= 0) err('This booking is ' + b.status.toLowerCase() + '.');
+    if (p.op === 'in') {
+      if (b.weather) err('This departure was cancelled. The guest is choosing a new date or a refund.');
+      if (['Checked In', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) return { booking: strip(b) };
+      if (b.status === 'Requested' || b.status === 'Awaiting Payment' || b.status === 'Pending') err(b.status === 'Requested' ? 'Accept the request first.' : 'This booking is not paid yet (' + b.status + ').');
+      delete b.noShow; b.updated = now(); await env.db.put(T.book, b);
+      return { booking: strip(await setStatus(who, b.ref, 'Checked In', 'Checked in at the meeting point')) };
+    }
+    if (p.op === 'noshow') { if (['Checked In', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) err('This guest is already checked in.'); b.noShow = { at: now(), by: who.name || who.email }; }
+    else if (p.op === 'show') delete b.noShow;
+    else if (p.op === 'waiver') { if (p.value) b.waiver = { at: now(), by: who.name || who.email }; else delete b.waiver; }
+    else err('Unknown change.');
+    b.updated = now(); await env.db.put(T.book, b); return { booking: strip(b) };
+  };
+  /* a whole departure: 'delay' (minutes) | 'watch' (note, empty clears) | 'message' (text) | 'cancel' (reason: guests choose a free move or a full refund) */
+  A.mTourDeparture = async function (p) {
+    var who = await auth(p.token, p.op === 'cancel' ? 'manager' : 'merchant'), cat = await catalog(true), it = findListing(cat, 'tour', p.id, who.bizId); if (!it) err('Activity not found.');
+    if (p.op !== 'cancel') await needTour(who, 'delay', 'Your role can\'t change departures or message guests.');
+    var S = tourSlotKey(p), list = tourBookingsAt(await allBookings(), it, S.k), when = S.d + ' ' + S.h, sent = 0;
+    var tell = async function (b, text, subject, body) { await event('tour', b.ref + ': ' + text, ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], subject, 'Hi ' + (b.customer.name || '') + ',\n\n' + body + '\n\nBooking ' + b.ref + ' · ' + it.name + ' · ' + when + '\n\n' + bizName(cat, who.bizId)); sent++; };
+    it.slotOv = it.slotOv || {}; var o = it.slotOv[S.k] || {};
+    if (p.op === 'delay') {
+      var m = Math.floor(+p.minutes); if (!(m >= 5 && m <= 240)) err('Delay by 5 minutes to 4 hours.'); o.delay = Math.min(480, (+o.delay || 0) + m);
+      var nt = Pricing.addMin(S.k, o.delay).slice(11, 16);
+      for (var i = 0; i < list.length; i++) await tell(list[i], it.name + ' now starts at ' + nt + ' (delayed ' + o.delay + ' min).', 'New start time: ' + it.name + ' at ' + nt, 'Your ' + it.name + ' on ' + S.d + ' now starts at ' + nt + ' instead of ' + S.h + '.' + (p.note ? ' Reason: ' + str(p.note, 160) + '.' : '') + ' Please arrive 15 minutes early at the meeting point.');
+    } else if (p.op === 'watch') { if (str(p.note, 160)) o.watch = str(p.note, 160); else delete o.watch; }
+    else if (p.op === 'message') {
+      var tx = str(p.text, 600); if (tx.length < 3) err('Write a message for your guests.'); if (!list.length) err('No guests are booked on this departure.');
+      for (var j = 0; j < list.length; j++) await tell(list[j], 'Message from ' + bizName(cat, who.bizId) + ': ' + tx, 'Message about your ' + it.name + ' (' + when + ')', tx);
+    } else if (p.op === 'cancel') {
+      var why = str(p.reason, 160) || 'Weather'; o.closed = true; o.note = 'Cancelled: ' + why; o.by = who.name || who.email; o.at = now();
+      for (var k = 0; k < list.length; k++) { var b = list[k]; if (b.weather) continue;
+        b.weather = { at: now(), reason: why, by: who.name || who.email }; b.updated = now(); await env.db.put(T.book, b);
+        await tell(b, it.name + ' on ' + when + ' was cancelled (' + why + '). Choose a free move to another date or a full refund in the app.', 'Cancelled: ' + it.name + ' on ' + S.d + ' (' + why + ')',
+          'We are sorry: ' + bizName(cat, who.bizId) + ' cancelled the ' + S.h + ' departure of ' + it.name + ' on ' + S.d + ' (' + why + ').\n\nOpen My Bookings in the Tara Romblon app and choose:\n- Move to another date or time, free of charge, or\n- A full refund of what you paid.'); }
+    } else err('Unknown change.');
+    it.slotOv[S.k] = o; pruneSlots(it); it.updated = now(); await env.db.kvPut('catalog', cat);
+    return { listing: it, sent: sent };
+  };
+  /* add a departure time: every day (added to the daily times) or one date only */
+  A.mTourAddSlot = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, 'tour', p.id, who.bizId); if (!it) err('Activity not found.');
+    var h = hhmm(p.time || '');
+    if (p.date) { var S = tourSlotKey(p); if (S.d < env.today()) err('Choose today or a later date.'); if (Pricing.tourTimes(it, S.d).indexOf(h) >= 0) err('There is already a ' + h + ' departure that day.'); it.extraSlots = (it.extraSlots || []).concat([S.k]).sort(); }
+    else { var T = String(it.times || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (T.indexOf(h) >= 0) err('There is already a daily ' + h + ' departure.'); if (T.length >= 12) err('Up to 12 daily departures.'); it.times = T.concat([h]).sort().join(','); }
+    if (p.cap != null && p.cap !== '') { var c = Math.floor(+p.cap); if (!(c >= 1 && c <= 500)) err('Seats must be between 1 and 500.'); if (p.date) { it.slotOv = it.slotOv || {}; it.slotOv[p.date + 'T' + h] = { cap: c }; } }
+    pruneSlots(it); it.updated = now(); await env.db.kvPut('catalog', cat);
+    return { listing: it };
+  };
   /* to: 'hidden' | 'live' (show again) | 'submit' (send a draft: for approval, or live if already a merchant) | 'draft' (take back from review) */
   A.mListingState = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId), to = p.to;
@@ -4157,6 +4444,12 @@ function createCore(env) {
       var B = (await env.db.kvGet('blocks')) || {}; if (B[it.id]) { delete B[it.id]; await env.db.kvPut('blocks', B); } } catch (x) { }
     await event('listing', who.name + ' removed the listing ' + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { removed: it.id };
+  };
+  /* Merchant Admin: the permission grid for Desk staff / Guide / Crew & drivers */
+  A.mTourPerms = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.'); var P = {};
+    ['staff', 'guide', 'crew'].forEach(function (j) { P[j] = {}; Rules.TOUR_PERMS.forEach(function (r) { var v = ((p.perms || {})[j] || {})[r[0]]; P[j][r[0]] = v == null ? Rules.TOUR_PERM_DEF[j][r[0]] : !!v; }); });
+    z.tourPerms = P; await env.db.kvPut('catalog', cat); return { perms: P };
   };
   A.mTeam = async function (p) { var who = await auth(p.token, 'merchant'); return { team: teamOf(await staffAll(), who.bizId) }; };
   /* ---------- merchant self-signup: the onboarding wizard (Business → Documents → Payout → First listings → Review & submit).
@@ -5286,8 +5579,11 @@ function demoSeed(d) {
     desc: 'A full-day boat trip to the Blue Hole. Swim and snorkel in its deep blue water, then stop at a white-sand beach for lunch and a rest before heading back. Sample listing: the operator sets the real details.',
     highlights: 'Swim and snorkel in the Blue Hole\nCoral garden snorkeling stop\nWhite-sand beach break on the way back',
     includes: 'Boat transfer\nLicensed tour guide\nLife vest\nEnvironmental fee', excludes: 'Snorkel gear rental (₱150)\nLunch (included in Tour + lunch)\nTips', bring: 'Swimwear and towel\nReef-safe sunscreen\nWater and cash for snacks',
-    times: '07:00,08:00', durationHours: 8, minPax: 2, maxPax: 12, rate: 1500, rateUnit: 'person', standalone: true, deposit: 0, promoPct: 0, photo: '', active: true,
-    packages: [{ id: 'with-lunch', name: 'Tour + lunch', desc: 'Most popular', includes: 'Everything in the tour, snorkel gear and a grilled seafood lunch', rate: 1950, rateUnit: 'person' },
+    times: '07:00,08:00', durationHours: 8, minPax: 2, maxPax: 12, seats: 20, rate: 1500, rateUnit: 'person', standalone: true, deposit: 0, promoPct: 0, photo: '', active: true, languages: 'English, Filipino',
+    tickets: [{ id: 'adult', name: 'Adult', desc: '12 years and up', rate: 1500 }, { id: 'child', name: 'Child', desc: '4-11 years', rate: 1000 }, { id: 'infant', name: 'Infant', desc: 'Under 4, on lap', rate: 0, noSeat: true }],
+    addons: [{ id: 'gopro', name: 'GoPro rental', price: 500, per: 'booking' }, { id: 'pickup', name: 'Hotel pickup', price: 150, per: 'person' }, { id: 'drone', name: 'Drone photos', price: 1200, per: 'booking' }],
+    itinerary: [{ time: '07:00', text: 'Meet at the port, safety briefing' }, { time: '08:30', text: 'Blue Hole: swimming and snorkeling' }, { time: '12:00', text: 'Beach lunch' }, { time: '13:30', text: 'Coral garden snorkeling stop' }, { time: '15:00', text: 'Back at the port' }],
+    packages: [{ id: 'with-lunch', name: 'Tour + lunch', desc: 'Most popular', includes: 'Everything in the tour, snorkel gear and a grilled seafood lunch', rate: 1950, rateUnit: 'person', tickets: [{ id: 'adult', name: 'Adult', rate: 1950 }, { id: 'child', name: 'Child', rate: 1400 }, { id: 'infant', name: 'Infant', rate: 0, noSeat: true }] },
       { id: 'private-boat', name: 'Private boat', desc: 'Just your group, flexible start time', includes: 'Private boat and guide, snorkel gear and lunch for everyone', rate: 12000, rateUnit: 'group', maxPax: 10 }] }]);
   d.kv.catalog = dcat;
   T('staff', { id: 'admin@tours.demo', email: 'admin@tours.demo', name: 'Isla Tours Admin', role: 'manager', bizId: 'islatours', phone: '0917 555 0130', tokens: [], available: false, lastSeen: '' });
@@ -5565,7 +5861,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261209084951';
+const APP_BUILD = '20261209134035';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -6118,6 +6414,2304 @@ function payBox(b, opts) {
     ${opts.note ? `<p class="hint" style="margin:4px 0 0">${opts.note}</p>` : ''}</div>`;
 }
 
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+(function (factory) {
+  if (typeof define === 'function' && define.amd) {
+      define([], factory);
+  } else if (typeof exports === 'object') {
+      module.exports = factory();
+  }
+}(function () {
+    return qrcode;
+}));
+
 /* ================= STATE ================= */
 let BUSY = [];
 let session = store('tr4_session');           // {token, profile}
@@ -6642,30 +9236,52 @@ function renderTours() {
 function openTour(id) {
   const t = CAT.tours.find(x => x.id === id); if (!t) return;
   const times = String(t.times || '08:00').split(',').map(x => x.trim()).filter(Boolean), pax = t.category === 'service' ? 'persons' : 'guests', pr = Pricing.promo(t);
-  const opts = (t.standalone === false ? [] : [{ id: '', name: (t.packages || []).length ? (t.category === 'service' ? 'Service only' : 'Tour only') : '', rate: +t.rate, rateUnit: t.rateUnit, durationHours: t.durationHours, maxPax: t.maxPax, desc: '' }]).concat(t.packages || []);
+  const opts = (t.standalone === false ? [] : [{ id: '', name: (t.packages || []).length ? (t.category === 'service' ? 'Service only' : 'Tour only') : '', rate: +t.rate, rateUnit: t.rateUnit, durationHours: t.durationHours, maxPax: t.maxPax, desc: '', tickets: t.tickets }]).concat(t.packages || []);
+  const tixOf = o => (o && (o.rateUnit || t.rateUnit) !== 'group' && (o.tickets || []).length) ? o.tickets : [];
   const lines = x => String(x || '').split('\n').map(y => y.trim()).filter(Boolean), list = (h, x, cls) => lines(x).length ? `<div class="tlist ${cls || ''}"><b>${h}</b><ul>${lines(x).map(y => `<li>${esc(y)}</li>`).join('')}</ul></div>` : '';
   const hrs = h => { h = +h || 1; return h >= 24 && h % 24 === 0 ? (h / 24) + ' day' + (h > 24 ? 's' : '') : h + ' hour' + (h !== 1 ? 's' : ''); };
-  const priceOf = o => `${pr ? `<span class="was">${peso(o.rate)}</span> ` : ''}<b>${peso(Pricing.off(o.rate, pr))}</b> / ${(o.rateUnit || t.rateUnit) === 'group' ? 'group' : 'person'}`;
+  const priceOf = o => tixOf(o).length ? tixOf(o).map(x => `${esc(x.name)} <b>${x.rate ? peso(Pricing.off(x.rate, pr)) : 'Free'}</b>`).join(' · ') : `${pr ? `<span class="was">${peso(o.rate)}</span> ` : ''}<b>${peso(Pricing.off(o.rate, pr))}</b> / ${(o.rateUnit || t.rateUnit) === 'group' ? 'group' : 'person'}`;
   openSheet(`<div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div><div class="sbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
     <p class="hint">${ic('cal', 14)} ${hrs(t.durationHours)} · ${+t.minPax > 1 ? t.minPax + '–' : 'up to '}${t.maxPax} ${pax}${t.deposit ? ' · ' + peso(t.deposit) + ' refundable deposit' : ''}</p>
     <p class="meta" style="margin-top:4px;white-space:pre-line">${esc(t.desc || '')}</p>
+    ${(z => { const P = ((z || {}).tourPromos || []).filter(p => p.on !== false && (!p.applies || p.applies === 'all' || p.applies === t.id) && (!p.to || p.to >= today)); return P.length ? `<div class="toffers">${ic('tag', 14)} ${P.map(p => esc(p.type === 'group' ? 'Groups of ' + p.minPax + '+: ' + p.pct + '% off' : p.type === 'early' ? 'Book ' + p.days + '+ days ahead: ' + p.pct + '% off' : p.type === 'last' ? 'Last-minute: ' + p.pct + '% off within ' + p.hours + ' h' : 'Kids go free with a paying adult')).join(' · ')}</div>` : ''; })((CAT.businesses || []).find(b => b.id === t.bizId))}
     ${list('Highlights', t.highlights, 'hl')}
-    ${t.location ? `<p class="hint">${ic('pin', 14)} <b>Meeting point:</b> ${esc(t.location)}</p>` : ''}
+    ${t.location ? `<p class="hint">${ic('pin', 14)} <b>Meeting point:</b> ${esc(t.location)}</p>` : ''}${t.languages ? `<p class="hint">${ic('chat', 14)} <b>Languages:</b> ${esc(t.languages)}</p>` : ''}
+    ${(t.itinerary || []).length ? `<div class="titin"><b>Itinerary</b>${t.itinerary.map(x => `<div><em>${x.time ? fmtT(x.time) : ''}</em><span>${esc(x.text)}</span></div>`).join('')}</div>` : ''}
     ${opts.length > 1 || (t.packages || []).length ? `<div class="field mt"><label>Choose ${(t.packages || []).length && t.standalone !== false ? 'an option' : 'a package'}</label><div class="pkgs">${opts.map((o, k) => `<label class="pkg"><input type="radio" name="tpk" value="${esc(o.id)}" ${k === 0 ? 'checked' : ''}><span><b>${esc(o.name)}</b><em>${priceOf(o)}</em>${o.desc ? `<small>${esc(o.desc)}</small>` : ''}${o.includes ? `<small>${ic('check', 12)} ${esc(o.includes)}</small>` : ''}${o.durationHours && +o.durationHours !== +t.durationHours ? `<small>${hrs(o.durationHours)}</small>` : ''}${o.maxPax && +o.maxPax !== +t.maxPax ? `<small>Up to ${o.maxPax} ${pax}</small>` : ''}</span></label>`).join('')}</div></div>` : ''}
     <div class="tcols">${list('Included', t.includes, 'inc')}${list('Not included', t.excludes, 'exc')}</div>${list('What to bring', t.bring)}
     <div class="row2 mt"><div class="field"><label>Date</label><input type="date" id="tD" min="${today}" value="${addDays(today, 1)}"></div><div class="field"><label>Start time</label><select id="tT">${times.map(x => `<option value="${x}">${fmtT(x)}</option>`).join('')}</select></div></div>
-    <div class="field mt"><label>Number of ${pax}</label><select id="tP"></select></div>
-    <div class="sum" id="tSum"></div>${rentGateHtml(true, 'tour')}<div class="err" id="tErr"></div><button class="btn full mt" id="tAdd">Add to cart</button></div>`);
+    <div class="field mt" id="tPaxF"><label>Number of ${pax}</label><select id="tP"></select></div><div class="field mt" id="tTixF" hidden><label>Tickets</label><div id="tTix"></div></div>
+    ${(t.addons || []).length ? `<div class="field mt"><label>Add-ons</label><div class="taddons">${t.addons.map(a => `<label class="tog"><input type="checkbox" data-tadd="${esc(a.id)}"> ${esc(a.name)} <span class="hint">+${peso(a.price)}${a.per === 'person' ? ' per guest' : ''}</span></label>`).join('')}</div></div>` : ''}
+    <div class="sum" id="tSum"></div>${rentGateHtml(true, 'tour')}<div class="err" id="tErr"></div><button class="btn full mt" id="tAdd">${Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant ? 'Add to cart' : 'Request to book'}</button>${Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant ? '' : `<p class="hint" style="text-align:center">${esc(bizName(t.bizId))} confirms each booking first. Nothing is charged until they accept.</p>`}</div>`);
   const pkg = () => { const r = document.querySelector('[name=tpk]:checked'); return r ? r.value : ''; };
   const paxOpts = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, max = Math.max(1, +o.maxPax || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), cur = +($('#tP').value || Math.max(min, 2));
     $('#tP').innerHTML = Array.from({ length: max - min + 1 }, (_, i) => i + min).map(n => `<option value="${n}" ${n === Math.min(max, Math.max(min, cur)) ? 'selected' : ''}>${n}</option>`).join(''); };
-  const line = () => ({ type: 'tour', itemId: id, pkg: pkg(), date: $('#tD').value, time: $('#tT').value, pax: +$('#tP').value });
+  /* ticket types of the chosen option: a counter for each (Adult / Child / Infant…) */
+  const TQ = {};
+  const tixDraw = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, L = tixOf(o); $('#tTixF').hidden = !L.length; $('#tPaxF').hidden = !!L.length; if (!L.length) return;
+    if (!L.some(x => TQ[x.id])) { const f = L.find(x => !x.noSeat && x.rate > 0); if (f) TQ[f.id] = Math.max(1, +t.minPax || 1, 2); }
+    $('#tTix').innerHTML = L.map(x => `<div class="tixq"><div><b>${esc(x.name)}</b>${x.desc ? `<span class="hint">${esc(x.desc)}</span>` : ''}<span class="hint">${x.rate ? peso(Pricing.off(x.rate, pr)) : 'Free'}${x.noSeat ? ' · no seat' : ''}</span></div><div class="qbtns"><button type="button" data-tq="${esc(x.id)}" data-d="-1">−</button><b>${TQ[x.id] || 0}</b><button type="button" data-tq="${esc(x.id)}" data-d="1">+</button></div></div>`).join('');
+    document.querySelectorAll('[data-tq]').forEach(b => b.onclick = () => { TQ[b.dataset.tq] = Math.max(0, Math.min(50, (TQ[b.dataset.tq] || 0) + +b.dataset.d)); tixDraw(); calc(); }); };
+  const line = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, L = tixOf(o), adds = [...document.querySelectorAll('[data-tadd]:checked')].map(x => x.dataset.tadd);
+    const tix = L.length ? L.reduce((m, x) => { if (TQ[x.id]) m[x.id] = TQ[x.id]; return m; }, {}) : undefined;
+    return Object.assign({ type: 'tour', itemId: id, pkg: pkg(), date: $('#tD').value, time: $('#tT').value }, tix ? { tix } : { pax: +$('#tP').value }, adds.length ? { adds } : {}); };
   const calc = () => { const l = line(), q = Pricing.tour(CAT, l); if (q.error) { $('#tSum').innerHTML = ''; $('#tErr').textContent = q.error; $('#tAdd').disabled = true; return; }
-    const busy = isBusy('tour', id, q.start, q.end); $('#tErr').textContent = busy ? 'That time is already booked. Choose another date or time.' : ''; $('#tAdd').disabled = busy;
-    $('#tSum').innerHTML = `${q.pkgName ? `<div class="l"><span>${esc(q.pkgName)}</span><span>${peso(q.rate)} / ${q.rateUnit === 'group' ? 'group' : 'person'}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
-  document.querySelectorAll('[name=tpk]').forEach(r => r.onchange = () => { paxOpts(); calc(); });
-  ['tD', 'tT', 'tP'].forEach(x => $('#' + x).onchange = calc); paxOpts(); calc();
-  $('#tAdd').onclick = () => { cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
+    /* seats left on the chosen departure (shared by everyone booked on it) */
+    const sl = (TAV.slots || []).find(x => x.time === l.time), short = TAV.date === l.date && sl ? (sl.closed ? 'That departure is closed. Choose another time or date.' : sl.left < q.pax ? (sl.left ? 'Only ' + sl.left + ' spot' + (sl.left === 1 ? '' : 's') + ' left on this departure.' : 'This departure is sold out. Choose another time or date.') : '') : '';
+    $('#tErr').textContent = short; $('#tAdd').disabled = !!short;
+    $('#tSum').innerHTML = `${(q.tix || []).map(x => `<div class="l"><span>${x.qty} × ${esc(x.name)}</span><span>${x.rate ? peso(Pricing.off(x.rate * x.qty, q.promoPct)) : 'Free'}</span></div>`).join('')}${(q.addons || []).map(a => `<div class="l"><span>${esc(a.name)}${a.qty > 1 ? ' × ' + a.qty : ''}</span><span>${peso(a.total)}</span></div>`).join('')}${q.pkgName && !(q.tix || []).length ? `<div class="l"><span>${esc(q.pkgName)}</span><span>${peso(q.rate)} / ${q.rateUnit === 'group' ? 'group' : 'person'}</span></div>` : ''}${q.season ? `<div class="l"><span>${esc(q.season.name)} prices</span><span>${q.season.pct > 0 ? '+' : ''}${q.season.pct}%</span></div>` : ''}${q.deal ? `<div class="l okl"><span>${esc(q.deal.name)}</span><span>−${peso(q.deal.amount)}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
+  document.querySelectorAll('[name=tpk]').forEach(r => r.onchange = () => { paxOpts(); tixDraw(); calc(); });
+  document.querySelectorAll('[data-tadd]').forEach(x => x.onchange = calc);
+  /* departures for the chosen date, with the seats left on each */
+  let TAV = {};
+  const loadAv = async () => { const d = $('#tD').value, keep = $('#tT').value; TAV = {};
+    const opt = x => `<option value="${x}">${fmtT(x)}</option>`; $('#tT').innerHTML = Pricing.tourTimes(t, d).map(opt).join(''); if ([...$('#tT').options].some(o => o.value === keep)) $('#tT').value = keep; calc();
+    try { const r = await api('tourAvail', { tourId: id, date: d }); if ($('#tD').value !== d) return; TAV = r;
+      $('#tT').innerHTML = r.slots.map(x => `<option value="${x.time}" ${x.closed || !x.left ? 'disabled' : ''}>${fmtT(x.time)}${x.closed ? ' · closed' : !x.left ? ' · sold out' : x.left <= 5 ? ' · ' + x.left + ' left' : ''}</option>`).join('');
+      const pick = r.slots.find(x => x.time === keep && !x.closed && x.left) || r.slots.find(x => !x.closed && x.left); if (pick) $('#tT').value = pick.time; calc(); } catch (e) { } };
+  $('#tD').onchange = loadAv; ['tT', 'tP'].forEach(x => $('#' + x).onchange = calc); paxOpts(); tixDraw(); loadAv();
+  $('#tAdd').onclick = () => { if (!Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant) return tourRequest(t, line()); cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
 }
 
 /* ================= CART ================= */
@@ -7472,6 +10088,9 @@ function bookingCard(b) {
     <div class="rowbtns" style="margin:10px 0 0">
       ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn rqline rtnline">${ic('info', 14)} Returned by the shop: <b>${esc(b.returned.reason)}</b> Upload it by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 14)} Upload new license</button><button class="btn ghost sm" onclick="rebookRental('${esc(b.ref)}')">${ic('cal', 14)} Rebook</button></div></div>` : b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by ${b.kind === 'rental' ? 'the shop' : 'the host'}. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
+      ${b.kind === 'tour' && b.weather ? `<div class="warn rqline">${ic('info', 14)} <b>${esc(bizName(b.bizId))} cancelled this departure (${esc(b.weather.reason)}).</b> Choose a free move to another date or time, or a full refund of what you paid.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="tourMove('${esc(b.ref)}')">${ic('cal', 14)} Move for free</button><button class="btn ghost sm" onclick="tourRefund('${esc(b.ref)}')">Full refund</button></div></div>` : ''}
+      ${b.kind === 'tour' && !b.weather && !Rules.FREE.includes(b.status) && b.status !== 'Requested' ? `<button class="btn sm" onclick="tourTicket('${esc(b.ref)}')">${ic('receipt', 14)} Show ticket</button>` : ''}
+      ${b.kind === 'tour' && !b.weather && ['Payment Confirmed', 'Accepted'].includes(b.status) && !Rules.custCanCancel(b) ? `<button class="btn ghost sm" onclick="tourMove('${esc(b.ref)}')">${ic('cal', 14)} Change date</button><button class="btn ghost sm dangerbtn2" onclick="tourCancelPaid('${esc(b.ref)}')">${ic('x', 14)} Cancel booking</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}
@@ -7479,6 +10098,49 @@ function bookingCard(b) {
       ${b.kind === 'stay' && !Rules.FREE.includes(b.status) ? `<button class="btn sm" onclick="openStayBooking('${esc(b.ref)}','guide')">${ic('pin', 14)} Arrival guide</button><button class="btn ghost sm" onclick="openStayBooking('${esc(b.ref)}','details')">${ic('receipt', 14)} Booking details</button>` : ''}
       ${Rules.custCanCancel(b) ? `<button class="btn ghost sm dangerbtn2" onclick="custCancel('${esc(b.ref)}')">${ic('x', 14)} Cancel ${b.kind === 'food' ? 'order' : 'booking'}</button>` : ''}<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message ${esc(bizName(b.bizId))}</button>${b.rider && !Rules.CLOSED.includes(b.status) ? `<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}',chan:'rider'})">${ic('bike')} Message rider</button>` : ''}</div>
     ${activityLog(b)}</div>`;
+}
+/* ===== Things to do: ticket with a QR code (scanned at the meeting point), and the choice after a cancelled departure ===== */
+function tourTicket(ref) {
+  const b = (window._myB || []).find(x => x.ref === ref); if (!b) return; const l = b.lines.find(x => x.type === 'tour') || b.lines[0], t = CAT.tours.find(x => x.id === l.itemId) || {};
+  let qr = ''; try { const q = qrcode(0, 'M'); q.addData('TR:' + b.ref); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { }
+  openSheet(`<div class="sbody tkt"><h2>${esc(t.name || l.label)}</h2><p class="meta">${esc(fmtD(l.start.slice(0, 10)))} · ${esc(fmtT(l.start.slice(11, 16)))} · ${l.pax} ${t.category === 'service' ? 'person' : 'guest'}${l.pax > 1 ? 's' : ''}${l.pkgName ? ' · ' + esc(l.pkgName) : ''}</p>
+    <div class="tktqr">${qr}</div><div class="tktref">${esc(b.ref)}</div><p class="hint" style="text-align:center">Show this at the meeting point to check in.</p>
+    ${t.location ? `<div class="sum mt"><div class="l"><span>${ic('pin', 14)} Meeting point</span><b>${esc(t.location)}</b></div></div>` : ''}</div>`);
+}
+async function tourMove(ref) {
+  const b = (window._myB || []).find(x => x.ref === ref); if (!b) return; const l = b.lines.find(x => x.type === 'tour'), t = CAT.tours.find(x => x.id === l.itemId); if (!t) return toast('This activity is not available any more. Choose a refund.');
+  openSheet(`<div class="sbody"><h2>Move for free</h2><p class="meta">${esc(t.name)} · ${l.pax} guest${l.pax > 1 ? 's' : ''}. Pick a new date and time.</p>
+    <div class="row2 mt"><div class="field"><label>Date</label><input type="date" id="mvD" min="${today}" value="${addDays(today, 1)}"></div><div class="field"><label>Start time</label><select id="mvT"></select></div></div>
+    <div class="err" id="mvErr"></div><button class="btn full mt" id="mvGo">Move my booking</button></div>`);
+  const load = async () => { const d = $('#mvD').value; $('#mvT').innerHTML = '<option>Loading…</option>';
+    try { const r = await api('tourAvail', { tourId: t.id, date: d }); $('#mvT').innerHTML = r.slots.map(x => `<option value="${x.time}" ${x.closed || x.left < l.pax ? 'disabled' : ''}>${fmtT(x.time)}${x.closed ? ' · closed' : x.left < l.pax ? (x.left ? ' · only ' + x.left + ' left' : ' · sold out') : ''}</option>`).join('') || '<option disabled>No departures</option>';
+      const f = r.slots.find(x => !x.closed && x.left >= l.pax); if (f) $('#mvT').value = f.time; } catch (x) { $('#mvErr').textContent = x.message; } };
+  $('#mvD').onchange = load; load();
+  $('#mvGo').onclick = async () => { loading(true, 'Moving…'); try { await api('custTourChoice', { token: session.token, ref, op: 'move', date: $('#mvD').value, time: $('#mvT').value }); loading(false); closeSheet(); toast('Booking moved'); renderOrders(); } catch (x) { loading(false); $('#mvErr').textContent = x.message; } };
+}
+/* request to book (the operator confirms each booking first) */
+function tourRequest(t, l) {
+  if (!session) return openSignIn(() => openTour(t.id));
+  verifyGate(() => { const q = Pricing.tour(CAT, l); if (q.error) return toast(q.error);
+    openSheet(`<div class="sbody"><h2>Request to book</h2><p class="meta">${esc(t.name)} · ${esc(fmtD(l.date))} · ${esc(fmtT(q.time))} · ${q.guests} guest${q.guests > 1 ? 's' : ''}</p>
+      <div class="sum mt"><div class="l t"><span>Total</span><span>${peso(q.total)}</span></div></div>
+      <div class="field mt"><label>Message to ${esc(bizName(t.bizId))} (optional)</label><textarea id="trqM" rows="3" maxlength="400" placeholder="e.g. Company outing, we'd like a private boat"></textarea></div>
+      <div class="err" id="trqE"></div><button class="btn full mt" id="trqGo">Send request</button><p class="note">Nothing is charged now. They answer within 24 hours; then you pay to confirm.</p></div>`);
+    $('#trqGo').onclick = async () => { loading(true, 'Sending your request…'); try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: $('#trqM').value.trim(), agree: true, payMethod: 'online' }); loading(false);
+      openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(t.bizId))} will answer within 24 hours. We'll notify you by email.</p><div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button></div></div>`, { replace: true }); }
+      catch (x) { loading(false); $('#trqE').textContent = String(x.message).replace(/^[A-Z_]+: /, ''); } }; });
+}
+/* the guest cancels a paid booking: shows the refund from the operator's cancellation policy first */
+async function tourCancelPaid(ref) {
+  loading(true, 'Checking the policy…'); let pv; try { pv = await api('custTourCancel', { token: session.token, ref, preview: true }); } catch (x) { loading(false); return toast(x.message); } loading(false);
+  openSheet(`<div class="sbody"><h2>Cancel this booking?</h2><div class="policy mt"><b>${esc(pv.policy.charAt(0).toUpperCase() + pv.policy.slice(1))} policy.</b> ${esc(pv.text)}</div>
+    <div class="sum mt"><div class="l"><span>You paid</span><span>${peso(pv.paid)}</span></div><div class="l t"><span>Refund (${pv.pct}%)</span><span>${peso(pv.refund)}</span></div></div>
+    ${pv.pct < 100 ? `<p class="hint mt">Tip: you can change the date instead (Change date), if the operator allows it.</p>` : ''}<div class="err" id="tcE"></div><button class="btn full mt danger" id="tcGo">Cancel booking${pv.refund ? ' · refund ' + peso(pv.refund) : ''}</button></div>`);
+  $('#tcGo').onclick = async () => { loading(true, 'Cancelling…'); try { const r = await api('custTourCancel', { token: session.token, ref }); loading(false); closeSheet(); toast(r.refund ? 'Cancelled. ' + peso(r.refund) + ' will be refunded.' : 'Booking cancelled.'); renderOrders(); } catch (x) { loading(false); $('#tcE').textContent = x.message; } };
+}
+async function tourRefund(ref) {
+  if (!confirm('Cancel this booking and get a full refund of what you paid?')) return;
+  loading(true, 'Cancelling…'); try { await api('custTourChoice', { token: session.token, ref, op: 'refund' }); loading(false); toast('Cancelled. Your full refund is on its way.'); renderOrders(); } catch (x) { loading(false); toast(x.message); }
 }
 /* ===== MY ORDERS & BOOKINGS: every order and booking, its status, activity log, rider and live map ===== */
 /* done for the customer: closed, or a food order already delivered / picked up, or a stay / rental already finished */
