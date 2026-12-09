@@ -68,6 +68,7 @@
     for (var i = 0; i < need.length; i++) { var k = need[i].key; if (up[k]) { var u = await env.cache.get('apup_' + String(up[k]).slice(0, 40)); u = u ? JSON.parse(u) : null;
       if (!u || u.email !== e || u.key !== k) err('Please upload your ' + need[i].label + ' again.'); a.docs[k] = u.file; } }
     Object.assign(a, { appType: 'business', created: now(), submitted: now(), status: 'New', source: 'apply', selfServe: true, adminNotes: '', photos: [], consent: { at: now(), v: PRIVACY_V }, platformFee: { type: 'percent', value: 10 }, history: [{ at: now(), by: e, what: 'Submitted' }] });
+    await audit({ email: e, name: a.contactName }, 'application.submit', appTarget(a), C.label + ' / ' + a.subType + ', ' + a.town);
     await env.db.put(T.app, a);
     await event('application', 'New business application ' + a.ref + ': ' + a.businessName + ' (' + C.label + ', ' + a.town + ')', ['super'], a.ref, '', ['super'], 'New business application: ' + a.businessName,
       a.ref + '\n' + a.businessName + ' - ' + C.label + ' / ' + a.subType + ' - ' + a.barangay + ', ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n\nReview it in Super Admin → Business applications.');
@@ -107,6 +108,97 @@
       var cats = d.cats === 'all' || !Array.isArray(d.cats) ? 'all' : d.cats.filter(function (x) { return APPLY_CATS[x]; }); if (Array.isArray(cats) && !cats.length) err('Choose at least one category for ' + label + '.');
       return { key: key, label: label, cats: cats, req: !!d.req, hint: str(d.hint, 200) }; });
     await env.db.kvPut('appdocs', list);
+    await audit(who, 'settings.application_docs', { kind: 'settings', id: 'appdocs', name: 'Application documents' }, list.map(function (d) { return d.label + (d.req ? '' : ' (optional)'); }).join('; '));
     await event('admin', (who.name || 'Super Admin') + ' changed the application document list', ['super'], '', '', [], '', '', who.email);
     return { docs: list };
+  };
+
+  /* ---------- audit log: every Super Admin action on applications (and the document list), newest first, last 3000 ---------- */
+  async function audit(who, action, target, details) {
+    var L = (await env.db.kvGet('audit')) || [];
+    L.unshift({ id: env.uuid().slice(0, 10), at: now(), by: (who && who.email) || '', byName: (who && who.name) || '', action: action, target: target || {}, details: String(details || '').slice(0, 500) });
+    await env.db.kvPut('audit', L.slice(0, 3000));
+  }
+  function appHist(a, by, what) { a.history = (a.history || []).concat([{ at: now(), by: by || '', what: String(what).slice(0, 300) }]).slice(-60); }
+  function appTarget(a) { return { kind: 'application', id: a.id, ref: a.ref || '', name: a.businessName || a.name || '' }; }
+  A.adminAudit = async function (p) { await auth(p.token, 'super'); var L = (await env.db.kvGet('audit')) || [], q = low(p.q || ''), id = String(p.targetId || '');
+    return { audit: L.filter(function (e) { return (!id || (e.target && e.target.id === id)) && (!q || JSON.stringify(e).toLowerCase().indexOf(q) >= 0); }).slice(0, Math.min(1000, +p.limit || 300)) }; };
+
+  /* ---------- "Request more information": Super Admin picks exactly what to fix; the applicant gets a link that opens only those items ---------- */
+  var FIX_GROUPS = {
+    location: { label: 'Location (town, barangay, landmark, map pin)', keys: ['town', 'barangay', 'address', 'landmark', 'lat', 'lng'] },
+    business: { label: 'Business details (name, registration, permit numbers)', keys: ['businessName', 'bizForm', 'registration', 'permits', 'size'] },
+    description: { label: 'Description and website', keys: ['description', 'website'] },
+    contact: { label: 'Contact person and mobile number', keys: ['contactName', 'position', 'phone'] }
+  };
+  async function docLabel(k) { var d = (await appDocs()).concat(APP_DOCS_DEFAULT).filter(function (x) { return x.key === k; })[0]; return d ? d.label : ({ id: "Owner's valid ID", permit: "Mayor's / business permit", registration: 'DTI / SEC / CDA registration' })[k] || k; }
+  async function needInfo(who, a, keys, note) {
+    if (!Array.isArray(keys) || !keys.length) err('Choose what the applicant should fix.');
+    var items = [];
+    for (var i = 0; i < keys.length && i < 20; i++) { var k = String(keys[i]), m = /^(doc|field):([a-z0-9_]+)$/.exec(k); if (!m) err('Unknown item.');
+      if (m[1] === 'field' && !FIX_GROUPS[m[2]]) err('Unknown item.'); items.push({ key: k, label: m[1] === 'doc' ? await docLabel(m[2]) : FIX_GROUPS[m[2]].label }); }
+    note = str(note, 1000);
+    a.needInfo = { items: items, note: note, at: now(), by: who.email, round: ((a.needInfo || a.lastNeedInfo || {}).round || 0) + 1 };
+    a.status = 'Changes requested'; a.changeNote = note || items.map(function (x) { return x.label; }).join(', '); a.updated = now();
+    items.forEach(function (x) { if (x.key.indexOf('doc:') === 0) { a.docReview = a.docReview || {}; a.docReview[x.key.slice(4)] = { status: 'again', note: note, at: now(), by: who.email }; } });
+    appHist(a, who.email, 'Asked for more information: ' + items.map(function (x) { return x.label; }).join('; '));
+    await env.db.put(T.app, a);
+    var t = await makeToken('appfix', a.email, { appId: a.id }, 14 * 24), url = modUrl('merchant') + '#fix=' + t.token;
+    await sendMail('needs_info', a.email, { name: a.contactName, businessName: a.businessName, ref: a.ref || '', items: items.map(function (x) { return x.label; }), note: note, url: url }, 'needinfo:' + a.id + ':' + a.needInfo.round);
+    await audit(who, 'application.need_info', appTarget(a), items.map(function (x) { return x.label; }).join('; ') + (note ? ' | ' + note : ''));
+    await event('admin', (who.name || 'Super Admin') + ' asked ' + a.businessName + ' for more information', ['super'], a.ref || '', '', [], '', '', who.email);
+    return env.demo ? { fixUrl: url } : {};
+  }
+  A.adminAppNeedInfo = async function (p) {
+    var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
+    if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
+    var r = await needInfo(who, a, p.items, p.note); return Object.assign({ application: a }, r);
+  };
+  /* reject with a reason from the list (+ note); the applicant can be allowed to apply again */
+  var REJECT_REASONS = ['Documents are incomplete or unreadable', 'Documents could not be verified', 'Business is outside Romblon', 'Not a tourism or food business we list', 'Duplicate application', 'No response to our request for information', 'Other'];
+  A.adminAppReject = async function (p) {
+    var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
+    if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
+    var reason = String(p.reason || ''); if (REJECT_REASONS.indexOf(reason) < 0) err('Choose a reason.');
+    var note = str(p.note, 1000); if (reason === 'Other' && !note) err('Write the reason.');
+    a.status = 'Rejected'; a.rejectReason = reason === 'Other' ? note : reason + (note ? '. ' + note : ''); a.rejectNote = a.rejectReason; a.canReapply = !!p.canReapply; a.updated = now(); a.decided = now(); a.decidedBy = who.email;
+    appHist(a, who.email, 'Rejected: ' + a.rejectReason); await env.db.put(T.app, a);
+    await sendMail('rejected', a.email, { name: a.contactName, businessName: a.businessName, ref: a.ref || '', reason: a.rejectReason, canReapply: a.canReapply, url: modUrl('merchant') + '#apply' }, 'rejected:' + a.id);
+    await audit(who, 'application.reject', appTarget(a), a.rejectReason + (a.canReapply ? ' (may apply again)' : ''));
+    await event('admin', (who.name || 'Super Admin') + ' rejected the application of ' + a.businessName + '. Reason: ' + a.rejectReason, ['super'], a.ref || '', '', [], '', '', who.email);
+    return { application: a };
+  };
+
+  /* ---------- the applicant's "update my application" page (link from the needs-info email) ---------- */
+  async function fixApp(token) {
+    var c = await checkToken('appfix', token);
+    if (c.state === 'expired') err('This link has expired. Reply to our email and we will send a new one.');
+    if (c.state === 'used') err('These changes were already sent. Check your application status with your reference number.');
+    if (c.state !== 'valid') err('This link is not valid. Use the newest email from us.');
+    var a = await env.db.get(T.app, c.rec.appId); if (!a || a.status !== 'Changes requested' || !a.needInfo) err('This application has no open request. Check its status with your reference number.');
+    return { a: a, hash: c.hash };
+  }
+  A.applyFix = async function (p) {
+    var x = await fixApp(p.token), a = x.a, vals = {};
+    a.needInfo.items.forEach(function (it) { var m = it.key.split(':'); if (m[0] === 'field') FIX_GROUPS[m[1]].keys.forEach(function (k) { vals[k] = a[k] == null ? '' : a[k]; }); });
+    return { ref: a.ref || '', businessName: a.businessName, email: a.email, category: a.category, items: a.needInfo.items, note: a.needInfo.note, values: vals, forms: BIZ_FORMS, sizes: BIZ_SIZES };
+  };
+  A.applyFixSave = async function (p) {
+    var x = await fixApp(p.token), a = x.a, d = p.data || {}, up = p.docs || {}, changed = [];
+    for (var i = 0; i < a.needInfo.items.length; i++) { var it = a.needInfo.items[i], m = it.key.split(':');
+      if (m[0] === 'doc') { if (!up[m[1]]) err('Upload your ' + it.label + '.'); var u = await env.cache.get('apup_' + String(up[m[1]]).slice(0, 40)); u = u ? JSON.parse(u) : null;
+        if (!u || u.email !== low(a.email) || u.key !== m[1]) err('Please upload your ' + it.label + ' again.'); a.docs = a.docs || {}; a.docs[m[1]] = u.file; if (a.docReview) delete a.docReview[m[1]]; changed.push(it.label); continue; }
+      var g = m[1];
+      if (g === 'location') { var town = str(d.town, 40), br = str(d.barangay, 80); if (!TOWNS_OK(town)) err('Choose your town.'); if (br.length < 2) err('Enter your barangay.'); a.town = town; a.barangay = br; a.address = str(d.address, 200); a.landmark = str(d.landmark, 200);
+        if (d.lat != null && d.lat !== '') { var la = +d.lat, ln = +d.lng; if (!(la > 11.5 && la < 13.2 && ln > 121.6 && ln < 122.9)) err('The map pin must be in Romblon.'); a.lat = +la.toFixed(6); a.lng = +ln.toFixed(6); } }
+      if (g === 'business') { var bn = str(d.businessName, 120); if (bn.length < 2) err('Enter the name of your business.'); if (!BIZ_FORMS.some(function (f) { return f[0] === d.bizForm; })) err('Choose how your business is registered.');
+        if (!BIZ_SIZES.some(function (f) { return f[0] === d.size; })) err('Choose how many people work in the business.'); a.businessName = bn; a.bizForm = d.bizForm; a.size = d.size; a.registration = str(d.registration, 60); a.permits = str(d.permits, 60); }
+      if (g === 'description') { var ds = str(d.description, 1500); if (ds.length < 20) err('Tell us a little about your business (at least 20 characters).'); a.description = ds; a.website = str(d.website, 200); }
+      if (g === 'contact') { var cn = str(d.contactName, 120), ph = Rules.mobile(d.phone); if (cn.length < 2) err('Enter your full name.'); if (!ph) err('Enter a valid PH mobile number (e.g. 0917 123 4567).'); a.contactName = cn; a.position = str(d.position, 60); a.phone = ph; }
+      changed.push(it.label); }
+    a.lastNeedInfo = Object.assign({}, a.needInfo, { answered: now() }); delete a.needInfo; a.status = 'Contacted'; a.updated = now(); a.resubmitted = now();
+    appHist(a, low(a.email), 'Applicant updated: ' + changed.join('; ')); await env.db.put(T.app, a); await useToken(x.hash);
+    await audit({ email: low(a.email), name: a.contactName }, 'application.updated_by_applicant', appTarget(a), changed.join('; '));
+    await event('application', a.businessName + ' (' + (a.ref || '') + ') sent the information you asked for', ['super'], a.ref || '', '', ['super'], 'Application updated: ' + a.businessName, a.businessName + ' updated: ' + changed.join('; ') + '\n\nReview it in Super Admin → Applications.');
+    return { ref: a.ref || '', email: a.email };
   };

@@ -2227,5 +2227,50 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert((await ok('applyConfig', {})).docs.some(d => d.key === 'tourism' && d.req), 'Super Admin can add a required document for a category');
     await ok('adminAppDocsSave', { token: admin, docs: D0 });
   }
+  console.log('Admin applications queue: request more info (picked items), applicant fix link, reject reasons, audit log');
+  { const app = () => DB.applications.map(x => x.data).find(x => x.email === 'maria@bonbon.ph'), a0 = app();
+    await fails('adminAppNeedInfo', { token: admin, id: a0.id, items: [] }, /Choose what/);
+    await fails('adminAppNeedInfo', { token: admin, id: a0.id, items: ['field:secret'] }, /Unknown item/);
+    let n0 = MAILS.length; await ok('adminAppNeedInfo', { token: admin, id: a0.id, items: ['doc:permit', 'field:location'], note: 'The permit photo is blurry.' });
+    const m = MAILS.slice(n0).find(x => x.to[0] === 'maria@bonbon.ph'), tok = ((m && m.text.match(/#fix=([a-f0-9]+)/)) || [])[1];
+    assert(m && /Action needed/.test(m.subject) && /Mayor's \/ business permit/.test(m.text) && /Location/.test(m.text) && /blurry/.test(m.text) && /Update my application/.test(m.html) && tok, 'applicant is emailed exactly the items to fix, with a one-time link');
+    assert(app().status === 'Changes requested' && app().docReview.permit.status === 'again', 'application waits for the applicant; the document is marked "asked again"');
+    let st = (await ok('applyStatus', { ref: a0.ref, email: 'maria@bonbon.ph' })).application; assert(st.status === 'Needs more information' && st.needInfo.items.length === 2, 'status page lists what to update');
+    const F = await ok('applyFix', { token: tok }); assert(F.items.length === 2 && F.values.town === 'San Agustin' && !('description' in F.values), 'fix link opens only the requested items');
+    await fails('applyFix', { token: 'ab'.repeat(32) }, /not valid/);
+    await fails('applyFixSave', { token: tok, data: { town: 'Looc', barangay: 'Poblacion' }, docs: {} }, /Upload your Mayor's/);
+    const up = (await ok('applyUpload', { email: 'maria@bonbon.ph', key: 'permit', dataUrl: IMG })).upId;
+    await fails('applyFixSave', { token: tok, data: { town: 'Looc', barangay: 'x' }, docs: { permit: up } }, /barangay/);
+    n0 = MAILS.length; await ok('applyFixSave', { token: tok, data: { town: 'Looc', barangay: 'Tandu', landmark: 'Near the plaza', description: 'HACKED' }, docs: { permit: up } });
+    assert(app().status === 'Contacted' && app().town === 'Looc' && app().barangay === 'Tandu' && app().description !== 'HACKED' && !(app().docReview || {}).permit && !app().needInfo, 'updates saved: only the requested items changed, document back to review');
+    assert(MAILS.slice(n0).some(x => /Application updated/.test(x.subject)), 'Super Admin is told the applicant sent updates');
+    await fails('applyFixSave', { token: tok, data: {}, docs: {} }, /already sent/);
+    /* per-document "ask again" on a new application uses the same picked-items request */
+    n0 = MAILS.length; await ok('adminAppDoc', { token: admin, id: a0.id, key: 'bir', op: 'again', note: 'Upload the whole page.' });
+    assert(app().needInfo.items.length === 1 && app().needInfo.items[0].key === 'doc:bir' && MAILS.slice(n0).some(x => /#fix=/.test(x.text)), '"Ask again" on one document sends a fix link for that document only');
+    const t2 = MAILS.slice(n0).map(x => (x.text.match(/#fix=([a-f0-9]+)/) || [])[1]).filter(Boolean)[0];
+    await ok('applyFixSave', { token: t2, docs: { bir: (await ok('applyUpload', { email: 'maria@bonbon.ph', key: 'bir', dataUrl: IMG })).upId } });
+    await fails('applyFix', { token: tok }, /already sent|not valid/);
+    /* approve: every document checked first */
+    await fails('adminApproveApplication', { token: admin, id: a0.id, bizId: 'bonbon-tours', type: 'Tour', managerEmail: 'maria@bonbon.ph' }, /Approve every document first: .*Mayor's/);
+    for (const k of Object.keys(app().docs)) await ok('adminAppDoc', { token: admin, id: a0.id, key: k, op: 'ok' });
+    await ok('adminUpdateApplication', { token: admin, id: a0.id, platformFee: { type: 'percent', value: 12 } });
+    await ok('adminApproveApplication', { token: admin, id: a0.id, bizId: 'bonbon-tours', type: 'Tour', platformFee: { type: 'percent', value: 12 }, managerEmail: 'maria@bonbon.ph', managerName: 'Maria Santos' });
+    assert(app().status === 'Approved' && app().history.some(h => /Approved as bonbon-tours/.test(h.what)), 'approved, with the decision in the application history');
+    /* reject with a reason */
+    const b0 = DB.applications.map(x => x.data).find(x => x.email === 'maria2@bonbon.ph');
+    await fails('adminAppReject', { token: admin, id: b0.id, reason: 'Because' }, /Choose a reason/);
+    await fails('adminAppReject', { token: admin, id: b0.id, reason: 'Other' }, /Write the reason/);
+    n0 = MAILS.length; await ok('adminAppReject', { token: admin, id: b0.id, reason: 'Duplicate application', note: 'Same owner as TR-APP.', canReapply: true });
+    const rm = MAILS.slice(n0).find(x => x.to[0] === 'maria2@bonbon.ph');
+    assert(rm && /Reason: Duplicate application/.test(rm.text) && /Apply again/.test(rm.html), 'rejection email gives the reason and an "Apply again" button');
+    st = (await ok('applyStatus', { ref: b0.ref, email: 'maria2@bonbon.ph' })).application; assert(st.status === 'Not approved' && /Duplicate application/.test(st.rejectReason), 'status page shows the rejection reason');
+    await fails('adminAppNeedInfo', { token: admin, id: b0.id, items: ['field:contact'] }, /already decided/);
+    /* audit log */
+    const AU = (await ok('adminAudit', { token: admin, targetId: a0.id })).audit.map(e => e.action);
+    assert(['application.submit', 'application.need_info', 'application.updated_by_applicant', 'application.doc_ok', 'application.update', 'application.approve'].every(x => AU.includes(x)), 'audit log records every step: ' + [...new Set(AU)].join(', '));
+    assert((await ok('adminAudit', { token: admin, q: 'duplicate application' })).audit.some(e => e.action === 'application.reject' && e.by === 'boss@mjv.ph'), 'audit log is searchable and names the admin');
+    await fails('adminAudit', { token: 'x'.repeat(30) }, /sign in/i);
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

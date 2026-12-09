@@ -19,7 +19,9 @@ async function initPortal() {
   if (s) return start(s.token, s.me);
   staffLogin('merchant', v => start(v.token, v.me));
   const st = /[#&]status=([^&]+)/.exec(location.hash);   /* the link in the "application received" email */
-  if (st) { AP.onDone = v => start(v.token, v.me); try { merchantApplyStatus(decodeURIComponent(st[1]), ''); } catch (e) { } }
+  const fx = /[#&]fix=([a-f0-9]+)/.exec(location.hash);   /* the link in the "we need more information" email */
+  if (fx) { AP.onDone = v => start(v.token, v.me); merchantApplyFix(fx[1]); }
+  else if (st) { AP.onDone = v => start(v.token, v.me); try { merchantApplyStatus(decodeURIComponent(st[1]), ''); } catch (e) { } }
   else if (/signup|apply/.test(location.hash) && $('#lgNew')) $('#lgNew').click();   /* links from the website: /merchant#signup */
 }
 async function start(token, me) {

@@ -127,10 +127,11 @@
     return { profile: pubCust(c) };
   };
   A.adminUpdateApplication = async function (p) {
-    await auth(p.token, 'super'); var a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
-    if (p.status) { if (Rules.APP_STATUSES.indexOf(p.status) < 0) err('Unknown status.'); a.status = p.status; }
-    if (p.adminNotes != null) a.adminNotes = String(p.adminNotes).slice(0, 2000);
-    if (p.platformFee) a.platformFee = { type: p.platformFee.type === 'fixed' ? 'fixed' : 'percent', value: Math.max(0, +p.platformFee.value || 0) };
+    var who = await auth(p.token, 'super'); var a = await env.db.get(T.app, p.id); if (!a) err('Application not found.'); var ch = [];
+    if (p.status && p.status !== a.status) { if (Rules.APP_STATUSES.indexOf(p.status) < 0) err('Unknown status.'); ch.push('status ' + a.status + ' → ' + p.status); a.status = p.status; }
+    if (p.adminNotes != null && String(p.adminNotes).slice(0, 2000) !== (a.adminNotes || '')) { a.adminNotes = String(p.adminNotes).slice(0, 2000); ch.push('internal notes'); }
+    if (p.platformFee) { var nf = { type: p.platformFee.type === 'fixed' ? 'fixed' : 'percent', value: Math.max(0, +p.platformFee.value || 0) }; if (JSON.stringify(nf) !== JSON.stringify(a.platformFee || {})) ch.push('commission ' + (nf.type === 'fixed' ? '₱' + nf.value : nf.value + '%')); a.platformFee = nf; }
+    if (ch.length) { appHist(a, who.email, 'Changed ' + ch.join(', ')); await audit(who, 'application.update', appTarget(a), ch.join(', ')); }
     await env.db.put(T.app, a); return { application: a };
   };
   A.adminSaveStaff = async function (p) {
@@ -299,26 +300,32 @@
   var APP_DOCS = { registration: 'DTI / SEC / CDA registration', permit: "Mayor's / business permit", id: "Owner's valid ID" };
   A.adminAppDoc = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
-    if (!APP_DOCS[p.key] || !(a.docs || {})[p.key]) err('That document was not uploaded.');
+    if (!(a.docs || {})[p.key]) err('That document was not uploaded.');
+    if (a.source === 'apply' && p.op === 'again') { if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.'); return Object.assign({ application: a }, await needInfo(who, a, ['doc:' + p.key], p.note)); }
+    var dl = await docLabel(p.key);
     if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
     var note = String(p.note || '').trim().slice(0, 300); if (p.op === 'again' && !note) err('Tell the applicant what is wrong with the document.');
     if (['ok', 'again'].indexOf(p.op) < 0) err('Unknown choice.');
     a.docReview = a.docReview || {}; a.docReview[p.key] = { status: p.op, note: p.op === 'again' ? note : '', at: now(), by: who.email };
     if (p.op === 'again') { a.status = 'Changes requested'; a.changeNote = note; }
-    a.updated = now(); await env.db.put(T.app, a);
-    await event('admin', (who.name || 'Super Admin') + (p.op === 'ok' ? ' approved ' : ' asked again for ') + APP_DOCS[p.key] + ' of ' + a.businessName + (note ? '. Reason: ' + note : ''), ['super'], '', '', [], '', '', who.email);
-    if (p.op === 'again') { try { await env.mail(a.email, 'Please upload your ' + APP_DOCS[p.key] + ' again - ' + a.businessName, 'Hi ' + (a.contactName || '') + ',\n\nWe checked your application for ' + a.businessName + '. Please upload your ' + APP_DOCS[p.key] + ' again:\n\n' + note + '\n\nSign in to the Merchant app to upload it and send your application again.\n\nTara Romblon'); } catch (x) { } }
+    a.updated = now(); appHist(a, who.email, (p.op === 'ok' ? 'Document checked: ' : 'Asked again for: ') + dl + (note ? ' (' + note + ')' : '')); await env.db.put(T.app, a);
+    await audit(who, p.op === 'ok' ? 'application.doc_ok' : 'application.doc_again', appTarget(a), dl + (note ? ' | ' + note : ''));
+    await event('admin', (who.name || 'Super Admin') + (p.op === 'ok' ? ' approved ' : ' asked again for ') + dl + ' of ' + a.businessName + (note ? '. Reason: ' + note : ''), ['super'], '', '', [], '', '', who.email);
+    if (p.op === 'again') { try { await env.mail(a.email, 'Please upload your ' + dl + ' again - ' + a.businessName, 'Hi ' + (a.contactName || '') + ',\n\nWe checked your application for ' + a.businessName + '. Please upload your ' + dl + ' again:\n\n' + note + '\n\nSign in to the Merchant app to upload it and send your application again.\n\nTara Romblon'); } catch (x) { } }
     return { application: a };
   };
   /* request changes (the applicant edits and sends again) or reject, always with a note */
   A.adminAppDecide = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
     if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
+    if (a.source === 'apply' && p.op === 'changes') return Object.assign({ application: a }, await needInfo(who, a, p.items, p.note));
+    if (a.source === 'apply' && p.op === 'reject') return await A.adminAppReject({ token: p.token, id: p.id, reason: p.reason || 'Other', note: p.note, canReapply: p.canReapply });
     var note = String(p.note || '').trim().slice(0, 1000); if (!note) err('Write a note to the applicant.');
     if (p.op === 'changes') { a.status = 'Changes requested'; a.changeNote = note; }
     else if (p.op === 'reject') { a.status = 'Rejected'; a.rejectNote = note; }
     else err('Unknown choice.');
-    a.updated = now(); a.decidedBy = who.email; await env.db.put(T.app, a);
+    a.updated = now(); a.decidedBy = who.email; appHist(a, who.email, (p.op === 'reject' ? 'Rejected: ' : 'Asked for changes: ') + note); await env.db.put(T.app, a);
+    await audit(who, p.op === 'reject' ? 'application.reject' : 'application.changes', appTarget(a), note);
     await event('admin', (who.name || 'Super Admin') + (p.op === 'reject' ? ' rejected ' : ' asked for changes to ') + 'the application of ' + a.businessName + '. Reason: ' + note, ['super'], '', '', [], '', '', who.email);
     try { await env.mail(a.email, (p.op === 'reject' ? 'About your application - ' : 'Changes needed on your application - ') + a.businessName, 'Hi ' + (a.contactName || '') + ',\n\n' + (p.op === 'reject' ? 'Thank you for applying to list ' + a.businessName + ' on Tara Romblon. We are not able to approve it at this time:\n\n' : 'We checked your application for ' + a.businessName + '. Please update the following and send it again from the Merchant app:\n\n') + note + '\n\nTara Romblon'); } catch (x) { }
     return { application: a };
@@ -326,7 +333,7 @@
   A.adminApproveApplication = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
     if (a.status === 'Approved') err('Already approved.');
-    if (a.appType !== 'rider' && a.selfServe) { var notOk = Object.keys(a.docs || {}).filter(function (k) { return APP_DOCS[k] && a.docs[k] && !((a.docReview || {})[k] && a.docReview[k].status === 'ok'); }); if (notOk.length) err('Approve every document first: ' + notOk.map(function (k) { return APP_DOCS[k]; }).join(', ') + '.'); }
+    if (a.appType !== 'rider' && a.selfServe) { var notOk = Object.keys(a.docs || {}).filter(function (k) { return a.docs[k] && !((a.docReview || {})[k] && a.docReview[k].status === 'ok'); }); if (notOk.length) { var nl = []; for (var q = 0; q < notOk.length; q++) nl.push(await docLabel(notOk[q])); err('Approve every document first: ' + nl.join(', ') + '.'); } }
     if (a.appType === 'rider') {
       var e = a.email, all = await staffAll(), ex = all.filter(function (s) { return s.email === e; })[0];
       if (ex && ex.role !== 'rider') err(e + ' already has a ' + (Rules.ROLE_LABEL[ex.role] || ex.role) + ' account.');
@@ -360,7 +367,8 @@
     if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
     else await env.db.put(T.staff, setAccess({ id: mgrEmail, email: mgrEmail, name: str(p.managerName || a.contactName, 80), phone: a.phone || '', tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: 'manager' }]));
     if (a.bank) await savePayee('biz:' + bid, a.bank);
-    a.status = 'Approved'; a.platformFee = pf; a.bizId = bid; a.decided = now(); a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as ' + bid; await env.db.put(T.app, a);
+    a.status = 'Approved'; a.platformFee = pf; a.bizId = bid; a.decided = now(); a.decidedBy = who.email; a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as ' + bid; appHist(a, who.email, 'Approved as ' + bid + ' (commission ' + (pf.type === 'fixed' ? '₱' + pf.value : pf.value + '%') + ')'); await env.db.put(T.app, a);
+    await audit(who, 'application.approve', appTarget(a), 'Business ' + bid + ', Merchant Admin ' + mgrEmail + ', commission ' + (pf.type === 'fixed' ? '₱' + pf.value : pf.value + '%'));
     await event('application', 'Business approved: ' + a.businessName + ' (' + type + ')', ['super', 'biz:' + bid], '', bid, ['biz:' + bid], 'Welcome to ' + ((cat.business && cat.business.name) || 'Tara Romblon'),
       'Hi ' + (a.contactName || '') + ',\n\n' + a.businessName + ' is approved. Sign in to the Merchant app with ' + mgrEmail + ' to manage your listings, prices and bookings.' + (env.siteUrl ? '\n\n' + modUrl('merchant') : ''), who.email);
     return { bizId: bid, catalog: cat };

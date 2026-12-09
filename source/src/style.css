@@ -1360,8 +1360,8 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .apcat input{position:absolute;opacity:0;pointer-events:none}.apcat b{font-size:16px}.apcat.on{border-color:var(--navy);background:#eef3fb;box-shadow:0 0 0 2px var(--navy) inset}
 .apcat:focus-within{outline:3px solid var(--coral);outline-offset:2px}
 .apply .pill{background:var(--marble-2);color:var(--navy);margin:0}.apply .pill.ok{background:#e3f4ea;color:#1e6b41}.apply .pill.bad{background:#fde8e8;color:#b42318}.apply .pill.warn{background:var(--sun-l);color:#8a4b12}
-.apdoc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;margin-top:10px}
-.apdoc.ok{border-color:#2e8b57;background:#f3faf6}.apdoc .btn{flex:none;cursor:pointer}
+.apply .apdoc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;margin-top:10px}
+.apply .apdoc.ok{border-color:#2e8b57;background:#f3faf6}.apply .apdoc .btn{flex:none;cursor:pointer}
 .aprow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--marble-2);font-size:14px}.aprow:first-of-type{border-top:0}.aprow span{color:var(--mute)}.aprow b{text-align:right}
 .apref{font-size:24px;font-weight:800;letter-spacing:.5px;color:var(--navy);background:#eef3fb;border-radius:12px;padding:12px;margin:6px 0 12px;user-select:all}
 .aptl{list-style:none;padding:0;margin:14px 0 4px;display:flex;gap:6px}.aptl li{flex:1;font-size:12.5px;font-weight:700;color:var(--mute);border-top:4px solid var(--marble-2);padding-top:6px}
@@ -1369,3 +1369,11 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .apply .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 @media (max-width:420px){.apply .grid2{grid-template-columns:1fr}}
 .apply small.pill{display:inline-block;width:auto;vertical-align:middle}.apply #apBack0 .ic,.apply #asBack .ic{transform:scaleX(-1)}
+/* admin applications queue: filters, history, document list editor */
+.apfilt{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.apfilt input{flex:1 1 220px;min-width:0}.apfilt select{flex:0 1 180px}
+.aphist{list-style:none;padding:0;margin:10px 0 0}.aphist li{display:grid;grid-template-columns:150px 1fr;gap:2px 12px;padding:8px 0;border-top:1px solid var(--marble-2);font-size:13.5px}.aphist li:first-child{border-top:0}
+.aphist time{color:var(--mute);font-size:12.5px}.aphist small{grid-column:2;color:var(--mute)}
+@media (max-width:600px){.aphist li{grid-template-columns:1fr}.aphist small{grid-column:1}}
+.dedoc{padding:12px}.dechips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dechips .check,.dedoc .rowbtns .check{margin:0;padding:6px 10px}
+.updoc{width:100%;height:70vh;border:0;border-radius:12px;margin-top:10px;background:#f4f4f4}
+.apfilt input,.apfilt select{height:42px;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:14.5px;color:var(--ink)}.apfilt input:focus,.apfilt select:focus{outline:none;border-color:var(--navy)}

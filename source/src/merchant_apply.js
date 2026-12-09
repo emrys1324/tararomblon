@@ -133,3 +133,40 @@ async function merchantApplyStatus(ref, email) {
   $('#asGo').onclick = go; $('#asE').onkeydown = ev => { if (ev.key === 'Enter') go(); };
   if (ref && email) go();
 }
+/* "Update my application": opened from the needs-info email (#fix=token). Shows only what Super Admin asked for. */
+async function merchantApplyFix(token) {
+  const root = $('#root'); window.scrollTo(0, 0); loading(true, 'Opening…'); let F;
+  try { F = await api('applyFix', { token }); loading(false); }
+  catch (x) { loading(false); root.innerHTML = `<div class="login apply"><div class="lmark">${ic('info', 34)}</div><h2>Can't open this link</h2><p class="meta">${esc(x.message)}</p><button class="btn navy full mt" type="button" id="fxSt">Check application status</button><button class="btn ghost full mt" type="button" id="fxIn">Back to log in</button></div>`;
+    $('#fxSt').onclick = () => merchantApplyStatus('', ''); $('#fxIn').onclick = () => merchantLogin(AP.onDone); return; }
+  const v = F.values, ups = {}, has = g => F.items.some(i => i.key === 'field:' + g), docs = F.items.filter(i => i.key.indexOf('doc:') === 0);
+  const draw = err => {
+    root.innerHTML = `<div class="login apply"><h2>Update your application</h2><p class="meta">${esc(F.businessName)} · ${esc(F.ref)}. Only these items can be changed; everything else you sent is kept.</p>
+      ${F.note ? `<div class="warn mt"><b>Note from our team:</b> ${esc(F.note)}</div>` : ''}
+      ${has('location') ? `<div class="acard mt"><h3>Location</h3><div class="field"><label for="fxTown">Town</label><select id="fxTown">${ISLANDS.map(g => `<optgroup label="${esc(g.name)}">${g.towns.map(t => `<option ${v.town === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+        <div class="field mt"><label for="fxBr">Barangay</label><input id="fxBr" value="${esc(v.barangay)}"></div><div class="field mt"><label for="fxAd">Street / sitio</label><input id="fxAd" value="${esc(v.address)}"></div><div class="field mt"><label for="fxLm">Landmark</label><input id="fxLm" value="${esc(v.landmark)}"></div>
+        <div class="field mt"><label>Map pin</label><div id="fxMap"></div><div class="hint">${v.lat ? ic('pin', 14) + ' ' + esc(v.pinName || v.lat + ', ' + v.lng) : 'Search your business or a place near it.'}</div></div></div>` : ''}
+      ${has('business') ? `<div class="acard mt"><h3>Business details</h3><div class="field"><label for="fxN">Business name</label><input id="fxN" value="${esc(v.businessName)}"></div>
+        <div class="field mt"><label for="fxF">How is it registered?</label><select id="fxF">${F.forms.map(f => `<option value="${f[0]}" ${v.bizForm === f[0] ? 'selected' : ''}>${esc(f[1])}</option>`).join('')}</select></div>
+        <div class="grid2"><div class="field mt"><label for="fxR">DTI / SEC / CDA no.</label><input id="fxR" value="${esc(v.registration)}"></div><div class="field mt"><label for="fxP">Business permit no.</label><input id="fxP" value="${esc(v.permits)}"></div></div>
+        <div class="field mt"><label for="fxZ">People working in it</label><select id="fxZ">${F.sizes.map(f => `<option value="${f[0]}" ${v.size === f[0] ? 'selected' : ''}>${esc(f[1])}</option>`).join('')}</select></div></div>` : ''}
+      ${has('description') ? `<div class="acard mt"><h3>Description</h3><div class="field"><label for="fxD">Tell travellers about it</label><textarea id="fxD" rows="4" maxlength="1500">${esc(v.description)}</textarea></div><div class="field mt"><label for="fxW">Facebook page or website</label><input id="fxW" value="${esc(v.website)}"></div></div>` : ''}
+      ${has('contact') ? `<div class="acard mt"><h3>Contact person</h3><div class="field"><label for="fxC">Full name</label><input id="fxC" value="${esc(v.contactName)}"></div><div class="field mt"><label for="fxPo">Role</label><input id="fxPo" value="${esc(v.position)}"></div><div class="field mt"><label for="fxM">Mobile number</label><input id="fxM" value="${esc(v.phone)}" inputmode="tel"></div></div>` : ''}
+      ${docs.length ? `<h3 class="mt">Documents to upload again</h3>${docs.map(d => { const k = d.key.slice(4), u = ups[k]; return `<div class="apdoc ${u ? 'ok' : ''}"><div><b>${esc(d.label)}</b>${u ? `<div class="hint">${ic('check', 13)} ${esc(u.name)}</div>` : ''}</div><label class="btn ghost sm">${ic(u ? 'upload' : 'camera', 15)} ${u ? 'Replace' : 'Upload'}<input type="file" accept="image/*,application/pdf" data-fxdoc="${k}" hidden></label></div>`; }).join('')}` : ''}
+      <div class="err" id="fxErr" role="alert">${esc(err || '')}</div><button class="btn navy full mt" type="button" id="fxGo">Send updates</button></div>`;
+    const keep = () => { const g = id => $('#' + id) ? $('#' + id).value.trim() : undefined, set = (k, id) => { const x = g(id); if (x !== undefined) v[k] = x; };
+      set('town', 'fxTown'); set('barangay', 'fxBr'); set('address', 'fxAd'); set('landmark', 'fxLm'); set('businessName', 'fxN'); set('bizForm', 'fxF'); set('registration', 'fxR'); set('permits', 'fxP'); set('size', 'fxZ');
+      set('description', 'fxD'); set('website', 'fxW'); set('contactName', 'fxC'); set('position', 'fxPo'); set('phone', 'fxM'); };
+    if (has('location')) placeSearch('fxMap', { placeholder: 'Search your business or a nearby place', near: { lat: 12.4, lng: 122.2 }, onPick: f => { keep(); Object.assign(v, { lat: f.lat, lng: f.lng, pinName: f.name || f.address }); draw(); } });
+    root.querySelectorAll('[data-fxdoc]').forEach(inp => inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; keep(); loading(true, 'Uploading…');
+      try { let url; if (f.type === 'application/pdf') { if (f.size > 3.4 * 1024 * 1024) throw new Error('That PDF is too large (max 3.4 MB). Take a photo instead.'); url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }); }
+        else if (/^image\//.test(f.type)) url = await resizeImage(f, 1800); else throw new Error('Upload a photo or a PDF.');
+        const r = await api('applyUpload', { email: F.email, key: inp.dataset.fxdoc, dataUrl: url }); ups[inp.dataset.fxdoc] = { upId: r.upId, name: f.name.slice(0, 60) }; loading(false); draw(); }
+      catch (x) { loading(false); draw(x.message); } });
+    $('#fxGo').onclick = async () => { keep(); const miss = docs.filter(d => !ups[d.key.slice(4)]); if (miss.length) return ($('#fxErr').textContent = 'Upload your ' + miss.map(d => d.label).join(', ') + '.');
+      const dd = {}; Object.keys(ups).forEach(k => dd[k] = ups[k].upId); loading(true, 'Sending…');
+      try { const r = await api('applyFixSave', { token, data: v, docs: dd }); loading(false); try { history.replaceState(null, '', location.pathname); } catch (e) { } toast('Thanks! We will review your updates.'); merchantApplyStatus(r.ref, r.email); }
+      catch (x) { loading(false); $('#fxErr').textContent = x.message; } };
+  };
+  draw();
+}
