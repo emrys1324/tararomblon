@@ -669,7 +669,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261209043234';
+var BUILD_ID = '20261209050406';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2370,7 +2370,7 @@ function createCore(env) {
     }
     var it = p.kind === 'store' ? Pricing.store(cat, who.bizId) || biz(cat, who.bizId) : findListing(cat, p.kind, p.id, who.bizId);
     if (!it) err('Listing not found.');
-    if (p.remove) it.photo = '';
+    if (p.remove) { it.photo = ''; if (p.kind === 'store') { var zb = biz(cat, who.bizId); if (zb) zb.photo = ''; } }   /* the cover can sit on the store or the business: clear both */
     else { if (!p.dataUrl) err('Choose a photo.'); it.photo = (await env.files.save(p.dataUrl, who.bizId + '-' + (p.id || 'logo'), false)).url; }
     await env.db.kvPut('catalog', cat); return { photo: it.photo };
   };

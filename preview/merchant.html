@@ -1289,6 +1289,19 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 #apDocs .apdoc{grid-template-columns:56px minmax(0,1fr) auto auto auto}.apclose{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--marble-2)}.apclose:first-of-type{border-top:0}.apclose small{display:block;color:var(--mute);font-size:12.5px}.apclose p{margin:4px 0 0;font-size:14px}
 /* Admin: latest data could not be loaded */
 .loaderr{display:flex;gap:12px;align-items:center;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fdecec;border:1px solid #f3b4b4;color:#8a1f1f}.loaderr>div{flex:1;min-width:0}.loaderr .hint{display:block;margin-top:2px;color:#a14a4a;overflow-wrap:anywhere}.loaderr .btn{flex:none}
+/* Store profile: add / change / remove under the logo and cover photo */
+.pfphbtns{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;margin-top:10px}.pfphb{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.pfphb .btn{display:inline-flex;align-items:center;gap:6px}
+@media (max-width:640px){.pfphbtns{grid-template-columns:110px minmax(0,1fr)}.pfphb.pflg{flex-direction:column}.pfphb.pflg .btn{width:100%;justify-content:center;padding-left:6px;padding-right:6px}}
+/* Booking calendar: title row stays put while scrolling; block / unblock */
+#phero.frz{position:sticky;top:var(--hh,64px);z-index:14;background:var(--marble);margin:-10px -6px 12px;padding:10px 6px 2px;box-shadow:0 8px 12px -12px rgba(19,48,90,.35)}#phero.frz .hubhead{margin-bottom:10px}
+.rcblkbtn{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.rkind.blk{color:#5f6676}.mli.blk i{background:#e7e2d9;border:1px solid #c9c2b5}
+.bmrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--marble-2)}.bmrow b{display:block}.bmrow span{font-size:13.5px;color:var(--mute)}
+@media(max-width:760px){#phero.frz{margin:-10px -16px 12px;padding:8px 16px 2px}#phero.frz .hubhead h1{font-size:20px}#phero.frz .hubhead .crumb{display:none}#phero.frz .hubact{width:100%}#phero.frz .rcblkbtn{order:-1;width:100%;justify-content:center}}
+/* Store profile: vehicle pick-up & drop-off on Google Maps */
+.pfpd{border-top:1px solid var(--marble-2);padding-top:12px}.pfpd h4{display:flex;align-items:center;gap:6px;margin:0;font-size:15.5px;color:var(--ink)}
+.pfgmap iframe{display:block;width:100%;height:180px;border:0;border-radius:12px;margin-top:8px;background:var(--marble)}.pfgpin{font-size:13px;color:var(--mute);margin-top:6px}.pfgpin.none{font-style:italic}.pfgpin a,.pfgpin .link{color:var(--coral-d);font-weight:600}
+.pfloc.nomap{grid-template-columns:minmax(0,1fr)}.pfloc.nomap .pfmap{display:none}
 
 </style>
 </head>
@@ -1985,7 +1998,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261209043234';
+var BUILD_ID = '20261209050406';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3686,7 +3699,7 @@ function createCore(env) {
     }
     var it = p.kind === 'store' ? Pricing.store(cat, who.bizId) || biz(cat, who.bizId) : findListing(cat, p.kind, p.id, who.bizId);
     if (!it) err('Listing not found.');
-    if (p.remove) it.photo = '';
+    if (p.remove) { it.photo = ''; if (p.kind === 'store') { var zb = biz(cat, who.bizId); if (zb) zb.photo = ''; } }   /* the cover can sit on the store or the business: clear both */
     else { if (!p.dataUrl) err('Choose a photo.'); it.photo = (await env.files.save(p.dataUrl, who.bizId + '-' + (p.id || 'logo'), false)).url; }
     await env.db.kvPut('catalog', cat); return { photo: it.photo };
   };
@@ -5386,7 +5399,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261209043234';
+const APP_BUILD = '20261209050406';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -7536,28 +7549,40 @@ window.addEventListener('resize', () => { clearTimeout(window._rcT); window._rcT
 /* ---------- Store profile ---------- */
 const CUISINES = ['Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEATURES = ['Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
 const RCATS = ['Scooter rental', 'Car rental', 'Rooms', 'Whole homes', 'Beachfront', 'Island tours', 'Long stays', 'Budget stays'], RFEATS = ['Free port pickup', '24/7 roadside help', 'Self check-in', 'Pet-friendly rooms', 'Pay cash at pickup'];
+/* remove the store logo or cover photo (saved right away) */
+async function pfRemove(kind) {
+  if (!confirm(kind === 'logo' ? 'Remove your store logo? Customers will see your store\'s first letter instead.' : 'Remove your cover photo? Customers will see a plain banner until you add a new one.')) return;
+  loading(true, 'Removing…');
+  try { await api('mPhoto', { token: MP.token, kind, id: kind === 'store' ? 'store' : undefined, remove: true }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast(kind === 'logo' ? 'Logo removed' : 'Cover photo removed'); vProfile(); }
+  catch (x) { loading(false); toast(x.message); }
+}
 async function vProfile() {
   const food = !!hubF(), F = hubF() || {}; let info; $('#pbody').innerHTML = '<p class="meta">Loading…</p>';
   try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
-  const z = info.business, P = MP.prof = MP.prof && MP.prof.id === z.id ? MP.prof : { id: z.id, name: z.name || '', tagline: z.tagline || '', priceRange: z.priceRange || 0, cuisines: (z.cuisines || []).slice(), features: (z.features || []).slice(), phone: z.phone || '', email: z.email || '', facebook: z.facebook || '', address: z.address || '', landmark: z.landmark || '', minOrder: F.minOrder || '', pickup: z.rentalPickup || '' };
+  const z = info.business, P = MP.prof = MP.prof && MP.prof.id === z.id ? MP.prof : { id: z.id, name: z.name || '', tagline: z.tagline || '', priceRange: z.priceRange || 0, cuisines: (z.cuisines || []).slice(), features: (z.features || []).slice(), phone: z.phone || '', email: z.email || '', facebook: z.facebook || '', address: z.address || '', landmark: z.landmark || '', minOrder: F.minOrder || '', pickup: z.rentalPickup || '', pickupAt: z.rentalPickupAt || null, ret: z.rentalReturn || '', retAt: z.rentalReturnAt || null, same: !z.rentalReturn };
   const cover = F.photo || z.photo || '', U = food ? [] : rhUnits(), fromP = k => { const L = U.filter(u => u.kind === k).map(u => +(k === 'rental' ? u.it.dailyRate : u.it.rate) || 0).filter(Boolean); return L.length ? Math.min(...L) : 0; };
   const subLine = () => food ? [z.prepMin != null ? z.prepMin + '–' + (+z.prepMin + 15) + ' min' : '', F.minOrder ? 'Min ' + peso(F.minOrder) : '', z.town || ''] : [fromP('rental') ? 'Vehicles from ' + peso(fromP('rental')) + '/day' : '', fromP('stay') ? 'Rooms from ' + peso(fromP('stay')) : '', z.town || ''];
   $('#hubAct').innerHTML = `<button class="btn ghost" onclick="window.open('${esc((window.APPS && APPS.app) || 'https://app.tararomblon.com')}/#food/${esc(z.id)}','_blank')">Preview store page</button><button class="btn" id="pfSave">Save changes</button>`;
   const chips = (list, sel, key) => list.map(c => `<button type="button" class="pchip ${sel.includes(c) ? 'on' : ''}" data-${key}="${esc(c)}">${esc(c)}</button>`).join('');
   const prevCard = () => `<div class="pfprev"><div class="pfcover">${cover ? `<img src="${esc(cover)}" alt="">` : '<span>Cover photo</span>'}</div><div class="pfrow"><span class="pflogo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : esc((P.name || '?').charAt(0))}</span><div><b>${esc(P.name || 'Your store')}</b><span>${esc([P.priceRange ? '₱'.repeat(P.priceRange) : '', ...P.cuisines].filter(Boolean).join(' · ') || 'Add a price range and categories')}</span><span>${esc(subLine().filter(Boolean).join(' · '))}</span></div></div></div>`;
   $('#pbody').innerHTML = `<div class="pfgrid"><div>
-    <div class="acard"><h3>Logo &amp; cover photo</h3><div class="pfphotos"><label class="pfdrop logo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : `<span>${ic('upload', 18)}<b>Logo</b><small>Square, 500 px+</small></span>`}<input type="file" accept="image/*" data-pfup="logo"></label>
-      <label class="pfdrop cover">${cover ? `<img src="${esc(cover)}" alt="">` : `<span>${ic('upload', 18)}<b>Cover photo</b><small>Your best dish or storefront · landscape 1600 × 900 px, no text on it</small></span>`}<input type="file" accept="image/*" data-pfup="store"></label></div>
-      <p class="hint">Tap a box to change it. Photos save right away.</p></div>
+    <div class="acard"><h3>Logo &amp; cover photo</h3><div class="pfphotos"><label class="pfdrop logo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : `<span>${ic('upload', 18)}<b>Logo</b><small>Square, 500 px+</small></span>`}<input type="file" accept="image/*" data-pfup="logo" id="pfUpLogo"></label>
+      <label class="pfdrop cover">${cover ? `<img src="${esc(cover)}" alt="">` : `<span>${ic('upload', 18)}<b>Cover photo</b><small>Your best dish or storefront · landscape 1600 × 900 px, no text on it</small></span>`}<input type="file" accept="image/*" data-pfup="store" id="pfUpCover"></label></div>
+      <div class="pfphbtns"><div class="pfphb pflg"><button type="button" class="btn sm" onclick="$('#pfUpLogo').click()">${ic(z.logo ? 'camera' : 'plus', 15)} ${z.logo ? 'Change logo' : 'Add logo'}</button>${z.logo ? `<button type="button" class="btn ghost sm danger" onclick="pfRemove('logo')">Remove</button>` : ''}</div>
+        <div class="pfphb pfcv"><button type="button" class="btn sm" onclick="$('#pfUpCover').click()">${ic(cover ? 'camera' : 'plus', 15)} ${cover ? 'Change cover photo' : 'Add cover photo'}</button>${cover ? `<button type="button" class="btn ghost sm danger" onclick="pfRemove('store')">Remove</button>` : ''}</div></div>
+      <p class="hint">Photos save right away.</p></div>
     <div class="acard"><h3>Basic information</h3><div class="pfname"><div class="field"><label>Store name (as shown in app)</label><input id="pfN" maxlength="80" value="${esc(P.name)}"></div>
       <div class="field"><label>Price range</label><div class="seg pfprice">${[1, 2, 3].map(n => `<button type="button" class="${P.priceRange === n ? 'on' : ''}" data-pfpr="${n}">${'₱'.repeat(n)}</button>`).join('')}</div></div></div>
       <div class="field mt"><label>Short description</label><textarea id="pfT" rows="2" maxlength="120">${esc(P.tagline)}</textarea><span class="hint">Up to 120 characters. Shown under your name.</span></div>
       <div class="field mt"><label>Categories customers can find you under (pick up to 3)</label><div class="pchips">${chips(food ? CUISINES : RCATS, P.cuisines, 'pfc')}</div></div>
       <div class="field mt"><label>Store features</label><div class="pchips">${chips(food ? FEATURES : RFEATS, P.features, 'pff')}</div></div></div>
-    <div class="acard"><h3>Location &amp; pick-up</h3><div class="pfloc"><div><div class="field"><label>Store address</label><input id="pfA" maxlength="160" value="${esc(P.address)}" placeholder="Street, barangay, town"></div>
+    <div class="acard"><h3>Location &amp; pick-up</h3><div class="pfloc ${food ? '' : 'nomap'}"><div><div class="field"><label>Store address</label><input id="pfA" maxlength="160" value="${esc(P.address)}" placeholder="Street, barangay, town"></div>
       <div class="field mt"><label>${food ? 'Pick-up instructions for riders' : 'Directions for customers'}</label><input id="pfL" maxlength="160" value="${esc(P.landmark)}" placeholder="${food ? 'e.g. Beside the pharmacy, use the side door' : 'e.g. Blue gate beside the pharmacy, 2 min walk from the port'}"></div>
-      ${food ? '' : `<div class="field mt"><label>Pick-up location for vehicles</label><input id="pfPk" maxlength="200" value="${esc(P.pickup)}" placeholder="e.g. Our office, or San Agustin Port"></div>`}
-      <div class="row2 mt" ${food ? '' : 'hidden'}><div class="field"><label>Delivery area</label><button class="btn ghost full" type="button" onclick="MP.tab='settings';MP.sset='delivery';render()">Up to ${Math.max(0, ...Pricing.bands(F).map(b => +b.upToKm || 0)) || '–'} km · edit fees</button></div><div class="field"><label>Minimum order (₱)</label><input id="pfM" type="number" min="0" value="${esc(P.minOrder)}" placeholder="No minimum"></div></div></div>
+      ${!food && rhHas('rental') ? `<div class="pfpd mt"><h4>${ic('pin', 16)} Vehicle pick-up &amp; drop-off</h4><p class="hint">Search the place on Google Maps so customers get the exact pin, then adjust the name they see.</p>
+        <div class="field mt"><label>Pick-up location *</label><div id="pfPkS" class="mapsearch"></div><input id="pfPk" class="mt" maxlength="200" value="${esc(P.pickup)}" placeholder="Name customers see, e.g. Our shop, beside San Agustin Port"><div class="pfgmap" id="pfPkMap"></div></div>
+        <label class="tog mt"><input type="checkbox" id="pfSame" ${P.same ? 'checked' : ''}> Drop-off at the same place</label>
+        <div class="field mt" id="pfRrBox" style="${P.same ? 'display:none' : ''}"><label>Drop-off location</label><div id="pfRrS" class="mapsearch"></div><input id="pfRr" class="mt" maxlength="200" value="${esc(P.ret)}" placeholder="Name customers see, e.g. Romblon Port terminal"><div class="pfgmap" id="pfRrMap"></div></div></div>` : ''}
+      <div class="row2 mt" style="${food ? '' : 'display:none'}"><div class="field"><label>Delivery area</label><button class="btn ghost full" type="button" onclick="MP.tab='settings';MP.sset='delivery';render()">Up to ${Math.max(0, ...Pricing.bands(F).map(b => +b.upToKm || 0)) || '–'} km · edit fees</button></div><div class="field"><label>Minimum order (₱)</label><input id="pfM" type="number" min="0" value="${esc(P.minOrder)}" placeholder="No minimum"></div></div></div>
       <div class="pfmap">${F.lat && F.lng ? `<iframe title="Store location" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${+F.lng - 0.01}%2C${+F.lat - 0.006}%2C${+F.lng + 0.01}%2C${+F.lat + 0.006}&amp;layer=mapnik&amp;marker=${+F.lat}%2C${+F.lng}"></iframe>` : '<span>Map pin not set</span>'}<small>Your pin is set by Tara Romblon. Message us if it needs moving.</small></div></div></div></div>
     <div><div class="acard"><h3>How customers see you</h3><div id="pfPrev">${prevCard()}</div></div>
     <div class="acard"><h3>Contact details</h3><div class="field"><label>Store phone (for riders &amp; support)</label><input id="pfP" type="tel" maxlength="30" value="${esc(P.phone)}" placeholder="+63 9XX XXX XXXX"></div>
@@ -7565,14 +7590,25 @@ async function vProfile() {
       <div class="field mt"><label>Facebook or Instagram page (optional)</label><input id="pfFb" maxlength="160" value="${esc(P.facebook)}" placeholder="facebook.com/yourstore"></div></div>
     <div class="acard"><h3>Business documents</h3><p class="hint">Needed to stay listed and receive payouts. Kept private; only Tara Romblon sees them.</p><div id="pfDocs"><p class="meta">Loading…</p></div></div></div></div>
     <div class="err" id="pfErr"></div>`;
-  const sync = () => { if ($('#pfPk')) P.pickup = $('#pfPk').value; P.name = $('#pfN').value; P.tagline = $('#pfT').value; P.address = $('#pfA').value; P.landmark = $('#pfL').value; P.minOrder = $('#pfM').value; P.phone = $('#pfP').value; P.email = $('#pfE').value; P.facebook = $('#pfFb').value; $('#pfPrev').innerHTML = prevCard(); };
+  const sync = () => { if ($('#pfPk')) P.pickup = $('#pfPk').value; if ($('#pfRr')) P.ret = $('#pfRr').value; P.name = $('#pfN').value; P.tagline = $('#pfT').value; P.address = $('#pfA').value; P.landmark = $('#pfL').value; P.minOrder = $('#pfM').value; P.phone = $('#pfP').value; P.email = $('#pfE').value; P.facebook = $('#pfFb').value; $('#pfPrev').innerHTML = prevCard(); };
   document.querySelectorAll('#pbody input:not([type=file]),#pbody textarea').forEach(i => i.oninput = sync);
   document.querySelectorAll('[data-pfpr]').forEach(b => b.onclick = () => { P.priceRange = P.priceRange === +b.dataset.pfpr ? 0 : +b.dataset.pfpr; document.querySelectorAll('[data-pfpr]').forEach(x => x.classList.toggle('on', +x.dataset.pfpr === P.priceRange)); sync(); });
   document.querySelectorAll('[data-pfc]').forEach(b => b.onclick = () => { const c = b.dataset.pfc; if (P.cuisines.includes(c)) P.cuisines = P.cuisines.filter(x => x !== c); else if (P.cuisines.length >= 3) return toast('Pick up to 3 categories'); else P.cuisines.push(c); b.classList.toggle('on', P.cuisines.includes(c)); sync(); });
   document.querySelectorAll('[data-pff]').forEach(b => b.onclick = () => { const c = b.dataset.pff; P.features = P.features.includes(c) ? P.features.filter(x => x !== c) : P.features.concat([c]); b.classList.toggle('on', P.features.includes(c)); });
   document.querySelectorAll('[data-pfup]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; loading(true, 'Uploading…'); try { await api('mPhoto', { token: MP.token, kind: inp.dataset.pfup, id: inp.dataset.pfup === 'store' ? 'store' : undefined, dataUrl: await resizeImage(f, inp.dataset.pfup === 'logo' ? 600 : 1600) }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Photo updated'); sync(); vProfile(); } catch (x) { loading(false); toast(x.message); } });
-  $('#pfSave').onclick = async () => { sync(); if (!P.name.trim()) { $('#pfErr').textContent = 'Enter your store name.'; return; } loading(true, 'Saving…');
-    try { await api('mSaveStore', { token: MP.token, fields: { name: P.name.trim(), tagline: P.tagline.trim(), priceRange: P.priceRange, cuisines: P.cuisines, features: P.features, address: P.address.trim(), landmark: P.landmark.trim(), minOrder: food ? P.minOrder : undefined, phone: P.phone.trim(), email: P.email.trim(), facebook: P.facebook.trim(), rentalPickup: food ? undefined : P.pickup.trim() } });
+  if ($('#pfPk')) {   /* rentals: pick-up and drop-off on Google Maps (OpenStreetMap search if Google is unavailable) */
+    const near = P.pickupAt || (F.lat ? { lat: +F.lat, lng: +F.lng } : { lat: 12.5714, lng: 122.1291 });
+    const label = f => f.address && !f.address.startsWith(f.name) ? f.name + ', ' + f.address.split(',').slice(0, 2).join(',').trim() : f.address || f.name;
+    const map = (id, g) => { $('#' + id).innerHTML = g ? `<iframe title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${g.lat},${g.lng}&amp;z=16&amp;output=embed"></iframe><div class="pfgpin">${ic('pin', 14)} Pinned · <a href="${mapsUrl(g.lat, g.lng)}" target="_blank" rel="noopener">Open in Google Maps</a> · <button type="button" class="link" data-unpin="${id}">Remove pin</button></div>` : '<div class="pfgpin none">Not pinned on the map yet. Search above to pin it.</div>';
+      const u = $('#' + id + ' [data-unpin]'); if (u) u.onclick = () => { if (id === 'pfPkMap') P.pickupAt = null; else P.retAt = null; map(id, null); }; };
+    map('pfPkMap', P.pickupAt); map('pfRrMap', P.retAt);
+    placeSearch('pfPkS', { near, placeholder: 'Search the pick-up place on Google Maps', onPick: f => { P.pickupAt = { lat: f.lat, lng: f.lng }; $('#pfPk').value = label(f).slice(0, 200); sync(); map('pfPkMap', P.pickupAt); } });
+    placeSearch('pfRrS', { near, placeholder: 'Search the drop-off place on Google Maps', onPick: f => { P.retAt = { lat: f.lat, lng: f.lng }; $('#pfRr').value = label(f).slice(0, 200); sync(); map('pfRrMap', P.retAt); } });
+    $('#pfSame').onchange = e => { P.same = e.target.checked; $('#pfRrBox').style.display = P.same ? 'none' : ''; };
+  }
+  $('#pfSave').onclick = async () => { sync(); if (!P.name.trim()) { $('#pfErr').textContent = 'Enter your store name.'; return; }
+    if ($('#pfPk') && !P.pickup.trim()) { $('#pfErr').textContent = 'Enter where customers pick up your vehicles.'; return; } loading(true, 'Saving…');
+    try { await api('mSaveStore', { token: MP.token, fields: { name: P.name.trim(), tagline: P.tagline.trim(), priceRange: P.priceRange, cuisines: P.cuisines, features: P.features, address: P.address.trim(), landmark: P.landmark.trim(), minOrder: food ? P.minOrder : undefined, phone: P.phone.trim(), email: P.email.trim(), facebook: P.facebook.trim(), ...($('#pfPk') ? { rentalPickup: P.pickup.trim(), rentalPickupAt: P.pickupAt || null, rentalReturn: P.same ? '' : P.ret.trim(), rentalReturnAt: P.same ? null : P.retAt || null } : {}) } });
       const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); MP.prof = null; loading(false); toast('Store profile saved'); vProfile(); } catch (x) { loading(false); $('#pfErr').textContent = x.message; toast(x.message); } };
   try { const d = (await api('mDocs', { token: MP.token })).docs, S = { verified: ['ok', 'Verified'], onfile: ['ok', 'On file'], checking: ['warn', 'Being checked'], rejected: ['bad', 'Upload again'], missing: ['bad', 'Missing'] }, soon = x => x.exp && x.exp <= Pricing.phDate(new Date(Date.now() + 60 * 864e5).toISOString());
     $('#pfDocs').innerHTML = d.map(x => { const s = soon(x) ? ['warn', x.exp < Pricing.phDate() ? 'Expired' : 'Renew soon'] : S[x.status] || S.missing; return `<div class="pfdoc"><div><b>${esc(x.name)}</b><span class="hint">${x.status === 'rejected' ? 'Tara Romblon: ' + esc(x.note || 'please upload it again') : x.status === 'missing' ? 'Not uploaded yet' : x.exp ? 'Expires ' + esc(fmtD(x.exp)) : x.at ? 'Uploaded ' + esc(fmtD(Pricing.phDate(x.at))) : ''}</span></div><span class="hbadge ${s[0]}">${s[1]}</span></div>`; }).join('') + `<button class="btn ghost full mt" id="pfUp">Upload document</button>`;
@@ -7688,6 +7724,7 @@ function rhRender() {
   document.body.classList.add('hub');
   $('#root').innerHTML = `<div class="ptabs hubnav">${nav.map(([g, items]) => `<div class="pgrp">${g}</div>` + items.map(t => `<button class="${MP.tab === t[0] || (MP.tab === 'handover' && t[0] === 'bookings') ? 'on' : ''}" ${t[3] ? `data-bn="${t[3]}"` : ''} ${t[4] ? `data-short="${t[4]}"` : ''} onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${badge(t[0]) ? ` <i>${badge(t[0])}</i>` : ''}</button>`).join('')).join('')}</div><div id="phero"></div><div id="pbody"></div>`;
   const h = RH_HEAD[MP.tab];
+  $('#phero').classList.toggle('frz', MP.tab === 'calendar');   /* the calendar's title row and buttons stay on screen while scrolling */
   if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / ${h[0]}</div><h1>${h[1] || rhNoun()}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
   ({ home: rhHome, calendar: rhCalendar, bookings: rhBookings, handover: rhHandover, messages: vMessages, units: rhUnitsPage, rules: rhRules, profile: vProfile, promos: rhPromos, ads: vAds, reviews: vReviews,
     earnings: rhEarnings, reports: vReports, staff: () => vStaff(true), settings: () => vHubSettings(true) })[MP.tab]();
@@ -7764,11 +7801,39 @@ function rhExtSide(i) { const x = (window._rcExt || [])[i]; if (!x) return; cons
     <p class="meta">${ago == null ? 'Not synced yet.' : 'Last synced ' + (ago < 1 ? 'just now' : ago < 60 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago') + '.'}${st.error ? ' <span class="neg">Sync problem: ' + esc(st.error) + '</span>' : ''}</p>
     <div class="row2 mt"><button class="btn ghost" onclick="rhIcal(true)">Sync now</button><button class="btn ghost" onclick="MP.tab='settings';MP.hset='sync';render()">Calendar sync</button></div>`;
   if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+/* ---- block / unblock dates (Merchant Admin) ---- */
+const rcBlockBtn = () => `<button class="btn sm rcblkbtn" id="rcBlock">${ic('cal', 15)} Block / unblock dates</button>`;
+const rcBlockUnits = () => { MP.cal = MP.cal || {}; return rhUnits().filter(u => u.kind !== 'tour').map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })); };
+const rcBlkRange = (b, kind) => { const last = addD(b.end.slice(0, 10), -1), one = last === b.start.slice(0, 10); return fmtD(b.start.slice(0, 10)).replace(/, \d{4}$/, '') + (one ? '' : ' – ' + fmtD(last).replace(/, \d{4}$/, '')) + (kind === 'stay' ? (one ? ' (1 night)' : '') : ''); };
+async function rcUnblock(uid, bid, after) {
+  const u = rhUnits().find(x => x.it.id === uid), b = ((MP.blocks || {})[uid] || []).find(x => x.id === bid); if (!u || !b) return toast('That block was already removed.');
+  if (!confirm('Unblock ' + rcBlkRange(b, u.kind) + ' for ' + u.it.name + '? Customers can book these dates again.')) return;
+  loading(true, 'Unblocking…');
+  try { const r = await api('mUnblock', { token: MP.token, stayId: uid, id: bid }); MP.blocks[uid] = r.blocks; loading(false); toast('Dates unblocked. Customers can book them again.'); if (after) after(); else rhCalendar(); }
+  catch (x) { loading(false); toast(x.message); }
+}
+function rhBlkSide(key) { const [uid, bid] = String(key).split('|'), u = rhUnits().find(x => x.it.id === uid), b = ((MP.blocks || {})[uid] || []).find(x => x.id === bid); if (!u || !b) return;
+  $('#gcSide').innerHTML = `<span class="rkind blk">BLOCKED</span><h3>${esc(b.note || 'Blocked dates')}</h3><p class="meta">${esc(u.it.name)}</p>
+    <div class="gcfacts"><div><span>${u.kind === 'stay' ? 'Nights' : 'Days'}</span><b>${esc(rcBlkRange(b, u.kind))}</b></div><div><span>Blocked by</span><b>${esc(b.by || '–')}</b></div></div>
+    <p class="hint">Customers can't book these dates.</p>${isAdm() ? `<button class="btn full danger" onclick="rcUnblock('${esc(uid)}','${esc(bid)}')">Unblock these dates</button>` : '<p class="meta">Only the Merchant Admin can unblock dates.</p>'}`;
+  if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+/* one place for both: block new dates, and every upcoming block with an Unblock button */
+function rhBlockMgr(day) {
+  const U = rhUnits().filter(u => u.kind !== 'tour'), td = PHT(), L = [];
+  U.forEach(u => ((MP.blocks || {})[u.it.id] || []).filter(b => b.end.slice(0, 10) > td).forEach(b => L.push({ u, b })));
+  L.sort((x, y) => x.b.start.localeCompare(y.b.start));
+  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Block / unblock dates</h2><p class="meta" style="margin-top:4px">Blocked dates can't be booked by customers. Use it for repairs, maintenance, private use or bookings taken outside the app.</p>
+    <button class="btn full mt" id="bmNew">${ic('plus', 16)} Block new dates</button>
+    <div class="gcgrp mt">Blocked now and coming up · ${L.length}</div>
+    ${L.length ? L.map(({ u, b }) => `<div class="bmrow"><div><b>${esc(rcBlkRange(b, u.kind))}</b><span>${esc(u.it.name)}${b.note ? ' · ' + esc(b.note) : ''}</span></div><button class="btn ghost sm danger" data-bmun="${esc(u.it.id + '|' + b.id)}">Unblock</button></div>`).join('') : '<p class="meta">No blocked dates.</p>'}</div>`);
+  $('#bmNew').onclick = () => blockSheet(rcBlockUnits(), day && day >= td ? day : td);
+  document.querySelectorAll('[data-bmun]').forEach(x => x.onclick = () => { const [uid, bid] = x.dataset.bmun.split('|'); rcUnblock(uid, bid, () => { rhCalendar(); rhBlockMgr(day); }); });
+}
 /* every booking and block as day ranges [s, e) on the calendar */
 function rhSegs(U) { const out = [], bk = MP.bookings.filter(b => b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0);
   U.forEach(u => { const id = u.it.id;
     bk.forEach(b => b.lines.forEach(l => { if (l.itemId !== id) return; const s = rbDay(l.start); let e = rbDay(l.end); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, b, u, t: rhTone(b), label: rhName(b) + (b.status === 'Requested' ? ' (request)' : '') }); }));
-    ((MP.blocks || {})[id] || []).forEach(x => { const s = x.start.slice(0, 10); let e = x.end.slice(0, 10); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, u, t: 'blk', label: x.note || 'Blocked' }); }); });
+    ((MP.blocks || {})[id] || []).forEach(x => { const s = x.start.slice(0, 10); let e = x.end.slice(0, 10); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, u, t: 'blk', blk: x, label: x.note || 'Blocked' }); }); });
   U.forEach(u => { if (u.kind !== 'tour') out.push(...rhExt(u)); });
   window._rcExt = out.filter(x => x.t === 'ext');
   return out.sort((a, b) => a.s < b.s ? -1 : a.s > b.s ? 1 : a.e > b.e ? -1 : 1); }
@@ -7777,15 +7842,15 @@ function rhCalendar() {
   const U = rhUnits().filter(u => u.kind !== 'tour'), days = 14, d0 = MP.rcStart || PHT(), D = Array.from({ length: days }, (_, i) => Pricing.phDate(new Date(Date.parse(d0 + 'T00:00:00+08:00') + i * 864e5).toISOString())), f = MP.rcf2 || 'all';
   if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'calendar') rhCalendar(); }).catch(() => {}); }
   const fmtR = d => new Date(d + 'T00:00:00+08:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
-  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-cnav="-7">‹</button><b class="rcrange">${fmtR(D[0])} – ${fmtR(D[days - 1])}, ${D[days - 1].slice(0, 4)}</b><button class="btn ghost sm" data-cnav="7">›</button>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}${isAdm() ? '<button class="btn ghost sm" id="rcBlock">Block dates</button>' : ''}`;
+  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-cnav="-7">‹</button><b class="rcrange">${fmtR(D[0])} – ${fmtR(D[days - 1])}, ${D[days - 1].slice(0, 4)}</b><button class="btn ghost sm" data-cnav="7">›</button>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}${isAdm() ? rcBlockBtn() : ''}`;
   const bk = MP.bookings.filter(b => b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0);
   const tone = b => b.status === 'Requested' || b.status === 'Awaiting Payment' ? 'req' : R_IN.includes(b.status) ? 'use' : R_BACK.includes(b.status) || b.status === 'Completed' ? 'done' : 'conf';
   const row = u => { const id = u.it.id, segs = [];
     bk.forEach(b => b.lines.forEach(l => { if (l.itemId !== id) return; let s = rbDay(l.start), e = rbDay(l.end); if (u.kind === 'rental') e = Pricing.phDate(new Date(Date.parse(e + 'T00:00:00+08:00') + 864e5).toISOString()); if (e <= D[0] || s > D[days - 1]) return; segs.push({ s, e, b, t: tone(b), label: rhName(b) + (b.status === 'Requested' ? ' (request)' : '') }); }));
-    ((MP.blocks || {})[id] || []).forEach(x => { const e = u.kind === 'rental' ? x.end.slice(0, 10) : x.end; if (e <= D[0] || x.start > D[days - 1]) return; segs.push({ s: x.start.slice(0, 10), e, t: 'blk', label: x.note || 'Blocked' }); });
+    ((MP.blocks || {})[id] || []).forEach(x => { const e = u.kind === 'rental' ? x.end.slice(0, 10) : x.end; if (e <= D[0] || x.start > D[days - 1]) return; segs.push({ s: x.start.slice(0, 10), e, t: 'blk', u, blk: x, label: x.note || 'Blocked' }); });
     rhExt(u).forEach(x => { if (x.e <= D[0] || x.s > D[days - 1]) return; x.i = (window._rcExt2 = window._rcExt2 || []).push(x) - 1; segs.push(x); });
     const pos = d => Math.max(0, Math.min(days, D.indexOf(d) >= 0 ? D.indexOf(d) : d < D[0] ? 0 : days));
-    return `<div class="gcrow"><div class="gcname"><b>${esc(u.it.name)}</b><span>${u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' : (u.it.maxGuests ? u.it.maxGuests + ' guests · ' : '') + peso(u.it.rate) + '/night'}</span></div><div class="gctrack">${D.map(d => `<i class="${d === PHT() ? 'td' : ''}"></i>`).join('')}${segs.map(x => { const a = pos(x.s), e = pos(x.e); return e > a ? `<button class="gcbar ${x.t}" style="left:calc(${a} * var(--gcw));width:calc(${e - a} * var(--gcw) - 4px)" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx2="${x.i}"` : ''} title="${esc(x.label + (x.ext && x.ext.summary ? ' · ' + x.ext.summary : ''))}">${esc(x.label)}</button>` : ''; }).join('')}</div></div>`; };
+    return `<div class="gcrow"><div class="gcname"><b>${esc(u.it.name)}</b><span>${u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' : (u.it.maxGuests ? u.it.maxGuests + ' guests · ' : '') + peso(u.it.rate) + '/night'}</span></div><div class="gctrack">${D.map(d => `<i class="${d === PHT() ? 'td' : ''}"></i>`).join('')}${segs.map(x => { const a = pos(x.s), e = pos(x.e); return e > a ? `<button class="gcbar ${x.t}" style="left:calc(${a} * var(--gcw));width:calc(${e - a} * var(--gcw) - 4px)" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx2="${x.i}"` : x.blk ? `data-gcblk="${esc(x.u.it.id + '|' + x.blk.id)}"` : ''} title="${esc(x.label + (x.ext && x.ext.summary ? ' · ' + x.ext.summary : ''))}">${esc(x.label)}</button>` : ''; }).join('')}</div></div>`; };
   window._rcExt2 = [];
   const grp = (k, t) => U.filter(u => u.kind === k && (f === 'all' || f === k)).length ? `<div class="gcgrp">${t}</div>` + U.filter(u => u.kind === k).map(row).join('') : '';
   $('#pbody').innerHTML = `<div class="gclegend"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="blk"></span>Blocked / maintenance${rhExtOn() ? '<span class="ext"></span>Other calendars' : ''}${rcSyncChip()}</div>
@@ -7797,7 +7862,8 @@ function rhCalendar() {
   rcViewWire();
   document.querySelectorAll('[data-cnav]').forEach(x => x.onclick = () => { MP.rcStart = Pricing.phDate(new Date(Date.parse(D[0] + 'T00:00:00+08:00') + +x.dataset.cnav * 864e5).toISOString()); rhCalendar(); });
   document.querySelectorAll('[data-cf]').forEach(x => x.onclick = () => { MP.rcf2 = x.dataset.cf; rhCalendar(); });
-  if ($('#rcBlock')) $('#rcBlock').onclick = () => { MP.cal = MP.cal || {}; blockSheet(U.map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })), PHT()); };
+  if ($('#rcBlock')) $('#rcBlock').onclick = () => rhBlockMgr(PHT());
+  document.querySelectorAll('[data-gcblk]').forEach(x => x.onclick = () => rhBlkSide(x.dataset.gcblk));
 }
 
 const rcSyncChip = () => { if (!isAdm()) return ''; const I = rhIcal(), keys = rhUnits().map(rhCalKey), on = (I.stays || []).filter(x => (x.urls || []).length && keys.includes(x.id)), links = on.reduce((t, x) => t + x.urls.length, 0);
@@ -7816,34 +7882,35 @@ function rhMonth() {
   const weeks = []; for (let w = g0; w < nextMo; w = addD(w, 7)) weeks.push(Array.from({ length: 7 }, (_, i) => addD(w, i)));
   const segs = rhSegs(U), shift = n => { const [y, m] = mo.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
   const title = new Date(first + 'T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
-  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-mnav="-1">‹</button><b class="rcrange">${title}</b><button class="btn ghost sm" data-mnav="1">›</button>${mo !== td.slice(0, 7) ? '<button class="btn ghost sm" data-mnav="0">Today</button>' : ''}${isAdm() ? '<button class="btn ghost sm" id="rcBlock">Block dates</button>' : ''}`;
+  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-mnav="-1">‹</button><b class="rcrange">${title}</b><button class="btn ghost sm" data-mnav="1">›</button>${mo !== td.slice(0, 7) ? '<button class="btn ghost sm" data-mnav="0">Today</button>' : ''}${isAdm() ? rcBlockBtn() : ''}`;
   const inMo = segs.filter(x => x.b && x.s < nextMo && x.e > first), count = new Set(inMo.map(x => x.b.ref)).size, nights = inMo.reduce((t, x) => { let n = 0; for (let d = x.s < first ? first : x.s; d < x.e && d < nextMo; d = addD(d, 1)) n++; return t + n; }, 0);
   const extMo = segs.filter(x => x.t === 'ext' && x.s < nextMo && x.e > first), cap = U.length * Number(addD(nextMo, -1).slice(8)), occ = cap ? Math.round(inMo.concat(extMo).filter(x => x.t !== 'req').reduce((t, x) => { let n = 0; for (let d = x.s < first ? first : x.s; d < x.e && d < nextMo; d = addD(d, 1)) n++; return t + n; }, 0) / cap * 100) : 0;
   const LANES = matchMedia('(max-width: 760px)').matches ? 3 : 4;
   const week = W => { const a = W[0], z = addD(W[6], 1), ws = segs.filter(x => x.s < z && x.e > a), lanes = [], more = Array(7).fill(0), bars = [];
     ws.forEach(x => { const c0 = Math.max(0, W.indexOf(x.s < a ? a : x.s)), c1 = x.e >= z ? 7 : W.indexOf(x.e); let L = lanes.findIndex(r => r.every(([p, q]) => c1 <= p || c0 >= q)); if (L < 0) { lanes.push([]); L = lanes.length - 1; } lanes[L].push([c0, c1]);
       if (L >= LANES) { for (let c = c0; c < c1; c++) more[c]++; return; }
-      bars.push(`<button class="mbar ${x.t}${x.s < a ? ' cl' : ''}${x.e > z ? ' cr' : ''}" style="grid-column:${c0 + 1} / ${c1 + 1};grid-row:${L + 2}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : ''} title="${esc(x.u.it.name + ' · ' + x.label)}">${x.s >= a || c0 === 0 ? `<b>${esc(x.label)}</b><span>${esc(x.u.it.name)}</span>` : ''}</button>`); });
+      bars.push(`<button class="mbar ${x.t}${x.s < a ? ' cl' : ''}${x.e > z ? ' cr' : ''}" style="grid-column:${c0 + 1} / ${c1 + 1};grid-row:${L + 2}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : x.blk ? `data-gcblk="${esc(x.u.it.id + '|' + x.blk.id)}"` : ''} title="${esc(x.u.it.name + ' · ' + x.label)}">${x.s >= a || c0 === 0 ? `<b>${esc(x.label)}</b><span>${esc(x.u.it.name)}</span>` : ''}</button>`); });
     return `<div class="mweek" style="--ml:${LANES}">${W.map((d, i) => `<button class="mday ${d.slice(0, 7) !== mo ? 'out' : ''} ${d === td ? 'td' : ''} ${d === MP.rcDay ? 'sel' : ''}" style="grid-column:${i + 1}" data-mday="${d}"><em>${+d.slice(8)}</em>${more[i] ? `<small>+${more[i]} more</small>` : ''}</button>`).join('')}${bars.join('')}</div>`; };
   $('#pbody').innerHTML = `<div class="mtools">${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}<select id="rcUnit"><option value="">All ${rhHas('rental') && !rhHas('stay') ? 'vehicles' : rhHas('stay') && !rhHas('rental') ? 'rooms' : 'units'} (${all.filter(u => f === 'all' || u.kind === f).length})</option>${all.filter(u => f === 'all' || u.kind === f).map(u => `<option value="${esc(u.it.id)}" ${uf === u.it.id ? 'selected' : ''}>${esc(u.it.name)}</option>`).join('')}</select>
       <span class="mstats"><b>${count}</b> booking${count === 1 ? '' : 's'} · <b>${nights}</b> ${rhHas('stay') && !rhHas('rental') ? 'nights' : 'unit-days'} · <b>${occ}%</b> booked${extMo.length ? ` · <b>${extMo.length}</b> from other calendars` : ''}</span>${rcSyncChip()}</div>
     <div class="gclegend"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="done"></span>Finished <span class="blk"></span>Blocked / maintenance${rhExtOn() ? '<span class="ext"></span>Other calendars' : ''}</div>
     <div class="gcwrap"><div class="acard mcal"><div class="mhead">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>${weeks.map(week).join('')}</div><div class="acard gcside" id="gcSide"></div></div>`;
   const dayList = d => { const on = segs.filter(x => x.s <= d && x.e > d), out = segs.filter(x => x.b && x.s === d), back = segs.filter(x => x.b && (x.u.kind === 'rental' ? addD(x.e, -1) : x.e) === d && x.s !== d);
-    const li = (x, why) => `<button class="mli ${x.t}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : ''}><i></i><span><b>${esc(x.label)}</b>${esc(x.u.it.name)}${why ? ' · ' + why : ''}</span></button>`;
+    const li = (x, why) => `<button class="mli ${x.t}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : x.blk ? `data-gcblk="${esc(x.u.it.id + '|' + x.blk.id)}"` : ''}><i></i><span><b>${esc(x.label)}</b>${esc(x.u.it.name)}${why ? ' · ' + why : ''}</span></button>`;
     const pick = rhHas('stay') && !rhHas('rental') ? ['Check-ins', 'Check-outs', 'Staying'] : ['Pickups & check-ins', 'Returns & check-outs', 'Out / in-house'];
     $('#gcSide').innerHTML = `<h3>${new Date(d + 'T12:00:00+08:00').toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' })}</h3>
       ${[[pick[0], out.map(x => li(x, rhTime(x.b.lines[0].start)))], [pick[1], back.map(x => li(x, rhTime(x.b.lines[0].end)))], [pick[2], on.filter(x => !out.includes(x) && !back.includes(x)).map(x => li(x, x.t === 'blk' ? '' : x.t === 'ext' ? (x.ext.summary ? esc(x.ext.summary) + ' · ' : '') + 'until ' + fmtD(x.ext.end.slice(0, 10)).replace(/, \d{4}$/, '') : 'until ' + fmtD(x.u.kind === 'rental' ? addD(x.e, -1) : x.e).replace(/, \d{4}$/, '')))]].map(([h, l]) => `<div class="mgrp"><div class="gcgrp">${h} · ${l.length}</div>${l.join('') || '<p class="meta">None</p>'}</div>`).join('')}
-      <p class="meta">${U.length - new Set(on.map(x => x.u.it.id)).size} of ${U.length} free this day.</p>`;
-    document.querySelectorAll('#gcSide [data-gcb]').forEach(x => x.onclick = () => rhCalSide(x.dataset.gcb)); document.querySelectorAll('#gcSide [data-gcx]').forEach(x => x.onclick = () => rhExtSide(+x.dataset.gcx)); };
+      <p class="meta">${U.length - new Set(on.map(x => x.u.it.id)).size} of ${U.length} free this day.</p>${isAdm() && d >= td ? `<button class="btn ghost full" onclick="blockSheet(rcBlockUnits(), '${d}')">${ic('cal', 15)} Block this day</button>` : ''}`;
+    document.querySelectorAll('#gcSide [data-gcb]').forEach(x => x.onclick = () => rhCalSide(x.dataset.gcb)); document.querySelectorAll('#gcSide [data-gcx]').forEach(x => x.onclick = () => rhExtSide(+x.dataset.gcx)); document.querySelectorAll('#gcSide [data-gcblk]').forEach(x => x.onclick = () => rhBlkSide(x.dataset.gcblk)); };
   dayList(MP.rcDay && MP.rcDay.slice(0, 7) === mo ? MP.rcDay : mo === td.slice(0, 7) ? td : first);
   document.querySelectorAll('.mcal [data-gcb]').forEach(x => x.onclick = e => { e.stopPropagation(); document.querySelectorAll('.mbar.sel').forEach(y => y.classList.remove('sel')); document.querySelectorAll(`.mbar[data-gcb="${x.dataset.gcb}"]`).forEach(y => y.classList.add('sel')); rhCalSide(x.dataset.gcb); });
+  document.querySelectorAll('.mcal [data-gcblk]').forEach(x => x.onclick = e => { e.stopPropagation(); document.querySelectorAll('.mbar.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); rhBlkSide(x.dataset.gcblk); });
   document.querySelectorAll('.mcal [data-gcx]').forEach(x => x.onclick = e => { e.stopPropagation(); document.querySelectorAll('.mbar.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); rhExtSide(+x.dataset.gcx); });
   document.querySelectorAll('[data-mday]').forEach(x => x.onclick = () => { MP.rcDay = x.dataset.mday; document.querySelectorAll('.mday.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); dayList(MP.rcDay); if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
   document.querySelectorAll('[data-mnav]').forEach(x => x.onclick = () => { MP.rcMonth = +x.dataset.mnav ? shift(+x.dataset.mnav) : td.slice(0, 7); MP.rcDay = null; rhMonth(); });
   document.querySelectorAll('[data-cf]').forEach(x => x.onclick = () => { MP.rcf2 = x.dataset.cf; MP.rcu = ''; rhMonth(); });
   $('#rcUnit').onchange = e => { MP.rcu = e.target.value; rhMonth(); };
-  if ($('#rcBlock')) $('#rcBlock').onclick = () => blockSheet(all.map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })), MP.rcDay || td);
+  if ($('#rcBlock')) $('#rcBlock').onclick = () => rhBlockMgr(MP.rcDay || td);
   rcViewWire();
 }
 
