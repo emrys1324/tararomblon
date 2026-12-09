@@ -102,7 +102,7 @@
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
       if (/^\d{2}:\d{2}$/.test(h.open2) && /^\d{2}:\d{2}$/.test(h.close2)) { if (!(h.open2 >= z.hours[d].close && z.hours[d].close > z.hours[d].open)) err('The second shift on ' + d + ' must start after the first one ends.'); z.hours[d].open2 = h.open2; z.hours[d].close2 = h.close2; } }); }
     /* store profile & settings (Merchant Hub) */
-    var CUIS = ['Scooter rental', 'Car rental', 'Rooms', 'Whole homes', 'Beachfront', 'Island tours', 'Long stays', 'Budget stays', 'Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Free port pickup', '24/7 roadside help', 'Self check-in', 'Pet-friendly rooms', 'Pay cash at pickup', 'Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
+    var CUIS = ['Island hopping', 'Snorkeling & diving', 'Hiking', 'Adventure', 'Food & culture', 'Kayak & paddleboard', 'Private tours', 'Family-friendly', 'Scooter rental', 'Car rental', 'Rooms', 'Whole homes', 'Beachfront', 'Island tours', 'Long stays', 'Budget stays', 'Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEAT = ['Free hotel pickup', 'Life vests in all sizes', 'Eco-certified', 'Pay cash at the desk', 'Senior-friendly options', 'Free port pickup', '24/7 roadside help', 'Self check-in', 'Pet-friendly rooms', 'Pay cash at pickup', 'Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
     if (f.priceRange != null) { var pr0 = Math.floor(+f.priceRange || 0); if (pr0 < 0 || pr0 > 3) err('Choose a price range.'); if (pr0) z.priceRange = pr0; else delete z.priceRange; }
     if (Array.isArray(f.cuisines)) { var cu = f.cuisines.filter(function (c, k, a) { return CUIS.indexOf(c) >= 0 && a.indexOf(c) === k; }); if (cu.length > 3) err('Pick up to 3 categories.'); z.cuisines = cu; }
     if (Array.isArray(f.features)) z.features = f.features.filter(function (c, k, a) { return FEAT.indexOf(c) >= 0 && a.indexOf(c) === k; });
@@ -196,7 +196,7 @@
   A.mLoyverse = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); return { data: await lvData(z.id) }; };
   A.mSaveTeam = async function (p) {
     var who = await auth(p.token, 'manager'), all = await staffAll(), bid = who.bizId;
-    var team = (p.team || []).map(function (u) { return { email: low(u.email), name: str(u.name, 80), role: u.role === 'manager' ? 'manager' : 'staff', bizId: bid, phone: str(u.phone, 30) }; }).filter(function (u) { return u.email; });
+    var team = (p.team || []).map(function (u) { return { email: low(u.email), name: str(u.name, 80), role: u.role === 'manager' ? 'manager' : 'staff', bizId: bid, phone: str(u.phone, 30), job: u.role === 'manager' ? '' : (u.job === 'guide' || u.job === 'crew' ? u.job : ''), certs: str(u.certs, 120), hasJob: u.job !== undefined || u.certs !== undefined }; }).filter(function (u) { return u.email; });
     if (!team.some(function (u) { return u.email === who.email && u.role === 'manager'; })) err('You can\'t remove your own Merchant Admin access.');
     var byEmail = {}; all.forEach(function (s) { byEmail[s.email] = s; });
     team.forEach(function (u) { var o = byEmail[u.email]; if (o && !isMerchantRole(o.role) && o.role !== 'rider') err(u.email + ' is a ' + (Rules.ROLE_LABEL[o.role] || o.role) + ' account and can\'t be added to a business. Use a different email.'); });   /* riders can also work for a business */
@@ -209,10 +209,10 @@
         if (!rk.length) delete s.mtok; s.access = rk; out.push(s); return; }   /* a rider keeps the rider role; business access is added beside it */
       if (!isMerchantRole(s.role)) { out.push(s); return; }
       var keep = accessOf(s).filter(function (x) { return x.bizId !== bid; }), mine = team.filter(function (u) { return u.email === s.email; })[0];
-      if (mine) { keep = keep.concat([{ bizId: bid, role: mine.role }]); if (mine.name) s.name = mine.name; if (mine.phone) s.phone = mine.phone; if (!roleIn(s, bid)) added.push(mine); }
+      if (mine) { keep = keep.concat([{ bizId: bid, role: mine.role }]); if (mine.name) s.name = mine.name; if (mine.phone) s.phone = mine.phone; if (mine.hasJob) { s.jobs = s.jobs || {}; s.jobs[bid] = { job: mine.job, certs: mine.certs }; } if (!roleIn(s, bid)) added.push(mine); }
       if (keep.length) out.push(setAccess(s, keep));
     });
-    team.forEach(function (u) { if (!byEmail[u.email]) { out.push(setAccess({ id: u.email, email: u.email, name: u.name, phone: u.phone, tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: u.role }])); added.push(u); } });
+    team.forEach(function (u) { if (!byEmail[u.email]) { var ns = { id: u.email, email: u.email, name: u.name, phone: u.phone, tokens: [], sessEpoch: Date.parse(now()) }; if (u.hasJob) ns.jobs = (function (o) { o[bid] = { job: u.job, certs: u.certs }; return o; })({}); out.push(setAccess(ns, [{ bizId: bid, role: u.role }])); added.push(u); } });
     await env.db.replaceAll(T.staff, out);
     for (var i = 0; i < added.length; i++) await sendInvite(added[i], added[i].role, bid, who.name || who.email, !!byEmail[added[i].email]);
     return { team: teamOf(out, bid) };
@@ -240,7 +240,8 @@
     if (who.role === 'staff') list = list.filter(function (b) { return Rules.CLOSED.indexOf(b.status) < 0 || b.created.slice(0, 10) === td || String(b.updated || '').slice(0, 10) === td; });
     var Sb = Rules.stampsOf(biz(await catalog(), who.bizId)), stByEmail = {};
     if (Sb.enabled) (await env.db.all(T.cust)).forEach(function (cu) { var s0 = (cu.stamps || {})[who.bizId]; if (s0) stByEmail[cu.email] = s0.count || 0; });
-    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
+    var hideG = who.role === 'staff' && !(await tourCan(who, 'guests'));   /* jobs without guest-list access: no phone numbers or emails */
+    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (hideG && b.kind === 'tour') { c.customer = Object.assign({}, c.customer, { phone: '', email: '' }); c.email = ''; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
   };
   A.mUpdate = async function (p) {
     var who = await auth(p.token, 'manager'), b = await getB(p.ref); if (b.bizId !== who.bizId) err('Booking not found.');
@@ -616,8 +617,12 @@
   function tourBookingsAt(all, it, key) { return all.filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return l.type === 'tour' && l.itemId === it.id && l.start === key; }); }); }
   function tourLineOf(b) { return (b.lines || []).filter(function (l) { return l.type === 'tour'; })[0] || {}; }
   /* one booking at the meeting point: 'in' (check in) | 'noshow' | 'show' (undo no-show) | 'waiver' (value true/false: signed on site) */
+  /* what this staff member may do on Things to do (the Merchant Admin may do everything) */
+  async function tourCan(who, key) { if (who.role === 'manager') return true; var z = biz(await catalog(), who.bizId), j = (((who.rec || {}).jobs || {})[who.bizId] || {}).job || ''; return Rules.tourCan(z, j, key); }
+  async function needTour(who, key, msg) { if (!(await tourCan(who, key))) err(msg + ' Ask your Merchant Admin for access.'); }
   A.mTourGuest = async function (p) {
     var who = await auth(p.token, 'merchant'), b = await getB(p.ref); if (b.bizId !== who.bizId || b.kind !== 'tour') err('Booking not found.');
+    await needTour(who, 'checkin', 'Your role can\'t check guests in.');
     if (Rules.FREE.indexOf(b.status) >= 0) err('This booking is ' + b.status.toLowerCase() + '.');
     if (p.op === 'in') {
       if (b.weather) err('This departure was cancelled. The guest is choosing a new date or a refund.');
@@ -635,6 +640,7 @@
   /* a whole departure: 'delay' (minutes) | 'watch' (note, empty clears) | 'message' (text) | 'cancel' (reason: guests choose a free move or a full refund) */
   A.mTourDeparture = async function (p) {
     var who = await auth(p.token, p.op === 'cancel' ? 'manager' : 'merchant'), cat = await catalog(true), it = findListing(cat, 'tour', p.id, who.bizId); if (!it) err('Activity not found.');
+    if (p.op !== 'cancel') await needTour(who, 'delay', 'Your role can\'t change departures or message guests.');
     var S = tourSlotKey(p), list = tourBookingsAt(await allBookings(), it, S.k), when = S.d + ' ' + S.h, sent = 0;
     var tell = async function (b, text, subject, body) { await event('tour', b.ref + ': ' + text, ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], subject, 'Hi ' + (b.customer.name || '') + ',\n\n' + body + '\n\nBooking ' + b.ref + ' · ' + it.name + ' · ' + when + '\n\n' + bizName(cat, who.bizId)); sent++; };
     it.slotOv = it.slotOv || {}; var o = it.slotOv[S.k] || {};
@@ -690,6 +696,12 @@
       var B = (await env.db.kvGet('blocks')) || {}; if (B[it.id]) { delete B[it.id]; await env.db.kvPut('blocks', B); } } catch (x) { }
     await event('listing', who.name + ' removed the listing ' + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, [], '', '', who.email);
     return { removed: it.id };
+  };
+  /* Merchant Admin: the permission grid for Desk staff / Guide / Crew & drivers */
+  A.mTourPerms = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.'); var P = {};
+    ['staff', 'guide', 'crew'].forEach(function (j) { P[j] = {}; Rules.TOUR_PERMS.forEach(function (r) { var v = ((p.perms || {})[j] || {})[r[0]]; P[j][r[0]] = v == null ? Rules.TOUR_PERM_DEF[j][r[0]] : !!v; }); });
+    z.tourPerms = P; await env.db.kvPut('catalog', cat); return { perms: P };
   };
   A.mTeam = async function (p) { var who = await auth(p.token, 'merchant'); return { team: teamOf(await staffAll(), who.bizId) }; };
   /* ---------- merchant self-signup: the onboarding wizard (Business → Documents → Payout → First listings → Review & submit).

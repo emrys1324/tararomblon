@@ -589,6 +589,28 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(cx.booking.status === 'Cancelled' && cx.pct === 0 && cx.refund === 0, 'strict policy: no refund within 7 days');
     await save({ cancelPolicy: 'moderate' });
     console.log('  ok - rules & policies: cut-off, book ahead, seasons, promotions, request to book, cancellation policy, free reschedule'); }
+  // Staff & guides: jobs, certificates and the permission grid (enforced on the server)
+  { const tm0 = (await ok('mTeam', { token: lito })).team, zid = tour.bizId;
+    const t1 = await ok('mSaveTeam', { token: lito, team: tm0.map(u => ({ email: u.email, name: u.name, role: u.role })).concat([{ email: 'guide1@tours.ph', name: 'Rey Guide', role: 'staff', job: 'guide', certs: 'Lifeguard, First aid' }, { email: 'crew1@tours.ph', name: 'Totoy Boat', role: 'staff', job: 'crew', certs: 'Boatman licensed' }]) });
+    const g = t1.team.find(u => u.email === 'guide1@tours.ph'), c = t1.team.find(u => u.email === 'crew1@tours.ph');
+    assert(g.job === 'guide' && g.certs === 'Lifeguard, First aid' && c.job === 'crew', 'team members get a job (Guide / Crew & drivers) and certificates');
+    const gT = await staffLogin('guide1@tours.ph', 'merchant'), cT = await staffLogin('crew1@tours.ph', 'merchant');
+    const d = ph(13), h = Pricing.tourTimes((await ok('getCatalog')).catalog.tours.find(x => x.id === tour.id), d)[0];
+    const bk = (await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: d, time: h, pax: 1 }] })).bookings[0];
+    const cb = (await ok('mBookings', { token: cT })).bookings.find(b => b.ref === bk.ref), gb = (await ok('mBookings', { token: gT })).bookings.find(b => b.ref === bk.ref);
+    assert(cb && !cb.customer.phone && !cb.email && gb && gb.email, 'crew does not see guest phone numbers or emails; guides do');
+    await fails('mTourDeparture', { token: cT, id: tour.id, date: d, time: h, op: 'delay', minutes: 15 }, /can't change departures/);
+    await ok('mTourDeparture', { token: gT, id: tour.id, date: d, time: h, op: 'watch', note: 'Windy' });
+    await ok('mTourGuest', { token: cT, ref: bk.ref, op: 'waiver', value: true });
+    await fails('mTourPerms', { token: gT, perms: {} }, /Merchant Admin/);
+    await ok('mTourPerms', { token: lito, perms: { crew: { delay: true, checkin: false } } });
+    await ok('mTourDeparture', { token: cT, id: tour.id, date: d, time: h, op: 'watch', note: '' });
+    await fails('mTourGuest', { token: cT, ref: bk.ref, op: 'noshow' }, /can't check guests in/);
+    await ok('mTourPerms', { token: lito, perms: {} });
+    const zp = (await ok('getCatalog')).catalog.businesses.find(z => z.id === zid);
+    await ok('mSaveStore', { token: lito, fields: { name: zp.name, cuisines: ['Island hopping', 'Snorkeling & diving'], features: ['Free hotel pickup', 'Life vests in all sizes'] } });
+    assert((await ok('getCatalog')).catalog.businesses.find(z => z.id === zid).cuisines.includes('Island hopping'), 'tour categories and features can be saved');
+    console.log('  ok - staff jobs, certificates and permissions for Things to do'); }
   // check-in & manifests
   { const d = ph(11), T0 = Pricing.tourTimes(tour, d)[0], key = d + 'T' + T0;
     const g1 = (await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: d, time: T0, pax: 2 }] })).bookings[0];

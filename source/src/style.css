@@ -1348,3 +1348,8 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 @media(max-width:1100px){.ptypes.p6{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:640px){.ptypes.p6{grid-template-columns:1fr 1fr}}
 .toffers{margin:10px 0;padding:9px 12px;border-radius:12px;background:#fff3ea;color:#b4541a;font-size:14px;font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.sum .l.okl span{color:#1f7a5a;font-weight:700}
 .rtpromo .ptable{min-width:0}.ptable td:last-child{white-space:nowrap}.ptable td:last-child .xbtn{vertical-align:middle;margin-left:4px}.ptable th:nth-child(4),.ptable td:nth-child(4){text-align:center}
+/* Things to do: team jobs, permissions grid, payout breakdown */
+.ujob{grid-column:1/-1;display:grid;grid-template-columns:180px minmax(0,1fr);gap:8px;margin-top:-2px}.ujob input,.ujob select{min-width:0}
+.rtperm th small{display:block;font-weight:400;color:var(--mute);font-size:12px}.rtperm button.pchk{border:0;cursor:pointer;font:inherit}.rtperm tr.fx td{opacity:.75}
+.rtearn{margin-top:14px}.eline{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--marble-2)}.eline .hint{display:block}.eline b.neg{color:#b42318}.eline.tot{border-top:2px solid var(--ink);border-bottom:0;font-size:17px;margin-top:4px}
+@media(max-width:640px){.ujob{grid-template-columns:1fr}}

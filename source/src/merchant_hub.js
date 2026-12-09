@@ -308,6 +308,7 @@ async function vEarnings() {
 /* ---------- Staff & roles ---------- */
 function vStaff(rent) {
   vTeam();
+  if (typeof rtOnly === 'function' && rtOnly()) return rtStaffPerms();
   const rows = rent ? [['Do pickups, returns & check-ins', 'Handover', 1, 1], ['Approve booking requests', 'Bookings', 1, 0], ['Collect balances & deposits', 'Handover', 1, 1], ['Set vehicles or rooms to maintenance', 'Units', 1, 1], ['Reply to customer messages', 'Messages', 1, 1], ['Edit rates, units & policies', 'Units', 1, 0], ['Block dates on the calendar', 'Bookings', 1, 0], ['Create & stop promotions', 'Growth', 1, 0], ['View revenue & payouts', 'Finance', 1, 0], ['Invite & remove staff', 'Account', 1, 0]] : [['Accept & manage orders', 'Orders', 1, 1], ['Mark items sold out / switch items on or off', 'Menu', 1, 1], ['Open, pause or busy mode', 'Store', 1, 1], ['Reply to customer messages', 'Messages', 1, 1], ['Edit menu, prices & photos', 'Menu', 1, 0], ['Edit store hours & closures', 'Store', 1, 0], ['Create & stop promotions', 'Growth', 1, 0], ['View sales reports & closing', 'Finance', 1, 0], ['View payouts & bank details', 'Finance', 1, 0], ['Invite & remove staff', 'Account', 1, 0]];
   $('#pbody').insertAdjacentHTML('beforeend', `<div class="acard"><div class="hsec"><h3>What each role can do</h3><span class="hint">Merchant Admin always has full access</span></div>
     <div class="tscroll"><table class="btable perm"><tr><th>Permission</th><th>Merchant Admin</th><th>Merchant Staff</th></tr>${rows.map(r => `<tr><td><b>${r[0]}</b><br><span class="hint">${r[1]}</span></td>${[r[2], r[3]].map(v => `<td><span class="pchk ${v ? 'y' : ''}">${v ? '✓' : '–'}</span></td>`).join('')}</tr>`).join('')}</table></div>
@@ -415,6 +416,7 @@ window.addEventListener('resize', () => { clearTimeout(window._rcT); window._rcT
 
 /* ---------- Store profile ---------- */
 const CUISINES = ['Coffee', 'Bakery', 'Sandwiches', 'Desserts', 'Milk tea', 'Filipino', 'Breakfast', 'Healthy', 'Rice meals', 'Seafood', 'Grill', 'Pizza', 'Noodles', 'Drinks'], FEATURES = ['Halal', 'Vegetarian options', 'Eco-friendly packaging', 'Accepts scheduled orders', 'Pet-friendly dine-in', 'Free Wi-Fi', 'Dine-in'];
+const TCATS = ['Island hopping', 'Snorkeling & diving', 'Hiking', 'Adventure', 'Food & culture', 'Kayak & paddleboard', 'Private tours', 'Family-friendly'], TFEATS = ['Free hotel pickup', 'Life vests in all sizes', 'Eco-certified', 'Pay cash at the desk', 'Senior-friendly options'];
 const RCATS = ['Scooter rental', 'Car rental', 'Rooms', 'Whole homes', 'Beachfront', 'Island tours', 'Long stays', 'Budget stays'], RFEATS = ['Free port pickup', '24/7 roadside help', 'Self check-in', 'Pet-friendly rooms', 'Pay cash at pickup'];
 /* remove the store logo or cover photo (saved right away) */
 async function pfRemove(kind) {
@@ -441,8 +443,8 @@ async function vProfile() {
     <div class="acard"><h3>Basic information</h3><div class="pfname"><div class="field"><label>Store name (as shown in app)</label><input id="pfN" maxlength="80" value="${esc(P.name)}"></div>
       <div class="field"><label>Price range</label><div class="seg pfprice">${[1, 2, 3].map(n => `<button type="button" class="${P.priceRange === n ? 'on' : ''}" data-pfpr="${n}">${'₱'.repeat(n)}</button>`).join('')}</div></div></div>
       <div class="field mt"><label>Short description</label><textarea id="pfT" rows="2" maxlength="120">${esc(P.tagline)}</textarea><span class="hint">Up to 120 characters. Shown under your name.</span></div>
-      <div class="field mt"><label>Categories customers can find you under (pick up to 3)</label><div class="pchips">${chips(food ? CUISINES : RCATS, P.cuisines, 'pfc')}</div></div>
-      <div class="field mt"><label>Store features</label><div class="pchips">${chips(food ? FEATURES : RFEATS, P.features, 'pff')}</div></div></div>
+      <div class="field mt"><label>Categories customers can find you under (pick up to 3)</label><div class="pchips">${chips(food ? CUISINES : typeof rtOnly === 'function' && rtOnly() ? TCATS : RCATS, P.cuisines, 'pfc')}</div></div>
+      <div class="field mt"><label>Store features</label><div class="pchips">${chips(food ? FEATURES : typeof rtOnly === 'function' && rtOnly() ? TFEATS : RFEATS, P.features, 'pff')}</div></div></div>
     <div class="acard"><h3>Location &amp; pick-up</h3><div class="pfloc ${food ? '' : 'nomap'}"><div><div class="field"><label>Store address</label><input id="pfA" maxlength="160" value="${esc(P.address)}" placeholder="Street, barangay, town"></div>
       <div class="field mt"><label>${food ? 'Pick-up instructions for riders' : 'Directions for customers'}</label><input id="pfL" maxlength="160" value="${esc(P.landmark)}" placeholder="${food ? 'e.g. Beside the pharmacy, use the side door' : 'e.g. Blue gate beside the pharmacy, 2 min walk from the port'}"></div>
       ${!food && rhHas('rental') ? `<div class="pfpd mt"><h4>${ic('pin', 16)} Vehicle pick-up &amp; drop-off</h4><p class="hint">Search the place on Google Maps so customers get the exact pin, then adjust the name they see.</p>

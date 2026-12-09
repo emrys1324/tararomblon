@@ -61,6 +61,11 @@ var Rules = {
   /* booking window and arrival rules of a Things to do business (with defaults) */
   tourRules: function (z) { var r = (z && z.tourRules) || {}, n = function (v, d) { return v === '' || v == null || isNaN(+v) ? d : +v; };
     return { cutoffH: n(r.cutoffH, 0), aheadM: n(r.aheadM, 6), arriveMin: n(r.arriveMin, 15), lateMin: n(r.lateMin, 15), reschedH: n(r.reschedH, 24), instant: r.instant !== false, noShow: r.noShow === 'half' ? 'half' : 'none', minGroup: n(r.minGroup, 0), minBy: r.minBy || '18:00' }; },
+  /* Things to do: what each staff job can do (the Merchant Admin can do everything) */
+  TOUR_PERMS: [['checkin', 'Check guests in & mark no-shows', 'Tours'], ['guests', 'See guest list & phone numbers', 'Tours'], ['delay', 'Delay a departure & message guests', 'Tours'], ['approve', 'Approve private tour requests', 'Bookings']],
+  TOUR_PERM_DEF: { staff: { checkin: true, guests: true, delay: true, approve: true }, guide: { checkin: true, guests: true, delay: true, approve: false }, crew: { checkin: true, guests: false, delay: false, approve: false } },
+  JOBS: [['', 'Desk staff'], ['guide', 'Guide'], ['crew', 'Crew & drivers']],
+  tourCan: function (z, job, key) { var j = job === 'guide' || job === 'crew' ? job : 'staff', P = ((z && z.tourPerms) || {})[j]; return P && P[key] != null ? !!P[key] : !!Rules.TOUR_PERM_DEF[j][key]; },
   custCanCancel: function (b) {
     if (!b || Rules.CUST_CANCEL.indexOf(b.status) < 0) return false;
     if (b.status === 'Finding Rider') return true;

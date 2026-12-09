@@ -55,7 +55,7 @@
   function pubMerchant(s) { var a = accessOf(s); return Object.assign(pubStaff(s), { role: a[0].role, bizId: a[0].bizId, access: a, alsoRider: true }); }
   function roleIn(s, bizId) { var a = accessOf(s).filter(function (x) { return x.bizId === bizId; })[0]; return a ? a.role : ''; }
   function setAccess(s, list) { s.access = list; if (list.length) { s.role = list[0].role; s.bizId = list[0].bizId; } return s; }
-  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (isMerchantRole(s.role) || riderMerchant(s)) o.access = accessOf(s); return o; }
+  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (s.jobs) o.jobs = s.jobs; if (isMerchantRole(s.role) || riderMerchant(s)) o.access = accessOf(s); return o; }
   /* one row per business, for the Super Admin user editor */
   function staffRows(list) { var out = []; list.forEach(function (s) { var a = accessOf(s); if (s.role === 'rider') { out.push(adminStaff(s)); a.forEach(function (x) { out.push(Object.assign(pubStaff(s), { role: x.role, bizId: x.bizId })); }); return; } if (a.length > 1) a.forEach(function (x) { out.push(Object.assign(adminStaff(s), { role: x.role, bizId: x.bizId })); }); else out.push(adminStaff(s)); }); return out; }
   var RIDER_FIELDS = ['address', 'town', 'vehicle', 'plate', 'licenseNo', 'licenseExpiry', 'licenseFile', 'licenseStatus', 'licenseNote', 'active', 'joined', 'appId'];
@@ -968,6 +968,8 @@
   A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: isMerchantSess(who.rec, p.token) ? pubMerchant(who.rec) : pubStaff(who.rec) }; };
   A.setStatus = async function (p) {
     var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.');
+    /* Things to do: answering a private tour request needs the "approve" permission of the staff member's job */
+    if (who.role === 'staff' && ['Awaiting Payment', 'Rejected', 'Declined'].indexOf(p.status) >= 0) { var tb0 = await getB(p.ref); if (tb0.kind === 'tour' && tb0.status === 'Requested' && tb0.bizId === who.bizId && !Rules.tourCan(biz(await catalog(), who.bizId), (((who.rec || {}).jobs || {})[who.bizId] || {}).job || '', 'approve')) err('Your role can\'t answer tour requests. Ask your Merchant Admin.'); }
     /* proof of delivery: the rider must add a photo when marking a delivery Delivered (seen by the store, the customer and Super Admin) */
     var pod = null;
     if (who.role === 'rider' && p.status === 'Delivered') {
@@ -988,7 +990,7 @@
   }
   /* Merchant Admin: prices, promo discount and security deposit of their own listings */
   var EDITABLE = { stay: ['rate', 'deposit', 'promoPct'], unit: ['dailyRate', 'hourlyRate', 'deposit', 'promoPct'], tour: ['rate', 'deposit', 'promoPct'], item: ['price', 'promoPct'] };
-  function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId }); }); }
+  function teamOf(all, bizId) { return all.filter(function (s) { return !!roleIn(s, bizId); }).map(function (s) { var j = (s.jobs || {})[bizId] || {}; return Object.assign(pubStaff(s), { role: roleIn(s, bizId), bizId: bizId, job: j.job || '', certs: j.certs || '' }); }); }
   A.viewUpload = async function (p) {
     var who = await auth(p.token), id = p.fileId, ok = who.role === 'super';
     /* proof-of-delivery photos: the store, the customer who ordered and the rider who delivered can see them */

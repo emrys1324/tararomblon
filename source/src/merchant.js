@@ -861,15 +861,16 @@ function addonEditor(itemId) {
 
 /* ---- Team: Merchant Admin adds and edits up to 4 users ---- */
 function vTeam() {
-  const adm = isAdm(), rows = MP.teamDraft || (MP.teamDraft = MP.team.map(t => ({ email: t.email, name: t.name || '', role: t.role })));
+  const adm = isAdm(), TJ = typeof rhHas === 'function' && rhHas('tour'), rows = MP.teamDraft || (MP.teamDraft = MP.team.map(t => Object.assign({ email: t.email, name: t.name || '', role: t.role }, TJ ? { job: t.job || '', certs: t.certs || '' } : {})));
   if (!adm) { $('#pbody').innerHTML = `<div class="acard"><h3>${esc(bizName(MP.me.bizId))} users</h3>${MP.team.map(t => `<div class="uslot ro"><span class="urole">${Rules.ROLE_LABEL[t.role]}</span><b>${esc(t.name || '-')}</b><span class="hint">${esc(t.email)}</span></div>`).join('')}</div>`; return; }
   $('#pbody').innerHTML = `<div class="acard"><h3>${esc(bizName(MP.me.bizId))} users <span class="hint">${rows.length} of ${Rules.MAX_PER_BUSINESS}</span></h3>
     ${rows.map((u, i) => `<div class="uslot u4"><select data-tm="${i}|role" ${u.email === MP.me.email ? 'disabled' : ''}><option value="manager" ${u.role === 'manager' ? 'selected' : ''}>Merchant Admin</option><option value="staff" ${u.role !== 'manager' ? 'selected' : ''}>Merchant Staff</option></select>
       <input data-tm="${i}|name" placeholder="Name" value="${esc(u.name)}"><input data-tm="${i}|email" type="email" placeholder="email@example.com" value="${esc(u.email)}" ${u.email === MP.me.email ? 'disabled' : ''}>
-      ${u.email === MP.me.email ? '<span class="hint">You</span>' : `<button class="xbtn" title="Remove" onclick="MP.teamDraft.splice(${i},1);vTeam()">${ic('x')}</button>`}</div>`).join('')}
-    ${rows.length < Rules.MAX_PER_BUSINESS ? `<button class="btn ghost sm mt" onclick="MP.teamDraft.push({email:'',name:'',role:'staff'});vTeam()">${ic('plus')} Add user</button>` : ''}
+      ${u.email === MP.me.email ? '<span class="hint">You</span>' : `<button class="xbtn" title="Remove" onclick="MP.teamDraft.splice(${i},1);vTeam()">${ic('x')}</button>`}
+      ${TJ && u.role !== 'manager' ? `<div class="ujob"><select data-tm="${i}|job">${Rules.JOBS.map(([k, l]) => `<option value="${k}" ${(u.job || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select><input data-tm="${i}|certs" maxlength="120" placeholder="Certificates, e.g. Lifeguard (exp Jan 10), First aid" value="${esc(u.certs || '')}"></div>` : ''}</div>`).join('')}
+    ${rows.length < Rules.MAX_PER_BUSINESS ? `<button class="btn ghost sm mt" onclick="MP.teamDraft.push(Object.assign({email:'',name:'',role:'staff'}, ${TJ} ? {job:'guide',certs:''} : {}));vTeam()">${ic('plus')} Add user</button>` : ''}
     <div class="err" id="tmErr"></div><div class="rowbtns mt"><button class="btn" id="tmSave">Save team</button><button class="btn ghost" onclick="MP.teamDraft=null;vTeam()">Discard</button></div></div>`;
-  document.querySelectorAll('[data-tm]').forEach(i => i.oninput = i.onchange = () => { const [k, f] = i.dataset.tm.split('|'); rows[+k][f] = i.value.trim(); });
+  document.querySelectorAll('[data-tm]').forEach(i => i.oninput = i.onchange = () => { const [k, f] = i.dataset.tm.split('|'); rows[+k][f] = i.value.trim(); if (f === 'role') vTeam(); });
   $('#tmSave').onclick = async () => {
     if (rows.some(u => !validEmail(u.email))) { $('#tmErr').textContent = 'Enter a valid email for each user.'; return; }
     loading(true, 'Saving…');

@@ -262,3 +262,33 @@ function rtPromos() {
   $('#npGo').onclick = () => { const o = { type: ty, name: $('#npN').value.trim(), pct: $('#npP') ? +$('#npP').value : 0, applies: $('#npA').value, from: $('#npF').value || undefined, to: $('#npT').value || undefined, on: true };
     if (ty === 'group') o.minPax = +$('#npC').value; if (ty === 'early') o.days = +$('#npC').value; if (ty === 'last') o.hours = +$('#npC').value; saveAll(L.concat([o]), 'Promo launched'); };
 }
+
+/* ---------- Staff & guides: what each job can do (Merchant Admin edits; enforced on the server) ---------- */
+function rtStaffPerms() {
+  const z = hubZ(), adm = isAdm(), J = [['staff', 'Desk staff'], ['guide', 'Guide'], ['crew', 'Crew & drivers']], P = MP.rtperm || (MP.rtperm = JSON.parse(JSON.stringify(z.tourPerms || {})));
+  const can = (j, k) => P[j] && P[j][k] != null ? !!P[j][k] : !!Rules.TOUR_PERM_DEF[j][k];
+  const fixed = [['Edit slots, seats & prices', 'Activities'], ['Edit activity pages & photos', 'Activities'], ['Cancel a departure (refunds)', 'Tours'], ['Create & stop promotions', 'Growth'], ['View revenue & payouts', 'Finance'], ['Invite & remove staff', 'Account']];
+  const team = MP.team || [], cnt = j => team.filter(u => u.role !== 'manager' && (u.job || 'staff') === (j === 'staff' ? 'staff' : j) || (j === 'staff' && u.role !== 'manager' && !u.job)).length;
+  $('#pbody').insertAdjacentHTML('beforeend', `<div class="acard"><div class="hsec"><h3>What each role can do</h3><span class="hint">${adm ? 'Tap a box to allow or block. ' : ''}Merchant Admin always has full access.</span></div>
+    <div class="tscroll"><table class="btable perm rtperm"><tr><th>Permission</th><th>Merchant Admin</th>${J.map(([k, l]) => `<th>${l}<small>${cnt(k)} ${cnt(k) === 1 ? 'person' : 'people'}</small></th>`).join('')}</tr>
+      ${Rules.TOUR_PERMS.map(([k, l, g]) => `<tr><td><b>${l}</b><br><span class="hint">${g}</span></td><td><span class="pchk y">✓</span></td>${J.map(([j]) => `<td><button type="button" class="pchk ${can(j, k) ? 'y' : ''}" data-pm="${j}|${k}" ${adm ? '' : 'disabled'}>${can(j, k) ? '✓' : '–'}</button></td>`).join('')}</tr>`).join('')}
+      ${fixed.map(([l, g]) => `<tr class="fx"><td><b>${l}</b><br><span class="hint">${g} · Merchant Admin only</span></td><td><span class="pchk y">✓</span></td>${J.map(() => '<td><span class="pchk">–</span></td>').join('')}</tr>`).join('')}</table></div>
+    ${adm ? '<div class="rowbtns mt"><button class="btn" id="pmSave">Save permissions</button></div>' : ''}<p class="hint mt">Set each person's job (Desk staff, Guide or Crew &amp; drivers) and certificates in the list above. Crew without "See guest list" don't see guests' phone numbers or emails.</p></div>`);
+  document.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { const [j, k] = b.dataset.pm.split('|'); P[j] = P[j] || {}; P[j][k] = !can(j, k); b.classList.toggle('y', P[j][k]); b.textContent = P[j][k] ? '✓' : '–'; });
+  if ($('#pmSave')) $('#pmSave').onclick = async () => { loading(true, 'Saving…'); try { await api('mTourPerms', { token: MP.token, perms: P }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); MP.rtperm = null; loading(false); toast('Permissions saved'); } catch (x) { loading(false); toast(x.message); } };
+}
+
+/* ---------- Earnings: how a tour payout is worked out (last 7 days) ---------- */
+function rtEarnCard() {
+  const td = PHT(), from = rtAdd(td, -6), mStart = td.slice(0, 8) + '01';
+  const B = MP.bookings.filter(b => b.kind === 'tour' && Rules.confirmed(b) && rbDay((b.lines[0] || {}).start) >= from && rbDay((b.lines[0] || {}).start) <= td);
+  const byAct = {}; let addons = 0, deals = 0, fee = 0, gross = 0, guests = 0;
+  B.forEach(b => { const m = Rules.money(b); fee += m.fee; gross += m.gross; b.lines.filter(l => l.type === 'tour').forEach(l => { const a = l.addTotal || 0, k = l.itemId; addons += a; deals += (l.deal || {}).amount || 0; guests += +l.guests || +l.pax || 0; byAct[k] = byAct[k] || { name: (CAT.tours.find(t => t.id === k) || {}).name || l.label, v: 0, n: 0 }; byAct[k].v += (+l.total || 0) - a; byAct[k].n++; }); });
+  const wx = MP.bookings.filter(b => b.kind === 'tour' && b.weatherDone && b.weatherDone.choice === 'refund' && String(b.weatherDone.decided || '').slice(0, 10) >= mStart);
+  const wxAmt = wx.reduce((t, b) => t + (((b.refund || {}).requested || {}).amount || (b.refund && b.refund.items || []).reduce((s, i) => s + (i.status === 'done' ? +i.amount || 0 : 0), 0) || 0), 0);
+  const line = (n, s, v, neg) => `<div class="eline"><div><b>${n}</b>${s ? `<span class="hint">${esc(s)}</span>` : ''}</div><b class="${neg ? 'neg' : ''}">${neg ? '−' : ''}${peso(Math.abs(v))}</b></div>`;
+  return `<div class="acard rtearn"><h3>This week by activity</h3><p class="hint">${esc(fmtD(from).replace(/, \d{4}$/, ''))} – ${esc(fmtD(td).replace(/, \d{4}$/, ''))} · ${B.length} booking${B.length === 1 ? '' : 's'} · ${guests} guest${guests === 1 ? '' : 's'} (by activity date)</p>
+    ${Object.values(byAct).sort((a, b) => b.v - a.v).map(a => line(a.name, a.n + ' booking' + (a.n === 1 ? '' : 's'), a.v)).join('') || '<p class="meta">No activities held in the last 7 days.</p>'}
+    ${addons ? line('Add-ons sold', 'GoPro, pickup, photos…', addons) : ''}${fee ? line('Platform commission', 'Tara Romblon fee', fee, true) : ''}${deals ? line('Promos you funded', 'Group, early bird, kids go free…', deals, true) : ''}
+    <div class="eline tot"><b>Net payout</b><b>${peso(gross - fee)}</b></div>${wx.length ? `<p class="hint mt">Refunded for weather this month: <b>${peso(wxAmt)}</b> (${wx.length} booking${wx.length === 1 ? '' : 's'}) · no fee charged to you.</p>` : ''}</div>`;
+}
