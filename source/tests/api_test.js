@@ -2316,5 +2316,27 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await fails('merchantLogin', { email: M, password: 'goodpass123' }, /password|incorrect|wrong/i); await ok('merchantLogin', { email: M, password: 'newpass456' });
     await ok('pwResetLink', { email: M }); await ok('pwResetLink', { email: M }); await fails('pwResetLink', { email: M }, /already sent you a link/);
   }
+  console.log('Setup wizard: drafts save and resume, business profile applied');
+  { const mt = (await ok('merchantLogin', { email: 'maria@bonbon.ph', password: 'newpass456' })).token, B = { token: mt, biz: 'bonbon-tours' };
+    await fails('mDraft', Object.assign({ category: 'spaceship' }, B), /Unknown setup/);
+    let r = await ok('mDraft', Object.assign({ category: 'profile' }, B));
+    assert(r.draft === null && /Island hopping to Bonbon/.test(r.prefill.description) && r.prefill.businessName === 'Bonbon Island Tours' && /Every Monday/.test(r.prefill.payout) && r.status.status === 'pending' && r.prefill.category === 'tour', 'first open: no draft yet, answers prefilled from the application');
+    await ok('mDraftSave', Object.assign({ category: 'profile', data: { tagline: 'Sunset tours', description: 'short' }, step: 3, updated: '2026-12-09T10:00:00.000Z' }, B));
+    await ok('mDraftSave', Object.assign({ category: 'profile', data: { tagline: 'OLD phone copy' }, step: 1, updated: '2026-12-09T09:00:00.000Z' }, B));
+    r = await ok('mDraft', Object.assign({ category: 'profile' }, B)); assert(r.draft.step === 3 && r.draft.data.tagline === 'Sunset tours', 'resume returns the exact step; an older offline copy never overwrites a newer one');
+    await fails('mDraftSave', Object.assign({ category: 'profile', data: { logo: 'data:image/png;base64,AAAA' } }, B), /uploaded first/);
+    await fails('mDraftSave', Object.assign({ category: 'profile', data: { big: 'x'.repeat(160000) } }, B), /too big/);
+    const ph = await ok('mDraftPhoto', Object.assign({ dataUrl: IMG }, B)); assert(/^https:\/\//.test(ph.url), 'wizard photos upload first and the draft keeps the link');
+    const base = { description: 'Island hopping to Bonbon beach, Cobrador and Alad with lunch on the boat.', phone: '0917 123 4567', tagline: 'Sunset tours', logo: ph.url, payMethod: 'gcash', accountName: 'Maria Santos', accountNo: '0917 123 4567' };
+    await fails('mDraftSubmitProfile', Object.assign({ data: Object.assign({}, base, { accountNo: '12345' }) }, B), /11-digit GCash/);
+    await fails('mDraftSubmitProfile', Object.assign({ data: Object.assign({}, base, { description: 'too short' }) }, B), /40 characters/);
+    await fails('mDraftSubmitProfile', Object.assign({ data: Object.assign({}, base, { logo: 'http://evil.example/x.png' }) }, B), /photos again/);
+    const sub = await ok('mDraftSubmitProfile', Object.assign({ data: base }, B));
+    const z = DB.kv.find(k => k.key === 'catalog').value.businesses.find(b => b.id === 'bonbon-tours'), py = (DB.kv.find(k => k.key === 'payees') || {}).value['biz:bonbon-tours'];
+    assert(sub.onboarding.profileDone && z.tagline === 'Sunset tours' && z.logo === ph.url && z.phone && py.bank === 'GCash' && py.accountNo === '09171234567', 'business profile and GCash payout account saved');
+    assert(!((await ok('mDraft', Object.assign({ category: 'profile' }, B))).draft), 'the finished draft is cleared');
+    assert((await ok('adminAudit', { token: admin, q: 'onboarding.profile' })).audit.some(e => /···· 4567/.test(e.details) && !/09171234567/.test(e.details)), 'audit log records it with the account number masked');
+    const sx = DB.staff.map(x => x.data).find(x => x.role === 'staff' && x.active !== false); if (sx) { const staffTok = await staffLogin(sx.email, 'merchant'); await fails('mDraft', { token: staffTok, category: 'profile' }, /Merchant Admin|Not allowed|admin|allowed/i); }
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

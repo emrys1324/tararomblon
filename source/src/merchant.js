@@ -33,6 +33,13 @@ async function start(token, me) {
   const saved = store('tr5_merchant_biz'), cur = access.find(a => a.bizId === saved) || access[0];
   me = Object.assign({}, me, { bizId: cur.bizId, role: cur.role, access });
   window.API_BIZ = cur.bizId;
+  /* new business, setup not finished: the setup wizard first ("Save & exit" goes to the hub for this session) */
+  const zb = (CAT.businesses || []).find(b => b.id === cur.bizId), obk = 'tr_obskip_' + cur.bizId;
+  let skipped = false; try { skipped = !!sessionStorage.getItem(obk); } catch (e) { }
+  if (cur.role === 'manager' && zb && zb.onboarding && zb.onboarding.status === 'pending' && !zb.onboarding.profileDone && !skipped && typeof obWizard === 'function') {
+    MP.token = token; const me0 = me;
+    return obWizard('profile', { token, bizId: cur.bizId, businessName: zb.name }, r => { try { sessionStorage.setItem(obk, '1'); } catch (e) { } if (r && r.onboarding) zb.onboarding = r.onboarding; start(token, me0); });
+  }
   MP.token = token; MP.me = me; MP.tab = 'orders';
   Chat.token = () => MP.token; Chat.me = { email: me.email, name: me.name, role: me.role };
   $('#who').innerHTML = `<span>${esc(me.name || me.email)} · ${Rules.ROLE_LABEL[me.role]}</span><button class="link" onclick="signOutStaff()">Sign out</button>`;

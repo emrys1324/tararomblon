@@ -1,0 +1,167 @@
+/* ================= Setup wizard engine (Stage B onboarding) =================
+   One question per screen, grouped in parts ("phases"), driven by config objects:
+     OB_CFGS[key] = { title, phases: [{ id, title, steps: [step] }], preview(d, ctx), submit: 'apiAction' }
+     step = { id, type, key, title, help, required, min, max, minLen, options, fields, skip(d, ctx), validate(v, d), prefill(ctx) }
+     types: info, text, textarea, number, money, phone, choice, multi, toggle, stepper, photo, photos, group, review
+   Drafts autosave to this phone at once and to the server shortly after; offline edits sync when back online.
+   Resume opens the exact step. Phases 6-9 add the category configs (stays, rentals, things to do, food). */
+const OBE = {
+  /* visible steps, in order, with their phase */
+  steps(cfg, d, ctx) { const out = []; cfg.phases.forEach((ph, pi) => ph.steps.forEach(s => { if (!(s.skip && s.skip(d || {}, ctx || {}))) out.push(Object.assign({ phase: pi }, s)); })); return out; },
+  empty(v) { return v == null || v === '' || (Array.isArray(v) && !v.length); },
+  /* '' when the answer is fine, else the message to show */
+  check(step, d) {
+    d = d || {};
+    if (step.type === 'group') { for (const f of step.fields || []) { if (f.skip && f.skip(d)) continue; const m = OBE.check(Object.assign({}, f, { type: f.type || 'text' }), d); if (m) return (tx(f.label) ? tx(f.label) + ': ' : '') + m; } return step.validate ? step.validate(null, d) || '' : ''; }
+    if (['info', 'review'].includes(step.type)) return '';
+    const v = d[step.key];
+    if (OBE.empty(v)) return step.required ? t('required') : '';
+    if (['text', 'textarea'].includes(step.type) && step.minLen && String(v).trim().length < step.minLen) return t('tooShort', { n: step.minLen });
+    if (step.type === 'phone' && !/^09\d{9}$/.test(String(v).replace(/[\s-]/g, ''))) return t('badMobile');
+    if (['number', 'money', 'stepper'].includes(step.type)) { const n = +v; if (!isFinite(n) || String(v).trim() === '') return t('badNumber'); if (step.min != null && n < step.min) return t('minVal', { n: step.min }); if (step.max != null && n > step.max) return t('maxVal', { n: step.max }); }
+    if (step.type === 'multi' && step.required && !(v || []).length) return t('required');
+    return step.validate ? step.validate(v, d) || '' : '';
+  },
+  /* the first step that still needs an answer (for "resume" and the review screen) */
+  firstOpen(cfg, d, ctx) { const S = OBE.steps(cfg, d, ctx); const i = S.findIndex(s => OBE.check(s, d)); return i < 0 ? S.length - 1 : i; },
+  progress(cfg, d, i, ctx) { const S = OBE.steps(cfg, d, ctx); return { n: Math.min(i, S.length - 1) + 1, m: S.length, pct: Math.round(100 * Math.min(i, S.length - 1) / Math.max(1, S.length - 1)), phase: (S[i] || S[0] || {}).phase || 0 }; },
+  /* the newer of the phone copy and the server copy wins */
+  newer(a, b) { if (!a) return b || null; if (!b) return a; return String(a.updated || '') >= String(b.updated || '') ? a : b; },
+  /* answers shown on the review screen */
+  answer(step, d) { const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => OBE.answer(Object.assign({ type: 'text' }, f), d)).filter(Boolean).join(' · ');
+    if (OBE.empty(v)) return ''; if (step.type === 'choice') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
+    if (step.type === 'multi') return v.map(x => { const o = (step.options || []).find(o => o[0] === x); return o ? tx(o[1]) : x; }).join(', ');
+    if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
+    if (step.mask) return step.mask(v); return String(v).length > 80 ? String(v).slice(0, 80) + '…' : String(v); }
+};
+
+/* ----- the running wizard ----- */
+const OBW = { key: '', cfg: null, ctx: {}, d: {}, i: 0, updated: '', timer: null, state: 'saved', onExit: null };
+const obwLocalKey = () => 'tr_obd_' + (OBW.ctx.bizId || '') + '_' + OBW.key;
+function obwStoreLocal() { try { localStorage.setItem(obwLocalKey(), JSON.stringify({ data: OBW.d, step: OBW.i, updated: OBW.updated, synced: OBW.state === 'saved' })); } catch (e) { } }
+function obwStatus(s) { OBW.state = s; const el = $('#obwSt'); if (el) { el.className = 'obwst ' + s; el.textContent = s === 'saving' ? t('saving') : s === 'local' ? t('savedDevice') : t('saved'); } }
+async function obwSync() {
+  clearTimeout(OBW.timer); OBW.timer = null;
+  if (!navigator.onLine) { obwStatus('local'); obwStoreLocal(); return; }
+  obwStatus('saving');
+  try { await api('mDraftSave', { token: MP.token || OBW.ctx.token, category: OBW.key, data: OBW.d, step: OBW.i, updated: OBW.updated }); obwStatus('saved'); }
+  catch (x) { obwStatus('local'); if (navigator.onLine && !/fetch|network|connection|load/i.test(x.message)) toast(x.message); }
+  obwStoreLocal();
+}
+function obwChanged() { OBW.updated = new Date().toISOString(); obwStatus(navigator.onLine ? 'saving' : 'local'); obwStoreLocal(); clearTimeout(OBW.timer); OBW.timer = setTimeout(obwSync, 800); }
+window.addEventListener('online', () => { if (OBW.cfg && OBW.state === 'local') obwSync(); });
+
+/* open a wizard: key = config name, ctx = { token, bizId, businessName, prefill: {...} } */
+async function obWizard(key, ctx, onExit) {
+  const cfg = OB_CFGS[key]; if (!cfg) return toast('This setup is not ready yet.');
+  Object.assign(OBW, { key, cfg, ctx: ctx || {}, onExit: onExit || null, d: {}, i: 0, updated: '' });
+  let server = null; loading(true, '…');
+  try { const r = await api('mDraft', { token: ctx.token, category: key }); server = r.draft; OBW.ctx.prefill = Object.assign({}, r.prefill || {}, ctx.prefill || {}); OBW.ctx.status = r.status || {}; } catch (x) { OBW.ctx.prefill = OBW.ctx.prefill || {}; }
+  OBW.ctx.businessName = OBW.ctx.businessName || OBW.ctx.prefill.businessName || ''; OBW.ctx.vars = { biz: OBW.ctx.businessName, payout: tx(OB_PAYOUT[OBW.ctx.prefill.payoutKey]) || OBW.ctx.prefill.payout || '' };
+  loading(false);
+  let local = null; try { local = JSON.parse(localStorage.getItem(obwLocalKey()) || 'null'); } catch (e) { }
+  const pick = OBE.newer(local, server);
+  if (pick) { OBW.d = pick.data || {}; OBW.i = pick.step || 0; OBW.updated = pick.updated || ''; if (pick === local && local && !local.synced) setTimeout(obwSync, 300); }
+  /* prefill: answers we already know from the application */
+  OBE.steps(cfg, OBW.d, OBW.ctx).forEach(s => { const P = s.type === 'group' ? s.fields : [s]; P.forEach(f => { if (f.prefill && OBE.empty(OBW.d[f.key])) { const v = f.prefill(OBW.ctx); if (!OBE.empty(v)) OBW.d[f.key] = v; } }); });
+  const S = OBE.steps(cfg, OBW.d, OBW.ctx); OBW.i = Math.max(0, Math.min(OBW.i, S.length - 1));
+  obwDraw(); if (pick && OBW.i > 0) toast(t('resume', { n: OBW.i + 1 }));
+}
+function obwField(f, d) {
+  const id = 'obf_' + f.key, v = d[f.key], ph = tx(f.placeholder), lab = f.label ? `<label for="${id}">${esc(tx(f.label))}${f.required ? '' : ' <small>(' + t('optional') + ')</small>'}</label>` : '';
+  const ty = f.type || 'text';
+  if (ty === 'textarea') return `<div class="field">${lab}<textarea id="${id}" data-k="${f.key}" rows="${f.rows || 5}" maxlength="${f.maxLen || 2000}" placeholder="${esc(ph)}">${esc(v || '')}</textarea>${f.maxLen ? `<div class="obcount"><span data-cnt="${f.key}">${String(v || '').length}</span>/${f.maxLen}</div>` : ''}</div>`;
+  if (['text', 'phone', 'number', 'money'].includes(ty)) return `<div class="field">${lab}<div class="${ty === 'money' ? 'obmoney' : ''}"><input id="${id}" data-k="${f.key}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph)}" ${ty === 'phone' ? 'inputmode="tel" autocomplete="tel"' : ty === 'number' || ty === 'money' ? 'inputmode="decimal"' : ''} maxlength="${f.maxLen || 200}" ${f.auto ? 'autocomplete="' + f.auto + '"' : ''}></div></div>`;
+  if (ty === 'choice') return `<div class="obchoices" role="radiogroup" aria-label="${esc(tx(f.label) || t('choose'))}">${(f.options || []).map(o => `<label class="obchoice ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${o[2] ? ic(o[2], 22) : ''}<span><b>${esc(tx(o[1]))}</b>${o[3] ? `<small>${esc(tx(o[3]))}</small>` : ''}</span></label>`).join('')}</div>`;
+  if (ty === 'multi') return `<div class="obchips" role="group">${(f.options || []).map(o => `<label class="obchip ${(v || []).includes(o[0]) ? 'on' : ''}"><input type="checkbox" data-k="${f.key}" value="${esc(o[0])}" ${(v || []).includes(o[0]) ? 'checked' : ''}>${esc(tx(o[1]))}</label>`).join('')}</div>`;
+  if (ty === 'toggle') return `<label class="check obtoggle"><input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''}><span>${esc(tx(f.label || f.title))}</span></label>`;
+  if (ty === 'stepper') return `<div class="obstepper">${lab}<div><button type="button" class="btn ghost" data-step="${f.key}|-1" aria-label="−">−</button><output id="${id}" aria-live="polite">${v == null ? f.min || 0 : v}</output><button type="button" class="btn ghost" data-step="${f.key}|1" aria-label="+">+</button></div></div>`;
+  if (ty === 'photo' || ty === 'photos') { const L = ty === 'photo' ? (v ? [v] : []) : (v || []), max = ty === 'photo' ? 1 : f.max || 10;
+    return `<div class="obphotos ${f.wide ? 'wide' : ''}">${L.map((u, n) => `<div class="obph"><img src="${esc(u)}" alt=""><button type="button" class="obphx" data-phx="${f.key}|${n}" aria-label="${t('remove')}">${ic('x', 14)}</button></div>`).join('')}${L.length < max ? `<label class="obphadd">${ic('camera', 26)}<span>${L.length ? t('upload') : t('upload')}</span><input type="file" accept="image/*" data-ph="${f.key}" ${ty === 'photos' ? 'multiple' : ''} hidden></label>` : ''}</div>${f.hint ? `<p class="hint">${esc(tx(f.hint))}</p>` : ''}`; }
+  return '';
+}
+function obwBody(s, d) {
+  if (s.type === 'info') return `${s.icon ? `<div class="obicon">${ic(s.icon, 40)}</div>` : ''}${(s.points || []).length ? `<ol class="obpoints">${s.points.map(p => `<li>${esc(tx(p, OBW.ctx.vars))}</li>`).join('')}</ol>` : ''}`;
+  if (s.type === 'review') { const S = OBE.steps(OBW.cfg, d, OBW.ctx); return `<div class="obreview">${OBW.cfg.phases.map((ph, pi) => { const rows = S.map((x, i) => [x, i]).filter(([x]) => x.phase === pi && !['info', 'review'].includes(x.type));
+      return rows.length ? `<div class="acard"><h3>${esc(tx(ph.title))}</h3>${rows.map(([x, i]) => { const a = OBE.answer(x, d), bad = OBE.check(x, d); const v = d[x.key], img = x.type === 'photo' && v ? `<img class="obrimg" src="${esc(v)}" alt="">` : x.type === 'photos' && (v || []).length ? v.slice(0, 4).map(u => `<img class="obrimg" src="${esc(u)}" alt="">`).join('') : '';
+        return `<button type="button" class="obrrow ${bad ? 'bad' : ''}" data-go="${i}"><span>${esc(tx(x.short || x.title, OBW.ctx.vars))}</span><b>${img || (a ? esc(a) : `<em>${bad ? esc(bad) : t('notAnswered')}</em>`)}</b>${ic('chev', 14)}</button>`; }).join('')}</div>` : ''; }).join('')}</div>`; }
+  if (s.type === 'group') return (s.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => obwField(f, d)).join('');
+  return obwField(s, d);
+}
+function obwDraw(err) {
+  if (OBW.ctx.vars && OBW.ctx.prefill) OBW.ctx.vars.payout = tx(OB_PAYOUT[OBW.ctx.prefill.payoutKey]) || OBW.ctx.prefill.payout || '';   /* follows the language switch */
+  const S = OBE.steps(OBW.cfg, OBW.d, OBW.ctx), s = S[OBW.i], P = OBE.progress(OBW.cfg, OBW.d, OBW.i, OBW.ctx), last = OBW.i === S.length - 1, ph = OBW.cfg.phases[s.phase];
+  window.scrollTo(0, 0);
+  $('#root').innerHTML = `<div class="obw" lang="${LANG === 'fil' ? 'fil' : 'en'}">
+    <div class="obwtop"><button class="link" type="button" id="obwX">${ic('x', 16)} ${t('saveExit')}</button><span class="obwst" id="obwSt" role="status"></span><div class="obwlang" role="group" aria-label="${t('lang')}"><button type="button" class="${LANG === 'en' ? 'on' : ''}" data-lang="en">EN</button><button type="button" class="${LANG === 'fil' ? 'on' : ''}" data-lang="fil">FIL</button></div></div>
+    <div class="obwphases" aria-hidden="true">${OBW.cfg.phases.map((x, i) => `<span class="${i < P.phase ? 'done' : i === P.phase ? 'on' : ''}"><i style="width:${i < P.phase ? 100 : i === P.phase ? Math.max(4, Math.round(100 * (S.filter((y, k) => y.phase === i && k <= OBW.i).length) / Math.max(1, S.filter(y => y.phase === i).length))) : 0}%"></i></span>`).join('')}</div>
+    <p class="obwmeta">${t('phase', { n: s.phase + 1 })} · ${esc(tx(ph.title))} · ${t('stepOf', { n: P.n, m: P.m })}</p>
+    <h2 class="obwq" tabindex="-1">${esc(tx(s.title, OBW.ctx.vars))}</h2>${s.help ? `<p class="obwhelp">${esc(tx(s.help, OBW.ctx.vars))}</p>` : ''}
+    <div class="obwbody">${obwBody(s, OBW.d)}</div><div class="err" id="obwErr" role="alert">${esc(err || '')}</div>
+    <div class="obwnav">${OBW.i ? `<button class="btn ghost" type="button" id="obwB">${t('back')}</button>` : '<span></span>'}${OBW.cfg.preview ? `<button class="btn ghost" type="button" id="obwP">${ic('search', 15)} ${t('preview')}</button>` : ''}<button class="btn navy" type="button" id="obwN">${last ? tx(OBW.cfg.submitLabel) || t('submit') : t('next')}</button></div>
+    ${!s.required && !['info', 'review', 'group'].includes(s.type) ? `<button class="link obwskip" type="button" id="obwS">${t('skip')}</button>` : ''}</div>`;
+  obwStatus(OBW.state);
+  const set = (k, v) => { OBW.d[k] = v; obwChanged(); };
+  $('#root').querySelectorAll('input[data-k], textarea[data-k]').forEach(el => {
+    const k = el.dataset.k;
+    if (el.type === 'radio') el.onchange = () => { set(k, el.value); obwDraw(); };
+    else if (el.type === 'checkbox' && el.closest('.obchips')) el.onchange = () => { set(k, [...$('#root').querySelectorAll('.obchips input[data-k="' + k + '"]:checked')].map(x => x.value)); el.closest('label').classList.toggle('on', el.checked); };
+    else if (el.type === 'checkbox') el.onchange = () => set(k, el.checked);
+    else el.oninput = () => { OBW.d[k] = el.value; const c = $('[data-cnt="' + k + '"]'); if (c) c.textContent = el.value.length; obwChanged(); };
+  });
+  $('#root').querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const [k, dlt] = b.dataset.step.split('|'), f = s.type === 'group' ? s.fields.find(x => x.key === k) : s; let n = (+OBW.d[k] || +(f.min || 0)) + +dlt; if (f.min != null) n = Math.max(f.min, n); if (f.max != null) n = Math.min(f.max, n); set(k, n); $('#obf_' + k).textContent = n; });
+  $('#root').querySelectorAll('[data-ph]').forEach(inp => inp.onchange = async () => { const k = inp.dataset.ph, f = s.type === 'group' ? s.fields.find(x => x.key === k) : s, files = [...inp.files];
+    if (!navigator.onLine) return obwDraw(t('photoOffline'));
+    loading(true, '…'); try { for (const file of files.slice(0, f.max || 10)) { const url = (await api('mDraftPhoto', { token: MP.token || OBW.ctx.token, dataUrl: await resizeImage(file, f.size || 1600) })).url;
+        if ((f.type || s.type) === 'photo') OBW.d[k] = url; else OBW.d[k] = (OBW.d[k] || []).concat([url]).slice(0, f.max || 10); }
+      loading(false); obwChanged(); obwDraw(); } catch (x) { loading(false); obwDraw(x.message); } });
+  $('#root').querySelectorAll('[data-phx]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.phx.split('|'); if (Array.isArray(OBW.d[k])) OBW.d[k].splice(+n, 1); else OBW.d[k] = ''; obwChanged(); obwDraw(); });
+  $('#root').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { OBW.i = +b.dataset.go; obwChanged(); obwDraw(); });
+  $('#root').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); obwDraw(); });
+  $('#obwX').onclick = async () => { await obwSync(); if (OBW.onExit) OBW.onExit(); };
+  if ($('#obwB')) $('#obwB').onclick = () => { OBW.i--; obwChanged(); obwDraw(); };
+  if ($('#obwS')) $('#obwS').onclick = () => { OBW.i++; obwChanged(); obwDraw(); };
+  if ($('#obwP')) $('#obwP').onclick = () => openSheet(`<div class="sbody"><h2>${t('previewTitle')}</h2>${OBW.cfg.preview(OBW.d, OBW.ctx)}<button class="btn ghost full mt" onclick="closeSheet()">${t('close')}</button></div>`);
+  $('#obwN').onclick = async () => {
+    const m = OBE.check(s, OBW.d); if (m) return obwDraw(m);
+    if (!last) { OBW.i++; obwChanged(); obwDraw(); return; }
+    const open = OBE.steps(OBW.cfg, OBW.d, OBW.ctx).findIndex(x => OBE.check(x, OBW.d)); if (open >= 0) { OBW.i = open; return obwDraw(OBE.check(OBE.steps(OBW.cfg, OBW.d, OBW.ctx)[open], OBW.d)); }
+    await obwSync(); loading(true, '…');
+    try { const r = await api(OBW.cfg.submit, { token: MP.token || OBW.ctx.token, category: OBW.key, data: OBW.d }); loading(false); try { localStorage.removeItem(obwLocalKey()); } catch (e) { } toast(t('submitted')); if (OBW.cfg.after) OBW.cfg.after(r, OBW.ctx); else if (OBW.onExit) OBW.onExit(r); }
+    catch (x) { loading(false); obwDraw(navigator.onLine ? x.message : t('submitFail')); }
+  };
+  const q = $('.obwq'); if (q) q.focus({ preventScroll: true });
+}
+
+/* ================= Config: business profile (shared by every category, before the listing parts) ================= */
+const OB_CFGS = {};
+const OB_PAYOUT = { weekly: { en: 'Every Monday, for bookings completed the week before (Monday to Sunday)', fil: 'Tuwing Lunes, para sa mga booking na natapos noong nakaraang linggo (Lunes hanggang Linggo)' },
+  twice: { en: 'Twice a month: on the 16th for bookings completed on the 1st-15th, and on the 1st for the rest of the month before', fil: 'Dalawang beses kada buwan: tuwing ika-16 para sa mga booking mula ika-1 hanggang ika-15, at tuwing ika-1 para sa natitirang bahagi ng nakaraang buwan' },
+  monthly: { en: 'Once a month: on the 5th, for bookings completed the month before', fil: 'Isang beses kada buwan: tuwing ika-5, para sa mga booking na natapos noong nakaraang buwan' } };
+OB_CFGS.profile = {
+  submit: 'mDraftSubmitProfile', submitLabel: { en: 'Save my business profile', fil: 'I-save ang business profile' },
+  phases: [
+    { id: 'biz', title: { en: 'Your business', fil: 'Ang iyong negosyo' }, steps: [
+      { id: 'intro', type: 'info', icon: 'store', title: { en: "Let's set up {biz}", fil: 'Simulan natin ang {biz}' }, help: { en: 'About 15 minutes. Everything saves as you go, so you can stop and continue later, even offline.', fil: 'Mga 15 minuto. Naka-save ang lahat habang ginagawa mo, kaya puwede kang huminto at magpatuloy mamaya, kahit walang internet.' },
+        points: [{ en: 'Your business profile', fil: 'Ang profile ng negosyo mo' }, { en: 'How you get paid', fil: 'Paano ka mababayaran' }, { en: 'Your first listing (next)', fil: 'Ang una mong listing (susunod)' }] },
+      { id: 'logo', type: 'photo', key: 'logo', size: 800, title: { en: 'Add your logo', fil: 'Idagdag ang iyong logo' }, short: { en: 'Logo', fil: 'Logo' }, help: { en: 'A square picture works best. No logo? A clear photo of your sign or storefront is fine.', fil: 'Mas maganda ang parisukat na larawan. Walang logo? Puwede ang malinaw na larawan ng karatula o harap ng negosyo mo.' } },
+      { id: 'cover', type: 'photo', key: 'cover', size: 1800, wide: true, title: { en: 'Add a cover photo', fil: 'Magdagdag ng cover photo' }, short: { en: 'Cover photo', fil: 'Cover photo' }, help: { en: 'Your best wide photo: the view, the place or your team. It goes at the top of your page.', fil: 'Ang pinakamagandang malapad mong larawan: ang tanawin, ang lugar o ang team mo. Ilalagay ito sa itaas ng page mo.' } },
+      { id: 'tagline', type: 'text', key: 'tagline', maxLen: 80, title: { en: 'Your business in one line', fil: 'Ang negosyo mo sa isang linya' }, short: { en: 'Tagline', fil: 'Tagline' }, placeholder: { en: 'e.g. Sunset island tours from San Agustin', fil: 'hal. Island tours tuwing paglubog ng araw mula San Agustin' } },
+      { id: 'desc', type: 'textarea', key: 'description', required: true, minLen: 40, maxLen: 1000, title: { en: 'Tell travellers about your business', fil: 'Ikuwento sa mga biyahero ang negosyo mo' }, short: { en: 'Description', fil: 'Paglalarawan' }, help: { en: 'What you offer, what makes it special, and anything guests should know.', fil: 'Ano ang inaalok mo, ano ang espesyal dito, at anong dapat malaman ng mga bisita.' }, prefill: c => (c.prefill || {}).description },
+      { id: 'contact', type: 'group', title: { en: 'How can guests reach you?', fil: 'Paano ka makokontak ng mga bisita?' }, short: { en: 'Contact', fil: 'Contact' }, fields: [
+        { key: 'phone', type: 'phone', required: true, label: { en: 'Mobile number', fil: 'Mobile number' }, placeholder: { en: '09XX XXX XXXX', fil: '09XX XXX XXXX' }, prefill: c => String((c.prefill || {}).phone || '').replace(/^\+?63/, '0') },
+        { key: 'facebook', type: 'text', label: { en: 'Facebook page', fil: 'Facebook page' }, placeholder: { en: 'facebook.com/yourbusiness', fil: 'facebook.com/negosyomo' }, prefill: c => (c.prefill || {}).website }] }
+    ] },
+    { id: 'pay', title: { en: 'Getting paid', fil: 'Pagtanggap ng bayad' }, steps: [
+      { id: 'method', type: 'choice', key: 'payMethod', required: true, title: { en: 'Where should we send your payouts?', fil: 'Saan namin ipapadala ang mga payout mo?' }, short: { en: 'Payout to', fil: 'Payout sa' }, help: { en: 'Payouts: {payout}', fil: 'Mga payout: {payout}' },
+        options: [['gcash', 'GCash', 'wallet'], ['maya', 'Maya', 'wallet'], ['bank', { en: 'Bank account', fil: 'Bank account' }, 'card']] },
+      { id: 'account', type: 'group', title: { en: 'Account details', fil: 'Detalye ng account' }, short: { en: 'Account', fil: 'Account' }, help: { en: 'The name must match the owner or the registered business.', fil: 'Dapat tugma ang pangalan sa may-ari o sa rehistradong negosyo.' }, fields: [
+        { key: 'bankName', type: 'text', required: true, label: { en: 'Bank', fil: 'Bangko' }, placeholder: { en: 'e.g. BDO, BPI, Landbank', fil: 'hal. BDO, BPI, Landbank' }, skip: d => d.payMethod !== 'bank' },
+        { key: 'accountName', type: 'text', required: true, label: { en: 'Account name', fil: 'Pangalan sa account' }, prefill: c => (c.prefill || {}).contactName },
+        { key: 'accountNo', type: 'text', required: true, label: { en: 'Account / mobile number', fil: 'Account / mobile number' }, auto: 'off', mask: v => '···· ' + String(v).slice(-4),
+          validate: (v, d) => d.payMethod !== 'bank' && !/^09\d{9}$/.test(String(v).replace(/[\s-]/g, '')) ? t('badMobile') : d.payMethod === 'bank' && !/^[0-9 -]{6,30}$/.test(String(v)) ? (LANG === 'fil' ? 'Numero lang ang ilagay sa account number.' : 'Use numbers only for the account number.') : '' }] },
+      { id: 'review', type: 'review', title: { en: 'Check your business profile', fil: 'Suriin ang business profile mo' }, help: { en: 'Tap any line to change it.', fil: 'I-tap ang kahit anong linya para baguhin.' } }
+    ] }
+  ],
+  preview: (d, c) => `<div class="obprev">${d.cover ? `<img class="obprevcv" src="${esc(d.cover)}" alt="">` : '<div class="obprevcv"></div>'}<div class="obprevhd">${d.logo ? `<img src="${esc(d.logo)}" alt="">` : `<span>${esc((c.businessName || '?').slice(0, 1))}</span>`}<div><b>${esc(c.businessName || '')}</b><small>${esc(d.tagline || '')}</small></div></div><p>${esc(d.description || '')}</p></div>`
+};

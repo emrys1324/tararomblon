@@ -288,3 +288,46 @@
     var mk = riderMerchant(s), t = mk ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); await useToken(c.hash); await env.cache.remove('lgn_merchant:' + s.email);
     return { token: t, me: mk ? pubMerchant(s) : pubStaff(s) };
   };
+
+  /* ===================== Phase 5: setup wizard drafts (autosave / resume) ===================== */
+  var DRAFT_KEYS = ['profile', 'stay', 'rental', 'tour', 'food'];
+  async function draftsAll() { return (await env.db.kvGet('obdrafts')) || {}; }
+  A.mDraft = async function (p) {
+    var who = await auth(p.token, 'manager'), k = String(p.category || ''); if (DRAFT_KEYS.indexOf(k) < 0) err('Unknown setup.');
+    var D = await draftsAll(), cat = await catalog(), z = biz(cat, who.bizId) || {}, payee = (await payees())['biz:' + who.bizId] || null;
+    var a = (await env.db.all(T.app)).filter(function (x) { return x.appType === 'business' && x.bizId === who.bizId; })[0] || {};
+    return { draft: ((D[who.bizId] || {})[k]) || null, status: z.onboarding || null,
+      prefill: { businessName: z.name || a.businessName || '', description: z.description || a.description || '', phone: z.phone || a.phone || '', website: z.facebook || a.website || '', contactName: a.contactName || who.name || '',
+        town: z.town || a.town || '', barangay: z.barangay || a.barangay || '', landmark: z.landmark || a.landmark || '', lat: z.lat != null ? z.lat : a.lat, lng: z.lng != null ? z.lng : a.lng, subType: a.subType || '', category: (z.onboarding || {}).category || a.category || '',
+        payout: payoutText(z.payoutSchedule || 'weekly'), payoutKey: z.payoutSchedule || 'weekly', hasPayout: !!(payee && payee.accountNo) } };
+  };
+  A.mDraftSave = async function (p) {
+    var who = await auth(p.token, 'manager'), k = String(p.category || ''); if (DRAFT_KEYS.indexOf(k) < 0) err('Unknown setup.');
+    var data = p.data && typeof p.data === 'object' && !Array.isArray(p.data) ? p.data : {}, js = JSON.stringify(data); if (js.length > 150000) err('This draft is too big. Remove some text or photos.');
+    if (!env.demo && /data:[a-z]+\/[a-z0-9.+-]+;base64,/i.test(js)) err('Photos must be uploaded first.');   /* demo keeps photos in the browser */
+    var D = await draftsAll(), B = D[who.bizId] = D[who.bizId] || {}, cur = B[k], up = String(p.updated || now());
+    if (cur && String(cur.updated) > up) return { updated: cur.updated, kept: 'server' };   /* an older copy (e.g. a second phone that was offline) never overwrites a newer one */
+    B[k] = { data: JSON.parse(js), step: Math.max(0, Math.min(200, Math.floor(+p.step || 0))), updated: up, by: who.email, saved: now() };
+    await env.db.kvPut('obdrafts', D); return { updated: up };
+  };
+  A.mDraftPhoto = async function (p) { var who = await auth(p.token, 'manager'); if (!/^data:image\//.test(String(p.dataUrl || ''))) err('Choose a photo.');
+    var n = +((await env.cache.get('obph_' + who.bizId)) || 0); if (n >= 200) err('Too many photos today. Try again tomorrow.'); await env.cache.put('obph_' + who.bizId, String(n + 1), 86400);
+    return { url: (await env.files.save(p.dataUrl, who.bizId + '-setup', false)).url }; };
+  /* the business profile part: applied to the business and its payout account */
+  A.mDraftSubmitProfile = async function (p) {
+    var who = await auth(p.token, 'manager'), d = p.data || {}, cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var desc = str(d.description, 1000); if (desc.length < 40) err('Please write at least 40 characters about your business.');
+    var ph = Rules.mobile(d.phone); if (!ph) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    var m = String(d.payMethod || ''); if (['gcash', 'maya', 'bank'].indexOf(m) < 0) err('Choose where we send your payouts.');
+    var an = str(d.accountName, 120), no = String(d.accountNo || '').replace(/[\s-]/g, ''); if (an.length < 2) err('Enter the account name.');
+    if (m !== 'bank' && !/^09\d{9}$/.test(no)) err('Enter the 11-digit ' + (m === 'gcash' ? 'GCash' : 'Maya') + ' number.'); if (m === 'bank' && (!/^\d{6,30}$/.test(no) || !str(d.bankName))) err('Enter the bank and account number.');
+    var okUrl = function (u) { return !u || /^https:\/\//.test(u) || (env.demo && /^data:image\//.test(u)); };
+    if (!okUrl(d.logo) || !okUrl(d.cover)) err('Upload the photos again.');
+    z.description = desc; z.phone = ph; z.tagline = str(d.tagline, 80); z.facebook = str(d.facebook, 160); if (d.logo) z.logo = d.logo; if (d.cover) z.cover = d.cover;
+    z.onboarding = Object.assign({}, z.onboarding, { profileDone: now() }); await env.db.kvPut('catalog', cat);
+    await savePayee('biz:' + z.id, { accountName: an, bank: m === 'gcash' ? 'GCash' : m === 'maya' ? 'Maya' : str(d.bankName, 80), accountNo: no, notes: 'Added in setup' });
+    var D = await draftsAll(); if (D[who.bizId]) { delete D[who.bizId].profile; await env.db.kvPut('obdrafts', D); }
+    await audit(who, 'onboarding.profile', { kind: 'business', id: z.id, name: z.name }, 'Business profile and payout account (' + m + ' ···· ' + no.slice(-4) + ')');
+    await event('admin', z.name + ' finished their business profile', ['super'], '', z.id, [], '', '', who.email);
+    return { onboarding: z.onboarding };
+  };
