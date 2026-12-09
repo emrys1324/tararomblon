@@ -1035,12 +1035,14 @@ async function onboard(token, me) {
 }
 function obHead() {
   return `<div class="obhead"><h2>${OB.a.businessName ? esc(OB.a.businessName) : 'Set up your business'}</h2><p class="meta">A few steps and you can start selling on ${esc(CAT.business.name || 'Tara Romblon')}. Your progress is saved at every step.</p>
-    ${OB.a.status === 'Rejected' ? '<div class="warn">Your earlier application was not approved. Update your details and send it again, or message us for help.</div>' : ''}
+    ${OB.a.status === 'Rejected' ? `<div class="warn">Your earlier application was not approved.${OB.a.rejectNote ? ' ' + esc(OB.a.rejectNote) : ''} Update your details and send it again, or message us for help.</div>` : ''}
+    ${OB.a.status === 'Changes requested' ? `<div class="warn"><b>Tara Romblon asked for changes:</b> ${esc(OB.a.changeNote || 'see the documents step')}. Update it, then send your application again from the last step.</div>` : ''}
     <div class="obsteps">${OB_STEPS.map((s, i) => `<button type="button" class="${i === OB.step ? 'on' : ''} ${s[0] !== 'review' && OB.steps[s[0]] ? 'done' : ''}" data-obs="${i}"><span>${s[0] !== 'review' && OB.steps[s[0]] ? ic('check', 13) : i + 1}</span>${s[2]}</button>`).join('')}</div></div>`;
 }
 function obRender() {
   const a = OB.a, k = OB_STEPS[OB.step][0], f = (id, label, v, type, ph, req) => `<div class="field"><label>${label}${req ? ' *' : ''}</label><input id="${id}" ${type ? 'type="' + type + '"' : ''} value="${esc(v || '')}" placeholder="${esc(ph || '')}"></div>`;
-  const up = (id, label, have) => `<div class="field"><label>${label}</label><label class="btn ghost sm obup">${ic('upload', 14)} ${have ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/*" hidden id="${id}"></label>${have ? `<span class="hint okc">${ic('check', 12)} Uploaded</span>` : ''}</div>`;
+  const up = (id, label, have, key) => { const r = key && (a.docReview || {})[key];
+    return `<div class="field"><label>${label}</label><label class="btn ghost sm obup">${ic('upload', 14)} ${have ? (r && r.status === 'again' ? 'Upload again' : 'Replace photo') : 'Upload photo'}<input type="file" accept="image/*" hidden id="${id}"></label>${have ? (r && r.status === 'again' ? `<span class="hint" style="color:#b42318">Please upload it again: ${esc(r.note)}</span>` : r && r.status === 'ok' ? `<span class="hint okc">${ic('check', 12)} Approved</span>` : `<span class="hint okc">${ic('check', 12)} Uploaded</span>`) : ''}</div>`; };
   let body = '';
   if (k === 'business') body = `<div class="acard"><h3><span class=\"hl\">${ic('store')} About your business</span></h3>
       <div class="field"><label>What kind of business? *</label><div class="obtypes">${Rules.BIZ_TYPES.map(t => `<label class="${a.type === t[0] ? 'on' : ''}"><input type="radio" name="obType" value="${t[0]}" ${a.type === t[0] ? 'checked' : ''}> ${ic({ Food: 'cup', Stay: 'bed', Rental: 'scooter', Tour: 'boat', Service: 'star' }[t[0]], 18)} ${t[0] === 'Service' ? 'Other service' : t[0]}</label>`).join('')}</div></div>
@@ -1051,7 +1053,7 @@ function obRender() {
       ${up('obPhoto', 'Logo or photo (optional)', (a.photos || []).length)}</div>`;
   if (k === 'documents') body = `<div class="acard"><h3><span class=\"hl\">${ic('doc')} Business documents</span></h3><p class="hint">Needed to approve your store. Photos are seen only by Tara Romblon.</p>
       <div class="agrid">${f('obReg', 'DTI / SEC / CDA registration number', a.registration, '', '', 1)}${f('obPer', "Mayor's / business permit number", a.permits, '', '', 1)}${f('obTin', 'TIN (optional)', a.tin)}</div>
-      ${up('obDocPermit', "Photo of your Mayor's / business permit *", a.docs && a.docs.permit)}${up('obDocReg', 'Photo of your DTI / SEC / CDA certificate (optional)', a.docs && a.docs.registration)}${up('obDocId', "Photo of the owner's valid ID (optional)", a.docs && a.docs.id)}</div>`;
+      ${up('obDocPermit', "Photo of your Mayor's / business permit *", a.docs && a.docs.permit, 'permit')}${up('obDocReg', 'Photo of your DTI / SEC / CDA certificate (optional)', a.docs && a.docs.registration, 'registration')}${up('obDocId', "Photo of the owner's valid ID (optional)", a.docs && a.docs.id, 'id')}</div>`;
   if (k === 'payout') body = `<div class="acard"><h3><span class=\"hl\">${ic('wallet')} Where we send your earnings</span></h3><p class="hint">Online payments from customers are paid out to this account.</p>
       <div class="agrid">${f('obBN', 'Account name', a.bank && a.bank.accountName, '', '', 1)}${f('obBB', 'Bank or e-wallet', a.bank && a.bank.bank, '', 'e.g. GCash, BPI, BDO', 1)}${f('obBA', 'Account / mobile number', a.bank && a.bank.accountNo, '', '', 1)}</div></div>`;
   if (k === 'listings') { const T = a.type || 'Food', food = T === 'Food', stay = T === 'Stay', tour = T === 'Tour' || T === 'Service', S = a.starter && a.starter.length ? a.starter : [];

@@ -310,7 +310,7 @@
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {}, d = z.docs || {};
     var app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === who.bizId || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {};
     var kinds = { food: !!Pricing.store(cat, who.bizId), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === who.bizId; }), stay: cat.stays.some(function (x) { return x.bizId === who.bizId; }) };
-    return { docs: BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
+    return { docs: BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', note: r && r.status === 'rejected' ? r.note || '' : '', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
   };
   A.mDocUpload = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
@@ -615,7 +615,7 @@
     if (d.phone && !Rules.mobile(d.phone)) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
     if (d.bank) { var bk = cleanBank(d.bank); if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number.'); a.bank = bk; }
     var DOCS = { permit: "Mayor's / business permit", registration: 'DTI / SEC / CDA certificate', id: "owner's valid ID" };
-    for (var k in DOCS) if (d['doc_' + k]) { a.docs = a.docs || {}; a.docs[k] = (await env.files.save(d['doc_' + k], 'onboard-' + k + '-' + a.id, true)).id; }
+    for (var k in DOCS) if (d['doc_' + k]) { a.docs = a.docs || {}; a.docs[k] = (await env.files.save(d['doc_' + k], 'onboard-' + k + '-' + a.id, true)).id; if (a.docReview) delete a.docReview[k]; }   /* a new upload goes back to review */
     if (d.photo) { a.photos = [(await env.files.save(d.photo, 'onboard-photo-' + a.id, false)).url].concat((a.photos || []).slice(0, 2)); }
     if (d.starter) { if (!Array.isArray(d.starter) || d.starter.length > 30) err('Up to 30 starter listings.');
       a.starter = d.starter.map(function (x) { var o = { name: str(x.name, 80), price: Math.max(0, +x.price || 0), cat: str(x.cat, 40), unit: str(x.unit, 20), guests: Math.max(0, Math.round(+x.guests || 0)), deposit: Math.max(0, +x.deposit || 0), desc: str(x.desc, 200) }; if (!o.name) err('Every listing needs a name.'); if (!(o.price > 0)) err('Enter a price for ' + o.name + '.'); return o; }); }

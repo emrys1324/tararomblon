@@ -468,6 +468,25 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(Z().platformFee.value === 9 && DB.events.some(r => /changed the commission/.test(r.data.text) && /Partner pricing/.test(r.data.text)), 'commission changed and logged with the reason');
     Z().platformFee = f0;
   }
+  console.log('Approvals: merchant documents and store closure requests');
+  {
+    const Z = () => DB.kv.find(r => r.key === 'catalog').value.businesses.find(b => b.id === 'cantingas'), Qs = async () => (await ok('adminSetup', { token: admin })).queues;
+    const q0 = await Qs();
+    await ok('mDocUpload', { token: lito, key: 'bir', dataUrl: IMG });
+    assert((await Qs()).docs === q0.docs + 1, 'an uploaded document shows in the Super Admin queue');
+    await fails('adminBizDoc', { token: admin, bizId: 'cantingas', key: 'bir', op: 'again', note: '' }, /what is wrong/);
+    await fails('adminBizDoc', { token: lito, bizId: 'cantingas', key: 'bir', op: 'ok' }, /./);
+    await ok('adminBizDoc', { token: admin, bizId: 'cantingas', key: 'bir', op: 'again', note: 'TIN is not readable' });
+    const md = (await ok('mDocs', { token: lito })).docs.find(d => d.key === 'bir'); assert(md.status === 'rejected' && md.note === 'TIN is not readable' && (await Qs()).docs === q0.docs, 'asked again: the merchant sees the reason; it leaves the queue');
+    await ok('mDocUpload', { token: lito, key: 'bir', dataUrl: IMG }); await ok('adminBizDoc', { token: admin, bizId: 'cantingas', key: 'bir', op: 'ok' });
+    assert(Z().docs.bir.status === 'verified' && (await ok('mDocs', { token: lito })).docs.find(d => d.key === 'bir').status === 'verified', 'verified after the new upload');
+    await ok('mCloseRequest', { token: lito, reason: 'Retiring' }); assert((await Qs()).closures === q0.closures + 1, 'a closure request shows in the queue');
+    await fails('adminCloseStore', { token: admin, bizId: 'cantingas', op: 'decline', note: '' }, /why/);
+    await ok('adminCloseStore', { token: admin, bizId: 'cantingas', op: 'decline', note: 'Please settle open bookings first' }); assert(!Z().closeRequest && Z().active !== false, 'declined: the store stays open');
+    await ok('mCloseRequest', { token: lito, reason: 'Retiring' }); await ok('adminCloseStore', { token: admin, bizId: 'cantingas', op: 'approve', note: '' });
+    assert(Z().active === false && Z().hidden && Z().closed && !Z().closeRequest, 'approved: closed, inactive and hidden');
+    delete Z().closed; Z().active = true; delete Z().hidden; delete Z().hiddenByAdmin;   /* the rest of the run uses this business */
+  }
   await ok('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { rate: 800, promoPct: 10, deposit: 500 } });
   await fails('mListing', { token: lito, kind: 'tour', id: tour.id, fields: { promoPct: 95 } }, /at most 90/);
   await fails('mListing', { token: lito, kind: 'stay', id: 'hiraya', fields: { rate: 1 } }, /not found/);
@@ -1605,6 +1624,18 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(obS.application.status === 'New' && DB.events.some(r => r.data.aud.includes('super') && /New business sign-up: Kape Sabang/.test(r.data.text)), 'submitted; Super Admin is told');
   await fails('mOnboardSave', { token: obT, data: { businessName: 'X' } }, /being reviewed/);
   const obApp = (await ok('adminData', { token: admin })).applications.find(a => a.ownerEmail === 'owner@kape.ph');
+  /* Applications review: documents one by one, ask again with a note, request changes, then approve */
+  const obKeys = Object.keys(obApp.docs || {}).filter(k => obApp.docs[k]); assert(obKeys.includes('permit'), 'the sign-up uploaded documents: ' + obKeys.join());
+  await fails('adminApproveApplication', { token: admin, id: obApp.id, bizId: 'kape-sabang', type: 'Food' }, /Approve every document first/);
+  await fails('adminAppDoc', { token: admin, id: obApp.id, key: 'permit', op: 'again', note: '' }, /what is wrong/);
+  await fails('adminAppDoc', { token: obT, id: obApp.id, key: 'permit', op: 'ok' }, /./);
+  const m0 = MAILS.length; let ar = await ok('adminAppDoc', { token: admin, id: obApp.id, key: 'permit', op: 'again', note: 'Photo is blurry' });
+  assert(ar.application.status === 'Changes requested' && ar.application.docReview.permit.status === 'again' && MAILS.slice(m0).some(m => m.to.includes('owner@kape.ph') && /upload your Mayor/.test(m.subject) && /Photo is blurry/.test(m.text)), 'asking again for a document emails the applicant the reason');
+  const obPub = (await ok('mOnboard', { token: obT })).application; assert(obPub.docReview.permit.note === 'Photo is blurry' && !obPub.adminNotes, 'the applicant sees which document to fix (not the internal notes)');
+  await ok('mOnboardSave', { token: obT, data: { doc_permit: IMG } }); assert(!(DB.applications.find(r => r.id === obApp.id).data.docReview || {}).permit, 'a new upload goes back to review');
+  await ok('mOnboardSubmit', { token: obT }); assert(DB.applications.find(r => r.id === obApp.id).data.status === 'New', 'sent again');
+  for (const k of obKeys) await ok('adminAppDoc', { token: admin, id: obApp.id, key: k, op: 'ok' });
+  await fails('adminAppDecide', { token: admin, id: obApp.id, op: 'changes', note: '' }, /note to the applicant/);
   await ok('adminApproveApplication', { token: admin, id: obApp.id, bizId: 'kape-sabang', type: 'Food' });
   const obMe = (await ok('staffMe', { token: obT })).me;
   assert(obMe.role === 'manager' && obMe.bizId === 'kape-sabang', 'once approved, the same sign-in becomes the Merchant Admin of the new store');
