@@ -33,6 +33,7 @@ const OBE = {
     if (OBE.empty(v)) return ''; if (step.type === 'choice' || step.type === 'pills') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
     if (step.type === 'multi') return v.map(x => { const o = (step.options || []).find(o => o[0] === x); return o ? tx(o[1]) : x; }).join(', ');
     if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
+    if (step.type === 'place') return v && (v.name || v.address) ? '📍 ' + (v.name || v.address) : '';
     if (step.mask) return step.mask(v); return String(v).length > 80 ? String(v).slice(0, 80) + '…' : String(v); }
 };
 
@@ -75,6 +76,7 @@ function obwField(f, d) {
   if (['text', 'phone', 'number', 'money'].includes(ty)) return `<div class="field">${lab}<div class="${ty === 'money' ? 'obmoney' : ''}"><input id="${id}" data-k="${f.key}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph)}" ${ty === 'phone' ? 'inputmode="tel" autocomplete="tel"' : ty === 'number' || ty === 'money' ? 'inputmode="decimal"' : ''} maxlength="${f.maxLen || 200}" ${f.auto ? 'autocomplete="' + f.auto + '"' : ''}></div></div>`;
   if (ty === 'choice') return `<div class="obchoices" role="radiogroup" aria-label="${esc(tx(f.label) || t('choose'))}">${(f.options || []).map(o => `<label class="obchoice ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${o[2] ? ic(o[2], 22) : ''}<span><b>${esc(tx(o[1]))}</b>${o[3] ? `<small>${esc(tx(o[3]))}</small>` : ''}</span></label>`).join('')}</div>`;
   if (ty === 'pills') return `<div class="field">${lab}<div class="obchips" role="radiogroup">${(f.options || []).map(o => `<label class="obchip ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${esc(tx(o[1]))}</label>`).join('')}</div></div>`;
+  if (ty === 'place') return `<div class="field">${lab}<div id="obpl_${f.key}" class="obplace"></div><div class="hint">${v && v.lat ? ic('pin', 14) + ' ' + esc(v.name || v.address || '') + ` <a href="${mapsUrl(v.lat, v.lng)}" target="_blank" rel="noopener">${esc(tx({ en: 'Check on map', fil: 'Tingnan sa mapa' }))}</a> · <button class="link" type="button" data-plx="${f.key}">${t('remove')}</button>` : esc(tx(f.hint) || tx({ en: 'Search the place, then pick it from the list.', fil: 'Hanapin ang lugar, tapos piliin sa listahan.' }))}</div></div>`;
   if (ty === 'multi') return `<div class="obchips" role="group">${(f.options || []).map(o => `<label class="obchip ${(v || []).includes(o[0]) ? 'on' : ''}"><input type="checkbox" data-k="${f.key}" value="${esc(o[0])}" ${(v || []).includes(o[0]) ? 'checked' : ''}>${esc(tx(o[1]))}</label>`).join('')}</div>`;
   if (ty === 'toggle') return `<label class="check obtoggle"><input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''}><span>${esc(tx(f.label || f.title))}</span></label>`;
   if (ty === 'stepper') return `<div class="obstepper">${lab}<div><button type="button" class="btn ghost" data-step="${f.key}|-1" aria-label="−">−</button><output id="${id}" aria-live="polite">${v == null ? f.min || 0 : v}</output><button type="button" class="btn ghost" data-step="${f.key}|1" aria-label="+">+</button></div></div>`;
@@ -118,6 +120,8 @@ function obwDraw(err) {
         if ((f.type || s.type) === 'photo') OBW.d[k] = url; else OBW.d[k] = (OBW.d[k] || []).concat([url]).slice(0, f.max || 10); }
       loading(false); obwChanged(); obwDraw(); } catch (x) { loading(false); obwDraw(x.message); } });
   $('#root').querySelectorAll('[data-phx]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.phx.split('|'); if (Array.isArray(OBW.d[k])) OBW.d[k].splice(+n, 1); else OBW.d[k] = ''; obwChanged(); obwDraw(); });
+  (s.type === 'group' ? s.fields : [s]).filter(f => f.type === 'place' && !(f.skip && f.skip(OBW.d))).forEach(f => { if (typeof placeSearch === 'function' && navigator.onLine) placeSearch('obpl_' + f.key, { placeholder: tx(f.placeholder) || tx({ en: 'Search a place or landmark', fil: 'Maghanap ng lugar o palatandaan' }), near: { lat: +((OBW.ctx.prefill || {}).lat) || 12.4, lng: +((OBW.ctx.prefill || {}).lng) || 122.2 }, onPick: v => { OBW.d[f.key] = v; obwChanged(); obwDraw(); } }); });
+  $('#root').querySelectorAll('[data-plx]').forEach(b => b.onclick = () => { OBW.d[b.dataset.plx] = null; obwChanged(); obwDraw(); });
   $('#root').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { OBW.i = +b.dataset.go; obwChanged(); obwDraw(); });
   $('#root').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); obwDraw(); });
   $('#obwX').onclick = async () => { await obwSync(); if (OBW.onExit) OBW.onExit(); };

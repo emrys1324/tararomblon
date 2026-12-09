@@ -2366,5 +2366,35 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(!(await ok('mDraft', Object.assign({ category: 'stay' }, B))).draft, 'stay draft cleared after sending');
     assert(!(await ok('getCatalog', {})).catalog.stays.find(x => x.id === st.id).active, 'not visible to travellers until approved');
   }
+  console.log('Setup wizard: Vehicle rentals → the real rental unit and pick-up spot, sent for review');
+  { const E = 'jun@ride.ph', up = async k => (await ok('applyUpload', { email: E, key: k, dataUrl: IMG })).upId, docs = {};
+    for (const k of ['id', 'permit', 'registration', 'bir', 'orcr']) docs[k] = await up(k);
+    const ref = (await ok('applySubmit', { application: { category: 'rental', subType: 'Motorcycle / scooter', town: 'San Agustin', barangay: 'Poblacion', landmark: 'Beside the port', businessName: 'Jun Scooter Rentals', bizForm: 'dti', size: '2-5', description: 'Scooters for rent near San Agustin port, helmets included.', contactName: 'Jun Reyes', phone: '09181234567', email: E, docs, terms: true, consent: true } })).ref;
+    const ap = DB.applications.map(x => x.data).find(x => x.ref === ref); for (const k of Object.keys(ap.docs)) await ok('adminAppDoc', { token: admin, id: ap.id, key: k, op: 'ok' });
+    let n0 = MAILS.length; await ok('adminApproveApplication', { token: admin, id: ap.id, bizId: 'jun-rentals', type: 'Rental', platformFee: { type: 'percent', value: 10 }, managerEmail: E, managerName: 'Jun Reyes', payoutSchedule: 'weekly' });
+    const it = (MAILS.slice(n0).find(m => m.to[0] === E).text.match(/#invite=([a-f0-9]+)/) || [])[1];
+    const L = await ok('inviteAccept', { token: it, password: 'scooter2026', password2: 'scooter2026' }), B = { token: L.token, biz: 'jun-rentals' };
+    await ok('mDraftSubmitProfile', Object.assign({ data: { description: 'Scooters for rent near San Agustin port, helmets and raincoats included.', phone: '09181234567', payMethod: 'gcash', accountName: 'Jun Reyes', accountNo: '09181234567' } }, B));
+    const P = []; for (let i = 0; i < 3; i++) P.push((await ok('mDraftPhoto', Object.assign({ dataUrl: IMG }, B))).url);
+    const d = { vtype: 'Scooter', name: 'Honda Click 125', transmission: 'Automatic', fuel: 'Gasoline', seats: 2, year: 2022, engine: '125cc', plate: '123 ABC', photos: P, desc: 'Well kept, new tires, good for two riders around the island.',
+      incl: ['helmet', 'helmet2', 'raincoat', 'junk'], dailyRate: 500, hourlyRate: 60, deposit: 1000, pickup: 'Beside the port, Poblacion, San Agustin', pickupAt: { name: 'San Agustin port', lat: 12.5705, lng: 122.1291 }, sameReturn: true, needs: ['license', 'id'] };
+    await fails('mDraftSubmitListing', Object.assign({ category: 'stay', data: d }, B), /not approved for this category/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, d, { needs: ['id'] }) }, B), /license is required/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, d, { plate: '' }) }, B), /plate number/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, d, { dailyRate: 20 }) }, B), /daily rate/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, d, { photos: P.slice(0, 2) }) }, B), /at least 3 different photos/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, d, { sameReturn: false, ret: '' }) }, B), /return the vehicle/);
+    const r = await ok('mDraftSubmitListing', Object.assign({ category: 'rental', data: d }, B));
+    const cat = DB.kv.find(k => k.key === 'catalog').value, u = cat.rentals.units.find(x => x.id === r.listing.id), z = cat.businesses.find(b => b.id === 'jun-rentals');
+    assert(r.review && u.state === 'review' && u.active === false && u.dailyRate === 500 && u.hourlyRate === 60 && u.deposit === 1000 && u.vtype === 'Scooter' && u.plate === '123 ABC' && u.photo === P[0] && u.photos.length === 3, 'vehicle saved with type, plate, rates, deposit and photos, waiting for review');
+    assert(u.id === 'jun-rentals-1' && cat.rentals.units.filter(x => x.bizId === 'jun-rentals').length === 1, 'the empty vehicle made at approval is filled in, not duplicated');
+    assert(u.includes === 'Helmet, Second helmet, Raincoat' && u.needs.join() === 'license,id' && u.seats === 2 && u.year === 2022, 'inclusions and renter requirements saved; unknown values ignored');
+    assert(z.rentalPickup === 'Beside the port, Poblacion, San Agustin' && z.rentalPickupAt.lat === 12.5705 && !z.rentalReturn, 'the shop pick-up spot (with map pin) is set; return at the same place');
+    const sp = Rules && Pricing.rentalSpots(cat, 'jun-rentals'); assert(sp.pickup === z.rentalPickup && sp.ret === z.rentalPickup, 'renters see the same pick-up and return place');
+    /* bicycles: no plate, no engine, no licence needed */
+    const r2 = await ok('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, d, { vtype: 'Bicycle', name: 'Mountain bike', plate: '', transmission: '', fuel: '', needs: ['id'], photos: P, pickupAt: { lat: 14.6, lng: 121 } }) }, B));
+    const bk = DB.kv.find(k => k.key === 'catalog').value.rentals.units.find(x => x.id === r2.listing.id);
+    assert(bk && bk.fuel === 'None' && !bk.plate && !bk.transmission && !DB.kv.find(k => k.key === 'catalog').value.businesses.find(b => b.id === 'jun-rentals').rentalPickupAt, 'a bicycle needs no plate or licence; a map pin outside Romblon is ignored');
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

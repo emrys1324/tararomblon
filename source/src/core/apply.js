@@ -351,20 +351,39 @@
     it.amenityKeys = am; it.ruleKeys = (d.ruleKeys || []).filter(function (k) { return RULES_EN[k]; }); it.landmark = str(d.landmark, 140); it.rate = Math.round(rate);
     it.photos = photoList(d.photos, 5, 20); it.photo = it.photos[0];
   }
+  var INCL_EN = { helmet: 'Helmet', helmet2: 'Second helmet', raincoat: 'Raincoat', phone: 'Phone holder', tank: 'Full tank', insurance: 'Insurance', lock: 'Lock', childseat: 'Child seat', delivery: 'Free delivery to your stay' };
+  function geoOf(g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && +g.lat > 11.5 && +g.lat < 13.2 && +g.lng > 121.6 && +g.lng < 122.9 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; }
+  function unitFromDraft(it, d, z) {
+    var noEng = ['Bicycle', 'E-bike'].indexOf(d.vtype) >= 0, num = function (v, lo, hi, msg, req) { if ((v == null || v === '') && !req) return 0; var x = +v; if (!(x >= lo && x <= hi)) err(msg); return Math.round(x); };
+    var incl = (Array.isArray(d.incl) ? d.incl : []).filter(function (k) { return INCL_EN[k]; });
+    unitContent(it, { name: d.name, vtype: d.vtype, transmission: noEng ? '' : d.transmission || '', fuel: noEng ? (d.vtype === 'E-bike' ? 'Electric' : 'None') : d.fuel || '', engine: noEng ? '' : d.engine || '', desc: d.desc,
+      includes: incl.map(function (k) { return INCL_EN[k]; }).join(', '), plate: d.vtype === 'Bicycle' ? '' : d.plate || '', seats: d.seats || 1, year: d.year || '', needs: d.needs || [] }, true);
+    if (!noEng && (!it.transmission || !it.fuel)) err('Choose the transmission and fuel.');
+    if (d.vtype !== 'Bicycle' && !it.plate) err('Enter the plate number.');
+    if (str(d.desc).length < 20) err('Describe the vehicle in at least 20 characters.');
+    if (!noEng && (it.needs || []).indexOf('license') < 0) err("A driver's license is required for motor vehicles.");
+    it.dailyRate = num(d.dailyRate, 100, 50000, 'Set the daily rate (₱100 to ₱50,000).', true); it.hourlyRate = num(d.hourlyRate, 0, 5000, 'The hourly rate must be ₱0 to ₱5,000.'); it.deposit = num(d.deposit, 0, 100000, 'The deposit must be ₱0 to ₱100,000.');
+    it.inclKeys = incl; it.photos = photoList(d.photos, 3, 10); it.photo = it.photos[0];
+    /* the shop's pick-up / return spot (Merchant → Settings → Business): set from the first vehicle */
+    var pick = str(d.pickup, 200); if (pick.length < 3) err('Enter where renters pick up the vehicle.');
+    var ret = d.sameReturn === false ? str(d.ret, 200) : ''; if (d.sameReturn === false && ret.length < 3) err('Enter where renters return the vehicle.');
+    z.rentalPickup = pick; z.rentalPickupAt = geoOf(d.pickupAt); z.rentalReturn = ret; if (!ret) delete z.rentalReturnAt;
+  }
   A.mDraftSubmitListing = async function (p) {
     var who = await auth(p.token, 'manager'), k = String(p.category || ''), d = p.data || {}, cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
     var allowed = z.approvedCategories || [((z.onboarding || {}).category) || '']; if (allowed.indexOf(k) < 0) err('Your business is not approved for this category yet.');
-    if (k !== 'stay') err('This setup is not ready yet.');
+    var LK = { stay: { list: cat.stays, price: 'rate', word: 'stays', build: function (it) { stayFromDraft(it, d); } }, rental: { list: cat.rentals.units, price: 'dailyRate', word: 'vehicles', build: function (it) { unitFromDraft(it, d, z); } } }[k];
+    if (!LK) err('This setup is not ready yet.');
     /* reuse the empty placeholder created at approval, else add a new listing */
-    var it = cat.stays.filter(function (x) { return x.bizId === who.bizId && !x.state && x.active === false && !(x.rate > 0) && !Pricing.stayPhotos(x).length; })[0], isNew = !it;
-    if (isNew) { if (cat.stays.filter(function (x) { return x.bizId === who.bizId; }).length >= 40) err('A business can have up to 40 stays.'); it = { id: '', bizId: who.bizId, town: z.town || '', promoPct: 0, deposit: 0, active: false, created: now() }; }
-    stayFromDraft(it, d);
-    if (isNew) { var id; do { id = (slug(it.name) || 'stay') + '-' + env.uuid().slice(0, 4); } while (cat.stays.some(function (x) { return x.id === id; })); it.id = id; cat.stays.push(it); }
+    var it = LK.list.filter(function (x) { return x.bizId === who.bizId && !x.state && x.active === false && !(x[LK.price] > 0) && !x.photo && !(x.photos || []).length; })[0], isNew = !it;
+    if (isNew) { if (LK.list.filter(function (x) { return x.bizId === who.bizId; }).length >= 40) err('A business can have up to 40 ' + LK.word + '.'); it = { id: '', bizId: who.bizId, town: z.town || '', promoPct: 0, deposit: 0, active: false, created: now() }; }
+    LK.build(it);
+    if (isNew) { var id; do { id = (slug(it.name) || k) + '-' + env.uuid().slice(0, 4); } while (LK.list.some(function (x) { return x.id === id; })); it.id = id; LK.list.push(it); }
     it.town = z.town || it.town; it.fromSetup = now();
     var est = bizEstablished(cat, who.bizId); if (est) { delete it.state; it.active = true; } else { it.state = 'review'; it.submitted = now(); delete it.reviewNote; it.active = false; }
-    z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: 'stay', id: it.id } }); await env.db.kvPut('catalog', cat);
+    z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: k === 'rental' ? 'unit' : k, id: it.id } }); await env.db.kvPut('catalog', cat);
     var D = await draftsAll(); if (D[who.bizId]) { delete D[who.bizId][k]; await env.db.kvPut('obdrafts', D); }
-    await audit(who, 'onboarding.listing', { kind: 'listing', id: it.id, name: it.name }, 'Stay ' + it.name + ' (₱' + it.rate + '/night, ' + it.photos.length + ' photos) ' + (it.state === 'review' ? 'sent for review' : 'published'));
+    await audit(who, 'onboarding.listing', { kind: 'listing', id: it.id, name: it.name }, (k === 'rental' ? 'Vehicle ' + it.name + ' (₱' + it.dailyRate + '/day, ' : 'Stay ' + it.name + ' (₱' + it.rate + '/night, ') + it.photos.length + ' photos) ' + (it.state === 'review' ? 'sent for review' : 'published'));
     await event('listing', who.name + (it.state === 'review' ? ' sent a new listing for approval: ' : ' added a new listing: ') + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, it.state === 'review' ? ['super'] : [], it.state === 'review' ? 'New listing to review: ' + it.name : '', it.state === 'review' ? z.name + ' sent "' + it.name + '" from the setup wizard.\n\nReview it in Super Admin → Applications → New listings.' : '', who.email);
     return { listing: it, onboarding: z.onboarding, review: it.state === 'review' };
   };

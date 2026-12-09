@@ -168,3 +168,82 @@ Generated from the app (`node source/tests/i18n_export.js`). Correct the Filipin
 | stay | price.steps.rules.fields.1.label | Anything else guests should know | Iba pang dapat malaman ng bisita |
 | stay | price.steps.review.title | Check your listing | Suriin ang listing mo |
 | stay | price.steps.review.help | Tap any line to change it. We check every new listing before it goes live, usually within 1 business day. | I-tap ang kahit anong linya para baguhin. Sinusuri namin ang bawat bagong listing bago ito lumabas, kadalasan sa loob ng 1 araw. |
+| rental | submit | Send my vehicle for review | Ipasa ang sasakyan para masuri |
+| rental | vehicle.title | Your vehicle | Ang iyong sasakyan |
+| rental | vehicle.steps.intro.title | Now, your first vehicle | Ngayon, ang una mong sasakyan |
+| rental | vehicle.steps.intro.help | Add one vehicle. You can add the rest of your fleet later in your hub. | Magdagdag ng isang sasakyan. Puwede mong idagdag ang iba pa mamaya sa hub mo. |
+| rental | vehicle.steps.intro.points.0 | The vehicle | Ang sasakyan |
+| rental | vehicle.steps.intro.points.1 | Photos and what is included | Mga larawan at kasama sa renta |
+| rental | vehicle.steps.intro.points.2 | Price, deposit and pick-up | Presyo, deposit at kuhanan |
+| rental | vehicle.steps.vtype.title | What kind of vehicle? | Anong klaseng sasakyan? |
+| rental | vehicle.steps.vtype.short | Type | Uri |
+| rental | vehicle.steps.vtype.options.0.1 | Scooter | Scooter |
+| rental | vehicle.steps.vtype.options.0.3 | Automatic, e.g. Honda Click, Yamaha Mio | Automatic, hal. Honda Click, Yamaha Mio |
+| rental | vehicle.steps.vtype.options.1.1 | Motorbike | Motorsiklo |
+| rental | vehicle.steps.vtype.options.1.3 | With gears, e.g. XRM, Raider | May kambyo, hal. XRM, Raider |
+| rental | vehicle.steps.vtype.options.2.1 | Car | Kotse |
+| rental | vehicle.steps.vtype.options.3.1 | Van | Van |
+| rental | vehicle.steps.vtype.options.4.1 | Tricycle | Tricycle |
+| rental | vehicle.steps.vtype.options.5.1 | E-bike | E-bike |
+| rental | vehicle.steps.vtype.options.6.1 | Bicycle | Bisikleta |
+| rental | vehicle.steps.name.title | Make and model | Brand at modelo |
+| rental | vehicle.steps.name.short | Model | Modelo |
+| rental | vehicle.steps.name.placeholder | e.g. Honda Click 125 | hal. Honda Click 125 |
+| rental | vehicle.steps.specs.title | A few details | Ilang detalye |
+| rental | vehicle.steps.specs.short | Details | Detalye |
+| rental | vehicle.steps.specs.fields.0.label | Transmission | Transmission |
+| rental | vehicle.steps.specs.fields.0.options.0.1 | Automatic | Automatic |
+| rental | vehicle.steps.specs.fields.0.options.1.1 | Manual | Manual |
+| rental | vehicle.steps.specs.fields.0.options.2.1 | Semi-automatic | Semi-automatic |
+| rental | vehicle.steps.specs.fields.1.label | Fuel | Gasolina |
+| rental | vehicle.steps.specs.fields.1.options.0.1 | Gasoline | Gasolina |
+| rental | vehicle.steps.specs.fields.1.options.1.1 | Diesel | Diesel |
+| rental | vehicle.steps.specs.fields.1.options.2.1 | Electric | De-kuryente |
+| rental | vehicle.steps.specs.fields.2.label | Seats | Upuan |
+| rental | vehicle.steps.specs.fields.3.label | Model year | Taon ng modelo |
+| rental | vehicle.steps.specs.fields.3.placeholder | e.g. 2022 | hal. 2022 |
+| rental | vehicle.steps.specs.fields.4.label | Engine | Makina |
+| rental | vehicle.steps.specs.fields.4.placeholder | e.g. 125cc | hal. 125cc |
+| rental | vehicle.steps.specs.fields.5.label | Plate number | Plate number |
+| rental | vehicle.steps.specs.fields.5.placeholder | e.g. 123 ABC | hal. 123 ABC |
+| rental | show.title | Photos and inclusions | Larawan at kasama |
+| rental | show.steps.photos.title | Add photos of the vehicle | Magdagdag ng larawan ng sasakyan |
+| rental | show.steps.photos.short | Photos | Mga larawan |
+| rental | show.steps.photos.help | At least 3: side, front and back, in daylight. The first one is the cover. | Hindi bababa sa 3: gilid, harap at likod, sa maliwanag. Ang una ang cover. |
+| rental | show.steps.desc.title | Describe it in a few lines | Ilarawan ito sa ilang linya |
+| rental | show.steps.desc.short | Description | Paglalarawan |
+| rental | show.steps.desc.help | Condition, who it suits, anything renters should know. | Kondisyon, para kanino ito, at dapat malaman ng uupa. |
+| rental | show.steps.incl.title | What comes with it? | Ano ang kasama? |
+| rental | show.steps.incl.short | Included | Kasama |
+| rental | show.steps.incl.options.0.1 | Helmet | Helmet |
+| rental | show.steps.incl.options.1.1 | Second helmet | Pangalawang helmet |
+| rental | show.steps.incl.options.2.1 | Raincoat | Kapote |
+| rental | show.steps.incl.options.3.1 | Phone holder | Lalagyan ng phone |
+| rental | show.steps.incl.options.4.1 | Full tank | Puno ang tangke |
+| rental | show.steps.incl.options.5.1 | Insurance | Insurance |
+| rental | show.steps.incl.options.6.1 | Lock | Kandado |
+| rental | show.steps.incl.options.7.1 | Child seat | Upuan ng bata |
+| rental | show.steps.incl.options.8.1 | Free delivery to your stay | Libreng hatid sa tinutuluyan |
+| rental | price.title | Price and pick-up | Presyo at kuhanan |
+| rental | price.steps.rates.title | How much is the rent? | Magkano ang renta? |
+| rental | price.steps.rates.short | Rates | Presyo |
+| rental | price.steps.rates.help | Daily = per 24 hours. Hourly is optional: it is added for each extra hour after the last full day. | Daily = bawat 24 oras. Opsyonal ang hourly: idinadagdag ito sa bawat sobrang oras pagkatapos ng huling buong araw. |
+| rental | price.steps.rates.fields.0.label | Per day | Bawat araw |
+| rental | price.steps.rates.fields.1.label | Per extra hour | Bawat sobrang oras |
+| rental | price.steps.rates.fields.2.label | Security deposit (returned after) | Security deposit (ibinabalik pagkatapos) |
+| rental | price.steps.pickup.title | Where do renters pick it up? | Saan kukunin ng uupa? |
+| rental | price.steps.pickup.short | Pick-up | Kuhanan |
+| rental | price.steps.pickup.fields.0.label | Pick-up place | Lugar ng kuhanan |
+| rental | price.steps.pickup.fields.1.label | Pin it on the map | I-pin sa mapa |
+| rental | price.steps.pickup.fields.2.label | Return at the same place | Ibabalik sa parehong lugar |
+| rental | price.steps.pickup.fields.3.label | Return place | Lugar ng pagbabalik |
+| rental | price.steps.needs.title | What must renters have? | Ano ang kailangan ng uupa? |
+| rental | price.steps.needs.short | Renter needs | Kailangan |
+| rental | price.steps.needs.help | Renters upload these when they book. A driver's license is required for motor vehicles. | Ia-upload ito ng uupa kapag nag-book. Kailangan ang lisensya para sa de-motor. |
+| rental | price.steps.needs.options.0.1 | Driver's license | Lisensya sa pagmamaneho |
+| rental | price.steps.needs.options.1.1 | Valid government ID | Valid government ID |
+| rental | price.steps.needs.options.2.1 | 18 years or older | 18 taong gulang pataas |
+| rental | price.steps.needs.options.3.1 | Selfie with ID | Selfie kasama ang ID |
+| rental | price.steps.needs.options.4.1 | Local address | Lokal na address |
+| rental | price.steps.review.title | Check your vehicle | Suriin ang sasakyan mo |
+| rental | price.steps.review.help | Tap any line to change it. We check every new listing before it goes live, usually within 1 business day. | I-tap ang kahit anong linya para baguhin. Sinusuri namin ang bawat bagong listing bago ito lumabas, kadalasan sa loob ng 1 araw. |
