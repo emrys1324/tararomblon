@@ -77,7 +77,6 @@ function vOverview() {
         ${top.length ? `<div class="tscroll"><table class="btable ovtop"><tr><th>Merchant</th><th>Vertical</th><th class="r">Gross sales</th><th class="r">Orders / bookings</th></tr>${top.map(x => `<tr class="clk" onclick="AD.msel='${esc(x.z.id)}';setTab('merch')"><td><b>${esc(x.z.name)}</b></td><td>${esc(vName(bizVert(x.z)))}</td><td class="r">${peso(x.g)}</td><td class="r">${x.n}</td></tr>`).join('')}</table></div>` : '<p class="meta">No sales in the last 7 days yet.</p>'}</div>
     </div><div class="hside">
       <div class="acard"><h3>Your team's queue</h3>${qrows.map(r => `<button class="ovq" onclick="setTab('${r[3]}')"><span><b>${r[0]}</b><small>${esc(r[1])}</small></span><i class="qn ${r[2] ? r[4] : ''}">${r[2]}</i></button>`).join('')}</div>
-      ${activeRidersCard()}
       <div class="acard"><h3>Live alerts</h3>${ev.length ? ev.map(e => { const k = kindOf(e); return `<div class="ovalr"><p><b class="${k[0]}">${k[1]}</b> · ${esc(e.text)}</p><small>${ago(e.at)}</small></div>`; }).join('') : '<p class="meta">Nothing new.</p>'}</div>
     </div></div>`;
   document.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => { AD.ov = b.dataset.ov; vOverview(); });
@@ -91,8 +90,8 @@ const riderJobs = r => AD.data.bookings.filter(b => b.rider === r.email && b.kin
 const activeRiders = () => riderList().filter(r => r.active !== false && (r.available || riderJobs(r).length)).sort((a, b) => (riderJobs(b).length - riderJobs(a).length) || String(a.name).localeCompare(String(b.name)));
 function activeRidersCard() {
   const L = activeRiders(), all = riderList().filter(r => r.active !== false).length;
-  return `<div class="acard ovride"><div class="hsec"><h3>Active riders · ${L.length}</h3><button class="link" onclick="AD.ra=1;setTab('riders')">All riders</button></div>
-    ${L.length ? L.map(r => { const j = riderJobs(r); return `<button class="ovrr" onclick="AD.ra=1;AD.rq='${esc(r.email)}';setTab('riders')"><i class="dot ${j.length ? 'busy' : 'on'}"></i><span><b>${esc(r.name || r.email)}</b><small>${esc([r.town, r.vehicle].filter(Boolean).join(' · ') || r.phone || '')}</small></span><em class="${j.length ? 'busy' : ''}">${j.length ? 'Delivering' + (j.length > 1 ? ' ' + j.length : '') : 'Waiting for orders'}</em></button>`; }).join('') : `<p class="meta">No riders on duty right now${all ? ` (${all} rider${all === 1 ? '' : 's'} registered)` : ''}.</p>`}</div>`;
+  return `<div class="acard ovride"><div class="hsec"><h3><i class="livedot"></i> Active riders · ${L.length}</h3><span class="hint">On duty now or out on a delivery</span></div>
+    ${L.length ? `<div class="ovrgrid">${L.map(r => { const j = riderJobs(r); return `<button class="ovrr" onclick="AD.rq='${esc(r.email)}';vRiders()"><i class="dot ${j.length ? 'busy' : 'on'}"></i><span><b>${esc(r.name || r.email)}</b><small>${esc([r.town, r.vehicle].filter(Boolean).join(' · ') || r.phone || '')}</small></span><em class="${j.length ? 'busy' : ''}">${j.length ? 'Delivering ' + j.map(b => b.ref).join(', ') : 'Waiting for orders'}</em></button>`; }).join('')}</div>` : `<p class="meta">No riders on duty right now${all ? ` (${all} rider${all === 1 ? '' : 's'} registered)` : ''}.</p>`}</div>`;
 }
 /* ---------- Merchants ---------- */
 function bizStats(z) { const td = today, from = addDays(td, -29), all = AD.data.bookings.filter(b => b.bizId === z.id), m30 = all.filter(b => dayOf(b.created) >= from), c30 = m30.filter(Rules.confirmed);

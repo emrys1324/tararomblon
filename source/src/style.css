@@ -1298,3 +1298,6 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .rwrow.new .rwbal{background:linear-gradient(135deg,#f6a35c,#ef7a3a)}.rwrow.new .rwbal b{color:#fff}.rwrow.new .hint b.ok{color:#1f7a5a}
 .rwmob{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff6ee;border:1px solid #f6d2b5;font-size:14px}.rwmob span{flex:1;min-width:180px}.rwmob svg{color:var(--coral-d);flex:none}
 .rwrow .hint b{display:inline}
+/* Riders page: active riders card */
+.ovride{margin-bottom:14px}.ovride h3{display:flex;align-items:center;gap:8px}.livedot{width:9px;height:9px;border-radius:50%;background:#2a9d8f;box-shadow:0 0 0 4px rgba(42,157,143,.18);display:inline-block}
+.ovrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:24px}.ovrgrid .ovrr:last-child{border-bottom:1px solid var(--marble-2)}
