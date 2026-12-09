@@ -541,10 +541,19 @@ function openTour(id) {
     $('#tP').innerHTML = Array.from({ length: max - min + 1 }, (_, i) => i + min).map(n => `<option value="${n}" ${n === Math.min(max, Math.max(min, cur)) ? 'selected' : ''}>${n}</option>`).join(''); };
   const line = () => ({ type: 'tour', itemId: id, pkg: pkg(), date: $('#tD').value, time: $('#tT').value, pax: +$('#tP').value });
   const calc = () => { const l = line(), q = Pricing.tour(CAT, l); if (q.error) { $('#tSum').innerHTML = ''; $('#tErr').textContent = q.error; $('#tAdd').disabled = true; return; }
-    const busy = isBusy('tour', id, q.start, q.end); $('#tErr').textContent = busy ? 'That time is already booked. Choose another date or time.' : ''; $('#tAdd').disabled = busy;
+    /* seats left on the chosen departure (shared by everyone booked on it) */
+    const sl = (TAV.slots || []).find(x => x.time === l.time), short = TAV.date === l.date && sl ? (sl.closed ? 'That departure is closed. Choose another time or date.' : sl.left < l.pax ? (sl.left ? 'Only ' + sl.left + ' spot' + (sl.left === 1 ? '' : 's') + ' left on this departure.' : 'This departure is sold out. Choose another time or date.') : '') : '';
+    $('#tErr').textContent = short; $('#tAdd').disabled = !!short;
     $('#tSum').innerHTML = `${q.pkgName ? `<div class="l"><span>${esc(q.pkgName)}</span><span>${peso(q.rate)} / ${q.rateUnit === 'group' ? 'group' : 'person'}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
   document.querySelectorAll('[name=tpk]').forEach(r => r.onchange = () => { paxOpts(); calc(); });
-  ['tD', 'tT', 'tP'].forEach(x => $('#' + x).onchange = calc); paxOpts(); calc();
+  /* departures for the chosen date, with the seats left on each */
+  let TAV = {};
+  const loadAv = async () => { const d = $('#tD').value, keep = $('#tT').value; TAV = {};
+    const opt = x => `<option value="${x}">${fmtT(x)}</option>`; $('#tT').innerHTML = Pricing.tourTimes(t, d).map(opt).join(''); if ([...$('#tT').options].some(o => o.value === keep)) $('#tT').value = keep; calc();
+    try { const r = await api('tourAvail', { tourId: id, date: d }); if ($('#tD').value !== d) return; TAV = r;
+      $('#tT').innerHTML = r.slots.map(x => `<option value="${x.time}" ${x.closed || !x.left ? 'disabled' : ''}>${fmtT(x.time)}${x.closed ? ' · closed' : !x.left ? ' · sold out' : x.left <= 5 ? ' · ' + x.left + ' left' : ''}</option>`).join('');
+      const pick = r.slots.find(x => x.time === keep && !x.closed && x.left) || r.slots.find(x => !x.closed && x.left); if (pick) $('#tT').value = pick.time; calc(); } catch (e) { } };
+  $('#tD').onchange = loadAv; ['tT', 'tP'].forEach(x => $('#' + x).onchange = calc); paxOpts(); loadAv();
   $('#tAdd').onclick = () => { cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
 }
 

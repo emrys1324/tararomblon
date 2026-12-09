@@ -494,7 +494,35 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('mAvailability', { token: lito, kind: 'tour', id: tour.id, value: true });
   const tb = await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: ph(7), time: '08:00', pax: 3 }] });
   assert(tb.bookings[0].kind === 'tour' && tb.bookings[0].quote.total === 2160 && tb.bookings[0].quote.deposit === 500, 'tour priced 3 x 800 less 10% with deposit');
-  await fails('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: ph(7), time: '08:00', pax: 1 }] }, /already booked/);
+  // a departure is shared: more guests can book until its seats are full
+  { const seats0 = Pricing.tourSeats(tour, ph(7), '08:00');
+    const av0 = await ok('tourAvail', { tourId: tour.id, date: ph(7) }), s8 = av0.slots.find(x => x.time === '08:00');
+    assert(s8 && s8.seats === seats0 && s8.left === seats0 - 3 && !s8.closed, 'customers see the seats left on each departure');
+    await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: ph(7), time: '08:00', pax: 1 }] });
+    await fails('mTourSlot', { token: lito, id: tour.id, date: ph(7), time: '08:00', op: 'seats', cap: 3 }, /4 guests are already booked/);
+    await ok('mTourSlot', { token: lito, id: tour.id, date: ph(7), time: '08:00', op: 'seats', cap: 5 });
+    await fails('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: ph(7), time: '08:00', pax: 2 }] }, /Only 1 spot left on the 08:00 departure/);
+    await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: ph(7), time: '08:00', pax: 1 }] });
+    await fails('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: ph(7), time: '08:00', pax: 1 }] }, /sold out/);
+    assert((await ok('tourAvail', { tourId: tour.id, date: ph(7) })).slots.find(x => x.time === '08:00').left === 0, 'a full departure shows 0 seats left');
+    console.log('  ok - bookings share a departure\'s seats; extra guests are refused once it is full');
+    // close / reopen a departure; add one-off and daily times
+    await fails('mTourSlot', { token: lito, id: tour.id, date: ph(7), time: '08:00', op: 'close' }, /booked on this departure/);
+    const T8 = Pricing.tourTimes(tour, ph(8))[0];
+    await ok('mTourSlot', { token: lito, id: tour.id, date: ph(8), time: T8, op: 'close', note: 'Boat repair' });
+    await fails('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: ph(8), time: T8, pax: 1 }] }, /is closed/);
+    assert((await ok('tourAvail', { tourId: tour.id, date: ph(8) })).slots.find(x => x.time === T8).closed, 'a closed departure shows as closed');
+    await ok('mTourSlot', { token: lito, id: tour.id, date: ph(8), time: T8, op: 'open' });
+    await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: ph(8), time: T8, pax: 1 }] });
+    await ok('mTourAddSlot', { token: lito, id: tour.id, time: '15:30', date: ph(9), cap: 6 });
+    const av9 = await ok('tourAvail', { tourId: tour.id, date: ph(9) }), s15 = av9.slots.find(x => x.time === '15:30');
+    assert(s15 && s15.seats === 6 && !(await ok('tourAvail', { tourId: tour.id, date: ph(10) })).slots.some(x => x.time === '15:30'), 'a one-off departure is added for that date only, with its own seats');
+    await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: ph(9), time: '15:30', pax: 2 }] });
+    await fails('mTourAddSlot', { token: lito, id: tour.id, time: '15:30', date: ph(9) }, /already a 15:30 departure/);
+    await ok('mTourAddSlot', { token: lito, id: tour.id, time: '17:00' });
+    assert((await ok('tourAvail', { tourId: tour.id, date: ph(20) })).slots.some(x => x.time === '17:00'), 'a daily departure time is added to every day');
+    await fails('mTourSlot', { token: pstaff, id: tour.id, date: ph(8), time: T8, op: 'open' }, /.+/);
+    console.log('  ok - merchants close, reopen and add departures'); }
   await ok('mListing', { token: pmgr, kind: 'item', id: item.id, fields: { promoPct: 20 } });
   const promo = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: item.id, qty: 1, addons: [] }] });
   assert(promo.bookings[0].quote.subtotal === Math.round(item.price * 0.8 * 100) / 100, 'menu item discount applied');

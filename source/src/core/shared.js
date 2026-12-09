@@ -280,6 +280,10 @@
   /* ---------- bookings ---------- */
   async function allBookings() { return await env.db.all(T.book); }
   async function getB(ref) { var b = await env.db.get(T.book, ref); if (!b) err('Booking not found.'); return b; }
+  /* guests booked per tour departure: { 'tourId|YYYY-MM-DDTHH:MM': pax } (open bookings only) */
+  async function tourTaken() { var o = {};
+    (await allBookings()).forEach(function (b) { if (b.kind === 'food' || Rules.FREE.indexOf(b.status) >= 0) return; (b.lines || []).forEach(function (l) { if (l.type === 'tour') { var k = l.itemId + '|' + l.start; o[k] = (o[k] || 0) + (+l.pax || 0); } }); });
+    return o; }
   async function busy() {
     var own = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0; })
       .reduce(function (o, b) { return o.concat(b.lines.map(function (l) { return { type: l.type, itemId: l.itemId, start: l.start, end: l.end }; })); }, []);
@@ -514,10 +518,18 @@
       await syncBeforeBooking(all.lines);
       var bz = await busy();
       all.lines.forEach(function (l) {
-        bz.forEach(function (x) { if (x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start) err(l.label + ' is already booked for those dates. Please choose other dates.'); });
+        bz.forEach(function (x) { if (l.type === 'tour' && !x.ext && !x.blocked) return;   /* tours share seats (checked below); a date taken on a connected calendar still blocks them */
+          if (x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start) err(l.label + ' is already booked for those dates. Please choose other dates.'); });
         if (l.type === 'stay' && l.start < env.today()) err('Check-in date has passed.');
         if (l.type === 'tour' && l.start.slice(0, 10) < env.today()) err('That date has passed.');
       });
+      /* tours: every booking on a departure shares its seats */
+      var want = {};
+      all.lines.forEach(function (l) { if (l.type !== 'tour') return; var k = l.itemId + '|' + l.start; want[k] = (want[k] || 0) + (+l.pax || 0); });
+      var wk = Object.keys(want);
+      if (wk.length) { var taken = await tourTaken();
+        wk.forEach(function (k) { var pr = k.split('|'), t0 = Pricing.find(cat.tours, pr[0]), d0 = pr[1].slice(0, 10), h0 = pr[1].slice(11, 16), cap = Pricing.tourSeats(t0, d0, h0), left = cap - (taken[k] || 0);
+          if (want[k] > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on the ' + h0 + ' departure of ' + t0.name + ' on ' + d0 + '. Please book fewer guests or choose another time.' : 'The ' + h0 + ' departure of ' + t0.name + ' on ' + d0 + ' is sold out. Please choose another time or date.'); }); }
       var groups = {};
       p.lines.forEach(function (l, i) { var id = all.lines[i].bizId; (groups[id] = groups[id] || []).push(l); });
       Object.keys(groups).forEach(function (id) {

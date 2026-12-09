@@ -262,6 +262,15 @@
     var who = p.token ? await auth(p.token, 'customer') : null, cat = await catalog(true), d = await findCode(p.code, who && who.email);
     return { code: pubCode(d), split: codeSplit(d, cat, p.amounts || {}) };
   };
+  /* customers: seats left on each departure of an activity for a date */
+  A.tourAvail = async function (p) {
+    var cat = await catalog(), t = Pricing.find(cat.tours, p.tourId || p.itemId); if (!t || !t.active) err('This activity is not available.');
+    var d = String(p.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) err('Choose a date.');
+    var taken = await tourTaken(), ext = (await busy()).filter(function (x) { return x.type === 'tour' && x.itemId === t.id && (x.ext || x.blocked); }), mins = Math.max(30, (+t.durationHours || 1) * 60);
+    return { date: d, slots: Pricing.tourTimes(t, d).map(function (h) { var cap = Pricing.tourSeats(t, d, h), bk = taken[t.id + '|' + d + 'T' + h] || 0, st = d + 'T' + h, en = Pricing.addMin(st, mins);
+      var off = ext.some(function (x) { return st < x.end && en > x.start; });   /* taken on a connected calendar */
+      return { time: h, seats: cap, left: off ? 0 : Math.max(0, cap - bk), closed: Pricing.tourClosed(t, d, h) || off }; }) };
+  };
   A.myRewards = async function (p) {
     var who = await auth(p.token, 'customer'), cat = await catalog(true); await birthdayBonus(who.rec, cat);
     var me = member(who.rec), rows = await pointsRows(me), out = [];

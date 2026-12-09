@@ -104,6 +104,13 @@ var Pricing = {
   tourPkg: function (t, id) { return id ? ((t && t.packages) || []).filter(function (p) { return p.id === id; })[0] || null : null; },
   tourFrom: function (t) { var o = (t.standalone === false ? [] : [{ rate: +t.rate, rateUnit: t.rateUnit }]).concat((t.packages || []).map(function (p) { return { rate: +p.rate, rateUnit: p.rateUnit || t.rateUnit }; })).filter(function (x) { return x.rate > 0; });
     o.sort(function (a, b) { return a.rate - b.rate; }); return o[0] || { rate: +t.rate || 0, rateUnit: t.rateUnit }; },
+  /* departures: the daily start times, plus one-off extra times for a date ("YYYY-MM-DDTHH:MM" in extraSlots) */
+  tourTimes: function (t, date) { var T = String((t && t.times) || '08:00').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    ((t && t.extraSlots) || []).forEach(function (k) { if (String(k).slice(0, 10) === date) T.push(String(k).slice(11, 16)); });
+    return T.filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); },
+  /* seats on one departure (shared by every booking on it): a per-departure override, else the activity's seats, else its group size */
+  tourSeats: function (t, date, time) { var o = ((t && t.slotOv) || {})[date + 'T' + time] || {}; return Math.max(1, +o.cap || +t.seats || +t.maxPax || 10); },
+  tourClosed: function (t, date, time) { return !!((((t && t.slotOv) || {})[date + 'T' + time] || {}).closed); },
   tour: function (cat, l) {
     var t = Pricing.find(cat.tours, l.itemId);
     if (!t || !t.active) return { error: 'This tour or service is not available.' };
@@ -111,9 +118,10 @@ var Pricing = {
     if (l.pkg && !pk) return { error: 'That package is no longer offered. Please choose another.' };
     if (!pk && t.standalone === false && (t.packages || []).length) return { error: 'Choose a package.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(l.date || ''))) return { error: 'Choose a date.' };
-    var times = String(t.times || '08:00').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var times = Pricing.tourTimes(t, l.date);
     var time = l.time || times[0] || '08:00';
     if (times.length && times.indexOf(time) < 0) return { error: 'Choose one of the available start times.' };
+    if (Pricing.tourClosed(t, l.date, time)) return { error: 'The ' + time + ' departure on ' + l.date + ' is closed. Please choose another time.' };
     var pax = Math.floor(+l.pax || 0), max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
     if (pax < 1 || pax > max) return { error: 'Number of ' + who + ' must be between ' + min + ' and ' + max + '.' };
     if (pax < min) return { error: 'This needs at least ' + min + ' ' + who + '.' };

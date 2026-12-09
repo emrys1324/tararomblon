@@ -515,6 +515,7 @@
     ['desc', 'highlights', 'includes', 'excludes', 'bring'].forEach(function (k) { if (f[k] != null) it[k] = str(f[k], k === 'desc' ? 1500 : 800); });
     if (f.times != null) { var T = (Array.isArray(f.times) ? f.times : String(f.times).split(',')).map(function (x) { return String(x).trim(); }).filter(Boolean).map(hhmm).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); if (!T.length) err('Add at least one start time.'); it.times = T.join(','); } else if (isNew) it.times = '08:00';
     if (f.durationHours != null && f.durationHours !== '') { var d = +f.durationHours; if (!(d >= 0.5 && d <= 240)) err('Duration must be between 30 minutes and 240 hours.'); it.durationHours = Math.round(d * 2) / 2; } else if (isNew) it.durationHours = 3;
+    if (f.seats != null && f.seats !== '') { var se = Math.floor(+f.seats); if (!(se >= 1 && se <= 500)) err('Seats per departure must be between 1 and 500.'); it.seats = se; }
     ['minPax', 'maxPax'].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = Math.floor(+f[k]); if (!(v >= 1 && v <= 200)) err('Group size must be between 1 and 200.'); it[k] = v; });
     if (isNew && !it.maxPax) it.maxPax = 10; if (it.minPax && it.minPax > it.maxPax) err('The minimum group size is more than the maximum.');
     if (f.rateUnit != null) { if (['person', 'group'].indexOf(f.rateUnit) < 0) err('Price is per person or per group.'); it.rateUnit = f.rateUnit; } else if (isNew) it.rateUnit = 'person';
@@ -563,6 +564,33 @@
     else { tourContent(it, p.fields || {}, false); var f0 = p.fields || {}; if (f0.rate != null && f0.rate !== '') { var r0 = +f0.rate; if (!(r0 >= 0)) err('Prices must be zero or more.'); it.rate = Math.round(r0 * 100) / 100; } tourCheck(it); }
     it.updated = now();
     await env.db.kvPut('catalog', cat); return { listing: it };
+  };
+  /* ---------- Things to do: departures (Schedule & availability) ---------- */
+  function tourSlotKey(p) { var d = String(p.date || ''), h = hhmm(p.time || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) err('Choose a date.'); return { d: d, h: h, k: d + 'T' + h }; }
+  function pruneSlots(it) { var td = env.today(); if (it.slotOv) Object.keys(it.slotOv).forEach(function (k) { if (k.slice(0, 10) < td) delete it.slotOv[k]; }); if (it.extraSlots) it.extraSlots = it.extraSlots.filter(function (k) { return k.slice(0, 10) >= td; }); }
+  /* one departure: change its seats, close it or open it again. op: 'seats' (cap) | 'close' (note) | 'open' */
+  A.mTourSlot = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, 'tour', p.id, who.bizId); if (!it) err('Activity not found.');
+    var S = tourSlotKey(p); if (S.d < env.today()) err('That departure has passed.');
+    if (Pricing.tourTimes(it, S.d).indexOf(S.h) < 0) err('There is no ' + S.h + ' departure on ' + S.d + '.');
+    var booked = ((await tourTaken())[it.id + '|' + S.k]) || 0; it.slotOv = it.slotOv || {}; var o = it.slotOv[S.k] || {};
+    if (p.op === 'seats') { var c = Math.floor(+p.cap); if (!(c >= 1 && c <= 500)) err('Seats must be between 1 and 500.'); if (c < booked) err(booked + ' guests are already booked on this departure. Seats can\'t go below that.'); o.cap = c; }
+    else if (p.op === 'close') { if (booked) err(booked + ' guest' + (booked === 1 ? ' is' : 's are') + ' booked on this departure. Cancel or move their bookings first (Check-in & manifests).'); o.closed = true; o.note = str(p.note, 80); o.by = who.name || who.email; o.at = now(); }
+    else if (p.op === 'open') { delete o.closed; delete o.note; }
+    else err('Unknown change.');
+    if (Object.keys(o).filter(function (k) { return ['by', 'at'].indexOf(k) < 0; }).length) it.slotOv[S.k] = o; else delete it.slotOv[S.k];
+    pruneSlots(it); it.updated = now(); await env.db.kvPut('catalog', cat);
+    return { listing: it, booked: booked };
+  };
+  /* add a departure time: every day (added to the daily times) or one date only */
+  A.mTourAddSlot = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, 'tour', p.id, who.bizId); if (!it) err('Activity not found.');
+    var h = hhmm(p.time || '');
+    if (p.date) { var S = tourSlotKey(p); if (S.d < env.today()) err('Choose today or a later date.'); if (Pricing.tourTimes(it, S.d).indexOf(h) >= 0) err('There is already a ' + h + ' departure that day.'); it.extraSlots = (it.extraSlots || []).concat([S.k]).sort(); }
+    else { var T = String(it.times || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (T.indexOf(h) >= 0) err('There is already a daily ' + h + ' departure.'); if (T.length >= 12) err('Up to 12 daily departures.'); it.times = T.concat([h]).sort().join(','); }
+    if (p.cap != null && p.cap !== '') { var c = Math.floor(+p.cap); if (!(c >= 1 && c <= 500)) err('Seats must be between 1 and 500.'); if (p.date) { it.slotOv = it.slotOv || {}; it.slotOv[p.date + 'T' + h] = { cap: c }; } }
+    pruneSlots(it); it.updated = now(); await env.db.kvPut('catalog', cat);
+    return { listing: it };
   };
   /* to: 'hidden' | 'live' (show again) | 'submit' (send a draft: for approval, or live if already a merchant) | 'draft' (take back from review) */
   A.mListingState = async function (p) {

@@ -7,12 +7,16 @@ const rhBizType = () => (((CAT.businesses || []).find(b => b.id === MP.me.bizId)
 const RH_TYPE = { Stay: 'stay', Rental: 'rental', Tour: 'tour', Service: 'tour' };
 const hasRentHub = () => !isFoodStore() && (rhUnits().length > 0 || !!RH_TYPE[rhBizType()]);
 const rhHas = k => rhUnits().some(u => u.kind === k) || RH_TYPE[rhBizType()] === k;
-const rhNoun = () => rhHas('rental') && rhHas('stay') ? 'Vehicles & rooms' : rhHas('rental') ? 'Vehicles' : rhHas('stay') ? 'Rooms & stays' : 'Tours & services';
-const RH_NAV = () => { const adm = isAdm(), n = [['Operations', [['home', 'home', 'Home', 1, 'Today'], ['calendar', 'cal', 'Booking calendar', 2, 'Calendar'], ['bookings', 'receipt', 'Bookings & handover'], ['messages', 'chat', 'Messages', adm ? 0 : 4]]],
-    ['Listings', [['units', 'box', rhNoun(), 3, 'Units']].concat(adm ? [['rules', 'doc', 'Rates, rules & policies'], ['profile', 'store', 'Store profile']] : [])]];
-  if (adm) n.push(['Growth', [['promos', 'tag', 'Promotions'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Reviews']]], ['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports']]], ['Account', [['staff', 'users', 'Staff & roles'], ['settings', 'gear', 'Settings']]]);
+const rhNoun = () => rhHas('rental') && rhHas('stay') ? 'Vehicles & rooms' : rhHas('rental') ? 'Vehicles' : rhHas('stay') ? 'Rooms & stays' : 'Activities & tickets';
+/* Things to do only (no stays or vehicles): its own Home and Schedule */
+const rtOnly = () => rhHas('tour') && !rhHas('stay') && !rhHas('rental');
+const RH_NAV = () => { const adm = isAdm(), T = rtOnly();
+  const n = [['Operations', (T ? [['home', 'home', 'Home', 1, 'Today'], ['schedule', 'cal', 'Schedule & availability', 2, 'Schedule'], ['bookings', 'receipt', 'Bookings & guests', 3, 'Guests']]
+      : [['home', 'home', 'Home', 1, 'Today'], ['calendar', 'cal', 'Booking calendar', 2, 'Calendar']].concat(rhHas('tour') ? [['schedule', 'clock', 'Tour schedule']] : [], [['bookings', 'receipt', 'Bookings & handover']])).concat([['messages', 'chat', 'Messages', adm ? 0 : 4]])],
+    [T ? 'Activities' : 'Listings', [['units', 'box', rhNoun(), T ? 0 : 3, 'Units']].concat(adm ? [['rules', 'doc', T ? 'Rules & policies' : 'Rates, rules & policies'], ['profile', 'store', 'Store profile']] : [])]];
+  if (adm) n.push(['Growth', [['promos', 'tag', 'Promotions'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Reviews']]], ['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports']]], ['Account', [['staff', 'users', T ? 'Staff & guides' : 'Staff & roles'], ['settings', 'gear', 'Settings']]]);
   return n; };
-const RH_HEAD = { calendar: ['Operations', 'Booking calendar', ''], bookings: ['Operations', 'Bookings & handover', 'Every booking, with pick-up, return, check-in and check-out steps.'], messages: ['Operations', 'Messages', ''],
+const RH_HEAD = { calendar: ['Operations', 'Booking calendar', ''], schedule: ['Operations', 'Schedule & availability', ''], bookings: ['Operations', 'Bookings & handover', 'Every booking, with pick-up, return, check-in and check-out steps.'], messages: ['Operations', 'Messages', ''],
   units: ['Listings', '', ''], rules: ['Listings', 'Rates, rules & policies', 'Customers agree to these when they book. Changes apply to new bookings only.'], profile: ['Store', 'Store profile', 'This is how customers find and recognise your business in the app.'],
   promos: ['Growth', 'Promotions', ''], ads: ['Growth', 'Ads & boosts', ''], reviews: ['Growth', 'Reviews', ''], earnings: ['Finance', 'Earnings & payouts', ''], reports: ['Finance', 'Reports', ''], staff: ['Account', 'Staff & permissions', 'Give each person only what their job needs. Front desk handles handovers; field crew covers housekeeping and vehicle upkeep.'], settings: ['Account', 'Settings', ''] };
 const rbDay = iso => String(iso || '').slice(0, 10), PHT = () => Pricing.phDate();
@@ -24,8 +28,8 @@ const rhTime = iso => { const s = String(iso || ''); if (s.length <= 10) return 
 const rhName = b => { const n = String((b.customer || {}).name || '').trim().split(/\s+/); return n[0] + (n[1] ? ' ' + n[1].charAt(0) + '.' : ''); };
 const rhLen = l => l.type === 'stay' ? (l.nights || '') + ' night' + (l.nights > 1 ? 's' : '') : l.type === 'rental' ? (l.days ? l.days + ' day' + (l.days > 1 ? 's' : '') : '') + (l.extraHours ? ' ' + l.extraHours + ' h' : '') : (l.pax || '') + ' pax';
 function rhRender() {
-  const map = { orders: 'bookings', today: 'home', listings: 'units', store: MP.sset === 'business' ? 'profile' : 'settings', team: 'staff', calsync: 'settings' };
-  if (MP.tab === 'calsync') MP.hset = 'sync'; if (map[MP.tab]) MP.tab = map[MP.tab];
+  const map = { orders: rtOnly() && !MP.rtSeen ? 'home' : 'bookings', today: 'home', listings: 'units', store: MP.sset === 'business' ? 'profile' : 'settings', team: 'staff', calsync: 'settings' };
+  if (MP.tab === 'calsync') MP.hset = 'sync'; if (map[MP.tab]) MP.tab = map[MP.tab]; MP.rtSeen = 1;
   const nav = RH_NAV(), all = nav.reduce((a, g) => a.concat(g[1]), []); if (!all.some(t => t[0] === MP.tab) && MP.tab !== 'handover') MP.tab = 'home';
   const unread = MP.threads.filter(t => Chat.unread(t)).length, reqs = rhLive().filter(b => b.status === 'Requested').length;
   const badge = id => id === 'messages' ? unread : id === 'bookings' ? reqs : 0;
@@ -33,9 +37,9 @@ function rhRender() {
   document.body.classList.add('hub');
   $('#root').innerHTML = `<div class="ptabs hubnav">${nav.map(([g, items]) => `<div class="pgrp">${g}</div>` + items.map(t => `<button class="${MP.tab === t[0] || (MP.tab === 'handover' && t[0] === 'bookings') ? 'on' : ''}" ${t[3] ? `data-bn="${t[3]}"` : ''} ${t[4] ? `data-short="${t[4]}"` : ''} onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${badge(t[0]) ? ` <i>${badge(t[0])}</i>` : ''}</button>`).join('')).join('')}</div><div id="phero"></div><div id="pbody"></div>`;
   const h = RH_HEAD[MP.tab];
-  $('#phero').classList.toggle('frz', MP.tab === 'calendar');   /* the calendar's title row and buttons stay on screen while scrolling */
+  $('#phero').classList.toggle('frz', MP.tab === 'calendar' || MP.tab === 'schedule');   /* the calendar's title row and buttons stay on screen while scrolling */
   if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / ${h[0]}</div><h1>${h[1] || rhNoun()}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
-  ({ home: rhHome, calendar: rhCalendar, bookings: rhBookings, handover: rhHandover, messages: vMessages, units: rhUnitsPage, rules: rhRules, profile: vProfile, promos: rhPromos, ads: vAds, reviews: vReviews,
+  ({ home: () => rtOnly() ? rtHome() : rhHome(), schedule: rtSchedule, calendar: rhCalendar, bookings: rhBookings, handover: rhHandover, messages: vMessages, units: rhUnitsPage, rules: rhRules, profile: vProfile, promos: rhPromos, ads: vAds, reviews: vReviews,
     earnings: rhEarnings, reports: vReports, staff: () => vStaff(true), settings: () => vHubSettings(true) })[MP.tab]();
 }
 
@@ -434,7 +438,8 @@ function rhTourEditor() {
       ${inp('teLoc', 'Meeting point', it.location, 'e.g. Romblon port, beside the ticket office', '', 'maxlength="140"')}
       ${ta('teDesc', 'Describe it', it.desc, 'What guests will do and see, how long each stop is…', 4)}${ta('teHl', 'Highlights (one per line)', it.highlights, 'e.g. Swim in the blue lagoon', 3)}</div>
     <div class="acard"><h3>Schedule &amp; group size</h3><div class="field"><label>Start times</label><div class="pchips">${HOURS.concat(T.filter(x => !HOURS.includes(x))).sort().map(h => `<button type="button" class="pchip ${T.includes(h) ? 'on' : ''}" data-tt="${h}">${fmtT(h)}</button>`).join('')}</div></div>
-      <div class="pf3">${inp('teHrs', 'Duration (hours)', it.durationHours, 'e.g. 8', 'number', 'min="0.5" step="0.5"')}${inp('teMin', 'Minimum guests', it.minPax || 1, '1', 'number', 'min="1"')}${inp('teMax', 'Maximum guests', it.maxPax, '10', 'number', 'min="1"')}</div></div>
+      <div class="pf3">${inp('teHrs', 'Duration (hours)', it.durationHours, 'e.g. 8', 'number', 'min="0.5" step="0.5"')}${inp('teMin', 'Minimum guests', it.minPax || 1, '1', 'number', 'min="1"')}${inp('teMax', 'Max guests per booking', it.maxPax, '10', 'number', 'min="1"')}</div>
+      <div class="pf3 mt">${inp('teSeats', 'Seats per departure', it.seats || it.maxPax || '', 'e.g. 20', 'number', 'min="1"')}<p class="hint" style="grid-column:span 2;align-self:end">Shared by every booking on the same start time. Change one departure in Schedule &amp; availability.</p></div></div>
     <div class="acard"><h3>What's included</h3><div class="row2">${ta('teInc', 'Included (one per line)', it.includes, 'e.g. Boat transfer\nLicensed guide\nLife vest')}${ta('teExc', 'Not included (one per line)', it.excludes, 'e.g. Snorkel gear rental\nTips')}</div>${ta('teBring', 'What to bring (one per line)', it.bring, 'e.g. Swimwear and towel\nSunscreen', 2)}</div>
     <div class="acard"><h3>Prices</h3>
       <label class="tog"><input type="checkbox" id="teSa" ${it.standalone !== false ? 'checked' : ''}> Offer a stand-alone price (the experience on its own)</label>
@@ -446,7 +451,7 @@ function rhTourEditor() {
     <div class="rowbtns sebar">${isNew ? `<button class="btn ghost" id="teDraft">Save as draft</button><button class="btn" id="teGo">${est ? 'Publish experience' : 'Send for approval'}</button>` : '<button class="btn" id="teSave">Save changes</button>'}</div></div>`;
   const readPk = () => [...document.querySelectorAll('.tpkrow')].map(r => { const o = { id: r.dataset.id || undefined }; r.querySelectorAll('[data-tp]').forEach(x => o[x.dataset.tp] = x.value.trim()); o.rateUnit = r.querySelector('.tpunit').value; return o; });
   const collect = () => ({ name: $('#teName').value.trim(), category: $('#teCat').value, town: $('#teTown').value, location: $('#teLoc').value.trim(), desc: $('#teDesc').value.trim(), highlights: $('#teHl').value.trim(),
-    times: [...document.querySelectorAll('[data-tt].on')].map(b => b.dataset.tt), durationHours: $('#teHrs').value, minPax: $('#teMin').value, maxPax: $('#teMax').value,
+    times: [...document.querySelectorAll('[data-tt].on')].map(b => b.dataset.tt), durationHours: $('#teHrs').value, minPax: $('#teMin').value, maxPax: $('#teMax').value, seats: $('#teSeats') ? $('#teSeats').value : undefined,
     includes: $('#teInc').value.trim(), excludes: $('#teExc').value.trim(), bring: $('#teBring').value.trim(), standalone: $('#teSa').checked, rateUnit: document.querySelector('.teUnit').value,
     rate: $('#teSa').checked ? $('#teRate').value : '', deposit: $('#teDep').value || 0, promoPct: $('#tePromo').value || 0, packages: readPk() });
   /* adding / removing a package re-draws the form: keep what was typed */
