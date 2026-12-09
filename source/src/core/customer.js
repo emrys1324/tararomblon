@@ -271,6 +271,33 @@
       var off = ext.some(function (x) { return st < x.end && en > x.start; });   /* taken on a connected calendar */
       return { time: h, seats: cap, left: off ? 0 : Math.max(0, cap - bk), closed: Pricing.tourClosed(t, d, h) || off }; }) };
   };
+  /* the operator cancelled a departure: the guest moves it to another date / time for free, or takes a full refund */
+  A.custTourChoice = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email) err('Booking not found.');
+    if (!b.weather) err('This booking does not need a choice.');
+    var cat = await catalog(), li = b.lines.findIndex(function (l) { return l.type === 'tour'; }), l0 = b.lines[li], t = Pricing.find(cat.tours, l0.itemId);
+    if (p.op === 'move') {
+      if (!t || !t.active) err('This activity is not available any more. Choose a refund instead.');
+      var q = Pricing.tour(cat, { itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax }); if (q.error) err(q.error);
+      if (q.start < env.today()) err('Choose today or a later date.'); if (q.start === l0.start) err('Choose a different date or time.');
+      var left = Pricing.tourSeats(t, q.date, q.time) - (((await tourTaken())[t.id + '|' + q.start]) || 0); if (l0.pax > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on that departure.' : 'That departure is sold out.');
+      var was = l0.start; l0.start = q.start; l0.end = q.end; l0.date = q.date; l0.time = q.time; b.lines[li] = l0;
+      b.history = (b.history || []).concat([{ status: b.status, at: now(), by: who.email, note: 'Moved for free from ' + was.replace('T', ' ') + ' to ' + q.start.replace('T', ' ') + ' (departure cancelled: ' + b.weather.reason + ')' }]);
+      b.weatherDone = Object.assign({}, b.weather, { choice: 'move', from: was, decided: now() }); delete b.weather; b.updated = now(); await env.db.put(T.book, b);
+      await event('tour', b.ref + ': ' + (b.customer.name || '') + ' moved to ' + q.start.replace('T', ' ') + ' (free, after the cancelled departure)', ['biz:' + b.bizId, 'cust:' + b.email], b.ref, b.bizId, [], '', '');
+      return { booking: strip(b) };
+    }
+    if (p.op === 'refund') {
+      var reason = b.weather.reason; b.weatherDone = Object.assign({}, b.weather, { choice: 'refund', decided: now() }); delete b.weather; b.updated = now(); await env.db.put(T.book, b);
+      b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', 'Departure cancelled by the operator (' + reason + '): full refund chosen');
+      var info = Rules.refundInfo(b);
+      if (info && info.left > 0) { if (info.hitpay && b.hitpayId) b = (await autoRefund(b, true)) || b;
+        else { b = await getB(b.ref); b.refund = b.refund || {}; b.refund.requested = { amount: info.left, reason: 'Departure cancelled by the operator (' + reason + '): full refund', by: 'Automatic', at: now() }; b.updated = now(); await env.db.put(T.book, b);
+          await event('refund', b.ref + ': full refund of P' + info.left + ' to send (departure cancelled by the operator)', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): the operator cancelled the departure (' + reason + ') and the guest chose a full refund of P' + info.left + ' (' + b.payMethod + '). Send it in Super Admin > Orders & bookings.'); } }
+      return { booking: strip(await getB(b.ref)) };
+    }
+    err('Unknown choice.');
+  };
   A.myRewards = async function (p) {
     var who = await auth(p.token, 'customer'), cat = await catalog(true); await birthdayBonus(who.rec, cat);
     var me = member(who.rec), rows = await pointsRows(me), out = [];

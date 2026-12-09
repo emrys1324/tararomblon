@@ -1361,6 +1361,8 @@ function bookingCard(b) {
     <div class="rowbtns" style="margin:10px 0 0">
       ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn rqline rtnline">${ic('info', 14)} Returned by the shop: <b>${esc(b.returned.reason)}</b> Upload it by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 14)} Upload new license</button><button class="btn ghost sm" onclick="rebookRental('${esc(b.ref)}')">${ic('cal', 14)} Rebook</button></div></div>` : b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by ${b.kind === 'rental' ? 'the shop' : 'the host'}. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
+      ${b.kind === 'tour' && b.weather ? `<div class="warn rqline">${ic('info', 14)} <b>${esc(bizName(b.bizId))} cancelled this departure (${esc(b.weather.reason)}).</b> Choose a free move to another date or time, or a full refund of what you paid.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="tourMove('${esc(b.ref)}')">${ic('cal', 14)} Move for free</button><button class="btn ghost sm" onclick="tourRefund('${esc(b.ref)}')">Full refund</button></div></div>` : ''}
+      ${b.kind === 'tour' && !b.weather && !Rules.FREE.includes(b.status) && b.status !== 'Requested' ? `<button class="btn sm" onclick="tourTicket('${esc(b.ref)}')">${ic('receipt', 14)} Show ticket</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}
@@ -1368,6 +1370,29 @@ function bookingCard(b) {
       ${b.kind === 'stay' && !Rules.FREE.includes(b.status) ? `<button class="btn sm" onclick="openStayBooking('${esc(b.ref)}','guide')">${ic('pin', 14)} Arrival guide</button><button class="btn ghost sm" onclick="openStayBooking('${esc(b.ref)}','details')">${ic('receipt', 14)} Booking details</button>` : ''}
       ${Rules.custCanCancel(b) ? `<button class="btn ghost sm dangerbtn2" onclick="custCancel('${esc(b.ref)}')">${ic('x', 14)} Cancel ${b.kind === 'food' ? 'order' : 'booking'}</button>` : ''}<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message ${esc(bizName(b.bizId))}</button>${b.rider && !Rules.CLOSED.includes(b.status) ? `<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}',chan:'rider'})">${ic('bike')} Message rider</button>` : ''}</div>
     ${activityLog(b)}</div>`;
+}
+/* ===== Things to do: ticket with a QR code (scanned at the meeting point), and the choice after a cancelled departure ===== */
+function tourTicket(ref) {
+  const b = (window._myB || []).find(x => x.ref === ref); if (!b) return; const l = b.lines.find(x => x.type === 'tour') || b.lines[0], t = CAT.tours.find(x => x.id === l.itemId) || {};
+  let qr = ''; try { const q = qrcode(0, 'M'); q.addData('TR:' + b.ref); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { }
+  openSheet(`<div class="sbody tkt"><h2>${esc(t.name || l.label)}</h2><p class="meta">${esc(fmtD(l.start.slice(0, 10)))} · ${esc(fmtT(l.start.slice(11, 16)))} · ${l.pax} ${t.category === 'service' ? 'person' : 'guest'}${l.pax > 1 ? 's' : ''}${l.pkgName ? ' · ' + esc(l.pkgName) : ''}</p>
+    <div class="tktqr">${qr}</div><div class="tktref">${esc(b.ref)}</div><p class="hint" style="text-align:center">Show this at the meeting point to check in.</p>
+    ${t.location ? `<div class="sum mt"><div class="l"><span>${ic('pin', 14)} Meeting point</span><b>${esc(t.location)}</b></div></div>` : ''}</div>`);
+}
+async function tourMove(ref) {
+  const b = (window._myB || []).find(x => x.ref === ref); if (!b) return; const l = b.lines.find(x => x.type === 'tour'), t = CAT.tours.find(x => x.id === l.itemId); if (!t) return toast('This activity is not available any more. Choose a refund.');
+  openSheet(`<div class="sbody"><h2>Move for free</h2><p class="meta">${esc(t.name)} · ${l.pax} guest${l.pax > 1 ? 's' : ''}. Pick a new date and time.</p>
+    <div class="row2 mt"><div class="field"><label>Date</label><input type="date" id="mvD" min="${today}" value="${addDays(today, 1)}"></div><div class="field"><label>Start time</label><select id="mvT"></select></div></div>
+    <div class="err" id="mvErr"></div><button class="btn full mt" id="mvGo">Move my booking</button></div>`);
+  const load = async () => { const d = $('#mvD').value; $('#mvT').innerHTML = '<option>Loading…</option>';
+    try { const r = await api('tourAvail', { tourId: t.id, date: d }); $('#mvT').innerHTML = r.slots.map(x => `<option value="${x.time}" ${x.closed || x.left < l.pax ? 'disabled' : ''}>${fmtT(x.time)}${x.closed ? ' · closed' : x.left < l.pax ? (x.left ? ' · only ' + x.left + ' left' : ' · sold out') : ''}</option>`).join('') || '<option disabled>No departures</option>';
+      const f = r.slots.find(x => !x.closed && x.left >= l.pax); if (f) $('#mvT').value = f.time; } catch (x) { $('#mvErr').textContent = x.message; } };
+  $('#mvD').onchange = load; load();
+  $('#mvGo').onclick = async () => { loading(true, 'Moving…'); try { await api('custTourChoice', { token: session.token, ref, op: 'move', date: $('#mvD').value, time: $('#mvT').value }); loading(false); closeSheet(); toast('Booking moved'); renderOrders(); } catch (x) { loading(false); $('#mvErr').textContent = x.message; } };
+}
+async function tourRefund(ref) {
+  if (!confirm('Cancel this booking and get a full refund of what you paid?')) return;
+  loading(true, 'Cancelling…'); try { await api('custTourChoice', { token: session.token, ref, op: 'refund' }); loading(false); toast('Cancelled. Your full refund is on its way.'); renderOrders(); } catch (x) { loading(false); toast(x.message); }
 }
 /* ===== MY ORDERS & BOOKINGS: every order and booking, its status, activity log, rider and live map ===== */
 /* done for the customer: closed, or a food order already delivered / picked up, or a stay / rental already finished */

@@ -582,6 +582,50 @@
     pruneSlots(it); it.updated = now(); await env.db.kvPut('catalog', cat);
     return { listing: it, booked: booked };
   };
+  /* ---------- Things to do: check-in & manifests ---------- */
+  function tourBookingsAt(all, it, key) { return all.filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return l.type === 'tour' && l.itemId === it.id && l.start === key; }); }); }
+  function tourLineOf(b) { return (b.lines || []).filter(function (l) { return l.type === 'tour'; })[0] || {}; }
+  /* one booking at the meeting point: 'in' (check in) | 'noshow' | 'show' (undo no-show) | 'waiver' (value true/false: signed on site) */
+  A.mTourGuest = async function (p) {
+    var who = await auth(p.token, 'merchant'), b = await getB(p.ref); if (b.bizId !== who.bizId || b.kind !== 'tour') err('Booking not found.');
+    if (Rules.FREE.indexOf(b.status) >= 0) err('This booking is ' + b.status.toLowerCase() + '.');
+    if (p.op === 'in') {
+      if (b.weather) err('This departure was cancelled. The guest is choosing a new date or a refund.');
+      if (['Checked In', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) return { booking: strip(b) };
+      if (b.status === 'Requested' || b.status === 'Awaiting Payment' || b.status === 'Pending') err(b.status === 'Requested' ? 'Accept the request first.' : 'This booking is not paid yet (' + b.status + ').');
+      delete b.noShow; b.updated = now(); await env.db.put(T.book, b);
+      return { booking: strip(await setStatus(who, b.ref, 'Checked In', 'Checked in at the meeting point')) };
+    }
+    if (p.op === 'noshow') { if (['Checked In', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) err('This guest is already checked in.'); b.noShow = { at: now(), by: who.name || who.email }; }
+    else if (p.op === 'show') delete b.noShow;
+    else if (p.op === 'waiver') { if (p.value) b.waiver = { at: now(), by: who.name || who.email }; else delete b.waiver; }
+    else err('Unknown change.');
+    b.updated = now(); await env.db.put(T.book, b); return { booking: strip(b) };
+  };
+  /* a whole departure: 'delay' (minutes) | 'watch' (note, empty clears) | 'message' (text) | 'cancel' (reason: guests choose a free move or a full refund) */
+  A.mTourDeparture = async function (p) {
+    var who = await auth(p.token, p.op === 'cancel' ? 'manager' : 'merchant'), cat = await catalog(true), it = findListing(cat, 'tour', p.id, who.bizId); if (!it) err('Activity not found.');
+    var S = tourSlotKey(p), list = tourBookingsAt(await allBookings(), it, S.k), when = S.d + ' ' + S.h, sent = 0;
+    var tell = async function (b, text, subject, body) { await event('tour', b.ref + ': ' + text, ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], subject, 'Hi ' + (b.customer.name || '') + ',\n\n' + body + '\n\nBooking ' + b.ref + ' · ' + it.name + ' · ' + when + '\n\n' + bizName(cat, who.bizId)); sent++; };
+    it.slotOv = it.slotOv || {}; var o = it.slotOv[S.k] || {};
+    if (p.op === 'delay') {
+      var m = Math.floor(+p.minutes); if (!(m >= 5 && m <= 240)) err('Delay by 5 minutes to 4 hours.'); o.delay = Math.min(480, (+o.delay || 0) + m);
+      var nt = Pricing.addMin(S.k, o.delay).slice(11, 16);
+      for (var i = 0; i < list.length; i++) await tell(list[i], it.name + ' now starts at ' + nt + ' (delayed ' + o.delay + ' min).', 'New start time: ' + it.name + ' at ' + nt, 'Your ' + it.name + ' on ' + S.d + ' now starts at ' + nt + ' instead of ' + S.h + '.' + (p.note ? ' Reason: ' + str(p.note, 160) + '.' : '') + ' Please arrive 15 minutes early at the meeting point.');
+    } else if (p.op === 'watch') { if (str(p.note, 160)) o.watch = str(p.note, 160); else delete o.watch; }
+    else if (p.op === 'message') {
+      var tx = str(p.text, 600); if (tx.length < 3) err('Write a message for your guests.'); if (!list.length) err('No guests are booked on this departure.');
+      for (var j = 0; j < list.length; j++) await tell(list[j], 'Message from ' + bizName(cat, who.bizId) + ': ' + tx, 'Message about your ' + it.name + ' (' + when + ')', tx);
+    } else if (p.op === 'cancel') {
+      var why = str(p.reason, 160) || 'Weather'; o.closed = true; o.note = 'Cancelled: ' + why; o.by = who.name || who.email; o.at = now();
+      for (var k = 0; k < list.length; k++) { var b = list[k]; if (b.weather) continue;
+        b.weather = { at: now(), reason: why, by: who.name || who.email }; b.updated = now(); await env.db.put(T.book, b);
+        await tell(b, it.name + ' on ' + when + ' was cancelled (' + why + '). Choose a free move to another date or a full refund in the app.', 'Cancelled: ' + it.name + ' on ' + S.d + ' (' + why + ')',
+          'We are sorry: ' + bizName(cat, who.bizId) + ' cancelled the ' + S.h + ' departure of ' + it.name + ' on ' + S.d + ' (' + why + ').\n\nOpen My Bookings in the Tara Romblon app and choose:\n- Move to another date or time, free of charge, or\n- A full refund of what you paid.'); }
+    } else err('Unknown change.');
+    it.slotOv[S.k] = o; pruneSlots(it); it.updated = now(); await env.db.kvPut('catalog', cat);
+    return { listing: it, sent: sent };
+  };
   /* add a departure time: every day (added to the daily times) or one date only */
   A.mTourAddSlot = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, 'tour', p.id, who.bizId); if (!it) err('Activity not found.');

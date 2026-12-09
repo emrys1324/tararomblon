@@ -36,7 +36,7 @@ function rtHome() {
   const row = s => `<div class="rtdep ${s.phase === 'Completed' ? 'done' : ''}"><div class="rtdt"><b>${rtHm(s.time)}</b><span>${rtDur(s.t)}</span></div>
       <div class="rtdn"><b>${esc(s.t.name)}</b><span>${esc(s.t.location || s.t.town || '')}</span></div>
       <div class="rtdb"><div><span>${s.booked} / ${s.seats} booked</span><span>${s.inPax} in</span></div><i><em style="width:${Math.min(100, s.booked / s.seats * 100)}%"></em></i></div>
-      <span class="hbadge ${RT_TONE[s.phase]}">${s.phase}</span><button class="btn ghost sm" onclick="rtGuests('${esc(s.t.id)}','${s.date}','${s.time}')">Guests${s.bk.length ? ' · ' + s.bk.length : ''}</button></div>`;
+      <span class="hbadge ${RT_TONE[s.phase]}">${s.phase}</span><button class="btn ghost sm" onclick="rtOpenCk('${esc(s.t.id)}','${s.date}','${s.time}')">Manifest${s.bk.length ? ' · ' + s.bk.length : ''}</button></div>`;
   $('#pbody').innerHTML = `<div class="hubhome rthome"><div class="hubhead home"><div><h1>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${esc(String(MP.me.name || z.name).split(' ')[0])}</h1><p>${esc(new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }))} · ${today.length} departure${today.length === 1 ? '' : 's'} today</p></div>
       <div class="hubact"><button class="btn ghost" onclick="MP.tab='schedule';render()">Edit availability</button><button class="btn" onclick="MP.tab='bookings';render()">${ic('receipt', 16)} Bookings</button></div></div>
     <div class="hkpis">${kpi('Guests today', guests, inNow + ' checked in so far', 'up')}${kpi('Departures today', today.length, today.filter(s => s.phase === 'On tour').length + ' on tour now')}${kpi('Booked next 7 days', next7, 'guests')}
@@ -80,8 +80,8 @@ function rtSide() {
       <div class="field"><label>Price</label><div class="rtprice">${peso(+t.rate || 0)} <span class="hint">/ ${t.rateUnit === 'group' ? 'group' : 'person'}</span></div></div></div>` : ''}
     <div class="gcgrp mt">Guests · ${s.bk.length} booking${s.bk.length === 1 ? '' : 's'}</div>
     ${s.bk.map(b => `<button class="mli conf" data-det="${esc(b.ref)}"><i></i><span><b>${esc(b.customer.name)} · ${s.pax(b)} pax</b>#${esc(b.ref)} · ${esc(b.status)}</span></button>`).join('') || '<p class="meta">No guests yet.</p>'}
-    ${adm && !past ? `<div class="row2 mt">${s.closed ? `<button class="btn full" id="rtOpen">Open this departure</button>` : `<button class="btn ghost" id="rtClose" ${s.bk.length ? 'disabled title="Guests are booked"' : ''}>Close slot</button><button class="btn" onclick="rtGuests('${esc(id)}','${d}','${h}')">View guest list</button>`}</div>
-      <p class="hint mt">${s.bk.length && !s.closed ? 'This departure has guests, so it can\'t be closed here. Cancelling a departure for weather (with a free reschedule or full refund for each guest) comes with Check-in &amp; manifests.' : 'Closing a departure stops new bookings for that time only.'}</p>` : ''}`;
+    ${adm && !past ? `<div class="row2 mt">${s.closed ? `<button class="btn full" id="rtOpen">Open this departure</button>` : `<button class="btn ghost" id="rtClose" ${s.bk.length ? 'disabled title="Guests are booked"' : ''}>Close slot</button><button class="btn" onclick="rtOpenCk('${esc(id)}','${d}','${h}')">Open manifest</button>`}</div>
+      <p class="hint mt">${s.bk.length && !s.closed ? 'This departure has guests, so it can\'t be closed here. To cancel it for weather (each guest gets a free move or a full refund), open its manifest.' : 'Closing a departure stops new bookings for that time only.'}</p>` : ''}`;
   const go = async (op, extra, msg) => { loading(true, 'Saving…'); try { const r = await api('mTourSlot', Object.assign({ token: MP.token, id, date: d, time: h, op }, extra)); Object.assign(t, r.listing); loading(false); toast(msg); rtSchedule(); } catch (x) { loading(false); toast(x.message); } };
   if ($('#rtCapGo')) $('#rtCapGo').onclick = () => go('seats', { cap: $('#rtCap').value }, 'Seats updated');
   if ($('#rtClose')) $('#rtClose').onclick = () => { const note = prompt('Why is it closed? (only your team sees this)', ''); if (note === null) return; go('close', { note }, 'Departure closed'); };
@@ -98,4 +98,80 @@ function rtAddSheet(day) {
   $('#raGo').onclick = async () => { const daily = document.querySelector('[name=raW]:checked').value === 'daily', id = $('#raT').value;
     loading(true, 'Adding…'); try { const r = await api('mTourAddSlot', { token: MP.token, id, time: $('#raH').value, date: daily ? undefined : $('#raD').value, cap: daily ? undefined : $('#raC').value }); Object.assign(CAT.tours.find(x => x.id === id), r.listing); loading(false); closeSheet(); toast('Time slot added'); if (!daily) MP.rtw = $('#raD').value; rtSchedule(); }
     catch (x) { loading(false); $('#raErr').textContent = x.message; } };
+}
+
+/* ---------- Check-in & manifests ---------- */
+const rtOpenCk = (id, d, h) => { MP.rtCk = id + '|' + d + '|' + h; MP.tab = 'checkin'; render(); };
+const rtDelay = s => +(((s.t.slotOv || {})[s.at] || {}).delay) || 0;
+const rtWatch = s => ((s.t.slotOv || {})[s.at] || {}).watch || '';
+function rtCkList() {   /* departures to pick from: today and the next 2 days (with guests, or not closed) */
+  const td = PHT(); return [0, 1, 2].reduce((o, i) => o.concat(rtDay(rtAdd(td, i)).filter(s => s.bk.length || !s.closed)), []);
+}
+function rtCheckin() {
+  const L = rtCkList(), now = rtNow();
+  if (!MP.rtCk || !String(MP.rtCk).split('|')[0]) { const nx = L.find(s => s.end > now && s.bk.length) || L.find(s => s.end > now) || L[0]; MP.rtCk = nx ? nx.t.id + '|' + nx.date + '|' + nx.time : ''; }
+  const [id, d, h] = String(MP.rtCk).split('|'), t = CAT.tours.find(x => x.id === id);
+  if (!t) { $('#pbody').innerHTML = '<div class="acard"><p class="meta">No departures today or in the next two days.</p></div>'; return; }
+  const s = rtSlot(t, d, h), dl = rtDelay(s), wt = rtWatch(s), q = (MP.rtq || '').toLowerCase(), adm = isAdm();
+  const pax = b => s.pax(b), inB = s.bk.filter(rtIn), ns = s.bk.filter(b => b.noShow), wv = s.bk.filter(b => b.waiver);
+  const list = s.bk.filter(b => !q || [b.customer.name, b.ref, b.customer.phone].join(' ').toLowerCase().includes(q)).sort((a, b) => rtIn(a) - rtIn(b) || String(a.customer.name).localeCompare(b.customer.name));
+  const opts = (L.some(x => x.t.id === id && x.at === s.at) ? L : [s].concat(L)).map(x => `<option value="${esc(x.t.id + '|' + x.date + '|' + x.time)}" ${x.t.id === id && x.at === s.at ? 'selected' : ''}>${x.date === PHT() ? '' : esc(new Date(x.date + 'T12:00:00+08:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' })) + ' · '}${rtHm(x.time)} · ${esc(x.t.name)}${x.bk.length ? ' (' + x.booked + ')' : ''}</option>`).join('');
+  $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / Check-in</div><h1>${esc(t.name)} · ${rtHm(h)}</h1><p>${esc(new Date(d + 'T12:00:00+08:00').toLocaleDateString('en-PH', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }))}${t.location ? ' · Meet at ' + esc(t.location) : ''}${dl ? ` · <b class="neg">Delayed ${dl} min (starts ${rtHm(Pricing.addMin(s.at, dl).slice(11, 16))})</b>` : ''}${s.closed ? ' · <b class="neg">' + esc(s.note || 'Closed') + '</b>' : ''}</p></div><div class="hubact"><select id="ckSel" class="cksel">${opts}</select></div></div>`;
+  const kpi = (lab, val, tone) => `<div class="hkpi"><span>${lab}</span><b class="${tone || ''}">${val}</b></div>`;
+  const row = b => { const n = pax(b), l = b.lines.find(x => x.itemId === id && x.start === s.at) || {}, isIn = rtIn(b);
+    return `<div class="ckrow ${isIn ? 'in' : ''} ${b.noShow ? 'ns' : ''}" data-ckref="${esc(b.ref)}"><div class="ckwho"><b>${esc(b.customer.name)}</b> <span class="ckref">· #${esc(b.ref)}</span>
+        <span>${n} guest${n === 1 ? '' : 's'}${l.pkgName ? ' · ' + esc(l.pkgName) : ''}${b.customer.phone ? ' · ' + esc(b.customer.phone) : ''}${Rules.balanceDue(b) > 0.004 ? ' · <b class="neg">collect ' + peso(Rules.balanceDue(b)) + '</b>' : ''}</span>
+        ${b.notes ? `<span class="cknote">${esc(b.notes)}</span>` : ''}${b.weather ? `<span class="cknote">Departure cancelled: guest is choosing a new date or a refund</span>` : ''}</div>
+      <div class="ckacts">${b.weather ? '' : `<button class="ckwv ${b.waiver ? 'ok' : ''}" data-ckw="${esc(b.ref)}" title="Tap when the waiver is signed on site">${b.waiver ? 'Waiver ✓' : 'Waiver missing'}</button>
+        ${isIn ? '' : `<button class="btn ghost sm ${b.noShow ? 'on' : ''}" data-ckns="${esc(b.ref)}">${b.noShow ? 'No-show ✕' : 'No-show'}</button>`}
+        ${isIn ? `<span class="btn sm ckdone">${ic('check', 14)} Checked in</span>` : `<button class="btn sm ckin" data-ckin="${esc(b.ref)}">Check in</button>`}`}</div></div>`; };
+  $('#pbody').innerHTML = `<div class="hkpis ck4">${kpi('Guests booked', s.booked)}${kpi('Checked in', inB.reduce((n, b) => n + pax(b), 0) + ' / ' + s.booked, 'pos')}${kpi('Waivers signed', wv.length + ' / ' + s.bk.length, wv.length < s.bk.length ? 'neg' : 'pos')}${kpi('No-shows', ns.reduce((n, b) => n + pax(b), 0))}</div>
+    <div class="ckgrid"><div class="acard"><div class="cktools"><input id="ckQ" placeholder="Search name or booking code" value="${esc(MP.rtq || '')}"><button class="btn navy" id="ckScan">${ic('camera', 16)} Scan QR ticket</button></div>
+        ${list.map(row).join('') || `<p class="meta mt">${s.bk.length ? 'No guest matches your search.' : 'No guests booked on this departure.'}</p>`}</div>
+      <div><div class="acard"><h3>Departure details</h3>
+        <div class="ckdl"><span>Activity</span><b>${esc(t.name)}</b></div><div class="ckdl"><span>Meeting point</span><b>${esc(t.location || '–')}</b></div>
+        <div class="ckdl"><span>Seats</span><b>${s.booked} of ${s.seats} booked</b></div><div class="ckdl"><span>Back at</span><b>About ${rtHm(Pricing.addMin(s.end, dl).slice(11, 16))}</b></div></div>
+        ${wt ? `<div class="ckwatch"><b>Weather watch.</b> ${esc(wt)} Cancelling gives every guest a free move or a full refund.</div>` : ''}
+        <div class="ckbtns"><button class="btn ghost" id="ckMsg" ${s.bk.length ? '' : 'disabled'}>Message all guests</button><button class="btn ghost" id="ckDelay" ${s.closed ? 'disabled' : ''}>Delay 30 min</button>
+          <button class="btn ghost" id="ckWatch">${wt ? 'Edit weather watch' : 'Weather watch'}</button><button class="btn ghost" id="ckPrint">Print manifest</button>
+          ${adm && !s.closed ? `<button class="btn ghost danger ckcancel" id="ckCancel">Cancel departure (weather)</button>` : ''}</div></div></div>`;
+  const dep = async (op, extra, msg) => { loading(true, 'Saving…'); try { const r = await api('mTourDeparture', Object.assign({ token: MP.token, id, date: d, time: h, op }, extra)); Object.assign(t, r.listing); await rtReload(); loading(false); toast(msg + (r.sent ? ' · ' + r.sent + ' guest' + (r.sent === 1 ? '' : 's') + ' told' : '')); rtCheckin(); } catch (x) { loading(false); toast(x.message); } };
+  const guest = async (ref, op, value) => { try { const r = await api('mTourGuest', { token: MP.token, ref, op, value }); const i = MP.bookings.findIndex(x => x.ref === ref); if (i >= 0) MP.bookings[i] = Object.assign(MP.bookings[i], r.booking); if (op === 'noshow' || op === 'show') { const b = MP.bookings[i]; if (op === 'show') delete b.noShow; } rtCheckin(); if (op === 'in') toast('Checked in'); } catch (x) { toast(x.message); } };
+  $('#ckSel').onchange = e => { MP.rtCk = e.target.value; MP.rtq = ''; rtCheckin(); };
+  $('#ckQ').oninput = e => { MP.rtq = e.target.value; const p = e.target.selectionStart; rtCheckin(); $('#ckQ').focus(); $('#ckQ').setSelectionRange(p, p); };
+  document.querySelectorAll('[data-ckin]').forEach(x => x.onclick = () => guest(x.dataset.ckin, 'in'));
+  document.querySelectorAll('[data-ckns]').forEach(x => x.onclick = () => { const b = s.bk.find(y => y.ref === x.dataset.ckns); guest(b.ref, b.noShow ? 'show' : 'noshow'); });
+  document.querySelectorAll('[data-ckw]').forEach(x => x.onclick = () => { const b = s.bk.find(y => y.ref === x.dataset.ckw); guest(b.ref, 'waiver', !b.waiver); });
+  $('#ckScan').onclick = () => rtScan(s);
+  $('#ckMsg').onclick = () => { const tx = prompt('Message to every guest on this departure (sent by email and in the app):', ''); if (tx && tx.trim()) dep('message', { text: tx.trim() }, 'Message sent'); };
+  $('#ckDelay').onclick = () => { const note = prompt('Delay 30 minutes. Reason for guests (optional):', ''); if (note === null) return; dep('delay', { minutes: 30, note }, 'Delayed 30 min'); };
+  $('#ckWatch').onclick = () => { const note = prompt('Weather watch note for your team (leave empty to clear):', wt); if (note === null) return; dep('watch', { note }, note.trim() ? 'Weather watch on' : 'Weather watch cleared'); };
+  $('#ckPrint').onclick = () => rtPrint(s);
+  if ($('#ckCancel')) $('#ckCancel').onclick = () => { const why = prompt('Cancel this departure. Reason guests will see (e.g. Coast Guard advisory, rough seas):', 'Weather'); if (!why) return;
+    if (!confirm('Cancel the ' + rtHm(h) + ' ' + t.name + '? ' + s.bk.length + ' booking' + (s.bk.length === 1 ? '' : 's') + ' will be asked to choose a free move or a full refund.')) return; dep('cancel', { reason: why }, 'Departure cancelled'); };
+}
+async function rtReload() { try { const r = await api('mBookings', { token: MP.token }); if (r.bookings) MP.bookings = r.bookings; } catch (e) { } }
+/* scan a guest's QR ticket (phone camera, where the browser can read QR codes) or type the booking code */
+async function rtScan(s) {
+  const find = raw => { const ref = String(raw || '').trim().replace(/^TR:/i, '').toUpperCase(); return { ref, b: MP.bookings.find(b => b.ref.toUpperCase() === ref) }; };
+  const done = raw => { const { ref, b } = find(raw); closeSheet(); if (!b) return toast('No booking ' + ref + ' found.');
+    const onDep = b.lines.some(l => l.itemId === s.t.id && l.start === s.at);
+    if (!onDep) { const l = b.lines.find(x => x.type === 'tour'); if (l) { MP.rtCk = l.itemId + '|' + l.start.slice(0, 10) + '|' + l.start.slice(11, 16); } toast(onDep ? '' : 'This ticket is for another departure: showing it.'); }
+    MP.rtq = b.ref; rtCheckin(); };
+  const manual = () => { const v = prompt('Enter the booking code (e.g. TR-261209-AB12C):', ''); if (v) done(v); };
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices) return manual();
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); } catch (e) { return manual(); }
+  openSheet(`<div class="sbody"><h2>Scan QR ticket</h2><video id="ckVid" playsinline muted class="ckvid"></video><button class="btn ghost full mt" id="ckType">Type the booking code instead</button></div>`);
+  const v = $('#ckVid'); v.srcObject = stream; await v.play().catch(() => {}); const det = new BarcodeDetector({ formats: ['qr_code'] }); let on = true;
+  const stop = () => { on = false; stream.getTracks().forEach(t => t.stop()); };
+  $('#ckType').onclick = () => { stop(); closeSheet(); manual(); };
+  const tick = async () => { if (!on || !document.body.contains(v)) return stop(); try { const c = await det.detect(v); if (c[0]) { stop(); return done(c[0].rawValue); } } catch (e) { } setTimeout(tick, 300); }; tick();
+}
+function rtPrint(s) {
+  const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print the manifest.');
+  const rows = s.bk.map((b, i) => `<tr><td>${i + 1}</td><td>${esc(b.customer.name)}</td><td>${esc(b.ref)}</td><td>${s.pax(b)}</td><td>${esc((b.lines.find(l => l.itemId === s.t.id) || {}).pkgName || '')}</td><td>${esc(b.customer.phone || '')}</td><td>${b.waiver ? 'Yes' : ''}</td><td>${rtIn(b) ? '✓' : b.noShow ? 'No-show' : ''}</td><td></td></tr>`).join('');
+  w.document.write(`<!doctype html><title>Manifest ${esc(s.t.name)} ${s.date} ${s.time}</title><style>body{font:14px system-ui,sans-serif;margin:24px}h1{font-size:20px;margin:0}p{margin:4px 0 16px;color:#555}table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}th{background:#f2f2f2}</style>
+    <h1>${esc(s.t.name)} · ${esc(fmtD(s.date))} · ${rtHm(s.time)}</h1><p>${esc(hubZ().name || '')} · Meeting point: ${esc(s.t.location || '–')} · ${s.booked} guests booked of ${s.seats} seats · printed ${esc(new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila' }))}</p>
+    <table><tr><th>#</th><th>Guest</th><th>Booking</th><th>Pax</th><th>Package</th><th>Phone</th><th>Waiver</th><th>Checked in</th><th>Signature</th></tr>${rows || '<tr><td colspan="9">No guests</td></tr>'}</table><script>window.onload=()=>window.print()<\/script>`);
+  w.document.close();
 }

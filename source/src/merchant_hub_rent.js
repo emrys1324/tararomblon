@@ -11,12 +11,12 @@ const rhNoun = () => rhHas('rental') && rhHas('stay') ? 'Vehicles & rooms' : rhH
 /* Things to do only (no stays or vehicles): its own Home and Schedule */
 const rtOnly = () => rhHas('tour') && !rhHas('stay') && !rhHas('rental');
 const RH_NAV = () => { const adm = isAdm(), T = rtOnly();
-  const n = [['Operations', (T ? [['home', 'home', 'Home', 1, 'Today'], ['schedule', 'cal', 'Schedule & availability', 2, 'Schedule'], ['bookings', 'receipt', 'Bookings & guests', 3, 'Guests']]
-      : [['home', 'home', 'Home', 1, 'Today'], ['calendar', 'cal', 'Booking calendar', 2, 'Calendar']].concat(rhHas('tour') ? [['schedule', 'clock', 'Tour schedule']] : [], [['bookings', 'receipt', 'Bookings & handover']])).concat([['messages', 'chat', 'Messages', adm ? 0 : 4]])],
+  const n = [['Operations', (T ? [['home', 'home', 'Home', 1, 'Today'], ['schedule', 'cal', 'Schedule & availability', 2, 'Schedule'], ['checkin', 'check', 'Check-in & manifests', 3, 'Check-in'], ['bookings', 'receipt', 'Bookings & guests']]
+      : [['home', 'home', 'Home', 1, 'Today'], ['calendar', 'cal', 'Booking calendar', 2, 'Calendar']].concat(rhHas('tour') ? [['schedule', 'clock', 'Tour schedule'], ['checkin', 'check', 'Tour check-in']] : [], [['bookings', 'receipt', 'Bookings & handover']])).concat([['messages', 'chat', 'Messages', adm ? 0 : 4]])],
     [T ? 'Activities' : 'Listings', [['units', 'box', rhNoun(), T ? 0 : 3, 'Units']].concat(adm ? [['rules', 'doc', T ? 'Rules & policies' : 'Rates, rules & policies'], ['profile', 'store', 'Store profile']] : [])]];
   if (adm) n.push(['Growth', [['promos', 'tag', 'Promotions'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Reviews']]], ['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports']]], ['Account', [['staff', 'users', T ? 'Staff & guides' : 'Staff & roles'], ['settings', 'gear', 'Settings']]]);
   return n; };
-const RH_HEAD = { calendar: ['Operations', 'Booking calendar', ''], schedule: ['Operations', 'Schedule & availability', ''], bookings: ['Operations', 'Bookings & handover', 'Every booking, with pick-up, return, check-in and check-out steps.'], messages: ['Operations', 'Messages', ''],
+const RH_HEAD = { calendar: ['Operations', 'Booking calendar', ''], schedule: ['Operations', 'Schedule & availability', ''], checkin: ['Check-in', 'Check-in & manifests', ''], bookings: ['Operations', 'Bookings & handover', 'Every booking, with pick-up, return, check-in and check-out steps.'], messages: ['Operations', 'Messages', ''],
   units: ['Listings', '', ''], rules: ['Listings', 'Rates, rules & policies', 'Customers agree to these when they book. Changes apply to new bookings only.'], profile: ['Store', 'Store profile', 'This is how customers find and recognise your business in the app.'],
   promos: ['Growth', 'Promotions', ''], ads: ['Growth', 'Ads & boosts', ''], reviews: ['Growth', 'Reviews', ''], earnings: ['Finance', 'Earnings & payouts', ''], reports: ['Finance', 'Reports', ''], staff: ['Account', 'Staff & permissions', 'Give each person only what their job needs. Front desk handles handovers; field crew covers housekeeping and vehicle upkeep.'], settings: ['Account', 'Settings', ''] };
 const rbDay = iso => String(iso || '').slice(0, 10), PHT = () => Pricing.phDate();
@@ -39,7 +39,7 @@ function rhRender() {
   const h = RH_HEAD[MP.tab];
   $('#phero').classList.toggle('frz', MP.tab === 'calendar' || MP.tab === 'schedule');   /* the calendar's title row and buttons stay on screen while scrolling */
   if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / ${h[0]}</div><h1>${h[1] || rhNoun()}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
-  ({ home: () => rtOnly() ? rtHome() : rhHome(), schedule: rtSchedule, calendar: rhCalendar, bookings: rhBookings, handover: rhHandover, messages: vMessages, units: rhUnitsPage, rules: rhRules, profile: vProfile, promos: rhPromos, ads: vAds, reviews: vReviews,
+  ({ home: () => rtOnly() ? rtHome() : rhHome(), schedule: rtSchedule, checkin: rtCheckin, calendar: rhCalendar, bookings: rhBookings, handover: rhHandover, messages: vMessages, units: rhUnitsPage, rules: rhRules, profile: vProfile, promos: rhPromos, ads: vAds, reviews: vReviews,
     earnings: rhEarnings, reports: vReports, staff: () => vStaff(true), settings: () => vHubSettings(true) })[MP.tab]();
 }
 

@@ -18,7 +18,7 @@ APIDEMO="  apiUrl: '',"; APILIVE="  apiUrl: '/api',"
 assert APIDEMO in common
 # the staff apps start only after every part of their script has loaded: starting earlier (from a saved copy) hit hub code not loaded yet and stopped before refreshing
 START="\n;initPortal();\n"
-PAGES=[('template.html',R('app_body.js'),'index.html','',''),
+PAGES=[('template.html',R('vendor_qrcode.js')+'\n'+R('app_body.js'),'index.html','',''),
        ('portal_template.html',R('admin_catalog.js')+'\n'+R('admin.js')+'\n'+R('admin_hub.js')+START,'admin.html','Tara Romblon — Super Admin','SUPER ADMIN'),
        ('portal_template.html',R('merchant.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js')+'\n'+R('merchant_hub_tour.js')+START,'merchant.html','Tara Romblon — Merchant','MERCHANT'),
        ('portal_template.html',R('rider.js')+START,'rider.html','Tara Romblon — Rider','RIDER')]

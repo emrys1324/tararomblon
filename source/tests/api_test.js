@@ -523,6 +523,41 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert((await ok('tourAvail', { tourId: tour.id, date: ph(20) })).slots.some(x => x.time === '17:00'), 'a daily departure time is added to every day');
     await fails('mTourSlot', { token: pstaff, id: tour.id, date: ph(8), time: T8, op: 'open' }, /.+/);
     console.log('  ok - merchants close, reopen and add departures'); }
+  // check-in & manifests
+  { const d = ph(11), T0 = Pricing.tourTimes(tour, d)[0], key = d + 'T' + T0;
+    const g1 = (await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: d, time: T0, pax: 2 }] })).bookings[0];
+    const g2 = (await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: d, time: T0, pax: 1 }] })).bookings[0];
+    console.log('  (tour booking starts as ' + g1.status + ')');
+    const B = ref => DB.bookings.find(r => r.id === ref).data;
+    if (g1.status !== 'Payment Confirmed') { await fails('mTourGuest', { token: lito, ref: g1.ref, op: 'in' }, /not paid yet/); for (const g of [g1, g2]) { const r = await api('setStatus', { token: admin, ref: g.ref, status: 'Payment Confirmed' }); if (!r.ok) console.log('confirm:', r.error); } }
+    await ok('mTourGuest', { token: lito, ref: g1.ref, op: 'waiver', value: true });
+    assert(B(g1.ref).waiver && B(g1.ref).waiver.by, 'the operator marks the waiver as signed on site');
+    const ci = await ok('mTourGuest', { token: lito, ref: g1.ref, op: 'in' });
+    assert(ci.booking.status === 'Checked In', 'a paid guest is checked in at the meeting point');
+    await fails('mTourGuest', { token: lito, ref: g1.ref, op: 'noshow' }, /already checked in/);
+    await ok('mTourGuest', { token: lito, ref: g2.ref, op: 'noshow' }); assert(B(g2.ref).noShow, 'no-show recorded');
+    await ok('mTourGuest', { token: lito, ref: g2.ref, op: 'show' }); assert(!B(g2.ref).noShow, 'no-show can be undone');
+    await fails('mTourGuest', { token: pmgr, ref: g2.ref, op: 'noshow' }, /not found/);
+    const m0 = MAILS.length;
+    await ok('mTourDeparture', { token: lito, id: tour.id, date: d, time: T0, op: 'delay', minutes: 30, note: 'Waiting for the tide' });
+    assert(MAILS.slice(m0).some(m => m.to[0] === 'ana@mail.com' && /New start time/.test(m.subject)) && (await ok('getCatalog')).catalog.tours.find(x => x.id === tour.id).slotOv[key].delay === 30, 'delaying a departure tells every guest the new time');
+    await ok('mTourDeparture', { token: lito, id: tour.id, date: d, time: T0, op: 'message', text: 'Bring a jacket, it is windy.' });
+    assert(MAILS.slice(m0).some(m => /Message about your/.test(m.subject) && /jacket/.test(m.text)), 'message all guests by email');
+    await ok('mTourDeparture', { token: lito, id: tour.id, date: d, time: T0, op: 'watch', note: 'Moderate waves after 3 PM' });
+    // cancel for weather: guests choose a free move or a full refund
+    const m1 = MAILS.length;
+    await ok('mTourDeparture', { token: lito, id: tour.id, date: d, time: T0, op: 'cancel', reason: 'Coast Guard advisory' });
+    assert(B(g2.ref).weather && B(g2.ref).weather.reason === 'Coast Guard advisory' && MAILS.slice(m1).filter(m => /^Cancelled:/.test(m.subject)).length >= 1, 'cancelling a departure asks each guest to choose');
+    assert((await ok('tourAvail', { tourId: tour.id, date: d })).slots.find(x => x.time === T0).closed, 'the cancelled departure is closed for new bookings');
+    await fails('mTourGuest', { token: lito, ref: g2.ref, op: 'in' }, /was cancelled/);
+    const d2 = ph(12), T2 = Pricing.tourTimes(tour, d2)[0];
+    await fails('custTourChoice', { token: cust, ref: g2.ref, op: 'move', date: d, time: T0 }, /closed|different/);
+    const mv = await ok('custTourChoice', { token: cust, ref: g2.ref, op: 'move', date: d2, time: T2 });
+    assert(mv.booking.lines[0].start === d2 + 'T' + T2 && !B(g2.ref).weather && B(g2.ref).weatherDone.choice === 'move' && B(g2.ref).status !== 'Cancelled', 'the guest moves to another departure for free');
+    await fails('custTourChoice', { token: cust, ref: g2.ref, op: 'refund' }, /does not need a choice/);
+    const rf = await ok('custTourChoice', { token: cust, ref: g1.ref, op: 'refund' });
+    assert(rf.booking.status === 'Cancelled' && B(g1.ref).refund && B(g1.ref).refund.requested && B(g1.ref).refund.requested.amount > 0, 'choosing a refund cancels the booking and queues a full refund (paid by transfer)');
+    console.log('  ok - check-in, no-show, waiver, delay, message, cancel with free move or full refund'); }
   await ok('mListing', { token: pmgr, kind: 'item', id: item.id, fields: { promoPct: 20 } });
   const promo = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: item.id, qty: 1, addons: [] }] });
   assert(promo.bookings[0].quote.subtotal === Math.round(item.price * 0.8 * 100) / 100, 'menu item discount applied');
