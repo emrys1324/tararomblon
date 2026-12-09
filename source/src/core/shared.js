@@ -55,7 +55,7 @@
   function pubMerchant(s) { var a = accessOf(s); return Object.assign(pubStaff(s), { role: a[0].role, bizId: a[0].bizId, access: a, alsoRider: true }); }
   function roleIn(s, bizId) { var a = accessOf(s).filter(function (x) { return x.bizId === bizId; })[0]; return a ? a.role : ''; }
   function setAccess(s, list) { s.access = list; if (list.length) { s.role = list[0].role; s.bizId = list[0].bizId; } return s; }
-  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (s.jobs) o.jobs = s.jobs; if (isMerchantRole(s.role) || riderMerchant(s)) o.access = accessOf(s); return o; }
+  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (s.status) o.status = s.status; if (s.jobs) o.jobs = s.jobs; if (isMerchantRole(s.role) || riderMerchant(s)) o.access = accessOf(s); return o; }
   /* one row per business, for the Super Admin user editor */
   function staffRows(list) { var out = []; list.forEach(function (s) { var a = accessOf(s); if (s.role === 'rider') { out.push(adminStaff(s)); a.forEach(function (x) { out.push(Object.assign(pubStaff(s), { role: x.role, bizId: x.bizId })); }); return; } if (a.length > 1) a.forEach(function (x) { out.push(Object.assign(adminStaff(s), { role: x.role, bizId: x.bizId })); }); else out.push(adminStaff(s)); }); return out; }
   var RIDER_FIELDS = ['address', 'town', 'vehicle', 'plate', 'licenseNo', 'licenseExpiry', 'licenseFile', 'licenseStatus', 'licenseNote', 'active', 'joined', 'appId'];

@@ -202,3 +202,89 @@
     await event('application', a.businessName + ' (' + (a.ref || '') + ') sent the information you asked for', ['super'], a.ref || '', '', ['super'], 'Application updated: ' + a.businessName, a.businessName + ' updated: ' + changed.join('; ') + '\n\nReview it in Super Admin → Applications.');
     return { ref: a.ref || '', email: a.email };
   };
+
+  /* ===================== Phase 4: approval → invitation link → set password (email locked) → first login ===================== */
+  var PAYOUT_SCHEDULES = [['weekly', 'Every Monday, for bookings completed the week before (Monday to Sunday)'],
+    ['twice', 'Twice a month: on the 16th for bookings completed on the 1st-15th, and on the 1st for the rest of the month before'],
+    ['monthly', 'Once a month: on the 5th, for bookings completed the month before']];
+  var PAYOUT_NOTE = 'Payouts go to the GCash, Maya or bank account you add during setup. If the day is a holiday or weekend, it moves to the next working day.';
+  function payoutText(k) { var x = PAYOUT_SCHEDULES.filter(function (s) { return s[0] === k; })[0]; return x ? x[1] : ''; }
+  function feeWords(pf) { return pf.type === 'fixed' ? '₱' + pf.value + ' per booking' : pf.value + '% per booking'; }
+  function inviteDate(iso) { var d = new Date(iso); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear(); }
+  async function sendMerchantInvite(who, a, bizName) {
+    var t = await makeToken('invite', a.email, { bizId: a.bizId, appId: a.id }, 168), url = modUrl('merchant') + '#invite=' + t.token, n = ((a.invite && a.invite.count) || 0) + 1;
+    var pf = a.platformFee || { type: 'percent', value: 10 }, terms = 'Commission: ' + feeWords(pf) + '. Payouts: ' + (payoutText(a.payoutSchedule) || payoutText('weekly')) + '.';
+    var e = await sendMail('invitation', a.email, { name: a.contactName, businessName: bizName || a.businessName, category: a.category, url: url, expires: inviteDate(t.exp), terms: terms, ref: a.ref || '' }, 'invite:' + a.id + ':' + n);
+    a.invite = { sentAt: now(), exp: t.exp, count: n, to: a.email, status: e.status }; appHist(a, (who && who.email) || '', n > 1 ? 'Invitation sent again' : 'Invitation sent');
+    await env.db.put(T.app, a); await audit(who, n > 1 ? 'application.invite_resend' : 'application.invite', appTarget(a), a.email + ', link valid until ' + inviteDate(t.exp));
+    return env.demo ? { inviteUrl: url } : {};
+  }
+  /* called by adminApproveApplication for applications sent through the public form */
+  async function afterApprove(who, a, cat, bid, pf, sched) {
+    var z = cat.businesses.filter(function (b) { return b.id === bid; })[0];
+    if (z) { z.approvedCategories = [a.category]; z.payoutSchedule = sched; z.onboarding = { status: 'pending', category: a.category, since: now() }; z.barangay = a.barangay || ''; if (a.lat != null) { z.lat = a.lat; z.lng = a.lng; } await env.db.kvPut('catalog', cat); }
+    var s = await env.db.get(T.staff, low(a.email)); if (s && !s.pw) { s.status = 'INVITED'; s.invited = now(); await env.db.put(T.staff, s); }
+    a.payoutSchedule = sched; a.platformFee = pf;
+    if (s && s.pw) { await env.db.put(T.app, a); return {}; }   /* already has a password (an existing merchant): no invitation needed */
+    return await sendMerchantInvite(who, a, z && z.name);
+  }
+  A.adminPayoutSchedules = async function (p) { await auth(p.token, 'super'); return { schedules: PAYOUT_SCHEDULES, note: PAYOUT_NOTE }; };
+  A.adminResendInvite = async function (p) {
+    var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.status !== 'Approved' || a.source !== 'apply') err('Only approved applications have an invitation.');
+    var s = await env.db.get(T.staff, low(a.email)); if (!s) err('The Merchant Admin account was removed.'); if (s.pw) err(a.email + ' already accepted the invitation and has a password.');
+    var cat = await catalog(), z = cat.businesses.filter(function (b) { return b.id === a.bizId; })[0];
+    return Object.assign({ application: a }, await sendMerchantInvite(who, a, z && z.name));
+  };
+  async function inviteRec(token) {
+    var c = await checkToken('invite', token);
+    if (c.state === 'valid' || c.state === 'expired' || c.state === 'used') { var s = await env.db.get(T.staff, c.rec.email); if (!s) return { state: 'invalid' }; c.staff = s; }
+    return c;
+  }
+  A.inviteCheck = async function (p) {
+    var c = await inviteRec(p.token), cat = c.rec ? await catalog() : null, z = c.rec && cat.businesses.filter(function (b) { return b.id === c.rec.bizId; })[0];
+    if (c.state === 'valid' && c.staff.pw) c.state = 'used';
+    return { state: c.state, email: c.rec ? c.rec.email : '', name: c.staff ? c.staff.name || '' : '', businessName: z ? z.name : '' };
+  };
+  /* an expired link can ask for a fresh one (sent to the same email only) */
+  A.inviteRenew = async function (p) {
+    var c = await inviteRec(p.token); if (c.state !== 'expired') err(c.state === 'valid' ? 'This link still works.' : c.state === 'used' ? 'This invitation was already accepted. Log in instead.' : 'This link is not valid. Use the newest email from us.');
+    if (c.staff.pw) err('This invitation was already accepted. Log in instead.');
+    var n = +((await env.cache.get('invren_' + c.rec.email)) || 0); if (n >= 3) err('A new link was already sent. Check your email, or reply to it for help.'); await env.cache.put('invren_' + c.rec.email, String(n + 1), 86400);
+    var a = await env.db.get(T.app, c.rec.appId); if (!a) err('Application not found.');
+    var r = await sendMerchantInvite({ email: c.rec.email, name: 'applicant' }, a); return Object.assign({ email: c.rec.email }, r);
+  };
+  A.inviteAccept = async function (p) {
+    var c = await inviteRec(p.token);
+    if (c.state === 'expired') err('This invitation has expired. Tap "Send me a new link".'); if (c.state === 'used' || (c.staff && c.staff.pw)) err('This invitation was already accepted. Log in instead.');
+    if (c.state !== 'valid') err('This link is not valid. Use the newest email from us.');
+    var s = c.staff, pw = await makePw(p.password); if (p.password !== p.password2) err('The passwords do not match.');
+    s.pw = pw; s.status = 'ACTIVE'; s.activated = now(); s.emailVerified = now(); if (!s.consent) s.consent = { at: now(), v: PRIVACY_V };
+    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); await useToken(c.hash);
+    var a = await env.db.get(T.app, c.rec.appId), cat = await catalog(), z = cat.businesses.filter(function (b) { return b.id === c.rec.bizId; })[0];
+    if (a) { a.invite = Object.assign({}, a.invite, { accepted: now() }); appHist(a, s.email, 'Invitation accepted, password created'); await env.db.put(T.app, a); await audit({ email: s.email, name: s.name }, 'application.invite_accepted', appTarget(a), ''); }
+    await event('application', (s.name || s.email) + ' accepted the invitation for ' + (z ? z.name : 'their business'), ['super'], (a && a.ref) || '', c.rec.bizId, [], '', '', s.email);
+    return { token: t, me: pubStaff(s), welcome: { businessName: z ? z.name : '', category: (z && z.onboarding && z.onboarding.category) || (a && a.category) || '', categoryLabel: ((APPLY_CATS[(a && a.category) || ''] || {}).label) || '' } };
+  };
+  /* forgot password (merchants): a one-time link valid for 1 hour. The answer is the same whether or not the email has an account. */
+  A.pwResetLink = async function (p) {
+    var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
+    var n = +((await env.cache.get('rsl_' + e)) || 0); if (n >= 3) err('We already sent you a link. Check your email (and spam folder), or try again in 15 minutes.'); await env.cache.put('rsl_' + e, String(n + 1), 900);
+    var s = await env.db.get(T.staff, e), out = { sent: true };
+    if (s && (isMerchantRole(s.role) || s.role === 'applicant' || riderMerchant(s)) && s.active !== false) {
+      var t = await makeToken('reset', e, {}, 1), url = modUrl('merchant') + '#reset=' + t.token;
+      await sendMail('password_reset', e, { name: s.name, email: e, url: url });
+      if (env.demo) out.resetUrl = url;
+    }
+    return out;
+  };
+  A.resetCheck = async function (p) { var c = await checkToken('reset', p.token); return { state: c.state, email: c.state === 'valid' ? c.rec.email : '' }; };
+  A.pwResetByLink = async function (p) {
+    var c = await checkToken('reset', p.token);
+    if (c.state === 'expired') err('This link has expired (links work for 1 hour). Ask for a new one.'); if (c.state === 'used') err('This link was already used. Ask for a new one if you still need it.');
+    if (c.state !== 'valid') err('This link is not valid. Use the newest email from us.');
+    if (p.password !== p.password2) err('The passwords do not match.');
+    var s = await env.db.get(T.staff, c.rec.email); if (!s) err('Account not found.'); var pw = await makePw(p.password);
+    s.pw = pw; s.tokens = []; s.mtok = []; s.sessEpoch = (s.sessEpoch || 0) + 1; if (s.status === 'INVITED') { s.status = 'ACTIVE'; s.activated = now(); } s.emailVerified = s.emailVerified || now();
+    var mk = riderMerchant(s), t = mk ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); await useToken(c.hash); await env.cache.remove('lgn_merchant:' + s.email);
+    return { token: t, me: mk ? pubMerchant(s) : pubStaff(s) };
+  };

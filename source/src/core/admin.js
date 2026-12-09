@@ -350,6 +350,8 @@
     if (cat.businesses.some(function (b) { return b.id === bid; })) err('Business ID "' + bid + '" is already used. Choose another.');
     var type = Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(p.type) >= 0 ? p.type : 'Stay';
     var pf = p.platformFee || a.platformFee || { type: 'percent', value: 10 }; pf = { type: pf.type === 'fixed' ? 'fixed' : 'percent', value: Math.max(0, +pf.value || 0) };
+    if (a.source === 'apply' && !payoutText(p.payoutSchedule)) err('Choose the payout schedule.');
+    if (pf.type === 'percent' && pf.value > 50) err('Commission looks too high (over 50%).');
     var mgrEmail = low(p.managerEmail || a.email), staff = await staffAll();
     if (!validEmail(mgrEmail)) err('Enter a valid Merchant Admin email.');
     var existing = staff.filter(function (s) { return s.email === mgrEmail; })[0];
@@ -369,9 +371,10 @@
     if (a.bank) await savePayee('biz:' + bid, a.bank);
     a.status = 'Approved'; a.platformFee = pf; a.bizId = bid; a.decided = now(); a.decidedBy = who.email; a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as ' + bid; appHist(a, who.email, 'Approved as ' + bid + ' (commission ' + (pf.type === 'fixed' ? '₱' + pf.value : pf.value + '%') + ')'); await env.db.put(T.app, a);
     await audit(who, 'application.approve', appTarget(a), 'Business ' + bid + ', Merchant Admin ' + mgrEmail + ', commission ' + (pf.type === 'fixed' ? '₱' + pf.value : pf.value + '%'));
-    await event('application', 'Business approved: ' + a.businessName + ' (' + type + ')', ['super', 'biz:' + bid], '', bid, ['biz:' + bid], 'Welcome to ' + ((cat.business && cat.business.name) || 'Tara Romblon'),
+    var inv = a.source === 'apply' ? await afterApprove(who, a, cat, bid, pf, p.payoutSchedule) : {};
+    await event('application', 'Business approved: ' + a.businessName + ' (' + type + ')', ['super', 'biz:' + bid], '', bid, a.source === 'apply' ? [] : ['biz:' + bid], 'Welcome to ' + ((cat.business && cat.business.name) || 'Tara Romblon'),
       'Hi ' + (a.contactName || '') + ',\n\n' + a.businessName + ' is approved. Sign in to the Merchant app with ' + mgrEmail + ' to manage your listings, prices and bookings.' + (env.siteUrl ? '\n\n' + modUrl('merchant') : ''), who.email);
-    return { bizId: bid, catalog: cat };
+    return Object.assign({ bizId: bid, catalog: cat }, inv);
   };
   /* Payouts: net = non-cash collected for the party − platform fees − cash they kept, ± adjustment */
   A.adminPayout = async function (p) {

@@ -912,6 +912,7 @@
     var n = await pwGate('merchant:' + e), s = await env.db.get(T.staff, e);
     if (!s || (['manager', 'staff', 'applicant'].indexOf(s.role) < 0 && !riderMerchant(s))) { await env.cache.put('lgn_merchant:' + e, String(n + 1), 900); err('No business account found for this email. Tap "Create a business account".'); }
     if (s.active === false && !riderMerchant(s)) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
+    if (!s.pw && s.status === 'INVITED') err('NO_PASSWORD: Your invitation is waiting. Open the link in the email we sent you to create your password, or tap "Forgot password?" to get a new link.');
     if (!s.pw) err('NO_PASSWORD: This account has no password yet. Tap "Email me a code" to sign in, or "Forgot password?" to set one.');
     if (!(await pwMatches(s, p.password))) await pwFail('merchant:' + e, n);
     await env.cache.remove('lgn_merchant:' + e);

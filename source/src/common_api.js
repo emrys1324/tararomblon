@@ -275,6 +275,7 @@ function merchantLogin(onDone, email) {
   if ($('#lgStat')) $('#lgStat').onclick = () => merchantApplyStatus('', $('#lgE').value.trim());
   $('#lgCode').onclick = () => { const e = $('#lgE').value.trim(); staffLogin('merchant', onDone, true); if (e) $('#lgE').value = e; };
   $('#lgForgot').onclick = async () => { const e = $('#lgE').value.trim().toLowerCase(); if (!validEmail(e)) { $('#lgErr').textContent = 'Enter your business email first.'; return; }
+    if (typeof merchantResetSent === 'function') { loading(true, 'Sending link…'); try { const r = await api('pwResetLink', { email: e }); loading(false); merchantResetSent(e, r, onDone); } catch (x) { loading(false); $('#lgErr').textContent = x.message; } return; }   /* merchants: a reset link (1 hour) */
     loading(true, 'Sending code…');
     try { const r = await api('pwResetSend', { email: e, kind: 'merchant' }); loading(false);
       root.querySelector('.login').innerHTML = `<div class="lmark">${ic('mail', 34)}</div><h2>Set your password</h2><p class="meta">Enter the code we sent to <b>${esc(e)}</b> and choose a password.</p>${r.demoCode ? `<div class="warn">Demo code: <b>${r.demoCode}</b></div>` : ''}
@@ -465,7 +466,7 @@ const DemoInbox = {
       const m = L[i]; if (!m) return; m.read = true; DemoStore.save(); this.bump();
       box.innerHTML = head + '<div style="padding:10px 14px;border-bottom:1px solid #eee"><b>' + esc(m.subject) + '</b><div style="font-size:12px;color:#6b7280">To: ' + esc(m.to) + ' · ' + esc(new Date(m.at).toLocaleString()) + '</div></div>';
       const f = document.createElement('iframe'); f.title = 'Email'; f.style.cssText = 'flex:1;border:0;width:100%'; f.setAttribute('sandbox', 'allow-same-origin'); f.srcdoc = m.html || '<pre style="white-space:pre-wrap;font:14px system-ui;padding:16px">' + esc(m.text) + '</pre>';
-      f.onload = () => { try { f.contentDocument.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href'); if (/^mailto:/.test(h)) return; w.remove(); location.href = new URL(h, location.href).href; if (/#/.test(h)) setTimeout(() => location.reload(), 50); }); } catch (x) { } };
+      f.onload = () => { try { f.contentDocument.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href'); if (/^mailto:/.test(h)) return; w.remove(); if (/^\/[a-z]*#/.test(h)) location.hash = h.split('#')[1]; else location.href = new URL(h, location.href).href; if (/#/.test(h)) setTimeout(() => location.reload(), 50);   /* app links stay on this demo page */ }); } catch (x) { } };
       box.appendChild(f);
     }
     box.onclick = e => { const t = e.target.closest('button'); if (!t) return; const a = t.dataset.a;

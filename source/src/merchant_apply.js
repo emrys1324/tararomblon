@@ -170,3 +170,56 @@ async function merchantApplyFix(token) {
   };
   draw();
 }
+/* ================= Invitation & password links (from email) ================= */
+function apClearHash() { try { history.replaceState(null, '', location.pathname); } catch (e) { } }
+function apMsg(icon, title, text, buttons) {
+  window.scrollTo(0, 0);
+  $('#root').innerHTML = `<div class="login apply obwait"><div class="lmark">${ic(icon, 36)}</div><h2>${esc(title)}</h2><p class="meta">${text}</p><div class="err" id="amErr" role="alert"></div>${buttons.map((b, i) => `<button class="btn ${i ? 'ghost' : 'navy'} full mt" type="button" data-am="${i}">${esc(b[0])}</button>`).join('')}</div>`;
+  document.querySelectorAll('[data-am]').forEach(x => x.onclick = () => buttons[+x.dataset.am][1]());
+}
+/* one screen for "create your password" (invitation) and "choose a new password" (reset): the email is fixed */
+function apSetPw(o) {
+  window.scrollTo(0, 0);
+  $('#root').innerHTML = `<div class="login apply"><div class="lmark">${ic(o.icon || 'padlock', 34)}</div><h2>${esc(o.title)}</h2><p class="meta">${o.sub}</p>
+    <div class="field mt"><label for="spE">Email (this is your login)</label><div class="lockin"><input id="spE" type="email" value="${esc(o.email)}" readonly aria-readonly="true" autocomplete="username">${ic('padlock', 16)}</div></div>
+    ${pwField('spW', 'Password (at least 8 characters)', 'new-password')}<div class="pwmeter" id="spM" aria-live="polite"></div>${pwField('spW2', 'Type it again', 'new-password')}
+    <div class="err" id="spErr" role="alert"></div><button class="btn navy full mt" type="button" id="spGo">${esc(o.button)}</button>${o.foot || ''}</div>`;
+  wireEyes();
+  $('#spW').oninput = () => { const v = $('#spW').value, sc = (v.length >= 8) + (v.length >= 12) + (/[0-9]/.test(v) && /[a-zA-Z]/.test(v)) + /[^a-zA-Z0-9]/.test(v);
+    $('#spM').innerHTML = v ? `<i class="s${sc}"></i><span>${['Too short', 'Weak', 'OK', 'Good', 'Strong'][sc]}</span>` : ''; };
+  const go = async () => { const pw = $('#spW').value, pw2 = $('#spW2').value, er = $('#spErr'); er.textContent = '';
+    if (pw.length < 8) return (er.textContent = 'Use at least 8 characters.'); if (pw !== pw2) return (er.textContent = 'The passwords do not match.');
+    loading(true, 'Saving…'); try { const r = await o.save(pw, pw2); loading(false); apClearHash(); o.done(r); } catch (x) { loading(false); er.textContent = x.message; } };
+  $('#spGo').onclick = go; $('#spW2').onkeydown = ev => { if (ev.key === 'Enter') go(); };
+}
+async function merchantInvite(token) {
+  loading(true, 'Opening your invitation…'); let c; try { c = await api('inviteCheck', { token }); loading(false); } catch (x) { loading(false); c = { state: 'invalid' }; }
+  const toLogin = () => { apClearHash(); merchantLogin(AP.onDone, c.email || ''); };
+  if (c.state === 'used') return apMsg('check', 'Invitation already accepted', `Your account for <b>${esc(c.email)}</b> is ready. Log in with your password.`, [['Log in', toLogin]]);
+  if (c.state === 'expired') return apMsg('clock', 'This invitation has expired', `Invitation links work for 7 days. We can send a new one to <b>${esc(c.email)}</b>.`, [['Send me a new link', async () => {
+    loading(true, 'Sending…'); try { await api('inviteRenew', { token }); loading(false); apClearHash(); apMsg('mail', 'New link sent', `Check <b>${esc(c.email)}</b> for a new invitation email. It works for 7 days.`, [['Back to log in', toLogin]]); } catch (x) { loading(false); $('#amErr').textContent = x.message; } }], ['Back to log in', toLogin]]);
+  if (c.state !== 'valid') return apMsg('info', "This link doesn't work", c.state === 'revoked' ? 'A newer invitation was sent. Please use the link in the newest email from us.' : 'Please use the link in the newest invitation email from us, or reply to it for help.', [['Back to log in', toLogin]]);
+  apSetPw({ icon: 'store', title: 'Welcome' + (c.name ? ', ' + c.name.split(' ')[0] : '') + '!', sub: `<b>${esc(c.businessName)}</b> is approved. Create your password to finish setting up your account.`, email: c.email, button: 'Accept invitation',
+    foot: '<p class="hint mt" style="text-align:center">By accepting, you agree to the Tara Romblon merchant terms.</p>',
+    save: (pw, pw2) => api('inviteAccept', { token, password: pw, password2: pw2 }),
+    done: r => { store('tr5_staff_merchant', { token: r.token, me: r.me }); merchantWelcome(r); } });
+}
+/* first login: what happens next (Phase 5 opens the setup wizard from here) */
+function merchantWelcome(r) {
+  const w = r.welcome || {};
+  apMsg('check', "You're all set!", `Your account for <b>${esc(w.businessName || '')}</b> is ready. Next, set up your ${esc((w.categoryLabel || 'listing').toLowerCase())} listing: it takes about 15 minutes, and we check it before it goes live.`,
+    [['Go to my Merchant Hub', () => { (AP.onDone || (v => start(v.token, v.me)))({ token: r.token, me: r.me }); }]]);
+  const ol = document.createElement('ol'); ol.className = 'apnext'; ol.innerHTML = '<li class="done">Account created</li><li>Set up your listing</li><li>We check it and you go live</li>'; $('.obwait .meta').after(ol);
+}
+async function merchantReset(token) {
+  loading(true, 'Opening…'); let c; try { c = await api('resetCheck', { token }); loading(false); } catch (x) { loading(false); c = { state: 'invalid' }; }
+  const toLogin = () => { apClearHash(); merchantLogin(AP.onDone); };
+  if (c.state !== 'valid') return apMsg('clock', c.state === 'expired' ? 'This link has expired' : c.state === 'used' ? 'This link was already used' : "This link doesn't work", (c.state === 'expired' ? 'Password links work for 1 hour.' : 'Each password link works once.') + ' On the log-in page, enter your email and tap "Forgot password?" to get a new one.', [['Back to log in', toLogin]]);
+  apSetPw({ title: 'Choose a new password', sub: 'This also signs you out on your other devices.', email: c.email, button: 'Save password and log in',
+    save: (pw, pw2) => api('pwResetByLink', { token, password: pw, password2: pw2 }),
+    done: r => { store('tr5_staff_merchant', { token: r.token, me: r.me }); toast('Password saved'); (AP.onDone || (v => start(v.token, v.me)))({ token: r.token, me: r.me }); } });
+}
+function merchantResetSent(email, r, onDone) {
+  AP.onDone = onDone || AP.onDone;
+  apMsg('mail', 'Check your email', `If <b>${esc(email)}</b> has a business account, we sent it a link to choose a new password. The link works for 1 hour.${DEMO ? ' (Demo: open the Demo inbox.)' : ''}`, [['Back to log in', () => merchantLogin(AP.onDone, email)]]);
+}

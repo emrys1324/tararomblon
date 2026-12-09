@@ -284,17 +284,20 @@ function wireApps() {
   });
 }
 function guessType(t) { t = String(t || ''); return /stay|resort|homestay|hotel|inn/i.test(t) ? 'Stay' : /rental|scooter|vehicle|car/i.test(t) ? 'Rental' : /food|restaurant|caf|eat|bake|bar/i.test(t) ? 'Food' : /tour|boat|island|dive|kayak|trip/i.test(t) ? 'Tour' : 'Service'; }
+const PAYOUT_SCHED = [['weekly', 'Weekly: every Monday, for bookings completed the week before (Monday to Sunday)'], ['twice', 'Twice a month: on the 16th (for the 1st-15th) and on the 1st (for the rest of the month)'], ['monthly', 'Monthly: on the 5th, for bookings completed the month before']];
 function approveApp(a, pf) {
   const id = a.businessName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || uid();
   const type = guessType(a.type);
   openSheet(`<div class="sbody"><h2>Approve ${esc(a.businessName)}</h2><p class="meta">Creates the business with its platform fee and payout account, adds a draft listing under its type in Listings & rates, and gives the applicant Merchant Admin access.</p>
     <div class="row2"><div class="field"><label>Business ID</label><input id="apId" value="${esc(id)}"></div><div class="field"><label>Listing type</label><select id="apType">${Rules.BIZ_TYPES.map(t => `<option value="${t[0]}" ${t[0] === type ? 'selected' : ''}>${t[1]}</option>`).join('')}</select></div></div>
     <div class="row2"><div class="field"><label>Merchant Admin email</label><input id="apE" value="${esc(a.email)}"></div><div class="field"><label>Name</label><input id="apN" value="${esc(a.contactName)}"></div></div>
-    <div class="warn">Platform fee: <b>${esc(feeText(pf))}</b><br>Payout account: ${bankText(a.bank)}</div><p class="hint">The new listing starts hidden with a rate of P0. Set its rates and photos, then turn on "Show on website".</p><div class="err" id="apErr"></div><button class="btn full mt" id="apGo">Approve & create</button></div>`);
+    ${a.source === 'apply' ? `<div class="field mt"><label for="apPs">Payout schedule</label><select id="apPs">${PAYOUT_SCHED.map((x, i) => `<option value="${x[0]}" ${i ? '' : 'selected'}>${esc(x[1])}</option>`).join('')}</select><p class="hint">Shown in the invitation email and the merchant's terms.</p></div>
+    <div class="warn">Commission: <b>${esc(feeText(pf))}</b> (change it in the Decision box before approving)<br>An invitation link (valid 7 days) is emailed to the Merchant Admin email to create their password. They add their payout account during setup.</div>` : `<div class="warn">Platform fee: <b>${esc(feeText(pf))}</b><br>Payout account: ${bankText(a.bank)}</div>`}<p class="hint">The new listing starts hidden with a rate of P0. Set its rates and photos, then turn on "Show on website".</p><div class="err" id="apErr"></div><button class="btn full mt" id="apGo">Approve & create</button></div>`);
   $('#apGo').onclick = async () => {
     loading(true, 'Creating business…');
     try {
-      const r = await api('adminApproveApplication', { token: ADM.token, id: a.id, bizId: $('#apId').value.trim(), type: $('#apType').value, platformFee: pf, managerEmail: $('#apE').value.trim(), managerName: $('#apN').value.trim() });
+      const r = await api('adminApproveApplication', { token: ADM.token, id: a.id, bizId: $('#apId').value.trim(), type: $('#apType').value, platformFee: pf, managerEmail: $('#apE').value.trim(), managerName: $('#apN').value.trim(), payoutSchedule: $('#apPs') ? $('#apPs').value : undefined });
+      if (a.source === 'apply') { CAT = Pricing.norm(r.catalog); ADM.draft = clone(CAT); ADM.dirty = false; window.CAT_SAVED = true; await reload(true); loading(false); closeSheet(); toast(a.businessName + ' approved · invitation sent to ' + $('#apE').value.trim()); AD.at = 'done'; AD.asel = a.id; renderPortal(); return; }
       CAT = Pricing.norm(r.catalog); ADM.draft = clone(CAT); ADM.dirty = false; ADM.edited = false; window.CAT_SAVED = true; await reload(true); loading(false); closeSheet(); toast(a.businessName + ' created · draft listing added');
       ADM.tab = ({ Stay: 'stays', Rental: 'rentals', Food: 'food', Tour: 'tours', Service: 'services' })[r.catalog.businesses.find(b => b.id === r.bizId).type] || 'stays';
       if (ADM.tab === 'food') ADM.si = CAT.foods.findIndex(f => f.bizId === r.bizId); AD.tab = 'listings'; renderPortal();

@@ -2255,7 +2255,9 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await fails('adminApproveApplication', { token: admin, id: a0.id, bizId: 'bonbon-tours', type: 'Tour', managerEmail: 'maria@bonbon.ph' }, /Approve every document first: .*Mayor's/);
     for (const k of Object.keys(app().docs)) await ok('adminAppDoc', { token: admin, id: a0.id, key: k, op: 'ok' });
     await ok('adminUpdateApplication', { token: admin, id: a0.id, platformFee: { type: 'percent', value: 12 } });
-    await ok('adminApproveApplication', { token: admin, id: a0.id, bizId: 'bonbon-tours', type: 'Tour', platformFee: { type: 'percent', value: 12 }, managerEmail: 'maria@bonbon.ph', managerName: 'Maria Santos' });
+    await fails('adminApproveApplication', { token: admin, id: a0.id, bizId: 'bonbon-tours', type: 'Tour', platformFee: { type: 'percent', value: 12 }, managerEmail: 'maria@bonbon.ph' }, /payout schedule/);
+    var invN0 = MAILS.length;
+    await ok('adminApproveApplication', { token: admin, id: a0.id, bizId: 'bonbon-tours', type: 'Tour', platformFee: { type: 'percent', value: 12 }, managerEmail: 'maria@bonbon.ph', managerName: 'Maria Santos', payoutSchedule: 'weekly' });
     assert(app().status === 'Approved' && app().history.some(h => /Approved as bonbon-tours/.test(h.what)), 'approved, with the decision in the application history');
     /* reject with a reason */
     const b0 = DB.applications.map(x => x.data).find(x => x.email === 'maria2@bonbon.ph');
@@ -2271,6 +2273,48 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(['application.submit', 'application.need_info', 'application.updated_by_applicant', 'application.doc_ok', 'application.update', 'application.approve'].every(x => AU.includes(x)), 'audit log records every step: ' + [...new Set(AU)].join(', '));
     assert((await ok('adminAudit', { token: admin, q: 'duplicate application' })).audit.some(e => e.action === 'application.reject' && e.by === 'boss@mjv.ph'), 'audit log is searchable and names the admin');
     await fails('adminAudit', { token: 'x'.repeat(30) }, /sign in/i);
+  }
+  console.log('Invitation link → set password (email locked) → login; forgot password by link');
+  { const a0 = DB.applications.map(x => x.data).find(x => x.email === 'maria@bonbon.ph'), M = 'maria@bonbon.ph', tokOf = (m, k) => ((m && m.text.match(new RegExp('#' + k + '=([a-f0-9]+)'))) || [])[1], mails = (n) => MAILS.slice(n).filter(x => x.to[0] === M);
+    const inv1 = mails(invN0).find(x => /You're approved/.test(x.subject)), t1 = tokOf(inv1, 'invite');
+    assert(inv1 && t1 && /Accept invitation/.test(inv1.html) && /expires in 7 days/.test(inv1.text) && /Commission: 12% per booking/.test(inv1.text) && /Payouts: Every Monday/.test(inv1.text), 'approval emails the invitation: 7-day link, commission and payout schedule');
+    assert(!mails(invN0).some(x => /^Welcome to/.test(x.subject)), 'no old-style "sign in" email for new applications');
+    const st0 = DB.staff.map(x => x.data).find(x => x.email === M), cat0 = JSON.parse(JSON.stringify(DB.kv.find(r => r.key === 'catalog').value)), z0 = cat0.businesses.find(b => b.id === 'bonbon-tours');
+    assert(st0.status === 'INVITED' && !st0.pw && st0.role === 'manager' && st0.bizId === 'bonbon-tours', 'Merchant Admin account is created as INVITED, with no password');
+    assert(z0.payoutSchedule === 'weekly' && z0.approvedCategories[0] === 'tour' && z0.onboarding.status === 'pending' && z0.platformFee.value === 12, 'business keeps commission, payout schedule, approved category and "setup pending"');
+    await fails('merchantLogin', { email: M, password: 'whatever123' }, /invitation is waiting/);
+    let c = await ok('inviteCheck', { token: t1 }); assert(c.state === 'valid' && c.email === M && c.businessName === 'Bonbon Island Tours', 'invitation link opens with the email filled in and locked');
+    /* resend: the old link stops working */
+    await ok('adminResendInvite', { token: admin, id: a0.id }); const t2 = tokOf(mails(invN0).filter(x => /You're approved/.test(x.subject)).pop(), 'invite');
+    assert(t2 && t2 !== t1 && (await ok('inviteCheck', { token: t1 })).state === 'revoked', 'sending the invitation again cancels the old link');
+    await fails('inviteAccept', { token: t1, password: 'goodpass123', password2: 'goodpass123' }, /not valid/);
+    /* expired link: ask for a new one */
+    const TK = DB.kv.find(r => r.key === 'tokens').value, h2 = crypto.createHash('sha256').update(t2).digest('hex'); TK[h2].exp = new Date(Date.now() - 1000).toISOString();
+    assert((await ok('inviteCheck', { token: t2 })).state === 'expired', 'an expired invitation says so');
+    await fails('inviteAccept', { token: t2, password: 'goodpass123', password2: 'goodpass123' }, /expired/);
+    let n0 = MAILS.length; await ok('inviteRenew', { token: t2 }); const t3 = tokOf(mails(n0).pop(), 'invite'); assert(t3 && (await ok('inviteCheck', { token: t3 })).state === 'valid', '"Send me a new link" emails a fresh invitation');
+    await fails('inviteAccept', { token: t3, password: 'short', password2: 'short' }, /at least 8/);
+    await fails('inviteAccept', { token: t3, password: 'goodpass123', password2: 'goodpass124' }, /do not match/);
+    const acc = await ok('inviteAccept', { token: t3, password: 'goodpass123', password2: 'goodpass123', email: 'attacker@x.ph' });
+    assert(acc.token && acc.me.email === M && acc.me.status === 'ACTIVE' && acc.welcome.businessName === 'Bonbon Island Tours' && acc.welcome.category === 'tour', 'accepting sets the password for the invited email only and signs in (first-login welcome)');
+    assert((await ok('mTeam', { token: acc.token, biz: 'bonbon-tours' })).team.length >= 1, 'the new Merchant Admin is signed in to their business');
+    await fails('inviteAccept', { token: t3, password: 'goodpass123', password2: 'goodpass123' }, /already accepted/);
+    assert((await ok('inviteCheck', { token: t3 })).state === 'used', 'the link works only once');
+    const lg = await ok('merchantLogin', { email: M, password: 'goodpass123' }); assert(lg.token, 'logs in with the new password');
+    await fails('adminResendInvite', { token: admin, id: a0.id }, /already accepted/);
+    const ap = DB.applications.map(x => x.data).find(x => x.email === M); assert(ap.invite.accepted && ap.history.some(h => /Invitation accepted/.test(h.what)), 'application history shows the invitation accepted');
+    assert((await ok('adminAudit', { token: admin, targetId: ap.id })).audit.some(e => e.action === 'application.invite_accepted'), 'audit log records the acceptance');
+    /* forgot password: link valid 1 hour, same answer for unknown emails */
+    n0 = MAILS.length; const u = await ok('pwResetLink', { email: 'nobody@nowhere.ph' }); assert(u.sent && MAILS.length === n0, 'unknown email: same answer, no email sent');
+    await ok('pwResetLink', { email: M }); const rm = mails(n0).pop(), rt = tokOf(rm, 'reset');
+    assert(rm && /Reset your Tara Romblon password/.test(rm.subject) && /expires in 1 hour/.test(rm.text) && rt, 'reset email has a one-time link valid for 1 hour');
+    assert((await ok('resetCheck', { token: rt })).email === M, 'reset link shows the account email');
+    await fails('pwResetByLink', { token: rt, password: 'newpass456', password2: 'nope' }, /do not match/);
+    const rr = await ok('pwResetByLink', { token: rt, password: 'newpass456', password2: 'newpass456' }); assert(rr.token && rr.me.email === M, 'new password saved and signed in');
+    await fails('mTeam', { token: lg.token, biz: 'bonbon-tours' }, /sign in/i); assert((await ok('mTeam', { token: rr.token, biz: 'bonbon-tours' })).team, 'other sessions are signed out after a reset');
+    await fails('pwResetByLink', { token: rt, password: 'again789x', password2: 'again789x' }, /already used/);
+    await fails('merchantLogin', { email: M, password: 'goodpass123' }, /password|incorrect|wrong/i); await ok('merchantLogin', { email: M, password: 'newpass456' });
+    await ok('pwResetLink', { email: M }); await ok('pwResetLink', { email: M }); await fails('pwResetLink', { email: M }, /already sent you a link/);
   }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });
