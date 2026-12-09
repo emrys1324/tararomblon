@@ -666,7 +666,7 @@ function openSignUp(next) {
   /* riders and business owners register in their own apps (Rider app / Merchant app), straight to the sign-up form */
   const JOIN = { rider: ['bike', 'Deliver with ' + CAT.business.name, 'Earn from food deliveries in your town and choose when you work. Apply in the Rider app in a few short steps: your account, motorcycle and driver\'s license, area and payout account. We review it and email you once approved.', 'Create rider account', 'rider'],
     biz: ['store', 'List your business', 'Stays, rentals, food or tours: create a Merchant Admin account, add your documents, payout account and first listings, then send it for approval. You manage bookings, orders and your team in the Merchant app.', 'Create business account', 'merchant'] };
-  document.querySelectorAll('[data-join]').forEach(b => b.onclick = () => { const k = b.dataset.join; document.querySelectorAll('[data-join]').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-join]').forEach(b => b.onclick = () => { const k = b.dataset.join; if (k === 'biz') { location.href = appLink('merchant') + '#signup'; return; } document.querySelectorAll('[data-join]').forEach(x => x.classList.toggle('on', x === b));
     $('#joinCust').hidden = k !== 'cust'; $('#joinOther').hidden = k === 'cust';
     if (k !== 'cust') { const J = JOIN[k]; $('#joinOther').innerHTML = `<div class="joinbox"><div class="lmark">${ic(J[0], 30)}</div><h3>${esc(J[1])}</h3><p class="meta">${esc(J[2])}</p><a class="btn full mt" href="${esc(appLink(J[4]))}#signup">${esc(J[3])} ${ic('arrow', 16)}</a><p class="hint mt">Opens the ${J[4] === 'rider' ? 'Rider' : 'Merchant'} app. Already registered? <a href="${esc(appLink(J[4]))}">Log in there</a>.</p></div>`; } });
   $('#toSignIn').onclick = () => openSignIn(next);
@@ -1689,6 +1689,8 @@ const VIEWS = ['home', 'explore', 'stays', 'rentals', 'food', 'tours', 'cart', '
 function renderAll() { renderWelcome(); renderTours(); renderLocSlots(); renderStays(); renderRides(); renderFood(); renderBadges(); if (currentView === 'explore') renderExplore(); }
 function go(v, push = true) {
   /* /#signup opens the Create account screen (shareable link) */
+  /* "List your business" / "Apply as a merchant": straight to the Create a business account page in the Merchant app */
+  if (v === 'list') { location.href = appLink('merchant') + '#signup'; return; }
   if (v === 'signup') { v = 'account'; (window.catalogReady || Promise.resolve()).then(() => { if (!session) openSignUp(); }); }
   if (!VIEWS.includes(v)) v = 'home';
   navTrack('page', v + '|' + (v === 'food' ? S.store || '' : ''), k => { const [pv, ps] = k.split('|'); S.store = ps || null; if (pv === 'food' || pv === 'home') S.cat = 'all'; go(pv, false); if (pv === 'food') renderFood(); });

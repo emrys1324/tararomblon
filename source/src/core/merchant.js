@@ -268,7 +268,7 @@
     }
     var it = p.kind === 'store' ? Pricing.store(cat, who.bizId) || biz(cat, who.bizId) : findListing(cat, p.kind, p.id, who.bizId);
     if (!it) err('Listing not found.');
-    if (p.remove) it.photo = '';
+    if (p.remove) { it.photo = ''; if (p.kind === 'store') { var zb = biz(cat, who.bizId); if (zb) zb.photo = ''; } }   /* the cover can sit on the store or the business: clear both */
     else { if (!p.dataUrl) err('Choose a photo.'); it.photo = (await env.files.save(p.dataUrl, who.bizId + '-' + (p.id || 'logo'), false)).url; }
     await env.db.kvPut('catalog', cat); return { photo: it.photo };
   };

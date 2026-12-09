@@ -937,6 +937,13 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await fails('mPhoto', { token: hm, kind: 'unit', id: 'nmax', dataUrl: IMG }, /not found/);
   await ok('mPhoto', { token: pm2, kind: 'store', dataUrl: IMG });
   const c4 = (await ok('getCatalog')).catalog; assert(c4.stays.find(x => x.id === 'hiraya').photo && Pricing.store(c4, 'pahuway').photo, 'stay photo and store logo saved');
+  // Store profile: remove the cover photo (clears it on the store and the business) and the logo, then add them back
+  { const CC = (await ok('getCatalog')).catalog; CC.businesses.find(z => z.id === 'pahuway').photo = 'https://old.example/cover.jpg'; await ok('saveCatalog', { token: admin, catalog: CC });
+    await ok('mPhoto', { token: pm2, kind: 'store', id: 'store', remove: true }); const cr = (await ok('getCatalog')).catalog;
+    assert(!Pricing.store(cr, 'pahuway').photo && !cr.businesses.find(z => z.id === 'pahuway').photo, 'Remove cover photo clears it everywhere (no old photo shows instead)');
+    await ok('mPhoto', { token: pm2, kind: 'logo', dataUrl: IMG }); await ok('mPhoto', { token: pm2, kind: 'logo', remove: true });
+    assert(!(await ok('getCatalog')).catalog.businesses.find(z => z.id === 'pahuway').logo, 'Remove logo clears the store logo');
+    await ok('mPhoto', { token: pm2, kind: 'store', dataUrl: IMG }); }
   /* business logo: any business type (here a stay business), shown with the business name in the customer app */
   const lg = await ok('mPhoto', { token: hm, kind: 'logo', dataUrl: IMG });
   assert(lg.logo.includes('/photos/') && (await ok('getCatalog')).catalog.businesses.find(b => b.id === 'hiraya').logo === lg.logo, 'store logo saved on the business');

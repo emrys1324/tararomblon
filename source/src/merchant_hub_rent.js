@@ -33,6 +33,7 @@ function rhRender() {
   document.body.classList.add('hub');
   $('#root').innerHTML = `<div class="ptabs hubnav">${nav.map(([g, items]) => `<div class="pgrp">${g}</div>` + items.map(t => `<button class="${MP.tab === t[0] || (MP.tab === 'handover' && t[0] === 'bookings') ? 'on' : ''}" ${t[3] ? `data-bn="${t[3]}"` : ''} ${t[4] ? `data-short="${t[4]}"` : ''} onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${badge(t[0]) ? ` <i>${badge(t[0])}</i>` : ''}</button>`).join('')).join('')}</div><div id="phero"></div><div id="pbody"></div>`;
   const h = RH_HEAD[MP.tab];
+  $('#phero').classList.toggle('frz', MP.tab === 'calendar');   /* the calendar's title row and buttons stay on screen while scrolling */
   if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / ${h[0]}</div><h1>${h[1] || rhNoun()}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
   ({ home: rhHome, calendar: rhCalendar, bookings: rhBookings, handover: rhHandover, messages: vMessages, units: rhUnitsPage, rules: rhRules, profile: vProfile, promos: rhPromos, ads: vAds, reviews: vReviews,
     earnings: rhEarnings, reports: vReports, staff: () => vStaff(true), settings: () => vHubSettings(true) })[MP.tab]();
@@ -109,11 +110,39 @@ function rhExtSide(i) { const x = (window._rcExt || [])[i]; if (!x) return; cons
     <p class="meta">${ago == null ? 'Not synced yet.' : 'Last synced ' + (ago < 1 ? 'just now' : ago < 60 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago') + '.'}${st.error ? ' <span class="neg">Sync problem: ' + esc(st.error) + '</span>' : ''}</p>
     <div class="row2 mt"><button class="btn ghost" onclick="rhIcal(true)">Sync now</button><button class="btn ghost" onclick="MP.tab='settings';MP.hset='sync';render()">Calendar sync</button></div>`;
   if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+/* ---- block / unblock dates (Merchant Admin) ---- */
+const rcBlockBtn = () => `<button class="btn sm rcblkbtn" id="rcBlock">${ic('cal', 15)} Block / unblock dates</button>`;
+const rcBlockUnits = () => { MP.cal = MP.cal || {}; return rhUnits().filter(u => u.kind !== 'tour').map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })); };
+const rcBlkRange = (b, kind) => { const last = addD(b.end.slice(0, 10), -1), one = last === b.start.slice(0, 10); return fmtD(b.start.slice(0, 10)).replace(/, \d{4}$/, '') + (one ? '' : ' – ' + fmtD(last).replace(/, \d{4}$/, '')) + (kind === 'stay' ? (one ? ' (1 night)' : '') : ''); };
+async function rcUnblock(uid, bid, after) {
+  const u = rhUnits().find(x => x.it.id === uid), b = ((MP.blocks || {})[uid] || []).find(x => x.id === bid); if (!u || !b) return toast('That block was already removed.');
+  if (!confirm('Unblock ' + rcBlkRange(b, u.kind) + ' for ' + u.it.name + '? Customers can book these dates again.')) return;
+  loading(true, 'Unblocking…');
+  try { const r = await api('mUnblock', { token: MP.token, stayId: uid, id: bid }); MP.blocks[uid] = r.blocks; loading(false); toast('Dates unblocked. Customers can book them again.'); if (after) after(); else rhCalendar(); }
+  catch (x) { loading(false); toast(x.message); }
+}
+function rhBlkSide(key) { const [uid, bid] = String(key).split('|'), u = rhUnits().find(x => x.it.id === uid), b = ((MP.blocks || {})[uid] || []).find(x => x.id === bid); if (!u || !b) return;
+  $('#gcSide').innerHTML = `<span class="rkind blk">BLOCKED</span><h3>${esc(b.note || 'Blocked dates')}</h3><p class="meta">${esc(u.it.name)}</p>
+    <div class="gcfacts"><div><span>${u.kind === 'stay' ? 'Nights' : 'Days'}</span><b>${esc(rcBlkRange(b, u.kind))}</b></div><div><span>Blocked by</span><b>${esc(b.by || '–')}</b></div></div>
+    <p class="hint">Customers can't book these dates.</p>${isAdm() ? `<button class="btn full danger" onclick="rcUnblock('${esc(uid)}','${esc(bid)}')">Unblock these dates</button>` : '<p class="meta">Only the Merchant Admin can unblock dates.</p>'}`;
+  if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+/* one place for both: block new dates, and every upcoming block with an Unblock button */
+function rhBlockMgr(day) {
+  const U = rhUnits().filter(u => u.kind !== 'tour'), td = PHT(), L = [];
+  U.forEach(u => ((MP.blocks || {})[u.it.id] || []).filter(b => b.end.slice(0, 10) > td).forEach(b => L.push({ u, b })));
+  L.sort((x, y) => x.b.start.localeCompare(y.b.start));
+  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Block / unblock dates</h2><p class="meta" style="margin-top:4px">Blocked dates can't be booked by customers. Use it for repairs, maintenance, private use or bookings taken outside the app.</p>
+    <button class="btn full mt" id="bmNew">${ic('plus', 16)} Block new dates</button>
+    <div class="gcgrp mt">Blocked now and coming up · ${L.length}</div>
+    ${L.length ? L.map(({ u, b }) => `<div class="bmrow"><div><b>${esc(rcBlkRange(b, u.kind))}</b><span>${esc(u.it.name)}${b.note ? ' · ' + esc(b.note) : ''}</span></div><button class="btn ghost sm danger" data-bmun="${esc(u.it.id + '|' + b.id)}">Unblock</button></div>`).join('') : '<p class="meta">No blocked dates.</p>'}</div>`);
+  $('#bmNew').onclick = () => blockSheet(rcBlockUnits(), day && day >= td ? day : td);
+  document.querySelectorAll('[data-bmun]').forEach(x => x.onclick = () => { const [uid, bid] = x.dataset.bmun.split('|'); rcUnblock(uid, bid, () => { rhCalendar(); rhBlockMgr(day); }); });
+}
 /* every booking and block as day ranges [s, e) on the calendar */
 function rhSegs(U) { const out = [], bk = MP.bookings.filter(b => b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0);
   U.forEach(u => { const id = u.it.id;
     bk.forEach(b => b.lines.forEach(l => { if (l.itemId !== id) return; const s = rbDay(l.start); let e = rbDay(l.end); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, b, u, t: rhTone(b), label: rhName(b) + (b.status === 'Requested' ? ' (request)' : '') }); }));
-    ((MP.blocks || {})[id] || []).forEach(x => { const s = x.start.slice(0, 10); let e = x.end.slice(0, 10); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, u, t: 'blk', label: x.note || 'Blocked' }); }); });
+    ((MP.blocks || {})[id] || []).forEach(x => { const s = x.start.slice(0, 10); let e = x.end.slice(0, 10); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, u, t: 'blk', blk: x, label: x.note || 'Blocked' }); }); });
   U.forEach(u => { if (u.kind !== 'tour') out.push(...rhExt(u)); });
   window._rcExt = out.filter(x => x.t === 'ext');
   return out.sort((a, b) => a.s < b.s ? -1 : a.s > b.s ? 1 : a.e > b.e ? -1 : 1); }
@@ -122,15 +151,15 @@ function rhCalendar() {
   const U = rhUnits().filter(u => u.kind !== 'tour'), days = 14, d0 = MP.rcStart || PHT(), D = Array.from({ length: days }, (_, i) => Pricing.phDate(new Date(Date.parse(d0 + 'T00:00:00+08:00') + i * 864e5).toISOString())), f = MP.rcf2 || 'all';
   if (!MP.blocks) { MP.blocks = {}; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; if (MP.tab === 'calendar') rhCalendar(); }).catch(() => {}); }
   const fmtR = d => new Date(d + 'T00:00:00+08:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
-  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-cnav="-7">‹</button><b class="rcrange">${fmtR(D[0])} – ${fmtR(D[days - 1])}, ${D[days - 1].slice(0, 4)}</b><button class="btn ghost sm" data-cnav="7">›</button>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}${isAdm() ? '<button class="btn ghost sm" id="rcBlock">Block dates</button>' : ''}`;
+  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-cnav="-7">‹</button><b class="rcrange">${fmtR(D[0])} – ${fmtR(D[days - 1])}, ${D[days - 1].slice(0, 4)}</b><button class="btn ghost sm" data-cnav="7">›</button>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}${isAdm() ? rcBlockBtn() : ''}`;
   const bk = MP.bookings.filter(b => b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0);
   const tone = b => b.status === 'Requested' || b.status === 'Awaiting Payment' ? 'req' : R_IN.includes(b.status) ? 'use' : R_BACK.includes(b.status) || b.status === 'Completed' ? 'done' : 'conf';
   const row = u => { const id = u.it.id, segs = [];
     bk.forEach(b => b.lines.forEach(l => { if (l.itemId !== id) return; let s = rbDay(l.start), e = rbDay(l.end); if (u.kind === 'rental') e = Pricing.phDate(new Date(Date.parse(e + 'T00:00:00+08:00') + 864e5).toISOString()); if (e <= D[0] || s > D[days - 1]) return; segs.push({ s, e, b, t: tone(b), label: rhName(b) + (b.status === 'Requested' ? ' (request)' : '') }); }));
-    ((MP.blocks || {})[id] || []).forEach(x => { const e = u.kind === 'rental' ? x.end.slice(0, 10) : x.end; if (e <= D[0] || x.start > D[days - 1]) return; segs.push({ s: x.start.slice(0, 10), e, t: 'blk', label: x.note || 'Blocked' }); });
+    ((MP.blocks || {})[id] || []).forEach(x => { const e = u.kind === 'rental' ? x.end.slice(0, 10) : x.end; if (e <= D[0] || x.start > D[days - 1]) return; segs.push({ s: x.start.slice(0, 10), e, t: 'blk', u, blk: x, label: x.note || 'Blocked' }); });
     rhExt(u).forEach(x => { if (x.e <= D[0] || x.s > D[days - 1]) return; x.i = (window._rcExt2 = window._rcExt2 || []).push(x) - 1; segs.push(x); });
     const pos = d => Math.max(0, Math.min(days, D.indexOf(d) >= 0 ? D.indexOf(d) : d < D[0] ? 0 : days));
-    return `<div class="gcrow"><div class="gcname"><b>${esc(u.it.name)}</b><span>${u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' : (u.it.maxGuests ? u.it.maxGuests + ' guests · ' : '') + peso(u.it.rate) + '/night'}</span></div><div class="gctrack">${D.map(d => `<i class="${d === PHT() ? 'td' : ''}"></i>`).join('')}${segs.map(x => { const a = pos(x.s), e = pos(x.e); return e > a ? `<button class="gcbar ${x.t}" style="left:calc(${a} * var(--gcw));width:calc(${e - a} * var(--gcw) - 4px)" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx2="${x.i}"` : ''} title="${esc(x.label + (x.ext && x.ext.summary ? ' · ' + x.ext.summary : ''))}">${esc(x.label)}</button>` : ''; }).join('')}</div></div>`; };
+    return `<div class="gcrow"><div class="gcname"><b>${esc(u.it.name)}</b><span>${u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' : (u.it.maxGuests ? u.it.maxGuests + ' guests · ' : '') + peso(u.it.rate) + '/night'}</span></div><div class="gctrack">${D.map(d => `<i class="${d === PHT() ? 'td' : ''}"></i>`).join('')}${segs.map(x => { const a = pos(x.s), e = pos(x.e); return e > a ? `<button class="gcbar ${x.t}" style="left:calc(${a} * var(--gcw));width:calc(${e - a} * var(--gcw) - 4px)" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx2="${x.i}"` : x.blk ? `data-gcblk="${esc(x.u.it.id + '|' + x.blk.id)}"` : ''} title="${esc(x.label + (x.ext && x.ext.summary ? ' · ' + x.ext.summary : ''))}">${esc(x.label)}</button>` : ''; }).join('')}</div></div>`; };
   window._rcExt2 = [];
   const grp = (k, t) => U.filter(u => u.kind === k && (f === 'all' || f === k)).length ? `<div class="gcgrp">${t}</div>` + U.filter(u => u.kind === k).map(row).join('') : '';
   $('#pbody').innerHTML = `<div class="gclegend"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="blk"></span>Blocked / maintenance${rhExtOn() ? '<span class="ext"></span>Other calendars' : ''}${rcSyncChip()}</div>
@@ -142,7 +171,8 @@ function rhCalendar() {
   rcViewWire();
   document.querySelectorAll('[data-cnav]').forEach(x => x.onclick = () => { MP.rcStart = Pricing.phDate(new Date(Date.parse(D[0] + 'T00:00:00+08:00') + +x.dataset.cnav * 864e5).toISOString()); rhCalendar(); });
   document.querySelectorAll('[data-cf]').forEach(x => x.onclick = () => { MP.rcf2 = x.dataset.cf; rhCalendar(); });
-  if ($('#rcBlock')) $('#rcBlock').onclick = () => { MP.cal = MP.cal || {}; blockSheet(U.map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })), PHT()); };
+  if ($('#rcBlock')) $('#rcBlock').onclick = () => rhBlockMgr(PHT());
+  document.querySelectorAll('[data-gcblk]').forEach(x => x.onclick = () => rhBlkSide(x.dataset.gcblk));
 }
 
 const rcSyncChip = () => { if (!isAdm()) return ''; const I = rhIcal(), keys = rhUnits().map(rhCalKey), on = (I.stays || []).filter(x => (x.urls || []).length && keys.includes(x.id)), links = on.reduce((t, x) => t + x.urls.length, 0);
@@ -161,34 +191,35 @@ function rhMonth() {
   const weeks = []; for (let w = g0; w < nextMo; w = addD(w, 7)) weeks.push(Array.from({ length: 7 }, (_, i) => addD(w, i)));
   const segs = rhSegs(U), shift = n => { const [y, m] = mo.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
   const title = new Date(first + 'T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
-  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-mnav="-1">‹</button><b class="rcrange">${title}</b><button class="btn ghost sm" data-mnav="1">›</button>${mo !== td.slice(0, 7) ? '<button class="btn ghost sm" data-mnav="0">Today</button>' : ''}${isAdm() ? '<button class="btn ghost sm" id="rcBlock">Block dates</button>' : ''}`;
+  $('#hubAct').innerHTML = `${rcViewSeg()}<button class="btn ghost sm" data-mnav="-1">‹</button><b class="rcrange">${title}</b><button class="btn ghost sm" data-mnav="1">›</button>${mo !== td.slice(0, 7) ? '<button class="btn ghost sm" data-mnav="0">Today</button>' : ''}${isAdm() ? rcBlockBtn() : ''}`;
   const inMo = segs.filter(x => x.b && x.s < nextMo && x.e > first), count = new Set(inMo.map(x => x.b.ref)).size, nights = inMo.reduce((t, x) => { let n = 0; for (let d = x.s < first ? first : x.s; d < x.e && d < nextMo; d = addD(d, 1)) n++; return t + n; }, 0);
   const extMo = segs.filter(x => x.t === 'ext' && x.s < nextMo && x.e > first), cap = U.length * Number(addD(nextMo, -1).slice(8)), occ = cap ? Math.round(inMo.concat(extMo).filter(x => x.t !== 'req').reduce((t, x) => { let n = 0; for (let d = x.s < first ? first : x.s; d < x.e && d < nextMo; d = addD(d, 1)) n++; return t + n; }, 0) / cap * 100) : 0;
   const LANES = matchMedia('(max-width: 760px)').matches ? 3 : 4;
   const week = W => { const a = W[0], z = addD(W[6], 1), ws = segs.filter(x => x.s < z && x.e > a), lanes = [], more = Array(7).fill(0), bars = [];
     ws.forEach(x => { const c0 = Math.max(0, W.indexOf(x.s < a ? a : x.s)), c1 = x.e >= z ? 7 : W.indexOf(x.e); let L = lanes.findIndex(r => r.every(([p, q]) => c1 <= p || c0 >= q)); if (L < 0) { lanes.push([]); L = lanes.length - 1; } lanes[L].push([c0, c1]);
       if (L >= LANES) { for (let c = c0; c < c1; c++) more[c]++; return; }
-      bars.push(`<button class="mbar ${x.t}${x.s < a ? ' cl' : ''}${x.e > z ? ' cr' : ''}" style="grid-column:${c0 + 1} / ${c1 + 1};grid-row:${L + 2}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : ''} title="${esc(x.u.it.name + ' · ' + x.label)}">${x.s >= a || c0 === 0 ? `<b>${esc(x.label)}</b><span>${esc(x.u.it.name)}</span>` : ''}</button>`); });
+      bars.push(`<button class="mbar ${x.t}${x.s < a ? ' cl' : ''}${x.e > z ? ' cr' : ''}" style="grid-column:${c0 + 1} / ${c1 + 1};grid-row:${L + 2}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : x.blk ? `data-gcblk="${esc(x.u.it.id + '|' + x.blk.id)}"` : ''} title="${esc(x.u.it.name + ' · ' + x.label)}">${x.s >= a || c0 === 0 ? `<b>${esc(x.label)}</b><span>${esc(x.u.it.name)}</span>` : ''}</button>`); });
     return `<div class="mweek" style="--ml:${LANES}">${W.map((d, i) => `<button class="mday ${d.slice(0, 7) !== mo ? 'out' : ''} ${d === td ? 'td' : ''} ${d === MP.rcDay ? 'sel' : ''}" style="grid-column:${i + 1}" data-mday="${d}"><em>${+d.slice(8)}</em>${more[i] ? `<small>+${more[i]} more</small>` : ''}</button>`).join('')}${bars.join('')}</div>`; };
   $('#pbody').innerHTML = `<div class="mtools">${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}<select id="rcUnit"><option value="">All ${rhHas('rental') && !rhHas('stay') ? 'vehicles' : rhHas('stay') && !rhHas('rental') ? 'rooms' : 'units'} (${all.filter(u => f === 'all' || u.kind === f).length})</option>${all.filter(u => f === 'all' || u.kind === f).map(u => `<option value="${esc(u.it.id)}" ${uf === u.it.id ? 'selected' : ''}>${esc(u.it.name)}</option>`).join('')}</select>
       <span class="mstats"><b>${count}</b> booking${count === 1 ? '' : 's'} · <b>${nights}</b> ${rhHas('stay') && !rhHas('rental') ? 'nights' : 'unit-days'} · <b>${occ}%</b> booked${extMo.length ? ` · <b>${extMo.length}</b> from other calendars` : ''}</span>${rcSyncChip()}</div>
     <div class="gclegend"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="done"></span>Finished <span class="blk"></span>Blocked / maintenance${rhExtOn() ? '<span class="ext"></span>Other calendars' : ''}</div>
     <div class="gcwrap"><div class="acard mcal"><div class="mhead">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>${weeks.map(week).join('')}</div><div class="acard gcside" id="gcSide"></div></div>`;
   const dayList = d => { const on = segs.filter(x => x.s <= d && x.e > d), out = segs.filter(x => x.b && x.s === d), back = segs.filter(x => x.b && (x.u.kind === 'rental' ? addD(x.e, -1) : x.e) === d && x.s !== d);
-    const li = (x, why) => `<button class="mli ${x.t}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : ''}><i></i><span><b>${esc(x.label)}</b>${esc(x.u.it.name)}${why ? ' · ' + why : ''}</span></button>`;
+    const li = (x, why) => `<button class="mli ${x.t}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : x.blk ? `data-gcblk="${esc(x.u.it.id + '|' + x.blk.id)}"` : ''}><i></i><span><b>${esc(x.label)}</b>${esc(x.u.it.name)}${why ? ' · ' + why : ''}</span></button>`;
     const pick = rhHas('stay') && !rhHas('rental') ? ['Check-ins', 'Check-outs', 'Staying'] : ['Pickups & check-ins', 'Returns & check-outs', 'Out / in-house'];
     $('#gcSide').innerHTML = `<h3>${new Date(d + 'T12:00:00+08:00').toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' })}</h3>
       ${[[pick[0], out.map(x => li(x, rhTime(x.b.lines[0].start)))], [pick[1], back.map(x => li(x, rhTime(x.b.lines[0].end)))], [pick[2], on.filter(x => !out.includes(x) && !back.includes(x)).map(x => li(x, x.t === 'blk' ? '' : x.t === 'ext' ? (x.ext.summary ? esc(x.ext.summary) + ' · ' : '') + 'until ' + fmtD(x.ext.end.slice(0, 10)).replace(/, \d{4}$/, '') : 'until ' + fmtD(x.u.kind === 'rental' ? addD(x.e, -1) : x.e).replace(/, \d{4}$/, '')))]].map(([h, l]) => `<div class="mgrp"><div class="gcgrp">${h} · ${l.length}</div>${l.join('') || '<p class="meta">None</p>'}</div>`).join('')}
-      <p class="meta">${U.length - new Set(on.map(x => x.u.it.id)).size} of ${U.length} free this day.</p>`;
-    document.querySelectorAll('#gcSide [data-gcb]').forEach(x => x.onclick = () => rhCalSide(x.dataset.gcb)); document.querySelectorAll('#gcSide [data-gcx]').forEach(x => x.onclick = () => rhExtSide(+x.dataset.gcx)); };
+      <p class="meta">${U.length - new Set(on.map(x => x.u.it.id)).size} of ${U.length} free this day.</p>${isAdm() && d >= td ? `<button class="btn ghost full" onclick="blockSheet(rcBlockUnits(), '${d}')">${ic('cal', 15)} Block this day</button>` : ''}`;
+    document.querySelectorAll('#gcSide [data-gcb]').forEach(x => x.onclick = () => rhCalSide(x.dataset.gcb)); document.querySelectorAll('#gcSide [data-gcx]').forEach(x => x.onclick = () => rhExtSide(+x.dataset.gcx)); document.querySelectorAll('#gcSide [data-gcblk]').forEach(x => x.onclick = () => rhBlkSide(x.dataset.gcblk)); };
   dayList(MP.rcDay && MP.rcDay.slice(0, 7) === mo ? MP.rcDay : mo === td.slice(0, 7) ? td : first);
   document.querySelectorAll('.mcal [data-gcb]').forEach(x => x.onclick = e => { e.stopPropagation(); document.querySelectorAll('.mbar.sel').forEach(y => y.classList.remove('sel')); document.querySelectorAll(`.mbar[data-gcb="${x.dataset.gcb}"]`).forEach(y => y.classList.add('sel')); rhCalSide(x.dataset.gcb); });
+  document.querySelectorAll('.mcal [data-gcblk]').forEach(x => x.onclick = e => { e.stopPropagation(); document.querySelectorAll('.mbar.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); rhBlkSide(x.dataset.gcblk); });
   document.querySelectorAll('.mcal [data-gcx]').forEach(x => x.onclick = e => { e.stopPropagation(); document.querySelectorAll('.mbar.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); rhExtSide(+x.dataset.gcx); });
   document.querySelectorAll('[data-mday]').forEach(x => x.onclick = () => { MP.rcDay = x.dataset.mday; document.querySelectorAll('.mday.sel').forEach(y => y.classList.remove('sel')); x.classList.add('sel'); dayList(MP.rcDay); if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
   document.querySelectorAll('[data-mnav]').forEach(x => x.onclick = () => { MP.rcMonth = +x.dataset.mnav ? shift(+x.dataset.mnav) : td.slice(0, 7); MP.rcDay = null; rhMonth(); });
   document.querySelectorAll('[data-cf]').forEach(x => x.onclick = () => { MP.rcf2 = x.dataset.cf; MP.rcu = ''; rhMonth(); });
   $('#rcUnit').onchange = e => { MP.rcu = e.target.value; rhMonth(); };
-  if ($('#rcBlock')) $('#rcBlock').onclick = () => blockSheet(all.map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })), MP.rcDay || td);
+  if ($('#rcBlock')) $('#rcBlock').onclick = () => rhBlockMgr(MP.rcDay || td);
   rcViewWire();
 }
 
