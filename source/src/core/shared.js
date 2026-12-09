@@ -101,6 +101,10 @@
     if (!r) { await env.db.put(T.cust, c); r = c; }
     return r;
   }
+  /* a deleted customer account is gone only while nobody is signed in to it (deleting signs out everywhere).
+     Signing in again with the same email (Google, password reset, code) re-opens it as a fresh account. */
+  function custGone(c) { return !!(c && c.deleted && !(c.tokens || []).length); }
+  function reopen(c) { if (!c || !c.deleted) return c; delete c.deleted; delete c.deletedBy; c.reopened = now(); return c; }   /* the ID was already cleared when it was deleted */
   function addToken(rec) { var t = env.uuid() + env.uuid().slice(0, 8); rec.tokens = [t].concat(rec.tokens || []).slice(0, 10); return t; }
   /* every session is also kept on its own (cache table, 180 days), so a background save of the account can never sign someone out.
      sessEpoch goes up on password reset / deactivation / role change, which ends all older sessions on purpose. */
@@ -118,6 +122,7 @@
     if (!token) err('Please sign in again.');
     var c = env.db.byToken ? await env.db.byToken(T.cust, token) : (await env.db.all(T.cust)).filter(function (x) { return (x.tokens || []).indexOf(token) >= 0; })[0];
     if (!c) c = await fromSession(T.cust, token);
+    if (c && c.deleted) c = (await patch(T.cust, c.id || c.email, reopen)) || c;   /* re-opened before this fix without clearing the mark: heal it */
     if (c) { if (need && need !== 'customer') err('Not allowed.'); return { kind: 'customer', role: 'customer', email: c.email, name: c.name, rec: c }; }
     var s = env.db.byToken ? await env.db.byToken(T.staff, token) : (await staffAll()).filter(function (x) { return (x.tokens || []).indexOf(token) >= 0; })[0];
     if (!s) s = await fromSession(T.staff, token);
@@ -154,7 +159,7 @@
 
   /* ---------- notifications ---------- */
   async function audEmails(a, cat) {
-    if (a.indexOf('cust:') === 0) { var cr = await env.db.get(T.cust, a.slice(5)); return cr && (cr.deleted || (cr.notify && cr.notify.emails === false)) ? [] : [a.slice(5)]; }   /* the customer's email choice (Account → Notifications) */
+    if (a.indexOf('cust:') === 0) { var cr = await env.db.get(T.cust, a.slice(5)); return cr && (custGone(cr) || (cr.notify && cr.notify.emails === false)) ? [] : [a.slice(5)]; }   /* the customer's email choice (Account → Notifications) */
     if (a.indexOf('rider:') === 0) { var rr = await env.db.get(T.staff, a.slice(6)); return rr && rr.notify && rr.notify.emails === false ? [] : [a.slice(6)]; }
     var all = await staffAll();
     if (a === 'super') return all.filter(function (s) { return s.role === 'super'; }).map(function (s) { return s.email; }).concat(env.notifyEmail ? [env.notifyEmail] : []);

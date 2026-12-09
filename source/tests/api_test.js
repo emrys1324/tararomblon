@@ -1714,6 +1714,26 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('deleteAccount', { token: gcT, confirm: 'delete' });
   await fails('me', { token: gcT }, /sign in again/i);
   assert(!DB.customers.find(r => r.id === 'gone@cust.ph').data.name && DB.customers.find(r => r.id === 'gone@cust.ph').data.deleted, 'deleting an account erases personal details and signs out');
+  // a deleted account's email used again (sign up, Google, password reset) is a live account Super Admin can see
+  const goneRec = () => DB.customers.find(r => r.id === 'gone@cust.ph').data, adminSees = async e => (await ok('adminData', { token: admin })).customers.some(c => c.email === e);
+  assert(!(await adminSees('gone@cust.ph')), 'a deleted account is hidden from Super Admin');
+  const gsU = await ok('signUp', { email: 'gone@cust.ph', name: 'Jack Bauer', password: 'secret-pass-1', consent: true });
+  assert(gsU.created && !goneRec().deleted && await adminSees('gone@cust.ph'), 'the email of a deleted account can sign up again, and the new account is listed for Super Admin');
+  await ok('deleteAccount', { token: gsU.token, confirm: 'delete' });
+  const gGo = 'gone.' + 'x'.repeat(120); GTOK[gGo] = { aud: 'cid-123.apps.googleusercontent.com', iss: 'https://accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), email: 'gone@cust.ph', email_verified: 'true', name: 'Jack Bauer' };
+  const gsG = await ok('googleSignIn', { credential: gGo });
+  assert(!goneRec().deleted && goneRec().reopened && await adminSees('gone@cust.ph'), 'Continue with Google on a deleted account re-opens it (listed for Super Admin)');
+  await ok('deleteAccount', { token: gsG.token, confirm: 'delete' });
+  await ok('pwResetSend', { email: 'gone@cust.ph' }); const gsR = await ok('pwReset', { email: 'gone@cust.ph', code: lastCode('gone@cust.ph'), password: 'secret-pass-2' });
+  assert(gsR.token && !goneRec().deleted && await adminSees('gone@cust.ph'), 'Forgot password on a deleted account re-opens it (listed for Super Admin)');
+  // re-opened before this fix: still marked deleted but signed in. Listed straight away, and healed on its next request
+  goneRec().deleted = '2026-12-01T00:00:00.000Z';
+  await ok('saveProfile', { token: gsR.token, profile: { name: 'Jack Bauer', phone: '0919 555 0001', address: 'Romblon, Romblon' } });
+  assert(!goneRec().deleted, 'an account re-opened before the fix is healed when it is next used');
+  goneRec().deleted = '2026-12-01T00:00:00.000Z';
+  assert(await adminSees('gone@cust.ph'), 'and is listed for Super Admin even before that, because someone is signed in to it')
+  await ok('submitId', { token: gsR.token, dataUrl: IMG, idType: 'passport', idNumber: 'P7654321A', idExpiry: '2030-01-01' });
+  assert((await ok('adminData', { token: admin })).customers.some(c => c.email === 'gone@cust.ph' && c.verify.status === 'pending') && !goneRec().deleted, 'its ID upload reaches the Super Admin queue');
   // Super Admin setup checklist + approval queues
   const suChk = await ok('adminSetup', { token: admin });
   assert(suChk.checks.find(c => c.key === 'hitpay').ok && suChk.checks.find(c => c.key === 'gemini').ok && suChk.checks.find(c => c.key === 'catalog').ok && suChk.checks.every(c => c.label && (c.ok || c.hint)), 'setup checklist shows what is connected and how to fix the rest');

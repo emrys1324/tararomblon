@@ -39,19 +39,19 @@
     if (!validEmail(e)) err('Google sign-in failed. Please try again.');
     var c = await env.db.get(T.cust, e), created = !c;
     if (!c) c = { id: e, email: e, name: g.name || '', phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'google' };
-    else if (!c.name && g.name) c.name = g.name;
-    var t = addToken(c); c = await custSave(c, ['tokens', 'name']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: created };
+    var wasGone = c.deleted; reopen(c); if (!c.name && g.name) c.name = g.name;
+    var t = addToken(c); c = await custSave(c, wasGone ? ['tokens', 'name', 'deleted', 'deletedBy', 'reopened'] : ['tokens', 'name']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: created };
   };
   A.verifyOtp = async function (p) {
     var e = low(p.email); await check('cust:' + e, p.code);
     var c = (await env.db.get(T.cust, e)) || { id: e, email: e, name: '', phone: '', address: '', created: now(), verify: { status: 'unverified' } };
-    delete c.deleted; var t = addToken(c); c = await custSave(c, ['tokens', 'deleted']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    reopen(c); var t = addToken(c); c = await custSave(c, ['tokens', 'deleted', 'deletedBy', 'reopened']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Customers: create an account with email + password, log in, reset a forgotten password */
   A.signUp = async function (p) {
     var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
     var n = +((await env.cache.get('sgn_' + e)) || 0); if (n >= 5) err('Too many attempts. Please try again later.'); await env.cache.put('sgn_' + e, String(n + 1), 3600);
-    var c = await env.db.get(T.cust, e);
+    var c = await env.db.get(T.cust, e); if (custGone(c)) c = null;   /* a deleted account's email can sign up again as a new account */
     if (c && c.pw) err('An account with this email already exists. Log in instead.');
     if (c) err('NO_PASSWORD: This email already has an account without a password. Tap "Forgot password?" to set one.');
     if (!p.consent) err('Please allow us to collect and use your data (tick the box) to create your account.');
@@ -65,7 +65,7 @@
     if (!c.pw) err('NO_PASSWORD: This account has no password yet' + (c.signup === 'google' ? ' (you signed up with Google; you can keep using Continue with Google)' : '') + '. Tap "Forgot password?" to set one.');
     if (!(await pwMatches(c, p.password))) await pwFail('cust:' + e, n);
     await env.cache.remove('lgn_cust:' + e);
-    delete c.deleted; var t = addToken(c); c = await custSave(c, ['tokens', 'deleted']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    reopen(c); var t = addToken(c); c = await custSave(c, ['tokens', 'deleted', 'deletedBy', 'reopened']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
   };
   /* Forgot password (customers and riders): a one-time code by email, then a new password */
   function staffKindOk(kind, rec) { return kind === 'cust' || (kind === 'rider' ? rec.role === 'rider' : ['manager', 'staff', 'applicant'].indexOf(rec.role) >= 0 || riderMerchant(rec)); }
@@ -79,6 +79,7 @@
     var e = low(p.email), kind = p.kind === 'rider' || p.kind === 'merchant' ? p.kind : 'cust', tb = kind === 'cust' ? T.cust : T.staff;
     var pw = await makePw(p.password); await check('reset:' + kind + ':' + e, p.code);
     var rec = await env.db.get(tb, e); if (!rec || !staffKindOk(kind, rec)) err('Account not found.');
+    if (kind === 'cust') reopen(rec);
     rec.pw = pw; rec.tokens = []; rec.mtok = []; rec.sessEpoch = (rec.sessEpoch || 0) + 1; var mk = kind === 'merchant' && riderMerchant(rec), t = mk ? merchantToken(rec) : addToken(rec); await env.db.put(tb, rec); await remember(tb, rec, t); await env.cache.remove('lgn_' + kind + ':' + e);
     return kind === 'cust' ? { token: t, profile: pubCust(rec) } : { token: t, me: mk ? pubMerchant(rec) : pubStaff(rec) };
   };
@@ -153,7 +154,7 @@
   }
   /* safety net (runs with the regular background checks): an ID still pending 10+ minutes after upload with no review email sent, because the upload request was cut off during the photo check */
   async function idAlerts() {
-    var cut = Date.now() - 10 * 60e3, L = (await env.db.all(T.cust)).filter(function (c) { return !c.deleted && c.verify && c.verify.status === 'pending' && !c.verify.alerted && Date.parse(c.verify.submitted || 0) < cut; });
+    var cut = Date.now() - 10 * 60e3, L = (await env.db.all(T.cust)).filter(function (c) { return !custGone(c) && c.verify && c.verify.status === 'pending' && !c.verify.alerted && Date.parse(c.verify.submitted || 0) < cut; });
     for (var i = 0; i < L.length; i++) {
       var r = await patch(T.cust, L[i].id || L[i].email, function (x) { if (x.verify && x.verify.status === 'pending' && !x.verify.alerted) x.verify.alerted = now(); });
       if (r && r.verify.alerted && r.verify.status === 'pending') await idAlert(r);
@@ -185,7 +186,7 @@
     var parts = String(v).split('|'); if (p.group && parts[1] !== p.group) err('Please log in to see your order.');
     /* used once: it stays valid for 10 more minutes only (GCash / HitPay may open the return link twice), then it is gone */
     if (parts[2] !== 'used') await env.cache.put('hand:' + code, parts[0] + '|' + parts[1] + '|used', 600);
-    var c = await env.db.get(T.cust, parts[0]); if (!c || c.deleted) err('Please log in to see your order.');
+    var c = await env.db.get(T.cust, parts[0]); if (!c || custGone(c)) err('Please log in to see your order.');
     var t = addToken(c); c = await custSave(c, ['tokens']); await remember(T.cust, c, t);
     return { token: t, profile: pubCust(c) };
   };
@@ -354,7 +355,7 @@
 
   /* Super Admin removes a customer (spam, duplicate or on request): same erasure as deleting their own account */
   A.adminDeleteCustomer = async function (p) {
-    var who = await auth(p.token, 'super'), e = low(p.email), c = await env.db.get(T.cust, e); if (!c || c.deleted) err('Customer not found.');
+    var who = await auth(p.token, 'super'), e = low(p.email), c = await env.db.get(T.cust, e); if (!c || custGone(c)) err('Customer not found.');
     if (low(p.confirm) !== e) err('Type the customer\'s email to confirm.');
     var open = (await allBookings()).filter(function (b) { return b.email === e && Rules.CLOSED.indexOf(b.status) < 0; });
     if (open.length) err('This customer has ' + open.length + ' open order(s) or booking(s): ' + open.map(function (b) { return b.ref; }).slice(0, 5).join(', ') + '. Cancel or complete them first.');
