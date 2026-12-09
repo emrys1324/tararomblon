@@ -9,9 +9,9 @@ const AHEAD = { approvals: ['Overview', 'Approvals', 'Everything waiting for a S
   riders: ['Delivery', 'Riders', ''], riderapps: ['Delivery', 'Rider applications', ''], discounts: ['Growth', 'Campaigns & vouchers', 'Platform-wide deals. Merchants run their own promos in their hub.'], ads: ['Growth', 'Ads', ''],
   payouts: ['Finance', 'Payouts & commission', ''], reports: ['Finance', 'Reports', ''], customers: ['People', 'Customers', ''], biz: ['Platform', 'Businesses & users', ''], listings: ['Platform', 'Listings & rates', ''], settings: ['Platform', 'Platform settings', 'Changes here affect every merchant and customer.'] };
 /* verticals: food & retail, rentals (vehicles and stays), things to do */
-const VERT = [['food', 'Food & retail'], ['rent', 'Rentals'], ['tour', 'Things to do']];
-const vertOf = b => b.kind === 'food' ? 'food' : (b.kind === 'tour' || (b.lines || []).some(l => l.type === 'tour')) ? 'tour' : 'rent';
-const bizVert = z => ({ Food: 'food', Stay: 'rent', Rental: 'rent', Tour: 'tour', Service: 'tour' })[z.type] || (Pricing.store(CAT, z.id) ? 'food' : 'rent');
+const VERT = [['food', 'Food & retail'], ['stay', 'Stays'], ['rent', 'Vehicle rentals'], ['tour', 'Things to do']];
+const vertOf = b => b.kind === 'food' ? 'food' : (b.kind === 'tour' || (b.lines || []).some(l => l.type === 'tour')) ? 'tour' : (b.kind === 'stay' || (b.lines || []).some(l => l.type === 'stay')) ? 'stay' : 'rent';
+const bizVert = z => ({ Food: 'food', Stay: 'stay', Rental: 'rent', Tour: 'tour', Service: 'tour' })[z.type] || (Pricing.store(CAT, z.id) ? 'food' : CAT.stays.some(x => x.bizId === z.id) && !((CAT.rentals || {}).units || []).some(x => x.bizId === z.id) ? 'stay' : 'rent');
 const vName = v => (VERT.find(x => x[0] === v) || ['', ''])[1];
 const ago = s => { const m = Math.max(0, Math.round((Date.now() - Date.parse(s)) / 6e4)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
 const pk = n => n >= 1e6 ? '₱' + (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : n >= 1e4 ? '₱' + Math.round(n / 1e3) + 'K' : peso(n);
@@ -56,6 +56,7 @@ function vOverview() {
   /* vertical cards */
   const vcard = ([v, name]) => { const c = AD.data.bookings.filter(b => vertOf(b) === v), cc = c.filter(b => inD(b, start, end)), pp = c.filter(b => inD(b, pStart, pEnd)), g = sum(cc, 'gross'), gp = sum(pp, 'gross'), nb = CAT.businesses.filter(z => bizVert(z) === v).length;
     const alert = v === 'food' ? (n => n ? n + ' store' + (n > 1 ? 's' : '') + ' closed right now' : '')(Pricing.stores(CAT).filter(f => f.open === false).length)
+      : v === 'stay' ? (n => n ? n + ' late check-out' + (n > 1 ? 's' : '') : '')(c.filter(b => b.status === 'Checked In' && (b.lines || []).some(l => String(l.end).slice(0, 10) < today)).length)
       : v === 'rent' ? (n => n ? n + ' overdue return' + (n > 1 ? 's' : '') + ' open' : '')(c.filter(b => ['Order Picked Up', 'Checked In'].includes(b.status) && (b.lines || []).some(l => String(l.end) < new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16))).length)
       : (n => n ? n + ' booking' + (n > 1 ? 's' : '') + ' cancelled this week' : '')(cc.filter(b => CANCELLED.includes(b.status)).length);
     return `<div class="acard ovv"><div class="ovvh"><b>${name}</b>${(p => `<small class="${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${p > 0 ? '▲' : p < 0 ? '▼' : ''} ${Math.abs(p)}%</small>`)(pct(g, gp))}</div><div class="ovbig">${pk(g)}</div><p class="meta">${nb} merchant${nb === 1 ? '' : 's'} · ${cc.length} ${v === 'food' ? 'order' : 'booking'}${cc.length === 1 ? '' : 's'}</p>${alert ? `<div class="ovalert">${esc(alert)}</div>` : ''}<button class="link" onclick="AD.mv='${v}';setTab('merch')">See the merchants →</button></div>`; };
