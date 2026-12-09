@@ -10,6 +10,9 @@
     "api/hitpay-webhook.js": {
       "maxDuration": 30
     },
+    "api/resend-webhook.js": {
+      "maxDuration": 15
+    },
     "api/cron.js": {
       "maxDuration": 60
     },

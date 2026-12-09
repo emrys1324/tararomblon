@@ -6,7 +6,7 @@ for x in ('preview','vercel','supabase'): shutil.rmtree(o+x, ignore_errors=True)
 R=lambda f:open(d+f).read()
 css=R('style.css');pricing=R('pricing.js');rules=R('rules.js')
 # server logic: one createCore() assembled from per-module files (src/core/): shared helpers, then each module's actions
-CORE_PARTS=['_head.js','shared.js','customer.js','merchant.js','rider.js','admin.js','_tail.js']
+CORE_PARTS=['_head.js','shared.js','email.js','customer.js','merchant.js','rider.js','admin.js','_tail.js']
 core=''.join(R('core/'+f) for f in CORE_PARTS)
 # every build gets an id: open pages compare it with the server's and reload themselves after a deploy
 import time

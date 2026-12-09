@@ -34,7 +34,9 @@ function demoEnv() {
       payoutSchema: () => ({ data: [{ key: 'bank_id', options: [['bdo', 'BDO Unibank'], ['bpi', 'BPI'], ['lbp', 'Landbank'], ['mbtc', 'Metrobank'], ['ubp', 'UnionBank'], ['gcash', 'GCash (G-Xchange)'], ['maya', 'Maya Bank']].map(x => ({ value: x[0], label: x[1] })) }] }),
       createBeneficiary: o => ({ id: 'demo-bn-' + Date.now(), status: 'approved', bank_name: o.bank_id, account_number: o.account_number }),
       createTransfer: o => ({ id: 'demo-tr-' + Date.now(), status: 'paid', source_amount: o.source_amount, fee: { amount: 0, currency: 'php' } }), getTransfer: id => ({ id, status: 'paid' }) },
-    mail: () => { }
+    mail: () => ({ id: 'demo-' + uid() }),
+    sha256: async t => { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); },
+    inbox: m => { const L = (D().inbox = D().inbox || []); L.unshift(m); D().inbox = L.slice(0, 60); try { DemoInbox.bump(); } catch (e) { } }
   };
 }
 let _core = null; function demoCore() { return _core || (_core = createCore(demoEnv())); }
@@ -437,3 +439,38 @@ const SafeBoot = {
 };
 if (!DEMO) { window.addEventListener('error', e => SafeBoot.fail(e.error)); window.addEventListener('unhandledrejection', e => SafeBoot.fail(e.reason)); }
 
+
+/* Demo inbox: in demo mode no real email is sent, so every email the app would send lands here (with working links) */
+const DemoInbox = {
+  btn: null,
+  list() { try { DemoStore.d || DemoStore.load(); return (DemoStore.d && DemoStore.d.inbox) || []; } catch (e) { return []; } },
+  mount() {
+    if (!DEMO || this.btn || !document.body) return;
+    const b = this.btn = document.createElement('button'); b.type = 'button'; b.id = 'demoInboxBtn'; b.setAttribute('aria-label', 'Demo inbox');
+    b.style.cssText = 'position:fixed;left:12px;bottom:84px;z-index:9998;border:0;border-radius:999px;padding:9px 14px;background:#13305a;color:#fff;font:600 13px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer';
+    b.onclick = () => this.open(); document.body.appendChild(b); this.bump();
+  },
+  bump() { if (this.btn) { const n = this.list().filter(m => !m.read).length; this.btn.textContent = '📬 Demo inbox' + (n ? ' (' + n + ')' : ''); } },
+  open(i) {
+    const L = this.list(), old = document.getElementById('demoInbox'); if (old) old.remove();
+    const w = document.createElement('div'); w.id = 'demoInbox';
+    w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,20,40,.55);display:flex;align-items:center;justify-content:center;padding:12px';
+    const box = document.createElement('div'); box.style.cssText = 'background:#fff;border-radius:16px;width:min(760px,100%);height:min(86vh,900px);display:flex;flex-direction:column;overflow:hidden;font:14px system-ui;color:#1d2b45';
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const head = '<div style="display:flex;align-items:center;gap:8px;padding:12px 14px;background:#13305a;color:#fff"><b style="flex:1">📬 Demo inbox</b>' + (i != null ? '<button data-a="back" style="border:0;background:#fff2;color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer">← All emails</button>' : '<button data-a="clear" style="border:0;background:#fff2;color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer">Clear</button>') + '<button data-a="x" aria-label="Close" style="border:0;background:#fff2;color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer">✕</button></div>';
+    if (i == null) {
+      box.innerHTML = head + '<div style="padding:8px 14px;font-size:12px;color:#6b7280">Demo mode: emails are not really sent. They show up here instead.</div><div style="overflow:auto;flex:1">' + (L.length ? L.map((m, k) => '<button data-k="' + k + '" style="display:block;width:100%;text-align:left;border:0;border-top:1px solid #eee;background:' + (m.read ? '#fff' : '#fff8f1') + ';padding:11px 14px;cursor:pointer"><div style="display:flex;gap:8px"><b style="flex:1;font-size:14px">' + esc(m.subject) + '</b><span style="font-size:12px;color:#6b7280">' + esc(new Date(m.at).toLocaleString()) + '</span></div><div style="font-size:12px;color:#6b7280">To: ' + esc(m.to) + '</div></button>').join('') : '<p style="padding:30px;text-align:center;color:#6b7280">No emails yet.</p>') + '</div>';
+    } else {
+      const m = L[i]; if (!m) return; m.read = true; DemoStore.save(); this.bump();
+      box.innerHTML = head + '<div style="padding:10px 14px;border-bottom:1px solid #eee"><b>' + esc(m.subject) + '</b><div style="font-size:12px;color:#6b7280">To: ' + esc(m.to) + ' · ' + esc(new Date(m.at).toLocaleString()) + '</div></div>';
+      const f = document.createElement('iframe'); f.title = 'Email'; f.style.cssText = 'flex:1;border:0;width:100%'; f.setAttribute('sandbox', 'allow-same-origin'); f.srcdoc = m.html || '<pre style="white-space:pre-wrap;font:14px system-ui;padding:16px">' + esc(m.text) + '</pre>';
+      f.onload = () => { try { f.contentDocument.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href'); if (/^mailto:/.test(h)) return; w.remove(); location.href = new URL(h, location.href).href; if (/#/.test(h)) setTimeout(() => location.reload(), 50); }); } catch (x) { } };
+      box.appendChild(f);
+    }
+    box.onclick = e => { const t = e.target.closest('button'); if (!t) return; const a = t.dataset.a;
+      if (a === 'x') w.remove(); else if (a === 'back') this.open(); else if (a === 'clear') { DemoStore.d.inbox = []; DemoStore.save(); this.bump(); this.open(); } else if (t.dataset.k != null) this.open(+t.dataset.k); };
+    w.onclick = e => { if (e.target === w) w.remove(); };
+    w.appendChild(box); document.body.appendChild(w);
+  }
+};
+if (DEMO) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => DemoInbox.mount()); else setTimeout(() => DemoInbox.mount(), 0); }

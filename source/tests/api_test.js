@@ -116,7 +116,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('
 /* catalog from the app source */
 const { Rules, Pricing } = require(V + '_lib/shared.js');
 const ctx = { document: {}, localStorage: {}, window: {}, ic: () => '' }; vm.createContext(ctx);
-vm.runInContext(['_head.js', 'shared.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
+vm.runInContext(['_head.js', 'shared.js', 'email.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
 const CATALOG = JSON.parse(JSON.stringify(ctx.CAT));
 const IMG = 'data:image/png;base64,' + Buffer.from('fakepng-bytes').toString('base64');
 const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slice(0, 10);
@@ -129,7 +129,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await fails('staffSendOtp', { email: 'boss@mjv.ph', portal: 'merchant' }, /not registered/);
   await fails('createBooking', { token: 'x'.repeat(30) }, /sign in/);
   await ok('saveCatalog', { token: admin, catalog: CATALOG });
-  assert(DB.kv[0].key === 'catalog', 'catalog saved to kv');
+  assert(DB.kv.some(r => r.key === 'catalog'), 'catalog saved to kv');
   await ok('adminSaveStaff', { token: admin, staff: [
     { email: 'boss@mjv.ph', name: 'Boss', role: 'super' }, { email: 'ops@mjv.ph', name: 'Ops', role: 'super' },
     { email: 'mgr@hiraya.ph', name: 'Hiraya Admin', role: 'manager', bizId: 'hiraya' },
@@ -2152,5 +2152,38 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(MAILS.some(m => lk(m) === 'https://merchant.tararomblon.com' && DB.staff.some(r => r.data.email === m.to[0] && r.data.role !== 'rider' && r.data.role !== 'super')) && MAILS.some(m => lk(m) === 'https://admin.tararomblon.com') && MAILS.some(m => lk(m) === 'https://rider.tararomblon.com'), 'store, Super Admin and rider emails link to their own app address');
   assert(MAILS.filter(m => lk(m) && !staffMail(m.to[0]) && !/^(super|boss|ops)/.test(m.to[0])).every(m => lk(m) === 'https://app.tararomblon.com' || /tararomblon\.com$/.test(lk(m))), 'customer emails link to the customer app');
   assert(appLinks.length && appLinks.every(m => /Open the app: https:\/\/(app|merchant|rider|admin)\.tararomblon\.com/.test(m.text)) && !MAILS.some(m => /vercel\.app|tara\.test\//.test(m.text || '')), 'email links point to app.tararomblon.com (' + appLinks.length + ' emails checked), never the vercel.app address');
+  console.log('Email service: branded HTML, reply-to, log, idempotency, one-time links, Resend webhook');
+  { const last = MAILS[MAILS.length - 1];
+    assert(MAILS.every(m => m.html && /Tara Romblon/.test(m.html) && m.text) && MAILS.every(m => m.reply_to === 'mjvservicesopc@gmail.com'), 'every email has a branded HTML version and replies go to merchant support');
+    assert(MAILS.filter(m => /Open the app: https/.test(m.text)).every(m => /<a href="https:\/\/[^"]+"[^>]*>Open the app<\/a>/.test(m.html)), 'the "Open the app" link becomes a button in the HTML');
+    assert(/Tara Romblon <noreply@tararomblon\.com>|noreply@tararomblon\.com/.test(last.from) || process.env.MAIL_FROM, 'sender address set');
+    const log0 = (DB.kv.find(r => r.key === 'emaillog') || {}).value || [];
+    assert(log0.length > 0 && log0.every(e => e.to && e.subject && e.at), 'emails are written to the email log');
+    const L = (await ok('adminEmailLog', { token: admin, q: log0[0].to })).emails; assert(L.length && L.every(e => (e.to + e.subject + e.ref).indexOf(log0[0].to) >= 0), 'Super Admin can search the email log');
+    const { createCore } = require(V + '_lib/shared.js'), { createEnv, resendSignatureOk } = require(V + '_lib/env.js'), core = createCore(createEnv());
+    const n0 = MAILS.length, d = { name: 'Lia', businessName: 'Lia Tours', category: 'tour', email: 'lia@x.ph', ref: 'TR-APP-2026-00001', statusUrl: 'https://app.tararomblon.com/apply/status' };
+    const e1 = await core.sendMail('application_received', 'lia@x.ph', d, 'app-received:TR-APP-2026-00001'), e2 = await core.sendMail('application_received', 'lia@x.ph', d, 'app-received:TR-APP-2026-00001');
+    assert(MAILS.length === n0 + 1 && e1.id === e2.id, 'the same event key never sends the same email twice');
+    assert(MAILS[n0].headers === undefined && /TR-APP-2026-00001/.test(MAILS[n0].text) && /Check application status/.test(MAILS[n0].html), 'application received template: reference number and status button');
+    const T = core._tokens, a = await T.make('invite', 'Lia@X.ph', { bizId: 'lia' }, 168);
+    assert(/^[a-f0-9]{64}$/.test(a.token) && !JSON.stringify((DB.kv.find(r => r.key === 'tokens') || {}).value).includes(a.token), 'invitation link token is random and only its hash is stored');
+    let c = await T.check('invite', a.token); assert(c.state === 'valid' && c.rec.email === 'lia@x.ph' && c.rec.bizId === 'lia', 'valid link finds the invited email');
+    assert((await T.check('reset', a.token)).state === 'invalid' && (await T.check('invite', 'zz')).state === 'invalid' && (await T.check('invite', 'a'.repeat(64))).state === 'invalid', 'wrong kind / bad / unknown links are invalid');
+    const b2 = await T.make('invite', 'lia@x.ph', {}, 168); assert((await T.check('invite', a.token)).state === 'revoked' && (await T.check('invite', b2.token)).state === 'valid', 'a new invitation link replaces the old one');
+    await T.use((await T.check('invite', b2.token)).hash); assert((await T.check('invite', b2.token)).state === 'used', 'a link works only once');
+    const r1 = await T.make('reset', 'lia@x.ph', {}, -1); assert((await T.check('reset', r1.token)).state === 'expired', 'an expired link says expired');
+    /* Resend webhook: signed (Svix) events update the log; bounced invitation alerts Super Admin */
+    process.env.RESEND_WEBHOOK_SECRET = 'whsec_' + Buffer.from('resend-test-secret').toString('base64');
+    const sign = (raw, ts) => { const id = 'msg_1'; ts = ts || Math.floor(Date.now() / 1000); const sig = crypto.createHmac('sha256', Buffer.from('resend-test-secret')).update(id + '.' + ts + '.' + raw).digest('base64'); return { 'svix-id': id, 'svix-timestamp': String(ts), 'svix-signature': 'v1,' + sig }; };
+    const rawOk = JSON.stringify({ type: 'email.delivered', data: { email_id: e1.resendId } });
+    assert(resendSignatureOk(rawOk, sign(rawOk)) && !resendSignatureOk(rawOk, sign(rawOk.replace('delivered', 'bounced'))) && !resendSignatureOk(rawOk, sign(rawOk, Math.floor(Date.now() / 1000) - 900)) && !resendSignatureOk(rawOk, {}), 'Resend webhook signature: checked, tamper-proof, no replays');
+    const wh = require(V + 'resend-webhook.js'), call = async (raw, h) => { const req = Readable.from([Buffer.from(raw)]); req.method = 'POST'; req.headers = h; const res = mkRes(); await wh(req, res); return res; };
+    assert((await call(rawOk, { 'svix-id': 'x' })).code === 401, 'unsigned webhook refused');
+    assert((await call(rawOk, sign(rawOk))).code === 200 && ((DB.kv.find(r => r.key === 'emaillog') || {}).value || []).find(e => e.resendId === e1.resendId).status === 'delivered', 'delivered event marks the email delivered');
+    const inv = await core.sendMail('invitation', 'gone@x.ph', { name: 'Gone', businessName: 'Gone Inn', category: 'stay', url: 'https://merchant.tararomblon.com/accept?t=abc', expires: 'Dec 16' }, 'invite:gone');
+    assert(/Accept invitation/.test(MAILS[MAILS.length - 1].html) && /expires in 7 days/.test(MAILS[MAILS.length - 1].text), 'invitation email: accept button and 7-day expiry');
+    const rawB = JSON.stringify({ type: 'email.bounced', data: { email_id: inv.resendId } }), ev0 = DB.events.length;
+    assert((await call(rawB, sign(rawB))).code === 200 && DB.events.slice(ev0).some(r => /Invitation bounced/.test(r.data.text) && (r.data.aud || []).indexOf('super') >= 0), 'bounced invitation alerts Super Admin');
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

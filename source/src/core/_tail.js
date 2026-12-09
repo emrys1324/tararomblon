@@ -1,6 +1,7 @@
   return {
     icsFeed: icsFeed,
     dailyMails: dailyMails,
+    resendEvent: resendEvent, sendMail: sendMail, _tokens: { make: makeToken, check: checkToken, use: useToken },
     handle: async function (action, p) { var h = A[action]; if (!h) err('Unknown action: ' + action); reqBiz = String((p && p.biz) || ''); return await h(p || {}); },
     /* Confirms HitPay payments found by the webhook or the daily check, and expires unpaid online bookings after 60 minutes */
     paymentWebhook: async function (ref) { var cb = await changeByRef(ref); if (cb) return await changePaid(cb); var bs = (await allBookings()).filter(function (b) { return b.group === ref || b.ref === ref; }); if (bs.length) return await checkHitpay(bs[0].group); return false; },

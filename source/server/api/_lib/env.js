@@ -173,15 +173,26 @@ function createEnv() {
     }
   };
 
-  async function mail(to, subject, body) {
+  /* Resend: HTML + plain text, reply-to for merchant support, and an idempotency key so a retried event never sends twice.
+     Sender: MAIL_FROM (a domain verified in Resend), default noreply@tararomblon.com; replies: MAIL_REPLY_TO. Returns { id } (Resend message id). */
+  async function mail(to, subject, body, opts) {
+    opts = opts || {};
     const key = E('RESEND_API_KEY');
-    if (!key) { console.log('[mail skipped: RESEND_API_KEY not set]', to, subject); return; }
+    if (!key) { console.log('[mail skipped: RESEND_API_KEY not set]', to, subject); return { skipped: true }; }
     const cat = await db.kvGet('catalog').catch(() => null);
     const name = (cat && cat.business && cat.business.name) || 'Tara Romblon';
-    const from = E('MAIL_FROM') ? (E('MAIL_FROM').indexOf('<') >= 0 ? E('MAIL_FROM') : name + ' <' + E('MAIL_FROM') + '>') : name + ' <onboarding@resend.dev>';
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ from, to: [to], subject: String(subject).slice(0, 250), text: body }) });
-    if (!r.ok) console.error('Resend', r.status, (await r.text()).slice(0, 300));
+    const fromAddr = E('MAIL_FROM', 'noreply@tararomblon.com');
+    const from = fromAddr.indexOf('<') >= 0 ? fromAddr : name + ' <' + fromAddr + '>';
+    const payload = { from, to: [to], subject: String(subject).slice(0, 250), text: body };
+    if (opts.html) payload.html = opts.html;
+    const rt = E('MAIL_REPLY_TO') || opts.replyTo; if (rt) payload.reply_to = rt;
+    const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+    if (opts.key) headers['Idempotency-Key'] = String(opts.key).slice(0, 256);
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(payload) });
+    if (!r.ok) { const t = (await r.text()).slice(0, 300); console.error('Resend', r.status, t); throw new Error('Email not sent (' + r.status + ')'); }
+    const j = await r.json().catch(() => ({})); return { id: j.id || '' };
   }
+  const sha256 = async s => crypto.createHash('sha256').update(String(s)).digest('hex');
 
   /* Loyverse POS (reward points for Pahuway Café): personal access token from Loyverse Back Office > Access tokens */
   const LV = 'https://api.loyverse.com/v1.0/';
@@ -289,7 +300,7 @@ function createEnv() {
   return {
     demo: false, defaultCatalog: null, siteUrl: appUrl(),   /* links in emails: the app's own domain, never the *.vercel.app address (override with APP_URL) */ notifyEmail: E('NOTIFY_EMAIL').toLowerCase(),
     now: () => new Date().toISOString(), today: ph, uuid: () => crypto.randomUUID(),
-    db, cache, files, hitpay, mail, loyverse, gemini, loyverseToken: E('LOYVERSE_TOKEN'),
+    db, cache, files, hitpay, mail, sha256, loyverse, gemini, loyverseToken: E('LOYVERSE_TOKEN'),
     urls: { merchant: E('MERCHANT_URL'), rider: E('RIDER_URL'), admin: E('ADMIN_URL') },
     /* which services have their keys (for Super Admin's setup checklist; never the values) */
     setup: { hitpay: !!E('HITPAY_API_KEY'), hitpayWebhook: !!E('HITPAY_SALT'), hitpaySandbox: /^(1|true|yes)$/i.test(E('HITPAY_SANDBOX')), email: !!E('RESEND_API_KEY'), maps: !!E('GOOGLE_MAPS_API_KEY'), mapId: !!E('GOOGLE_MAPS_MAP_ID'), googleSignIn: !!E('GOOGLE_CLIENT_ID'), gemini: !!E('GEMINI_API_KEY'), cron: !!E('CRON_SECRET'), superAdmins: E('SUPER_ADMINS').split(',').filter(Boolean).length },
@@ -326,4 +337,12 @@ function hitpaySignatureOk(raw, sig) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-module.exports = { createEnv, hitpaySignatureOk, E, encryptPush };
+/* Resend webhooks are signed with Svix: HMAC-SHA256 of "id.timestamp.body" with the base64 secret after "whsec_" (RESEND_WEBHOOK_SECRET) */
+function resendSignatureOk(raw, h) {
+  const secret = E('RESEND_WEBHOOK_SECRET'); if (!secret) return false;
+  const id = h['svix-id'], ts = h['svix-timestamp'], sig = String(h['svix-signature'] || ''); if (!id || !ts || !sig) return false;
+  if (Math.abs(Date.now() / 1000 - +ts) > 300) return false;
+  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64'), want = crypto.createHmac('sha256', key).update(id + '.' + ts + '.' + raw).digest('base64');
+  return sig.split(' ').some(p => { const v = p.split(',')[1] || ''; return v.length === want.length && crypto.timingSafeEqual(Buffer.from(v), Buffer.from(want)); });
+}
+module.exports = { resendSignatureOk, createEnv, hitpaySignatureOk, E, encryptPush };
