@@ -111,6 +111,21 @@ var Pricing = {
   /* seats on one departure (shared by every booking on it): a per-departure override, else the activity's seats, else its group size */
   tourSeats: function (t, date, time) { var o = ((t && t.slotOv) || {})[date + 'T' + time] || {}; return Math.max(1, +o.cap || +t.seats || +t.maxPax || 10); },
   tourClosed: function (t, date, time) { return !!((((t && t.slotOv) || {})[date + 'T' + time] || {}).closed); },
+  /* the best running promotion for this booking: { id, name, amount } or null */
+  tourDeal: function (z, t, o) {
+    var td = Pricing.phDate(), best = null, mins = (Date.parse(o.start + ':00+08:00') - Date.now()) / 6e4, days = Math.round((Date.parse(o.date + 'T00:00:00+08:00') - Date.parse(td + 'T00:00:00+08:00')) / 864e5);
+    ((z && z.tourPromos) || []).forEach(function (p) {
+      if (p.on === false || (p.applies && p.applies !== 'all' && p.applies !== t.id) || (p.from && o.date < p.from) || (p.to && o.date > p.to)) return;
+      var pct = Math.min(90, Math.max(0, +p.pct || 0)), amt = 0;
+      if (p.type === 'group' && o.pax >= (+p.minPax || 2)) amt = o.list * pct / 100;
+      else if (p.type === 'early' && days >= (+p.days || 30)) amt = o.list * pct / 100;
+      else if (p.type === 'last' && mins > 0 && mins <= (+p.hours || 48) * 60) amt = o.list * pct / 100;
+      else if (p.type === 'kids') { var ad = (o.tix || []).filter(function (x) { return /adult/i.test(x.name); }).reduce(function (n, x) { return n + x.qty; }, 0), kids = (o.tix || []).filter(function (x) { return /child|kid/i.test(x.name); });
+        var free = Math.min(ad, kids.reduce(function (n, x) { return n + x.qty; }, 0)); kids.sort(function (a, b) { return a.rate - b.rate; }).forEach(function (x) { var k = Math.min(free, x.qty); amt += k * x.rate; free -= k; }); }
+      amt = Math.round(amt * 100) / 100; if (amt > 0 && (!best || amt > best.amount)) best = { id: p.id, name: p.name || Pricing.DEAL_NAMES[p.type] || 'Promo', type: p.type, amount: amt }; });
+    return best;
+  },
+  DEAL_NAMES: { group: 'Group discount', early: 'Early bird', last: 'Last-minute deal', kids: 'Kids go free' },
   tour: function (cat, l) {
     var t = Pricing.find(cat.tours, l.itemId);
     if (!t || !t.active) return { error: 'This tour or service is not available.' };
@@ -134,10 +149,18 @@ var Pricing = {
     if (pax < min) return { error: 'This needs at least ' + min + ' ' + who + '.' };
     var rate = pk ? +pk.rate : +t.rate, unit = (pk && pk.rateUnit) || t.rateUnit || 'person', hours = +(pk && pk.durationHours) || +t.durationHours || 1;
     var list = unit === 'group' ? rate : tix.length ? Math.round(tsum * 100) / 100 : rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
+    /* peak / low seasons of the business: +/- % on the price for those dates (optionally some weekdays only) */
+    var zb = (cat.businesses || []).filter(function (b) { return b.id === t.bizId; })[0] || {}, dow = new Date(l.date + 'T12:00:00+08:00').getUTCDay();
+    var sn = (zb.seasons || []).filter(function (x) { return x.from <= l.date && l.date <= (x.to || x.from) && (!(x.days || []).length || x.days.indexOf(dow) >= 0); })[0];
+    if (sn && +sn.pct) { list = Math.round(list * (1 + +sn.pct / 100) * 100) / 100; tl.forEach(function (x) { x.rate = Math.round(x.rate * (1 + +sn.pct / 100) * 100) / 100; }); }
+    /* promotions of the business (group, early bird, last-minute, kids go free): the best one, never stacked with the listing discount */
+    var deal = Pricing.tourDeal(zb, t, { date: l.date, start: start, pax: pax, tix: tl, list: list });
+    var promoOff = list - Pricing.off(list, pr);
+    if (deal && deal.amount > promoOff + 0.004) pr = 0; else deal = null;
     /* add-ons guests can buy (GoPro, hotel pickup…): per booking or per guest; no promo on add-ons */
     var al = [], at = 0; (Array.isArray(l.adds) ? l.adds : []).forEach(function (id) { var a = ((t.addons) || []).filter(function (x) { return x.id === id; })[0]; if (!a || al.some(function (x) { return x.id === id; })) return; var q = a.per === 'person' ? guests : 1, tt = Math.round(a.price * q * 100) / 100; at += tt; al.push({ id: a.id, name: a.name, price: a.price, per: a.per, qty: q, total: tt }); });
     return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name + (pk ? ' · ' + pk.name : ''), pkg: pk ? pk.id : '', pkgName: pk ? pk.name : '', category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, hours * 60)), date: l.date, time: time,
-      pax: pax, guests: guests, tix: tl, addons: al, addTotal: Math.round(at * 100) / 100, rate: rate, rateUnit: unit, promoPct: pr, listTotal: Math.round((list + at) * 100) / 100, total: Math.round((Pricing.off(list, pr) + at) * 100) / 100, deposit: +t.deposit || 0 };
+      pax: pax, guests: guests, tix: tl, addons: al, addTotal: Math.round(at * 100) / 100, rate: rate, rateUnit: unit, promoPct: pr, listTotal: Math.round((list + at) * 100) / 100, total: Math.round(((deal ? list - deal.amount : Pricing.off(list, pr)) + at) * 100) / 100, deal: deal, season: sn ? { name: sn.name, pct: +sn.pct } : null, deposit: +t.deposit || 0 };
   },
 
   /* Booking (stays + rentals): sum of lines; downpayment % due now; security deposits paid at pick-up */

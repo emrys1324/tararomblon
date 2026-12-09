@@ -511,7 +511,9 @@
       var hasRental = all.lines.some(function (l) { return l.type === 'rental'; });
       if (hasRental && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');
       /* stays that need the host's approval, and every rental (the shop checks the driver's license), are sent as a request first (no payment yet) */
-      var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
+      var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; if (l.type === 'tour') return !Rules.tourRules(biz(cat, l.bizId)).instant; var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
+      var tourReq = all.lines.some(function (l) { return l.type === 'tour' && !Rules.tourRules(biz(cat, l.bizId)).instant; });
+      if (needAppr && !p.request && tourReq && !hasRental) err('NEEDS_REQUEST: ' + bizName(cat, all.lines.filter(function (l) { return l.type === 'tour'; })[0].bizId) + ' confirms each booking first. Tap "Request to book".');
       if (needAppr && !p.request) err(hasRental ? 'NEEDS_REQUEST: Rentals need the shop\'s approval first. Open the vehicle and tap "Request to book".' : 'NEEDS_REQUEST: This stay needs the host\'s approval first. Tap "Request to book".');
       if (p.request && (!needAppr || p.lines.length !== 1)) err('Only a stay that needs the host\'s approval or a rental can be requested, one at a time.');
       if (p.request && hasRental && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
@@ -522,6 +524,10 @@
           if (x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start) err(l.label + ' is already booked for those dates. Please choose other dates.'); });
         if (l.type === 'stay' && l.start < env.today()) err('Check-in date has passed.');
         if (l.type === 'tour' && l.start.slice(0, 10) < env.today()) err('That date has passed.');
+        if (l.type === 'tour') { var zt = biz(cat, l.bizId), TR = Rules.tourRules(zt), mins = (Date.parse(l.start + ':00+08:00') - Date.now()) / 6e4;
+          if (mins <= 0) err('The ' + l.start.slice(11, 16) + ' departure has already left. Choose a later time.');
+          if (TR.cutoffH && mins < TR.cutoffH * 60) err('Bookings for ' + l.label + ' close ' + TR.cutoffH + ' hour' + (TR.cutoffH === 1 ? '' : 's') + ' before the start. Choose a later departure.');
+          if (l.start.slice(0, 10) > dayAdd(env.today(), Math.round(TR.aheadM * 30.5))) err(l.label + ' can be booked up to ' + TR.aheadM + ' month' + (TR.aheadM === 1 ? '' : 's') + ' ahead.'); }
       });
       /* tours: every booking on a departure shares its seats */
       var want = {};

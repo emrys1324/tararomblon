@@ -54,6 +54,13 @@ var Rules = {
   completedCount: function (list, email) { return (list || []).filter(function (b) { return (!email || b.email === email) && b.status === 'Completed'; }).length; },
   /* Customers can cancel an order or booking that is not paid yet and not being prepared / in progress (or while still finding a rider) */
   CUST_CANCEL: ['Requested', 'Awaiting Payment', 'Finding Rider', 'New', 'Accepted'],
+  /* Things to do: cancellation tiers [hours before start, % refunded] */
+  TOUR_POLICY: { flexible: [[24, 100], [0, 0]], moderate: [[72, 100], [0, 50]], strict: [[168, 100], [0, 0]] },
+  TOUR_POLICY_TEXT: { flexible: ['Flexible', 'Full refund up to 24 hours before the activity starts.'], moderate: ['Moderate', 'Full refund up to 3 days before. 50% refund after that.'], strict: ['Strict', 'Full refund up to 7 days before. No refund after that.'] },
+  tourRefundPct: function (pol, hours) { var T = Rules.TOUR_POLICY[pol] || Rules.TOUR_POLICY.moderate; for (var i = 0; i < T.length; i++) if (hours >= T[i][0]) return T[i][1]; return 0; },
+  /* booking window and arrival rules of a Things to do business (with defaults) */
+  tourRules: function (z) { var r = (z && z.tourRules) || {}, n = function (v, d) { return v === '' || v == null || isNaN(+v) ? d : +v; };
+    return { cutoffH: n(r.cutoffH, 0), aheadM: n(r.aheadM, 6), arriveMin: n(r.arriveMin, 15), lateMin: n(r.lateMin, 15), reschedH: n(r.reschedH, 24), instant: r.instant !== false, noShow: r.noShow === 'half' ? 'half' : 'none', minGroup: n(r.minGroup, 0), minBy: r.minBy || '18:00' }; },
   custCanCancel: function (b) {
     if (!b || Rules.CUST_CANCEL.indexOf(b.status) < 0) return false;
     if (b.status === 'Finding Rider') return true;

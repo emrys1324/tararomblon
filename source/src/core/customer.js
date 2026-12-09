@@ -274,19 +274,24 @@
   /* the operator cancelled a departure: the guest moves it to another date / time for free, or takes a full refund */
   A.custTourChoice = async function (p) {
     var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email) err('Booking not found.');
-    if (!b.weather) err('This booking does not need a choice.');
-    var cat = await catalog(), li = b.lines.findIndex(function (l) { return l.type === 'tour'; }), l0 = b.lines[li], t = Pricing.find(cat.tours, l0.itemId);
+    var cat = await catalog(), li = b.lines.findIndex(function (l) { return l.type === 'tour'; }), l0 = b.lines[li], t = l0 && Pricing.find(cat.tours, l0.itemId);
+    /* no cancelled departure: a free reschedule is allowed up to the business's limit before the start */
+    var own = !b.weather;
+    if (own) { if (p.op !== 'move' || !l0) err('This booking does not need a choice.'); var TR = Rules.tourRules(biz(cat, b.bizId)), hrs = (Date.parse(l0.start + ':00+08:00') - Date.now()) / 36e5;
+      if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Payment Collected', 'Completed', 'Requested'].indexOf(b.status) >= 0) err('This booking can no longer be moved.');
+      if (!TR.reschedH || hrs < TR.reschedH) err(TR.reschedH ? 'Free reschedule is only possible up to ' + TR.reschedH + ' hours before the start. Message ' + bizName(cat, b.bizId) + '.' : bizName(cat, b.bizId) + ' does not offer free reschedules. Message them.'); }
     if (p.op === 'move') {
       if (!t || !t.active) err('This activity is not available any more. Choose a refund instead.');
       var q = Pricing.tour(cat, { itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax, tix: (l0.tix || []).reduce(function (o, x) { o[x.id] = x.qty; return o; }, {}) }); if (q.error) err(q.error);
       if (q.start < env.today()) err('Choose today or a later date.'); if (q.start === l0.start) err('Choose a different date or time.');
       var left = Pricing.tourSeats(t, q.date, q.time) - (((await tourTaken())[t.id + '|' + q.start]) || 0); if (l0.pax > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on that departure.' : 'That departure is sold out.');
       var was = l0.start; l0.start = q.start; l0.end = q.end; l0.date = q.date; l0.time = q.time; b.lines[li] = l0;
-      b.history = (b.history || []).concat([{ status: b.status, at: now(), by: who.email, note: 'Moved for free from ' + was.replace('T', ' ') + ' to ' + q.start.replace('T', ' ') + ' (departure cancelled: ' + b.weather.reason + ')' }]);
-      b.weatherDone = Object.assign({}, b.weather, { choice: 'move', from: was, decided: now() }); delete b.weather; b.updated = now(); await env.db.put(T.book, b);
-      await event('tour', b.ref + ': ' + (b.customer.name || '') + ' moved to ' + q.start.replace('T', ' ') + ' (free, after the cancelled departure)', ['biz:' + b.bizId, 'cust:' + b.email], b.ref, b.bizId, [], '', '');
+      b.history = (b.history || []).concat([{ status: b.status, at: now(), by: who.email, note: 'Moved for free from ' + was.replace('T', ' ') + ' to ' + q.start.replace('T', ' ') + (own ? ' (free reschedule)' : ' (departure cancelled: ' + b.weather.reason + ')') }]);
+      if (own) b.rescheduled = (b.rescheduled || 0) + 1; else { b.weatherDone = Object.assign({}, b.weather, { choice: 'move', from: was, decided: now() }); delete b.weather; } b.updated = now(); await env.db.put(T.book, b);
+      await event('tour', b.ref + ': ' + (b.customer.name || '') + ' moved to ' + q.start.replace('T', ' ') + (own ? ' (free reschedule)' : ' (free, after the cancelled departure)'), ['biz:' + b.bizId, 'cust:' + b.email], b.ref, b.bizId, ['biz:' + b.bizId], 'Booking moved: ' + b.ref, (b.customer.name || '') + ' moved ' + b.ref + ' from ' + was.replace('T', ' ') + ' to ' + q.start.replace('T', ' ') + '.');
       return { booking: strip(b) };
     }
+    if (p.op === 'refund' && own) err('This booking does not need a choice.');
     if (p.op === 'refund') {
       var reason = b.weather.reason; b.weatherDone = Object.assign({}, b.weather, { choice: 'refund', decided: now() }); delete b.weather; b.updated = now(); await env.db.put(T.book, b);
       b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', 'Departure cancelled by the operator (' + reason + '): full refund chosen');
@@ -297,6 +302,21 @@
       return { booking: strip(await getB(b.ref)) };
     }
     err('Unknown choice.');
+  };
+  /* a paid Things to do booking cancelled by the guest: refund by the business's cancellation policy (preview: true only shows it) */
+  A.custTourCancel = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email || b.kind !== 'tour') err('Booking not found.');
+    if (b.weather) err('This departure was cancelled: choose a free move or a full refund instead.');
+    if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) err('This booking can no longer be cancelled.');
+    if (Rules.custCanCancel(b)) err('USE_CANCEL');
+    var cat = await catalog(), z = biz(cat, b.bizId) || {}, pol = z.cancelPolicy || 'moderate', l = b.lines.filter(function (x) { return x.type === 'tour'; })[0], hrs = (Date.parse(l.start + ':00+08:00') - Date.now()) / 36e5;
+    var pct = Rules.tourRefundPct(pol, hrs), info = Rules.refundInfo(b), paid = info ? info.left : 0, amt = Rules.r2(paid * pct / 100);
+    if (p.preview) return { policy: pol, text: Rules.TOUR_POLICY_TEXT[pol][1], pct: pct, paid: paid, refund: amt };
+    var why = 'Cancelled by the guest (' + Rules.TOUR_POLICY_TEXT[pol][0] + ' policy: ' + pct + '% refund)';
+    b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', why);
+    if (amt > 0) { b = await getB(b.ref); b.refund = b.refund || {}; b.refund.requested = { amount: amt, reason: why, by: 'Automatic', at: now() }; b.updated = now(); await env.db.put(T.book, b);
+      await event('refund', b.ref + ': refund of P' + amt + ' to send (' + why + ')', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): ' + why + '. Send P' + amt + ' of P' + paid + ' paid (' + b.payMethod + ') in Super Admin > Orders & bookings.'); }
+    return { booking: strip(await getB(b.ref)), refund: amt, pct: pct };
   };
   A.myRewards = async function (p) {
     var who = await auth(p.token, 'customer'), cat = await catalog(true); await birthdayBonus(who.rec, cat);

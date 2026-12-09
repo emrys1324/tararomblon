@@ -175,3 +175,90 @@ function rtPrint(s) {
     <table><tr><th>#</th><th>Guest</th><th>Booking</th><th>Pax</th><th>Package</th><th>Phone</th><th>Waiver</th><th>Checked in</th><th>Signature</th></tr>${rows || '<tr><td colspan="9">No guests</td></tr>'}</table><script>window.onload=()=>window.print()<\/script>`);
   w.document.close();
 }
+
+/* ---------- Rules & policies (Things to do) ---------- */
+const RT_CHARGES = [{ label: 'Lost or damaged gear', unit: 'snorkel set, paddle, helmet', amount: 800 }, { label: 'Private tour overtime', unit: 'per extra hour', amount: 1500 }, { label: 'Pickup outside zone', unit: 'per group', amount: 200 }];
+const RT_RULES = ['Children under 12 must be with a paying adult', 'Everyone signs the safety waiver before the activity (at the desk)', 'Pregnant guests and those with heart or back conditions should not join boat trips', 'Bring: swimwear, towel, reef-safe sunscreen, cash for local fees, waterproof bag'];
+const RT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function rtRules() {
+  const z = hubZ(), H = (z.hours || {}).mon || { open: '06:00', close: '19:00' }, TR = Rules.tourRules(z);
+  const R = MP.rtr && MP.rtr.id === z.id ? MP.rtr : (MP.rtr = { id: z.id, tr: Object.assign({}, TR), policy: z.cancelPolicy || 'moderate', charges: ((z.charges || []).length ? z.charges : RT_CHARGES).map(c => Object.assign({}, c)), rules: ((z.rentRules || []).length ? z.rentRules : RT_RULES).slice(), seasons: (z.seasons || []).map(s => Object.assign({}, s)), open: H.open, close: H.close });
+  const sel = (id, v, L) => `<select id="${id}">${L.map(([k, l]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const tsel = (id, v) => `<select id="${id}">${HALF.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select>`;
+  $('#hubAct').innerHTML = `<button class="btn" id="trSave">Save policies</button>`;
+  $('#pbody').innerHTML = `<div class="pfgrid"><div>
+    <div class="acard"><h3>Booking window &amp; arrival</h3><div class="pf3 rr4"><div class="field"><label>Desk open (daily)</label><div class="hshift">${tsel('trO', R.open)}<span>–</span>${tsel('trC', R.close)}</div></div>
+      <div class="field"><label>Stop bookings</label>${sel('trCut', R.tr.cutoffH, [[0, 'Until the start'], [1, '1 hour before start'], [2, '2 hours before start'], [6, '6 hours before start'], [12, '12 hours before start'], [24, '24 hours before start'], [48, '2 days before start']])}</div>
+      <div class="field"><label>Guests arrive</label>${sel('trArr', R.tr.arriveMin, [[0, 'On time'], [10, '10 minutes early'], [15, '15 minutes early'], [30, '30 minutes early'], [45, '45 minutes early'], [60, '1 hour early']])}</div>
+      <div class="field"><label>Book up to</label>${sel('trAhead', R.tr.aheadM, [[1, '1 month ahead'], [3, '3 months ahead'], [6, '6 months ahead'], [12, '12 months ahead']])}</div></div>
+      <label class="tog mt trtog"><span><b>Instant confirmation</b><small>Bookings confirm right away when spots are free. Turn off to review each one (guests send a request).</small></span><input type="checkbox" id="trInst" ${R.tr.instant ? 'checked' : ''}></label></div>
+    <div class="acard"><h3>Guest cancellation policy</h3><div class="rpol">${Object.keys(Rules.TOUR_POLICY_TEXT).map(k => `<button type="button" class="ptype ${R.policy === k ? 'on' : ''}" data-tpol="${k}"><b>${Rules.TOUR_POLICY_TEXT[k][0]}</b><span>${Rules.TOUR_POLICY_TEXT[k][1]}</span></button>`).join('')}</div>
+      <p class="hint">Applied when a guest cancels a paid booking in the app: the refund is worked out automatically and sent by Tara Romblon.</p></div>
+    <div class="acard"><h3>When you cancel: weather &amp; minimums</h3><p class="hint">Guests always get a choice of a free move to another date or a full refund when you cancel a departure (Check-in &amp; manifests › Cancel departure).</p>
+      <div class="ckdl"><span>Coast Guard advisory or storm signal</span><b>Cancel sea trips for that day</b></div><div class="ckdl"><span>Rough seas or heavy rain (your call)</span><b>Decide before the start; guests are emailed</b></div>
+      <div class="row2 mt"><div class="field"><label>Minimum group to run</label><input id="trMin" type="number" min="0" max="50" value="${esc(R.tr.minGroup || '')}" placeholder="No minimum"></div><div class="field"><label>Decide by (day before)</label>${tsel('trBy', R.tr.minBy || '18:00')}</div></div></div></div>
+    <div><div class="acard"><h3>No-shows &amp; extra charges</h3>
+      <div class="ckdl"><span>No-show<small class="hint" style="display:block">Guest doesn't arrive</small></span>${sel('trNs', R.tr.noShow, [['none', 'No refund'], ['half', '50% refund']])}</div>
+      <div class="ckdl"><span>Late arrival<small class="hint" style="display:block">Tour leaves after</small></span>${sel('trLate', R.tr.lateMin, [[0, 'On time'], [10, '10 min'], [15, '15 min'], [30, '30 min']])}</div>
+      <div class="ckdl"><span>Free reschedule<small class="hint" style="display:block">Guests move it themselves up to</small></span>${sel('trRes', R.tr.reschedH, [[0, 'Not allowed'], [12, '12 hours before'], [24, '24 hours before'], [48, '2 days before'], [72, '3 days before']])}</div>
+      <div class="rcharges mt">${R.charges.map((c, i) => `<div class="rchg"><div><input data-tcl="${i}" value="${esc(c.label)}" maxlength="60"><input data-tcu="${i}" value="${esc(c.unit || '')}" maxlength="60" placeholder="per item, per hour…"></div><input data-tca="${i}" type="number" min="0" value="${esc(c.amount)}"><button class="xbtn" data-tcx="${i}">${ic('x')}</button></div>`).join('')}</div><button class="link" id="tcAdd">+ Add a charge</button></div>
+      <div class="acard"><div class="hsec"><h3>Peak &amp; low seasons</h3><button class="link" id="tsAdd">+ Add</button></div>
+        ${R.seasons.map((s, i) => `<div class="trsea"><div><b>${esc(s.name)}</b><span class="hint">${esc(fmtD(s.from).replace(/, \d{4}$/, ''))}${s.to !== s.from ? ' – ' + esc(fmtD(s.to)) : ', ' + s.from.slice(0, 4)}${(s.days || []).length ? ', ' + s.days.map(d => RT_DAYS[d]).join('/') : ''}</span></div><span class="hbadge ${s.pct > 0 ? 'warn' : 'ok'}">${s.pct > 0 ? '+' : ''}${s.pct}% prices</span><button class="xbtn" data-tsx="${i}">${ic('x')}</button></div>`).join('') || '<p class="meta">No seasons. Prices stay the same all year.</p>'}</div>
+      <div class="acard"><h3>Who can join &amp; what to bring</h3>${R.rules.map((r, i) => `<div class="rrule">${ic('check', 15)}<input data-trr="${i}" value="${esc(r)}" maxlength="160"><button class="xbtn" data-trx="${i}">${ic('x')}</button></div>`).join('')}<button class="link" id="trAdd">+ Add a rule</button></div></div></div><div class="err" id="trErr"></div>`;
+  const keep = () => { R.open = $('#trO').value; R.close = $('#trC').value; Object.assign(R.tr, { cutoffH: +$('#trCut').value, arriveMin: +$('#trArr').value, aheadM: +$('#trAhead').value, instant: $('#trInst').checked, minGroup: $('#trMin').value, minBy: $('#trBy').value, noShow: $('#trNs').value, lateMin: +$('#trLate').value, reschedH: +$('#trRes').value });
+    document.querySelectorAll('[data-tcl]').forEach(x => R.charges[+x.dataset.tcl].label = x.value); document.querySelectorAll('[data-tcu]').forEach(x => R.charges[+x.dataset.tcu].unit = x.value); document.querySelectorAll('[data-tca]').forEach(x => R.charges[+x.dataset.tca].amount = x.value); document.querySelectorAll('[data-trr]').forEach(x => R.rules[+x.dataset.trr] = x.value); };
+  document.querySelectorAll('[data-tpol]').forEach(x => x.onclick = () => { keep(); R.policy = x.dataset.tpol; rtRules(); });
+  $('#tcAdd').onclick = () => { keep(); R.charges.push({ label: '', unit: '', amount: '' }); rtRules(); };
+  document.querySelectorAll('[data-tcx]').forEach(x => x.onclick = () => { keep(); R.charges.splice(+x.dataset.tcx, 1); rtRules(); });
+  $('#trAdd').onclick = () => { keep(); R.rules.push(''); rtRules(); };
+  document.querySelectorAll('[data-trx]').forEach(x => x.onclick = () => { keep(); R.rules.splice(+x.dataset.trx, 1); rtRules(); });
+  document.querySelectorAll('[data-tsx]').forEach(x => x.onclick = () => { keep(); R.seasons.splice(+x.dataset.tsx, 1); rtRules(); });
+  $('#tsAdd').onclick = () => { keep(); openSheet(`<div class="sbody"><h2>Add a season</h2><div class="field mt"><label>Name</label><input id="snN" maxlength="50" placeholder="e.g. Christmas & New Year"></div>
+      <div class="row2 mt"><div class="field"><label>From</label><input type="date" id="snF" min="${PHT()}"></div><div class="field"><label>To</label><input type="date" id="snT" min="${PHT()}"></div></div>
+      <div class="field mt"><label>Price change (%)</label><input id="snP" type="number" min="-50" max="100" placeholder="e.g. 15 for +15%, -10 for 10% off"></div>
+      <div class="field mt"><label>Only on (optional)</label><div class="pchips">${RT_DAYS.map((d, i) => `<button type="button" class="pchip" data-snd="${i}">${d}</button>`).join('')}</div></div>
+      <div class="err" id="snE"></div><button class="btn full mt" id="snGo">Add season</button></div>`);
+    document.querySelectorAll('[data-snd]').forEach(b => b.onclick = () => b.classList.toggle('on'));
+    $('#snGo').onclick = () => { const f = $('#snF').value, t = $('#snT').value || f, p = Math.round(+$('#snP').value); if (!$('#snN').value.trim() || !f || t < f || !p || p < -50 || p > 100) { $('#snE').textContent = 'Add a name, the dates and a change between -50% and +100%.'; return; }
+      R.seasons.push({ name: $('#snN').value.trim(), from: f, to: t, pct: p, days: [...document.querySelectorAll('[data-snd].on')].map(b => +b.dataset.snd) }); closeSheet(); rtRules(); toast('Added. Tap Save policies to keep it.'); }; };
+  $('#trSave').onclick = async () => { keep(); const hours = {}; ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].forEach(d => hours[d] = { open: R.open, close: R.close, closed: false });
+    loading(true, 'Saving…'); try { await api('mSaveStore', { token: MP.token, fields: { name: z.name, hours, tourRules: R.tr, cancelPolicy: R.policy, charges: R.charges.filter(c => String(c.label).trim()), rentRules: R.rules.filter(r => String(r).trim()), seasons: R.seasons } });
+      const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); MP.rtr = null; loading(false); toast('Policies saved'); rtRules(); } catch (x) { loading(false); $('#trErr').textContent = x.message; toast(x.message); } };
+}
+
+/* ---------- Promotions (Things to do) ---------- */
+const RT_PT = [['group', 'Group discount', '% off for groups and barkadas'], ['early', 'Early bird', 'Reward guests who book far ahead'], ['last', 'Last-minute deal', 'Fill empty spots in the next 48 hours'], ['kids', 'Kids go free', 'One free child ticket per paying adult'], ['combo', 'Combo deal', 'Two activities together for less'], ['voucher', 'Voucher code', 'Share with hotels, resorts and guides']];
+const rtPromoDesc = p => p.type === 'group' ? `−${p.pct}% for groups of ${p.minPax}+` : p.type === 'early' ? `−${p.pct}% when booked ${p.days}+ days ahead` : p.type === 'last' ? `−${p.pct}% within ${p.hours} h of the start` : '1 free child per paying adult';
+const rtPromoState = p => { const td = PHT(); return p.on === false || (p.to && p.to < td) ? 'ended' : p.from && p.from > td ? 'scheduled' : 'active'; };
+function rtPromos() {
+  const z = hubZ(), L = (z.tourPromos || []).map(p => Object.assign({}, p)), T = rtTours(), tab = MP.rtpt || 'active', ty = MP.rtpy || 'group';
+  const live = MP.bookings.filter(b => b.kind === 'tour' && Rules.confirmed(b)), used = id => live.filter(b => b.lines.some(l => l.deal && l.deal.id === id));
+  const mStart = PHT().slice(0, 8) + '01', mDeals = live.filter(b => Pricing.phDate(b.created) >= mStart && b.lines.some(l => l.deal));
+  $('#hubAct').innerHTML = `<span class="meta">This month: <b>${peso(mDeals.reduce((t, b) => t + b.lines.reduce((s, l) => s + ((l.deal || {}).amount || 0), 0), 0))}</b> in discounts · <b>${mDeals.reduce((n, b) => n + b.lines.reduce((s, l) => s + (l.deal ? l.pax : 0), 0), 0)}</b> guests from promos</span>`;
+  const rows = L.map((p, i) => Object.assign(p, { i })).filter(p => rtPromoState(p) === tab);
+  $('#pbody').innerHTML = `<div class="ptypes p6">${RT_PT.map(t => `<button class="ptype ${t[0] === ty ? 'on' : ''} ${t[0] === 'combo' ? 'soon' : ''}" data-rpty="${t[0]}" ${t[0] === 'combo' ? 'disabled' : ''}><b>${t[1]}</b><span>${t[0] === 'combo' ? 'Coming soon' : t[0] === 'voucher' ? (z.acceptCodes !== false ? 'You accept Tara Romblon codes' : 'Codes made by Tara Romblon') : t[2]}</span></button>`).join('')}</div>
+    <div class="pgrid rtpromo"><div class="acard"><div class="seg rttabs">${[['active', 'Active'], ['scheduled', 'Scheduled'], ['ended', 'Ended']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-rptt="${k}">${l}</button>`).join('')}</div>
+      <div class="tscroll"><table class="btable ptable"><tr><th>Promo</th><th>Applies to</th><th>Runs</th><th>Bookings</th><th>Revenue</th><th>On</th></tr>
+      ${rows.map(p => { const B = used(p.id), to = p.applies && p.applies !== 'all' ? (T.find(t => t.id === p.applies) || {}).name || 'One activity' : 'All activities';
+        return `<tr><td><b>${esc(p.name)}</b><span class="hint" style="display:block">${esc(rtPromoDesc(p))}</span></td><td>${esc(to)}</td><td>${p.from || p.to ? (p.from ? 'From ' + esc(fmtD(p.from).replace(/, \d{4}$/, '')) + ' ' : '') + (p.to ? 'until ' + esc(fmtD(p.to).replace(/, \d{4}$/, '')) : '') : 'Always on'}</td><td>${B.length}</td><td>${peso(B.reduce((t, b) => t + Rules.gross(b), 0))}</td>
+          <td><label class="toggle"><input type="checkbox" ${p.on !== false ? 'checked' : ''} data-rpon="${p.i}"><span></span></label> <button class="xbtn" data-rpdel="${p.i}" title="Delete">${ic('x')}</button></td></tr>`; }).join('') || `<tr><td colspan="6"><p class="meta">No ${tab} promotions.</p></td></tr>`}</table></div></div>
+      <div class="acard" id="rpForm"></div></div><div class="err" id="rpE"></div>`;
+  const saveAll = async (list, msg) => { loading(true, 'Saving…'); try { await api('mSaveStore', { token: MP.token, fields: { name: z.name, tourPromos: list } }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast(msg); rtPromos(); } catch (x) { loading(false); toast(x.message); $('#rpE').textContent = x.message; } };
+  document.querySelectorAll('[data-rpty]').forEach(b => b.onclick = () => { if (b.dataset.rpty === 'voucher') { MP.tab = 'settings'; MP.hset = 'payments'; render(); return; } MP.rtpy = b.dataset.rpty; rtPromos(); });
+  document.querySelectorAll('[data-rptt]').forEach(b => b.onclick = () => { MP.rtpt = b.dataset.rptt; rtPromos(); });
+  document.querySelectorAll('[data-rpon]').forEach(x => x.onchange = () => { const l = L.map(p => Object.assign({}, p)); l[+x.dataset.rpon].on = x.checked; saveAll(l, x.checked ? 'Promo on' : 'Promo off'); });
+  document.querySelectorAll('[data-rpdel]').forEach(x => x.onclick = () => { if (!confirm('Delete this promotion?')) return; saveAll(L.filter((_, i) => i !== +x.dataset.rpdel), 'Promo deleted'); });
+  /* new promo form for the chosen type, with a live preview of how customers see it */
+  const nm = (RT_PT.find(t => t[0] === ty) || [])[1], t0 = T[0] || { name: 'Your activity', rate: 0 };
+  $('#rpForm').innerHTML = `<h3>New promo · ${esc(nm)}</h3><div class="row2 mt">${ty === 'kids' ? '<div class="field"><label>Discount</label><input value="1 free child per adult" disabled></div>' : `<div class="field"><label>Discount (%)</label><input id="npP" type="number" min="1" max="90" value="10"></div>`}
+      <div class="field"><label>Condition</label>${ty === 'group' ? '<input id="npC" type="number" min="2" max="50" value="6" title="guests or more">' : ty === 'early' ? '<input id="npC" type="number" min="1" max="365" value="30" title="days ahead">' : ty === 'last' ? '<input id="npC" type="number" min="1" max="168" value="48" title="hours before">' : '<input value="Child tickets only" disabled>'}<span class="hint">${ty === 'group' ? 'guests or more' : ty === 'early' ? 'days or more ahead' : ty === 'last' ? 'hours or less before the start' : ''}</span></div></div>
+    <div class="field mt"><label>Applies to</label><select id="npA"><option value="all">All activities</option>${T.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></div>
+    <div class="row2 mt"><div class="field"><label>Activity dates from</label><input type="date" id="npF"></div><div class="field"><label>To</label><input type="date" id="npT"></div></div>
+    <div class="field mt"><label>Name (optional)</label><input id="npN" maxlength="50" placeholder="${esc(ty === 'group' ? 'e.g. Barkada deal' : nm)}"></div>
+    <div class="field mt"><label>How customers will see it</label><div class="pprev" id="npPrev"></div></div><button class="btn full mt" id="npGo">Launch promo</button>`;
+  const prev = () => { const t = T.find(x => x.id === $('#npA').value) || t0, pc = $('#npP') ? +$('#npP').value || 0 : 0, c = $('#npC') ? +$('#npC').value || 0 : 0, chip = ty === 'group' ? `Groups −${pc}%` : ty === 'early' ? `Early bird −${pc}%` : ty === 'last' ? `Last-minute −${pc}%` : 'Kids go free';
+    $('#npPrev').innerHTML = `<span class="m3ph">${t.photo ? `<img src="${esc(t.photo)}" alt="">` : ''}</span><div><b>${esc(t.name)}</b><span>from ${peso(((Pricing.tourFrom(t) || {}).rate) || +t.rate || 0)} · ${esc(z.name || '')}</span></div><span class="promo">${chip}</span>`; };
+  ['npP', 'npC', 'npA'].forEach(i => $('#' + i) && ($('#' + i).oninput = $('#' + i).onchange = prev)); prev();
+  $('#npGo').onclick = () => { const o = { type: ty, name: $('#npN').value.trim(), pct: $('#npP') ? +$('#npP').value : 0, applies: $('#npA').value, from: $('#npF').value || undefined, to: $('#npT').value || undefined, on: true };
+    if (ty === 'group') o.minPax = +$('#npC').value; if (ty === 'early') o.days = +$('#npC').value; if (ty === 'last') o.hours = +$('#npC').value; saveAll(L.concat([o]), 'Promo launched'); };
+}

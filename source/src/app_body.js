@@ -530,6 +530,7 @@ function openTour(id) {
   openSheet(`<div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div><div class="sbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
     <p class="hint">${ic('cal', 14)} ${hrs(t.durationHours)} · ${+t.minPax > 1 ? t.minPax + '–' : 'up to '}${t.maxPax} ${pax}${t.deposit ? ' · ' + peso(t.deposit) + ' refundable deposit' : ''}</p>
     <p class="meta" style="margin-top:4px;white-space:pre-line">${esc(t.desc || '')}</p>
+    ${(z => { const P = ((z || {}).tourPromos || []).filter(p => p.on !== false && (!p.applies || p.applies === 'all' || p.applies === t.id) && (!p.to || p.to >= today)); return P.length ? `<div class="toffers">${ic('tag', 14)} ${P.map(p => esc(p.type === 'group' ? 'Groups of ' + p.minPax + '+: ' + p.pct + '% off' : p.type === 'early' ? 'Book ' + p.days + '+ days ahead: ' + p.pct + '% off' : p.type === 'last' ? 'Last-minute: ' + p.pct + '% off within ' + p.hours + ' h' : 'Kids go free with a paying adult')).join(' · ')}</div>` : ''; })((CAT.businesses || []).find(b => b.id === t.bizId))}
     ${list('Highlights', t.highlights, 'hl')}
     ${t.location ? `<p class="hint">${ic('pin', 14)} <b>Meeting point:</b> ${esc(t.location)}</p>` : ''}${t.languages ? `<p class="hint">${ic('chat', 14)} <b>Languages:</b> ${esc(t.languages)}</p>` : ''}
     ${(t.itinerary || []).length ? `<div class="titin"><b>Itinerary</b>${t.itinerary.map(x => `<div><em>${x.time ? fmtT(x.time) : ''}</em><span>${esc(x.text)}</span></div>`).join('')}</div>` : ''}
@@ -538,7 +539,7 @@ function openTour(id) {
     <div class="row2 mt"><div class="field"><label>Date</label><input type="date" id="tD" min="${today}" value="${addDays(today, 1)}"></div><div class="field"><label>Start time</label><select id="tT">${times.map(x => `<option value="${x}">${fmtT(x)}</option>`).join('')}</select></div></div>
     <div class="field mt" id="tPaxF"><label>Number of ${pax}</label><select id="tP"></select></div><div class="field mt" id="tTixF" hidden><label>Tickets</label><div id="tTix"></div></div>
     ${(t.addons || []).length ? `<div class="field mt"><label>Add-ons</label><div class="taddons">${t.addons.map(a => `<label class="tog"><input type="checkbox" data-tadd="${esc(a.id)}"> ${esc(a.name)} <span class="hint">+${peso(a.price)}${a.per === 'person' ? ' per guest' : ''}</span></label>`).join('')}</div></div>` : ''}
-    <div class="sum" id="tSum"></div>${rentGateHtml(true, 'tour')}<div class="err" id="tErr"></div><button class="btn full mt" id="tAdd">Add to cart</button></div>`);
+    <div class="sum" id="tSum"></div>${rentGateHtml(true, 'tour')}<div class="err" id="tErr"></div><button class="btn full mt" id="tAdd">${Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant ? 'Add to cart' : 'Request to book'}</button>${Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant ? '' : `<p class="hint" style="text-align:center">${esc(bizName(t.bizId))} confirms each booking first. Nothing is charged until they accept.</p>`}</div>`);
   const pkg = () => { const r = document.querySelector('[name=tpk]:checked'); return r ? r.value : ''; };
   const paxOpts = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, max = Math.max(1, +o.maxPax || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), cur = +($('#tP').value || Math.max(min, 2));
     $('#tP').innerHTML = Array.from({ length: max - min + 1 }, (_, i) => i + min).map(n => `<option value="${n}" ${n === Math.min(max, Math.max(min, cur)) ? 'selected' : ''}>${n}</option>`).join(''); };
@@ -555,7 +556,7 @@ function openTour(id) {
     /* seats left on the chosen departure (shared by everyone booked on it) */
     const sl = (TAV.slots || []).find(x => x.time === l.time), short = TAV.date === l.date && sl ? (sl.closed ? 'That departure is closed. Choose another time or date.' : sl.left < q.pax ? (sl.left ? 'Only ' + sl.left + ' spot' + (sl.left === 1 ? '' : 's') + ' left on this departure.' : 'This departure is sold out. Choose another time or date.') : '') : '';
     $('#tErr').textContent = short; $('#tAdd').disabled = !!short;
-    $('#tSum').innerHTML = `${(q.tix || []).map(x => `<div class="l"><span>${x.qty} × ${esc(x.name)}</span><span>${x.rate ? peso(Pricing.off(x.rate * x.qty, q.promoPct)) : 'Free'}</span></div>`).join('')}${(q.addons || []).map(a => `<div class="l"><span>${esc(a.name)}${a.qty > 1 ? ' × ' + a.qty : ''}</span><span>${peso(a.total)}</span></div>`).join('')}${q.pkgName && !(q.tix || []).length ? `<div class="l"><span>${esc(q.pkgName)}</span><span>${peso(q.rate)} / ${q.rateUnit === 'group' ? 'group' : 'person'}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
+    $('#tSum').innerHTML = `${(q.tix || []).map(x => `<div class="l"><span>${x.qty} × ${esc(x.name)}</span><span>${x.rate ? peso(Pricing.off(x.rate * x.qty, q.promoPct)) : 'Free'}</span></div>`).join('')}${(q.addons || []).map(a => `<div class="l"><span>${esc(a.name)}${a.qty > 1 ? ' × ' + a.qty : ''}</span><span>${peso(a.total)}</span></div>`).join('')}${q.pkgName && !(q.tix || []).length ? `<div class="l"><span>${esc(q.pkgName)}</span><span>${peso(q.rate)} / ${q.rateUnit === 'group' ? 'group' : 'person'}</span></div>` : ''}${q.season ? `<div class="l"><span>${esc(q.season.name)} prices</span><span>${q.season.pct > 0 ? '+' : ''}${q.season.pct}%</span></div>` : ''}${q.deal ? `<div class="l okl"><span>${esc(q.deal.name)}</span><span>−${peso(q.deal.amount)}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
   document.querySelectorAll('[name=tpk]').forEach(r => r.onchange = () => { paxOpts(); tixDraw(); calc(); });
   document.querySelectorAll('[data-tadd]').forEach(x => x.onchange = calc);
   /* departures for the chosen date, with the seats left on each */
@@ -566,7 +567,7 @@ function openTour(id) {
       $('#tT').innerHTML = r.slots.map(x => `<option value="${x.time}" ${x.closed || !x.left ? 'disabled' : ''}>${fmtT(x.time)}${x.closed ? ' · closed' : !x.left ? ' · sold out' : x.left <= 5 ? ' · ' + x.left + ' left' : ''}</option>`).join('');
       const pick = r.slots.find(x => x.time === keep && !x.closed && x.left) || r.slots.find(x => !x.closed && x.left); if (pick) $('#tT').value = pick.time; calc(); } catch (e) { } };
   $('#tD').onchange = loadAv; ['tT', 'tP'].forEach(x => $('#' + x).onchange = calc); paxOpts(); tixDraw(); loadAv();
-  $('#tAdd').onclick = () => { cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
+  $('#tAdd').onclick = () => { if (!Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant) return tourRequest(t, line()); cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
 }
 
 /* ================= CART ================= */
@@ -1375,6 +1376,7 @@ function bookingCard(b) {
       ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by ${b.kind === 'rental' ? 'the shop' : 'the host'}. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
       ${b.kind === 'tour' && b.weather ? `<div class="warn rqline">${ic('info', 14)} <b>${esc(bizName(b.bizId))} cancelled this departure (${esc(b.weather.reason)}).</b> Choose a free move to another date or time, or a full refund of what you paid.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="tourMove('${esc(b.ref)}')">${ic('cal', 14)} Move for free</button><button class="btn ghost sm" onclick="tourRefund('${esc(b.ref)}')">Full refund</button></div></div>` : ''}
       ${b.kind === 'tour' && !b.weather && !Rules.FREE.includes(b.status) && b.status !== 'Requested' ? `<button class="btn sm" onclick="tourTicket('${esc(b.ref)}')">${ic('receipt', 14)} Show ticket</button>` : ''}
+      ${b.kind === 'tour' && !b.weather && ['Payment Confirmed', 'Accepted'].includes(b.status) && !Rules.custCanCancel(b) ? `<button class="btn ghost sm" onclick="tourMove('${esc(b.ref)}')">${ic('cal', 14)} Change date</button><button class="btn ghost sm dangerbtn2" onclick="tourCancelPaid('${esc(b.ref)}')">${ic('x', 14)} Cancel booking</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}
@@ -1401,6 +1403,26 @@ async function tourMove(ref) {
       const f = r.slots.find(x => !x.closed && x.left >= l.pax); if (f) $('#mvT').value = f.time; } catch (x) { $('#mvErr').textContent = x.message; } };
   $('#mvD').onchange = load; load();
   $('#mvGo').onclick = async () => { loading(true, 'Moving…'); try { await api('custTourChoice', { token: session.token, ref, op: 'move', date: $('#mvD').value, time: $('#mvT').value }); loading(false); closeSheet(); toast('Booking moved'); renderOrders(); } catch (x) { loading(false); $('#mvErr').textContent = x.message; } };
+}
+/* request to book (the operator confirms each booking first) */
+function tourRequest(t, l) {
+  if (!session) return openSignIn(() => openTour(t.id));
+  verifyGate(() => { const q = Pricing.tour(CAT, l); if (q.error) return toast(q.error);
+    openSheet(`<div class="sbody"><h2>Request to book</h2><p class="meta">${esc(t.name)} · ${esc(fmtD(l.date))} · ${esc(fmtT(q.time))} · ${q.guests} guest${q.guests > 1 ? 's' : ''}</p>
+      <div class="sum mt"><div class="l t"><span>Total</span><span>${peso(q.total)}</span></div></div>
+      <div class="field mt"><label>Message to ${esc(bizName(t.bizId))} (optional)</label><textarea id="trqM" rows="3" maxlength="400" placeholder="e.g. Company outing, we'd like a private boat"></textarea></div>
+      <div class="err" id="trqE"></div><button class="btn full mt" id="trqGo">Send request</button><p class="note">Nothing is charged now. They answer within 24 hours; then you pay to confirm.</p></div>`);
+    $('#trqGo').onclick = async () => { loading(true, 'Sending your request…'); try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: $('#trqM').value.trim(), agree: true, payMethod: 'online' }); loading(false);
+      openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(t.bizId))} will answer within 24 hours. We'll notify you by email.</p><div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button></div></div>`, { replace: true }); }
+      catch (x) { loading(false); $('#trqE').textContent = String(x.message).replace(/^[A-Z_]+: /, ''); } }; });
+}
+/* the guest cancels a paid booking: shows the refund from the operator's cancellation policy first */
+async function tourCancelPaid(ref) {
+  loading(true, 'Checking the policy…'); let pv; try { pv = await api('custTourCancel', { token: session.token, ref, preview: true }); } catch (x) { loading(false); return toast(x.message); } loading(false);
+  openSheet(`<div class="sbody"><h2>Cancel this booking?</h2><div class="policy mt"><b>${esc(pv.policy.charAt(0).toUpperCase() + pv.policy.slice(1))} policy.</b> ${esc(pv.text)}</div>
+    <div class="sum mt"><div class="l"><span>You paid</span><span>${peso(pv.paid)}</span></div><div class="l t"><span>Refund (${pv.pct}%)</span><span>${peso(pv.refund)}</span></div></div>
+    ${pv.pct < 100 ? `<p class="hint mt">Tip: you can change the date instead (Change date), if the operator allows it.</p>` : ''}<div class="err" id="tcE"></div><button class="btn full mt danger" id="tcGo">Cancel booking${pv.refund ? ' · refund ' + peso(pv.refund) : ''}</button></div>`);
+  $('#tcGo').onclick = async () => { loading(true, 'Cancelling…'); try { const r = await api('custTourCancel', { token: session.token, ref }); loading(false); closeSheet(); toast(r.refund ? 'Cancelled. ' + peso(r.refund) + ' will be refunded.' : 'Booking cancelled.'); renderOrders(); } catch (x) { loading(false); $('#tcE').textContent = x.message; } };
 }
 async function tourRefund(ref) {
   if (!confirm('Cancel this booking and get a full refund of what you paid?')) return;

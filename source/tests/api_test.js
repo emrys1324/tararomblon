@@ -541,6 +541,54 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const pb = Pricing.tour({ tours: [T] }, { itemId: T.id, pkg: T.packages[0].id, date: d, time: h, pax: 8 });
     assert(!pb.error && pb.total === Pricing.off(14000, Pricing.promo(T)), 'the private boat package is priced per group');
     console.log('  ok - Activities & tickets: ticket types, add-ons, itinerary'); }
+  // Rules & policies + promotions (Things to do)
+  { const Tz = () => DB.kv.find(r => r.key === 'catalog') ? null : null; const cat0 = (await ok('getCatalog')).catalog, T = cat0.tours.find(x => x.id === tour.id), zid = T.bizId, zn = cat0.businesses.find(z => z.id === zid).name;
+    const save = f => ok('mSaveStore', { token: lito, fields: Object.assign({ name: zn }, f) });
+    const book = (d, h, tix, extra) => api('createBooking', Object.assign({ token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: T.id, date: d, time: h, tix }] }, extra || {}));
+    await fails('mSaveStore', { token: lito, fields: { name: zn, tourRules: { cutoffH: 99 } } }, /0 to 72 hours/);
+    await save({ tourRules: { cutoffH: 12, aheadM: 2, reschedH: 24, instant: true }, cancelPolicy: 'moderate' });
+    const h0 = Pricing.tourTimes(T, ph(0))[0];
+    const tooLate = await book(ph(0), h0, { adult: 1 }); assert(!tooLate.ok && /(already left|close 12 hours)/.test(tooLate.error), 'bookings stop before the cut-off (or once the departure left)');
+    const far = await book(ph(90), Pricing.tourTimes(T, ph(90))[0], { adult: 1 }); assert(!far.ok && /up to 2 months ahead/.test(far.error), 'bookings only up to the book-ahead limit');
+    // seasons: +20% on a date range, -10% on Mon-Thu
+    const sd = ph(20), sdow = new Date(sd + 'T12:00:00+08:00').getUTCDay();
+    await fails('mSaveStore', { token: lito, fields: { name: zn, seasons: [{ name: 'Bad', from: ph(30), to: ph(20), pct: 10 }] } }, /Check the dates/);
+    await save({ seasons: [{ name: 'Holy Week', from: sd, to: sd, pct: 20 }, { name: 'Rainy weekdays', from: ph(21), to: ph(40), pct: -10, days: [1, 2, 3, 4] }] });
+    let c1 = (await ok('getCatalog')).catalog; const T1 = c1.tours.find(x => x.id === T.id), h20 = Pricing.tourTimes(T1, sd)[0];
+    const qS = Pricing.tour(c1, { itemId: T1.id, date: sd, time: h20, tix: { adult: 2 } });
+    assert(qS.season && qS.season.pct === 20 && qS.listTotal === Math.round(2 * 1500 * 1.2 * 100) / 100, 'a peak season raises the price for its dates');
+    // promotions: group, early bird, last-minute, kids go free (the best one wins, never stacked with the listing discount)
+    await fails('mSaveStore', { token: lito, fields: { name: zn, tourPromos: [{ type: 'group', pct: 95 }] } }, /1 to 90%/);
+    await save({ seasons: [], tourPromos: [{ type: 'group', pct: 10, minPax: 4 }, { type: 'early', pct: 25, days: 14 }, { type: 'kids' }, { type: 'last', pct: 30, hours: 48, on: false }] });
+    c1 = (await ok('getCatalog')).catalog; const T2 = c1.tours.find(x => x.id === T.id), dd = ph(10), hh = Pricing.tourTimes(T2, dd)[0];
+    const qG = Pricing.tour(c1, { itemId: T2.id, date: dd, time: hh, tix: { adult: 4 } }), base = 4 * 1500;
+    assert(qG.deal && qG.deal.type === 'group' && qG.total === Math.max(base - base * 0.1, Pricing.off(base, Pricing.promo(T2))) && (qG.deal ? qG.promoPct === 0 : true) || (!qG.deal && Pricing.promo(T2) >= 10), 'group discount for 4+ guests (not stacked with the listing discount)');
+    const qK = Pricing.tour(c1, { itemId: T2.id, date: dd, time: hh, tix: { adult: 1, child: 2 } });
+    assert(qK.deal && qK.deal.type === 'kids' && qK.deal.amount === 1000, 'kids go free: one free child per paying adult');
+    const qE = Pricing.tour(c1, { itemId: T2.id, date: ph(20), time: Pricing.tourTimes(T2, ph(20))[0], tix: { adult: 1 } });
+    assert(qE.deal && qE.deal.type === 'early' && qE.deal.amount === 375, 'early bird for bookings 14+ days ahead');
+    const bE = await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: T2.id, date: ph(20), time: Pricing.tourTimes(T2, ph(20))[0], tix: { adult: 1 } }] });
+    assert(bE.bookings[0].lines[0].deal && bE.bookings[0].quote.total === 1500 - 375, 'the promotion is applied on the server too');
+    await save({ tourPromos: [] });
+    // request to book
+    await save({ tourRules: { cutoffH: 0, aheadM: 6, reschedH: 24, instant: false } });
+    const rq = await book(ph(15), Pricing.tourTimes(T2, ph(15))[0], { adult: 2 }); assert(!rq.ok && /NEEDS_REQUEST/.test(rq.error), 'request-to-book businesses get requests');
+    const rq2 = await ok('createBooking', { token: cust, kind: 'tour', agree: true, request: true, payMethod: 'transfer', lines: [{ type: 'tour', itemId: T2.id, date: ph(15), time: Pricing.tourTimes(T2, ph(15))[0], tix: { adult: 2 } }] });
+    assert(rq2.bookings[0].status === 'Requested', 'a private tour request waits for the operator');
+    await save({ tourRules: { cutoffH: 0, aheadM: 6, reschedH: 24, instant: true } });
+    // the guest cancels a paid booking: refund by the cancellation policy; free reschedule up to 24 h before
+    const pd = await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: T2.id, date: ph(2), time: Pricing.tourTimes(T2, ph(2))[0], tix: { adult: 2 } }] });
+    await ok('setStatus', { token: admin, ref: pd.bookings[0].ref, status: 'Payment Confirmed' });
+    const pv = await ok('custTourCancel', { token: cust, ref: pd.bookings[0].ref, preview: true });
+    assert(pv.policy === 'moderate' && pv.pct === 50 && pv.refund === Rules.r2(pv.paid / 2), 'moderate policy: 50% back within 3 days');
+    const mv = await ok('custTourChoice', { token: cust, ref: pd.bookings[0].ref, op: 'move', date: ph(4), time: Pricing.tourTimes(T2, ph(4))[0] });
+    assert(mv.booking.lines[0].start.slice(0, 10) === ph(4), 'free reschedule more than 24 hours before');
+    const pv2 = await ok('custTourCancel', { token: cust, ref: pd.bookings[0].ref, preview: true }); assert(pv2.pct === 100, 'moved to 4 days ahead: full refund under moderate');
+    await save({ cancelPolicy: 'strict' });
+    const cx = await ok('custTourCancel', { token: cust, ref: pd.bookings[0].ref });
+    assert(cx.booking.status === 'Cancelled' && cx.pct === 0 && cx.refund === 0, 'strict policy: no refund within 7 days');
+    await save({ cancelPolicy: 'moderate' });
+    console.log('  ok - rules & policies: cut-off, book ahead, seasons, promotions, request to book, cancellation policy, free reschedule'); }
   // check-in & manifests
   { const d = ph(11), T0 = Pricing.tourTimes(tour, d)[0], key = d + 'T' + T0;
     const g1 = (await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: d, time: T0, pax: 2 }] })).bookings[0];

@@ -38,8 +38,8 @@ function rhRender() {
   $('#root').innerHTML = `<div class="ptabs hubnav">${nav.map(([g, items]) => `<div class="pgrp">${g}</div>` + items.map(t => `<button class="${MP.tab === t[0] || (MP.tab === 'handover' && t[0] === 'bookings') ? 'on' : ''}" ${t[3] ? `data-bn="${t[3]}"` : ''} ${t[4] ? `data-short="${t[4]}"` : ''} onclick="MP.tab='${t[0]}';render()">${ic(t[1])} ${t[2]}${badge(t[0]) ? ` <i>${badge(t[0])}</i>` : ''}</button>`).join('')).join('')}</div><div id="phero"></div><div id="pbody"></div>`;
   const h = RH_HEAD[MP.tab];
   $('#phero').classList.toggle('frz', MP.tab === 'calendar' || MP.tab === 'schedule');   /* the calendar's title row and buttons stay on screen while scrolling */
-  if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / ${h[0]}</div><h1>${h[1] || rhNoun()}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
-  ({ home: () => rtOnly() ? rtHome() : rhHome(), schedule: rtSchedule, checkin: rtCheckin, calendar: rhCalendar, bookings: rhBookings, handover: rhHandover, messages: vMessages, units: rhUnitsPage, rules: rhRules, profile: vProfile, promos: rhPromos, ads: vAds, reviews: vReviews,
+  if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="MP.tab='home';render()">Home</a> / ${h[0]}</div><h1>${MP.tab === 'rules' && rtOnly() ? 'Rules &amp; policies' : h[1] || rhNoun()}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
+  ({ home: () => rtOnly() ? rtHome() : rhHome(), schedule: rtSchedule, checkin: rtCheckin, calendar: rhCalendar, bookings: rhBookings, handover: rhHandover, messages: vMessages, units: rhUnitsPage, rules: () => rtOnly() ? rtRules() : rhRules(), profile: vProfile, promos: () => rtOnly() ? rtPromos() : rhPromos(), ads: vAds, reviews: vReviews,
     earnings: rhEarnings, reports: vReports, staff: () => vStaff(true), settings: () => vHubSettings(true) })[MP.tab]();
 }
 
