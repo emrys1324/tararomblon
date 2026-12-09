@@ -1310,6 +1310,9 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .rwrow.new .rwbal{background:linear-gradient(135deg,#f6a35c,#ef7a3a)}.rwrow.new .rwbal b{color:#fff}.rwrow.new .hint b.ok{color:#1f7a5a}
 .rwmob{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff6ee;border:1px solid #f6d2b5;font-size:14px}.rwmob span{flex:1;min-width:180px}.rwmob svg{color:var(--coral-d);flex:none}
 .rwrow .hint b{display:inline}
+/* Riders page: active riders card */
+.ovride{margin-bottom:14px}.ovride h3{display:flex;align-items:center;gap:8px}.livedot{width:9px;height:9px;border-radius:50%;background:#2a9d8f;box-shadow:0 0 0 4px rgba(42,157,143,.18);display:inline-block}
+.ovrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:24px}.ovrgrid .ovrr:last-child{border-bottom:1px solid var(--marble-2)}
 
 </style>
 </head>
@@ -2006,7 +2009,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261209063432';
+var BUILD_ID = '20261209084535';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5440,7 +5443,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261209063432';
+const APP_BUILD = '20261209084535';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -6478,7 +6481,7 @@ function vRiders() {
   const q = AD.rq.toLowerCase(), st = ST(), B = AD.data.bookings, pay = AD.data.payees || {};
   const list = riderList().filter(r => (!AD.ra || (typeof activeRiders === 'function' ? activeRiders().includes(r) : r.available)) && (!q || [r.name, r.email, r.phone, r.town, r.plate, r.licenseNo].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.licenseStatus === 'pending') - (a.licenseStatus === 'pending') || (b.available - a.available) || String(a.name).localeCompare(String(b.name)));
   const lic = r => `<span class="schip ${r.licenseStatus === 'verified' ? 'done' : r.licenseStatus === 'rejected' ? 'bad' : 'wait'}">License ${esc(r.licenseStatus || 'not uploaded')}</span>`;
-  P(`<div class="filters2"><input id="rq" placeholder="Search name, email, phone, plate, license…" value="${esc(AD.rq)}"><div class="seg">${[[0, 'All riders'], [1, 'Active now']].map(([k, l]) => `<button class="${(AD.ra || 0) === k ? 'on' : ''}" onclick="AD.ra=${k};vRiders()">${l}</button>`).join('')}</div><button class="btn sm" onclick="riderSheet()">${ic('plus')} Add rider</button></div>
+  P(`${typeof activeRidersCard === 'function' ? activeRidersCard() : ''}<div class="filters2"><input id="rq" placeholder="Search name, email, phone, plate, license…" value="${esc(AD.rq)}"><div class="seg">${[[0, 'All riders'], [1, 'Active now']].map(([k, l]) => `<button class="${(AD.ra || 0) === k ? 'on' : ''}" onclick="AD.ra=${k};vRiders()">${l}</button>`).join('')}</div><button class="btn sm" onclick="riderSheet()">${ic('plus')} Add rider</button></div>
     <div class="rowbtns"><span class="meta">${list.length} rider${list.length === 1 ? '' : 's'} · ${riderList().filter(r => r.available).length} available now · ${pendingLic()} license${pendingLic() === 1 ? '' : 's'} to verify</span><button class="btn ghost sm" id="rDl">Download CSV</button></div>
     ${list.map(r => { const mine = B.filter(b => b.rider === r.email), done = mine.filter(b => Rules.delivered(b)), owe = mine.filter(Rules.riderPayable).reduce((t, b) => t + Rules.ledger(b, st).riderNet, 0);
       return `<div class="acard"><div class="rcard"><div><h3 style="margin:0">${esc(r.name || r.email)}</h3><div class="rowbtns" style="margin:6px 0 0"><span class="schip ${r.available ? 'go' : ''}">${r.available ? 'Available' : 'Offline'}</span>${lic(r)}${r.active === false ? '<span class="schip bad">Inactive</span>' : ''}</div></div>
@@ -6959,7 +6962,6 @@ function vOverview() {
         ${top.length ? `<div class="tscroll"><table class="btable ovtop"><tr><th>Merchant</th><th>Vertical</th><th class="r">Gross sales</th><th class="r">Orders / bookings</th></tr>${top.map(x => `<tr class="clk" onclick="AD.msel='${esc(x.z.id)}';setTab('merch')"><td><b>${esc(x.z.name)}</b></td><td>${esc(vName(bizVert(x.z)))}</td><td class="r">${peso(x.g)}</td><td class="r">${x.n}</td></tr>`).join('')}</table></div>` : '<p class="meta">No sales in the last 7 days yet.</p>'}</div>
     </div><div class="hside">
       <div class="acard"><h3>Your team's queue</h3>${qrows.map(r => `<button class="ovq" onclick="setTab('${r[3]}')"><span><b>${r[0]}</b><small>${esc(r[1])}</small></span><i class="qn ${r[2] ? r[4] : ''}">${r[2]}</i></button>`).join('')}</div>
-      ${activeRidersCard()}
       <div class="acard"><h3>Live alerts</h3>${ev.length ? ev.map(e => { const k = kindOf(e); return `<div class="ovalr"><p><b class="${k[0]}">${k[1]}</b> · ${esc(e.text)}</p><small>${ago(e.at)}</small></div>`; }).join('') : '<p class="meta">Nothing new.</p>'}</div>
     </div></div>`;
   document.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => { AD.ov = b.dataset.ov; vOverview(); });
@@ -6973,8 +6975,8 @@ const riderJobs = r => AD.data.bookings.filter(b => b.rider === r.email && b.kin
 const activeRiders = () => riderList().filter(r => r.active !== false && (r.available || riderJobs(r).length)).sort((a, b) => (riderJobs(b).length - riderJobs(a).length) || String(a.name).localeCompare(String(b.name)));
 function activeRidersCard() {
   const L = activeRiders(), all = riderList().filter(r => r.active !== false).length;
-  return `<div class="acard ovride"><div class="hsec"><h3>Active riders · ${L.length}</h3><button class="link" onclick="AD.ra=1;setTab('riders')">All riders</button></div>
-    ${L.length ? L.map(r => { const j = riderJobs(r); return `<button class="ovrr" onclick="AD.ra=1;AD.rq='${esc(r.email)}';setTab('riders')"><i class="dot ${j.length ? 'busy' : 'on'}"></i><span><b>${esc(r.name || r.email)}</b><small>${esc([r.town, r.vehicle].filter(Boolean).join(' · ') || r.phone || '')}</small></span><em class="${j.length ? 'busy' : ''}">${j.length ? 'Delivering' + (j.length > 1 ? ' ' + j.length : '') : 'Waiting for orders'}</em></button>`; }).join('') : `<p class="meta">No riders on duty right now${all ? ` (${all} rider${all === 1 ? '' : 's'} registered)` : ''}.</p>`}</div>`;
+  return `<div class="acard ovride"><div class="hsec"><h3><i class="livedot"></i> Active riders · ${L.length}</h3><span class="hint">On duty now or out on a delivery</span></div>
+    ${L.length ? `<div class="ovrgrid">${L.map(r => { const j = riderJobs(r); return `<button class="ovrr" onclick="AD.rq='${esc(r.email)}';vRiders()"><i class="dot ${j.length ? 'busy' : 'on'}"></i><span><b>${esc(r.name || r.email)}</b><small>${esc([r.town, r.vehicle].filter(Boolean).join(' · ') || r.phone || '')}</small></span><em class="${j.length ? 'busy' : ''}">${j.length ? 'Delivering ' + j.map(b => b.ref).join(', ') : 'Waiting for orders'}</em></button>`; }).join('')}</div>` : `<p class="meta">No riders on duty right now${all ? ` (${all} rider${all === 1 ? '' : 's'} registered)` : ''}.</p>`}</div>`;
 }
 /* ---------- Merchants ---------- */
 function bizStats(z) { const td = today, from = addDays(td, -29), all = AD.data.bookings.filter(b => b.bizId === z.id), m30 = all.filter(b => dayOf(b.created) >= from), c30 = m30.filter(Rules.confirmed);
