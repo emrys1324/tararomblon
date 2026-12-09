@@ -893,7 +893,7 @@ function verifyGate(next) {
 }
 /* ================= DISCOUNT CODES & REWARD POINTS AT CHECKOUT ================= */
 const PROMO = { code: null, split: {}, redeem: {}, rewards: [], stamps: [], stamp: {} };
-async function loadRewards() { PROMO.rewards = []; if (!session) return []; try { const r = await api('myRewards', { token: session.token }); PROMO.rewards = r.rewards; PROMO.mobile = r.mobile; PROMO.stamps = r.stamps || []; } catch (e) { } return PROMO.rewards; }
+async function loadRewards() { PROMO.rewards = []; PROMO.rwErr = ''; if (!session) return []; try { const r = await api('myRewards', { token: session.token }); PROMO.rewards = r.rewards; PROMO.mobile = r.mobile; PROMO.stamps = r.stamps || []; } catch (e) { PROMO.rwErr = e.message || 'error'; } return PROMO.rewards; }
 const bizRec = id => (CAT.businesses || []).find(b => b.id === id);
 const earnText = (id, amount) => { const n = Rules.pointsEstimate(bizRec(id), amount); return n > 0 ? n : 0; };
 const rwRule = p => `1 point for every ${peso(p.pesoPerPoint)} spent · 1 point = ${peso(p.pointValue)} off · redeem from ${p.minRedeem} points in steps of ${p.redeemStep}`;
@@ -1323,17 +1323,23 @@ async function renderAccount() {
   $('#cpBtn').onclick = async () => { const pw = $('#cpNew').value; if (pw.length < 8) { $('#cpErr').textContent = 'Your new password must be at least 8 characters.'; return; }
     loading(true, 'Saving…'); try { await api('changePassword', { token: session.token, current: $('#cpOld') ? $('#cpOld').value : '', password: pw }); loading(false); session.profile.hasPassword = true; store('tr4_session', session); toast('Password saved'); renderAccount(); } catch (x) { loading(false); $('#cpErr').textContent = x.message; } };
   try { const m = await api('me', { token: session.token }); session.profile = m.profile; store('tr4_session', session); } catch (x) { if (/sign in/i.test(x.message)) return signOut(); }
-  loadRewards().then(rw => { const el2 = $('#myRw'); if (!el2) return;
+  const paintRw = () => loadRewards().then(rw => { const el2 = $('#myRw'); if (!el2) return;
+    if (PROMO.rwErr) { el2.innerHTML = `<p class="meta">We couldn't load your reward points just now.</p><button class="btn ghost sm" id="rwRetry">Try again</button>`; $('#rwRetry').onclick = () => { el2.innerHTML = '<p class="meta">Loading…</p>'; paintRw(); }; return; }
     const sc = PROMO.stamps || []; if (sc.length && $('#mySt')) { $('#myStCard').dataset.has = 1; $('#myStCard').style.display = S.asec === 'overview' ? '' : 'none'; $('#mySt').innerHTML = sc.map(stampCardHtml).join(''); }
-    el2.innerHTML = rw.length ? rw.map(r => `<div class="rwrow"><div class="rwbal"><b>${r.balance}</b><span>points</span></div><div><b>${esc(r.name)}</b><span class="hint">Worth ${peso(r.balance * r.program.pointValue)} · earned ${r.earned} · redeemed ${r.redeemed}${r.source === 'loyverse' ? ' · includes in-store points' : ''}</span>
-      <span class="hint">${r.balance >= r.program.minRedeem ? 'Ready to redeem at checkout' : 'Redeem once you reach ' + r.program.minRedeem + ' points (' + (r.program.minRedeem - r.balance) + ' to go)'}</span>
+    const fresh = r => !r.balance && !r.earned && !r.redeemed && !r.history.length;   /* new member: nothing earned yet */
+    el2.innerHTML = rw.length ? rw.map(r => `<div class="rwrow ${fresh(r) ? 'new' : ''}"><div class="rwbal"><b>${r.balance}</b><span>points</span></div><div><b>${esc(r.name)}</b>${fresh(r)
+      ? `<span class="hint">Start earning: 1 point for every ${peso(r.program.pesoPerPoint)} you spend.${r.program.signupBonus ? ` <b class="ok">+${r.program.signupBonus} welcome points</b> on your first completed order.` : ''}</span><span class="hint">Redeem from ${r.program.minRedeem} points at checkout (1 point = ${peso(r.program.pointValue)} off).</span>`
+      : `<span class="hint">Worth ${peso(r.balance * r.program.pointValue)} · earned ${r.earned} · redeemed ${r.redeemed}${r.source === 'loyverse' ? ' · includes in-store points' : ''}</span>
+      <span class="hint">${r.balance >= r.program.minRedeem ? 'Ready to redeem at checkout' : 'Redeem once you reach ' + r.program.minRedeem + ' points (' + (r.program.minRedeem - r.balance) + ' to go)'}</span>`}
       ${r.history.length ? `<details><summary class="link">History</summary>${r.history.map(h => `<div class="hint">${new Date(h.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${h.points > 0 ? '+' : ''}${h.points} · ${esc(h.note || h.type)}</div>`).join('')}</details>` : ''}</div></div>`).join('')
       : '<p class="meta">No merchants offer reward points yet.</p>';
+    if (rw.length && !PROMO.mobile) el2.insertAdjacentHTML('beforeend', `<div class="rwmob">${ic('phone', 16)}<span>Add your mobile number to your profile${rw.some(r => r.program.loyverse) ? ' so points you earn at the store counter show here too' : ' so your points stay linked to you'}.</span><button class="btn ghost sm" onclick="S.asec='profile';renderAccount()">Add number</button></div>`);
     if (rw.length) el2.insertAdjacentHTML('beforeend', `<details class="mt"><summary class="link">How reward points work</summary><ul class="rwhow">
       <li>Your points are linked to your registered mobile number${PROMO.mobile ? ' (' + esc(PROMO.mobile) + ')' : ''}${rw.some(r => r.source === 'loyverse') ? ', the same number used at the store counter, so in-store and app points are one balance' : ''}.</li>
       ${rw.map(r => `<li><b>${esc(r.name)}:</b> ${rwRule(r.program)}.${r.program.signupBonus ? ' ' + r.program.signupBonus + ' bonus points on your first completed order.' : ''}${r.program.birthdayBonus ? ' ' + r.program.birthdayBonus + ' bonus points on your birthday (add it to your profile).' : ''}</li>`).join('')}
       <li>Points are added when your order or booking is marked Completed, based on what you paid for the items after discounts (delivery fees don't earn points).</li>
       <li>Redeem at checkout. If an order is cancelled, redeemed points are returned.</li></ul></details>`); });
+  paintRw();
   try { const r = await api('myBookings', { token: session.token }); window._myB = r.bookings; if ($('#codCard')) $('#codCard').innerHTML = codProgress(Rules.completedCount(r.bookings), +SET().codMinCompleted || 0, ' Completed food orders, stays, rentals and tours all count.'); const a = r.bookings.filter(isActiveB).length; if ($('#myBsum')) $('#myBsum').textContent = r.bookings.length ? r.bookings.length + ' total · ' + (a ? a + ' in progress' : 'none in progress') : 'No orders or bookings yet.'; activeBadges(); }
   catch (x) { if ($('#myBsum')) $('#myBsum').textContent = x.message; if (/sign in/i.test(x.message)) signOut(); }
 }

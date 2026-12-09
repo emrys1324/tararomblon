@@ -233,10 +233,27 @@ function riderLogin(onDone, email) {
   window._rOnDone = onDone;
 }
 /* Merchant app: log in with email + password; new businesses sign up with a form (no email code needed) */
+/* Merchant sign-in: Continue with Google (shown when Google sign-in is set up) */
+let mgsiReady = false, mgsiDone = null;
+async function merchantGoogleBtn(done) {
+  mgsiDone = done; const el = $('#mgBtn'); if (!el || DEMO) return;
+  if (!window.GOOGLE_CLIENT) { try { await api('getCatalog'); } catch (e) { } }
+  if (!window.GOOGLE_CLIENT || !document.body.contains(el)) return;
+  try {
+    await loadGsi(); if (!document.body.contains(el)) return; $('#mgWrap').style.display = '';
+    if (!mgsiReady) { google.accounts.id.initialize({ client_id: window.GOOGLE_CLIENT, ux_mode: 'popup', callback: async r => { loading(true, 'Signing in with Google…');
+      try { mgsiDone(await api('merchantGoogle', { credential: r.credential })); } catch (x) { loading(false); const er = $('#lgErr'); if (er) er.textContent = x.message; else toast(x.message); } } }); mgsiReady = true; }
+    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.max(220, Math.min(380, el.offsetWidth || 320)) });
+    ['mgWrap', 'mgOr'].forEach(i => { if ($('#' + i)) $('#' + i).style.display = ''; });
+  } catch (x) { el.innerHTML = ''; }
+}
 function merchantLogin(onDone, email) {
   window._mOnDone = onDone;
+  /* invite emails link here with the email filled in: /merchant#login=name@example.com */
+  if (!email) { const m = /[#&]login=([^&]+)/.exec(location.hash); if (m) try { email = decodeURIComponent(m[1]); } catch (e) { } }
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => ['manager', 'staff'].includes(s.role)); }
-  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant app</h2><p class="meta">Log in with your email and password. You stay logged in on this device until you sign out.</p>
+  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant sign-in</h2><p class="meta">For business owners and staff. You stay signed in on this device until you sign out.</p>
+    <div class="gwrap mt" id="mgWrap" style="display:none"><div id="mgBtn" class="gsibtn"></div></div><div class="ordiv" id="mgOr" style="display:none"><span>or use your email</span></div>
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Log in</button>
     <div class="lglinks"><button class="link" type="button" id="lgForgot">Forgot password? / Set my password</button><button class="link" type="button" id="lgCode">Email me a code instead</button></div>
@@ -244,6 +261,7 @@ function merchantLogin(onDone, email) {
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill, then use "Email me a code")<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
   wireEyes();
   const done = v => { store('tr5_staff_merchant', { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); };
+  merchantGoogleBtn(done);
   const go = async () => { const e = $('#lgE').value.trim().toLowerCase(), pw = $('#lgP').value;
     if (!validEmail(e)) { $('#lgErr').textContent = 'Enter a valid email.'; return; } if (!pw) { $('#lgErr').textContent = 'Enter your password.'; return; }
     loading(true, 'Logging in…'); try { done(await api('merchantLogin', { email: e, password: pw })); } catch (x) { loading(false); $('#lgErr').textContent = x.message.replace(/^NO_PASSWORD: /, ''); } };

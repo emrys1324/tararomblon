@@ -1290,3 +1290,11 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .pfpd{border-top:1px solid var(--marble-2);padding-top:12px}.pfpd h4{display:flex;align-items:center;gap:6px;margin:0;font-size:15.5px;color:var(--ink)}
 .pfgmap iframe{display:block;width:100%;height:180px;border:0;border-radius:12px;margin-top:8px;background:var(--marble)}.pfgpin{font-size:13px;color:var(--mute);margin-top:6px}.pfgpin.none{font-style:italic}.pfgpin a,.pfgpin .link{color:var(--coral-d);font-weight:600}
 .pfloc.nomap{grid-template-columns:minmax(0,1fr)}.pfloc.nomap .pfmap{display:none}
+/* Admin overview: active riders */
+.ovrr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--marble-2);padding:9px 0;cursor:pointer;font:inherit;color:inherit}.ovrr:last-child{border-bottom:0}.ovrr span{flex:1;min-width:0}.ovrr b{display:block}.ovrr small{color:var(--mute);font-size:12.5px}
+.ovrr .dot{width:10px;height:10px;border-radius:50%;flex:none;background:#2a9d8f;box-shadow:0 0 0 3px rgba(42,157,143,.18)}.ovrr .dot.busy{background:#3567b0;box-shadow:0 0 0 3px rgba(53,103,176,.18)}
+.ovrr em{font-style:normal;font-size:12.5px;font-weight:700;color:#2a7d72;background:#e6f4f1;border-radius:999px;padding:3px 9px;white-space:nowrap}.ovrr em.busy{color:#244f8f;background:#e7eef9}
+/* Account: reward points for a new member, and the add-mobile prompt */
+.rwrow.new .rwbal{background:linear-gradient(135deg,#f6a35c,#ef7a3a)}.rwrow.new .rwbal b{color:#fff}.rwrow.new .hint b.ok{color:#1f7a5a}
+.rwmob{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff6ee;border:1px solid #f6d2b5;font-size:14px}.rwmob span{flex:1;min-width:180px}.rwmob svg{color:var(--coral-d);flex:none}
+.rwrow .hint b{display:inline}

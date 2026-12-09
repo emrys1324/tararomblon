@@ -987,6 +987,16 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const mailsBefore = MAILS.length;
   await ok('mSaveTeam', { token: pmH, team: tH3.team.map(u => ({ email: u.email, name: u.name, role: u.role })).concat([{ email: 'cashier2@p.ph', name: 'Cashier', role: 'staff' }]) });
   assert(MAILS.slice(mailsBefore).some(m => m.to[0] === 'cashier2@p.ph' && /pick the business/.test(m.text)), 'someone added to a second business is told to pick it at the top of the Merchant app');
+  // invites link straight to the Merchant sign-in page (email filled in) and explain Continue with Google
+  { const mi = MAILS.filter(m => m.to[0] === 'mgr@hiraya.ph' && /invited/.test(m.subject))[0];
+    assert(mi && /#login=mgr%40hiraya\.ph/.test(mi.text) && /Continue with Google/.test(mi.text) && /Email me a code instead/.test(mi.text), 'merchant invite links to the Merchant sign-in page with the email filled in, and explains Google / code sign-in'); }
+  // Merchant sign-in with Google: only for emails added to a business
+  { const gm = (email, extra) => { const t = 'gm' + email.replace(/\W/g, '') + '.' + 'x'.repeat(120); GTOK[t] = Object.assign({ aud: 'cid-123.apps.googleusercontent.com', iss: 'https://accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), email, email_verified: 'true', name: 'Google Person' }, extra || {}); return t; };
+    const mg = await ok('merchantGoogle', { credential: gm('cashier2@p.ph') });
+    assert(mg.token && mg.me.email === 'cashier2@p.ph' && (await ok('staffMe', { token: mg.token })).me.email === 'cashier2@p.ph', 'staff added by a business can sign in to the Merchant app with Google');
+    await fails('merchantGoogle', { credential: gm('stranger@gmail.com') }, /No business account found for stranger@gmail.com/);
+    await fails('merchantGoogle', { credential: gm('ana@mail.com') }, /No business account found/);
+    await fails('merchantGoogle', { credential: gm('cashier2@p.ph', { email_verified: 'false' }) }, /.+/); }
 
   console.log('Rider dispatch: online payment, decline, wider search, waiting too long, cancel, Super Admin assign');
   const paoloT = (await ok('riderLogin', { email: 'paolo@r.ph', password: 'paolo-pass-1' })).token; await ok('rAvailable', { token: paoloT, value: true });

@@ -803,6 +803,16 @@
     await env.cache.remove('lgn_merchant:' + e);
     var rm = riderMerchant(s), t = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: rm ? pubMerchant(s) : pubStaff(s) };
   };
+  /* merchants and their staff: Continue with Google, for the email address they were added with */
+  A.merchantGoogle = async function (p) {
+    if (!env.verifyGoogle || !env.googleClientId) err('Google sign-in is not set up yet. Log in with your email instead.');
+    var g = await env.verifyGoogle(String(p.credential || '')), e = low(g.email); if (!validEmail(e)) err('Google sign-in failed. Please try again.');
+    var s = await env.db.get(T.staff, e);
+    if (!s || (['manager', 'staff', 'applicant'].indexOf(s.role) < 0 && !riderMerchant(s))) err('No business account found for ' + e + '. Use the Google account with the email your business added, or tap "Create a business account".');
+    if (s.active === false && !riderMerchant(s)) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
+    if (!s.name && g.name) s.name = str(g.name, 80);
+    var rm = riderMerchant(s), t = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: rm ? pubMerchant(s) : pubStaff(s) };
+  };
   /* ---------- rental requests: the shop sends the request back so the customer can upload a new driver's license photo ---------- */
   A.mReturnRequest = async function (p) {
     var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.');
