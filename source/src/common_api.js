@@ -262,7 +262,7 @@ function merchantLogin(onDone, email) {
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Log in</button>
     <div class="lglinks"><button class="link" type="button" id="lgForgot">Forgot password? / Set my password</button><button class="link" type="button" id="lgCode">Email me a code instead</button></div>
-    <div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button></div>
+    <div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button>${typeof merchantApplyStatus === 'function' ? '<button class="link" type="button" id="lgStat" style="display:block;margin:8px auto 0">Already applied? Check your application status</button>' : ''}</div>
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill, then use "Email me a code")<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
   wireEyes();
   const done = v => { store('tr5_staff_merchant', { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); };
@@ -271,7 +271,8 @@ function merchantLogin(onDone, email) {
     if (!validEmail(e)) { $('#lgErr').textContent = 'Enter a valid email.'; return; } if (!pw) { $('#lgErr').textContent = 'Enter your password.'; return; }
     loading(true, 'Logging in…'); try { done(await api('merchantLogin', { email: e, password: pw })); } catch (x) { loading(false); $('#lgErr').textContent = x.message.replace(/^NO_PASSWORD: /, ''); } };
   $('#lgBtn').onclick = go; $('#lgP').onkeydown = ev => { if (ev.key === 'Enter') go(); };
-  $('#lgNew').onclick = () => merchantSignup(onDone);
+  $('#lgNew').onclick = () => typeof merchantApply === 'function' ? merchantApply(onDone) : merchantSignup(onDone);   /* new businesses apply first; the account comes with the invitation */
+  if ($('#lgStat')) $('#lgStat').onclick = () => merchantApplyStatus('', $('#lgE').value.trim());
   $('#lgCode').onclick = () => { const e = $('#lgE').value.trim(); staffLogin('merchant', onDone, true); if (e) $('#lgE').value = e; };
   $('#lgForgot').onclick = async () => { const e = $('#lgE').value.trim().toLowerCase(); if (!validEmail(e)) { $('#lgErr').textContent = 'Enter your business email first.'; return; }
     loading(true, 'Sending code…');

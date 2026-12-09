@@ -96,7 +96,7 @@ function createEnv() {
       const m = /^data:([\w/+.-]+);base64,(.+)$/.exec(String(dataUrl || ''));
       if (!m) throw new Error('Unsupported file. Please upload a photo.');
       const type = m[1], ext = (type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '');
-      if (!/^image\//.test(type)) throw new Error('Please upload an image file.');
+      if (!/^image\//.test(type) && !(priv && type === 'application/pdf')) throw new Error('Please upload an image file' + (priv ? ' or a PDF.' : '.'));
       const bytes = Buffer.from(m[2], 'base64');
       if (bytes.length > 3.5 * 1024 * 1024) throw new Error('That photo is too large. Try a smaller one.');
       const bucket = priv ? 'uploads' : 'photos';

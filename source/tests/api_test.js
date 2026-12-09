@@ -116,7 +116,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('
 /* catalog from the app source */
 const { Rules, Pricing } = require(V + '_lib/shared.js');
 const ctx = { document: {}, localStorage: {}, window: {}, ic: () => '' }; vm.createContext(ctx);
-vm.runInContext(['_head.js', 'shared.js', 'email.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
+vm.runInContext(['_head.js', 'shared.js', 'email.js', 'apply.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
 const CATALOG = JSON.parse(JSON.stringify(ctx.CAT));
 const IMG = 'data:image/png;base64,' + Buffer.from('fakepng-bytes').toString('base64');
 const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slice(0, 10);
@@ -2184,6 +2184,48 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(/Accept invitation/.test(MAILS[MAILS.length - 1].html) && /expires in 7 days/.test(MAILS[MAILS.length - 1].text), 'invitation email: accept button and 7-day expiry');
     const rawB = JSON.stringify({ type: 'email.bounced', data: { email_id: inv.resendId } }), ev0 = DB.events.length;
     assert((await call(rawB, sign(rawB))).code === 200 && DB.events.slice(ev0).some(r => /Invitation bounced/.test(r.data.text) && (r.data.aud || []).indexOf('super') >= 0), 'bounced invitation alerts Super Admin');
+  }
+  console.log('Public merchant application (no account): reference number, documents, duplicates, status page');
+  { const cfg = await ok('applyConfig', {});
+    assert(cfg.cats.tour && cfg.cats.stay.subs.length && cfg.docs.some(d => d.key === 'sanitary' && d.cats.indexOf('food') >= 0), 'application form config: categories, types and document list');
+    const base = { category: 'tour', subType: 'Island hopping', town: 'San Agustin', barangay: 'Poblacion', businessName: 'Bonbon Island Tours', bizForm: 'dti', size: '2-5', description: 'Island hopping to Bonbon beach and Cobrador.', contactName: 'Maria Santos', phone: '09171234567', email: 'maria@bonbon.ph', terms: true, consent: true };
+    await fails('applySubmit', { application: Object.assign({}, base, { docs: {} }) }, /Upload your Owner's valid government ID/);
+    await fails('applyUpload', { email: 'maria@bonbon.ph', key: 'id', dataUrl: 'data:text/html;base64,PGI+' }, /photo or a PDF/);
+    const up = async (k, em) => (await ok('applyUpload', { email: em || 'maria@bonbon.ph', key: k, dataUrl: k === 'bir' ? 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 x').toString('base64') : IMG })).upId;
+    const docs = { id: await up('id'), permit: await up('permit'), registration: await up('registration'), bir: await up('bir') };
+    assert(STORE && Object.keys(STORE).some(k => /^uploads\/.*\.pdf$/.test(k)), 'a PDF document is stored in the private bucket');
+    await fails('applySubmit', { application: Object.assign({}, base, { docs, subType: 'Hotel' }) }, /type of things to do/);
+    await fails('applySubmit', { application: Object.assign({}, base, { docs, lat: 14.6, lng: 121 }) }, /must be in Romblon/);
+    await fails('applySubmit', { application: Object.assign({}, base, { docs: Object.assign({}, docs, { id: await up('id', 'other@x.ph') }) }) }, /upload your Owner's valid government ID again/i);
+    await fails('applySubmit', { application: Object.assign({}, base, { docs, terms: false }) }, /merchant terms/);
+    const n0 = MAILS.length, r = await ok('applySubmit', { application: Object.assign({}, base, { docs, lat: 12.37, lng: 122.13 }) });
+    assert(/^TR-APP-\d{4}-\d{5}$/.test(r.ref) && /#status=TR-APP-/.test(r.statusUrl), 'application gets a reference number and status link: ' + r.ref);
+    const row = DB.applications.map(x => x.data).find(x => x.ref === r.ref);
+    assert(row && row.status === 'New' && row.category === 'tour' && row.type === 'Tour' && row.lat === 12.37 && /^uploads\//.test(row.docs.bir) && row.selfServe && !DB.staff.some(x => x.data.email === 'maria@bonbon.ph'), 'saved for Super Admin review with documents, and no account is created yet');
+    const got = MAILS.slice(n0).find(m => m.to[0] === 'maria@bonbon.ph');
+    assert(got && /We received your application/.test(got.subject) && got.text.indexOf(r.ref) >= 0 && /merchant\.tararomblon\.com\/?#status=/.test(got.html), '"application received" email with reference number and status link');
+    assert(MAILS.slice(n0).some(m => /New business application/.test(m.subject) && /boss@mjv\.ph|ops@mjv\.ph/.test(m.to[0])), 'Super Admin is told about the new application');
+    await fails('applySubmit', { application: Object.assign({}, base, { docs }) }, new RegExp('DUPLICATE:' + r.ref + ':You already applied'));
+    const d2 = { id: await up('id', 'maria2@bonbon.ph'), permit: await up('permit', 'maria2@bonbon.ph'), registration: await up('registration', 'maria2@bonbon.ph'), bir: await up('bir', 'maria2@bonbon.ph') };
+    await fails('applySubmit', { application: Object.assign({}, base, { docs: d2, email: 'maria2@bonbon.ph', businessName: 'The Bonbon Island Tours' }) }, /DUPLICATE:.*was already sent/);
+    const r2 = await ok('applySubmit', { application: Object.assign({}, base, { docs: d2, email: 'maria2@bonbon.ph', businessName: 'Bonbon Island Tours', town: 'Romblon' }) });
+    assert(+r2.ref.slice(-5) === +r.ref.slice(-5) + 1, 'reference numbers count up');
+    const mgr = DB.staff.map(x => x.data).find(x => x.role === 'manager');
+    if (mgr) { const dm = { id: await up('id', mgr.email), permit: await up('permit', mgr.email), registration: await up('registration', mgr.email), bir: await up('bir', mgr.email) };
+      await fails('applySubmit', { application: Object.assign({}, base, { docs: dm, email: mgr.email, businessName: 'Another Biz' }) }, /already has a business account/); }
+    /* status page */
+    await fails('applyStatus', { ref: r.ref, email: 'wrong@x.ph' }, /could not find/);
+    await fails('applyStatus', { ref: 'TR-APP-1', email: 'maria@bonbon.ph' }, /reference number/);
+    let st = (await ok('applyStatus', { ref: r.ref.toLowerCase(), email: 'MARIA@bonbon.ph' })).application;
+    assert(st.status === 'Submitted' && st.categoryLabel === 'Things to do' && st.docs.find(d => d.key === 'bir').sent && !('email' in st) && !('phone' in st), 'status page shows the stage and documents, nothing private');
+    await ok('adminUpdateApplication', { token: admin, id: row.id, status: 'Contacted' });
+    st = (await ok('applyStatus', { ref: r.ref, email: 'maria@bonbon.ph' })).application; assert(st.status === 'Under review', 'status page follows the admin (Under review)');
+    /* configurable document list */
+    await fails('adminAppDocsSave', { token: admin, docs: [{ label: 'X' }] }, /needs a name/);
+    const D0 = (await ok('adminAppDocs', { token: admin })).docs;
+    await ok('adminAppDocsSave', { token: admin, docs: D0.concat([{ key: 'tourism', label: 'Municipal tourism office endorsement', cats: ['tour'], req: true }]) });
+    assert((await ok('applyConfig', {})).docs.some(d => d.key === 'tourism' && d.req), 'Super Admin can add a required document for a category');
+    await ok('adminAppDocsSave', { token: admin, docs: D0 });
   }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

@@ -1353,3 +1353,19 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .rtperm th small{display:block;font-weight:400;color:var(--mute);font-size:12px}.rtperm button.pchk{border:0;cursor:pointer;font:inherit}.rtperm tr.fx td{opacity:.75}
 .rtearn{margin-top:14px}.eline{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--marble-2)}.eline .hint{display:block}.eline b.neg{color:#b42318}.eline.tot{border-top:2px solid var(--ink);border-bottom:0;font-size:17px;margin-top:4px}
 @media(max-width:640px){.ujob{grid-template-columns:1fr}}
+/* public merchant application + status page */
+.apply{max-width:560px;padding-bottom:90px}.apply h2{margin-top:6px}
+.apcats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.apcat{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;color:var(--navy);min-height:96px}
+.apcat input{position:absolute;opacity:0;pointer-events:none}.apcat b{font-size:16px}.apcat.on{border-color:var(--navy);background:#eef3fb;box-shadow:0 0 0 2px var(--navy) inset}
+.apcat:focus-within{outline:3px solid var(--coral);outline-offset:2px}
+.apply .pill{background:var(--marble-2);color:var(--navy);margin:0}.apply .pill.ok{background:#e3f4ea;color:#1e6b41}.apply .pill.bad{background:#fde8e8;color:#b42318}.apply .pill.warn{background:var(--sun-l);color:#8a4b12}
+.apdoc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;margin-top:10px}
+.apdoc.ok{border-color:#2e8b57;background:#f3faf6}.apdoc .btn{flex:none;cursor:pointer}
+.aprow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--marble-2);font-size:14px}.aprow:first-of-type{border-top:0}.aprow span{color:var(--mute)}.aprow b{text-align:right}
+.apref{font-size:24px;font-weight:800;letter-spacing:.5px;color:var(--navy);background:#eef3fb;border-radius:12px;padding:12px;margin:6px 0 12px;user-select:all}
+.aptl{list-style:none;padding:0;margin:14px 0 4px;display:flex;gap:6px}.aptl li{flex:1;font-size:12.5px;font-weight:700;color:var(--mute);border-top:4px solid var(--marble-2);padding-top:6px}
+.aptl li.done{border-color:#2e8b57;color:#1e6b41}.aptl li.on{border-color:var(--coral);color:var(--navy)}
+.apply .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+@media (max-width:420px){.apply .grid2{grid-template-columns:1fr}}
+.apply small.pill{display:inline-block;width:auto;vertical-align:middle}.apply #apBack0 .ic,.apply #asBack .ic{transform:scaleX(-1)}

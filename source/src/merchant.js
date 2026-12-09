@@ -18,7 +18,9 @@ async function initPortal() {
   const s = await restoreStaff('tr5_staff_merchant', me => ['manager', 'staff', 'applicant'].includes(me.role));
   if (s) return start(s.token, s.me);
   staffLogin('merchant', v => start(v.token, v.me));
-  if (/signup/.test(location.hash) && $('#lgNew')) $('#lgNew').click();   /* links from the website: /merchant#signup */
+  const st = /[#&]status=([^&]+)/.exec(location.hash);   /* the link in the "application received" email */
+  if (st) { AP.onDone = v => start(v.token, v.me); try { merchantApplyStatus(decodeURIComponent(st[1]), ''); } catch (e) { } }
+  else if (/signup|apply/.test(location.hash) && $('#lgNew')) $('#lgNew').click();   /* links from the website: /merchant#signup */
 }
 async function start(token, me) {
   if (me.role === 'applicant') return onboard(token, me);   /* new business: the sign-up wizard until Super Admin approves */

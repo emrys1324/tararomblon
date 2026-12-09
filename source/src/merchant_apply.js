@@ -1,0 +1,135 @@
+/* ================= Public merchant application (no account yet) =================
+   "Create a business account" → 1 What you list → 2 Where → 3 Business & contact → 4 Documents → 5 Review & send.
+   Gets a reference number and a status page (#status=TR-APP-2026-00042). The draft is kept on this device until it is sent.
+   The account and password come after approval (invitation email). */
+const AP = { step: 0, d: {}, ups: {}, cfg: null, onDone: null };
+const AP_STEPS = [['what', 'What you list'], ['where', 'Location'], ['business', 'Business'], ['docs', 'Documents'], ['review', 'Review']];
+const AP_KEY = 'tr_apply_draft';
+const apSaveLocal = () => { try { localStorage.setItem(AP_KEY, JSON.stringify({ d: AP.d, ups: AP.ups, step: AP.step, at: Date.now() })); } catch (e) { } };
+const apCatIcon = { stay: 'bed', rental: 'scooter', tour: 'boat', food: 'cup' };
+
+async function merchantApply(onDone) {
+  AP.onDone = onDone || AP.onDone; window.scrollTo(0, 0);
+  const saved = store(AP_KEY); if (saved && saved.d && Date.now() - (saved.at || 0) < 14 * 864e5) { AP.d = saved.d; AP.ups = saved.ups || {}; AP.step = Math.min(saved.step || 0, 4); } else { AP.d = {}; AP.ups = {}; AP.step = 0; }
+  if (!AP.cfg) { loading(true, 'Loading…'); try { AP.cfg = await api('applyConfig'); } catch (x) { loading(false); toast(x.message); return; } loading(false); }
+  apDraw();
+}
+function apDocsNeeded() { const c = AP.d.category; return (AP.cfg.docs || []).filter(d => d.cats === 'all' || (d.cats || []).includes(c)).map(d => Object.assign({}, d, d.key === 'registration' && AP.d.bizForm === 'individual' ? { req: false } : {})); }
+function apDraw(err) {
+  const root = $('#root'), s = AP_STEPS[AP.step][0], d = AP.d, C = AP.cfg.cats;
+  const steps = `<div class="obsteps" role="list">${AP_STEPS.map((x, i) => `<button type="button" role="listitem" class="${i === AP.step ? 'on' : ''} ${i < AP.step ? 'done' : ''}" data-aps="${i}" ${i > AP.step ? 'disabled' : ''} aria-current="${i === AP.step ? 'step' : 'false'}"><span>${i < AP.step ? ic('check', 13) : i + 1}</span>${esc(x[1])}</button>`).join('')}</div>`;
+  let body = '';
+  if (s === 'what') body = `<h2>What do you want to list?</h2><p class="meta">You can add other categories later from your dashboard.</p>
+    <div class="apcats">${Object.keys(C).map(k => `<label class="apcat ${d.category === k ? 'on' : ''}"><input type="radio" name="apC" value="${k}" ${d.category === k ? 'checked' : ''}>${ic(apCatIcon[k] || 'store', 26)}<b>${esc(C[k].label)}</b>${k === 'tour' && !AP.cfg.toursLive ? '<small class="pill">Coming soon · apply early</small>' : ''}</label>`).join('')}</div>
+    ${d.category ? `<div class="field mt"><label>What kind of ${esc(C[d.category].label.toLowerCase())}?</label><div class="obtypes">${C[d.category].subs.map(t => `<label class="${d.subType === t ? 'on' : ''}"><input type="radio" name="apS" value="${esc(t)}" ${d.subType === t ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div></div>` : ''}`;
+  if (s === 'where') body = `<h2>Where is your business?</h2><p class="meta">Travellers use this to find you. You can fine-tune the pin later.</p>
+    <div class="field mt"><label for="apTown">Town</label><select id="apTown"><option value="">Choose your town</option>${ISLANDS.map(g => `<optgroup label="${esc(g.name)}">${g.towns.map(t => `<option ${d.town === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+    <div class="field mt"><label for="apBrgy">Barangay</label><input id="apBrgy" value="${esc(d.barangay || '')}" placeholder="e.g. Poblacion" autocomplete="address-level3"></div>
+    <div class="field mt"><label for="apAddr">Street / sitio (optional)</label><input id="apAddr" value="${esc(d.address || '')}" autocomplete="street-address"></div>
+    <div class="field mt"><label for="apLm">Nearest landmark (optional)</label><input id="apLm" value="${esc(d.landmark || '')}" placeholder="e.g. beside the municipal hall"></div>
+    <div class="field mt"><label>Pin on the map (optional)</label><div id="apMap"></div><div class="hint" id="apPin">${d.lat ? ic('pin', 14) + ' ' + esc(d.pinName || (d.lat + ', ' + d.lng)) + ' <button class="link" type="button" id="apPinX">Remove</button>' : 'Search your business or a place near it.'}</div></div>`;
+  if (s === 'business') body = `<h2>About your business</h2>
+    <div class="field mt"><label for="apN">Business name</label><input id="apN" value="${esc(d.businessName || '')}" autocomplete="organization" placeholder="e.g. Kape Sabang"></div>
+    <div class="field mt"><label>How is it registered?</label><div class="obtypes">${AP.cfg.forms.map(f => `<label class="${d.bizForm === f[0] ? 'on' : ''}"><input type="radio" name="apF" value="${f[0]}" ${d.bizForm === f[0] ? 'checked' : ''}> ${esc(f[1])}</label>`).join('')}</div></div>
+    <div class="grid2"><div class="field mt"><label for="apReg">DTI / SEC / CDA no. ${d.bizForm === 'individual' ? '(if any)' : ''}</label><input id="apReg" value="${esc(d.registration || '')}"></div><div class="field mt"><label for="apPer">Business permit no. (if any)</label><input id="apPer" value="${esc(d.permits || '')}"></div></div>
+    <div class="field mt"><label>How many people work in it?</label><div class="obtypes">${AP.cfg.sizes.map(f => `<label class="${d.size === f[0] ? 'on' : ''}"><input type="radio" name="apZ" value="${f[0]}" ${d.size === f[0] ? 'checked' : ''}> ${esc(f[1])}</label>`).join('')}</div></div>
+    <div class="field mt"><label for="apD">Tell travellers about it</label><textarea id="apD" rows="4" maxlength="1500" placeholder="What you offer, what makes it special">${esc(d.description || '')}</textarea></div>
+    <div class="field mt"><label for="apW">Facebook page or website (optional)</label><input id="apW" value="${esc(d.website || '')}" inputmode="url"></div>
+    <h3 class="mt">Contact person</h3>
+    <div class="field mt"><label for="apCN">Your full name</label><input id="apCN" value="${esc(d.contactName || '')}" autocomplete="name"></div>
+    <div class="field mt"><label for="apPos">Your role (optional)</label><input id="apPos" value="${esc(d.position || '')}" placeholder="Owner, manager…"></div>
+    <div class="field mt"><label for="apP">Mobile number</label><input id="apP" value="${esc(d.phone || '')}" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
+    <div class="field mt"><label for="apE">Email</label><input id="apE" type="email" value="${esc(d.email || '')}" autocomplete="email" placeholder="you@business.com"><div class="hint">We send your invitation here. It becomes your login.</div></div>`;
+  if (s === 'docs') { const L = apDocsNeeded(); body = `<h2>Documents</h2><p class="meta">A clear photo or PDF of each. Only our team sees them.</p>
+    ${L.map(x => { const u = AP.ups[x.key]; return `<div class="apdoc ${u ? 'ok' : ''}"><div><b>${esc(x.label)}</b> ${x.req ? '' : '<small class="pill">Optional</small>'}${x.hint ? `<div class="hint">${esc(x.hint)}</div>` : ''}${u ? `<div class="hint">${ic('check', 13)} ${esc(u.name)}</div>` : ''}</div>
+      <label class="btn ghost sm">${ic(u ? 'upload' : 'camera', 15)} ${u ? 'Replace' : 'Upload'}<input type="file" accept="image/*,application/pdf" data-apdoc="${x.key}" hidden></label></div>`; }).join('')}`; }
+  if (s === 'review') { const L = apDocsNeeded(), sec = (i, t, rows) => `<div class="acard"><h3>${esc(t)}<button class="link" type="button" data-aps="${i}">Edit</button></h3>${rows.filter(r => r[1]).map(r => `<div class="aprow"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`;
+    body = `<h2>Review and send</h2><p class="meta">Check everything, then send. We reply within 1-2 business days.</p>
+    ${sec(0, 'What you list', [['Category', (C[d.category] || {}).label], ['Type', d.subType]])}
+    ${sec(1, 'Location', [['Town', d.town], ['Barangay', d.barangay], ['Street', d.address], ['Landmark', d.landmark], ['Map pin', d.lat ? (d.pinName || 'Pinned') : '']])}
+    ${sec(2, 'Business', [['Name', d.businessName], ['Registered as', (AP.cfg.forms.find(f => f[0] === d.bizForm) || [])[1]], ['Registration no.', d.registration], ['Permit no.', d.permits], ['People', (AP.cfg.sizes.find(f => f[0] === d.size) || [])[1]], ['Contact', d.contactName + (d.position ? ' (' + d.position + ')' : '')], ['Mobile', d.phone], ['Email', d.email]])}
+    ${sec(3, 'Documents', L.map(x => [x.label, AP.ups[x.key] ? '✓ Uploaded' : (x.req ? 'Missing' : 'Not added')]))}
+    <label class="check mt"><input type="checkbox" id="apT"><span>I agree to the Tara Romblon merchant terms, and the details I gave are true.</span></label>${consentBox('apCon')}`; }
+  root.innerHTML = `<div class="login apply"><button class="link" type="button" id="apBack0">${ic('arrow', 14)} Back to log in</button>${steps}${body}<div class="err" id="apErr" role="alert">${esc(err || '')}</div>
+    <div class="obnav">${AP.step ? '<button class="btn ghost" type="button" id="apPrev">Back</button>' : '<span></span>'}<button class="btn navy" type="button" id="apNext">${s === 'review' ? 'Send application' : 'Continue'}</button></div>
+    <p class="meta" style="text-align:center">Already applied? <button class="link" type="button" id="apSt">Check your application status</button></p></div>`;
+  /* wiring */
+  root.querySelectorAll('[data-aps]').forEach(b => b.onclick = () => { apRead(); AP.step = +b.dataset.aps; apSaveLocal(); apDraw(); window.scrollTo(0, 0); });
+  root.querySelectorAll('.obtypes input, .apcats input').forEach(r => r.onchange = () => { apRead(); if (r.name === 'apC') { AP.d.subType = ''; } apSaveLocal(); apDraw(); });
+  $('#apBack0').onclick = () => { apRead(); apSaveLocal(); merchantLogin(AP.onDone); };
+  $('#apSt').onclick = () => { apRead(); apSaveLocal(); merchantApplyStatus('', AP.d.email || ''); };
+  if ($('#apPrev')) $('#apPrev').onclick = () => { apRead(); AP.step--; apSaveLocal(); apDraw(); window.scrollTo(0, 0); };
+  $('#apNext').onclick = () => apNext();
+  if (s === 'where') { placeSearch('apMap', { placeholder: 'Search your business or a nearby place', near: { lat: 12.4, lng: 122.2 }, onPick: f => { apRead(); Object.assign(AP.d, { lat: f.lat, lng: f.lng, pinName: f.name || f.address }); apSaveLocal(); apDraw(); } });
+    if ($('#apPinX')) $('#apPinX').onclick = () => { apRead(); delete AP.d.lat; delete AP.d.lng; delete AP.d.pinName; apSaveLocal(); apDraw(); }; }
+  root.querySelectorAll('[data-apdoc]').forEach(inp => inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; const key = inp.dataset.apdoc;
+    loading(true, 'Uploading…');
+    try { let url; if (f.type === 'application/pdf') { if (f.size > 3.4 * 1024 * 1024) throw new Error('That PDF is too large (max 3.4 MB). Take a photo instead.'); url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }); }
+      else if (/^image\//.test(f.type)) url = await resizeImage(f, 1800); else throw new Error('Upload a photo or a PDF.');
+      const r = await api('applyUpload', { email: AP.d.email, key, dataUrl: url }); AP.ups[key] = { upId: r.upId, name: f.name.slice(0, 60) }; apSaveLocal(); loading(false); apDraw(); }
+    catch (x) { loading(false); apDraw(x.message); } });
+  const first = root.querySelector('h2'); if (first) { first.setAttribute('tabindex', '-1'); }
+}
+/* copy what is on screen into AP.d */
+function apRead() {
+  const v = id => { const el = $('#' + id); return el ? el.value.trim() : undefined; }, r = n => { const el = document.querySelector('input[name=' + n + ']:checked'); return el ? el.value : undefined; }, set = (k, x) => { if (x !== undefined) AP.d[k] = x; };
+  set('category', r('apC')); set('subType', r('apS')); set('town', v('apTown')); set('barangay', v('apBrgy')); set('address', v('apAddr')); set('landmark', v('apLm'));
+  set('businessName', v('apN')); set('bizForm', r('apF')); set('registration', v('apReg')); set('permits', v('apPer')); set('size', r('apZ')); set('description', v('apD')); set('website', v('apW'));
+  set('contactName', v('apCN')); set('position', v('apPos')); set('phone', v('apP')); const e = v('apE'); if (e !== undefined) AP.d.email = e.toLowerCase();
+}
+function apCheck(s) {
+  const d = AP.d;
+  if (s === 'what') { if (!d.category) return 'Choose what you want to list.'; if (!d.subType) return 'Choose the type.'; }
+  if (s === 'where') { if (!d.town) return 'Choose your town.'; if (!d.barangay || d.barangay.length < 2) return 'Enter your barangay.'; }
+  if (s === 'business') { if (!d.businessName || d.businessName.length < 2) return 'Enter the name of your business.'; if (!d.bizForm) return 'Choose how your business is registered.'; if (!d.size) return 'Choose how many people work in it.';
+    if (!d.description || d.description.length < 20) return 'Tell travellers a little about your business (at least 20 characters).'; if (!d.contactName || d.contactName.length < 2) return 'Enter your full name.';
+    if (!validPhone(d.phone || '')) return 'Enter a valid PH mobile number (e.g. 0917 123 4567).'; if (!validEmail(d.email || '')) return 'Enter a valid email address.'; }
+  if (s === 'docs') { const miss = apDocsNeeded().filter(x => x.req && !AP.ups[x.key]); if (miss.length) return 'Upload your ' + miss.map(x => x.label).join(', ') + '.'; }
+  return '';
+}
+async function apNext() {
+  apRead(); const s = AP_STEPS[AP.step][0];
+  if (s !== 'review') { const e = apCheck(s); if (e) return apDraw(e); AP.step++; apSaveLocal(); apDraw(); window.scrollTo(0, 0); return; }
+  for (let i = 0; i < 4; i++) { const e = apCheck(AP_STEPS[i][0]); if (e) { AP.step = i; return apDraw(e); } }
+  if (!$('#apT').checked) return ($('#apErr').textContent = 'Please agree to the merchant terms.');
+  if (!$('#apCon').checked) return ($('#apErr').textContent = 'Please tick the box to allow us to collect and use your data.');
+  const docs = {}; Object.keys(AP.ups).forEach(k => docs[k] = AP.ups[k].upId);
+  loading(true, 'Sending your application…');
+  try { const r = await api('applySubmit', { application: Object.assign({}, AP.d, { docs, terms: true, consent: true }) }); loading(false);
+    try { localStorage.removeItem(AP_KEY); store('tr_apply_last', { ref: r.ref, email: r.email }); } catch (e) { }
+    apDone(r); }
+  catch (x) { loading(false); const m = /^DUPLICATE:([^:]*):(.*)$/.exec(x.message);
+    if (m) { $('#apErr').innerHTML = esc(m[2]) + (m[1] ? ` <button class="link" type="button" id="apDup">Check ${esc(m[1])}</button>` : ''); if ($('#apDup')) $('#apDup').onclick = () => merchantApplyStatus(m[1], AP.d.email); }
+    else $('#apErr').textContent = x.message.replace(/^NO_PASSWORD: /, ''); }
+}
+function apDone(r) {
+  window.scrollTo(0, 0);
+  $('#root').innerHTML = `<div class="login apply obwait"><div class="lmark" style="color:#2e8b57">${ic('check', 40)}</div><h2>Application sent!</h2>
+    <p class="meta">Your reference number</p><div class="apref">${esc(r.ref)}</div>
+    <p class="meta">We emailed a copy to <b>${esc(r.email)}</b>. We review applications within 1-2 business days. When you're approved, you'll get an invitation email to create your password.</p>
+    <button class="btn navy full mt" type="button" id="apGoSt">Check application status</button><button class="btn ghost full mt" type="button" id="apGoIn">Back to log in</button></div>`;
+  $('#apGoSt').onclick = () => merchantApplyStatus(r.ref, r.email); $('#apGoIn').onclick = () => merchantLogin(AP.onDone);
+}
+/* status page: reference number + email */
+async function merchantApplyStatus(ref, email) {
+  const last = store('tr_apply_last') || {}; ref = ref || last.ref || ''; email = email || last.email || ''; window.scrollTo(0, 0);
+  const root = $('#root');
+  root.innerHTML = `<div class="login apply"><button class="link" type="button" id="asBack">${ic('arrow', 14)} Back to log in</button><h2 class="mt">Application status</h2><p class="meta">Enter the reference number from your email.</p>
+    <div class="field mt"><label for="asR">Reference number</label><input id="asR" value="${esc(ref)}" placeholder="TR-APP-2026-00042" autocapitalize="characters"></div>
+    <div class="field mt"><label for="asE">Email you applied with</label><input id="asE" type="email" value="${esc(email)}" autocomplete="email"></div>
+    <div class="err" id="asErr" role="alert"></div><button class="btn navy full mt" type="button" id="asGo">Check status</button><div id="asOut" aria-live="polite"></div>
+    <p class="meta mt" style="text-align:center">New here? <button class="link" type="button" id="asNew">Apply to list your business</button></p></div>`;
+  $('#asBack').onclick = () => merchantLogin(AP.onDone); $('#asNew').onclick = () => merchantApply(AP.onDone);
+  const go = async () => { $('#asErr').textContent = ''; loading(true, 'Checking…');
+    try { const a = (await api('applyStatus', { ref: $('#asR').value, email: $('#asE').value })).application; loading(false); store('tr_apply_last', { ref: a.ref, email: $('#asE').value.trim().toLowerCase() });
+      const bad = a.status === 'Not approved', need = a.status === 'Needs more information', stages = ['Submitted', 'Under review', 'Approved'], at = bad ? 1 : need ? 1 : Math.max(0, a.step === 2 ? 1 : a.step === 3 ? 2 : a.step);
+      $('#asOut').innerHTML = `<div class="acard mt"><h3>${esc(a.businessName)}<span class="pill ${a.status === 'Approved' ? 'ok' : bad ? 'bad' : need ? 'warn' : ''}">${esc(a.status)}</span></h3><div class="meta">${esc(a.ref)} · ${esc(a.categoryLabel)}${a.subType ? ' · ' + esc(a.subType) : ''} · ${esc(a.town)} · sent ${esc(new Date(a.submitted).toLocaleDateString())}</div>
+        <ol class="aptl">${stages.map((t, i) => `<li class="${i < at || (i === at && a.status === 'Approved') ? 'done' : i === at ? 'on' : ''}">${esc(i === 1 && need ? 'Needs more information' : i === 2 && bad ? 'Not approved' : t)}</li>`).join('')}</ol>
+        ${need ? `<div class="warn mt"><b>Please update:</b><ul>${(a.needInfo.items || []).map(x => `<li>${esc(x.label || x)}</li>`).join('')}</ul>${a.needInfo.note ? esc(a.needInfo.note) : ''}<div class="hint mt">Use the link in our email to update only these items.</div></div>` : ''}
+        ${bad && a.rejectReason ? `<div class="warn mt"><b>Reason:</b> ${esc(a.rejectReason)}</div>` : ''}
+        ${a.status === 'Approved' ? `<div class="hint mt">Check your email for the invitation to create your password.</div>` : ''}
+        <h3 class="mt">Documents</h3>${a.docs.map(x => `<div class="aprow"><span>${esc(x.label)}</span><b>${x.status === 'ok' ? '✓ Checked' : x.status === 'again' ? 'Upload again' : x.sent ? 'Received' : '-'}</b></div>`).join('')}</div>`; }
+    catch (x) { loading(false); $('#asErr').textContent = x.message; } };
+  $('#asGo').onclick = go; $('#asE').onkeydown = ev => { if (ev.key === 'Enter') go(); };
+  if (ref && email) go();
+}

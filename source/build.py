@@ -6,7 +6,7 @@ for x in ('preview','vercel','supabase'): shutil.rmtree(o+x, ignore_errors=True)
 R=lambda f:open(d+f).read()
 css=R('style.css');pricing=R('pricing.js');rules=R('rules.js')
 # server logic: one createCore() assembled from per-module files (src/core/): shared helpers, then each module's actions
-CORE_PARTS=['_head.js','shared.js','email.js','customer.js','merchant.js','rider.js','admin.js','_tail.js']
+CORE_PARTS=['_head.js','shared.js','email.js','apply.js','customer.js','merchant.js','rider.js','admin.js','_tail.js']
 core=''.join(R('core/'+f) for f in CORE_PARTS)
 # every build gets an id: open pages compare it with the server's and reload themselves after a deploy
 import time
@@ -20,7 +20,7 @@ assert APIDEMO in common
 START="\n;initPortal();\n"
 PAGES=[('template.html',R('vendor_qrcode.js')+'\n'+R('app_body.js'),'index.html','',''),
        ('portal_template.html',R('admin_catalog.js')+'\n'+R('admin.js')+'\n'+R('admin_hub.js')+START,'admin.html','Tara Romblon — Super Admin','SUPER ADMIN'),
-       ('portal_template.html',R('merchant.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js')+'\n'+R('merchant_hub_tour.js')+START,'merchant.html','Tara Romblon — Merchant','MERCHANT'),
+       ('portal_template.html',R('merchant.js')+'\n'+R('merchant_apply.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js')+'\n'+R('merchant_hub_tour.js')+START,'merchant.html','Tara Romblon — Merchant','MERCHANT'),
        ('portal_template.html',R('rider.js')+START,'rider.html','Tara Romblon — Rider','RIDER')]
 def page(tpl,app,title,role,live):
     c=common.replace(APIDEMO,APILIVE) if live else common

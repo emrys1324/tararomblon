@@ -1,0 +1,112 @@
+  /* ===================== Public merchant application (no account needed) =====================
+     4 steps + review: category → location → business info → documents. Gets a reference number (TR-APP-2026-00042),
+     a status page (reference + email), duplicate protection, and the "application received" email.
+     The account is created later, when Super Admin approves (Phase 4: invitation link). */
+  var APPLY_CATS = {
+    stay: { label: 'Stays', type: 'Stay', subs: ['Resort', 'Hotel', 'Inn / pension house', 'Homestay', 'Vacation house / villa', 'Hostel', 'Camping / glamping'] },
+    rental: { label: 'Vehicle rentals', type: 'Rental', subs: ['Motorcycle / scooter', 'Car / van', 'Tricycle', 'Bicycle / e-bike', 'Boat'] },
+    tour: { label: 'Things to do', type: 'Tour', subs: ['Island hopping', 'Snorkeling / diving', 'Trekking / hiking', 'Cultural / food tour', 'Water sports', 'Other activity'] },
+    food: { label: 'Food', type: 'Food', subs: ['Restaurant', 'Café', 'Bakery', 'Carinderia / food stall', 'Bar', 'Home-based food'] }
+  };
+  var BIZ_FORMS = [['individual', 'Individual / not yet registered'], ['dti', 'Sole proprietor (DTI)'], ['sec', 'Partnership or corporation (SEC)'], ['coop', 'Cooperative (CDA)']];
+  var BIZ_SIZES = [['1', 'Just me'], ['2-5', '2-5 people'], ['6-20', '6-20 people'], ['21+', 'More than 20']];
+  /* documents asked at application. Super Admin can change this list (kv 'appdocs'): cats = which categories ('all' or a list), req = required */
+  var APP_DOCS_DEFAULT = [
+    { key: 'id', label: "Owner's valid government ID", cats: 'all', req: true },
+    { key: 'permit', label: "Mayor's / business permit", cats: 'all', req: true },
+    { key: 'registration', label: 'DTI / SEC / CDA registration', cats: 'all', req: true, hint: 'Not registered yet? Choose "Individual" in business type and upload it later.' },
+    { key: 'bir', label: 'BIR Certificate of Registration (Form 2303)', cats: 'all', req: true },
+    { key: 'sanitary', label: 'Sanitary permit', cats: ['food'], req: true },
+    { key: 'orcr', label: 'Vehicle OR/CR (one vehicle is enough for now)', cats: ['rental'], req: true },
+    { key: 'marina', label: 'MARINA / Coast Guard permit (boat tours and boat rentals)', cats: ['tour', 'rental'], req: false },
+    { key: 'dot', label: 'DOT accreditation', cats: ['stay', 'tour'], req: false },
+    { key: 'fda', label: 'FDA License to Operate', cats: ['food'], req: false },
+    { key: 'insurance', label: 'Insurance certificate', cats: ['rental', 'tour'], req: false }
+  ];
+  async function appDocs() { var d = await env.db.kvGet('appdocs'); return Array.isArray(d) && d.length ? d : APP_DOCS_DEFAULT; }
+  function docsFor(list, category, bizForm) { return list.filter(function (d) { return d.cats === 'all' || (d.cats || []).indexOf(category) >= 0; })
+    .map(function (d) { var o = Object.assign({}, d); if (o.key === 'registration' && bizForm === 'individual') o.req = false; return o; }); }
+  /* the status names the applicant sees (the admin keeps the existing names) */
+  var APPLY_STATE = { 'New': 'Submitted', 'Contacted': 'Under review', 'Changes requested': 'Needs more information', 'Approved': 'Approved', 'Rejected': 'Not approved', 'Draft': 'Draft' };
+  function normName(s) { return low(s).replace(/[^a-z0-9]+/g, ' ').replace(/\b(the|inc|corp|co)\b/g, '').replace(/\s+/g, ' ').trim(); }
+  async function nextAppRef() { var y = env.today().slice(0, 4), S = (await env.db.kvGet('appseq')) || {}; S[y] = (S[y] || 0) + 1; await env.db.kvPut('appseq', S); return 'TR-APP-' + y + '-' + ('0000' + S[y]).slice(-5); }
+  function statusUrl(ref) { return modUrl('merchant') + '#status=' + encodeURIComponent(ref); }
+
+  /* what the form needs: categories, business types, sizes, the document list, towns are on the page already */
+  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: await appDocs(), toursLive: !!st.toursLive }; };
+
+  A.applySubmit = async function (p) {
+    var f = p.application || {}, c = String(f.category || ''), C = APPLY_CATS[c];
+    if (!C) err('Choose what you want to list.');
+    var e = low(f.email); if (!validEmail(e)) err('Enter a valid email address.');
+    var n = +((await env.cache.get('apply_' + e)) || 0); if (n >= 10) err('Too many tries. Please try again in an hour.'); await env.cache.put('apply_' + e, String(n + 1), 3600);
+    var a = { category: c, type: C.type, subType: str(f.subType, 60), businessName: str(f.businessName, 120), town: str(f.town, 40), barangay: str(f.barangay, 80), landmark: str(f.landmark, 200), address: str(f.address, 200),
+      contactName: str(f.contactName, 120), position: str(f.position, 60), phone: Rules.mobile(f.phone), email: e, bizForm: String(f.bizForm || ''), size: String(f.size || ''),
+      registration: str(f.registration, 60), permits: str(f.permits, 60), tin: str(f.tin, 30), website: str(f.website, 200), description: str(f.description, 1500), heardFrom: str(f.heardFrom, 100) };
+    if (C.subs.indexOf(a.subType) < 0) err('Choose the type of ' + C.label.toLowerCase() + ' business.');
+    if (!TOWNS_OK(a.town)) err('Choose your town.'); if (a.barangay.length < 2) err('Enter your barangay.');
+    var lat = +f.lat, lng = +f.lng; if (f.lat != null && f.lat !== '') { if (!(lat > 11.5 && lat < 13.2 && lng > 121.6 && lng < 122.9)) err('The map pin must be in Romblon.'); a.lat = +lat.toFixed(6); a.lng = +lng.toFixed(6); }
+    if (a.businessName.length < 2) err('Enter the name of your business.'); if (a.contactName.length < 2) err('Enter your full name.');
+    if (!a.phone) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    if (!BIZ_FORMS.some(function (x) { return x[0] === a.bizForm; })) err('Choose how your business is registered.');
+    if (!BIZ_SIZES.some(function (x) { return x[0] === a.size; })) err('Choose how many people work in the business.');
+    if (a.description.length < 20) err('Tell us a little about your business (at least 20 characters).');
+    if (!f.consent) err('Please allow us to collect and use your data (tick the box) so we can review your application.');
+    if (!f.terms) err('Please agree to the merchant terms.');
+    /* one open application per email, and per business name in the same town */
+    var nn = normName(a.businessName), apps = (await env.db.all(T.app)).filter(function (x) { return x.appType === 'business' && x.status !== 'Rejected' && x.status !== 'Draft'; });
+    var dup = apps.filter(function (x) { return low(x.email) === e || low(x.ownerEmail) === e; })[0] || apps.filter(function (x) { return normName(x.businessName) === nn && low(x.town) === low(a.town); })[0];
+    if (dup) err('DUPLICATE:' + (dup.ref || '') + ':' + (low(dup.email) === e || low(dup.ownerEmail) === e ? 'You already applied with this email' : 'An application for ' + dup.businessName + ' in ' + dup.town + ' was already sent') + (dup.status === 'Approved' ? ' and it is approved. Log in to the Merchant app.' : '. Check its status instead of applying again.'));
+    var s = await env.db.get(T.staff, e);
+    if (s && isMerchantRole(s.role)) err('This email already has a business account. Log in to the Merchant app instead.');
+    if (s && s.role === 'applicant') err('This email already started a sign-up. Log in to the Merchant app to finish it.');
+    if (s && s.role) err('This email is used for a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');
+    /* documents (photo or PDF), private files */
+    var need = docsFor(await appDocs(), c, a.bizForm), up = f.docs || {}; a.docs = {};
+    need.forEach(function (d) { if (d.req && !up[d.key]) err('Upload your ' + d.label + '.'); });
+    a.id = env.uuid(); a.ref = await nextAppRef();
+    for (var i = 0; i < need.length; i++) { var k = need[i].key; if (up[k]) { var u = await env.cache.get('apup_' + String(up[k]).slice(0, 40)); u = u ? JSON.parse(u) : null;
+      if (!u || u.email !== e || u.key !== k) err('Please upload your ' + need[i].label + ' again.'); a.docs[k] = u.file; } }
+    Object.assign(a, { appType: 'business', created: now(), submitted: now(), status: 'New', source: 'apply', selfServe: true, adminNotes: '', photos: [], consent: { at: now(), v: PRIVACY_V }, platformFee: { type: 'percent', value: 10 }, history: [{ at: now(), by: e, what: 'Submitted' }] });
+    await env.db.put(T.app, a);
+    await event('application', 'New business application ' + a.ref + ': ' + a.businessName + ' (' + C.label + ', ' + a.town + ')', ['super'], a.ref, '', ['super'], 'New business application: ' + a.businessName,
+      a.ref + '\n' + a.businessName + ' - ' + C.label + ' / ' + a.subType + ' - ' + a.barangay + ', ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n\nReview it in Super Admin → Business applications.');
+    try { await sendMail('application_received', e, { name: a.contactName, businessName: a.businessName, category: c, email: e, ref: a.ref, statusUrl: statusUrl(a.ref) }, 'app-received:' + a.ref); } catch (x) { }
+    return { ref: a.ref, email: e, statusUrl: statusUrl(a.ref) };
+  };
+
+  /* documents are uploaded one by one before the form is sent (each request must stay small); the file is kept for 24 hours for that email */
+  A.applyUpload = async function (p) {
+    var e = low(p.email); if (!validEmail(e)) err('Enter your email first (step 3).');
+    var n = +((await env.cache.get('apupn_' + e)) || 0); if (n >= 40) err('Too many uploads. Please try again in an hour.'); await env.cache.put('apupn_' + e, String(n + 1), 3600);
+    var key = String(p.key || '').replace(/[^a-z0-9_]/g, '').slice(0, 30); if (!key) err('Choose the document.');
+    if (!/^data:(image\/(png|jpe?g|webp)|application\/pdf);base64,/.test(String(p.dataUrl || ''))) err('Upload a photo or a PDF.');
+    var f = await env.files.save(p.dataUrl, 'apply-' + key, true), id = env.uuid().replace(/-/g, '');
+    await env.cache.put('apup_' + id, JSON.stringify({ file: f.id, email: e, key: key }), 86400);
+    return { upId: id };
+  };
+  /* status page: reference number + the email used. Wrong pairs get the same answer as unknown references. */
+  A.applyStatus = async function (p) {
+    var ref = String(p.ref || '').trim().toUpperCase(), e = low(p.email);
+    if (!/^TR-APP-\d{4}-\d{5}$/.test(ref)) err('Enter your reference number, e.g. TR-APP-2026-00042.'); if (!validEmail(e)) err('Enter the email you applied with.');
+    var n = +((await env.cache.get('apst_' + ref)) || 0); if (n >= 20) err('Too many tries. Please try again in 15 minutes.'); await env.cache.put('apst_' + ref, String(n + 1), 900);
+    var a = (await env.db.all(T.app)).filter(function (x) { return x.ref === ref && low(x.email) === e; })[0];
+    if (!a) err('We could not find an application with that reference number and email.');
+    var docs = docsFor(await appDocs(), a.category, a.bizForm);
+    return { application: { ref: a.ref, businessName: a.businessName, category: a.category, categoryLabel: (APPLY_CATS[a.category] || {}).label || a.type, subType: a.subType || '', town: a.town, submitted: a.submitted || a.created,
+      status: APPLY_STATE[a.status] || a.status, step: ['New', 'Contacted', 'Changes requested', 'Approved'].indexOf(a.status), needInfo: a.status === 'Changes requested' ? (a.needInfo || { items: [], note: a.changeNote || '' }) : null,
+      rejectReason: a.status === 'Rejected' ? (a.rejectReason || '') : '', docs: docs.map(function (d) { var r = (a.docReview || {})[d.key]; return { key: d.key, label: d.label, sent: !!(a.docs || {})[d.key], status: r ? r.status : '' }; }) } };
+  };
+
+  /* Super Admin: the document list for applications (shown in Phase 3 settings) */
+  A.adminAppDocs = async function (p) { await auth(p.token, 'super'); return { docs: await appDocs(), defaults: APP_DOCS_DEFAULT, cats: APPLY_CATS }; };
+  A.adminAppDocsSave = async function (p) {
+    var who = await auth(p.token, 'super'); if (!Array.isArray(p.docs) || !p.docs.length || p.docs.length > 30) err('Add between 1 and 30 documents.');
+    var seen = {}, list = p.docs.map(function (d) { var key = String(d.key || slug(d.label || '')).replace(/[^a-z0-9_]/g, '').slice(0, 30), label = str(d.label, 120);
+      if (!key || label.length < 3) err('Every document needs a name.'); if (seen[key]) err('Two documents have the same key: ' + key); seen[key] = 1;
+      var cats = d.cats === 'all' || !Array.isArray(d.cats) ? 'all' : d.cats.filter(function (x) { return APPLY_CATS[x]; }); if (Array.isArray(cats) && !cats.length) err('Choose at least one category for ' + label + '.');
+      return { key: key, label: label, cats: cats, req: !!d.req, hint: str(d.hint, 200) }; });
+    await env.db.kvPut('appdocs', list);
+    await event('admin', (who.name || 'Super Admin') + ' changed the application document list', ['super'], '', '', [], '', '', who.email);
+    return { docs: list };
+  };
