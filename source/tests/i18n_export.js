@@ -1,7 +1,7 @@
 /* Writes docs/onboarding-filipino-review.md: every English / Filipino pair in the setup wizard, for review. Run: node tests/i18n_export.js */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ctx = { window: { addEventListener() { } }, navigator: {}, localStorage: { getItem: () => null, setItem() { } }, $: () => null, esc: s => s, ic: () => '', console }; vm.createContext(ctx);
-vm.runInContext(['i18n.js', 'onboard_engine.js', 'onboard_stays.js', 'onboard_rentals.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/' + f), 'utf8')).join('\n') + ';this.I18N=I18N;this.OB_CFGS=OB_CFGS;this.OB_PAYOUT=OB_PAYOUT;', ctx);
+vm.runInContext(['i18n.js', 'onboard_engine.js', 'onboard_stays.js', 'onboard_rentals.js', 'onboard_tours.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/' + f), 'utf8')).join('\n') + ';this.I18N=I18N;this.OB_CFGS=OB_CFGS;this.OB_PAYOUT=OB_PAYOUT;', ctx);
 const rows = [], cell = s => String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 Object.keys(ctx.I18N.en).forEach(k => rows.push(['Wizard', k, ctx.I18N.en[k], ctx.I18N.fil[k] || '⚠ missing']));
 Object.keys(ctx.OB_PAYOUT).forEach(k => rows.push(['Payout schedule', k, ctx.OB_PAYOUT[k].en, ctx.OB_PAYOUT[k].fil]));

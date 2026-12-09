@@ -369,10 +369,31 @@
     var ret = d.sameReturn === false ? str(d.ret, 200) : ''; if (d.sameReturn === false && ret.length < 3) err('Enter where renters return the vehicle.');
     z.rentalPickup = pick; z.rentalPickupAt = geoOf(d.pickupAt); z.rentalReturn = ret; if (!ret) delete z.rentalReturnAt;
   }
+  var TINC_EN = { boat: 'Boat and fuel', guide: 'Local guide', lunch: 'Lunch', snacks: 'Snacks and drinking water', snorkel: 'Snorkel gear', vest: 'Life vests', fees: 'Entrance and environmental fees', pickup: 'Pick-up from your stay', photos: 'Photos of your trip' };
+  var TOUR_LANGS = ['English', 'Filipino', 'Romblomanon', 'Onhan', 'Asi', 'Hiligaynon'], TOUR_DUR = [1, 2, 3, 4, 6, 8, 24];
+  function tourFromDraft(it, d, z) {
+    var dur = +d.durationHours; if (TOUR_DUR.indexOf(dur) < 0) err('Choose how long it takes.');
+    var times = (Array.isArray(d.times) ? d.times : []).filter(function (x) { return /^\d{2}:\d{2}$/.test(x); }); if (!times.length) err('Choose at least one start time.');
+    var langs = (Array.isArray(d.langs) ? d.langs : []).filter(function (x) { return TOUR_LANGS.indexOf(x) >= 0; }); if (!langs.length) err('Choose at least one language.');
+    if (str(d.desc).length < 50) err('Describe the experience in at least 50 characters.');
+    var inc = (Array.isArray(d.inc) ? d.inc : []).filter(function (k) { return TINC_EN[k]; }), group = d.priceType === 'group', f = { name: d.name, category: d.category === 'activity' ? 'activity' : 'tour', location: d.location, desc: d.desc,
+      includes: inc.map(function (k) { return TINC_EN[k]; }).join(', '), excludes: d.excludes || '', bring: d.bring || '', times: times, durationHours: dur, seats: d.seats, minPax: d.minPax || 1, languages: langs.join(', '), standalone: true };
+    if (['person', 'group'].indexOf(d.priceType) < 0) err('Choose per person or per group.');
+    if (group) { var gr = +d.groupRate; if (!(gr >= 100 && gr <= 500000)) err('Set the price for the whole group (₱100 or more).'); f.rateUnit = 'group'; f.maxPax = d.maxPax; f.tickets = null; }
+    else { var ad = +d.adult; if (!(ad >= 50 && ad <= 100000)) err('Set the adult price (₱50 or more).'); var ch = d.child === '' || d.child == null ? null : +d.child; if (ch != null && !(ch >= 0 && ch <= 100000)) err('The child price must be ₱0 or more.');
+      f.rateUnit = 'person'; f.maxPax = Math.min(200, Math.max(+d.seats || 1, 1));
+      f.tickets = ch != null || d.infantFree ? [{ name: 'Adult', rate: ad }].concat(ch != null ? [{ name: 'Child (3-11)', rate: ch }] : [], d.infantFree ? [{ name: 'Infant (under 3)', rate: 0, noSeat: true }] : []) : null; }
+    if (['flexible', 'moderate', 'strict'].indexOf(d.cancelPolicy) < 0) err('Choose a cancellation policy.');
+    if (+d.minPax > +(group ? d.maxPax : d.seats)) err('The smallest group is more than the ' + (group ? 'largest group.' : 'seats.'));
+    tourContent(it, f, true); if (!f.tickets) { delete it.tickets; it.rate = Math.round(group ? +d.groupRate : +d.adult); }
+    if (it.minPax > it.seats) err('The smallest group is more than the seats.');
+    tourCheck(it); it.inclKeys = inc; it.meetAt = geoOf(d.meetAt) || null; it.photos = photoList(d.photos, 3, 15); it.photo = it.photos[0];
+    z.cancelPolicy = d.cancelPolicy;   /* refunds for every experience of the business follow it */
+  }
   A.mDraftSubmitListing = async function (p) {
     var who = await auth(p.token, 'manager'), k = String(p.category || ''), d = p.data || {}, cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
     var allowed = z.approvedCategories || [((z.onboarding || {}).category) || '']; if (allowed.indexOf(k) < 0) err('Your business is not approved for this category yet.');
-    var LK = { stay: { list: cat.stays, price: 'rate', word: 'stays', build: function (it) { stayFromDraft(it, d); } }, rental: { list: cat.rentals.units, price: 'dailyRate', word: 'vehicles', build: function (it) { unitFromDraft(it, d, z); } } }[k];
+    var LK = { stay: { list: cat.stays, price: 'rate', word: 'stays', build: function (it) { stayFromDraft(it, d); } }, rental: { list: cat.rentals.units, price: 'dailyRate', word: 'vehicles', build: function (it) { unitFromDraft(it, d, z); } }, tour: { list: cat.tours, price: 'rate', word: 'experiences', build: function (it) { tourFromDraft(it, d, z); } } }[k];
     if (!LK) err('This setup is not ready yet.');
     /* reuse the empty placeholder created at approval, else add a new listing */
     var it = LK.list.filter(function (x) { return x.bizId === who.bizId && !x.state && x.active === false && !(x[LK.price] > 0) && !x.photo && !(x.photos || []).length; })[0], isNew = !it;
@@ -383,7 +404,7 @@
     var est = bizEstablished(cat, who.bizId); if (est) { delete it.state; it.active = true; } else { it.state = 'review'; it.submitted = now(); delete it.reviewNote; it.active = false; }
     z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: k === 'rental' ? 'unit' : k, id: it.id } }); await env.db.kvPut('catalog', cat);
     var D = await draftsAll(); if (D[who.bizId]) { delete D[who.bizId][k]; await env.db.kvPut('obdrafts', D); }
-    await audit(who, 'onboarding.listing', { kind: 'listing', id: it.id, name: it.name }, (k === 'rental' ? 'Vehicle ' + it.name + ' (₱' + it.dailyRate + '/day, ' : 'Stay ' + it.name + ' (₱' + it.rate + '/night, ') + it.photos.length + ' photos) ' + (it.state === 'review' ? 'sent for review' : 'published'));
+    await audit(who, 'onboarding.listing', { kind: 'listing', id: it.id, name: it.name }, (k === 'rental' ? 'Vehicle ' + it.name + ' (₱' + it.dailyRate + '/day, ' : k === 'tour' ? 'Experience ' + it.name + ' (₱' + it.rate + '/' + it.rateUnit + ', ' : 'Stay ' + it.name + ' (₱' + it.rate + '/night, ') + it.photos.length + ' photos) ' + (it.state === 'review' ? 'sent for review' : 'published'));
     await event('listing', who.name + (it.state === 'review' ? ' sent a new listing for approval: ' : ' added a new listing: ') + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, it.state === 'review' ? ['super'] : [], it.state === 'review' ? 'New listing to review: ' + it.name : '', it.state === 'review' ? z.name + ' sent "' + it.name + '" from the setup wizard.\n\nReview it in Super Admin → Applications → New listings.' : '', who.email);
     return { listing: it, onboarding: z.onboarding, review: it.state === 'review' };
   };

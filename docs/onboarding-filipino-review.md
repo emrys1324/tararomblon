@@ -247,3 +247,87 @@ Generated from the app (`node source/tests/i18n_export.js`). Correct the Filipin
 | rental | price.steps.needs.options.4.1 | Local address | Lokal na address |
 | rental | price.steps.review.title | Check your vehicle | Suriin ang sasakyan mo |
 | rental | price.steps.review.help | Tap any line to change it. We check every new listing before it goes live, usually within 1 business day. | I-tap ang kahit anong linya para baguhin. Sinusuri namin ang bawat bagong listing bago ito lumabas, kadalasan sa loob ng 1 araw. |
+| tour | submit | Send my experience for review | Ipasa ang experience para masuri |
+| tour | exp.title | Your experience | Ang iyong experience |
+| tour | exp.steps.intro.title | Now, your first experience | Ngayon, ang una mong experience |
+| tour | exp.steps.intro.help | Set up one tour or activity. Packages, add-ons and more departures can be added later in your hub. | Mag-set up ng isang tour o activity. Puwedeng idagdag mamaya sa hub ang mga package, add-on at iba pang oras. |
+| tour | exp.steps.intro.points.0 | What guests will do | Ano ang gagawin ng mga bisita |
+| tour | exp.steps.intro.points.1 | When and where | Kailan at saan |
+| tour | exp.steps.intro.points.2 | Price, inclusions and cancellation | Presyo, kasama at pagkansela |
+| tour | exp.steps.kind.title | Is it a tour or an activity? | Tour ba ito o activity? |
+| tour | exp.steps.kind.short | Kind | Uri |
+| tour | exp.steps.kind.options.0.1 | Guided tour | Guided tour |
+| tour | exp.steps.kind.options.0.3 | You take guests somewhere, e.g. island hopping | Dadalhin mo ang bisita, hal. island hopping |
+| tour | exp.steps.kind.options.1.1 | Activity | Activity |
+| tour | exp.steps.kind.options.1.3 | Guests do something with you, e.g. diving, kayaking, a class | May gagawin ang bisita kasama mo, hal. diving, kayaking, klase |
+| tour | exp.steps.name.title | Give it a name | Bigyan ito ng pangalan |
+| tour | exp.steps.name.short | Name | Pangalan |
+| tour | exp.steps.name.placeholder | e.g. Bonbon Beach island hopping | hal. Bonbon Beach island hopping |
+| tour | exp.steps.photos.title | Add photos | Magdagdag ng mga larawan |
+| tour | exp.steps.photos.short | Photos | Mga larawan |
+| tour | exp.steps.photos.help | At least 3: the places, the boat or gear, and guests having fun. The first one is the cover. | Hindi bababa sa 3: ang mga lugar, ang bangka o gamit, at mga bisitang nag-eenjoy. Ang una ang cover. |
+| tour | exp.steps.desc.title | What will guests do? | Ano ang gagawin ng mga bisita? |
+| tour | exp.steps.desc.short | Description | Paglalarawan |
+| tour | exp.steps.desc.help | Walk them through it: where you go, what they see, what makes it special. | Ikuwento ang buong biyahe: saan pupunta, ano ang makikita, ano ang espesyal. |
+| tour | when.title | When and where | Kailan at saan |
+| tour | when.steps.dur.title | How long does it take? | Gaano ito katagal? |
+| tour | when.steps.dur.short | Duration | Tagal |
+| tour | when.steps.dur.options.0.1 | 1 hour | 1 oras |
+| tour | when.steps.dur.options.1.1 | 2 hours | 2 oras |
+| tour | when.steps.dur.options.2.1 | 3 hours | 3 oras |
+| tour | when.steps.dur.options.3.1 | 4 hours | 4 oras |
+| tour | when.steps.dur.options.4.1 | 6 hours | 6 oras |
+| tour | when.steps.dur.options.5.1 | Full day (8 hours) | Buong araw (8 oras) |
+| tour | when.steps.dur.options.6.1 | Overnight | Magdamag |
+| tour | when.steps.times.title | What time does it start? | Anong oras ito nagsisimula? |
+| tour | when.steps.times.short | Start times | Oras ng simula |
+| tour | when.steps.times.help | Choose every daily start time. You can close or add departures for single days later. | Piliin lahat ng oras ng simula araw-araw. Puwedeng isara o dagdagan ang isang araw mamaya. |
+| tour | when.steps.size.title | How many guests per departure? | Ilang bisita bawat alis? |
+| tour | when.steps.size.short | Guests | Bisita |
+| tour | when.steps.size.fields.0.label | Seats per departure | Upuan bawat alis |
+| tour | when.steps.size.fields.1.label | Smallest group you will go with | Pinakamaliit na grupo |
+| tour | when.steps.meet.title | Where do guests meet you? | Saan ka sasalubungin ng mga bisita? |
+| tour | when.steps.meet.short | Meeting point | Tagpuan |
+| tour | when.steps.meet.fields.0.label | Meeting point | Tagpuan |
+| tour | when.steps.meet.fields.1.label | Pin it on the map | I-pin sa mapa |
+| tour | when.steps.langs.title | Which languages do you speak with guests? | Anong wika ang ginagamit mo sa bisita? |
+| tour | when.steps.langs.short | Languages | Wika |
+| tour | price.title | Price and policy | Presyo at patakaran |
+| tour | price.steps.ptype.title | How do you charge? | Paano ka sumisingil? |
+| tour | price.steps.ptype.short | Pricing | Presyo |
+| tour | price.steps.ptype.options.0.1 | Per person (joiners welcome) | Bawat tao (puwede ang joiners) |
+| tour | price.steps.ptype.options.1.1 | Per group (private trip) | Bawat grupo (pribadong biyahe) |
+| tour | price.steps.prices.title | Set your price | Itakda ang presyo |
+| tour | price.steps.prices.short | Price | Presyo |
+| tour | price.steps.prices.help | Our commission is taken from this. | Dito kukunin ang komisyon namin. |
+| tour | price.steps.prices.fields.0.label | Adult | Adult |
+| tour | price.steps.prices.fields.1.label | Child, 3 to 11 years (leave empty if same as adult) | Bata, 3 hanggang 11 taon (iwang blangko kung pareho sa adult) |
+| tour | price.steps.prices.fields.2.label | Babies under 3 join free (no seat) | Libre ang baby na wala pang 3 taon (walang upuan) |
+| tour | price.steps.prices.fields.3.label | Price for the whole group | Presyo para sa buong grupo |
+| tour | price.steps.prices.fields.4.label | Largest group | Pinakamalaking grupo |
+| tour | price.steps.incl.title | What's included? | Ano ang kasama? |
+| tour | price.steps.incl.short | Included | Kasama |
+| tour | price.steps.incl.fields.0.options.0.1 | Boat and fuel | Bangka at gasolina |
+| tour | price.steps.incl.fields.0.options.1.1 | Local guide | Lokal na guide |
+| tour | price.steps.incl.fields.0.options.2.1 | Lunch | Tanghalian |
+| tour | price.steps.incl.fields.0.options.3.1 | Snacks and drinking water | Meryenda at inuming tubig |
+| tour | price.steps.incl.fields.0.options.4.1 | Snorkel gear | Gamit sa snorkeling |
+| tour | price.steps.incl.fields.0.options.5.1 | Life vests | Life vest |
+| tour | price.steps.incl.fields.0.options.6.1 | Entrance and environmental fees | Entrance at environmental fee |
+| tour | price.steps.incl.fields.0.options.7.1 | Pick-up from your stay | Sundo sa tinutuluyan |
+| tour | price.steps.incl.fields.0.options.8.1 | Photos of your trip | Mga litrato ng biyahe |
+| tour | price.steps.incl.fields.1.label | Not included | Hindi kasama |
+| tour | price.steps.incl.fields.1.placeholder | e.g. Drinks, tips | hal. Inumin, tip |
+| tour | price.steps.incl.fields.2.label | What to bring | Ano ang dadalhin |
+| tour | price.steps.incl.fields.2.placeholder | e.g. Sunscreen, towel, extra clothes | hal. Sunscreen, tuwalya, pamalit |
+| tour | price.steps.policy.title | Cancellation policy | Patakaran sa pagkansela |
+| tour | price.steps.policy.short | Cancellation | Pagkansela |
+| tour | price.steps.policy.help | Refunds are paid automatically by these rules. If you cancel (weather, safety), guests always get a full refund or a free move. | Awtomatikong ibinabalik ang bayad ayon dito. Kung ikaw ang magkansela (panahon, kaligtasan), laging buong refund o libreng paglipat ang bisita. |
+| tour | price.steps.policy.options.0.1 | Flexible | Flexible |
+| tour | price.steps.policy.options.0.3 | Full refund up to 24 hours before the activity starts. | Buong refund hanggang 24 oras bago magsimula. |
+| tour | price.steps.policy.options.1.1 | Moderate | Moderate |
+| tour | price.steps.policy.options.1.3 | Full refund up to 3 days before. 50% refund after that. | Buong refund hanggang 3 araw bago. 50% refund pagkatapos noon. |
+| tour | price.steps.policy.options.2.1 | Strict | Strict |
+| tour | price.steps.policy.options.2.3 | Full refund up to 7 days before. No refund after that. | Buong refund hanggang 7 araw bago. Walang refund pagkatapos noon. |
+| tour | price.steps.review.title | Check your experience | Suriin ang experience mo |
+| tour | price.steps.review.help | Tap any line to change it. We check every new listing before it goes live, usually within 1 business day. | I-tap ang kahit anong linya para baguhin. Sinusuri namin ang bawat bagong listing bago ito lumabas, kadalasan sa loob ng 1 araw. |

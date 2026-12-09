@@ -2396,5 +2396,34 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const bk = DB.kv.find(k => k.key === 'catalog').value.rentals.units.find(x => x.id === r2.listing.id);
     assert(bk && bk.fuel === 'None' && !bk.plate && !bk.transmission && !DB.kv.find(k => k.key === 'catalog').value.businesses.find(b => b.id === 'jun-rentals').rentalPickupAt, 'a bicycle needs no plate or licence; a map pin outside Romblon is ignored');
   }
+  console.log('Setup wizard: Things to do → the real experience with tickets, departures and cancellation policy');
+  { const E = 'ana@sibuyan.ph', up = async k => (await ok('applyUpload', { email: E, key: k, dataUrl: IMG })).upId, docs = {};
+    for (const k of ['id', 'permit', 'registration', 'bir']) docs[k] = await up(k);
+    const ref = (await ok('applySubmit', { application: { category: 'tour', subType: 'Trekking / hiking', town: 'Magdiwang', barangay: 'Poblacion', businessName: 'Sibuyan Trails', bizForm: 'dti', size: '2-5', description: 'Guided treks to Cantingas River and the falls of Mt. Guiting-Guiting.', contactName: 'Ana Lim', phone: '09191234567', email: E, docs, terms: true, consent: true } })).ref;
+    const ap = DB.applications.map(x => x.data).find(x => x.ref === ref); for (const k of Object.keys(ap.docs)) await ok('adminAppDoc', { token: admin, id: ap.id, key: k, op: 'ok' });
+    let n0 = MAILS.length; await ok('adminApproveApplication', { token: admin, id: ap.id, bizId: 'sibuyan-trails', type: 'Tour', platformFee: { type: 'percent', value: 15 }, managerEmail: E, managerName: 'Ana Lim', payoutSchedule: 'twice' });
+    const it = (MAILS.slice(n0).find(m => m.to[0] === E).text.match(/#invite=([a-f0-9]+)/) || [])[1];
+    const L = await ok('inviteAccept', { token: it, password: 'trails2026', password2: 'trails2026' }), B = { token: L.token, biz: 'sibuyan-trails' };
+    await ok('mDraftSubmitProfile', Object.assign({ data: { description: 'Guided treks to Cantingas River and the falls of Mt. Guiting-Guiting, with local guides.', phone: '09191234567', payMethod: 'bank', bankName: 'Landbank', accountName: 'Sibuyan Trails', accountNo: '1234-5678-90' } }, B));
+    const P = []; for (let i = 0; i < 3; i++) P.push((await ok('mDraftPhoto', Object.assign({ dataUrl: IMG }, B))).url);
+    const d = { category: 'tour', name: 'Cantingas River trek', photos: P, desc: 'A half-day trek through the forest to the clear pools of Cantingas River, with a swim and lunch by the water.', durationHours: '4', times: ['07:00', '13:00', 'bad'], seats: 12, minPax: 2,
+      location: 'Magdiwang town plaza', meetAt: { name: 'Plaza', lat: 12.4846, lng: 122.5131 }, langs: ['English', 'Filipino', 'Klingon'], priceType: 'person', adult: 1200, child: 800, infantFree: true, inc: ['guide', 'lunch', 'fees', 'x'], excludes: 'Tips', bring: 'Water shoes', cancelPolicy: 'strict' };
+    await fails('mDraftSubmitListing', Object.assign({ category: 'tour', data: Object.assign({}, d, { times: [] }) }, B), /start time/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'tour', data: Object.assign({}, d, { minPax: 20 }) }, B), /smallest group/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'tour', data: Object.assign({}, d, { cancelPolicy: 'never' }) }, B), /cancellation policy/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'tour', data: Object.assign({}, d, { adult: 10 }) }, B), /adult price/);
+    const r = await ok('mDraftSubmitListing', Object.assign({ category: 'tour', data: d }, B));
+    let cat = DB.kv.find(k => k.key === 'catalog').value, t = cat.tours.find(x => x.id === r.listing.id), z = cat.businesses.find(b => b.id === 'sibuyan-trails');
+    assert(r.review && t.state === 'review' && t.id === 'sibuyan-trails' && cat.tours.filter(x => x.bizId === 'sibuyan-trails').length === 1, 'experience fills in the placeholder made at approval and waits for review');
+    assert(t.times === '07:00,13:00' && t.durationHours === 4 && t.seats === 12 && t.minPax === 2 && t.languages === 'English, Filipino' && t.location === 'Magdiwang town plaza' && t.meetAt.lat === 12.4846, 'departures, duration, seats, languages and meeting point saved');
+    assert(t.tickets.length === 3 && t.tickets[0].rate === 1200 && t.tickets[1].rate === 800 && t.tickets[2].noSeat && t.rate === 1200 && t.rateUnit === 'person', 'adult, child and free infant tickets; card price from the adult ticket');
+    assert(t.includes === 'Local guide, Lunch, Entrance and environmental fees' && t.excludes === 'Tips' && t.bring === 'Water shoes' && t.photos.length === 3 && t.photo === P[0], 'inclusions, exclusions, what to bring and photos saved');
+    assert(z.cancelPolicy === 'strict' && Rules.tourRefundPct(z.cancelPolicy, 100) === 0 && Rules.tourRefundPct(z.cancelPolicy, 200) === 100, 'business cancellation policy set: refunds follow it');
+    const q = Pricing.tourFrom ? Pricing.tourFrom(t) : null; assert(!q || q.rate === 1200, 'customer "from" price matches');
+    /* a private trip priced per group */
+    const r2 = await ok('mDraftSubmitListing', Object.assign({ category: 'tour', data: Object.assign({}, d, { name: 'Private Guiting-Guiting summit', priceType: 'group', groupRate: 9000, maxPax: 6, seats: 6, minPax: 1, durationHours: '24' }) }, B));
+    cat = DB.kv.find(k => k.key === 'catalog').value; const g = cat.tours.find(x => x.id === r2.listing.id);
+    assert(g.rateUnit === 'group' && g.rate === 9000 && g.maxPax === 6 && !g.tickets && g.durationHours === 24, 'a private trip is priced per group with a group size');
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });
