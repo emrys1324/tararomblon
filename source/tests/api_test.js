@@ -2363,7 +2363,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(mine.length === 1 && st.id === 'lia-homestay', 'the empty placeholder made at approval is filled in, not duplicated');
     assert(/Wi-Fi, Air-conditioning, Breakfast included/.test(st.amenities) && !/hacker/.test(st.amenities) && /No smoking inside\nQuiet hours/.test(st.houseRules) && /rinse sand/.test(st.houseRules), 'amenities and house rules saved as text guests can read; unknown values ignored');
     assert(cat.businesses.find(b => b.id === 'lia-homestay').onboarding.listingSubmitted && MAILS.slice(n0).some(m => /New listing to review: Garden room/.test(m.subject)), 'Super Admin is emailed the new listing to review');
-    assert(!(await ok('mDraft', Object.assign({ category: 'stay' }, B))).draft, 'stay draft cleared after sending');
+    assert((await ok('mDraft', Object.assign({ category: 'stay' }, B))).draft.sent, 'the sent answers are kept (marked sent) in case changes are asked');
     assert(!(await ok('getCatalog', {})).catalog.stays.find(x => x.id === st.id).active, 'not visible to travellers until approved');
   }
   console.log('Setup wizard: Vehicle rentals → the real rental unit and pick-up spot, sent for review');
@@ -2456,6 +2456,38 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     cat = DB.kv.find(k => k.key === 'catalog').value; F = cat.foods.find(x => x.bizId === 'kape-looc');
     assert(!F.state && !F.hidden && F.open && F.approved && !F.name && cat.businesses.find(b => b.id === 'kape-looc').established, 'approved: the store is live for customers');
     await fails('mDraftSubmitListing', Object.assign({ category: 'food', data: d }, B), /already live/);
+  }
+  console.log('Listing review loop: changes → wizard reopens with the answers → sent again → live (emails); another category');
+  { const E = 'lia@poctoy.ph', B = { token: (await ok('merchantLogin', { email: E, password: 'poctoy2026' })).token, biz: 'lia-homestay' }, st = () => DB.kv.find(k => k.key === 'catalog').value.stays.find(x => x.id === 'lia-homestay'), z = () => DB.kv.find(k => k.key === 'catalog').value.businesses.find(b => b.id === 'lia-homestay');
+    let n0 = MAILS.length; await ok('adminReviewListing', { token: admin, kind: 'stay', id: 'lia-homestay', approve: false, note: 'Please add a photo of the bathroom.' });
+    const ch = MAILS.slice(n0).find(m => m.to[0] === E);
+    assert(ch && /Changes needed: Garden room/.test(ch.subject) && /bathroom/.test(ch.text) && /#setup=stay/.test(ch.text) && /Fix my listing/.test(ch.html), '"changes needed" email with the note and a link back to the setup');
+    assert(st().state === 'draft' && !z().onboarding.listingSubmitted && z().onboarding.changes.note === 'Please add a photo of the bathroom.', 'the listing goes back to the merchant');
+    const dr = await ok('mDraft', Object.assign({ category: 'stay' }, B));
+    assert(dr.draft && dr.draft.data.name === 'Garden room with sea view' && dr.draft.data.rate === 1800 && dr.changes.note && dr.listingState === 'draft', 'the wizard reopens with every answer and the note');
+    const P = dr.draft.data.photos.concat([(await ok('mDraftPhoto', Object.assign({ dataUrl: IMG }, B))).url]);
+    const r = await ok('mDraftSubmitListing', Object.assign({ category: 'stay', data: Object.assign({}, dr.draft.data, { photos: P, rate: 1900 }) }, B));
+    assert(r.listing.id === 'lia-homestay' && st().state === 'review' && st().photos.length === 6 && st().rate === 1900 && !z().onboarding.changes && DB.kv.find(k => k.key === 'catalog').value.stays.filter(x => x.bizId === 'lia-homestay').length === 1, 'sent again: the same listing is updated, back in review, no duplicate');
+    n0 = MAILS.length; await ok('adminReviewListing', { token: admin, kind: 'stay', id: 'lia-homestay', approve: true });
+    const lv = MAILS.slice(n0).find(m => m.to[0] === E);
+    assert(lv && /Your listing is live: Garden room/.test(lv.subject) && st().active && !st().state && z().onboarding.status === 'done' && z().established, 'approved: "your listing is live" email, setup done');
+    assert((await ok('adminAudit', { token: admin, q: 'listing.' })).audit.some(e => e.action === 'listing.changes') , 'review decisions are in the audit log');
+    /* another category for an existing business */
+    const J = 'jun@ride.ph', JB = { token: (await ok('merchantLogin', { email: J, password: 'scooter2026' })).token, biz: 'jun-rentals' };
+    const mc = await ok('mCategories', JB); assert(mc.have.join() === 'rental' && mc.docs.some(d => d.key === 'sanitary'), 'the merchant sees what they list now and the category documents');
+    await fails('mApplyCategory', Object.assign({ category: 'rental', subType: 'Car / van', description: 'More scooters and cars for rent.' }, JB), /already lists/);
+    await fails('mApplyCategory', Object.assign({ category: 'food', subType: 'Café', description: 'A small café beside our shop.' }, JB), /Upload your Sanitary permit/);
+    n0 = MAILS.length; const ac = await ok('mApplyCategory', Object.assign({ category: 'stay', subType: 'Homestay', description: 'Two rooms above the rental shop for riders.' }, JB));
+    assert(/^TR-APP-/.test(ac.ref) && MAILS.slice(n0).some(m => m.to[0] === J && /We received your application/.test(m.subject)), 'request sent with a reference number and a "received" email');
+    await fails('mApplyCategory', Object.assign({ category: 'stay', subType: 'Homestay', description: 'Two rooms above the rental shop for riders.' }, JB), /DUPLICATE:.*already applied for Stays/);
+    const aa = DB.applications.map(x => x.data).find(x => x.ref === ac.ref); assert(aa.addTo === 'jun-rentals' && !Object.keys(aa.docs).length, 'saved as an "add a category" request, no repeated documents');
+    n0 = MAILS.length; const ap = await ok('adminApproveApplication', { token: admin, id: aa.id });
+    const zc = () => DB.kv.find(k => k.key === 'catalog').value.businesses.find(b => b.id === 'jun-rentals'), cm = MAILS.slice(n0).find(m => m.to[0] === J);
+    assert(ap.added === 'stay' && zc().approvedCategories.join() === 'rental,stay' && zc().onboarding.category === 'stay' && zc().onboarding.profileDone && DB.kv.find(k => k.key === 'catalog').value.businesses.filter(b => b.id.indexOf('jun') === 0).length === 1, 'approved: the category is added to the same business (no new business, profile kept)');
+    assert(cm && /can now list Stays/.test(cm.subject) && /#setup=stay/.test(cm.text), 'the merchant is emailed a link to set up the stay');
+    const P2 = []; for (let i = 0; i < 5; i++) P2.push((await ok('mDraftPhoto', Object.assign({ dataUrl: IMG }, JB))).url);
+    const r2 = await ok('mDraftSubmitListing', Object.assign({ category: 'stay', data: { propertyType: 'Room', name: 'Room above the shop', location: 'Poblacion, San Agustin', maxGuests: 2, beds: 1, amen: ['wifi'], photos: P2, desc: 'A simple clean room above our rental shop, five minutes from the port.', rate: 900, instantBook: 'instant', checkInTime: '2:00 PM', checkOutTime: '12:00 NN' } }, JB));
+    assert(r2.listing.id.indexOf('jun-rentals-stay-') === 0 && r2.review, 'the new stay fills the placeholder and goes to review');
   }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

@@ -1423,3 +1423,7 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .obldel{grid-column:1/4;justify-self:end;font-size:13px;display:inline-flex;align-items:center;gap:3px;color:#b42318}
 .obprevit{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--marble-2)}.obprevit img,.obprevit span{width:48px;height:48px;border-radius:10px;object-fit:cover;background:var(--marble-2)}.obprevit small{display:block;color:var(--mute)}
 .oblrow .field:nth-child(5){grid-column:2/4}
+.obban{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:0 0 12px;border-radius:14px;background:#fff4e8;border:1.5px solid #f3c08d}.obban div{flex:1;min-width:0}.obban b{display:block;color:var(--navy)}.obban span{font-size:13px;color:#6b4a1d}
+.obban.wait{background:#eef3fb;border-color:#b8c8e6}.obban.wait span{color:var(--mute)}.obban.add{background:#fff;border-color:var(--line)}.obban.add span{color:var(--mute)}.obban .link{padding:4px}
+.obwchg{margin:0 0 12px}
+.apply #acBack .ic{transform:scaleX(-1)}

@@ -36,6 +36,7 @@ async function start(token, me) {
   /* new business, setup not finished: the setup wizard first ("Save & exit" goes to the hub for this session) */
   const zb = (CAT.businesses || []).find(b => b.id === cur.bizId), obk = 'tr_obskip_' + cur.bizId;
   let skipped = false; try { skipped = !!sessionStorage.getItem(obk); } catch (e) { }
+  const su = /[#&]setup=(stay|rental|tour|food)/.exec(location.hash); if (su) { try { history.replaceState(null, '', location.pathname); sessionStorage.removeItem(obk); skipped = false; } catch (e) { } }
   const ob = zb && zb.onboarding, obCat = ob && ob.category, obNext = !ob || ob.status !== 'pending' ? '' : !ob.profileDone ? 'profile' : !ob.listingSubmitted && typeof OB_CFGS !== 'undefined' && OB_CFGS[obCat] ? obCat : '';
   if (cur.role === 'manager' && obNext && !skipped && typeof obWizard === 'function') {
     MP.token = token; const me0 = me;
@@ -69,7 +70,7 @@ async function reload(quiet) {
   } catch (x) { toast(x.message); if (/sign in/i.test(x.message)) signOutStaff(); }
   loading(false);
 }
-function render() { render0(); adminBanner(); }
+function render() { render0(); adminBanner(); if (typeof obBanner === 'function') obBanner(); }
 /* paused or suspended by Tara Romblon: say so on every page */
 function adminBanner() { const z = (CAT.businesses || []).find(b => b.id === (MP.me || {}).bizId), ph = document.getElementById('phero') || document.getElementById('pbody'); if (!z || !z.adminStatus || !ph || document.getElementById('admBan')) return;
   ph.insertAdjacentHTML('afterbegin', `<div class="unote bad" id="admBan"><b>Your store is ${esc(z.adminStatus)} by Tara Romblon</b>Customers can't see or order from it right now. Reason: ${esc(z.adminReason || 'see your notifications')}. Message Tara Romblon to reopen it.</div>`); }

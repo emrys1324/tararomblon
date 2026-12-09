@@ -60,7 +60,7 @@ async function obWizard(key, ctx, onExit) {
   const cfg = OB_CFGS[key]; if (!cfg) return toast('This setup is not ready yet.');
   Object.assign(OBW, { key, cfg, ctx: ctx || {}, onExit: onExit || null, d: {}, i: 0, updated: '' });
   let server = null; loading(true, '…');
-  try { const r = await api('mDraft', { token: ctx.token, category: key }); server = r.draft; OBW.ctx.prefill = Object.assign({}, r.prefill || {}, ctx.prefill || {}); OBW.ctx.status = r.status || {}; } catch (x) { OBW.ctx.prefill = OBW.ctx.prefill || {}; }
+  try { const r = await api('mDraft', { token: ctx.token, category: key }); server = r.draft; OBW.ctx.prefill = Object.assign({}, r.prefill || {}, ctx.prefill || {}); OBW.ctx.status = r.status || {}; OBW.ctx.changes = r.changes || null; OBW.ctx.listingState = r.listingState || ''; } catch (x) { OBW.ctx.prefill = OBW.ctx.prefill || {}; }
   OBW.ctx.businessName = OBW.ctx.businessName || OBW.ctx.prefill.businessName || ''; OBW.ctx.vars = { biz: OBW.ctx.businessName, payout: tx(OB_PAYOUT[OBW.ctx.prefill.payoutKey]) || OBW.ctx.prefill.payout || '' };
   loading(false);
   let local = null; try { local = JSON.parse(localStorage.getItem(obwLocalKey()) || 'null'); } catch (e) { }
@@ -109,6 +109,7 @@ function obwDraw(err) {
     <div class="obwtop"><button class="link" type="button" id="obwX">${ic('x', 16)} ${t('saveExit')}</button><span class="obwst" id="obwSt" role="status"></span><div class="obwlang" role="group" aria-label="${t('lang')}"><button type="button" class="${LANG === 'en' ? 'on' : ''}" data-lang="en">EN</button><button type="button" class="${LANG === 'fil' ? 'on' : ''}" data-lang="fil">FIL</button></div></div>
     <div class="obwphases" aria-hidden="true">${OBW.cfg.phases.map((x, i) => `<span class="${i < P.phase ? 'done' : i === P.phase ? 'on' : ''}"><i style="width:${i < P.phase ? 100 : i === P.phase ? Math.max(4, Math.round(100 * (S.filter((y, k) => y.phase === i && k <= OBW.i).length) / Math.max(1, S.filter(y => y.phase === i).length))) : 0}%"></i></span>`).join('')}</div>
     <p class="obwmeta">${t('phase', { n: s.phase + 1 })} · ${esc(tx(ph.title))} · ${t('stepOf', { n: P.n, m: P.m })}</p>
+    ${OBW.ctx.changes ? `<div class="unote bad obwchg"><b>${esc(tx({ en: 'Changes requested by Tara Romblon', fil: 'May ipinababago ang Tara Romblon' }))}</b>${esc(OBW.ctx.changes.note)}</div>` : ''}
     <h2 class="obwq" tabindex="-1">${esc(tx(s.title, OBW.ctx.vars))}</h2>${s.help ? `<p class="obwhelp">${esc(tx(s.help, OBW.ctx.vars))}</p>` : ''}
     <div class="obwbody">${obwBody(s, OBW.d)}</div><div class="err" id="obwErr" role="alert">${esc(err || '')}</div>
     <div class="obwnav">${OBW.i ? `<button class="btn ghost" type="button" id="obwB">${t('back')}</button>` : '<span></span>'}${OBW.cfg.preview ? `<button class="btn ghost" type="button" id="obwP">${ic('search', 15)} ${t('preview')}</button>` : ''}<button class="btn navy" type="button" id="obwN">${last ? tx(OBW.cfg.submitLabel) || t('submit') : t('next')}</button></div>
@@ -197,4 +198,51 @@ function obSent(r, next) {
     <ol class="apnext"><li class="done">${tx({ en: 'Account created', fil: 'Nagawa na ang account' })}</li><li class="done">${tx({ en: 'Business profile', fil: 'Business profile' })}</li><li class="${live ? 'done' : ''}">${tx({ en: 'Listing checked and live', fil: 'Nasuri at live ang listing' })}</li></ol>
     <button class="btn navy full mt" type="button" id="obGo">${tx({ en: 'Go to my Merchant Hub', fil: 'Pumunta sa Merchant Hub' })}</button></div>`;
   $('#obGo').onclick = next;
+}
+
+/* ================= Merchant Hub: setup status banner + "add another category" ================= */
+function obState() {
+  const z = (CAT.businesses || []).find(b => b.id === (MP.me || {}).bizId); if (!z || !MP.me || MP.me.role !== 'manager') return null;
+  const ob = z.onboarding || {}, k = ob.category, L = ob.listing, list = L && (L.kind === 'stay' ? CAT.stays : L.kind === 'unit' ? CAT.rentals.units : L.kind === 'tour' ? CAT.tours : null), it = L && (L.kind === 'store' ? Pricing.store(CAT, z.id) : list && list.find(x => x.id === L.id));
+  return { z, ob, k, it, st: it ? it.state || 'live' : '' };
+}
+function obBanner() {
+  const S = obState(), ph = document.getElementById('phero') || document.getElementById('pbody'); if (!S || !ph || document.getElementById('obBan')) return;
+  const { z, ob, k, st } = S, label = { stay: 'stay', rental: 'vehicle', tour: 'experience', food: 'store' }[k] || 'listing', done = [true, !!ob.profileDone, !!ob.listingSubmitted && st !== 'draft'].filter(Boolean).length;
+  let html = '';
+  if (ob.status === 'pending' && (!ob.profileDone || (!ob.listingSubmitted && OB_CFGS[k])))
+    html = `<div class="obban" id="obBan"><div><b>${ob.changes ? 'Your ' + label + ' needs a few changes' : 'Finish setting up ' + esc(z.name)}</b><span>${ob.changes ? esc(ob.changes.note) : done + ' of 3 done · your answers are saved'}</span></div><button class="btn sm" id="obGoOn">${ob.changes ? 'Fix my ' + label : 'Continue setup'}</button></div>`;
+  else if (ob.status === 'pending' && st === 'review') html = `<div class="obban wait" id="obBan"><div><b>Your ${label} is waiting for review</b><span>We check new listings within 1 business day and email you when it is live.</span></div></div>`;
+  else { let hide = false; try { hide = !!localStorage.getItem('tr_obadd_' + z.id); } catch (e) { }
+    if (!hide && (MP.tab === 'orders' || MP.tab === 'home' || MP.rt === 'home' || !MP.tab)) html = `<div class="obban add" id="obBan"><div><b>List something else?</b><span>Add stays, vehicle rentals, things to do or food to ${esc(z.name)}.</span></div><button class="btn ghost sm" id="obAdd">Apply</button><button class="link" id="obAddX" aria-label="Hide">${ic('x', 14)}</button></div>`; }
+  if (!html) return; ph.insertAdjacentHTML('afterbegin', html);
+  const me0 = MP.me, tok = MP.token;
+  if ($('#obGoOn')) $('#obGoOn').onclick = () => { try { sessionStorage.removeItem('tr_obskip_' + z.id); } catch (e) { } start(tok, me0); };
+  if ($('#obAdd')) $('#obAdd').onclick = () => merchantAddCategory();
+  if ($('#obAddX')) $('#obAddX').onclick = () => { try { localStorage.setItem('tr_obadd_' + z.id, '1'); } catch (e) { } $('#obBan').remove(); };
+}
+async function merchantAddCategory() {
+  loading(true, 'Loading…'); let R; try { R = await api('mCategories', { token: MP.token }); loading(false); } catch (x) { loading(false); return toast(x.message); }
+  const free = Object.keys(R.cats).filter(c => !R.have.includes(c)), ups = {}, st = { c: '', sub: '', desc: '' }, back = () => render();
+  const draw = err => { window.scrollTo(0, 0);
+    const docs = st.c ? R.docs.filter(d => (d.cats || []).includes(st.c)) : [];
+    $('#root').innerHTML = `<div class="login apply"><button class="link" type="button" id="acBack">${ic('arrow', 14)} Back to my hub</button><h2 class="mt">Add a category</h2><p class="meta">Your business details and documents are already on file. We only ask what is new.</p>
+      ${(R.apps || []).length ? `<div class="acard mt"><h3>Your requests</h3>${R.apps.map(a => `<div class="aprow"><span>${esc(R.cats[a.category].label)} · ${esc(a.ref)}</span><b>${esc(a.status)}</b></div>`).join('')}</div>` : ''}
+      ${free.length ? `<div class="apcats">${free.map(c => `<label class="apcat ${st.c === c ? 'on' : ''}"><input type="radio" name="acC" value="${c}" ${st.c === c ? 'checked' : ''}>${ic(apCatIcon[c] || 'store', 26)}<b>${esc(R.cats[c].label)}</b></label>`).join('')}</div>` : '<p class="meta">Your business already lists every category.</p>'}
+      ${st.c ? `<div class="field mt"><label>What kind?</label><div class="obtypes">${R.cats[st.c].subs.map(t => `<label class="${st.sub === t ? 'on' : ''}"><input type="radio" name="acS" value="${esc(t)}" ${st.sub === t ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div></div>
+        <div class="field mt"><label for="acD">Tell us about it</label><textarea id="acD" rows="3" maxlength="1500">${esc(st.desc)}</textarea></div>
+        ${docs.map(x => { const u = ups[x.key]; return `<div class="apdoc ${u ? 'ok' : ''}"><div><b>${esc(x.label)}</b> ${x.req ? '' : '<small class="pill">Optional</small>'}${u ? `<div class="hint">${ic('check', 13)} ${esc(u.name)}</div>` : ''}</div><label class="btn ghost sm">${ic(u ? 'upload' : 'camera', 15)} ${u ? 'Replace' : 'Upload'}<input type="file" accept="image/*,application/pdf" data-acdoc="${x.key}" hidden></label></div>`; }).join('')}
+        <div class="err" id="acErr" role="alert">${esc(err || '')}</div><button class="btn navy full mt" id="acGo">Send request</button>` : ''}</div>`;
+    $('#acBack').onclick = back; const keep = () => { if ($('#acD')) st.desc = $('#acD').value; };
+    document.querySelectorAll('input[name=acC]').forEach(r => r.onchange = () => { keep(); st.c = r.value; st.sub = ''; draw(); });
+    document.querySelectorAll('input[name=acS]').forEach(r => r.onchange = () => { keep(); st.sub = r.value; draw(); });
+    document.querySelectorAll('[data-acdoc]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; keep(); loading(true, 'Uploading…');
+      try { const url = f.type === 'application/pdf' ? await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); }) : await resizeImage(f, 1800);
+        ups[inp.dataset.acdoc] = { upId: (await api('applyUpload', { email: MP.me.email, key: inp.dataset.acdoc, dataUrl: url })).upId, name: f.name.slice(0, 60) }; loading(false); draw(); } catch (x) { loading(false); draw(x.message); } });
+    if ($('#acGo')) $('#acGo').onclick = async () => { keep(); const d = {}; Object.keys(ups).forEach(k => d[k] = ups[k].upId); loading(true, 'Sending…');
+      try { const r = await api('mApplyCategory', { token: MP.token, category: st.c, subType: st.sub, description: st.desc, docs: d }); loading(false);
+        apMsg('check', 'Request sent!', `Reference <b>${esc(r.ref)}</b>. We review it within 1-2 business days and email you. When it is approved, you set up your first ${esc(R.cats[st.c].label.toLowerCase())} listing with the same easy steps.`, [['Back to my hub', back]]); }
+      catch (x) { loading(false); draw(x.message.replace(/^DUPLICATE:[^:]*:/, '')); } };
+  };
+  draw();
 }

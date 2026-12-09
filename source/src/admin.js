@@ -288,6 +288,9 @@ function wireApps() {
 function guessType(t) { t = String(t || ''); return /stay|resort|homestay|hotel|inn/i.test(t) ? 'Stay' : /rental|scooter|vehicle|car/i.test(t) ? 'Rental' : /food|restaurant|caf|eat|bake|bar/i.test(t) ? 'Food' : /tour|boat|island|dive|kayak|trip/i.test(t) ? 'Tour' : 'Service'; }
 const PAYOUT_SCHED = [['weekly', 'Weekly: every Monday, for bookings completed the week before (Monday to Sunday)'], ['twice', 'Twice a month: on the 16th (for the 1st-15th) and on the 1st (for the rest of the month)'], ['monthly', 'Monthly: on the 5th, for bookings completed the month before']];
 function approveApp(a, pf) {
+  if (a.addTo) { const z = CAT.businesses.find(b => b.id === a.addTo);   /* an existing business adds a category */
+    if (!confirm('Approve ' + ({ stay: 'Stays', rental: 'Vehicle rentals', tour: 'Things to do', food: 'Food' }[a.category] || a.category) + ' for ' + (z ? z.name : a.businessName) + '? Their Merchant Admins get an email to set up the first listing.')) return;
+    loading(true, 'Approving…'); return api('adminApproveApplication', { token: ADM.token, id: a.id }).then(async r => { CAT = Pricing.norm(r.catalog); ADM.draft = clone(CAT); await reload(true); loading(false); toast('Approved · category added'); renderPortal(); }).catch(x => { loading(false); toast(x.message); }); }
   const id = a.businessName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || uid();
   const type = guessType(a.type);
   openSheet(`<div class="sbody"><h2>Approve ${esc(a.businessName)}</h2><p class="meta">Creates the business with its platform fee and payout account, adds a draft listing under its type in Listings & rates, and gives the applicant Merchant Admin access.</p>

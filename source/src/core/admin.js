@@ -295,9 +295,9 @@
     if (p.approve) { delete it.state; delete it.reviewNote; if (p.kind === 'store') { delete it.hidden; it.open = true; } else it.active = true; it.approved = now(); var bz = (cat.businesses || []).filter(function (b) { return b.id === it.bizId; })[0]; if (bz) bz.established = true; }
     else { var note = String(p.note || '').trim().slice(0, 500); if (!note) err('Tell the merchant what to change.'); it.state = 'draft'; it.reviewNote = note; }
     if (p.kind === 'store') delete it.name;
-    await env.db.kvPut('catalog', cat);
+    await env.db.kvPut('catalog', cat); await listingDecided(who, cat, p.kind, it, !!p.approve, p.approve ? '' : it.reviewNote);
     var nm = p.kind === 'store' ? it.storeName : it.name;
-    await event('listing', p.approve ? nm + ' was approved and is now live for customers.' : it.name + ' needs changes before it can go live: ' + it.reviewNote, ['super', 'biz:' + it.bizId], '', it.bizId, ['biz:' + it.bizId], p.approve ? 'Your listing is live' : 'Your listing needs changes', '', who.email);
+    await event('listing', p.approve ? nm + ' was approved and is now live for customers.' : it.name + ' needs changes before it can go live: ' + it.reviewNote, ['super', 'biz:' + it.bizId], '', it.bizId, [], '', '', who.email);   /* the email goes out as a template (listing_live / listing_changes) */
     return { listing: it };
   };
   /* Applications review: approve each document, or ask for it again with a note (emailed to the applicant) */
@@ -350,6 +350,7 @@
       await event('application', 'Rider approved: ' + a.name, ['super', 'rider:' + e], '', '', ['rider:' + e], 'You are now a delivery rider', 'Hi ' + a.name + ',\n\nYour rider application is approved. Sign in to the Rider app with ' + e + ' and the password you created to start receiving deliveries.' + (env.siteUrl ? '\n\n' + modUrl('rider') : ''), who.email);
       return { rider: adminStaff(rec) };
     }
+    if (a.addTo) return await approveAddCategory(who, a);   /* an existing business adds a category: no new business or account */
     var cat = await catalog(true), bid = slug(p.bizId || a.businessName) || env.uuid().slice(0, 8);
     if (cat.businesses.some(function (b) { return b.id === bid; })) err('Business ID "' + bid + '" is already used. Choose another.');
     var type = Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(p.type) >= 0 ? p.type : 'Stay';

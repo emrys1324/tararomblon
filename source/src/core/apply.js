@@ -296,7 +296,8 @@
     var who = await auth(p.token, 'manager'), k = String(p.category || ''); if (DRAFT_KEYS.indexOf(k) < 0) err('Unknown setup.');
     var D = await draftsAll(), cat = await catalog(), z = biz(cat, who.bizId) || {}, payee = (await payees())['biz:' + who.bizId] || null;
     var a = (await env.db.all(T.app)).filter(function (x) { return x.appType === 'business' && x.bizId === who.bizId; })[0] || {};
-    return { draft: ((D[who.bizId] || {})[k]) || null, status: z.onboarding || null,
+    var ob = z.onboarding || {}, back = k === 'food' ? ((cat.foods || []).filter(function (F) { return F.bizId === who.bizId; })[0] || null) : setupListing(cat, z, k);
+    return { draft: ((D[who.bizId] || {})[k]) || null, status: z.onboarding || null, changes: ob.changes && ob.category === k ? ob.changes : null, listingState: back ? back.state || 'live' : '',
       prefill: { businessName: z.name || a.businessName || '', description: z.description || a.description || '', phone: z.phone || a.phone || '', website: z.facebook || a.website || '', contactName: a.contactName || who.name || '',
         town: z.town || a.town || '', barangay: z.barangay || a.barangay || '', landmark: z.landmark || a.landmark || '', lat: z.lat != null ? z.lat : a.lat, lng: z.lng != null ? z.lng : a.lng, subType: a.subType || '', category: (z.onboarding || {}).category || a.category || '',
         payout: payoutText(z.payoutSchedule || 'weekly'), payoutKey: z.payoutSchedule || 'weekly', hasPayout: !!(payee && payee.accountNo) } };
@@ -411,16 +412,21 @@
     z.hours = {}; ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].forEach(function (k) { z.hours[k] = { closed: days.indexOf(k) < 0, open: op, close: cl }; }); F.hours = hoursText(z.hours); z.prepMin = prep;
     if (!F.matrix || !F.matrix.length) F.matrix = [{ upToKm: 3, fee: 50 }];
   }
+  /* the sent answers stay as the draft (marked sent): if Super Admin asks for changes, the wizard reopens with them */
+  async function keepSent(bizId, k, d) { var D = await draftsAll(), B = D[bizId] = D[bizId] || {}; B[k] = { data: d, step: 200, updated: now(), sent: now() };   /* reopens on the review screen */ await env.db.kvPut('obdrafts', D); }
+  function setupListing(cat, z, k) { var L = z.onboarding && z.onboarding.listing; if (!L || (z.onboarding.category !== k)) return null;
+    var list = L.kind === 'stay' ? cat.stays : L.kind === 'unit' ? cat.rentals.units : L.kind === 'tour' ? cat.tours : null; return list ? list.filter(function (x) { return x.id === L.id && x.bizId === z.id; })[0] || null : null; }
   A.mDraftSubmitListing = async function (p) {
     var who = await auth(p.token, 'manager'), k = String(p.category || ''), d = p.data || {}, cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
     var allowed = z.approvedCategories || [((z.onboarding || {}).category) || '']; if (allowed.indexOf(k) < 0) err('Your business is not approved for this category yet.');
     if (k === 'food') {   /* one store per business: the store made at approval (or a new one) gets the menu; hidden until approved */
       var F = (cat.foods || []).filter(function (x) { return x.bizId === who.bizId; })[0]; if (!F) { F = { bizId: who.bizId, town: z.town || '', matrix: clone((cat.foods[0] && cat.foods[0].matrix) || [{ upToKm: 3, fee: 50 }]) }; cat.foods.push(F); }
       if ((F.items || []).length && !F.state && !F.hidden && F.approved) err('Your store is already live. Add menu items in your hub.');
+      if (z.onboarding) delete z.onboarding.changes;
       foodFromDraft(F, z, d); var estF = bizEstablished(cat, who.bizId) && !!F.approved;
       if (estF) { delete F.state; delete F.hidden; } else { F.state = 'review'; F.hidden = true; F.submitted = now(); delete F.reviewNote; }
       z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: 'store', id: who.bizId } }); await env.db.kvPut('catalog', cat);
-      var DF = await draftsAll(); if (DF[who.bizId]) { delete DF[who.bizId].food; await env.db.kvPut('obdrafts', DF); }
+      await keepSent(who.bizId, 'food', d);
       await audit(who, 'onboarding.listing', { kind: 'store', id: who.bizId, name: F.storeName }, 'Food store ' + F.storeName + ' (' + F.items.length + ' menu items) sent for review');
       await event('listing', who.name + ' sent a new food store for approval: ' + F.storeName, ['super', 'biz:' + who.bizId], '', who.bizId, ['super'], 'New food store to review: ' + F.storeName, z.name + ' sent "' + F.storeName + '" with ' + F.items.length + ' menu items from the setup wizard.\n\nReview it in Super Admin → Applications → New listings.', who.email);
       return { listing: { id: who.bizId, name: F.storeName }, onboarding: z.onboarding, review: F.state === 'review' };
@@ -428,15 +434,69 @@
     var LK = { stay: { list: cat.stays, price: 'rate', word: 'stays', build: function (it) { stayFromDraft(it, d); } }, rental: { list: cat.rentals.units, price: 'dailyRate', word: 'vehicles', build: function (it) { unitFromDraft(it, d, z); } }, tour: { list: cat.tours, price: 'rate', word: 'experiences', build: function (it) { tourFromDraft(it, d, z); } } }[k];
     if (!LK) err('This setup is not ready yet.');
     /* reuse the empty placeholder created at approval, else add a new listing */
-    var it = LK.list.filter(function (x) { return x.bizId === who.bizId && !x.state && x.active === false && !(x[LK.price] > 0) && !x.photo && !(x.photos || []).length; })[0], isNew = !it;
+    var back = setupListing(cat, z, k), it = back && (back.state === 'draft' || back.state === 'review') ? back : LK.list.filter(function (x) { return x.bizId === who.bizId && !x.state && x.active === false && !(x[LK.price] > 0) && !x.photo && !(x.photos || []).length; })[0], isNew = !it;
     if (isNew) { if (LK.list.filter(function (x) { return x.bizId === who.bizId; }).length >= 40) err('A business can have up to 40 ' + LK.word + '.'); it = { id: '', bizId: who.bizId, town: z.town || '', promoPct: 0, deposit: 0, active: false, created: now() }; }
     LK.build(it);
     if (isNew) { var id; do { id = (slug(it.name) || k) + '-' + env.uuid().slice(0, 4); } while (LK.list.some(function (x) { return x.id === id; })); it.id = id; LK.list.push(it); }
     it.town = z.town || it.town; it.fromSetup = now();
     var est = bizEstablished(cat, who.bizId); if (est) { delete it.state; it.active = true; } else { it.state = 'review'; it.submitted = now(); delete it.reviewNote; it.active = false; }
-    z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: k === 'rental' ? 'unit' : k, id: it.id } }); await env.db.kvPut('catalog', cat);
-    var D = await draftsAll(); if (D[who.bizId]) { delete D[who.bizId][k]; await env.db.kvPut('obdrafts', D); }
+    z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: k === 'rental' ? 'unit' : k, id: it.id } }); delete z.onboarding.changes; await env.db.kvPut('catalog', cat);
+    await keepSent(who.bizId, k, d);
     await audit(who, 'onboarding.listing', { kind: 'listing', id: it.id, name: it.name }, (k === 'rental' ? 'Vehicle ' + it.name + ' (₱' + it.dailyRate + '/day, ' : k === 'tour' ? 'Experience ' + it.name + ' (₱' + it.rate + '/' + it.rateUnit + ', ' : 'Stay ' + it.name + ' (₱' + it.rate + '/night, ') + it.photos.length + ' photos) ' + (it.state === 'review' ? 'sent for review' : 'published'));
     await event('listing', who.name + (it.state === 'review' ? ' sent a new listing for approval: ' : ' added a new listing: ') + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, it.state === 'review' ? ['super'] : [], it.state === 'review' ? 'New listing to review: ' + it.name : '', it.state === 'review' ? z.name + ' sent "' + it.name + '" from the setup wizard.\n\nReview it in Super Admin → Applications → New listings.' : '', who.email);
     return { listing: it, onboarding: z.onboarding, review: it.state === 'review' };
   };
+
+
+  /* ===================== Phase 10: listing decisions → emails; another category for an existing business ===================== */
+  async function bizManagers(bizId) { return (await staffAll()).filter(function (s) { return accessOf(s).some(function (a) { return a.bizId === bizId && a.role === 'manager'; }); }); }
+  /* called by adminReviewListing after it saved the decision */
+  async function listingDecided(who, cat, kind, it, approve, note) {
+    var bizId = it.bizId, z = biz(cat, bizId) || {}, ob = z.onboarding || {}, name = kind === 'store' ? it.storeName : it.name, fromSetup = ob.listing && ob.listing.id === (kind === 'store' ? bizId : it.id), catKey = { stay: 'stay', unit: 'rental', tour: 'tour', store: 'food' }[kind];
+    if (fromSetup) { if (approve) { z.onboarding = Object.assign({}, ob, { status: 'done', live: now() }); delete z.onboarding.changes; } else { z.onboarding = Object.assign({}, ob, { listingSubmitted: '', changes: { note: note, at: now() } }); } await env.db.kvPut('catalog', cat); }
+    var M = await bizManagers(bizId), url = modUrl('merchant') + (approve ? '' : '#setup=' + catKey);
+    for (var i = 0; i < M.length; i++) await sendMail(approve ? 'listing_live' : 'listing_changes', M[i].email, { name: (M[i].name || '').split(' ')[0], listing: name, items: note ? [note] : [], url: url }, (approve ? 'live:' : 'changes:') + kind + ':' + (kind === 'store' ? bizId : it.id) + ':' + (it.approved || (it.reviewNote || '').length + ':' + now().slice(0, 16)));
+    await audit(who, approve ? 'listing.approve' : 'listing.changes', { kind: 'listing', id: kind === 'store' ? bizId : it.id, name: name }, approve ? 'Published' : note);
+  }
+  /* a live merchant asks to list another category: only the documents for that category are asked (the rest are on file) */
+  A.mApplyCategory = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var c = String(p.category || ''), C = APPLY_CATS[c]; if (!C) err('Choose what you want to list.');
+    var have = z.approvedCategories || [((z.onboarding || {}).category) || ({ Stay: 'stay', Rental: 'rental', Tour: 'tour', Food: 'food' })[z.type] || ''];
+    if (have.indexOf(c) >= 0) err('Your business already lists ' + C.label + '.');
+    var open = (await env.db.all(T.app)).filter(function (a) { return a.addTo === z.id && a.category === c && ['New', 'Contacted', 'Changes requested'].indexOf(a.status) >= 0; })[0]; if (open) err('DUPLICATE:' + open.ref + ':You already applied for ' + C.label + '. Check its status instead of applying again.');
+    if (C.subs.indexOf(p.subType) < 0) err('Choose the type of ' + C.label.toLowerCase() + '.');
+    var desc = str(p.description, 1500); if (desc.length < 20) err('Tell us a little about it (at least 20 characters).');
+    var need = docsFor(await appDocs(), c, 'dti').filter(function (d) { return d.cats !== 'all'; }), up = p.docs || {}, docs = {};
+    for (var i = 0; i < need.length; i++) { var d = need[i]; if (!up[d.key]) { if (d.req) err('Upload your ' + d.label + '.'); continue; }
+      var u = await env.cache.get('apup_' + String(up[d.key]).slice(0, 40)); u = u ? JSON.parse(u) : null; if (!u || u.email !== who.email || u.key !== d.key) err('Please upload your ' + d.label + ' again.'); docs[d.key] = u.file; }
+    var a = { id: env.uuid(), ref: await nextAppRef(), appType: 'business', source: 'apply', addTo: z.id, category: c, type: C.type, subType: p.subType, businessName: z.name, town: z.town || '', barangay: z.barangay || '', contactName: who.name || '', phone: z.phone || '', email: who.email,
+      description: desc, docs: docs, bizForm: 'dti', size: '', status: 'New', created: now(), submitted: now(), selfServe: true, adminNotes: '', platformFee: z.platformFee || { type: 'percent', value: 10 }, history: [{ at: now(), by: who.email, what: 'Applied to add ' + C.label }] };
+    await env.db.put(T.app, a); await audit(who, 'application.add_category', appTarget(a), C.label + ' / ' + a.subType);
+    await event('application', z.name + ' applied to add ' + C.label + ' (' + a.ref + ')', ['super'], a.ref, z.id, ['super'], 'Existing merchant applies for ' + C.label + ': ' + z.name, z.name + ' wants to add ' + C.label + ' (' + a.subType + ').\n\n' + desc + '\n\nReview it in Super Admin → Applications.', who.email);
+    try { await sendMail('application_received', who.email, { name: (who.name || '').split(' ')[0], businessName: z.name, category: c, email: who.email, ref: a.ref, statusUrl: statusUrl(a.ref) }, 'app-received:' + a.ref); } catch (x) { }
+    return { ref: a.ref };
+  };
+  A.mCategories = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(), z = biz(cat, who.bizId) || {};
+    var have = z.approvedCategories || [((z.onboarding || {}).category) || ({ Stay: 'stay', Rental: 'rental', Tour: 'tour', Food: 'food' })[z.type] || ''];
+    var apps = (await env.db.all(T.app)).filter(function (a) { return a.addTo === z.id; }).map(function (a) { return { ref: a.ref, category: a.category, status: APPLY_STATE[a.status] || a.status }; });
+    return { have: have, cats: APPLY_CATS, docs: (await appDocs()).filter(function (d) { return d.cats !== 'all'; }), apps: apps }; };
+  /* Super Admin approves an extra category for an existing business: no new account, a placeholder listing, the setup wizard opens for it */
+  async function approveAddCategory(who, a, pf) {
+    var cat = await catalog(true), z = biz(cat, a.addTo); if (!z) err('Business not found.');
+    z.approvedCategories = (z.approvedCategories || [((z.onboarding || {}).category) || ({ Stay: 'stay', Rental: 'rental', Tour: 'tour', Food: 'food' })[z.type] || '']).filter(Boolean);
+    if (z.approvedCategories.indexOf(a.category) < 0) z.approvedCategories.push(a.category);
+    var bid = z.id, town = z.town || 'San Agustin', base = { bizId: bid, town: town, photo: '', promoPct: 0, active: false };
+    if (a.category === 'stay') cat.stays.push(Object.assign({ id: bid + '-stay-' + env.uuid().slice(0, 4), name: z.name, location: town + ', Romblon', rate: 0, maxGuests: 2, deposit: 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN' }, base));
+    if (a.category === 'rental') cat.rentals.units.push(Object.assign({ id: bid + '-unit-' + env.uuid().slice(0, 4), name: z.name + ' (Unit 1)', desc: '', dailyRate: 0, hourlyRate: 0, deposit: 0 }, base));
+    if (a.category === 'tour') cat.tours.push(Object.assign({ id: bid + '-tour-' + env.uuid().slice(0, 4), category: 'tour', name: z.name, location: town + ', Romblon', desc: '', rate: 0, rateUnit: 'person', maxPax: 10, durationHours: 4, times: '08:00', deposit: 0 }, base));
+    if (a.category === 'food' && !(cat.foods || []).some(function (F) { return F.bizId === bid; })) cat.foods.push({ bizId: bid, storeName: z.name, town: town, address: town + ', Romblon', hours: '', lat: z.lat || 12.57, lng: z.lng || 122.13, open: false, hidden: true,
+      deliveryEnabled: true, pickupEnabled: true, codEnabled: true, onlineEnabled: true, matrix: clone((cat.foods[0] && cat.foods[0].matrix) || [{ upToKm: 3, fee: 50 }]), categories: [{ id: 'menu', name: 'Menu' }], items: [] });
+    z.onboarding = { status: 'pending', category: a.category, since: now(), profileDone: (z.onboarding && z.onboarding.profileDone) || now(), added: true };
+    await env.db.kvPut('catalog', cat);
+    a.status = 'Approved'; a.bizId = bid; a.decided = now(); a.decidedBy = who.email; appHist(a, who.email, 'Approved: ' + APPLY_CATS[a.category].label + ' added to ' + z.name); await env.db.put(T.app, a);
+    await audit(who, 'application.approve', appTarget(a), APPLY_CATS[a.category].label + ' added to business ' + bid);
+    var M = await bizManagers(bid), url = modUrl('merchant') + '#setup=' + a.category;
+    for (var i = 0; i < M.length; i++) await sendMail('category_added', M[i].email, { name: (M[i].name || '').split(' ')[0], businessName: z.name, category: a.category, url: url, ref: a.ref }, 'cat-added:' + a.id);
+    return { bizId: bid, catalog: cat, added: a.category };
+  }
