@@ -669,7 +669,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261209050406';
+var BUILD_ID = '20261209063432';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -747,12 +747,14 @@ function createCore(env) {
   async function sendInvite(u, role, bizId, by, existing) {
     try {
       var cat = await catalog(), bn = bizId ? bizName(cat, bizId) : '', label = Rules.ROLE_LABEL[role] || role, app = role === 'super' ? 'admin' : role === 'rider' ? 'rider' : 'merchant';
-      var appName = { admin: 'Super Admin app', rider: 'Rider app', merchant: 'Merchant app' }[app], link = modUrl(app);
+      var appName = { admin: 'Super Admin app', rider: 'Rider app', merchant: 'Merchant app' }[app], link = modUrl(app) + (app === 'merchant' ? '#login=' + encodeURIComponent(u.email) : '');
       var how = app === 'admin' ? 'Sign in with this email address. We will send you a 6-digit code each time.'
-        : existing ? 'Log in as usual (with your password, or "Email me a code instead")' + (app === 'merchant' ? ', then pick the business (' + bn + ') at the top of the app.' : '.')
-        : 'First time: open the link, enter this email and tap "Forgot password? / Set my password". We will email you a code so you can choose your password.' + (app === 'merchant' ? ' You can also tap "Email me a code instead" to sign in without a password.' : '');
+        : app === 'merchant' ? (existing ? 'Sign in as usual (Continue with Google, your password, or "Email me a code instead"), then pick the business (' + (bn || 'the new one') + ') at the top of the app.'
+          : 'How to sign in the first time (pick one):\n- Tap "Continue with Google" and choose the Google account for ' + u.email + '\n- Or tap "Email me a code instead" and enter the 6-digit code we send you\n- Or tap "Forgot password? / Set my password" to choose a password')
+        : existing ? 'Log in as usual (with your password, or "Email me a code instead").'
+        : 'First time: open the link, enter this email and tap "Forgot password? / Set my password". We will email you a code so you can choose your password.';
       await env.mail(u.email, existing ? 'You now have access to ' + (bn || 'the ' + appName) : (bn ? 'You are invited to ' + bn + ' on Tara Romblon' : 'You are invited to the Tara Romblon ' + appName),
-        'Hi ' + (u.name || '') + ',\n\n' + (by || 'Tara Romblon') + ' added you as ' + label + (bn ? ' of ' + bn : '') + ' on Tara Romblon.\n\n' + how + '\n\nOpen the ' + appName + ': ' + link + '\n\nIf you were not expecting this, you can ignore this email.');
+        'Hi ' + (u.name || '') + ',\n\n' + (by || 'Tara Romblon') + ' added you as ' + label + (bn ? ' of ' + bn : '') + ' on Tara Romblon.\n\n' + (app === 'merchant' ? 'Sign in to the Merchant app here: ' + link + '\n\n' + how : how + '\n\nOpen the ' + appName + ': ' + link) + '\n\nIf you were not expecting this, you can ignore this email.');
       return true;
     } catch (x) { console.error('invite', x.message); return false; }
   }
@@ -1357,7 +1359,10 @@ function createCore(env) {
   async function lvFind(tok, m, bizId) {
     var key = 'lvids:' + bizId, ids = (await env.db.kvGet(key)) || {}, k = m.phone || m.email, id = ids[k], dg = function (x) { return String(x || '').replace(/\D/g, '').slice(-10); };
     if (id) { try { var c0 = await env.loyverse.customer(tok, id); if (c0 && c0.id && !c0.deleted_at && ((m.phone && dg(c0.phone_number) === dg(m.phone)) || (m.email && String(c0.email || '').toLowerCase() === String(m.email).toLowerCase()))) return c0; } catch (x) { } }
+    /* not in Loyverse yet (e.g. a new customer): remember that for 15 minutes instead of searching the whole customer list on every visit */
+    var nf = 'lvnf:' + bizId + ':' + k; if (await env.cache.get(nf)) return null;
     var c = await env.loyverse.find(tok, m.email, m.phone);
+    if (!c) await env.cache.put(nf, '1', 900);
     if (c && c.id && ids[k] !== c.id) { ids[k] = c.id; await env.db.kvPut(key, ids); }
     return c;
   }
@@ -2903,6 +2908,16 @@ function createCore(env) {
     if (!s.pw) err('NO_PASSWORD: This account has no password yet. Tap "Email me a code" to sign in, or "Forgot password?" to set one.');
     if (!(await pwMatches(s, p.password))) await pwFail('merchant:' + e, n);
     await env.cache.remove('lgn_merchant:' + e);
+    var rm = riderMerchant(s), t = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: rm ? pubMerchant(s) : pubStaff(s) };
+  };
+  /* merchants and their staff: Continue with Google, for the email address they were added with */
+  A.merchantGoogle = async function (p) {
+    if (!env.verifyGoogle || !env.googleClientId) err('Google sign-in is not set up yet. Log in with your email instead.');
+    var g = await env.verifyGoogle(String(p.credential || '')), e = low(g.email); if (!validEmail(e)) err('Google sign-in failed. Please try again.');
+    var s = await env.db.get(T.staff, e);
+    if (!s || (['manager', 'staff', 'applicant'].indexOf(s.role) < 0 && !riderMerchant(s))) err('No business account found for ' + e + '. Use the Google account with the email your business added, or tap "Create a business account".');
+    if (s.active === false && !riderMerchant(s)) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
+    if (!s.name && g.name) s.name = str(g.name, 80);
     var rm = riderMerchant(s), t = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: rm ? pubMerchant(s) : pubStaff(s) };
   };
   /* ---------- rental requests: the shop sends the request back so the customer can upload a new driver's license photo ---------- */

@@ -1302,6 +1302,14 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .pfpd{border-top:1px solid var(--marble-2);padding-top:12px}.pfpd h4{display:flex;align-items:center;gap:6px;margin:0;font-size:15.5px;color:var(--ink)}
 .pfgmap iframe{display:block;width:100%;height:180px;border:0;border-radius:12px;margin-top:8px;background:var(--marble)}.pfgpin{font-size:13px;color:var(--mute);margin-top:6px}.pfgpin.none{font-style:italic}.pfgpin a,.pfgpin .link{color:var(--coral-d);font-weight:600}
 .pfloc.nomap{grid-template-columns:minmax(0,1fr)}.pfloc.nomap .pfmap{display:none}
+/* Admin overview: active riders */
+.ovrr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--marble-2);padding:9px 0;cursor:pointer;font:inherit;color:inherit}.ovrr:last-child{border-bottom:0}.ovrr span{flex:1;min-width:0}.ovrr b{display:block}.ovrr small{color:var(--mute);font-size:12.5px}
+.ovrr .dot{width:10px;height:10px;border-radius:50%;flex:none;background:#2a9d8f;box-shadow:0 0 0 3px rgba(42,157,143,.18)}.ovrr .dot.busy{background:#3567b0;box-shadow:0 0 0 3px rgba(53,103,176,.18)}
+.ovrr em{font-style:normal;font-size:12.5px;font-weight:700;color:#2a7d72;background:#e6f4f1;border-radius:999px;padding:3px 9px;white-space:nowrap}.ovrr em.busy{color:#244f8f;background:#e7eef9}
+/* Account: reward points for a new member, and the add-mobile prompt */
+.rwrow.new .rwbal{background:linear-gradient(135deg,#f6a35c,#ef7a3a)}.rwrow.new .rwbal b{color:#fff}.rwrow.new .hint b.ok{color:#1f7a5a}
+.rwmob{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff6ee;border:1px solid #f6d2b5;font-size:14px}.rwmob span{flex:1;min-width:180px}.rwmob svg{color:var(--coral-d);flex:none}
+.rwrow .hint b{display:inline}
 
 </style>
 </head>
@@ -1998,7 +2006,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261209050406';
+var BUILD_ID = '20261209063432';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2076,12 +2084,14 @@ function createCore(env) {
   async function sendInvite(u, role, bizId, by, existing) {
     try {
       var cat = await catalog(), bn = bizId ? bizName(cat, bizId) : '', label = Rules.ROLE_LABEL[role] || role, app = role === 'super' ? 'admin' : role === 'rider' ? 'rider' : 'merchant';
-      var appName = { admin: 'Super Admin app', rider: 'Rider app', merchant: 'Merchant app' }[app], link = modUrl(app);
+      var appName = { admin: 'Super Admin app', rider: 'Rider app', merchant: 'Merchant app' }[app], link = modUrl(app) + (app === 'merchant' ? '#login=' + encodeURIComponent(u.email) : '');
       var how = app === 'admin' ? 'Sign in with this email address. We will send you a 6-digit code each time.'
-        : existing ? 'Log in as usual (with your password, or "Email me a code instead")' + (app === 'merchant' ? ', then pick the business (' + bn + ') at the top of the app.' : '.')
-        : 'First time: open the link, enter this email and tap "Forgot password? / Set my password". We will email you a code so you can choose your password.' + (app === 'merchant' ? ' You can also tap "Email me a code instead" to sign in without a password.' : '');
+        : app === 'merchant' ? (existing ? 'Sign in as usual (Continue with Google, your password, or "Email me a code instead"), then pick the business (' + (bn || 'the new one') + ') at the top of the app.'
+          : 'How to sign in the first time (pick one):\n- Tap "Continue with Google" and choose the Google account for ' + u.email + '\n- Or tap "Email me a code instead" and enter the 6-digit code we send you\n- Or tap "Forgot password? / Set my password" to choose a password')
+        : existing ? 'Log in as usual (with your password, or "Email me a code instead").'
+        : 'First time: open the link, enter this email and tap "Forgot password? / Set my password". We will email you a code so you can choose your password.';
       await env.mail(u.email, existing ? 'You now have access to ' + (bn || 'the ' + appName) : (bn ? 'You are invited to ' + bn + ' on Tara Romblon' : 'You are invited to the Tara Romblon ' + appName),
-        'Hi ' + (u.name || '') + ',\n\n' + (by || 'Tara Romblon') + ' added you as ' + label + (bn ? ' of ' + bn : '') + ' on Tara Romblon.\n\n' + how + '\n\nOpen the ' + appName + ': ' + link + '\n\nIf you were not expecting this, you can ignore this email.');
+        'Hi ' + (u.name || '') + ',\n\n' + (by || 'Tara Romblon') + ' added you as ' + label + (bn ? ' of ' + bn : '') + ' on Tara Romblon.\n\n' + (app === 'merchant' ? 'Sign in to the Merchant app here: ' + link + '\n\n' + how : how + '\n\nOpen the ' + appName + ': ' + link) + '\n\nIf you were not expecting this, you can ignore this email.');
       return true;
     } catch (x) { console.error('invite', x.message); return false; }
   }
@@ -2686,7 +2696,10 @@ function createCore(env) {
   async function lvFind(tok, m, bizId) {
     var key = 'lvids:' + bizId, ids = (await env.db.kvGet(key)) || {}, k = m.phone || m.email, id = ids[k], dg = function (x) { return String(x || '').replace(/\D/g, '').slice(-10); };
     if (id) { try { var c0 = await env.loyverse.customer(tok, id); if (c0 && c0.id && !c0.deleted_at && ((m.phone && dg(c0.phone_number) === dg(m.phone)) || (m.email && String(c0.email || '').toLowerCase() === String(m.email).toLowerCase()))) return c0; } catch (x) { } }
+    /* not in Loyverse yet (e.g. a new customer): remember that for 15 minutes instead of searching the whole customer list on every visit */
+    var nf = 'lvnf:' + bizId + ':' + k; if (await env.cache.get(nf)) return null;
     var c = await env.loyverse.find(tok, m.email, m.phone);
+    if (!c) await env.cache.put(nf, '1', 900);
     if (c && c.id && ids[k] !== c.id) { ids[k] = c.id; await env.db.kvPut(key, ids); }
     return c;
   }
@@ -4234,6 +4247,16 @@ function createCore(env) {
     await env.cache.remove('lgn_merchant:' + e);
     var rm = riderMerchant(s), t = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: rm ? pubMerchant(s) : pubStaff(s) };
   };
+  /* merchants and their staff: Continue with Google, for the email address they were added with */
+  A.merchantGoogle = async function (p) {
+    if (!env.verifyGoogle || !env.googleClientId) err('Google sign-in is not set up yet. Log in with your email instead.');
+    var g = await env.verifyGoogle(String(p.credential || '')), e = low(g.email); if (!validEmail(e)) err('Google sign-in failed. Please try again.');
+    var s = await env.db.get(T.staff, e);
+    if (!s || (['manager', 'staff', 'applicant'].indexOf(s.role) < 0 && !riderMerchant(s))) err('No business account found for ' + e + '. Use the Google account with the email your business added, or tap "Create a business account".');
+    if (s.active === false && !riderMerchant(s)) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
+    if (!s.name && g.name) s.name = str(g.name, 80);
+    var rm = riderMerchant(s), t = rm ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: rm ? pubMerchant(s) : pubStaff(s) };
+  };
   /* ---------- rental requests: the shop sends the request back so the customer can upload a new driver's license photo ---------- */
   A.mReturnRequest = async function (p) {
     var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.');
@@ -5265,10 +5288,27 @@ function riderLogin(onDone, email) {
   window._rOnDone = onDone;
 }
 /* Merchant app: log in with email + password; new businesses sign up with a form (no email code needed) */
+/* Merchant sign-in: Continue with Google (shown when Google sign-in is set up) */
+let mgsiReady = false, mgsiDone = null;
+async function merchantGoogleBtn(done) {
+  mgsiDone = done; const el = $('#mgBtn'); if (!el || DEMO) return;
+  if (!window.GOOGLE_CLIENT) { try { await api('getCatalog'); } catch (e) { } }
+  if (!window.GOOGLE_CLIENT || !document.body.contains(el)) return;
+  try {
+    await loadGsi(); if (!document.body.contains(el)) return; $('#mgWrap').style.display = '';
+    if (!mgsiReady) { google.accounts.id.initialize({ client_id: window.GOOGLE_CLIENT, ux_mode: 'popup', callback: async r => { loading(true, 'Signing in with Google…');
+      try { mgsiDone(await api('merchantGoogle', { credential: r.credential })); } catch (x) { loading(false); const er = $('#lgErr'); if (er) er.textContent = x.message; else toast(x.message); } } }); mgsiReady = true; }
+    google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: Math.max(220, Math.min(380, el.offsetWidth || 320)) });
+    ['mgWrap', 'mgOr'].forEach(i => { if ($('#' + i)) $('#' + i).style.display = ''; });
+  } catch (x) { el.innerHTML = ''; }
+}
 function merchantLogin(onDone, email) {
   window._mOnDone = onDone;
+  /* invite emails link here with the email filled in: /merchant#login=name@example.com */
+  if (!email) { const m = /[#&]login=([^&]+)/.exec(location.hash); if (m) try { email = decodeURIComponent(m[1]); } catch (e) { } }
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => ['manager', 'staff'].includes(s.role)); }
-  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant app</h2><p class="meta">Log in with your email and password. You stay logged in on this device until you sign out.</p>
+  root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant sign-in</h2><p class="meta">For business owners and staff. You stay signed in on this device until you sign out.</p>
+    <div class="gwrap mt" id="mgWrap" style="display:none"><div id="mgBtn" class="gsibtn"></div></div><div class="ordiv" id="mgOr" style="display:none"><span>or use your email</span></div>
     <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Log in</button>
     <div class="lglinks"><button class="link" type="button" id="lgForgot">Forgot password? / Set my password</button><button class="link" type="button" id="lgCode">Email me a code instead</button></div>
@@ -5276,6 +5316,7 @@ function merchantLogin(onDone, email) {
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill, then use "Email me a code")<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
   wireEyes();
   const done = v => { store('tr5_staff_merchant', { token: v.token, me: v.me }); loading(false); onDone({ token: v.token, me: v.me }); };
+  merchantGoogleBtn(done);
   const go = async () => { const e = $('#lgE').value.trim().toLowerCase(), pw = $('#lgP').value;
     if (!validEmail(e)) { $('#lgErr').textContent = 'Enter a valid email.'; return; } if (!pw) { $('#lgErr').textContent = 'Enter your password.'; return; }
     loading(true, 'Logging in…'); try { done(await api('merchantLogin', { email: e, password: pw })); } catch (x) { loading(false); $('#lgErr').textContent = x.message.replace(/^NO_PASSWORD: /, ''); } };
@@ -5399,7 +5440,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261209050406';
+const APP_BUILD = '20261209063432';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
