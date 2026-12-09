@@ -1255,7 +1255,7 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .ovhead{align-items:center}.ovtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ovtools input{border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;min-width:300px;background:#fff;font-size:14.5px}
 .ovbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;height:220px;align-items:end;margin-top:10px}.ovbar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
 .ovbar i{display:block;width:100%;background:#c9d6ea;border-radius:8px 8px 3px 3px;min-height:3px}.ovbar.td i{background:var(--navy)}.ovbar em{font-style:normal;font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap}.ovbar span{font-size:12.5px;color:var(--mute)}
-.ovvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}.ovvs .acard{margin:0}.ovvh{display:flex;justify-content:space-between;align-items:center}.ovvh small{font-weight:700;font-size:13px}.ovvh small.up{color:#256b3a}.ovvh small.down{color:#b42318}
+.ovvs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:14px 0}.ovvs .acard{margin:0}.ovvh{display:flex;justify-content:space-between;align-items:center}.ovvh small{font-weight:700;font-size:13px}.ovvh small.up{color:#256b3a}.ovvh small.down{color:#b42318}
 .ovbig{font-size:28px;font-weight:800;color:var(--ink);margin:6px 0 2px}.ovalert{background:#fff4e8;color:#9a4a12;border-radius:10px;padding:8px 10px;font-size:13.5px;margin:8px 0}
 .ovq{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--marble-2);background:none;padding:10px 0;cursor:pointer}.ovq:first-of-type{border-top:0}.ovq span{display:flex;flex-direction:column}.ovq small{color:var(--mute);font-size:12.5px}
 .qn{font-style:normal;min-width:34px;text-align:center;border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px;background:var(--marble-2);color:var(--mute)}.qn.warn{background:#fff1d6;color:#8a5a00}.qn.bad{background:#fde8e8;color:#b42318}.qn.blue{background:#e9effa;color:#1d4a80}
@@ -1313,6 +1313,7 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 /* Riders page: active riders card */
 .ovride{margin-bottom:14px}.ovride h3{display:flex;align-items:center;gap:8px}.livedot{width:9px;height:9px;border-radius:50%;background:#2a9d8f;box-shadow:0 0 0 4px rgba(42,157,143,.18);display:inline-block}
 .ovrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:24px}.ovrgrid .ovrr:last-child{border-bottom:1px solid var(--marble-2)}
+@media(max-width:1400px) and (min-width:1101px){.ovvs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style>
 </head>
@@ -2130,7 +2131,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261209084535';
+var BUILD_ID = '20261209084951';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5564,7 +5565,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261209084535';
+const APP_BUILD = '20261209084951';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
