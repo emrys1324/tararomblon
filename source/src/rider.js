@@ -185,7 +185,7 @@ function vMsgs() {
   $('#pbody').innerHTML = `<p class="meta" style="margin-bottom:12px">Separate chats with customers and with stores. Start one from a delivery with Message customer or Message store.</p>
     <div class="xsec">Customers</div>${Chat.list(cu, { who: 'rider', empty: 'No customer chats yet.' })}<div class="xsec">Stores</div>${Chat.list(st, { who: 'rider', empty: 'No store chats yet.' })}`;
 }
-initPortal();
+/* started by build.py at the very end of the page script, once every part (e.g. the hub pages) is loaded */
 
 /* ================= RIDER → SETTINGS ================= */
 const RDAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];

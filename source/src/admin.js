@@ -45,7 +45,7 @@ async function start(token, me) {
   Notif.start(token, 'a_' + me.email, async () => { if (!ADM.edited) { await reload(true); renderPortal(); } });
 }
 function signOutStaff() { store('tr5_staff_admin', null); snapClear('tr5_ac_'); Notif.stop(); location.reload(); }
-async function reload(quiet) { if (!quiet) loading(true, 'Loading data…'); try { const [r, c] = await Promise.all([api('adminData', { token: ADM.token }), api('getCatalog').catch(() => null), loadQueues()]); AD.data = r; AD.loadErr = ''; AD.dataAt = Date.now(); paintLoadErr();
+async function reload(quiet) { if (!quiet) loading(true, 'Loading data…'); try { const [r, c] = await Promise.all([api('adminData', { token: ADM.token }), api('getCatalog').catch(() => null), loadQueues()]); AD.data = r; AD.loadErr = ''; AD.dataAt = Date.now(); paintLoadErr(); SafeBoot.ok();
     /* documents, closure requests and listings sent for approval live in the catalog: refresh it too (unless there are unsaved edits) */
     if (c && c.catalog && !ADM.dirty && !ADM.edited) { CAT = Pricing.norm(c.catalog); CAT.businesses = CAT.businesses || clone(DEFAULT_CATALOG.businesses); CAT.settings = Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {}); ADM.draft = clone(CAT); window.CAT_SAVED = true; snapSet('tr_cat_cache_a', { cat: c.catalog, ai: c.ai || null }); } if (!ADM.edited) AD.staff = clone(r.staff); snapSet('tr5_ac_' + ADM.me.email, { r, queues: AD.queues, checks: AD.checks }); } catch (x) { if (/sign in|Super Admin/i.test(x.message)) { toast(x.message); signOutStaff(); } else if (AD.data) { AD.loadErr = x.message || 'Network error'; paintLoadErr(); } else toast(x.message); } loading(false); }
 /* the latest data could not be loaded: say so until it works (a pop-up that fades is easy to miss, and the page would quietly keep showing an older copy) */
@@ -743,4 +743,4 @@ function downloadRemit() {
   downloadCSV('remittance-' + today + '.csv', [['Ref', 'Date', 'Business', 'Payment', 'Payment status', 'Gross', 'Discount', 'Platform fee', 'Net', 'Delivery fee', 'Received online', 'Net remittance'],
     ...R.rem.map(b => { const m = Rules.money(b); return [b.ref, b.created, bizName(b.bizId), Rules.PAY_LABEL[b.payMethod], b.payStatus, m.gross, m.discount, m.fee, m.net, b.kind === 'food' ? m.delivery : 0, m.collectedOnline, m.remit]; })]);
 }
-initPortal();
+/* started by build.py at the very end of the page script, once every part (e.g. the hub pages) is loaded */
