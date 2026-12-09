@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const store = {}, ctx = { window: { addEventListener() { } }, navigator: { onLine: true }, localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
   $: () => null, esc: s => String(s == null ? '' : s), ic: () => '', toast() { }, loading() { }, api: async () => ({}), console };
 vm.createContext(ctx);
-vm.runInContext(['i18n.js', 'onboard_engine.js', 'onboard_stays.js', 'onboard_rentals.js', 'onboard_tours.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/' + f), 'utf8')).join('\n') + ';this.OBE=OBE;this.OB_CFGS=OB_CFGS;this.t=t;this.tx=tx;this.setLang=setLang;this.I18N=I18N;', ctx);
+vm.runInContext(['i18n.js', 'onboard_engine.js', 'onboard_stays.js', 'onboard_rentals.js', 'onboard_tours.js', 'onboard_food.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/' + f), 'utf8')).join('\n') + ';this.OBE=OBE;this.OB_CFGS=OB_CFGS;this.t=t;this.tx=tx;this.setLang=setLang;this.I18N=I18N;', ctx);
 const { OBE, OB_CFGS, t, tx, setLang, I18N } = ctx; let n = 0;
 const ok = (c, m) => { if (!c) { console.error('FAILED: ' + m); process.exit(1); } n++; console.log('  ok -', m); };
 
@@ -28,6 +28,12 @@ ok(OBE.firstOpen(cfg, {}) === 0 && OBE.firstOpen(cfg, { kind: 'boat', seats: 4 }
 const pr = OBE.progress(cfg, { kind: 'boat' }, 1); ok(pr.n === 2 && pr.m === 3 && pr.pct === 50 && pr.phase === 0, 'progress: step n of m, percent, current part');
 ok(OBE.newer({ updated: '2026-12-09T10:00:00Z', step: 3 }, { updated: '2026-12-09T09:00:00Z', step: 1 }).step === 3 && OBE.newer(null, { step: 2 }).step === 2 && OBE.newer({ step: 5 }, null).step === 5, 'phone copy vs server copy: newer wins');
 ok(OBE.answer(cfg.phases[0].steps[0], { kind: 'boat' }) === 'Boat' && OBE.answer({ type: 'multi', key: 'm', options: [['a', 'Alpha'], ['b', 'Beta']] }, { m: ['a', 'b'] }) === 'Alpha, Beta' && OBE.answer(acct, { payMethod: 'gcash', accountName: 'Maria', accountNo: '09171234567' }).endsWith('···· 4567'), 'review answers: labels, lists, masked account number');
+
+const LS = OB_CFGS.food.phases[2].steps.find(x => x.id === 'items');
+ok(OBE.check(LS, {}) === tx(LS.minMsg) && OBE.check(LS, { items: [{ name: 'A', price: 1, cat: 'X' }] }) === tx(LS.minMsg), 'menu list: at least 3 items');
+ok(/#2 Price/.test(OBE.check(LS, { items: [{ name: 'A', price: 10, cat: 'X' }, { name: 'B', price: 'free', cat: 'X' }, { name: 'C', price: 5, cat: 'X' }] })) && OBE.check(LS, { items: [{ name: 'A', price: 10, cat: 'X' }, { name: 'B', price: 20, cat: 'X' }, { name: 'C', price: 5, cat: 'X' }] }) === '', 'menu list: each row needs a name, category and a price');
+ok(OBE.answer(LS, { items: [{ name: 'Latte' }, { name: 'Ensaymada' }, { name: 'Tapsilog' }, { name: 'Halo-halo' }] }) === '4 · Latte, Ensaymada, Tapsilog…', 'menu list answer on the review screen');
+ok(OBE.check(OB_CFGS.food.phases[0].steps.find(x => x.id === 'hours'), { days: ['mon'], open: '20:00', close: '08:00' }) !== '', 'closing time must be after opening time');
 
 console.log('English / Filipino');
 ok(Object.keys(I18N.en).every(k => I18N.fil[k]) && Object.keys(I18N.fil).every(k => I18N.en[k]), 'every wizard word has English and Filipino');

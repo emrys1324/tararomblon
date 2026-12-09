@@ -15,12 +15,14 @@ const OBE = {
     if (step.type === 'group') { for (const f of step.fields || []) { if (f.skip && f.skip(d)) continue; const m = OBE.check(Object.assign({}, f, { type: f.type || 'text' }), d); if (m) return (tx(f.label) ? tx(f.label) + ': ' : '') + m; } return step.validate ? step.validate(null, d) || '' : ''; }
     if (['info', 'review'].includes(step.type)) return '';
     const v = d[step.key];
-    if (OBE.empty(v)) return step.required ? (step.type === 'photos' && step.minCount ? t('minPhotos', { n: step.minCount }) : t('required')) : '';
+    if (OBE.empty(v)) return step.required ? (step.type === 'photos' && step.minCount ? t('minPhotos', { n: step.minCount }) : step.type === 'list' && step.minMsg ? tx(step.minMsg) : t('required')) : '';
     if (['text', 'textarea'].includes(step.type) && step.minLen && String(v).trim().length < step.minLen) return t('tooShort', { n: step.minLen });
     if (step.type === 'phone' && !/^09\d{9}$/.test(String(v).replace(/[\s-]/g, ''))) return t('badMobile');
     if (['number', 'money', 'stepper'].includes(step.type)) { const n = +v; if (!isFinite(n) || String(v).trim() === '') return t('badNumber'); if (step.min != null && n < step.min) return t('minVal', { n: step.min }); if (step.max != null && n > step.max) return t('maxVal', { n: step.max }); }
     if (step.type === 'multi' && step.required && !(v || []).length) return t('required');
     if (step.type === 'photos' && step.minCount && v.length < step.minCount) return t('minPhotos', { n: step.minCount });
+    if (step.type === 'list') { if (step.minCount && v.length < step.minCount) return tx(step.minMsg) || t('required'); for (let i = 0; i < v.length; i++) for (const c of step.cols || []) { const x = v[i][c.key];
+        if (c.required && OBE.empty(x)) return '#' + (i + 1) + ' ' + tx(c.label) + ': ' + t('required'); if (c.type === 'money' && !OBE.empty(x) && !(+x > 0)) return '#' + (i + 1) + ' ' + tx(c.label) + ': ' + t('badNumber'); } }
     return step.validate ? step.validate(v, d) || '' : '';
   },
   /* the first step that still needs an answer (for "resume" and the review screen) */
@@ -32,7 +34,7 @@ const OBE = {
   answer(step, d) { const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => { const x = OBE.answer(Object.assign({ type: 'text' }, f), d); return x && f.type === 'stepper' ? x + ' ' + tx(f.label).toLowerCase() : x; }).filter(Boolean).join(' · ');
     if (OBE.empty(v)) return ''; if (step.type === 'choice' || step.type === 'pills') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
     if (step.type === 'multi') return v.map(x => { const o = (step.options || []).find(o => o[0] === x); return o ? tx(o[1]) : x; }).join(', ');
-    if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
+    if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'list') return v.length + ' · ' + v.slice(0, 3).map(r => r[(step.cols || [])[0].key]).filter(Boolean).join(', ') + (v.length > 3 ? '…' : ''); if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
     if (step.type === 'place') return v && (v.name || v.address) ? '📍 ' + (v.name || v.address) : '';
     if (step.mask) return step.mask(v); return String(v).length > 80 ? String(v).slice(0, 80) + '…' : String(v); }
 };
@@ -77,6 +79,13 @@ function obwField(f, d) {
   if (ty === 'choice') return `<div class="obchoices" role="radiogroup" aria-label="${esc(tx(f.label) || t('choose'))}">${(f.options || []).map(o => `<label class="obchoice ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${o[2] ? ic(o[2], 22) : ''}<span><b>${esc(tx(o[1]))}</b>${o[3] ? `<small>${esc(tx(o[3]))}</small>` : ''}</span></label>`).join('')}</div>`;
   if (ty === 'pills') return `<div class="field">${lab}<div class="obchips" role="radiogroup">${(f.options || []).map(o => `<label class="obchip ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${esc(tx(o[1]))}</label>`).join('')}</div></div>`;
   if (ty === 'place') return `<div class="field">${lab}<div id="obpl_${f.key}" class="obplace"></div><div class="hint">${v && v.lat ? ic('pin', 14) + ' ' + esc(v.name || v.address || '') + ` <a href="${mapsUrl(v.lat, v.lng)}" target="_blank" rel="noopener">${esc(tx({ en: 'Check on map', fil: 'Tingnan sa mapa' }))}</a> · <button class="link" type="button" data-plx="${f.key}">${t('remove')}</button>` : esc(tx(f.hint) || tx({ en: 'Search the place, then pick it from the list.', fil: 'Hanapin ang lugar, tapos piliin sa listahan.' }))}</div></div>`;
+  if (ty === 'list') { const L = v || [], cols = f.cols || [];
+    return `<div class="oblist">${L.map((row, n) => `<div class="oblrow">${cols.map(c => { const cid = `obl_${f.key}_${n}_${c.key}`, val = row[c.key];
+        if (c.type === 'photo') return `<div class="oblph">${val ? `<img src="${esc(val)}" alt=""><button type="button" class="obphx" data-lpx="${f.key}|${n}|${c.key}" aria-label="${t('remove')}">${ic('x', 12)}</button>` : `<label class="obphadd sm">${ic('camera', 18)}<input type="file" accept="image/*" data-lph="${f.key}|${n}|${c.key}" hidden></label>`}</div>`;
+        if (c.type === 'pills') return `<div class="field"><label for="${cid}">${esc(tx(c.label))}</label><select id="${cid}" data-lk="${f.key}|${n}|${c.key}">${(typeof c.options === 'function' ? c.options(OBW.d) : c.options || []).map(o => `<option value="${esc(o[0])}" ${val === o[0] ? 'selected' : ''}>${esc(tx(o[1]))}</option>`).join('')}</select></div>`;
+        return `<div class="field ${c.type === 'money' ? 'oblm' : ''}"><label for="${cid}">${esc(tx(c.label))}${c.required ? '' : ' <small>(' + t('optional') + ')</small>'}</label><div class="${c.type === 'money' ? 'obmoney' : ''}"><input id="${cid}" data-lk="${f.key}|${n}|${c.key}" value="${esc(val == null ? '' : val)}" ${c.type === 'money' ? 'inputmode="decimal"' : ''} maxlength="${c.maxLen || 80}" placeholder="${esc(tx(c.placeholder))}"></div></div>`; }).join('')}
+      <button type="button" class="link obldel" data-ldel="${f.key}|${n}">${ic('x', 13)} ${t('remove')}</button></div>`).join('')}
+      ${L.length < (f.max || 30) ? `<button type="button" class="btn ghost full" data-ladd="${f.key}">${ic('plus', 16)} ${esc(tx(f.addLabel) || t('upload'))}</button>` : ''}</div>`; }
   if (ty === 'multi') return `<div class="obchips" role="group">${(f.options || []).map(o => `<label class="obchip ${(v || []).includes(o[0]) ? 'on' : ''}"><input type="checkbox" data-k="${f.key}" value="${esc(o[0])}" ${(v || []).includes(o[0]) ? 'checked' : ''}>${esc(tx(o[1]))}</label>`).join('')}</div>`;
   if (ty === 'toggle') return `<label class="check obtoggle"><input type="checkbox" id="${id}" data-k="${f.key}" ${v ? 'checked' : ''}><span>${esc(tx(f.label || f.title))}</span></label>`;
   if (ty === 'stepper') return `<div class="obstepper">${lab}<div><button type="button" class="btn ghost" data-step="${f.key}|-1" aria-label="−">−</button><output id="${id}" aria-live="polite">${v == null ? f.min || 0 : v}</output><button type="button" class="btn ghost" data-step="${f.key}|1" aria-label="+">+</button></div></div>`;
@@ -121,6 +130,15 @@ function obwDraw(err) {
       loading(false); obwChanged(); obwDraw(); } catch (x) { loading(false); obwDraw(x.message); } });
   $('#root').querySelectorAll('[data-phx]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.phx.split('|'); if (Array.isArray(OBW.d[k])) OBW.d[k].splice(+n, 1); else OBW.d[k] = ''; obwChanged(); obwDraw(); });
   (s.type === 'group' ? s.fields : [s]).filter(f => f.type === 'place' && !(f.skip && f.skip(OBW.d))).forEach(f => { if (typeof placeSearch === 'function' && navigator.onLine) placeSearch('obpl_' + f.key, { placeholder: tx(f.placeholder) || tx({ en: 'Search a place or landmark', fil: 'Maghanap ng lugar o palatandaan' }), near: { lat: +((OBW.ctx.prefill || {}).lat) || 12.4, lng: +((OBW.ctx.prefill || {}).lng) || 122.2 }, onPick: v => { OBW.d[f.key] = v; obwChanged(); obwDraw(); } }); });
+  /* list rows */
+  const lset = (a, n, c, val) => { const L = OBW.d[a] = (OBW.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: val }); };
+  $('#root').querySelectorAll('[data-lk]').forEach(el => { const [a, n, c] = el.dataset.lk.split('|'); el.oninput = el.onchange = () => { lset(a, n, c, el.value); obwChanged(); }; });
+  $('#root').querySelectorAll('[data-ladd]').forEach(b => b.onclick = () => { const k = b.dataset.ladd, f = s.type === 'group' ? s.fields.find(x => x.key === k) : s; OBW.d[k] = (OBW.d[k] || []).concat([Object.assign({}, f.newRow ? f.newRow(OBW.d) : {})]); obwChanged(); obwDraw();
+    setTimeout(() => { const L = $('#root').querySelectorAll('.oblrow input[data-lk]'); const last = [...L].filter(x => x.dataset.lk.startsWith(k + '|' + (OBW.d[k].length - 1) + '|'))[0]; if (last) last.focus(); }, 30); });
+  $('#root').querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.ldel.split('|'); OBW.d[k] = (OBW.d[k] || []).filter((x, i) => i !== +n); obwChanged(); obwDraw(); });
+  $('#root').querySelectorAll('[data-lpx]').forEach(b => b.onclick = () => { const [a, n, c] = b.dataset.lpx.split('|'); lset(a, n, c, ''); obwChanged(); obwDraw(); });
+  $('#root').querySelectorAll('[data-lph]').forEach(inp => inp.onchange = async () => { const [a, n, c] = inp.dataset.lph.split('|'), file = inp.files[0]; if (!file) return; if (!navigator.onLine) return obwDraw(t('photoOffline'));
+    loading(true, '…'); try { lset(a, n, c, (await api('mDraftPhoto', { token: MP.token || OBW.ctx.token, dataUrl: await resizeImage(file, 1200) })).url); loading(false); obwChanged(); obwDraw(); } catch (x) { loading(false); obwDraw(x.message); } });
   $('#root').querySelectorAll('[data-plx]').forEach(b => b.onclick = () => { OBW.d[b.dataset.plx] = null; obwChanged(); obwDraw(); });
   $('#root').querySelectorAll('[data-go]').forEach(b => b.onclick = () => { OBW.i = +b.dataset.go; obwChanged(); obwDraw(); });
   $('#root').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); obwDraw(); });

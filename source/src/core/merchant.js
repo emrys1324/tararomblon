@@ -487,7 +487,7 @@
   /* first-time merchant: no approved listing of any kind and no live food store yet */
   function bizEstablished(cat, bizId) {
     var mine = function (x) { return x.bizId === bizId && !x.state && (x.active !== false || !!x.approved); };
-    return cat.stays.some(mine) || cat.rentals.units.some(mine) || cat.tours.some(mine) || (cat.foods || []).some(function (f) { return f.bizId === bizId && f.items && f.items.length; }) || !!((cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}).established;
+    return cat.stays.some(mine) || cat.rentals.units.some(mine) || cat.tours.some(mine) || (cat.foods || []).some(function (f) { return f.bizId === bizId && f.items && f.items.length && f.state !== 'review' && f.state !== 'draft'; }) || !!((cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}).established;
   }
   function stayContent(it, f, isNew) {
     if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the listing a name (at least 3 letters).'); it.name = n; }

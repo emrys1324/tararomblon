@@ -20,7 +20,7 @@ assert APIDEMO in common
 START="\n;initPortal();\n"
 PAGES=[('template.html',R('vendor_qrcode.js')+'\n'+R('app_body.js'),'index.html','',''),
        ('portal_template.html',R('admin_catalog.js')+'\n'+R('admin.js')+'\n'+R('admin_hub.js')+START,'admin.html','Tara Romblon — Super Admin','SUPER ADMIN'),
-       ('portal_template.html',R('merchant.js')+'\n'+R('i18n.js')+'\n'+R('onboard_engine.js')+'\n'+R('onboard_stays.js')+'\n'+R('onboard_rentals.js')+'\n'+R('onboard_tours.js')+'\n'+R('merchant_apply.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js')+'\n'+R('merchant_hub_tour.js')+START,'merchant.html','Tara Romblon — Merchant','MERCHANT'),
+       ('portal_template.html',R('merchant.js')+'\n'+R('i18n.js')+'\n'+R('onboard_engine.js')+'\n'+R('onboard_stays.js')+'\n'+R('onboard_rentals.js')+'\n'+R('onboard_tours.js')+'\n'+R('onboard_food.js')+'\n'+R('merchant_apply.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js')+'\n'+R('merchant_hub_tour.js')+START,'merchant.html','Tara Romblon — Merchant','MERCHANT'),
        ('portal_template.html',R('rider.js')+START,'rider.html','Tara Romblon — Rider','RIDER')]
 def page(tpl,app,title,role,live):
     c=common.replace(APIDEMO,APILIVE) if live else common

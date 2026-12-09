@@ -2425,5 +2425,37 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     cat = DB.kv.find(k => k.key === 'catalog').value; const g = cat.tours.find(x => x.id === r2.listing.id);
     assert(g.rateUnit === 'group' && g.rate === 9000 && g.maxPax === 6 && !g.tickets && g.durationHours === 24, 'a private trip is priced per group with a group size');
   }
+  console.log('Setup wizard: Food → the store, hours and first menu, hidden until Super Admin approves');
+  { const E = 'joy@kape.ph', up = async k => (await ok('applyUpload', { email: E, key: k, dataUrl: IMG })).upId, docs = {};
+    for (const k of ['id', 'permit', 'registration', 'bir', 'sanitary']) docs[k] = await up(k);
+    const ref = (await ok('applySubmit', { application: { category: 'food', subType: 'Café', town: 'Looc', barangay: 'Poblacion', businessName: 'Kape Looc', bizForm: 'dti', size: '2-5', description: 'Coffee, pastries and rice meals by the Looc plaza.', contactName: 'Joy Tan', phone: '09201234567', email: E, lat: 12.26, lng: 121.99, docs, terms: true, consent: true } })).ref;
+    const ap = DB.applications.map(x => x.data).find(x => x.ref === ref); for (const k of Object.keys(ap.docs)) await ok('adminAppDoc', { token: admin, id: ap.id, key: k, op: 'ok' });
+    let n0 = MAILS.length; await ok('adminApproveApplication', { token: admin, id: ap.id, bizId: 'kape-looc', type: 'Food', platformFee: { type: 'percent', value: 12 }, managerEmail: E, managerName: 'Joy Tan', payoutSchedule: 'weekly' });
+    const it = (MAILS.slice(n0).find(m => m.to[0] === E).text.match(/#invite=([a-f0-9]+)/) || [])[1];
+    const L = await ok('inviteAccept', { token: it, password: 'kapelooc26', password2: 'kapelooc26' }), B = { token: L.token, biz: 'kape-looc' };
+    await ok('mDraftSubmitProfile', Object.assign({ data: { description: 'Coffee, pastries and rice meals by the Looc plaza since 2019.', phone: '09201234567', payMethod: 'gcash', accountName: 'Joy Tan', accountNo: '09201234567' } }, B));
+    const pre = await ok('mDraft', Object.assign({ category: 'food' }, B)); assert(pre.prefill.subType === 'Café' && pre.prefill.lat === 12.26, 'food setup prefilled with the store type and map pin from the application');
+    const P = []; for (let i = 0; i < 3; i++) P.push((await ok('mDraftPhoto', Object.assign({ dataUrl: IMG }, B))).url);
+    const d = { storeType: 'Café', storeName: 'Kape Looc', photo: P[0], address: 'Plaza, Poblacion, Looc', at: { lat: 12.26, lng: 121.99 }, days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'], open: '07:00', close: '19:30', svc: ['delivery', 'pickup'], pay: ['cod'], prepMin: '15',
+      items: [{ name: 'Iced Spanish latte', price: 140, cat: 'Coffee', photo: P[1] }, { name: 'Ensaymada', price: 45, cat: 'Pastries', desc: 'Buttery, with cheese' }, { name: 'Tapsilog', price: 160, cat: 'Rice meals', photo: P[2] }, { name: 'Americano', price: 100, cat: 'Coffee', photo: 'http://evil.example/x.jpg' }] };
+    await fails('mDraftSubmitListing', Object.assign({ category: 'food', data: Object.assign({}, d, { items: d.items.slice(0, 2) }) }, B), /at least 3 menu items/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'food', data: Object.assign({}, d, { at: { lat: 14.6, lng: 121 } }) }, B), /Pin the store/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'food', data: Object.assign({}, d, { close: '06:00' }) }, B), /Closing time/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'food', data: Object.assign({}, d, { pay: [] }) }, B), /way to pay/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'food', data: Object.assign({}, d, { items: d.items.concat([{ name: 'Free', price: 0, cat: 'X' }]) }) }, B), /price for "Free"/);
+    n0 = MAILS.length; const r = await ok('mDraftSubmitListing', Object.assign({ category: 'food', data: d }, B));
+    let cat = DB.kv.find(k => k.key === 'catalog').value, F = cat.foods.find(x => x.bizId === 'kape-looc'), z = cat.businesses.find(b => b.id === 'kape-looc');
+    assert(r.review && F.state === 'review' && F.hidden && cat.foods.filter(x => x.bizId === 'kape-looc').length === 1, 'the store made at approval gets the menu and waits for review, hidden from customers');
+    assert(F.items.length === 4 && F.categories.map(c => c.name).join() === 'Coffee,Pastries,Rice meals' && F.items[0].catId === 'coffee' && F.items[1].desc === 'Buttery, with cheese' && F.items[3].photo === '' && F.photo === P[0], 'menu items grouped into categories; a bad photo link is dropped');
+    assert(F.lat === 12.26 && F.address === 'Plaza, Poblacion, Looc' && F.deliveryEnabled && F.pickupEnabled && F.codEnabled && !F.onlineEnabled && z.prepMin === 15, 'address, map pin, delivery / pick-up, cash only and preparation time saved');
+    assert(z.hours.sun.closed && !z.hours.mon.closed && z.hours.mon.open === '07:00' && z.hours.mon.close === '19:30' && /7:00 AM/.test(F.hours), 'opening hours saved (closed on Sunday)');
+    assert(!(await ok('getCatalog', {})).catalog.foods.find(x => x.bizId === 'kape-looc' && !x.hidden), 'customers do not see the store yet');
+    assert(MAILS.slice(n0).some(m => /New food store to review: Kape Looc/.test(m.subject)), 'Super Admin is emailed the new store');
+    const Q = (await ok('adminListingQueue', { token: admin })).queue.find(q => q.kind === 'store' && q.listing.id === 'kape-looc'); assert(Q && Q.listing.name === 'Kape Looc' && Q.listing.items.length === 4, 'the store is in Super Admin → New listings');
+    await ok('adminReviewListing', { token: admin, kind: 'store', id: 'kape-looc', approve: true });
+    cat = DB.kv.find(k => k.key === 'catalog').value; F = cat.foods.find(x => x.bizId === 'kape-looc');
+    assert(!F.state && !F.hidden && F.open && F.approved && !F.name && cat.businesses.find(b => b.id === 'kape-looc').established, 'approved: the store is live for customers');
+    await fails('mDraftSubmitListing', Object.assign({ category: 'food', data: d }, B), /already live/);
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

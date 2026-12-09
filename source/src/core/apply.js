@@ -390,9 +390,41 @@
     tourCheck(it); it.inclKeys = inc; it.meetAt = geoOf(d.meetAt) || null; it.photos = photoList(d.photos, 3, 15); it.photo = it.photos[0];
     z.cancelPolicy = d.cancelPolicy;   /* refunds for every experience of the business follow it */
   }
+  var FOOD_TYPES = ['Restaurant', 'Café', 'Bakery', 'Carinderia / food stall', 'Bar', 'Home-based food'], WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  function foodFromDraft(F, z, d) {
+    if (FOOD_TYPES.indexOf(d.storeType) < 0) err('Choose the kind of food place.');
+    var nm = str(d.storeName, 80); if (nm.length < 2) err('Enter the store name.'); var addr = str(d.address, 160); if (addr.length < 3) err('Enter the store address.');
+    var at = geoOf(d.at); if (!at) err('Pin the store on the map (in Romblon), so riders can find it.');
+    var days = (Array.isArray(d.days) ? d.days : []).filter(function (x) { return WEEK.indexOf(x) >= 0; }); if (!days.length) err('Choose the days you are open.');
+    var hm = function (x) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x)) ? x : ''; }, op = hm(d.open), cl = hm(d.close); if (!op || !cl || cl <= op) err('Closing time must be after opening time.');
+    var svc = Array.isArray(d.svc) ? d.svc : [], pay = Array.isArray(d.pay) ? d.pay : [];
+    if (svc.indexOf('delivery') < 0 && svc.indexOf('pickup') < 0) err('Choose delivery, pick-up or both.'); if (pay.indexOf('cod') < 0 && pay.indexOf('online') < 0) err('Choose at least one way to pay.');
+    var prep = +d.prepMin; if ([10, 15, 20, 30, 45, 60].indexOf(prep) < 0) err('Choose the preparation time.');
+    var rows = Array.isArray(d.items) ? d.items : []; if (rows.length < 3) err('Add at least 3 menu items.'); if (rows.length > 40) err('Up to 40 menu items here. Add more in your hub.');
+    var cats = [], items = rows.map(function (r, i) { var n = str(r.name, 60), pr = +r.price, cn = str(r.cat, 30) || 'Menu'; if (n.length < 2) err('Menu item #' + (i + 1) + ' needs a name.'); if (!(pr > 0 && pr <= 100000)) err('Set a price for "' + n + '".');
+      var cid = slug(cn) || 'menu'; if (!cats.some(function (c) { return c.id === cid; })) cats.push({ id: cid, name: cn });
+      var ph = typeof r.photo === 'string' && (/^https:\/\//.test(r.photo) || (env.demo && /^data:image\//.test(r.photo))) ? r.photo : '';
+      return { id: (slug(n) || 'item') + '-' + env.uuid().slice(0, 4), catId: cid, name: n, desc: str(r.desc, 120), price: Math.round(pr * 100) / 100, promoPct: 0, photo: ph, available: true, addonGroups: [] }; });
+    var photo = photoList(d.photo ? [d.photo] : [], 1, 1)[0];
+    Object.assign(F, { storeName: nm, storeType: d.storeType, address: addr, lat: at.lat, lng: at.lng, town: z.town || F.town, photo: photo, deliveryEnabled: svc.indexOf('delivery') >= 0, pickupEnabled: svc.indexOf('pickup') >= 0,
+      codEnabled: pay.indexOf('cod') >= 0, onlineEnabled: pay.indexOf('online') >= 0, categories: cats, items: items, open: true });
+    z.hours = {}; ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].forEach(function (k) { z.hours[k] = { closed: days.indexOf(k) < 0, open: op, close: cl }; }); F.hours = hoursText(z.hours); z.prepMin = prep;
+    if (!F.matrix || !F.matrix.length) F.matrix = [{ upToKm: 3, fee: 50 }];
+  }
   A.mDraftSubmitListing = async function (p) {
     var who = await auth(p.token, 'manager'), k = String(p.category || ''), d = p.data || {}, cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
     var allowed = z.approvedCategories || [((z.onboarding || {}).category) || '']; if (allowed.indexOf(k) < 0) err('Your business is not approved for this category yet.');
+    if (k === 'food') {   /* one store per business: the store made at approval (or a new one) gets the menu; hidden until approved */
+      var F = (cat.foods || []).filter(function (x) { return x.bizId === who.bizId; })[0]; if (!F) { F = { bizId: who.bizId, town: z.town || '', matrix: clone((cat.foods[0] && cat.foods[0].matrix) || [{ upToKm: 3, fee: 50 }]) }; cat.foods.push(F); }
+      if ((F.items || []).length && !F.state && !F.hidden && F.approved) err('Your store is already live. Add menu items in your hub.');
+      foodFromDraft(F, z, d); var estF = bizEstablished(cat, who.bizId) && !!F.approved;
+      if (estF) { delete F.state; delete F.hidden; } else { F.state = 'review'; F.hidden = true; F.submitted = now(); delete F.reviewNote; }
+      z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: 'store', id: who.bizId } }); await env.db.kvPut('catalog', cat);
+      var DF = await draftsAll(); if (DF[who.bizId]) { delete DF[who.bizId].food; await env.db.kvPut('obdrafts', DF); }
+      await audit(who, 'onboarding.listing', { kind: 'store', id: who.bizId, name: F.storeName }, 'Food store ' + F.storeName + ' (' + F.items.length + ' menu items) sent for review');
+      await event('listing', who.name + ' sent a new food store for approval: ' + F.storeName, ['super', 'biz:' + who.bizId], '', who.bizId, ['super'], 'New food store to review: ' + F.storeName, z.name + ' sent "' + F.storeName + '" with ' + F.items.length + ' menu items from the setup wizard.\n\nReview it in Super Admin → Applications → New listings.', who.email);
+      return { listing: { id: who.bizId, name: F.storeName }, onboarding: z.onboarding, review: F.state === 'review' };
+    }
     var LK = { stay: { list: cat.stays, price: 'rate', word: 'stays', build: function (it) { stayFromDraft(it, d); } }, rental: { list: cat.rentals.units, price: 'dailyRate', word: 'vehicles', build: function (it) { unitFromDraft(it, d, z); } }, tour: { list: cat.tours, price: 'rate', word: 'experiences', build: function (it) { tourFromDraft(it, d, z); } } }[k];
     if (!LK) err('This setup is not ready yet.');
     /* reuse the empty placeholder created at approval, else add a new listing */

@@ -331,3 +331,72 @@ Generated from the app (`node source/tests/i18n_export.js`). Correct the Filipin
 | tour | price.steps.policy.options.2.3 | Full refund up to 7 days before. No refund after that. | Buong refund hanggang 7 araw bago. Walang refund pagkatapos noon. |
 | tour | price.steps.review.title | Check your experience | Suriin ang experience mo |
 | tour | price.steps.review.help | Tap any line to change it. We check every new listing before it goes live, usually within 1 business day. | I-tap ang kahit anong linya para baguhin. Sinusuri namin ang bawat bagong listing bago ito lumabas, kadalasan sa loob ng 1 araw. |
+| food | submit | Send my store for review | Ipasa ang store para masuri |
+| food | store.title | Your store | Ang iyong store |
+| food | store.steps.intro.title | Now, your food store | Ngayon, ang iyong food store |
+| food | store.steps.intro.help | Set up the store and your first menu items. Add-ons, more items and promos can be added later in your hub. | I-set up ang store at ang mga unang item sa menu. Puwedeng idagdag mamaya sa hub ang add-ons, iba pang item at promo. |
+| food | store.steps.intro.points.0 | The store and opening hours | Ang store at oras ng bukas |
+| food | store.steps.intro.points.1 | How customers order | Paano mag-order ang customer |
+| food | store.steps.intro.points.2 | Your first menu | Ang unang menu |
+| food | store.steps.ftype.title | What kind of food place? | Anong klaseng kainan? |
+| food | store.steps.ftype.short | Type | Uri |
+| food | store.steps.ftype.options.0.1 | Restaurant | Restawran |
+| food | store.steps.ftype.options.1.1 | Café | Café |
+| food | store.steps.ftype.options.2.1 | Bakery | Panaderya |
+| food | store.steps.ftype.options.3.1 | Carinderia / food stall | Karinderya / food stall |
+| food | store.steps.ftype.options.4.1 | Bar | Bar |
+| food | store.steps.ftype.options.5.1 | Home-based food | Lutong-bahay |
+| food | store.steps.sname.title | Store name customers will see | Pangalan ng store na makikita ng customer |
+| food | store.steps.sname.short | Name | Pangalan |
+| food | store.steps.sphoto.title | A photo of your store or best dish | Larawan ng store o pinakamasarap mong ulam |
+| food | store.steps.sphoto.short | Store photo | Larawan ng store |
+| food | store.steps.where.title | Where is the store? | Saan ang store? |
+| food | store.steps.where.short | Address | Address |
+| food | store.steps.where.help | Riders use the pin to pick up orders. Customers see the delivery fee from it. | Ginagamit ng rider ang pin para kunin ang order. Dito rin binibilang ang delivery fee. |
+| food | store.steps.where.fields.0.label | Address | Address |
+| food | store.steps.where.fields.1.label | Pin it on the map | I-pin sa mapa |
+| food | store.steps.hours.title | When are you open? | Kailan kayo bukas? |
+| food | store.steps.hours.short | Hours | Oras |
+| food | store.steps.hours.help | Same hours on the days you choose. Split shifts and holidays can be set later in Settings. | Parehong oras sa mga araw na pipiliin mo. Puwedeng i-set mamaya sa Settings ang split shift at holiday. |
+| food | store.steps.hours.fields.0.options.0.1 | Mon | Lun |
+| food | store.steps.hours.fields.0.options.1.1 | Tue | Mar |
+| food | store.steps.hours.fields.0.options.2.1 | Wed | Miy |
+| food | store.steps.hours.fields.0.options.3.1 | Thu | Huw |
+| food | store.steps.hours.fields.0.options.4.1 | Fri | Biy |
+| food | store.steps.hours.fields.0.options.5.1 | Sat | Sab |
+| food | store.steps.hours.fields.0.options.6.1 | Sun | Lin |
+| food | store.steps.hours.fields.1.label | Opens | Bubukas |
+| food | store.steps.hours.fields.2.label | Closes | Magsasara |
+| food | order.title | Ordering | Pag-order |
+| food | order.steps.svc.title | How do customers get their food? | Paano makukuha ng customer ang pagkain? |
+| food | order.steps.svc.short | Service | Serbisyo |
+| food | order.steps.svc.help | Delivery uses Tara Romblon riders. The fee is by distance. | Mga rider ng Tara Romblon ang naghahatid. Depende sa layo ang bayad. |
+| food | order.steps.svc.options.0.1 | Delivery | Delivery |
+| food | order.steps.svc.options.1.1 | Pick-up at the store | Pick-up sa store |
+| food | order.steps.pay.title | How can customers pay? | Paano magbabayad ang customer? |
+| food | order.steps.pay.short | Payment | Bayad |
+| food | order.steps.pay.options.0.1 | Cash on delivery / pick-up | Cash pagdating / pag-pick-up |
+| food | order.steps.pay.options.1.1 | Online (GCash, Maya, card) | Online (GCash, Maya, card) |
+| food | order.steps.prep.title | How long to prepare a usual order? | Gaano katagal ihanda ang karaniwang order? |
+| food | order.steps.prep.short | Preparation | Paghahanda |
+| food | order.steps.prep.help | Used for the delivery time customers see. You can turn on "busy" later to add time. | Ginagamit sa oras ng delivery na nakikita ng customer. Puwedeng i-on ang "busy" mamaya para magdagdag ng oras. |
+| food | order.steps.prep.options.0.1 | 10 min | 10 min |
+| food | order.steps.prep.options.1.1 | 15 min | 15 min |
+| food | order.steps.prep.options.2.1 | 20 min | 20 min |
+| food | order.steps.prep.options.3.1 | 30 min | 30 min |
+| food | order.steps.prep.options.4.1 | 45 min | 45 min |
+| food | order.steps.prep.options.5.1 | 1 hour | 1 oras |
+| food | menu.title | Your menu | Ang iyong menu |
+| food | menu.steps.items.title | Add your first menu items | Idagdag ang mga unang item sa menu |
+| food | menu.steps.items.short | Menu | Menu |
+| food | menu.steps.items.help | At least 3 of your best sellers, with a photo if you have one. Group them with a category, e.g. "Rice meals" or "Drinks". | Hindi bababa sa 3 sa pinakamabenta mo, may larawan kung mayroon. I-grupo sa kategorya, hal. "Rice meals" o "Drinks". |
+| food | menu.steps.items.minMsg | Add at least 3 menu items. | Magdagdag ng hindi bababa sa 3 item. |
+| food | menu.steps.items.addLabel | Add a menu item | Magdagdag ng item |
+| food | menu.steps.items.cols.1.label | Item name | Pangalan ng item |
+| food | menu.steps.items.cols.1.placeholder | e.g. Chicken adobo | hal. Chicken adobo |
+| food | menu.steps.items.cols.2.label | Price | Presyo |
+| food | menu.steps.items.cols.3.label | Category | Kategorya |
+| food | menu.steps.items.cols.3.placeholder | e.g. Rice meals | hal. Rice meals |
+| food | menu.steps.items.cols.4.label | Short description | Maikling paglalarawan |
+| food | menu.steps.review.title | Check your store | Suriin ang store mo |
+| food | menu.steps.review.help | Tap any line to change it. We check every new store before it goes live, usually within 1 business day. | I-tap ang kahit anong linya para baguhin. Sinusuri namin ang bawat bagong store bago ito lumabas, kadalasan sa loob ng 1 araw. |

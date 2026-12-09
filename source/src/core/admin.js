@@ -285,15 +285,19 @@
   A.adminListingQueue = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), out = [];
     [['stay', cat.stays], ['unit', cat.rentals.units], ['tour', cat.tours]].forEach(function (k) { k[1].forEach(function (x) { if (x.state === 'review') out.push({ kind: k[0], listing: x, biz: ((cat.businesses || []).filter(function (b) { return b.id === x.bizId; })[0] || {}).name || x.bizId }); }); });
+    (cat.foods || []).forEach(function (F) { if (F.state === 'review') out.push({ kind: 'store', listing: Object.assign({}, F, { id: F.bizId, name: F.storeName }), biz: ((cat.businesses || []).filter(function (b) { return b.id === F.bizId; })[0] || {}).name || F.bizId }); });
     return { queue: out.sort(function (a, b) { return String(a.listing.submitted) < String(b.listing.submitted) ? -1 : 1; }) };
   };
   A.adminReviewListing = async function (p) {
-    var who = await auth(p.token, 'super'), cat = await catalog(true), L = p.kind === 'stay' ? cat.stays : p.kind === 'unit' ? cat.rentals.units : p.kind === 'tour' ? cat.tours : [], it = L.filter(function (x) { return x.id === p.id; })[0];
+    var who = await auth(p.token, 'super'), cat = await catalog(true), L = p.kind === 'stay' ? cat.stays : p.kind === 'unit' ? cat.rentals.units : p.kind === 'tour' ? cat.tours : p.kind === 'store' ? cat.foods : [], it = L.filter(function (x) { return p.kind === 'store' ? x.bizId === p.id : x.id === p.id; })[0];
     if (!it || it.state !== 'review') err('This listing is not waiting for approval.');
-    if (p.approve) { delete it.state; delete it.reviewNote; it.active = true; it.approved = now(); var bz = (cat.businesses || []).filter(function (b) { return b.id === it.bizId; })[0]; if (bz) bz.established = true; }
+    if (p.kind === 'store') it.name = it.storeName;
+    if (p.approve) { delete it.state; delete it.reviewNote; if (p.kind === 'store') { delete it.hidden; it.open = true; } else it.active = true; it.approved = now(); var bz = (cat.businesses || []).filter(function (b) { return b.id === it.bizId; })[0]; if (bz) bz.established = true; }
     else { var note = String(p.note || '').trim().slice(0, 500); if (!note) err('Tell the merchant what to change.'); it.state = 'draft'; it.reviewNote = note; }
+    if (p.kind === 'store') delete it.name;
     await env.db.kvPut('catalog', cat);
-    await event('listing', p.approve ? it.name + ' was approved and is now live for customers.' : it.name + ' needs changes before it can go live: ' + it.reviewNote, ['super', 'biz:' + it.bizId], '', it.bizId, ['biz:' + it.bizId], p.approve ? 'Your listing is live' : 'Your listing needs changes', '', who.email);
+    var nm = p.kind === 'store' ? it.storeName : it.name;
+    await event('listing', p.approve ? nm + ' was approved and is now live for customers.' : it.name + ' needs changes before it can go live: ' + it.reviewNote, ['super', 'biz:' + it.bizId], '', it.bizId, ['biz:' + it.bizId], p.approve ? 'Your listing is live' : 'Your listing needs changes', '', who.email);
     return { listing: it };
   };
   /* Applications review: approve each document, or ask for it again with a note (emailed to the applicant) */
