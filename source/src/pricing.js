@@ -122,13 +122,22 @@ var Pricing = {
     var time = l.time || times[0] || '08:00';
     if (times.length && times.indexOf(time) < 0) return { error: 'Choose one of the available start times.' };
     if (Pricing.tourClosed(t, l.date, time)) return { error: 'The ' + time + ' departure on ' + l.date + ' is closed. Please choose another time.' };
-    var pax = Math.floor(+l.pax || 0), max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
+    var unit0 = (pk && pk.rateUnit) || t.rateUnit || 'person', tix = unit0 === 'person' ? (((pk || t).tickets) || []) : [], tl = [], tsum = 0, guests = 0, pax;
+    if (tix.length) {   /* ticket types: Adult / Child / Infant… (seats = tickets that take a seat) */
+      var tq = l.tix || {}; pax = 0;
+      if (!l.tix && +l.pax > 0) { var t1 = tix.filter(function (k) { return !k.noSeat && k.rate > 0; })[0]; tq = {}; tq[t1.id] = Math.floor(+l.pax); }   /* a plain guest count (older app): all on the first ticket type */
+      tix.forEach(function (k) { var n = Math.max(0, Math.floor(+tq[k.id] || 0)); if (!n) return; guests += n; if (!k.noSeat) pax += n; tsum += n * (+k.rate || 0); tl.push({ id: k.id, name: k.name, qty: n, rate: +k.rate || 0 }); });
+      if (!guests) return { error: 'Choose how many tickets.' }; if (!pax) return { error: 'Add at least one ticket that takes a seat (e.g. an adult).' };
+    } else { pax = Math.floor(+l.pax || 0); guests = pax; }
+    var max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
     if (pax < 1 || pax > max) return { error: 'Number of ' + who + ' must be between ' + min + ' and ' + max + '.' };
     if (pax < min) return { error: 'This needs at least ' + min + ' ' + who + '.' };
     var rate = pk ? +pk.rate : +t.rate, unit = (pk && pk.rateUnit) || t.rateUnit || 'person', hours = +(pk && pk.durationHours) || +t.durationHours || 1;
-    var list = unit === 'group' ? rate : rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
+    var list = unit === 'group' ? rate : tix.length ? Math.round(tsum * 100) / 100 : rate * pax, pr = Pricing.promo(t), start = l.date + 'T' + time;
+    /* add-ons guests can buy (GoPro, hotel pickup…): per booking or per guest; no promo on add-ons */
+    var al = [], at = 0; (Array.isArray(l.adds) ? l.adds : []).forEach(function (id) { var a = ((t.addons) || []).filter(function (x) { return x.id === id; })[0]; if (!a || al.some(function (x) { return x.id === id; })) return; var q = a.per === 'person' ? guests : 1, tt = Math.round(a.price * q * 100) / 100; at += tt; al.push({ id: a.id, name: a.name, price: a.price, per: a.per, qty: q, total: tt }); });
     return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name + (pk ? ' · ' + pk.name : ''), pkg: pk ? pk.id : '', pkgName: pk ? pk.name : '', category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, hours * 60)), date: l.date, time: time,
-      pax: pax, rate: rate, rateUnit: unit, promoPct: pr, listTotal: list, total: Pricing.off(list, pr), deposit: +t.deposit || 0 };
+      pax: pax, guests: guests, tix: tl, addons: al, addTotal: Math.round(at * 100) / 100, rate: rate, rateUnit: unit, promoPct: pr, listTotal: Math.round((list + at) * 100) / 100, total: Math.round((Pricing.off(list, pr) + at) * 100) / 100, deposit: +t.deposit || 0 };
   },
 
   /* Booking (stays + rentals): sum of lines; downpayment % due now; security deposits paid at pick-up */

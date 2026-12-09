@@ -1333,3 +1333,11 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 @media(max-width:1000px){.ckgrid{grid-template-columns:minmax(0,1fr)}.ck4{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.ckrow{flex-direction:column;align-items:stretch}.ckacts{justify-content:flex-start}.cktools{flex-wrap:wrap}.cktools .btn{width:100%;justify-content:center}.cksel{min-width:0;width:100%}}
 .ckwho>span.ckref{display:inline;font-size:13px;color:var(--mute)}
+/* Activities & tickets editor: ticket types, add-ons, itinerary */
+.tixbox{display:grid;gap:6px}.tixhd,.tixrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 110px auto 32px;gap:6px;align-items:center}.tixhd span{font-size:12px;color:var(--mute);font-weight:600}.tixrow input{min-width:0}.tixbox>.btn{justify-self:start}
+.tog.sm{font-size:13px;white-space:nowrap}.adrow{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 32px;gap:6px;margin:0 0 6px}.itrow{display:grid;grid-template-columns:120px minmax(0,1fr) 32px;gap:6px;margin:0 0 6px}.adrow input,.itrow input{min-width:0}
+@media(max-width:640px){.tixhd{display:none}.tixrow{grid-template-columns:1fr 1fr;padding:8px 0;border-bottom:1px dashed var(--line)}.tixrow .xbtn{justify-self:end}.adrow{grid-template-columns:1fr 90px}.adrow select{grid-column:1}.itrow{grid-template-columns:100px minmax(0,1fr) 32px}}
+/* customer activity page: itinerary, ticket counters, add-ons */
+.titin{margin:12px 0;padding:12px 14px;background:var(--marble);border-radius:14px}.titin>b{display:block;margin-bottom:6px}.titin div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;padding:3px 0;font-size:14px}.titin em{font-style:normal;font-weight:700;color:var(--coral-d)}
+.tixq{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--marble-2)}.tixq .hint{display:block}.qbtns{display:flex;align-items:center;gap:10px}.qbtns button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:18px;cursor:pointer;color:var(--ink)}.qbtns b{min-width:18px;text-align:center}
+.taddons{display:grid;gap:6px}

@@ -106,8 +106,11 @@ function demoSeed(d) {
     desc: 'A full-day boat trip to the Blue Hole. Swim and snorkel in its deep blue water, then stop at a white-sand beach for lunch and a rest before heading back. Sample listing: the operator sets the real details.',
     highlights: 'Swim and snorkel in the Blue Hole\nCoral garden snorkeling stop\nWhite-sand beach break on the way back',
     includes: 'Boat transfer\nLicensed tour guide\nLife vest\nEnvironmental fee', excludes: 'Snorkel gear rental (₱150)\nLunch (included in Tour + lunch)\nTips', bring: 'Swimwear and towel\nReef-safe sunscreen\nWater and cash for snacks',
-    times: '07:00,08:00', durationHours: 8, minPax: 2, maxPax: 12, rate: 1500, rateUnit: 'person', standalone: true, deposit: 0, promoPct: 0, photo: '', active: true,
-    packages: [{ id: 'with-lunch', name: 'Tour + lunch', desc: 'Most popular', includes: 'Everything in the tour, snorkel gear and a grilled seafood lunch', rate: 1950, rateUnit: 'person' },
+    times: '07:00,08:00', durationHours: 8, minPax: 2, maxPax: 12, seats: 20, rate: 1500, rateUnit: 'person', standalone: true, deposit: 0, promoPct: 0, photo: '', active: true, languages: 'English, Filipino',
+    tickets: [{ id: 'adult', name: 'Adult', desc: '12 years and up', rate: 1500 }, { id: 'child', name: 'Child', desc: '4-11 years', rate: 1000 }, { id: 'infant', name: 'Infant', desc: 'Under 4, on lap', rate: 0, noSeat: true }],
+    addons: [{ id: 'gopro', name: 'GoPro rental', price: 500, per: 'booking' }, { id: 'pickup', name: 'Hotel pickup', price: 150, per: 'person' }, { id: 'drone', name: 'Drone photos', price: 1200, per: 'booking' }],
+    itinerary: [{ time: '07:00', text: 'Meet at the port, safety briefing' }, { time: '08:30', text: 'Blue Hole: swimming and snorkeling' }, { time: '12:00', text: 'Beach lunch' }, { time: '13:30', text: 'Coral garden snorkeling stop' }, { time: '15:00', text: 'Back at the port' }],
+    packages: [{ id: 'with-lunch', name: 'Tour + lunch', desc: 'Most popular', includes: 'Everything in the tour, snorkel gear and a grilled seafood lunch', rate: 1950, rateUnit: 'person', tickets: [{ id: 'adult', name: 'Adult', rate: 1950 }, { id: 'child', name: 'Child', rate: 1400 }, { id: 'infant', name: 'Infant', rate: 0, noSeat: true }] },
       { id: 'private-boat', name: 'Private boat', desc: 'Just your group, flexible start time', includes: 'Private boat and guide, snorkel gear and lunch for everyone', rate: 12000, rateUnit: 'group', maxPax: 10 }] }]);
   d.kv.catalog = dcat;
   T('staff', { id: 'admin@tours.demo', email: 'admin@tours.demo', name: 'Isla Tours Admin', role: 'manager', bizId: 'islatours', phone: '0917 555 0130', tokens: [], available: false, lastSeen: '' });

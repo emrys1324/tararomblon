@@ -507,6 +507,15 @@
   }
   /* experiences: the stand-alone price and/or packages, plus what customers need to know */
   function hhmm(x) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(x || '').trim()); if (!m || +m[1] > 23 || +m[2] > 59) err('Start times look like 08:00 or 13:30.'); return ('0' + +m[1]).slice(-2) + ':' + m[2]; }
+  /* ticket types of an option (stand-alone or a package): Adult / Child / Infant…; infants on a lap can be set to take no seat */
+  function cleanTix(arr, what) {
+    if (!Array.isArray(arr)) return undefined; if (arr.length > 6) err('Up to 6 ticket types for ' + what + '.'); var used = {};
+    var out = arr.filter(function (x) { return x && str(x.name, 40); }).map(function (x) { var nm = str(x.name, 40), r = +x.rate; if (!(r >= 0) || x.rate === '' || x.rate == null) err('Set a price for the "' + nm + '" ticket (0 for free).');
+      var id = (x.id && /^[a-z0-9-]{1,30}$/.test(x.id) && !used[x.id]) ? x.id : (slug(nm) || 'tix').slice(0, 20) + (used[slug(nm)] ? '-' + env.uuid().slice(0, 3) : ''); used[id] = 1;
+      return Object.assign({ id: id, name: nm, desc: str(x.desc, 60), rate: Math.round(r * 100) / 100 }, x.noSeat ? { noSeat: true } : {}); });
+    if (out.length && !out.some(function (x) { return !x.noSeat && x.rate > 0; })) err('At least one ticket type for ' + what + ' needs a price and a seat.');
+    return out;
+  }
   function tourContent(it, f, isNew) {
     if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the experience a name (at least 3 letters).'); it.name = n; }
     if (f.category != null) { if (['tour', 'activity', 'service'].indexOf(f.category) < 0) err('Choose tour, activity or service.'); it.category = f.category; } else if (isNew) it.category = 'tour';
@@ -520,11 +529,20 @@
     if (isNew && !it.maxPax) it.maxPax = 10; if (it.minPax && it.minPax > it.maxPax) err('The minimum group size is more than the maximum.');
     if (f.rateUnit != null) { if (['person', 'group'].indexOf(f.rateUnit) < 0) err('Price is per person or per group.'); it.rateUnit = f.rateUnit; } else if (isNew) it.rateUnit = 'person';
     if (f.standalone != null) it.standalone = !!f.standalone;
+    if (f.tickets !== undefined) { var tk = cleanTix(f.tickets || [], 'the stand-alone price'); if (tk && tk.length) { it.tickets = tk; it.rate = tk.filter(function (x) { return !x.noSeat && x.rate > 0; })[0].rate; it.rateUnit = 'person'; } else delete it.tickets; }
+    if (Array.isArray(f.addons)) { if (f.addons.length > 10) err('Up to 10 add-ons.'); var ua = {};
+      it.addons = f.addons.filter(function (a) { return a && str(a.name, 50); }).map(function (a) { var nm = str(a.name, 50), pr = +a.price; if (!(pr >= 0)) err('Set a price for the add-on "' + nm + '".');
+        var id = (a.id && /^[a-z0-9-]{1,30}$/.test(a.id) && !ua[a.id]) ? a.id : (slug(nm) || 'add').slice(0, 20) + '-' + env.uuid().slice(0, 3); ua[id] = 1; return { id: id, name: nm, price: Math.round(pr * 100) / 100, per: a.per === 'person' ? 'person' : 'booking' }; }); }
+    if (Array.isArray(f.itinerary)) { if (f.itinerary.length > 15) err('Up to 15 itinerary stops.');
+      it.itinerary = f.itinerary.filter(function (s) { return s && str(s.text, 120); }).map(function (s) { return { time: s.time ? hhmm(s.time) : '', text: str(s.text, 120) }; }).sort(function (a, b) { return String(a.time).localeCompare(String(b.time)); }); }
+    if (f.languages != null) it.languages = str(f.languages, 80);
     if (Array.isArray(f.packages)) { if (f.packages.length > 10) err('Up to 10 packages.'); var used = {};
-      it.packages = f.packages.map(function (p) { var nm = str(p.name, 60); if (nm.length < 2) err('Give each package a name.'); var r = +p.rate; if (!(r > 0)) err('Set a price for the package "' + nm + '".');
+      it.packages = f.packages.map(function (p) { var nm = str(p.name, 60); if (nm.length < 2) err('Give each package a name.'); var ptk = p.rateUnit === 'group' ? [] : cleanTix(p.tickets || [], 'the package "' + nm + '"') || [];
+        var r = ptk.length ? ptk.filter(function (x) { return !x.noSeat && x.rate > 0; })[0].rate : +p.rate; if (!(r > 0)) err('Set a price for the package "' + nm + '".');
         var o = { id: (p.id && /^[a-z0-9-]{2,40}$/.test(p.id) && !used[p.id]) ? p.id : (slug(nm) || 'pkg') + '-' + env.uuid().slice(0, 4), name: nm, desc: str(p.desc, 300), includes: str(p.includes, 400), rate: Math.round(r * 100) / 100, rateUnit: p.rateUnit === 'group' ? 'group' : 'person' };
         if (p.durationHours != null && p.durationHours !== '') { var dh = +p.durationHours; if (!(dh >= 0.5 && dh <= 240)) err('Package duration must be between 30 minutes and 240 hours.'); o.durationHours = Math.round(dh * 2) / 2; }
         if (p.maxPax != null && p.maxPax !== '') { var mp = Math.floor(+p.maxPax); if (!(mp >= 1 && mp <= 200)) err('Package group size must be between 1 and 200.'); o.maxPax = mp; }
+        if (ptk.length) o.tickets = ptk;
         used[o.id] = 1; return o; }); }
   }
   function tourCheck(it) {

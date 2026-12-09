@@ -522,30 +522,42 @@ function renderTours() {
 function openTour(id) {
   const t = CAT.tours.find(x => x.id === id); if (!t) return;
   const times = String(t.times || '08:00').split(',').map(x => x.trim()).filter(Boolean), pax = t.category === 'service' ? 'persons' : 'guests', pr = Pricing.promo(t);
-  const opts = (t.standalone === false ? [] : [{ id: '', name: (t.packages || []).length ? (t.category === 'service' ? 'Service only' : 'Tour only') : '', rate: +t.rate, rateUnit: t.rateUnit, durationHours: t.durationHours, maxPax: t.maxPax, desc: '' }]).concat(t.packages || []);
+  const opts = (t.standalone === false ? [] : [{ id: '', name: (t.packages || []).length ? (t.category === 'service' ? 'Service only' : 'Tour only') : '', rate: +t.rate, rateUnit: t.rateUnit, durationHours: t.durationHours, maxPax: t.maxPax, desc: '', tickets: t.tickets }]).concat(t.packages || []);
+  const tixOf = o => (o && (o.rateUnit || t.rateUnit) !== 'group' && (o.tickets || []).length) ? o.tickets : [];
   const lines = x => String(x || '').split('\n').map(y => y.trim()).filter(Boolean), list = (h, x, cls) => lines(x).length ? `<div class="tlist ${cls || ''}"><b>${h}</b><ul>${lines(x).map(y => `<li>${esc(y)}</li>`).join('')}</ul></div>` : '';
   const hrs = h => { h = +h || 1; return h >= 24 && h % 24 === 0 ? (h / 24) + ' day' + (h > 24 ? 's' : '') : h + ' hour' + (h !== 1 ? 's' : ''); };
-  const priceOf = o => `${pr ? `<span class="was">${peso(o.rate)}</span> ` : ''}<b>${peso(Pricing.off(o.rate, pr))}</b> / ${(o.rateUnit || t.rateUnit) === 'group' ? 'group' : 'person'}`;
+  const priceOf = o => tixOf(o).length ? tixOf(o).map(x => `${esc(x.name)} <b>${x.rate ? peso(Pricing.off(x.rate, pr)) : 'Free'}</b>`).join(' · ') : `${pr ? `<span class="was">${peso(o.rate)}</span> ` : ''}<b>${peso(Pricing.off(o.rate, pr))}</b> / ${(o.rateUnit || t.rateUnit) === 'group' ? 'group' : 'person'}`;
   openSheet(`<div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div><div class="sbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
     <p class="hint">${ic('cal', 14)} ${hrs(t.durationHours)} · ${+t.minPax > 1 ? t.minPax + '–' : 'up to '}${t.maxPax} ${pax}${t.deposit ? ' · ' + peso(t.deposit) + ' refundable deposit' : ''}</p>
     <p class="meta" style="margin-top:4px;white-space:pre-line">${esc(t.desc || '')}</p>
     ${list('Highlights', t.highlights, 'hl')}
-    ${t.location ? `<p class="hint">${ic('pin', 14)} <b>Meeting point:</b> ${esc(t.location)}</p>` : ''}
+    ${t.location ? `<p class="hint">${ic('pin', 14)} <b>Meeting point:</b> ${esc(t.location)}</p>` : ''}${t.languages ? `<p class="hint">${ic('chat', 14)} <b>Languages:</b> ${esc(t.languages)}</p>` : ''}
+    ${(t.itinerary || []).length ? `<div class="titin"><b>Itinerary</b>${t.itinerary.map(x => `<div><em>${x.time ? fmtT(x.time) : ''}</em><span>${esc(x.text)}</span></div>`).join('')}</div>` : ''}
     ${opts.length > 1 || (t.packages || []).length ? `<div class="field mt"><label>Choose ${(t.packages || []).length && t.standalone !== false ? 'an option' : 'a package'}</label><div class="pkgs">${opts.map((o, k) => `<label class="pkg"><input type="radio" name="tpk" value="${esc(o.id)}" ${k === 0 ? 'checked' : ''}><span><b>${esc(o.name)}</b><em>${priceOf(o)}</em>${o.desc ? `<small>${esc(o.desc)}</small>` : ''}${o.includes ? `<small>${ic('check', 12)} ${esc(o.includes)}</small>` : ''}${o.durationHours && +o.durationHours !== +t.durationHours ? `<small>${hrs(o.durationHours)}</small>` : ''}${o.maxPax && +o.maxPax !== +t.maxPax ? `<small>Up to ${o.maxPax} ${pax}</small>` : ''}</span></label>`).join('')}</div></div>` : ''}
     <div class="tcols">${list('Included', t.includes, 'inc')}${list('Not included', t.excludes, 'exc')}</div>${list('What to bring', t.bring)}
     <div class="row2 mt"><div class="field"><label>Date</label><input type="date" id="tD" min="${today}" value="${addDays(today, 1)}"></div><div class="field"><label>Start time</label><select id="tT">${times.map(x => `<option value="${x}">${fmtT(x)}</option>`).join('')}</select></div></div>
-    <div class="field mt"><label>Number of ${pax}</label><select id="tP"></select></div>
+    <div class="field mt" id="tPaxF"><label>Number of ${pax}</label><select id="tP"></select></div><div class="field mt" id="tTixF" hidden><label>Tickets</label><div id="tTix"></div></div>
+    ${(t.addons || []).length ? `<div class="field mt"><label>Add-ons</label><div class="taddons">${t.addons.map(a => `<label class="tog"><input type="checkbox" data-tadd="${esc(a.id)}"> ${esc(a.name)} <span class="hint">+${peso(a.price)}${a.per === 'person' ? ' per guest' : ''}</span></label>`).join('')}</div></div>` : ''}
     <div class="sum" id="tSum"></div>${rentGateHtml(true, 'tour')}<div class="err" id="tErr"></div><button class="btn full mt" id="tAdd">Add to cart</button></div>`);
   const pkg = () => { const r = document.querySelector('[name=tpk]:checked'); return r ? r.value : ''; };
   const paxOpts = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, max = Math.max(1, +o.maxPax || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), cur = +($('#tP').value || Math.max(min, 2));
     $('#tP').innerHTML = Array.from({ length: max - min + 1 }, (_, i) => i + min).map(n => `<option value="${n}" ${n === Math.min(max, Math.max(min, cur)) ? 'selected' : ''}>${n}</option>`).join(''); };
-  const line = () => ({ type: 'tour', itemId: id, pkg: pkg(), date: $('#tD').value, time: $('#tT').value, pax: +$('#tP').value });
+  /* ticket types of the chosen option: a counter for each (Adult / Child / Infant…) */
+  const TQ = {};
+  const tixDraw = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, L = tixOf(o); $('#tTixF').hidden = !L.length; $('#tPaxF').hidden = !!L.length; if (!L.length) return;
+    if (!L.some(x => TQ[x.id])) { const f = L.find(x => !x.noSeat && x.rate > 0); if (f) TQ[f.id] = Math.max(1, +t.minPax || 1, 2); }
+    $('#tTix').innerHTML = L.map(x => `<div class="tixq"><div><b>${esc(x.name)}</b>${x.desc ? `<span class="hint">${esc(x.desc)}</span>` : ''}<span class="hint">${x.rate ? peso(Pricing.off(x.rate, pr)) : 'Free'}${x.noSeat ? ' · no seat' : ''}</span></div><div class="qbtns"><button type="button" data-tq="${esc(x.id)}" data-d="-1">−</button><b>${TQ[x.id] || 0}</b><button type="button" data-tq="${esc(x.id)}" data-d="1">+</button></div></div>`).join('');
+    document.querySelectorAll('[data-tq]').forEach(b => b.onclick = () => { TQ[b.dataset.tq] = Math.max(0, Math.min(50, (TQ[b.dataset.tq] || 0) + +b.dataset.d)); tixDraw(); calc(); }); };
+  const line = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, L = tixOf(o), adds = [...document.querySelectorAll('[data-tadd]:checked')].map(x => x.dataset.tadd);
+    const tix = L.length ? L.reduce((m, x) => { if (TQ[x.id]) m[x.id] = TQ[x.id]; return m; }, {}) : undefined;
+    return Object.assign({ type: 'tour', itemId: id, pkg: pkg(), date: $('#tD').value, time: $('#tT').value }, tix ? { tix } : { pax: +$('#tP').value }, adds.length ? { adds } : {}); };
   const calc = () => { const l = line(), q = Pricing.tour(CAT, l); if (q.error) { $('#tSum').innerHTML = ''; $('#tErr').textContent = q.error; $('#tAdd').disabled = true; return; }
     /* seats left on the chosen departure (shared by everyone booked on it) */
-    const sl = (TAV.slots || []).find(x => x.time === l.time), short = TAV.date === l.date && sl ? (sl.closed ? 'That departure is closed. Choose another time or date.' : sl.left < l.pax ? (sl.left ? 'Only ' + sl.left + ' spot' + (sl.left === 1 ? '' : 's') + ' left on this departure.' : 'This departure is sold out. Choose another time or date.') : '') : '';
+    const sl = (TAV.slots || []).find(x => x.time === l.time), short = TAV.date === l.date && sl ? (sl.closed ? 'That departure is closed. Choose another time or date.' : sl.left < q.pax ? (sl.left ? 'Only ' + sl.left + ' spot' + (sl.left === 1 ? '' : 's') + ' left on this departure.' : 'This departure is sold out. Choose another time or date.') : '') : '';
     $('#tErr').textContent = short; $('#tAdd').disabled = !!short;
-    $('#tSum').innerHTML = `${q.pkgName ? `<div class="l"><span>${esc(q.pkgName)}</span><span>${peso(q.rate)} / ${q.rateUnit === 'group' ? 'group' : 'person'}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
-  document.querySelectorAll('[name=tpk]').forEach(r => r.onchange = () => { paxOpts(); calc(); });
+    $('#tSum').innerHTML = `${(q.tix || []).map(x => `<div class="l"><span>${x.qty} × ${esc(x.name)}</span><span>${x.rate ? peso(Pricing.off(x.rate * x.qty, q.promoPct)) : 'Free'}</span></div>`).join('')}${(q.addons || []).map(a => `<div class="l"><span>${esc(a.name)}${a.qty > 1 ? ' × ' + a.qty : ''}</span><span>${peso(a.total)}</span></div>`).join('')}${q.pkgName && !(q.tix || []).length ? `<div class="l"><span>${esc(q.pkgName)}</span><span>${peso(q.rate)} / ${q.rateUnit === 'group' ? 'group' : 'person'}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
+  document.querySelectorAll('[name=tpk]').forEach(r => r.onchange = () => { paxOpts(); tixDraw(); calc(); });
+  document.querySelectorAll('[data-tadd]').forEach(x => x.onchange = calc);
   /* departures for the chosen date, with the seats left on each */
   let TAV = {};
   const loadAv = async () => { const d = $('#tD').value, keep = $('#tT').value; TAV = {};
@@ -553,7 +565,7 @@ function openTour(id) {
     try { const r = await api('tourAvail', { tourId: id, date: d }); if ($('#tD').value !== d) return; TAV = r;
       $('#tT').innerHTML = r.slots.map(x => `<option value="${x.time}" ${x.closed || !x.left ? 'disabled' : ''}>${fmtT(x.time)}${x.closed ? ' · closed' : !x.left ? ' · sold out' : x.left <= 5 ? ' · ' + x.left + ' left' : ''}</option>`).join('');
       const pick = r.slots.find(x => x.time === keep && !x.closed && x.left) || r.slots.find(x => !x.closed && x.left); if (pick) $('#tT').value = pick.time; calc(); } catch (e) { } };
-  $('#tD').onchange = loadAv; ['tT', 'tP'].forEach(x => $('#' + x).onchange = calc); paxOpts(); loadAv();
+  $('#tD').onchange = loadAv; ['tT', 'tP'].forEach(x => $('#' + x).onchange = calc); paxOpts(); tixDraw(); loadAv();
   $('#tAdd').onclick = () => { cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
 }
 

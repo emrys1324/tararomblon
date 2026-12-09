@@ -361,7 +361,7 @@
   function summary(b) {
     var s = b.lines.map(function (l) {
       return l.type === 'stay' ? l.label + ': ' + l.start + ' to ' + l.end + ' (' + l.nights + ' night/s, ' + l.guests + ' guest/s) P' + l.total
-        : l.type === 'tour' ? l.label + ': ' + l.start.replace('T', ' ') + ' (' + l.pax + ' ' + (l.category === 'service' ? 'person/s' : 'guest/s') + ') P' + l.total
+        : l.type === 'tour' ? l.label + ': ' + l.start.replace('T', ' ') + ' (' + ((l.tix || []).length ? l.tix.map(function (x) { return x.qty + ' ' + x.name; }).join(', ') : l.pax + ' ' + (l.category === 'service' ? 'person/s' : 'guest/s')) + ')' + ((l.addons || []).length ? ' + ' + l.addons.map(function (a) { return a.name; }).join(', ') : '') + ' P' + l.total
         : l.type === 'rental' ? l.label + ': ' + l.start.replace('T', ' ') + ' to ' + l.end.replace('T', ' ') + ' (' + l.days + 'd ' + l.extraHours + 'h, ' + l.helmets + ' helmet/s) ' + l.pickup + ' to ' + l.ret + ' P' + l.total + (l.pickupAt ? '\n  Pick-up on the map: https://www.google.com/maps/search/?api=1&query=' + l.pickupAt.lat + ',' + l.pickupAt.lng : '') + (l.retAt && (!l.pickupAt || l.retAt.lat !== l.pickupAt.lat || l.retAt.lng !== l.pickupAt.lng) ? '\n  Return on the map: https://www.google.com/maps/search/?api=1&query=' + l.retAt.lat + ',' + l.retAt.lng : '')
         : l.qty + ' x ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : '') + (l.note ? ' "' + l.note + '"' : '') + ' P' + l.total;
     }).join('\n');

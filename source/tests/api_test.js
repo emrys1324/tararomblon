@@ -523,6 +523,24 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert((await ok('tourAvail', { tourId: tour.id, date: ph(20) })).slots.some(x => x.time === '17:00'), 'a daily departure time is added to every day');
     await fails('mTourSlot', { token: pstaff, id: tour.id, date: ph(8), time: T8, op: 'open' }, /.+/);
     console.log('  ok - merchants close, reopen and add departures'); }
+  // Activities & tickets: ticket types inside the stand-alone price and packages, add-ons, itinerary
+  { await ok('mListingInfo', { token: lito, kind: 'tour', id: tour.id, fields: { tickets: [{ name: 'Adult', desc: '12 years and up', rate: 1500 }, { name: 'Child', desc: '4-11 years', rate: 1000 }, { name: 'Infant', desc: 'Under 4, on lap', rate: 0, noSeat: true }],
+      packages: [{ name: 'Private boat', rate: 14000, rateUnit: 'group', maxPax: 12 }, { name: 'Tour + lunch', tickets: [{ name: 'Adult', rate: 1800 }, { name: 'Child', rate: 1200 }] }],
+      addons: [{ name: 'GoPro rental', price: 500 }, { name: 'Hotel pickup', price: 150, per: 'person' }], itinerary: [{ time: '09:00', text: 'First island' }, { time: '8:00', text: 'Meet at the port' }], languages: 'English, Filipino', minPax: 1, maxPax: 12, promoPct: 0 } });
+    await fails('mListingInfo', { token: lito, kind: 'tour', id: tour.id, fields: { tickets: [{ name: 'Infant', rate: 0, noSeat: true }] } }, /needs a price and a seat/);
+    const T = (await ok('getCatalog')).catalog.tours.find(x => x.id === tour.id), lunch = T.packages.find(p => p.name === 'Tour + lunch');
+    assert(T.tickets.length === 3 && T.tickets[2].noSeat && T.rate === 1500 && lunch.tickets.length === 2 && lunch.rate === 1800 && T.itinerary[0].time === '08:00' && T.languages === 'English, Filipino', 'ticket types, add-ons, itinerary and languages are saved');
+    const d = ph(14), h = Pricing.tourTimes(T, d)[0], tx = { adult: 2, child: 1, infant: 1 };
+    const q = Pricing.tour({ tours: [T] }, { itemId: T.id, date: d, time: h, tix: tx, adds: [T.addons[0].id, T.addons[1].id] });
+    assert(!q.error && q.pax === 3 && q.guests === 4 && q.total === Pricing.off(2 * 1500 + 1000, Pricing.promo(T)) + 500 + 150 * 4 && q.tix.length === 3, 'price = tickets (infant free, no seat) + add-ons (per booking / per guest)');
+    assert(Pricing.tour({ tours: [T] }, { itemId: T.id, date: d, time: h, tix: { infant: 1 } }).error, 'infants alone can not book');
+    const bk = await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: T.id, pkg: lunch.id, date: d, time: h, tix: { adult: 2, child: 2 }, adds: [T.addons[0].id] }] });
+    const L = bk.bookings[0].lines[0];
+    assert(L.tix.length === 2 && L.pax === 4 && bk.bookings[0].quote.total === Pricing.off(2 * 1800 + 2 * 1200, Pricing.promo(T)) + 500 && L.addons[0].name === 'GoPro rental', 'a package with its own ticket prices is booked with add-ons');
+    assert((await ok('tourAvail', { tourId: T.id, date: d })).slots.find(x => x.time === h).left === Pricing.tourSeats(T, d, h) - 4, 'tickets take seats on the departure');
+    const pb = Pricing.tour({ tours: [T] }, { itemId: T.id, pkg: T.packages[0].id, date: d, time: h, pax: 8 });
+    assert(!pb.error && pb.total === Pricing.off(14000, Pricing.promo(T)), 'the private boat package is priced per group');
+    console.log('  ok - Activities & tickets: ticket types, add-ons, itinerary'); }
   // check-in & manifests
   { const d = ph(11), T0 = Pricing.tourTimes(tour, d)[0], key = d + 'T' + T0;
     const g1 = (await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: tour.id, date: d, time: T0, pax: 2 }] })).bookings[0];
