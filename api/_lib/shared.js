@@ -307,7 +307,7 @@ var Rules = {
   FREE: ['Cancelled', 'Rejected', 'Refunded', 'Expired'],          // these release dates/units and earn no platform fee
   CLOSED: ['Completed', 'Cancelled', 'Rejected', 'Refunded', 'Expired'],
   PAY_STATUSES: ['Unpaid', 'Pending', 'Paid', 'Refunded', 'Expired'],
-  APP_STATUSES: ['New', 'Contacted', 'Approved', 'Rejected'],
+  APP_STATUSES: ['New', 'Contacted', 'Changes requested', 'Approved', 'Rejected'],
   CASH: ['cod', 'pickup'],                                            // paid in cash to the merchant / rider
   NONCASH: ['online', 'transfer'],                                     // paid through HitPay or bank / e-wallet transfer
   PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (e-wallet / card)', transfer: 'Bank / e-wallet transfer' },
@@ -669,7 +669,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261208133447';
+var BUILD_ID = '20261209023128';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2378,7 +2378,7 @@ function createCore(env) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {}, d = z.docs || {};
     var app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === who.bizId || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {};
     var kinds = { food: !!Pricing.store(cat, who.bizId), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === who.bizId; }), stay: cat.stays.some(function (x) { return x.bizId === who.bizId; }) };
-    return { docs: BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
+    return { docs: BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', note: r && r.status === 'rejected' ? r.note || '' : '', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
   };
   A.mDocUpload = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
@@ -2683,7 +2683,7 @@ function createCore(env) {
     if (d.phone && !Rules.mobile(d.phone)) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
     if (d.bank) { var bk = cleanBank(d.bank); if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number.'); a.bank = bk; }
     var DOCS = { permit: "Mayor's / business permit", registration: 'DTI / SEC / CDA certificate', id: "owner's valid ID" };
-    for (var k in DOCS) if (d['doc_' + k]) { a.docs = a.docs || {}; a.docs[k] = (await env.files.save(d['doc_' + k], 'onboard-' + k + '-' + a.id, true)).id; }
+    for (var k in DOCS) if (d['doc_' + k]) { a.docs = a.docs || {}; a.docs[k] = (await env.files.save(d['doc_' + k], 'onboard-' + k + '-' + a.id, true)).id; if (a.docReview) delete a.docReview[k]; }   /* a new upload goes back to review */
     if (d.photo) { a.photos = [(await env.files.save(d.photo, 'onboard-photo-' + a.id, false)).url].concat((a.photos || []).slice(0, 2)); }
     if (d.starter) { if (!Array.isArray(d.starter) || d.starter.length > 30) err('Up to 30 starter listings.');
       a.starter = d.starter.map(function (x) { var o = { name: str(x.name, 80), price: Math.max(0, +x.price || 0), cat: str(x.cat, 40), unit: str(x.unit, 20), guests: Math.max(0, Math.round(+x.guests || 0)), deposit: Math.max(0, +x.deposit || 0), desc: str(x.desc, 200) }; if (!o.name) err('Every listing needs a name.'); if (!(o.price > 0)) err('Enter a price for ' + o.name + '.'); return o; }); }
@@ -3067,6 +3067,10 @@ function createCore(env) {
       riderApps: apps.filter(function (a) { return a.appType === 'rider' && (!a.status || a.status === 'New' || a.status === 'Contacted'); }).length,
       ids: custs.filter(function (c) { return c.verify && c.verify.status === 'pending'; }).length,
       ads: ads.filter(function (a) { return a.status === 'pending'; }).length,
+      listings: cat.stays.concat(((cat.rentals || {}).units || []), cat.tours || []).filter(function (x) { return x.state === 'review'; }).length,
+      docs: (cat.businesses || []).reduce(function (n, z) { return n + Object.keys(z.docs || {}).filter(function (k) { return (z.docs[k] || {}).status === 'checking'; }).length; }, 0),
+      closures: (cat.businesses || []).filter(function (z) { return z.closeRequest; }).length,
+      licenses: staff.filter(function (s) { return s.role === 'rider' && s.licenseStatus === 'pending'; }).length,
       refunds: books.filter(function (b) { return b.refund && b.refund.requested; }).length,
       payouts: (await merchantsDue().catch(function () { return []; })).filter(function (m) { return m.net > 0; }).length + (await ridersDue().catch(function () { return []; })).filter(function (r) { return r.net !== 0; }).length } };
   };
@@ -3224,6 +3228,29 @@ function createCore(env) {
     await event('admin', txt, ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id], act === 'fee' ? 'Your commission rate changed' : act === 'activate' ? 'Your store is live again' : 'Your store was ' + (act === 'pause' ? 'paused' : 'suspended'), '', who.email);
     return { business: z, catalog: cat };
   };
+  /* documents merchants upload from their hub (permit, BIR, OR/CR…): verify, or ask for it again with the reason */
+  A.adminBizDoc = async function (p) {
+    var who = await auth(p.token, 'super'), cat = await catalog(true), z = (cat.businesses || []).filter(function (b) { return b.id === p.bizId; })[0];
+    if (!z || !(z.docs || {})[p.key]) err('Document not found.');
+    var d = z.docs[p.key], note = String(p.note || '').trim().slice(0, 300);
+    if (p.op === 'ok') { d.status = 'verified'; d.note = ''; } else if (p.op === 'again') { if (!note) err('Tell the merchant what is wrong with the document.'); d.status = 'rejected'; d.note = note; } else err('Unknown choice.');
+    d.checkedAt = now(); d.checkedBy = who.email; await env.db.kvPut('catalog', cat);
+    var nm = ({ registration: 'DTI / SEC registration', permit: "Mayor's / business permit", bir: 'BIR 2303', sanitary: 'Sanitary permit', orcr: 'Vehicle OR/CR & insurance', dot: 'DOT accreditation', bank: 'Bank account proof' })[p.key] || p.key;
+    await event('admin', p.op === 'ok' ? nm + ' of ' + z.name + ' was verified.' : z.name + ': please upload your ' + nm + ' again. ' + note, ['super', 'biz:' + z.id], '', z.id, p.op === 'ok' ? [] : ['biz:' + z.id], p.op === 'ok' ? '' : 'Please upload your ' + nm + ' again', '', who.email);
+    return { catalog: cat };
+  };
+  /* a merchant asked to close their store for good: approve (hidden and inactive) or decline, with a note */
+  A.adminCloseStore = async function (p) {
+    var who = await auth(p.token, 'super'), cat = await catalog(true), z = (cat.businesses || []).filter(function (b) { return b.id === p.bizId; })[0];
+    if (!z || !z.closeRequest) err('There is no closure request for this business.');
+    var note = String(p.note || '').trim().slice(0, 500);
+    if (p.op === 'approve') { z.active = false; if (!z.hidden) z.hiddenByAdmin = true; z.hidden = true; z.closed = { at: now(), by: who.email, reason: z.closeRequest.reason || '', note: note }; delete z.closeRequest; }
+    else if (p.op === 'decline') { if (!note) err('Tell the merchant why.'); z.closeRequest.declined = { at: now(), note: note }; var r = z.closeRequest; delete z.closeRequest; z.closeDeclined = r; }
+    else err('Unknown choice.');
+    await env.db.kvPut('catalog', cat);
+    await event('admin', p.op === 'approve' ? z.name + ' was closed at the merchant\'s request.' + (note ? ' ' + note : '') : 'The request to close ' + z.name + ' was declined: ' + note, ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id], p.op === 'approve' ? 'Your store is closed' : 'About your request to close your store', '', who.email);
+    return { catalog: cat };
+  };
   A.adminListingQueue = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), out = [];
     [['stay', cat.stays], ['unit', cat.rentals.units], ['tour', cat.tours]].forEach(function (k) { k[1].forEach(function (x) { if (x.state === 'review') out.push({ kind: k[0], listing: x, biz: ((cat.businesses || []).filter(function (b) { return b.id === x.bizId; })[0] || {}).name || x.bizId }); }); });
@@ -3238,9 +3265,38 @@ function createCore(env) {
     await event('listing', p.approve ? it.name + ' was approved and is now live for customers.' : it.name + ' needs changes before it can go live: ' + it.reviewNote, ['super', 'biz:' + it.bizId], '', it.bizId, ['biz:' + it.bizId], p.approve ? 'Your listing is live' : 'Your listing needs changes', '', who.email);
     return { listing: it };
   };
+  /* Applications review: approve each document, or ask for it again with a note (emailed to the applicant) */
+  var APP_DOCS = { registration: 'DTI / SEC / CDA registration', permit: "Mayor's / business permit", id: "Owner's valid ID" };
+  A.adminAppDoc = async function (p) {
+    var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
+    if (!APP_DOCS[p.key] || !(a.docs || {})[p.key]) err('That document was not uploaded.');
+    if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
+    var note = String(p.note || '').trim().slice(0, 300); if (p.op === 'again' && !note) err('Tell the applicant what is wrong with the document.');
+    if (['ok', 'again'].indexOf(p.op) < 0) err('Unknown choice.');
+    a.docReview = a.docReview || {}; a.docReview[p.key] = { status: p.op, note: p.op === 'again' ? note : '', at: now(), by: who.email };
+    if (p.op === 'again') { a.status = 'Changes requested'; a.changeNote = note; }
+    a.updated = now(); await env.db.put(T.app, a);
+    await event('admin', (who.name || 'Super Admin') + (p.op === 'ok' ? ' approved ' : ' asked again for ') + APP_DOCS[p.key] + ' of ' + a.businessName + (note ? '. Reason: ' + note : ''), ['super'], '', '', [], '', '', who.email);
+    if (p.op === 'again') { try { await env.mail(a.email, 'Please upload your ' + APP_DOCS[p.key] + ' again - ' + a.businessName, 'Hi ' + (a.contactName || '') + ',\n\nWe checked your application for ' + a.businessName + '. Please upload your ' + APP_DOCS[p.key] + ' again:\n\n' + note + '\n\nSign in to the Merchant app to upload it and send your application again.\n\nTara Romblon'); } catch (x) { } }
+    return { application: a };
+  };
+  /* request changes (the applicant edits and sends again) or reject, always with a note */
+  A.adminAppDecide = async function (p) {
+    var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
+    if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
+    var note = String(p.note || '').trim().slice(0, 1000); if (!note) err('Write a note to the applicant.');
+    if (p.op === 'changes') { a.status = 'Changes requested'; a.changeNote = note; }
+    else if (p.op === 'reject') { a.status = 'Rejected'; a.rejectNote = note; }
+    else err('Unknown choice.');
+    a.updated = now(); a.decidedBy = who.email; await env.db.put(T.app, a);
+    await event('admin', (who.name || 'Super Admin') + (p.op === 'reject' ? ' rejected ' : ' asked for changes to ') + 'the application of ' + a.businessName + '. Reason: ' + note, ['super'], '', '', [], '', '', who.email);
+    try { await env.mail(a.email, (p.op === 'reject' ? 'About your application - ' : 'Changes needed on your application - ') + a.businessName, 'Hi ' + (a.contactName || '') + ',\n\n' + (p.op === 'reject' ? 'Thank you for applying to list ' + a.businessName + ' on Tara Romblon. We are not able to approve it at this time:\n\n' : 'We checked your application for ' + a.businessName + '. Please update the following and send it again from the Merchant app:\n\n') + note + '\n\nTara Romblon'); } catch (x) { }
+    return { application: a };
+  };
   A.adminApproveApplication = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
     if (a.status === 'Approved') err('Already approved.');
+    if (a.appType !== 'rider' && a.selfServe) { var notOk = Object.keys(a.docs || {}).filter(function (k) { return APP_DOCS[k] && a.docs[k] && !((a.docReview || {})[k] && a.docReview[k].status === 'ok'); }); if (notOk.length) err('Approve every document first: ' + notOk.map(function (k) { return APP_DOCS[k]; }).join(', ') + '.'); }
     if (a.appType === 'rider') {
       var e = a.email, all = await staffAll(), ex = all.filter(function (s) { return s.email === e; })[0];
       if (ex && ex.role !== 'rider') err(e + ' already has a ' + (Rules.ROLE_LABEL[ex.role] || ex.role) + ' account.');
