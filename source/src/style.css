@@ -1427,3 +1427,5 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .obban.wait{background:#eef3fb;border-color:#b8c8e6}.obban.wait span{color:var(--mute)}.obban.add{background:#fff;border-color:var(--line)}.obban.add span{color:var(--mute)}.obban .link{padding:4px}
 .obwchg{margin:0 0 12px}
 .apply #acBack .ic{transform:scaleX(-1)}
+.aptop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.obwlang button{min-height:40px;min-width:44px}
