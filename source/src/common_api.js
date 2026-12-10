@@ -201,7 +201,7 @@ function bookingDates(l) { return l.type === 'stay' ? fmtD(l.start) + ' to ' + f
 function lineText(l) { return l.type ? l.label + ' - ' + bookingDates(l) + (l.type === 'rental' ? ' · ' + l.helmets + ' helmet(s) · ' + l.pickup + ' → ' + l.ret : l.type === 'tour' ? ' · ' + l.pax + (l.category === 'service' ? ' person(s)' : ' guest(s)') : ' · ' + l.guests + ' guest(s)') : l.qty + '× ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : '') + (l.note ? ' “' + l.note + '”' : ''); }
 
 /* Staff sign-in (Super Admin, merchant and rider apps) */
-const pwField = (id, label, ac) => `<div class="field mt"><label>${label}</label><div class="pwbox"><input type="password" id="${id}" autocomplete="${ac}" minlength="8"><button type="button" class="link pweye" data-eye="${id}">Show</button></div></div>`;
+const pwField = (id, label, ac) => `<div class="field mt"><label for="${id}">${label}</label><div class="pwbox"><input type="password" id="${id}" autocomplete="${ac}" minlength="8"><button type="button" class="link pweye" data-eye="${id}">Show</button></div></div>`;
 function wireEyes() { document.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.eye); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'Show' : 'Hide'; }); }
 /* Rider app sign-in: email + password; new riders create an account by applying; forgotten password by email code */
 /* Google sign-in script, shared by the customer, merchant and rider apps */
