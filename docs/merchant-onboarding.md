@@ -24,7 +24,7 @@ This guide covers how a new business joins Tara Romblon, from the first applicat
   3. Business details: name, how it's registered, registration and permit numbers, team size, description, and contact person.
   4. Documents (photo or PDF). The list depends on the category; see "Document list" below.
   5. Review, then agree to the terms and privacy notice, then send.
-- **Language:** EN / FIL switch at the top. A half-finished application is kept on the phone for 14 days.
+- **Language:** the application and status pages always open in **English**. The **Filipino** button at the top switches them to Filipino (and **English** switches back) while the page is open. A half-finished application is kept on the phone for 14 days.
 - **Duplicates are blocked:** one open application per email, and per business name in the same town. A merchant who already has an account is told to log in.
 - **Status page:** `/merchant#status=TR-APP-…` (the link is in their email). They enter the reference number and email and see: Submitted → Under review → Approved / Needs more information / Not approved, plus which documents were received or checked.
 

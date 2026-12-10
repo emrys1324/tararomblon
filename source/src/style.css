@@ -1429,3 +1429,4 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .apply #acBack .ic{transform:scaleX(-1)}
 .aptop{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .obwlang button{min-height:40px;min-width:44px}
+.aplang{min-height:40px;min-width:88px;font-weight:700}
