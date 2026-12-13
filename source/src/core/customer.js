@@ -310,9 +310,13 @@
     if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) err('This booking can no longer be cancelled.');
     if (Rules.custCanCancel(b)) err('USE_CANCEL');
     var cat = await catalog(), z = biz(cat, b.bizId) || {}, pol = z.cancelPolicy || 'moderate', l = b.lines.filter(function (x) { return x.type === 'tour'; })[0], hrs = (Date.parse(l.start + ':00+08:00') - Date.now()) / 36e5;
-    var pct = Rules.tourRefundPct(pol, hrs), info = Rules.refundInfo(b), paid = info ? info.left : 0, amt = Rules.r2(paid * pct / 100);
-    if (p.preview) return { policy: pol, text: Rules.TOUR_POLICY_TEXT[pol][1], pct: pct, paid: paid, refund: amt };
-    var why = 'Cancelled by the guest (' + Rules.TOUR_POLICY_TEXT[pol][0] + ' policy: ' + pct + '% refund)';
+    var info = Rules.refundInfo(b), paid = info ? info.left : 0, pct, amt, pname, ptext;
+    if (b.policySnapshot) {   /* the policy saved when this booking was made */
+      var rf = Policy.refundFor('tour', b.policySnapshot, { start: new Date(Date.parse(l.start + ':00+08:00')).toISOString(), bookedAt: b.created, total: paid }, now());
+      pct = rf.pct; amt = rf.amount; pname = b.policySnapshot.name; ptext = b.policySnapshot.text + (rf.rule === 'grace' ? ' (Free: cancelled within 24 hours of booking.)' : '');
+    } else { pct = Rules.tourRefundPct(pol, hrs); amt = Rules.r2(paid * pct / 100); pname = Rules.TOUR_POLICY_TEXT[pol][0]; ptext = Rules.TOUR_POLICY_TEXT[pol][1]; }   /* older bookings: the business policy as before */
+    if (p.preview) return { policy: b.policySnapshot ? b.policySnapshot.preset : pol, name: pname, text: ptext, pct: pct, paid: paid, refund: amt };
+    var why = 'Cancelled by the guest (' + pname + ' policy: ' + pct + '% refund)';
     b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', why);
     if (amt > 0) { b = await getB(b.ref); b.refund = b.refund || {}; b.refund.requested = { amount: amt, reason: why, by: 'Automatic', at: now() }; b.updated = now(); await env.db.put(T.book, b);
       await event('refund', b.ref + ': refund of P' + amt + ' to send (' + why + ')', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): ' + why + '. Send P' + amt + ' of P' + paid + ' paid (' + b.payMethod + ') in Super Admin > Orders & bookings.'); }

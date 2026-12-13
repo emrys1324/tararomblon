@@ -585,8 +585,14 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(mv.booking.lines[0].start.slice(0, 10) === ph(4), 'free reschedule more than 24 hours before');
     const pv2 = await ok('custTourCancel', { token: cust, ref: pd.bookings[0].ref, preview: true }); assert(pv2.pct === 100, 'moved to 4 days ahead: full refund under moderate');
     await save({ cancelPolicy: 'strict' });
+    T2.policy = { preset: 'firm' }; DB.kv.find(k => k.key === 'catalog').value.tours.find(x => x.id === T2.id).policy = { preset: 'firm' };   /* the operator switches this activity to Firm */
     const cx = await ok('custTourCancel', { token: cust, ref: pd.bookings[0].ref });
-    assert(cx.booking.status === 'Cancelled' && cx.pct === 0 && cx.refund === 0, 'strict policy: no refund within 7 days');
+    assert(cx.booking.status === 'Cancelled' && cx.pct === 100 && cx.refund === pv2.paid && /Moderate/.test(cx.booking.history.slice(-1)[0].note), 'policy changed after booking: this booking keeps its Moderate policy (full refund 4 days before)');
+    const pd2 = await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: T2.id, date: ph(4), time: Pricing.tourTimes(T2, ph(4))[0], tix: { adult: 2 } }] });
+    await ok('setStatus', { token: admin, ref: pd2.bookings[0].ref, status: 'Payment Confirmed' });
+    const pv3 = await ok('custTourCancel', { token: cust, ref: pd2.bookings[0].ref, preview: true });
+    assert(pd2.bookings[0].policySnapshot.preset === 'firm' && pv3.pct === 0 && pv3.refund === 0, 'a booking made after the change follows the new Firm policy (no refund within 7 days)');
+    await ok('custTourCancel', { token: cust, ref: pd2.bookings[0].ref });
     await save({ cancelPolicy: 'moderate' });
     console.log('  ok - rules & policies: cut-off, book ahead, seasons, promotions, request to book, cancellation policy, free reschedule'); }
   // Staff & guides: jobs, certificates and the permission grid (enforced on the server)
@@ -2489,5 +2495,9 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const r2 = await ok('mDraftSubmitListing', Object.assign({ category: 'stay', data: { propertyType: 'Room', name: 'Room above the shop', location: 'Poblacion, San Agustin', maxGuests: 2, beds: 1, amen: ['wifi'], photos: P2, desc: 'A simple clean room above our rental shop, five minutes from the port.', rate: 900, instantBook: 'instant', checkInTime: '2:00 PM', checkOutTime: '12:00 NN' } }, JB));
     assert(r2.listing.id.indexOf('jun-rentals-stay-') === 0 && r2.review, 'the new stay fills the placeholder and goes to review');
   }
+  console.log('Bookings keep a copy of their policy');
+  { const BK = DB.bookings.map(x => x.data), sb = BK.filter(b => b.kind === 'stay'), tb = BK.filter(b => b.kind === 'tour');
+    assert(sb.length && sb.every(b => b.policySnapshot && b.policySnapshot.snapshot && b.policySnapshot.text && b.rulesSnapshot && b.rulesSnapshot.checkout), 'every stay booking stores its cancellation policy, check-in times and house rules (' + sb.length + ')');
+    assert(tb.length && tb.every(b => b.policySnapshot && b.policySnapshot.kind === 'tour'), 'every tour booking stores its cancellation policy (' + tb.length + ')'); }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

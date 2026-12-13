@@ -469,6 +469,13 @@
     if (Rules.allowed(b, { role: 'super' }).indexOf('Accepted') < 0) return null;
     try { return await setStatus({ role: 'system', name: 'Auto-accept', email: '' }, b.ref, 'Accepted', 'Accepted automatically (store setting)'); } catch (x) { return null; }
   }
+  /* a copy of the cancellation policy (and, for stays, check-in times and house rules) kept on the booking: later edits never change it */
+  function policySnap(cat, b, at) {
+    var l = (b.lines || [])[0] || {};
+    if (b.kind === 'stay') { var st = Pricing.find(cat.stays, l.itemId); if (!st) return; b.policySnapshot = Policy.snapshot('stay', Policy.ofStay(st), at);
+      var R = st.rules || {}; b.rulesSnapshot = { checkinFrom: R.checkinFrom || st.checkInTime || '', checkinTo: R.checkinTo || '', checkout: R.checkout || st.checkOutTime || '', houseRules: st.houseRules || '', custom: (R.custom || []).slice(0, 20) }; }
+    if (b.kind === 'tour') { var t = Pricing.find(cat.tours, l.itemId); if (!t) return; b.policySnapshot = Policy.snapshot('tour', Policy.ofTour(t, l.pkg), at); }
+  }
   async function createBooking(who, p) {
     var me = who.rec, cat = await catalog(true), st = settings(cat);
     if (!me.name || !me.phone) err('Please complete your profile first.');
@@ -597,6 +604,7 @@
       if (b.kind === 'food' && b.fulfillment === 'delivery' && b.payMethod === 'cod' && (st.codCashTo || 'rider') === 'rider') { b.riderPaysStore = true; b.payAtPickup = true; }   /* the rider pays the store for the food at pick-up, collects everything from the customer and keeps the customer's delivery fee */   /* the rider keeps the COD cash; it is settled against their earnings and the platform pays the store */
       if (p.request) { b.status = 'Requested'; b.payStatus = 'Unpaid'; b.request = { at: created, until: new Date(Date.parse(created) + 24 * 3600e3).toISOString(), message: str(p.message, 500) }; }
       if (p.request && b.kind === 'rental' && licFile) b.licenseFile = licFile;
+      policySnap(cat, b, created);
       b.id = b.ref; b.history.push({ at: created, status: b.status, by: me.name, role: 'customer', note: p.request && b.request.message ? 'Message: ' + b.request.message : '' }); out.push(b);
     });
     var due = out.reduce(function (t, b) { return t + Rules.paidNow(b); }, 0);
