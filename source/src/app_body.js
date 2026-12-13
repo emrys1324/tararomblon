@@ -68,12 +68,53 @@ async function loadCatalog() {
 }
 
 /* ================= STAYS ================= */
+const stayBiz = st => (CAT.businesses || []).find(b => b.id === st.bizId) || {};
+const stayPol = st => Policy.ofStay(st, stayBiz(st));
+const polBadge = (kind, pol) => { const b = Policy.badge(kind, pol); return `<span class="pbadge ${b === 'Free cancellation' ? 'ok' : b === 'Non-refundable' ? 'no' : ''}">${esc(b)}</span>`; };
+/* the stay's cancellation policy with exact dates for the chosen check-in (Manila time) */
+function stayPolicyHtml(st, checkin) {
+  const pol = stayPol(st), R = st.rules || {}, tl = checkin ? Policy.timeline('stay', pol, Policy.at(checkin, R.checkinFrom || st.checkInTime || '2:00 PM')) : [];
+  return `<div class="spol">${polBadge('stay', pol)}<p>${esc(Policy.text('stay', pol))}</p>${tl.length ? `<ol class="mmtl">${tl.map(x => `<li class="p${x.pct === 100 ? 'f' : x.pct ? 'h' : 'n'}">${esc(x.text)}</li>`).join('')}</ol>` : ''}
+    <p class="hint">Full refund if you cancel within 24 hours of booking (stays 7 or more days away), if the host cancels, or if bad weather stops sea travel (PAGASA signal or Coast Guard suspension).</p></div>`;
+}
+/* the stay's own sections, as the host set them in Manage listing */
+function stayDetailsHtml(st) {
+  const T = st.text || {}, R = st.rules || {}, Sf = st.safety || {}, Ac = st.access || {}, P = st.place || {}, keys = st.amenityKeys || [];
+  const sec = (title, body) => body ? `<div class="ssec"><h3>${esc(title)}</h3>${body}</div>` : '';
+  const ul = L => L.length ? `<ul class="slist">${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const amen = keys.length ? Listings.AMEN.map(([g, L]) => { const has = L.filter(x => keys.includes(x[0])); return has.length ? `<div class="sgrp"><b>${esc(g)}</b><ul>${has.map(x => `<li>${ic('check', 13)} ${esc(x[1])}</li>`).join('')}</ul></div>` : ''; }).join('') : st.amenities ? `<p>${esc(st.amenities)}</p>` : '';
+  const yn = (k, yes, no) => R[k] === 'no' ? no : R[k] === 'yes' ? yes : '';
+  const rules = [R.checkinFrom ? 'Check-in from ' + R.checkinFrom + (R.checkinTo ? ' to ' + R.checkinTo : '') : '', R.checkout ? 'Check-out by ' + R.checkout : '', yn('smoking', 'Smoking allowed', 'No smoking'), yn('pets', 'Pets allowed', 'No pets'), yn('events', 'Events allowed', 'No parties or events'),
+    R.quiet ? 'Quiet hours ' + fmtT(R.quiet.from) + ' to ' + fmtT(R.quiet.to) : '', yn('visitors', 'Visitors allowed', 'No visitors'), yn('photography', 'Commercial photography allowed', 'No commercial photography')].filter(Boolean).concat(R.custom || []);
+  const rulesOld = !st.rules && st.houseRules ? String(st.houseRules).split('\n').filter(Boolean) : [];
+  const beds = (st.bedsDetail || []).map(r => r.room + ': ' + r.beds.map(b => b.n + ' ' + ((Listings.BEDS.find(x => x[0] === b.type) || [, b.type])[1]).toLowerCase()).join(', '));
+  const safety = (Sf.devices || []).map(k => (Listings.SAFETY.find(x => x[0] === k) || [, k])[1]).concat((Sf.notes || []).map(k => (Listings.SAFETY_NOTES.find(x => x[0] === k) || [, k])[1] + (k === 'cameras' && Sf.cameras ? ': ' + Sf.cameras : '')));
+  const access = [Ac.stepFree ? 'Step-free entrance' : '', Ac.wideDoors ? 'Wide doorways' : '', Ac.groundFloor ? 'Bedroom on the ground floor' : '', Ac.accessibleBath ? 'Accessible bathroom' : '', Ac.notes || ''].filter(Boolean);
+  const where = `<p>${esc(st.location || '')}</p>${P.lat != null ? (P.exactAfterBooking === false ? `<p><a href="${mapsUrl(P.lat, P.lng)}" target="_blank" rel="noopener">${ic('pin', 14)} Open in Maps</a></p>` : '<p class="hint">The exact location is shared after you book.</p>') : ''}${P.gettingAround ? `<p class="sdesc">${esc(P.gettingAround)}</p>` : ''}`;
+  return sec('The space', T.space ? `<p class="sdesc">${esc(T.space)}</p>` : '') + sec('Sleeping arrangements', ul(beds)) + sec('Guest access', T.access ? `<p class="sdesc">${esc(T.access)}</p>` : '')
+    + sec('What this place offers', amen) + sec('Where you\'ll be', where) + sec('House rules', ul(rules.length ? rules : rulesOld)) + sec('Guest safety', ul(safety)) + sec('Accessibility', ul(access))
+    + sec('Other things to note', T.notes ? `<p class="sdesc">${esc(T.notes)}</p>` : '') + sec('Cancellation policy', `<div id="sPol">${stayPolicyHtml(st, S.sIn)}</div>`);
+}
+/* nights grouped by price, extra guests, the discount, the promo and the cleaning fee */
+function stayLines(q) {
+  const G = []; (q.nightly || []).forEach(n => { const g = G.find(x => x.rate === n.rate); if (g) g.n++; else G.push({ rate: n.rate, n: 1 }); }); if (!G.length) G.push({ rate: q.rate, n: q.nights });
+  const nightsSum = G.reduce((t, g) => t + g.rate * g.n, 0), afterDisc = nightsSum + (q.extraFee || 0) - (q.discount ? q.discount.amount : 0), promo = q.promoPct ? Math.round(afterDisc * q.promoPct) / 100 : 0;
+  return G.map(g => `<div class="l"><span>${peso(g.rate)} × ${g.n} night${g.n > 1 ? 's' : ''}</span><span>${peso(g.rate * g.n)}</span></div>`).join('')
+    + (q.extraFee ? `<div class="l"><span>Extra guests (${q.extraGuests})</span><span>${peso(q.extraFee)}</span></div>` : '')
+    + (q.discount ? `<div class="l off"><span>${esc(q.discount.name)} (${q.discount.pct}%)</span><span>−${peso(q.discount.amount)}</span></div>` : '')
+    + (promo ? `<div class="l off"><span>Promo (${q.promoPct}%)</span><span>−${peso(promo)}</span></div>` : '')
+    + (q.cleaningFee ? `<div class="l"><span>Cleaning fee</span><span>${peso(q.cleaningFee)}</span></div>` : '');
+}
+/* every photo, grouped by room */
+function photoTour(id) { const st = CAT.stays.find(s => s.id === id), R = {}; (st.photosByRoom || []).forEach(p => { (R[p.room] = R[p.room] || []).push(p); });
+  openSheet(`<div class="sbody"><h2>Photo tour</h2>${Object.keys(R).map(r => `<h3 class="mt">${esc(r)}</h3><div class="ptour">${R[r].map(p => `<figure><img src="${esc(p.url)}" alt="${esc(p.caption || r)}" loading="lazy">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}</div>`).join('')}<button class="btn ghost full mt" onclick="openStay('${esc(id)}')">Back to the stay</button></div>`); }
+
 function stayCard(st) {
   const free = !isBusy('stay', st.id, S.sIn, S.sOut);
   const n = Pricing.dayNum(S.sOut) - Pricing.dayNum(S.sIn);
   const ph = Pricing.stayPhotos(st);
   return `<button class="card" onclick="openStay('${st.id}')"><div class="thumb">${(ph[0] ? photoOr(ph[0]) : sceneArt('beach'))}${ph.length > 1 ? `<span class="phcount">${ic('cal', 12)} ${ph.length} photos</span>` : ''}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked on your dates'}</span></div>
-  <div class="cbody"><span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h3>${esc(st.name)}</h3><span class="meta">${ic('pin', 14)} ${esc(townOf(st))} · up to ${st.maxGuests} guests</span>
+  <div class="cbody"><span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h3>${esc(st.name)}</h3><span class="meta">${ic('pin', 14)} ${esc(townOf(st))} · up to ${st.maxGuests} guests</span>${Policy.badge('stay', stayPol(st)) === 'Free cancellation' ? '<span class="pbadge ok">Free cancellation</span>' : ''}
   <div class="price">${Pricing.promo(st) ? `<span class="was">${peso(st.rate)}</span>` : ''}<b>${peso(Pricing.off(st.rate, Pricing.promo(st)))}</b> / night${Pricing.promo(st) ? `<span class="promo">-${Pricing.promo(st)}%</span>` : ''}${n > 1 ? ` · ${peso(Pricing.off(st.rate * n, Pricing.promo(st)))} for ${n} nights` : ''}</div></div></button>`;
 }
 /* Stays and Things to do are "coming soon" until a Super Admin opens them (Settings) */
@@ -151,11 +192,11 @@ function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
     <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>
-    <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc(st.checkInTime)} · check-out ${esc(st.checkOutTime)}</p>
+    <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc((st.rules || {}).checkinFrom || st.checkInTime)} · check-out ${esc((st.rules || {}).checkout || st.checkOutTime)}</p>
+    <p>${polBadge('stay', stayPol(st))}${(st.photosByRoom || []).length ? ` <button class="link" type="button" onclick="photoTour('${esc(st.id)}')">${ic('camera', 14)} Photo tour by room</button>` : ''}</p>
     ${st.propertyType || st.bedrooms != null ? `<p class="meta">${[st.propertyType, st.bedrooms != null ? st.bedrooms + ' bedroom' + (st.bedrooms === 1 ? '' : 's') : '', st.beds != null ? st.beds + ' bed' + (st.beds === 1 ? '' : 's') : '', st.baths != null ? st.baths + ' bathroom' + (st.baths === 1 ? '' : 's') : ''].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
     ${st.desc ? `<p class="sdesc">${esc(st.desc)}</p>` : ''}
-    ${st.amenities ? `<div class="amen"><b style="display:block;margin-bottom:4px">Amenities</b>${esc(st.amenities)}</div>` : ''}
-    ${st.houseRules ? `<div class="amen"><b style="display:block;margin-bottom:4px">House rules</b>${esc(st.houseRules)}</div>` : ''}
+    ${stayDetailsHtml(st)}
     <input type="hidden" id="bIn" value="${S.sIn}"><input type="hidden" id="bOut" value="${S.sOut}">
     <div class="rpick" id="bPick"></div>
     <div class="field mt"><label>Number of guests</label><select id="bG">${Array.from({ length: st.maxGuests }, (_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(+S.guests, st.maxGuests) ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('')}</select></div>
@@ -173,8 +214,8 @@ function openStay(id) {
     $('#bErr').textContent = err; ['bAdd', 'bBook', 'bReq'].forEach(x => { if ($('#' + x)) $('#' + x).disabled = !!err; });
     if (q.error) { $('#bSum').innerHTML = '<div class="l">Choose your dates</div>'; return; }
     const due = Math.round(q.total * CAT.business.downpaymentPct / 100);
-    $('#bSum').innerHTML = `<div class="l"><span>${fmtD(a)} → ${fmtD(b)}</span></div>
-      <div class="l"><span>${peso(q.rate)} × ${q.nights} night${q.nights > 1 ? 's' : ''}</span><span>${peso(q.total)}</span></div>
+    if ($('#sPol')) $('#sPol').innerHTML = stayPolicyHtml(st, a);
+    $('#bSum').innerHTML = `<div class="l"><span>${fmtD(a)} → ${fmtD(b)}</span></div>${stayLines(q)}
       <div class="l t"><span>Total</span><span>${peso(q.total)}</span></div>
       <div class="l due"><span>Pay now (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div>
       <div class="l"><span>Balance at check-in</span><span>${peso(q.total - due)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit at check-in (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`;
@@ -198,7 +239,7 @@ function requestStay(st, l, msg) {
     <div class="sum"><div class="l t"><span>Total</span><span>${peso(q.total)}</span></div><div class="l due"><span>Pay after approval (${CAT.business.downpaymentPct}%)</span><span>${peso(due)}</span></div><div class="l"><span>Balance at check-in</span><span>${peso(q.total - due)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit at check-in (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}</div>
     <h3 class="ck">Guest</h3>${accountLine(session.profile)}
     ${msg ? `<div class="field mt"><label>Your message</label><div class="policy">${esc(msg)}</div></div>` : ''}
-    <div class="field mt"><label>Cancellation & refund policy</label></div><div class="policy">${esc(CAT.business.refundPolicy)}</div>
+    <div class="field mt"><label>Cancellation policy</label></div>${stayPolicyHtml(st, l.checkin)}
     <label class="check mt"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
     <div class="err" id="rqErr"></div><button class="btn full mt" id="rqGo">Send request</button>
     <p class="note">Nothing is charged now. The host has 24 hours to answer; then you have 24 hours to pay with HitPay (GCash, Maya, ShopeePay, SPayLater, MariBank or card).</p></div>`);
@@ -1000,7 +1041,7 @@ function checkoutBooking() {
       <div class="field mt"><label>Notes (arrival time, requests)</label><textarea id="ckN" rows="2"></textarea></div>
       <h3 class="ck">Payment</h3>${payChoice('bpay', pays)}<div id="gcB"></div>
       <div id="trBox" style="display:none"><div class="warn">${esc(st.transferInstructions)}</div>${uploadField('ckProof', 'Payment proof (receipt screenshot)', st.proofUpload)}</div>
-      <div class="field mt"><label>Cancellation & refund policy</label></div><div class="policy">${esc(CAT.business.refundPolicy)}</div>
+      <div class="field mt"><label>Cancellation & refund policy</label></div>${q.lines.filter(l => l.type === 'stay').map(l => { const st = CAT.stays.find(x => x.id === l.itemId); return st ? `<p class="meta"><b>${esc(st.name)}</b></p>${stayPolicyHtml(st, l.start)}` : ''; }).join('')}${q.lines.some(l => l.type !== 'stay') ? `<div class="policy">${esc(CAT.business.refundPolicy)}</div>` : ''}
       ${rentals ? `<details class="okline"><summary>${ic('check', 16)} You accepted the Rental Terms and Conditions <span class="link">View</span></summary><div class="policy">${esc(CAT.business.rentalTerms || '')}</div></details>` : ''}
       <label class="check"><input type="checkbox" id="ckAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
       <div class="err" id="ckErr"></div><button class="btn full mt" id="ckBtn" style="padding:15px">Pay ${peso(q.dueNow)} downpayment</button></div>`);
