@@ -13,7 +13,7 @@ ok(st.rules.custom.length === 1 && st.rules.custom[0] === 'Rinse sand off' && st
 ok(st.instantBook === false && st.houseRules && st.checkInTime === '3:00 PM', 'stay: old fields untouched (older screens keep working)');
 ok(t.policy.preset === 'firm' && t.packages[0].policy.preset === 'firm' && t.packages[1].policy.preset === 'flexible', 'tour: business policy copied onto the stand-alone option and every package (old Strict = Firm); a package\'s own policy kept');
 ok(t.packages[0].policy !== t.packages[1].policy && t.packages[0].policy !== t.policy, 'each package has its own policy object (changing one never changes another)');
-ok(t.schedule.times.join() === '07:00,13:00' && t.schedule.seats === 12 && t.packages[0].schedule.seats === 12 && t.packages[0].schedule.times.length === 2, 'tour: departures copied into each package schedule');
+ok(t.schedule.times.length === 0 && t.schedule.seats === '' && t.packages[0].schedule.days.length === 0 && t.times === '07:00,13:00', 'tour: schedules start empty (= the main start times and seats, every day)');
 ok(t.itinerary[0].title === 'Pick-up' && t.itinerary[0].text === 'Pick-up' && t.itinerary[0].type === 'activity' && t.know.bring.join('|') === 'Sunscreen|towel' && t.meeting.point.lat === 12.4, 'tour: itinerary stops, what to bring and meeting point upgraded');
 ok(cat.businesses[0].defaults.tourPolicy === 'firm' && cat.businesses[1].defaults.stayPolicy === 'moderate', 'business defaults created');
 const snap = JSON.stringify(cat); ok(Listings.migrate(cat) === 0 && JSON.stringify(cat) === snap, 'running it again changes nothing (idempotent)');

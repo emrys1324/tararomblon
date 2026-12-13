@@ -114,7 +114,7 @@ async function staffLogin(email, portal) { await ok('staffSendOtp', { email, por
 const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ok -', m); };
 
 /* catalog from the app source */
-const { Rules, Pricing } = require(V + '_lib/shared.js');
+const { Rules, Pricing, Policy } = require(V + '_lib/shared.js');
 const ctx = { document: {}, localStorage: {}, window: {}, ic: () => '' }; vm.createContext(ctx);
 vm.runInContext(['_head.js', 'shared.js', 'email.js', 'apply.js', 'settings.js', 'guide.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
 const CATALOG = JSON.parse(JSON.stringify(ctx.CAT));
@@ -2625,6 +2625,69 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(co.length === 1 && /Turn off the aircon/.test(co[0].text) && /Leave the key/.test(co[0].html), 'checkout-morning email with the checklist, once');
     const th = DB.messages ? DB.messages.map(x => x.data).filter(m => /^guide-/.test(m.auto || '')) : []; assert(th.length >= 3, 'the same messages appear in the booking conversation (' + th.length + ')');
     const old = (await ok('myGuide', { token: cust, ref: bk.ref })); assert(old.guide && old.v2, 'older guide fields still returned for older screens');
+  }
+  console.log('Things to do: packages (ticket types, schedule, policy, confirmation), itinerary builder, other sections');
+  { const S = { token: (await ok('merchantLogin', { email: 'ana@sibuyan.ph', password: 'trails2026' })).token, biz: 'sibuyan-trails' }, tid = 'sibuyan-trails', cat = () => DB.kv.find(k => k.key === 'catalog').value, tt = () => cat().tours.find(x => x.id === tid);
+    const sv = (section, data) => ok('mSaveSection', Object.assign({ kind: 'tour', id: tid, section, data }, S)), bad = (section, data, re) => fails('mSaveSection', Object.assign({ kind: 'tour', id: tid, section, data }, S), re);
+    const pol = { preset: 'moderate' }, opt = o => Object.assign({ rateUnit: 'person', maxPax: 12, minPax: 1, durationHours: 6, confirm: 'instant', policy: pol, reschedule: { untilH: 24 }, schedule: { times: ['08:00'] } }, o);
+    /* the main option: ticket types with ages, its own start times */
+    await bad('package', opt({ id: '_main', name: '', tickets: [{ kind: 'adult', name: 'Adult', rate: '' }] }), /price for the "Adult" ticket/);
+    await bad('package', opt({ id: '_main', tickets: [{ kind: 'infant', name: 'Infant', rate: 0 }] }), /needs a price and a seat/);
+    await bad('package', opt({ id: '_main', tickets: [{ kind: 'child', name: 'Child', rate: 900, ageFrom: 12, ageTo: 3 }, { kind: 'adult', rate: 1500 }] }), /ages of the "Child"/);
+    await bad('package', opt({ id: '_main', rate: 1500, schedule: { times: [] } }), /at least one start time/);
+    await sv('package', opt({ id: '_main', name: 'Day tour', tickets: [{ kind: 'adult', name: 'Adult', rate: 1500 }, { kind: 'child', name: 'Child (3-11)', rate: 900, ageFrom: 3, ageTo: 11 }, { kind: 'senior', name: 'Senior', rate: 1200 }, { kind: 'pwd', name: 'PWD', rate: 1200 }, { kind: 'infant', name: 'Infant', rate: 0, ageTo: 2 }], schedule: { times: ['07:00', '13:00'], seats: 20, days: ['sat', 'sun'] } }));
+    let t = tt(); assert(t.times === '07:00,13:00' && t.seats === 20 && t.tickets.length === 5 && t.tickets[4].noSeat && t.tickets[2].kind === 'senior' && t.tickets[2].rate === 1200 && t.schedule.days.join() === 'sat,sun' && t.mainName === 'Day tour', 'main option: 5 ticket types (senior / PWD prices set by the merchant), infants take no seat, times and seats kept on the activity');
+    t.active = true; t.state = undefined;
+    let sat = ph(1); while (new Date(sat + 'T12:00:00+08:00').getUTCDay() !== 6) sat = Pricing.phDate(new Date(Date.parse(sat + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString());
+    const mon = Pricing.phDate(new Date(Date.parse(sat + 'T00:00:00+08:00') + 2 * 864e5 + 36e5).toISOString());
+    assert(/does not run on/.test(Pricing.tour(cat(), { itemId: tid, date: mon, time: '07:00', tix: { adult: 1 } }).error), 'main option runs on weekends only');
+    const q1 = Pricing.tour(cat(), { itemId: tid, date: sat, time: '13:00', tix: { adult: 2, 'child-3-11': 1, senior: 1, infant: 1 } });
+    assert(q1.ok && q1.pax === 4 && q1.guests === 5 && q1.listTotal === 1500 * 2 + 900 + 1200, 'ticket types price the booking; the infant is free and takes no seat');
+    /* a package with its own days, times, seats, minimum group, confirmation and policy */
+    await bad('package', opt({ name: 'X', rate: 2000 }), /name/i);
+    await sv('package', opt({ name: 'Private boat', rateUnit: 'group', rate: 9000, maxPax: 8, minPax: 2, confirm: '24', policy: { preset: 'firm' }, reschedule: { untilH: 48 }, schedule: { times: ['09:00'], seats: 8, days: ['mon', 'tue'], cutoffH: 24, aheadM: 3, blackout: [mon] } }));
+    t = tt(); const pk = t.packages.find(p => p.name === 'Private boat');
+    assert(pk && pk.confirm === '24' && pk.policy.preset === 'firm' && pk.minPax === 2 && pk.schedule.seats === 8 && pk.reschedule.untilH === 48, 'package: own confirmation, policy, minimum group, seats, reschedule rule');
+    assert(Pricing.tourTimes(t, sat, pk.id).length === 0 && Pricing.tourTimes(t, mon, pk.id).length === 0 && Pricing.tourTimes(t, Pricing.phDate(new Date(Date.parse(mon + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString()), pk.id).join() === '09:00', 'package: weekdays only, blocked date skipped, its own start time');
+    assert(Pricing.tourTimes(t, sat).join() === '07:00,13:00' && Pricing.tourSeats(t, sat, '09:00', pk.id) === 8 && Pricing.tourSeats(t, sat, '07:00') === 20, 'the calendar shows every option\'s departures; seats per option');
+    const tue = Pricing.phDate(new Date(Date.parse(mon + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString());
+    assert(/at least 2/.test(Pricing.tour(cat(), { itemId: tid, pkg: pk.id, date: tue, time: '09:00', pax: 1 }).error) && Pricing.tour(cat(), { itemId: tid, pkg: pk.id, date: tue, time: '09:00', pax: 3 }).total === 9000, 'package: minimum group and group price');
+    assert(Policy.ofTour(t, pk.id).preset === 'firm' && Policy.ofTour(t, '').preset === 'moderate', 'each option has its own cancellation policy');
+    /* order, delete */
+    await sv('package', opt({ name: 'Sunset add-on', rate: 500 })); t = tt(); const ids = t.packages.map(p => p.id);
+    await sv('packageOrder', { ids: ids.slice().reverse() }); assert(tt().packages[0].name === 'Sunset add-on', 'packages reordered');
+    await bad('packageOrder', { ids: [ids[0]] }, /Reload/);
+    await sv('packageDel', { id: '_main' }); assert(tt().standalone === false && tt().rate === 500, 'main option off: the "from" price is the cheapest package');
+    await sv('packageDel', { id: ids[1] }); await bad('packageDel', { id: ids[0] }, /keep at least one package/);
+    await sv('package', opt({ id: '_main', name: 'Day tour', rate: 1500, schedule: { times: ['07:00'] } })); assert(tt().standalone === true && tt().rate === 1500, 'main option back on');
+    /* itinerary builder */
+    const stop = (title, time, type) => ({ title, time, type, durationMin: 60, desc: '' });
+    await bad('itinerary', { stops: [stop('Pick-up', '07:00', 'pickup')] }, /at least 2 stops/);
+    await bad('itinerary', { stops: [stop('Lunch', '12:00', 'meal'), stop('Pick-up', '07:00', 'pickup')] }, /out of order/);
+    await sv('itinerary', { stops: [stop('Pick-up at the port', '07:00', 'pickup'), stop('Cresta de Gallo sandbar', '08:30', 'swim'), stop('Lunch on the beach', '12:00', 'meal')], weatherNote: 'Rough seas: we go to the river instead.' });
+    t = tt(); assert(t.itinerary.length === 3 && t.itinerary[1].type === 'swim' && t.itinerary[1].text === 'Cresta de Gallo sandbar' && t.itineraryNote, 'itinerary: stops with types, the older screens still read time + text');
+    const pid = t.packages[0].id; await sv('itinerary', { target: pid, stops: [stop('Sunset cruise', '17:00', 'sight'), stop('Back at port', '18:30', 'dropoff')] });
+    assert(tt().packages[0].itinerary.stops.length === 2 && tt().itinerary.length === 3, 'a package can have its own itinerary');
+    await sv('itinerary', { target: pid, useMain: true }); assert(!tt().packages[0].itinerary, 'or use the main one again');
+    /* the other sections */
+    await bad('highlights', { items: [] }, /at least one highlight/);
+    await sv('highlights', { items: ['Swim at a white sandbar', 'Snorkel with turtles', 'Fresh seafood lunch'] }); assert(tt().highlightList.length === 3 && /turtles/.test(tt().highlights), 'highlights');
+    await bad('inclusions', { inc: [], incText: [] }, /what is included/);
+    await sv('inclusions', { inc: ['boat', 'vest', 'lunch'], exc: ['lunch', 'insurance'], incText: ['Buko juice'], excText: [] }); t = tt();
+    assert(t.inclusions.exc.join() === 'insurance' && /Life vest/.test(t.includes) && /Buko juice/.test(t.includes) && t.excludes === 'Insurance', 'included / not included (an item cannot be both)');
+    await bad('meeting', { mode: 'pickup', areas: [] }, /pick-up area/);
+    await bad('meeting', { mode: 'point', text: 'Port', lat: 14.6, lng: 121 }, /Describe|Romblon/);
+    await sv('meeting', { mode: 'both', text: 'Magdiwang port, beside the PCG office', lat: 12.48, lng: 122.51, areas: [{ name: 'Magdiwang town', fee: 0 }, { name: 'San Fernando', fee: 300 }], window: '30 minutes before the start', arriveMin: 15 });
+    t = tt(); assert(t.location === 'Magdiwang port, beside the PCG office' && t.meetAt.lat === 12.48 && t.meeting.pickup.areas[1].fee === 300, 'meeting point and pick-up areas');
+    await bad('know', { ageMin: 12, ageMax: 8 }, /maximum age/);
+    await sv('know', { bring: ['towel', 'sunscreen'], bringText: ['Dry bag for phones'], notFor: ['pregnant'], ageMin: 3 }); assert(/Reef-safe sunscreen/.test(tt().bring) && tt().know.notFor[0] === 'pregnant', 'know before you go');
+    await bad('voucher', { voucher: 'fax' }, /show their booking/); await sv('voucher', { voucher: 'id', checkinText: 'Show your ID at the PCG desk.' }); assert(tt().voucher === 'id', 'voucher type');
+    await sv('safety', { vests: true, firstAid: true, capacity: 15, certs: ['marina', 'dot'] }); assert(tt().safety.marina && tt().safety.capacity === 15, 'safety');
+    await bad('faqs', { items: [{ q: 'Lunch?', a: '' }] }, /question and an answer/);
+    await sv('faqs', { items: [{ q: 'Is lunch included?', a: 'Yes, grilled fish and rice.' }] }); assert(tt().faqs.length === 1, 'FAQs');
+    await bad('photos', { photos: [{ url: IMG }], video: '' }, /at least 3 photos/);
+    const ms = (await ok('mManage', Object.assign({ kind: 'tour', id: tid }, S))); assert(ms.completeness.pct >= 50 && !ms.completeness.missing.includes('highlights') && !ms.completeness.missing.includes('faqs'), 'completeness follows the new sections (' + ms.completeness.pct + '%)');
+    t = tt(); t.active = false; t.state = 'review';
   }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

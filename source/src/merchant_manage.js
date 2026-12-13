@@ -1,7 +1,7 @@
 /* ================= Manage listing (Stays and Things to do): one listing, many sections, each saved on its own =================
    Phone: a list of sections (name + current value + chevron) → a full-screen edit page. Desktop: sidebar + edit panel + traveller preview.
    Fields use the setup wizard's field components (obwField) so both screens look and validate the same. */
-const MM = { kind: '', id: '', it: null, defaults: null, sec: '', d: {}, dirty: false, preview: false, comp: null };
+const MM = { kind: '', id: '', it: null, defaults: null, sec: '', d: {}, dirty: false, preview: false, comp: null, pkg: null };
 const MM_POL = [['flexible', { en: 'Flexible', fil: 'Flexible' }], ['moderate', { en: 'Moderate', fil: 'Moderate' }], ['firm', { en: 'Firm', fil: 'Firm' }], ['nonrefundable', { en: 'Non-refundable', fil: 'Non-refundable' }], ['custom', { en: 'Custom rules', fil: 'Sariling patakaran' }]];
 const mmPolName = p => { if (!p) return ''; if (typeof p === 'string') p = { preset: p }; return p.preset === 'custom' ? (p.name || 'Custom') : (MM_POL.find(x => x[0] === p.preset) || [, { en: p.preset }])[1].en; };
 /* the sections of each kind of listing: summary(it) for the list, fields for the edit page, load/save between listing and form */
@@ -120,15 +120,54 @@ const MM_SECTIONS = {
     { id: 'more', name: 'Deposit & promo', summary: () => 'Edit in the listing editor', classic: true }
   ],
   tour: [
-    { id: 'title', name: 'Title & description', summary: it => it.name,
-      fields: [{ key: 'name', type: 'text', required: true, maxLen: 80, label: 'Title', placeholder: 'e.g. Bonbon Beach island hopping' }, { key: 'desc', type: 'textarea', required: true, maxLen: 1500, label: 'Description', placeholder: 'What guests will do and see' }],
-      load: it => ({ name: it.name || '', desc: it.desc || '' }) },
-    { id: 'booking', name: 'Confirmation type', summary: it => ({ instant: 'Instant confirmation', 24: 'Confirmed within 24 hours', 48: 'Confirmed within 48 hours' })[it.confirm || 'instant'],
-      fields: [{ key: 'confirm', type: 'choice', required: true, options: [['instant', 'Instant confirmation', 'check', 'The booking is confirmed right away'], ['24', 'Within 24 hours', 'clock', 'You accept each booking. Not accepted in time: cancelled with a full refund'], ['48', 'Within 48 hours', 'clock', 'Same, with 48 hours to accept']] }],
-      load: it => ({ confirm: String(it.confirm || 'instant') }) },
-    { id: 'policy', name: 'Cancellation policy', summary: it => mmPolName(it.policy) + ((it.packages || []).length ? ' · packages have their own' : ''), policy: true },
+    { id: 'title', name: 'Basics', summary: it => [it.name, Listings.label(Listings.ACT_TYPES, it.activityType)].filter(Boolean).join(' · '),
+      fields: [{ key: 'name', type: 'text', required: true, maxLen: 80, label: 'Title', placeholder: 'e.g. Bonbon Beach island hopping' }, { key: 'desc', type: 'textarea', required: true, maxLen: 1500, label: 'Description', placeholder: 'What guests will do and see' },
+        { key: 'category', type: 'pills', required: true, label: 'Kind', options: [['tour', 'Tour'], ['activity', 'Activity'], ['service', 'Service']] }, { key: 'activityType', type: 'pills', label: 'Type of activity', options: Listings.ACT_TYPES },
+        { key: 'difficulty', type: 'pills', label: 'How hard is it?', options: [['', 'Not set']].concat(Listings.DIFFICULTY) }, { key: 'groupType', type: 'pills', required: true, label: 'Group', options: [['joiner', 'Joiner (shared with other guests)'], ['private', 'Private (one group only)'], ['both', 'Both']] },
+        { key: 'durationHours', type: 'number', required: true, label: 'Usual duration (hours)', placeholder: 'e.g. 6' }, { key: 'languages', type: 'text', maxLen: 80, label: 'Languages your guides speak', placeholder: 'e.g. English, Filipino, Romblomanon' }],
+      load: it => ({ name: it.name || '', desc: it.desc || '', category: it.category || 'tour', activityType: it.activityType || '', difficulty: it.difficulty || '', groupType: it.groupType || 'joiner', durationHours: mmN(it.durationHours), languages: it.languages || '' }) },
+    { id: 'highlights', name: 'Highlights', summary: it => (it.highlightList || []).length ? it.highlightList.length + ' highlights' : 'Not set', help: '3 to 8 short lines. They are the first thing guests read.',
+      fields: [{ key: 'items', type: 'textarea', required: true, rows: 6, maxLen: 1000, label: 'One highlight per line', placeholder: 'Swim at the white sandbar of Cresta de Gallo\nSnorkel with sea turtles\nFresh grilled seafood lunch on the beach' }],
+      load: it => ({ items: (it.highlightList || []).join('\n') }), out: d => ({ items: String(d.items || '').split('\n') }) },
+    { id: 'photos', name: 'Photos & video', summary: it => ((it.photos || []).length || (it.photo ? 1 : 0)) + ' photos' + (it.video ? ' · video' : ''), photos: true, help: 'The first photo is the cover. Keep at least 3.',
+      load: it => ({ list: (it.photoList && it.photoList.length ? it.photoList : (it.photos || [it.photo]).filter(Boolean).map(u => ({ url: u, caption: '' }))).map(x => Object.assign({}, x)), video: it.video || '' }),
+      out: d => ({ photos: d.list, video: d.video }) },
+    { id: 'packages', name: 'Packages & prices', summary: it => mmOpts(it).length + ' option' + (mmOpts(it).length === 1 ? '' : 's') + ' · from ' + peso(Pricing.tourFrom(it).rate), pkgs: true, help: 'Each option has its own price, ticket types, schedule, confirmation and cancellation policy.' },
+    { id: 'itinerary', name: 'Itinerary', summary: it => (it.itinerary || []).length ? it.itinerary.length + ' stops' + ((it.packages || []).some(p => p.itinerary) ? ' · some packages have their own' : '') : 'Not set', itin: true },
+    { id: 'inclusions', name: 'What is included', summary: it => { const I = it.inclusions || {}; const n = (I.inc || []).length + (I.incText || []).length; return n ? n + ' included' + ((I.exc || []).length + (I.excText || []).length ? ' · ' + ((I.exc || []).length + (I.excText || []).length) + ' not included' : '') : (it.includes ? 'Set' : 'Not set'); },
+      fields: [{ type: 'h', label: 'Included' }, { key: 'inc', type: 'multi', options: Listings.INC }, { key: 'incText', type: 'textarea', rows: 3, maxLen: 1000, label: 'Other things included (one per line)', placeholder: 'e.g. Buko juice' },
+        { type: 'h', label: 'Not included' }, { key: 'exc', type: 'multi', options: Listings.INC }, { key: 'excText', type: 'textarea', rows: 3, maxLen: 1000, label: 'Other things not included (one per line)', placeholder: 'e.g. Tips for the boat crew' }],
+      load: it => { const I = it.inclusions || {}; return { inc: I.inc || [], exc: I.exc || [], incText: (I.incText || []).join('\n'), excText: (I.excText || []).join('\n') }; },
+      out: d => ({ inc: d.inc, exc: d.exc, incText: String(d.incText || '').split('\n'), excText: String(d.excText || '').split('\n') }) },
+    { id: 'meeting', name: 'Meeting point & pick-up', summary: it => { const M = it.meeting || {}; return M.mode === 'pickup' ? 'Pick-up · ' + ((M.pickup || {}).areas || []).length + ' areas' : (it.location || 'Not set') + (M.mode === 'both' ? ' · and pick-up' : ''); },
+      fields: [{ key: 'mode', type: 'pills', required: true, label: 'Guests', options: [['point', 'Meet you at a place'], ['pickup', 'Are picked up'], ['both', 'Either']] },
+        { key: 'text', type: 'text', maxLen: 200, label: 'Meeting point', skip: d => d.mode === 'pickup', placeholder: 'e.g. Magdiwang port, beside the Coast Guard office' }, { key: 'pin', type: 'place', label: 'Map pin', skip: d => d.mode === 'pickup' },
+        { key: 'photo', type: 'photo', label: 'Photo of the meeting point', skip: d => d.mode === 'pickup' },
+        { key: 'arriveMin', type: 'pills', label: 'Guests should arrive', options: [['0', 'On time'], ['10', '10 min early'], ['15', '15 min early'], ['30', '30 min early']] },
+        { type: 'h', label: 'Pick-up areas', skip: d => d.mode === 'point' }, { key: 'areas', type: 'list', max: 15, addLabel: 'Add an area', skip: d => d.mode === 'point', cols: [{ key: 'name', type: 'text', required: true, maxLen: 60, label: 'Area', placeholder: 'e.g. San Fernando town' }, { key: 'fee', type: 'money', allowZero: true, label: 'Fee (0 = free)' }] },
+        { key: 'window', type: 'text', maxLen: 120, label: 'Pick-up time', skip: d => d.mode === 'point', placeholder: 'e.g. 30 to 45 minutes before the start' }],
+      load: it => { const M = it.meeting || {}, P = M.point || {}; return { mode: M.mode || 'point', text: P.text || it.location || '', pin: P.lat != null ? { lat: P.lat, lng: P.lng, name: P.text } : null, photo: P.photo || '', arriveMin: String(M.arriveMin || 0), areas: ((M.pickup || {}).areas || []).map(a => ({ name: a.name, fee: String(a.fee || 0) })), window: (M.pickup || {}).window || '' }; },
+      out: d => ({ mode: d.mode, text: d.text, lat: d.pin ? d.pin.lat : '', lng: d.pin ? d.pin.lng : '', photo: d.photo || '', arriveMin: d.arriveMin, areas: d.areas, window: d.window }) },
+    { id: 'know', name: 'Know before you go', summary: it => { const K = it.know || {}; return [(K.bring || []).length + (K.bringText || []).length ? 'What to bring' : '', (K.notFor || []).length ? 'Not suitable for' : '', K.ageMin !== '' && K.ageMin != null ? 'Ages ' + K.ageMin + '+' : ''].filter(Boolean).join(' · ') || 'Not set'; },
+      fields: [{ type: 'h', label: 'What to bring' }, { key: 'bring', type: 'multi', options: Listings.BRING }, { key: 'bringText', type: 'textarea', rows: 2, maxLen: 800, label: 'Other things to bring (one per line)' },
+        { type: 'h', label: 'Not suitable for' }, { key: 'notFor', type: 'multi', options: Listings.NOT_FOR }, { key: 'ageMin', type: 'number', label: 'Minimum age', placeholder: 'No minimum' }, { key: 'ageMax', type: 'number', label: 'Maximum age', placeholder: 'No maximum' },
+        { key: 'fitness', type: 'text', maxLen: 300, label: 'Fitness needed', placeholder: 'e.g. 2 hours of uphill walking' }, { key: 'notes', type: 'textarea', rows: 3, maxLen: 600, label: 'Anything else', placeholder: 'e.g. Phones get wet: bring a dry bag' }],
+      load: it => { const K = it.know || {}; return { bring: K.bring || [], bringText: (K.bringText || []).join('\n'), notFor: K.notFor || [], ageMin: mmN(K.ageMin), ageMax: mmN(K.ageMax), fitness: K.fitness || '', notes: K.notes || '' }; },
+      out: d => Object.assign({}, d, { bringText: String(d.bringText || '').split('\n') }) },
+    { id: 'voucher', name: 'Voucher & check-in', summary: it => ({ qr: 'QR ticket on the phone', id: 'Name and valid ID', print: 'Printed voucher' })[it.voucher || 'qr'],
+      fields: [{ key: 'voucher', type: 'choice', required: true, label: 'How guests show their booking', options: [['qr', 'QR ticket on the phone', 'receipt', 'You scan it in Check-in'], ['id', 'Name and valid ID', 'id', 'Guests give their name and show an ID'], ['print', 'Printed voucher', 'doc', 'Guests print the ticket']] },
+        { key: 'checkinText', type: 'textarea', rows: 3, maxLen: 600, label: 'How check-in works', placeholder: 'e.g. Look for our green tent at the port. Show your ticket to Kuya Ben.' }],
+      load: it => ({ voucher: it.voucher || 'qr', checkinText: it.checkinText || '' }) },
+    { id: 'safety', name: 'Safety', summary: it => { const S = it.safety || {}; return [S.vests ? 'Life vests' : '', S.firstAid ? 'First aid' : '', (S.certs || []).length ? S.certs.length + ' permits' : ''].filter(Boolean).join(' · ') || 'Not set'; },
+      fields: [{ key: 'vests', type: 'toggle', label: 'Life vests for every guest, in all sizes' }, { key: 'firstAid', type: 'toggle', label: 'First aid kit on every trip' }, { key: 'capacity', type: 'number', label: 'Boat or vehicle capacity', placeholder: 'e.g. 15' },
+        { key: 'guideRatio', type: 'text', maxLen: 40, label: 'Guides per group', placeholder: 'e.g. 1 guide per 8 guests' }, { type: 'h', label: 'Permits and training' }, { key: 'certs', type: 'multi', options: Listings.CERTS },
+        { key: 'notes', type: 'textarea', rows: 3, maxLen: 600, label: 'Other safety notes', placeholder: 'e.g. We do not sail during a Coast Guard suspension. We check PAGASA every morning.' }],
+      load: it => Object.assign({ vests: false, firstAid: false, capacity: '', guideRatio: '', certs: [], notes: '' }, it.safety || {}, { capacity: mmN((it.safety || {}).capacity) }) },
+    { id: 'faqs', name: 'FAQs', summary: it => (it.faqs || []).length ? it.faqs.length + ' questions' : 'Not set',
+      fields: [{ key: 'items', type: 'list', max: 15, addLabel: 'Add a question', cols: [{ key: 'q', type: 'text', required: true, maxLen: 200, label: 'Question', placeholder: 'e.g. What if it rains?' }, { key: 'a', type: 'text', required: true, maxLen: 800, label: 'Answer', placeholder: 'e.g. We move you to another day or refund in full.' }] }],
+      load: it => ({ items: (it.faqs || []).map(x => Object.assign({}, x)) }) },
     { id: 'status', name: 'Listing status', summary: it => mmStatus(it)[1], status: true },
-    { id: 'more', name: 'Packages, schedule, photos & more', summary: () => 'Edit in the activity editor', classic: true }
+    { id: 'more', name: 'Add-ons, deposit & promotions', summary: () => 'Edit in the activity editor', classic: true }
   ]
 };
 function mmStatus(it) {
@@ -148,7 +187,7 @@ window.addEventListener('beforeunload', e => { if (MM.dirty && MP && MP.manage) 
 function rhManage() {
   if (!MM.it || MM.id !== MP.manage.id) { manageListing(MP.manage.kind, MP.manage.id); return; }
   if (MM.tab === 'guide' && !MM.guide) { api('mGuideV2', { token: MP.token, stayId: MM.id }).then(r => { MM.guide = r.guide; MM.gmeta = { methods: r.methods, ports: r.ports }; rhManage(); }).catch(x => toast(x.message)); }
-  const it = MM.it, G = MM.tab === 'guide' && MM.kind === 'stay', S = G ? (MM.guide ? MM_GUIDE : []) : MM_SECTIONS[MM.kind], st = mmStatus(it), cur = S.find(s => s.id === MM.sec), wide = matchMedia('(min-width: 900px)').matches;
+  const it = MM.it, G = MM.tab === 'guide' && MM.kind === 'stay', S = G ? (MM.guide ? MM_GUIDE : []) : MM_SECTIONS[MM.kind], st = mmStatus(it), cur0 = S.find(s => s.id === MM.sec), cur = cur0 && cur0.pkgs && MM.pkg ? mmPkgSection() : cur0, wide = matchMedia('(min-width: 900px)').matches;
   const src = G ? MM.guide : it;
   $('#hubAct').innerHTML = `<button class="btn ghost" id="mmPrev">${ic('search', 15)} ${MM.preview ? 'Close preview' : 'Preview as traveller'}</button>`;
   const list = `<div class="mmlist" role="list">${S.map(s => `<button type="button" role="listitem" class="mmrow ${s.id === MM.sec ? 'on' : ''}" data-mms="${s.id}"><span><b>${esc(s.name)}</b><small>${esc(s.summary(src) || 'Not set')}</small></span>${ic('chev', 14)}</button>`).join('')}</div>`;
@@ -164,23 +203,25 @@ function rhManage() {
   document.querySelectorAll('[data-mmt]').forEach(b => b.onclick = () => { if (!mmLeave()) return; MM.dirty = false; MM.tab = b.dataset.mmt === 'guide' ? 'guide' : ''; MM.sec = ''; MM.preview = false; rhManage(); });
   document.querySelectorAll('[data-mms]').forEach(b => b.onclick = () => { const s = S.find(x => x.id === b.dataset.mms); if (s.id !== MM.sec && !mmLeave()) return;
     if (s.classic) { MM.dirty = false; MP.manage = null; MP.uedit = MM.id; MP.ukind = MM.kind; MP.tdraft = null; MM.it = null; return render(); }
-    MM.sec = s.id; MM.preview = false; MM.dirty = false; MM.d = s.load ? s.load(src) : s.policy ? mmPolLoad(it, s) : {}; rhManage(); });
+    MM.sec = s.id; MM.pkg = null; MM.preview = false; MM.dirty = false; MM.d = s.load ? s.load(src) : s.policy ? mmPolLoad(it, s) : s.itin ? mmItinLoad('') : {}; rhManage(); });
   if (cur && !MM.preview) mmWire(cur);
 }
 function mmPanel(s) {
-  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.photos ? mmPhotosBody() : s.fields.filter(f => !(f.skip && f.skip(MM.d))).map(f => f.type === 'h' ? `<h4 class="mmh">${esc(f.label)}</h4>` : f.type === 'raw' ? f.html(MM.d) : (f.type === 'choice' || f.type === 'pills') && typeof f.options === 'function' ? (f.type === 'choice' && f.label ? `<p class="mmlab">${esc(f.label)}</p>` : '') + obwField(Object.assign({ label: '' }, f, { options: f.options(MM.d) }), MM.d) : obwField(Object.assign({ label: '' }, f), MM.d)).join('');
-  return `<div class="mmsec"><button class="link mmup" type="button" id="mmUp">${ic('arrow', 14)} ${esc(MM_SECTIONS[MM.kind].length ? 'Sections' : '')}</button><h3 id="obwQ">${esc(s.name)}</h3>${s.help ? `<p class="hint">${esc(s.help)}</p>` : ''}
-    <div class="mmform">${body}</div><div class="err" id="mmErr" role="alert"></div>${s.status ? '' : `<div class="mmsave"><span id="mmDirty" class="hint">${MM.dirty ? 'Unsaved changes' : ''}</span><button class="btn navy" type="button" id="mmSave">Save</button></div>`}</div>`;
+  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.photos ? mmPhotosBody() : s.pkgs ? mmPkgsBody() : s.itin ? mmItinBody() : s.fields.filter(f => !(f.skip && f.skip(MM.d))).map(f => f.type === 'h' ? `<h4 class="mmh">${esc(f.label)}</h4>` : f.type === 'raw' ? f.html(MM.d) : (f.type === 'choice' || f.type === 'pills') && typeof f.options === 'function' ? (f.type === 'choice' && f.label ? `<p class="mmlab">${esc(f.label)}</p>` : '') + obwField(Object.assign({ label: '' }, f, { options: f.options(MM.d) }), MM.d) : obwField(Object.assign({ label: '' }, f), MM.d)).join('') + (s.withPolicy ? `<h4 class="mmh">Cancellation policy</h4>${mmPolBody(s)}` : '');
+  return `<div class="mmsec"><button class="link mmup" type="button" id="mmUp">${ic('arrow', 14)} ${s.pkg ? 'All options' : 'Sections'}</button><h3 id="obwQ">${esc(s.name)}</h3>${s.help ? `<p class="hint">${esc(s.help)}</p>` : ''}
+    <div class="mmform">${body}</div><div class="err" id="mmErr" role="alert"></div>${s.status || s.pkgs ? '' : `<div class="mmsave"><span id="mmDirty" class="hint">${MM.dirty ? 'Unsaved changes' : ''}</span><button class="btn navy" type="button" id="mmSave">Save</button></div>`}</div>`;
 }
 /* typing, choices, toggles and steppers update MM.d; choices redraw (other fields may depend on them) */
 function mmWire(s) {
   const root = document.querySelector('.mmform'), mark = () => { MM.dirty = true; const x = $('#mmDirty'); if (x) x.textContent = 'Unsaved changes'; };
-  if ($('#mmUp')) $('#mmUp').onclick = () => { if (!mmLeave()) return; MM.sec = ''; MM.dirty = false; rhManage(); };
+  if ($('#mmUp')) $('#mmUp').onclick = () => { if (!mmLeave()) return; if (s.pkg) MM.pkg = null; else MM.sec = ''; MM.dirty = false; rhManage(); };
+  if (s.pkgs) return mmPkgsWire();
+  if (s.itin) mmItinWire(s, mark);
   root.querySelectorAll('input[data-k], textarea[data-k], select[data-k]').forEach(el => { const k = el.dataset.k;
     if (el.type === 'radio') el.onchange = () => { MM.d[k] = el.value; mark(); mmRedraw(s); };
     else if (el.type === 'checkbox' && el.closest('.obchips')) el.onchange = () => { MM.d[k] = [...root.querySelectorAll('.obchips input[data-k="' + k + '"]:checked')].map(x => x.value); el.closest('label').classList.toggle('on', el.checked); mark(); if ((s.fields || []).some(f => f.skip)) mmRedraw(s); };
     else if (el.type === 'checkbox') el.onchange = () => { MM.d[k] = el.checked; mark(); mmRedraw(s); };
-    else el.oninput = () => { MM.d[k] = el.value; const c = root.querySelector('[data-cnt="' + k + '"]'); if (c) c.textContent = el.value.length; mark(); if (s.policy) mmPolPreview(); }; });
+    else el.oninput = () => { MM.d[k] = el.value; const c = root.querySelector('[data-cnt="' + k + '"]'); if (c) c.textContent = el.value.length; mark(); if (s.policy || s.withPolicy) mmPolPreview(); }; });
   root.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const [k, dl] = b.dataset.step.split('|'), f = (s.fields || []).find(x => x.key === k) || {}; let n = (+MM.d[k] || +(f.min || 0)) + +dl; if (f.min != null) n = Math.max(f.min, n); if (f.max != null) n = Math.min(f.max, n); MM.d[k] = n; const o = root.querySelector('#obf_' + k); if (o) o.textContent = n; mark(); });
   (s.fields || []).filter(f => f.type === 'place').forEach(f => { if (typeof placeSearch === 'function' && navigator.onLine) placeSearch('obpl_' + f.key, { placeholder: 'Search the place or a landmark near it', near: { lat: (MM.d[f.key] || {}).lat || 12.4, lng: (MM.d[f.key] || {}).lng || 122.2 }, onPick: v => { MM.d[f.key] = v; mark(); mmRedraw(s); } }); });
   root.querySelectorAll('[data-plx]').forEach(b => b.onclick = () => { MM.d[b.dataset.plx] = null; mark(); mmRedraw(s); });
@@ -193,19 +234,19 @@ function mmWire(s) {
     try { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: await up(file) }); loading(false); mark(); mmRedraw(s); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } });
   root.querySelectorAll('[data-lpx]').forEach(b => b.onclick = () => { const [a, n, c] = b.dataset.lpx.split('|'), L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: '' }); mark(); mmRedraw(s); });
   if (s.id === 'pricing' && MM.kind === 'stay') { mmEarn(); root.querySelectorAll('#obf_rate').forEach(x => x.addEventListener('input', mmEarn)); }
-  root.querySelectorAll('[data-lk]').forEach(el => { const [a, n, c] = el.dataset.lk.split('|'); el.onchange = el.tagName === 'SELECT' ? () => { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: el.value }); mark(); } : null; el.oninput = () => { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: el.value }); mark(); if (s.policy) mmPolPreview(); }; });
+  root.querySelectorAll('[data-lk]').forEach(el => { const [a, n, c] = el.dataset.lk.split('|'); el.onchange = el.tagName === 'SELECT' ? () => { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: el.value }); mark(); } : null; el.oninput = () => { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: el.value }); mark(); if (s.policy || s.withPolicy) mmPolPreview(); }; });
   root.querySelectorAll('[data-ladd]').forEach(b => b.onclick = () => { const k = b.dataset.ladd; MM.d[k] = (MM.d[k] || []).concat([{}]); mark(); mmRedraw(s); });
   root.querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.ldel.split('|'); MM.d[k] = (MM.d[k] || []).filter((x, i) => i !== +n); mark(); mmRedraw(s); });
   if (s.status) return mmStatusWire();
-  if (s.policy) mmPolPreview();
+  if (s.policy || s.withPolicy) mmPolPreview();
   $('#mmSave').onclick = async () => {
     const er = $('#mmErr'); er.textContent = '';
     if (s.fields) for (const f of s.fields) { if (f.type === 'h' || f.type === 'raw' || (f.skip && f.skip(MM.d))) continue; const m = OBE.check(Object.assign({ type: 'text' }, f, { label: '' }), MM.d); if (m) { er.textContent = (f.label ? f.label + ': ' : '') + m; return; } }
-    if (s.policy) { const m = MM.d.preset === 'default' ? '' : Policy.check(mmPolOut().policy); if (m) { er.textContent = m; return; } }
+    if (s.policy || s.withPolicy) { const m = MM.d.preset === 'default' ? '' : Policy.check(mmPolOut().policy); if (m) { er.textContent = m; return; } }
     loading(true, 'Saving…');
     try { if (MM.tab === 'guide') { const g = await api('mSaveGuideSection', { token: MP.token, stayId: MM.id, section: s.id, data: s.out ? s.out(MM.d) : MM.d }); loading(false); MM.guide = g.guide; MM.dirty = false; toast('Saved'); return rhManage(); }
       const r = await api('mSaveSection', { token: MP.token, kind: MM.kind, id: MM.id, section: s.id, data: s.policy ? mmPolOut() : s.out ? s.out(MM.d) : MM.d }); loading(false);
-      MM.it = r.listing; MM.comp = r.completeness; MM.dirty = false; mmSync(r.listing); toast(r.pending ? 'Sent for review' : 'Saved'); rhManage(); }
+      MM.it = r.listing; MM.comp = r.completeness; MM.dirty = false; mmSync(r.listing); if (s.after) s.after(r); toast(r.pending ? 'Sent for review' : 'Saved'); rhManage(); }
     catch (x) { loading(false); er.textContent = x.message; } };
 }
 function mmRedraw(s) { const p = document.querySelector('.mmpanel'); if (!p) return; const y = window.scrollY; p.innerHTML = mmPanel(s); mmWire(s); window.scrollTo(0, y); }
@@ -276,9 +317,10 @@ function mmDefaults() {
 function mmPhotosBody() {
   const L = MM.d.list || [];
   return `<div class="mmphotos">${L.map((p, i) => `<div class="mmph"><div class="mmphi"><img src="${esc(p.url)}" alt="">${i ? '' : '<span class="mmcover">Cover</span>'}</div>
-    <div class="mmphf"><select data-pr="${i}" aria-label="Room">${Listings.ROOMS.map(r => `<option ${p.room === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select><input data-pc="${i}" maxlength="120" value="${esc(p.caption || '')}" placeholder="Caption (optional)" aria-label="Caption">
+    <div class="mmphf">${MM.kind === 'stay' ? `<select data-pr="${i}" aria-label="Room">${Listings.ROOMS.map(r => `<option ${p.room === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>` : ''}<input data-pc="${i}" maxlength="120" value="${esc(p.caption || '')}" placeholder="Caption (optional)" aria-label="Caption">
       <div class="mmpha"><button type="button" class="btn ghost sm" data-pm="${i}|-1" ${i ? '' : 'disabled'} aria-label="Move earlier">←</button><button type="button" class="btn ghost sm" data-pm="${i}|1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Move later">→</button>${i ? `<button type="button" class="btn ghost sm" data-pcv="${i}">Make cover</button>` : ''}<button type="button" class="btn ghost sm danger" data-pdel="${i}" aria-label="Remove photo">${ic('x', 13)}</button></div></div></div>`).join('')}</div>
-    <label class="btn ghost full mt">${ic('camera', 16)} Add photos<input type="file" accept="image/*" multiple id="mmPhAdd" hidden></label>`;
+    <label class="btn ghost full mt">${ic('camera', 16)} Add photos<input type="file" accept="image/*" multiple id="mmPhAdd" hidden></label>
+    ${MM.kind === 'tour' ? `<div class="field mt"><label for="mmVid">Video link <small>(optional)</small></label><input id="mmVid" maxlength="300" value="${esc(MM.d.video || '')}" placeholder="YouTube, Facebook, Vimeo or TikTok link"></div>` : ''}`;
 }
 function mmPhotosWire(s, mark) {
   const L = () => MM.d.list = MM.d.list || [];
@@ -287,10 +329,101 @@ function mmPhotosWire(s, mark) {
   document.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.pm.split('|').map(Number), A = L(), j = i + d; [A[i], A[j]] = [A[j], A[i]]; mark(); mmRedraw(s); });
   document.querySelectorAll('[data-pcv]').forEach(b => b.onclick = () => { const A = L(), i = +b.dataset.pcv; A.unshift(A.splice(i, 1)[0]); mark(); mmRedraw(s); });
   document.querySelectorAll('[data-pdel]').forEach(b => b.onclick = () => { L().splice(+b.dataset.pdel, 1); mark(); mmRedraw(s); });
+  if ($('#mmVid')) $('#mmVid').oninput = () => { MM.d.video = $('#mmVid').value; mark(); };
   if ($('#mmPhAdd')) $('#mmPhAdd').onchange = async () => { const files = [...$('#mmPhAdd').files].slice(0, 20); if (!files.length) return; loading(true, 'Uploading…');
-    try { for (const f of files) L().push({ url: (await api('mDraftPhoto', { token: MP.token, dataUrl: await resizeImage(f, 1800) })).url, room: 'Other', caption: '' }); loading(false); mark(); mmRedraw(s); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
+    try { for (const f of files) L().push({ url: (await api('mDraftPhoto', { token: MP.token, dataUrl: await resizeImage(f, 1800) })).url, room: MM.kind === 'stay' ? 'Other' : undefined, caption: '' }); loading(false); mark(); mmRedraw(s); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
 }
 /* what the guest pays and what the host earns for one night at this price */
 function mmEarn() { const box = $('#mmEarn'); if (!box) return; const z = (CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}, pf = z.platformFee || { type: 'percent', value: 10 }, r = +MM.d.rate || 0;
   const fee = pf.type === 'fixed' ? +pf.value : Math.round(r * (+pf.value || 0)) / 100;
   box.innerHTML = r ? `<div class="mmearn"><span>Guest pays <b>${peso(r)}</b> a night</span><span>You earn <b>${peso(Math.max(0, r - fee))}</b> after the ${pf.type === 'fixed' ? peso(pf.value) : pf.value + '%'} commission</span></div>` : ''; }
+
+/* ----- Things to do: options (the main option + packages), each with prices, ticket types, schedule, confirmation and policy ----- */
+const mmOpts = it => (it.standalone === false ? [] : [Object.assign({}, it, { id: '_main', name: it.mainName || ((it.packages || []).length ? 'Main option' : it.name), main: true })]).concat(it.packages || []);
+const MM_CONF = { instant: 'Instant confirmation', 24: 'Confirmed within 24 h', 48: 'Confirmed within 48 h' };
+const mmDays = S => !(S && (S.days || []).length) ? 'Every day' : S.days.map(d => (MM_WD.find(x => x[0] === d) || [, d])[1]).join(', ');
+function mmOptPrice(o) { const T = (o.rateUnit || 'person') === 'person' ? o.tickets || [] : []; return T.length ? T.filter(x => x.rate > 0).map(x => esc(x.name) + ' ' + peso(x.rate)).join(' · ') : peso(o.rate) + ' / ' + (o.rateUnit === 'group' ? 'group of up to ' + (o.maxPax || '') : 'person'); }
+function mmPkgsBody() {
+  const it = MM.it, O = mmOpts(it), P = it.packages || [];
+  return `<div class="mmopts">${O.map(o => { const S = o.schedule || {}, times = o.main ? it.times : (S.times || []).length ? S.times.join(', ') : it.times, pi = P.findIndex(p => p.id === o.id);
+    return `<div class="mmopt"><div class="mmopth"><b>${esc(o.name)}</b>${o.main ? '<span class="hbadge">Main option</span>' : ''}</div><p class="mmoptp">${mmOptPrice(o)}</p>
+      <ul class="mmoptm"><li>${ic('clock', 13)} ${esc(String(times || '').split(',').map(x => x.trim()).filter(Boolean).map(rtHm).join(', '))} · ${esc(mmDays(S))}</li><li>${ic('check', 13)} ${esc(MM_CONF[o.confirm || it.confirm || 'instant'])}</li><li>${ic('shield', 13)} ${esc(mmPolName(o.policy || it.policy))} · ${esc(Policy.badge('tour', o.policy || it.policy || { preset: 'moderate' }))}</li></ul>
+      <div class="rowbtns"><button type="button" class="btn ghost sm" data-pke="${esc(o.id)}">${ic('gear', 13)} Edit</button>${pi >= 0 ? `<button type="button" class="btn ghost sm" data-pkm="${pi}|-1" ${pi ? '' : 'disabled'} aria-label="Move ${esc(o.name)} up">↑</button><button type="button" class="btn ghost sm" data-pkm="${pi}|1" ${pi < P.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(o.name)} down">↓</button>` : ''}${O.length > 1 ? `<button type="button" class="btn ghost sm danger" data-pkd="${esc(o.id)}">${ic('x', 13)} ${o.main ? 'Turn off' : 'Remove'}</button>` : ''}</div></div>`; }).join('')}</div>
+    <div class="rowbtns mt">${P.length < 10 ? `<button type="button" class="btn ghost" data-pke="new">${ic('plus', 15)} Add a package</button>` : ''}${it.standalone === false ? `<button type="button" class="btn ghost" data-pke="_main">${ic('plus', 15)} Add a main option</button>` : ''}</div>
+    <p class="hint mt">Bookings you already have keep the price, schedule and policy they were booked with.</p>`;
+}
+function mmPkgsWire() {
+  const call = async (section, data, msg) => { loading(true, 'Saving…'); try { const r = await api('mSaveSection', { token: MP.token, kind: 'tour', id: MM.id, section, data }); loading(false); MM.it = r.listing; MM.comp = r.completeness; mmSync(r.listing); toast(msg); rhManage(); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
+  document.querySelectorAll('[data-pke]').forEach(b => b.onclick = () => { MM.pkg = b.dataset.pke; MM.d = mmPkgLoad(MM.pkg); MM.dirty = false; rhManage(); });
+  document.querySelectorAll('[data-pkm]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.pkm.split('|').map(Number), ids = (MM.it.packages || []).map(p => p.id); [ids[i], ids[i + d]] = [ids[i + d], ids[i]]; call('packageOrder', { ids }, 'Order saved'); });
+  document.querySelectorAll('[data-pkd]').forEach(b => b.onclick = () => { const o = mmOpts(MM.it).find(x => x.id === b.dataset.pkd); if (!confirm(o.main ? 'Turn off the main option? Guests will choose one of your packages.' : 'Remove "' + o.name + '"? Bookings you already have stay.')) return; call('packageDel', { id: o.id }, o.main ? 'Main option turned off' : 'Package removed'); });
+}
+function mmPkgLoad(id) {
+  const it = MM.it, o = id === 'new' ? null : id === '_main' ? Object.assign({}, it, { name: it.mainName || '' }) : (it.packages || []).find(p => p.id === id), S = (o && o.schedule) || {}, pol = (o && o.policy) || it.policy || { preset: 'moderate' };
+  const tix = (o && (o.rateUnit || 'person') === 'person' && (o.tickets || []).length) ? o.tickets : o && (o.rateUnit || 'person') === 'person' ? [{ kind: 'adult', name: 'Adult', rate: o.rate }] : [{ kind: 'adult', name: 'Adult', rate: '' }];
+  return Object.assign(mmPolLoad({ policy: pol }, {}), { pname: o ? o.name || '' : '', pdesc: (o && o.desc) || '', pinc: (o && o.includes) || '', rateUnit: (o && o.rateUnit) || 'person', grate: o && o.rateUnit === 'group' ? mmN(o.rate) : '',
+    tickets: tix.map(x => ({ id: x.id || '', kind: x.kind || (/child|kid/i.test(x.name) ? 'child' : /infant|baby/i.test(x.name) ? 'infant' : /senior/i.test(x.name) ? 'senior' : /pwd/i.test(x.name) ? 'pwd' : 'adult'), name: x.name || '', rate: mmN(x.rate), ageFrom: mmN(x.ageFrom), ageTo: mmN(x.ageTo) })),
+    maxPax: mmN((o && o.maxPax) || it.maxPax || 10), minPax: mmN((o && o.minPax) || 1), durationHours: mmN((o && o.durationHours) || it.durationHours || 3), confirm: String((o && o.confirm) || it.confirm || 'instant'),
+    days: S.days || [], times: id === '_main' ? String(it.times || '') : (S.times || []).join(', '), seats: id === '_main' ? mmN(it.seats) : mmN(S.seats), cutoffH: mmN(S.cutoffH), aheadM: mmN(S.aheadM), blackout: (S.blackout || []).map(d => ({ date: d })), resched: String(((o && o.reschedule) || {}).untilH != null ? o.reschedule.untilH : 24) });
+}
+function mmPkgSection() {
+  const main = MM.pkg === '_main', it = MM.it, isNew = MM.pkg === 'new';
+  return { id: 'package', pkg: true, withPolicy: true, name: isNew ? 'New package' : main ? 'Main option' : 'Edit package', help: main ? 'The option guests get when they do not pick a package.' : '',
+    fields: [{ key: 'pname', type: 'text', required: !main, maxLen: 60, label: main ? 'Name shown to guests' : 'Package name', placeholder: main ? 'e.g. Joiner tour' : 'e.g. Private boat with lunch' },
+      { key: 'pdesc', type: 'textarea', rows: 2, maxLen: 300, label: 'What makes it different', skip: () => main, placeholder: 'e.g. Your own boat and guide, leave when you like' }, { key: 'pinc', type: 'text', maxLen: 400, label: 'Extra inclusions', skip: () => main, placeholder: 'e.g. Grilled seafood lunch' },
+      { type: 'h', label: 'Price' }, { key: 'rateUnit', type: 'pills', required: true, label: 'Price is', options: [['person', 'Per person (ticket types)'], ['group', 'Per group']] },
+      { key: 'tickets', type: 'list', max: 8, addLabel: 'Add a ticket type', skip: d => d.rateUnit === 'group', cols: [{ key: 'kind', type: 'pills', label: 'Type', options: Listings.TIX_KINDS }, { key: 'name', type: 'text', required: true, maxLen: 40, label: 'Name shown', placeholder: 'e.g. Child (3–11)' }, { key: 'rate', type: 'money', required: true, allowZero: true, label: 'Price (0 = free)' }, { key: 'ageFrom', type: 'number', label: 'Age from' }, { key: 'ageTo', type: 'number', label: 'Age to' }] },
+      { type: 'raw', skip: d => d.rateUnit === 'group', html: () => '<p class="hint">Senior and PWD prices are yours to set. Infants take no seat.</p>' },
+      { key: 'grate', type: 'money', required: true, label: 'Price for the whole group', skip: d => d.rateUnit !== 'group' },
+      { key: 'minPax', type: 'number', required: true, label: 'Minimum guests' }, { key: 'maxPax', type: 'number', required: true, label: 'Maximum guests' }, { key: 'durationHours', type: 'number', required: true, label: 'Duration (hours)' },
+      { type: 'h', label: 'Schedule' }, { key: 'days', type: 'multi', options: MM_WD }, { type: 'raw', html: () => '<p class="hint">None ticked = every day.</p>' },
+      { key: 'times', type: 'text', required: main, maxLen: 120, label: main ? 'Start times' : 'Start times (empty = same as the main option)', placeholder: main ? 'e.g. 07:00, 13:00' : 'Same as main: ' + (it.times || '08:00') },
+      { key: 'seats', type: 'number', label: 'Seats per departure', placeholder: main ? 'e.g. 20' : 'Same as main' },
+      { key: 'cutoffH', type: 'pills', label: 'Stop bookings', options: [['', 'Business rule'], ['0', 'At the start'], ['2', '2 h before'], ['12', '12 h before'], ['24', '1 day before'], ['48', '2 days before']] },
+      { key: 'aheadM', type: 'pills', label: 'Book up to', options: [['', 'Business rule'], ['1', '1 month ahead'], ['3', '3 months'], ['6', '6 months'], ['12', '12 months']] },
+      { key: 'blackout', type: 'list', max: 60, addLabel: 'Block a date', cols: [{ key: 'date', type: 'date', required: true, label: 'No departures on' }] },
+      { type: 'h', label: 'Confirmation' }, { key: 'confirm', type: 'choice', required: true, label: 'Confirmation', options: [['instant', 'Instant confirmation', 'check', 'The booking is confirmed right away'], ['24', 'Within 24 hours', 'clock', 'You accept each booking. Not accepted in time: cancelled with a full refund'], ['48', 'Within 48 hours', 'clock', 'Same, with 48 hours to accept']] },
+      { key: 'resched', type: 'pills', required: true, label: 'Guests can change the date for free', options: [['0', 'No changes'], ['24', 'Until 24 h before'], ['48', 'Until 48 h before'], ['72', 'Until 72 h before']] }],
+    out: d => Object.assign({ id: isNew ? '' : MM.pkg, name: d.pname, desc: d.pdesc, includes: d.pinc, rateUnit: d.rateUnit, rate: d.grate, tickets: d.rateUnit === 'group' ? [] : (d.tickets || []).map(x => Object.assign({}, x, { noSeat: x.kind === 'infant' })),
+      minPax: d.minPax, maxPax: d.maxPax, durationHours: d.durationHours, confirm: d.confirm, reschedule: { untilH: +d.resched },
+      schedule: { days: d.days, times: String(d.times || '').split(/[,\s]+/).filter(Boolean), seats: d.seats, cutoffH: d.cutoffH, aheadM: d.aheadM, blackout: (d.blackout || []).map(x => x.date).filter(Boolean) } }, mmPolOut()),
+    after: () => { MM.pkg = null; } };
+}
+
+/* ----- itinerary builder: stops with a type, time, length, photo; reorder by dragging or with the arrows ----- */
+const MM_STOP_IC = { pickup: 'pin', travel: 'boat', activity: 'star', swim: 'sun', sight: 'camera', meal: 'cup', free: 'palm', dropoff: 'home' };
+function mmItinLoad(target) { const it = MM.it, pk = target ? (it.packages || []).find(p => p.id === target) : null, own = pk && pk.itinerary;
+  const stops = (own ? own.stops : it.itinerary || []).map(x => ({ id: x.id || '', type: x.type || 'activity', time: x.time || '', durationMin: mmN(x.durationMin), title: x.title || x.text || '', desc: x.desc || '', photo: x.photo || '' }));
+  return { target: target || '', useMain: !!pk && !own, stops, weatherNote: own ? own.weatherNote || '' : it.itineraryNote || '' }; }
+function mmItinBody() {
+  const d = MM.d, P = MM.it.packages || [], L = d.stops || [];
+  return `${P.length ? `<div class="field"><label for="mmItT">Itinerary for</label><select id="mmItT"><option value="">${esc(MM.it.standalone === false ? 'All packages (default)' : 'The main option and all packages')}</option>${P.map(p => `<option value="${esc(p.id)}" ${d.target === p.id ? 'selected' : ''}>${esc(p.name)}${p.itinerary ? ' (its own)' : ''}</option>`).join('')}</select></div>` : ''}
+    ${d.target ? `<label class="check obtoggle"><input type="checkbox" id="mmItM" ${d.useMain ? 'checked' : ''}><span>Same itinerary as the main one</span></label>` : ''}
+    ${d.target && d.useMain ? '' : `<ol class="mmstops" id="mmStops">${L.map((x, i) => `<li class="mmstop" draggable="true" data-si="${i}"><div class="mmstoph"><span class="mmsic" aria-hidden="true">${ic(MM_STOP_IC[x.type] || 'star', 16)}</span><b>Stop ${i + 1}</b>
+        <span class="mmstopa"><button type="button" class="btn ghost sm" data-sm="${i}|-1" ${i ? '' : 'disabled'} aria-label="Move stop ${i + 1} up">↑</button><button type="button" class="btn ghost sm" data-sm="${i}|1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Move stop ${i + 1} down">↓</button><button type="button" class="btn ghost sm danger" data-sx="${i}" aria-label="Remove stop ${i + 1}">${ic('x', 13)}</button></span></div>
+        <div class="mmstopf"><div class="field"><label for="ms_t${i}">Type</label><select id="ms_t${i}" data-sf="${i}|type">${Listings.STOP_TYPES.map(o => `<option value="${o[0]}" ${x.type === o[0] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>
+          <div class="field"><label for="ms_h${i}">Time <small>(optional)</small></label><input type="time" id="ms_h${i}" data-sf="${i}|time" value="${esc(x.time)}"></div>
+          <div class="field"><label for="ms_d${i}">Minutes <small>(optional)</small></label><input id="ms_d${i}" inputmode="numeric" data-sf="${i}|durationMin" value="${esc(x.durationMin)}" placeholder="e.g. 60"></div></div>
+        <div class="field"><label for="ms_n${i}">What happens</label><input id="ms_n${i}" data-sf="${i}|title" maxlength="120" value="${esc(x.title)}" placeholder="e.g. Snorkel at Cresta de Gallo"></div>
+        <div class="field"><label for="ms_x${i}">Details <small>(optional)</small></label><input id="ms_x${i}" data-sf="${i}|desc" maxlength="400" value="${esc(x.desc)}" placeholder="e.g. Turtles are often seen here"></div>
+        <div class="mmstopph">${x.photo ? `<img src="${esc(x.photo)}" alt=""><button type="button" class="link" data-sp="${i}">Remove photo</button>` : `<label class="link">${ic('camera', 14)} Add a photo<input type="file" accept="image/*" data-su="${i}" hidden></label>`}</div></li>`).join('')}</ol>
+      ${L.length < 20 ? `<button type="button" class="btn ghost full" id="mmStAdd">${ic('plus', 15)} Add a stop</button>` : ''}
+      <div class="field mt"><label for="mmItW">If the weather changes the plan <small>(optional)</small></label><input id="mmItW" maxlength="300" value="${esc(d.weatherNote || '')}" placeholder="e.g. Rough seas: we visit the river and waterfall instead"></div>`}`;
+}
+function mmItinWire(s, mark) {
+  const d = MM.d, L = () => d.stops = d.stops || [], redraw = () => { mark(); mmRedraw(s); };
+  if ($('#mmItT')) $('#mmItT').onchange = () => { if (!mmLeave()) { $('#mmItT').value = d.target; return; } MM.d = mmItinLoad($('#mmItT').value); MM.dirty = false; mmRedraw(s); };
+  if ($('#mmItM')) $('#mmItM').onchange = () => { d.useMain = $('#mmItM').checked; if (!d.useMain && !L().length) d.stops = mmItinLoad('').stops; redraw(); };
+  if ($('#mmItW')) $('#mmItW').oninput = () => { d.weatherNote = $('#mmItW').value; mark(); };
+  if ($('#mmStAdd')) $('#mmStAdd').onclick = () => { L().push({ type: 'activity', time: '', durationMin: '', title: '', desc: '', photo: '' }); redraw(); };
+  document.querySelectorAll('[data-sf]').forEach(el => { const [i, k] = el.dataset.sf.split('|'); const f = () => { L()[+i][k] = el.value; mark(); if (k === 'type') mmRedraw(s); }; if (el.tagName === 'SELECT') el.onchange = f; else el.oninput = f; });
+  document.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { const [i, dl] = b.dataset.sm.split('|').map(Number), A = L(); [A[i], A[i + dl]] = [A[i + dl], A[i]]; redraw(); });
+  document.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { L().splice(+b.dataset.sx, 1); redraw(); });
+  document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { L()[+b.dataset.sp].photo = ''; redraw(); });
+  document.querySelectorAll('[data-su]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; loading(true, 'Uploading…');
+    try { L()[+inp.dataset.su].photo = (await api('mDraftPhoto', { token: MP.token, dataUrl: await resizeImage(f, 1600) })).url; loading(false); redraw(); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } });
+  /* drag to reorder (mouse); the arrows do the same on phones and with the keyboard */
+  let from = null; document.querySelectorAll('.mmstop').forEach(li => { li.ondragstart = e => { from = +li.dataset.si; e.dataTransfer.effectAllowed = 'move'; li.classList.add('drag'); };
+    li.ondragend = () => li.classList.remove('drag'); li.ondragover = e => { e.preventDefault(); li.classList.add('over'); }; li.ondragleave = () => li.classList.remove('over');
+    li.ondrop = e => { e.preventDefault(); const to = +li.dataset.si; if (from == null || from === to) return; const A = L(); A.splice(to, 0, A.splice(from, 1)[0]); from = null; redraw(); }; });
+}

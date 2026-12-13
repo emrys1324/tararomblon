@@ -266,8 +266,9 @@
   A.tourAvail = async function (p) {
     var cat = await catalog(), t = Pricing.find(cat.tours, p.tourId || p.itemId); if (!t || !t.active) err('This activity is not available.');
     var d = String(p.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) err('Choose a date.');
-    var taken = await tourTaken(), ext = (await busy()).filter(function (x) { return x.type === 'tour' && x.itemId === t.id && (x.ext || x.blocked); }), mins = Math.max(30, (+t.durationHours || 1) * 60);
-    return { date: d, slots: Pricing.tourTimes(t, d).map(function (h) { var cap = Pricing.tourSeats(t, d, h), bk = taken[t.id + '|' + d + 'T' + h] || 0, st = d + 'T' + h, en = Pricing.addMin(st, mins);
+    var hasPk = p.pkg !== undefined, pk = hasPk && p.pkg ? Pricing.tourPkg(t, p.pkg) : null; if (hasPk && p.pkg && !pk) err('That package is no longer offered.');
+    var taken = await tourTaken(), ext = (await busy()).filter(function (x) { return x.type === 'tour' && x.itemId === t.id && (x.ext || x.blocked); }), mins = Math.max(30, (+(pk && pk.durationHours) || +t.durationHours || 1) * 60);
+    return { date: d, slots: (hasPk ? Pricing.tourTimes(t, d, pk) : Pricing.tourTimes(t, d)).map(function (h) { var cap = Pricing.tourSeats(t, d, h, pk), bk = taken[t.id + '|' + d + 'T' + h] || 0, st = d + 'T' + h, en = Pricing.addMin(st, mins);
       var off = ext.some(function (x) { return st < x.end && en > x.start; });   /* taken on a connected calendar */
       return { time: h, seats: cap, left: off ? 0 : Math.max(0, cap - bk), closed: Pricing.tourClosed(t, d, h) || off }; }) };
   };
@@ -284,7 +285,7 @@
       if (!t || !t.active) err('This activity is not available any more. Choose a refund instead.');
       var q = Pricing.tour(cat, { itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax, tix: (l0.tix || []).reduce(function (o, x) { o[x.id] = x.qty; return o; }, {}) }); if (q.error) err(q.error);
       if (q.start < env.today()) err('Choose today or a later date.'); if (q.start === l0.start) err('Choose a different date or time.');
-      var left = Pricing.tourSeats(t, q.date, q.time) - (((await tourTaken())[t.id + '|' + q.start]) || 0); if (l0.pax > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on that departure.' : 'That departure is sold out.');
+      var left = Pricing.tourSeats(t, q.date, q.time, l0.pkg) - (((await tourTaken())[t.id + '|' + q.start]) || 0); if (l0.pax > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on that departure.' : 'That departure is sold out.');
       var was = l0.start; l0.start = q.start; l0.end = q.end; l0.date = q.date; l0.time = q.time; b.lines[li] = l0;
       b.history = (b.history || []).concat([{ status: b.status, at: now(), by: who.email, note: 'Moved for free from ' + was.replace('T', ' ') + ' to ' + q.start.replace('T', ' ') + (own ? ' (free reschedule)' : ' (departure cancelled: ' + b.weather.reason + ')') }]);
       if (own) b.rescheduled = (b.rescheduled || 0) + 1; else { b.weatherDone = Object.assign({}, b.weather, { choice: 'move', from: was, decided: now() }); delete b.weather; } b.updated = now(); await env.db.put(T.book, b);

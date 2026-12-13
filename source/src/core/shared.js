@@ -470,6 +470,9 @@
     try { return await setStatus({ role: 'system', name: 'Auto-accept', email: '' }, b.ref, 'Accepted', 'Accepted automatically (store setting)'); } catch (x) { return null; }
   }
   /* a copy of the cancellation policy (and, for stays, check-in times and house rules) kept on the booking: later edits never change it */
+  /* the business's tour rules, with the package's (or stand-alone option's) own cut-off and booking window when it has them */
+  function tourRulesFor(cat, z, l) { var TR = Rules.tourRules(z), t = Pricing.find(cat.tours, l.itemId), o = t ? (l.pkg ? Pricing.tourPkg(t, l.pkg) : t) : null, S = (o && o.schedule) || {};
+    if (S.cutoffH !== '' && S.cutoffH != null && !isNaN(+S.cutoffH)) TR.cutoffH = +S.cutoffH; if (S.aheadM !== '' && S.aheadM != null && !isNaN(+S.aheadM)) TR.aheadM = +S.aheadM; return TR; }
   function policySnap(cat, b, at) {
     var l = (b.lines || [])[0] || {};
     if (b.kind === 'stay') { var st = Pricing.find(cat.stays, l.itemId); if (!st) return; b.policySnapshot = Policy.snapshot('stay', Policy.ofStay(st, biz(cat, b.bizId)), at);
@@ -533,17 +536,17 @@
           if (x.type === l.type && x.itemId === l.itemId && l.start < (pn ? dayPlus(x.end, pn) : x.end) && l.end > (pn ? dayPlus(x.start, -pn) : x.start)) err(l.label + ' is already booked for those dates' + (pn ? ' (including the host\'s preparation time)' : '') + '. Please choose other dates.'); });
         if (l.type === 'stay' && l.start < env.today()) err('Check-in date has passed.');
         if (l.type === 'tour' && l.start.slice(0, 10) < env.today()) err('That date has passed.');
-        if (l.type === 'tour') { var zt = biz(cat, l.bizId), TR = Rules.tourRules(zt), mins = (Date.parse(l.start + ':00+08:00') - Date.now()) / 6e4;
+        if (l.type === 'tour') { var zt = biz(cat, l.bizId), TR = tourRulesFor(cat, zt, l), mins = (Date.parse(l.start + ':00+08:00') - Date.now()) / 6e4;
           if (mins <= 0) err('The ' + l.start.slice(11, 16) + ' departure has already left. Choose a later time.');
           if (TR.cutoffH && mins < TR.cutoffH * 60) err('Bookings for ' + l.label + ' close ' + TR.cutoffH + ' hour' + (TR.cutoffH === 1 ? '' : 's') + ' before the start. Choose a later departure.');
           if (l.start.slice(0, 10) > dayAdd(env.today(), Math.round(TR.aheadM * 30.5))) err(l.label + ' can be booked up to ' + TR.aheadM + ' month' + (TR.aheadM === 1 ? '' : 's') + ' ahead.'); }
       });
       /* tours: every booking on a departure shares its seats */
       var want = {};
-      all.lines.forEach(function (l) { if (l.type !== 'tour') return; var k = l.itemId + '|' + l.start; want[k] = (want[k] || 0) + (+l.pax || 0); });
+      var wpk = {}; all.lines.forEach(function (l) { if (l.type !== 'tour') return; var k = l.itemId + '|' + l.start; want[k] = (want[k] || 0) + (+l.pax || 0); if (wpk[k] == null) wpk[k] = l.pkg || ''; });
       var wk = Object.keys(want);
       if (wk.length) { var taken = await tourTaken();
-        wk.forEach(function (k) { var pr = k.split('|'), t0 = Pricing.find(cat.tours, pr[0]), d0 = pr[1].slice(0, 10), h0 = pr[1].slice(11, 16), cap = Pricing.tourSeats(t0, d0, h0), left = cap - (taken[k] || 0);
+        wk.forEach(function (k) { var pr = k.split('|'), t0 = Pricing.find(cat.tours, pr[0]), d0 = pr[1].slice(0, 10), h0 = pr[1].slice(11, 16), cap = Pricing.tourSeats(t0, d0, h0, wpk[k]), left = cap - (taken[k] || 0);
           if (want[k] > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on the ' + h0 + ' departure of ' + t0.name + ' on ' + d0 + '. Please book fewer guests or choose another time.' : 'The ' + h0 + ' departure of ' + t0.name + ' on ' + d0 + ' is sold out. Please choose another time or date.'); }); }
       var groups = {};
       p.lines.forEach(function (l, i) { var id = all.lines[i].bizId; (groups[id] = groups[id] || []).push(l); });

@@ -22,7 +22,7 @@ const OBE = {
     if (step.type === 'multi' && step.required && !(v || []).length) return t('required');
     if (step.type === 'photos' && step.minCount && v.length < step.minCount) return t('minPhotos', { n: step.minCount });
     if (step.type === 'list') { if (step.minCount && v.length < step.minCount) return tx(step.minMsg) || t('required'); for (let i = 0; i < v.length; i++) for (const c of step.cols || []) { const x = v[i][c.key];
-        if (c.required && OBE.empty(x)) return '#' + (i + 1) + ' ' + tx(c.label) + ': ' + t('required'); if (c.type === 'money' && !OBE.empty(x) && !(+x > 0)) return '#' + (i + 1) + ' ' + tx(c.label) + ': ' + t('badNumber'); } }
+        if (c.required && OBE.empty(x)) return '#' + (i + 1) + ' ' + tx(c.label) + ': ' + t('required'); if (c.type === 'money' && !OBE.empty(x) && !(+x > 0 || (c.allowZero && +x === 0))) return '#' + (i + 1) + ' ' + tx(c.label) + ': ' + t('badNumber'); } }
     return step.validate ? step.validate(v, d) || '' : '';
   },
   /* the first step that still needs an answer (for "resume" and the review screen) */

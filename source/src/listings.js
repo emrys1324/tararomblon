@@ -13,6 +13,16 @@ var Listings = {
   ROOMS: ['Bedroom', 'Bathroom', 'Living area', 'Kitchen', 'Exterior', 'View', 'Pool', 'Other'],
   BEDS: [['double', 'Double'], ['queen', 'Queen'], ['king', 'King'], ['single', 'Single'], ['bunk', 'Bunk bed'], ['sofa', 'Sofa bed'], ['floor', 'Floor mattress']],
   amenLabel: function (k) { for (var i = 0; i < Listings.AMEN.length; i++) for (var j = 0; j < Listings.AMEN[i][1].length; j++) if (Listings.AMEN[i][1][j][0] === k) return Listings.AMEN[i][1][j][1]; return ''; },
+  /* Things to do */
+  ACT_TYPES: [['island', 'Island hopping'], ['snorkel', 'Snorkeling'], ['dive', 'Diving'], ['hike', 'Hiking & trekking'], ['kayak', 'Kayak & paddleboard'], ['food', 'Food & culture'], ['heritage', 'Heritage & town tour'], ['waterfalls', 'Waterfalls & caves'], ['fishing', 'Fishing'], ['wellness', 'Wellness & massage'], ['workshop', 'Class or workshop'], ['transfer', 'Transfer'], ['other', 'Other']],
+  DIFFICULTY: [['easy', 'Easy: for everyone'], ['moderate', 'Moderate: some walking or swimming'], ['hard', 'Challenging: good fitness needed']],
+  TIX_KINDS: [['adult', 'Adult'], ['child', 'Child'], ['senior', 'Senior'], ['pwd', 'PWD'], ['infant', 'Infant'], ['other', 'Other']],
+  STOP_TYPES: [['pickup', 'Pick-up'], ['travel', 'Travel'], ['activity', 'Activity'], ['swim', 'Swim & snorkel'], ['sight', 'Sightseeing'], ['meal', 'Meal'], ['free', 'Free time'], ['dropoff', 'Drop-off']],
+  INC: [['boat', 'Boat'], ['guide', 'Local guide'], ['vest', 'Life vest'], ['snorkel', 'Snorkel gear'], ['lunch', 'Lunch'], ['snacks', 'Snacks & drinks'], ['water', 'Drinking water'], ['fees', 'Entrance & environmental fees'], ['pickup', 'Hotel pick-up'], ['insurance', 'Insurance'], ['photos', 'Photos'], ['dryBag', 'Dry bag']],
+  BRING: [['swimwear', 'Swimwear'], ['towel', 'Towel'], ['sunscreen', 'Reef-safe sunscreen'], ['hat', 'Hat & sunglasses'], ['cash', 'Cash for small purchases'], ['id', 'Valid ID'], ['shoes', 'Water shoes'], ['change', 'Change of clothes'], ['meds', 'Personal medicine']],
+  NOT_FOR: [['pregnant', 'Pregnant travellers'], ['back', 'People with back problems'], ['heart', 'People with heart problems'], ['mobility', 'Wheelchair users'], ['noswim', 'People who cannot swim'], ['under5', 'Children under 5']],
+  CERTS: [['dot', 'DOT accredited'], ['marina', 'MARINA boat permit'], ['pcg', 'Coast Guard cleared'], ['lgu', 'LGU tourism permit'], ['padi', 'PADI / SSI dive centre'], ['redcross', 'Red Cross first-aid trained']],
+  label: function (L, k) { for (var i = 0; i < L.length; i++) if (L[i][0] === k) return L[i][1]; return ''; },
   STAY_RULE_KEYS: { nosmoking: 'smoking', nopets: 'pets', noparties: 'events' },
   /* business defaults a listing uses unless it has its own (decision: cancellation policy is set per listing / per package) */
   bizDefaults: function (z) {
@@ -42,19 +52,22 @@ var Listings = {
   tour: function (t, z) {
     if (t.v >= Listings.V) return false;
     var D = Listings.bizDefaults(z), pol = z && z.cancelPolicy ? Listings.policyRef(z.cancelPolicy) : { preset: D.tourPolicy };
-    var sched = function (o) { return { days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], times: String(t.times || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), seats: +t.seats || +(o && o.maxPax) || +t.maxPax || 10, cutoffH: '', aheadM: '', blackout: [] }; };
+    /* a schedule only holds what differs from the main activity: no days = every day, no times = the main start times, no seats = the main seats,
+       no cut-off / booking window = the business's tour rules */
+    var sched = function () { return { days: [], times: [], seats: '', cutoffH: '', aheadM: '', blackout: [] }; };
     t.activityType = t.activityType || ''; t.difficulty = t.difficulty || ''; t.groupType = t.groupType || (t.rateUnit === 'group' ? 'private' : 'joiner');
-    t.highlights = t.highlights || []; t.video = t.video || '';
+    var lines = function (x) { return Array.isArray(x) ? x.slice() : String(x || '').split('\n').map(function (y) { return y.trim(); }).filter(Boolean); };
+    t.highlightList = t.highlightList || lines(t.highlights); t.video = t.video || '';
     /* itinerary stops: keep {time, text} for older screens, add the v2 fields */
     t.itinerary = (t.itinerary || []).map(function (s, i) { return Object.assign({ id: 'st' + (i + 1), type: 'activity', title: s.text || s.title || '', durationMin: '', desc: '', photo: '' }, s, { text: s.text || s.title || '' }); });
-    t.inclusions = t.inclusions || { inc: [], exc: [], custom: [] };
+    t.inclusions = t.inclusions || { inc: [], exc: [], custom: [], incText: lines(t.includes), excText: lines(t.excludes) };
     t.meeting = t.meeting || { mode: 'point', point: { text: t.location || '', lat: t.meetAt ? t.meetAt.lat : null, lng: t.meetAt ? t.meetAt.lng : null, photo: '' }, pickup: { areas: [], window: '' } };
     t.know = t.know || { bring: t.bring ? String(t.bring).split(/,\s*/).filter(Boolean) : [], notFor: [], ageMin: '', ageMax: '' };
     t.confirm = t.confirm || 'instant'; t.voucher = t.voucher || 'qr'; t.checkinText = t.checkinText || ''; t.faqs = t.faqs || [];
     t.safety = t.safety || { vests: false, capacity: '', marina: false, certs: [], firstAid: false };
     /* the stand-alone option and every package get their own schedule and their own cancellation policy (copied from the business) */
-    t.policy = t.policy || Object.assign({}, pol); t.schedule = t.schedule || sched(t); t.reschedule = t.reschedule || { untilH: 24 };
-    (t.packages || []).forEach(function (p) { if (!p.policy) p.policy = Object.assign({}, pol); if (!p.schedule) p.schedule = sched(p); if (!p.confirm) p.confirm = t.confirm; if (p.minPax == null) p.minPax = t.minPax || 1; if (!p.reschedule) p.reschedule = { untilH: 24 }; });
+    t.policy = t.policy || Object.assign({}, pol); t.schedule = t.schedule || sched(); t.reschedule = t.reschedule || { untilH: 24 };
+    (t.packages || []).forEach(function (p) { if (!p.policy) p.policy = Object.assign({}, pol); if (!p.schedule) p.schedule = sched(); if (!p.confirm) p.confirm = t.confirm; if (p.minPax == null) p.minPax = t.minPax || 1; if (!p.reschedule) p.reschedule = { untilH: 24 }; });
     t.listing = t.listing || (t.state === 'hidden' ? 'unlisted' : 'listed');
     t.v = Listings.V; return true;
   },
@@ -67,8 +80,8 @@ var Listings = {
         ['rules', 'Add house rules', !!(it.rules && ((it.rules.custom || []).length || it.rules.smoking || it.rules.pets || it.rules.events || it.rules.quiet)) || !!String(it.houseRules || '').trim()],
         ['space', 'Describe the space', !!(it.text && String(it.text.space || '').trim())], ['policy', 'Choose a cancellation policy', !!it.policy], ['safety', 'Add guest safety details', !!(it.safety && ((it.safety.devices || []).length || (it.safety.notes || []).length))]]
       : [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 3 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 3], ['price', 'Set a price', +it.rate > 0],
-        ['times', 'Add start times', !!String(it.times || '').trim()], ['highlights', 'Add highlights', (it.highlights || []).length >= 3], ['itinerary', 'Add the itinerary', (it.itinerary || []).length >= 2],
-        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && it.inclusions.inc.length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1]];
+        ['times', 'Add start times', !!String(it.times || '').trim()], ['highlights', 'Add 3 highlights', (it.highlightList || []).length >= 3], ['itinerary', 'Add the itinerary', (it.itinerary || []).length >= 2],
+        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && (it.inclusions.inc || []).length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1]];
     var done = C.filter(function (c) { return c[2]; }).length, next = C.filter(function (c) { return !c[2]; })[0];
     return { pct: Math.round(100 * done / C.length), next: next ? next[1] : '', missing: C.filter(function (c) { return !c[2]; }).map(function (c) { return c[0]; }) };
   },
