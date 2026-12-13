@@ -217,3 +217,5 @@ kv weather: [{ id, date, scope: listing|town|province, target, reason, by, at, a
 13. Non-refundable fees for stays: is the cleaning fee always refunded? Is the service fee kept?
 14. Minimum pax to run a tour: if not reached by the cut-off, does it auto-cancel with a full refund, and when?
 15. Seats when packages share a departure: bookings of different packages at the same start time share one pool of seats (today's rule); the pool size is the booked package's seats. Should a private-boat package instead block the whole departure?
+16. Pick-up fee: charged once per booking (current build) or per guest?
+17. Packages confirmed within 24 / 48 hours: today they use "Request to book" (the guest pays only after the operator accepts). Klook-style is "pay now, operator confirms, auto-cancel with a full refund if not confirmed in time" (planned for step 8). Which one do you want?

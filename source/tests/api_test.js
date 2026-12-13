@@ -2686,6 +2686,13 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await bad('faqs', { items: [{ q: 'Lunch?', a: '' }] }, /question and an answer/);
     await sv('faqs', { items: [{ q: 'Is lunch included?', a: 'Yes, grilled fish and rice.' }] }); assert(tt().faqs.length === 1, 'FAQs');
     await bad('photos', { photos: [{ url: IMG }], video: '' }, /at least 3 photos/);
+    /* traveller side: pick-up fee, and options confirmed within 24 h go through "Request to book" */
+    t = tt(); t.active = true; t.state = undefined; const sat2 = (() => { let d = ph(1); while (!Pricing.tourTimes(t, d, null).length) d = Pricing.phDate(new Date(Date.parse(d + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString()); return d; })();
+    const base = Pricing.tour(cat(), { itemId: tid, date: sat2, pax: 2 }), withPu = Pricing.tour(cat(), { itemId: tid, date: sat2, pax: 2, pickup: 'San Fernando' });
+    assert(base.ok && withPu.total === base.total + 300 && withPu.pickup.name === 'San Fernando' && /pick-up areas/.test(Pricing.tour(cat(), { itemId: tid, date: sat2, pax: 2, pickup: 'Manila' }).error), 'pick-up area fee added to the total (meeting point also allowed)');
+    const p24 = tt().packages.find(p => p.confirm === '24');
+    assert(!Pricing.tourNeedsOk(cat(), { itemId: tid, pkg: '' }) && (!p24 || Pricing.tourNeedsOk(cat(), { itemId: tid, pkg: p24.id })), 'an option confirmed within 24 h needs the operator to accept first; instant does not');
+    await sv('meeting', { mode: 'pickup', areas: [{ name: 'Magdiwang town', fee: 0 }] }); assert(/Choose your pick-up area/.test(Pricing.tour(cat(), { itemId: tid, date: sat2, pax: 2 }).error), 'pick-up only: the area is required');
     const ms = (await ok('mManage', Object.assign({ kind: 'tour', id: tid }, S))); assert(ms.completeness.pct >= 50 && !ms.completeness.missing.includes('highlights') && !ms.completeness.missing.includes('faqs'), 'completeness follows the new sections (' + ms.completeness.pct + '%)');
     t = tt(); t.active = false; t.state = 'review';
   }

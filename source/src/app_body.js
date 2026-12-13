@@ -548,6 +548,7 @@ function tourCard(t) {
   const pr = Pricing.promo(t);
   return `<button class="card" onclick="openTour('${t.id}')"><div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div>
   <div class="cbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3><span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
+  ${(O => { const free = O.some(o => Policy.badge('tour', tPolOf(t, o)) === 'Free cancellation'), inst = O.some(o => String(o.confirm || 'instant') === 'instant') && Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant; return free || inst ? `<span class="tbadges">${free ? `<span class="tbadge ok">${ic('shield', 12)} Free cancellation</span>` : ''}${inst ? `<span class="tbadge ok">${ic('check', 12)} Instant confirmation</span>` : ''}</span>` : ''; })(tOpts(t))}
   <div class="price">${(f => `${(t.packages || []).length ? '<span class="meta">from</span> ' : ''}${pr ? `<span class="was">${peso(f.rate)}</span>` : ''}<b>${peso(Pricing.off(f.rate, pr))}</b> / ${f.rateUnit === 'group' ? 'group' : 'person'}`)(Pricing.tourFrom(t))}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div></div></button>`;
 }
 function renderTours() {
@@ -562,55 +563,115 @@ function renderTours() {
     ${!list.length ? emptyTown('tours or services') : ''}`;
   renderLocSlots();
 }
-function openTour(id) {
+/* the activity page (Klook-style): gallery, highlights, packages, then date + departure + tickets, itinerary, inclusions, meeting point,
+   know before you go, how to use, cancellation policy, safety, FAQs; a sticky bar on phones jumps to "Select options" */
+const T_STOP_IC = { pickup: 'pin', travel: 'boat', activity: 'star', swim: 'sun', sight: 'camera', meal: 'cup', free: 'palm', dropoff: 'home' };
+const tHrs = h => { h = +h || 1; return h >= 24 && h % 24 === 0 ? (h / 24) + ' day' + (h > 24 ? 's' : '') : (h % 1 ? h.toFixed(1) : h) + ' hour' + (h !== 1 ? 's' : ''); };
+const tConf = c => ({ 24: 'Confirmed within 24 h', 48: 'Confirmed within 48 h' })[c] || 'Instant confirmation';
+const tOpts = t => (t.standalone === false ? [] : [Object.assign({}, t, { id: '', name: t.mainName || ((t.packages || []).length ? (t.category === 'service' ? 'Service only' : 'Tour only') : t.name), main: true })]).concat(t.packages || []);
+const tPolOf = (t, o) => (o && o.policy) || t.policy || { preset: 'moderate' };
+function openTour(id, pick) {
   const t = CAT.tours.find(x => x.id === id); if (!t) return;
-  const times = String(t.times || '08:00').split(',').map(x => x.trim()).filter(Boolean), pax = t.category === 'service' ? 'persons' : 'guests', pr = Pricing.promo(t);
-  const opts = (t.standalone === false ? [] : [{ id: '', name: (t.packages || []).length ? (t.category === 'service' ? 'Service only' : 'Tour only') : '', rate: +t.rate, rateUnit: t.rateUnit, durationHours: t.durationHours, maxPax: t.maxPax, desc: '', tickets: t.tickets }]).concat(t.packages || []);
+  const z = (CAT.businesses || []).find(b => b.id === t.bizId) || {}, pax = t.category === 'service' ? 'persons' : 'guests', pr = Pricing.promo(t), opts = tOpts(t), K = Listings;
   const tixOf = o => (o && (o.rateUnit || t.rateUnit) !== 'group' && (o.tickets || []).length) ? o.tickets : [];
-  const lines = x => String(x || '').split('\n').map(y => y.trim()).filter(Boolean), list = (h, x, cls) => lines(x).length ? `<div class="tlist ${cls || ''}"><b>${h}</b><ul>${lines(x).map(y => `<li>${esc(y)}</li>`).join('')}</ul></div>` : '';
-  const hrs = h => { h = +h || 1; return h >= 24 && h % 24 === 0 ? (h / 24) + ' day' + (h > 24 ? 's' : '') : h + ' hour' + (h !== 1 ? 's' : ''); };
-  const priceOf = o => tixOf(o).length ? tixOf(o).map(x => `${esc(x.name)} <b>${x.rate ? peso(Pricing.off(x.rate, pr)) : 'Free'}</b>`).join(' · ') : `${pr ? `<span class="was">${peso(o.rate)}</span> ` : ''}<b>${peso(Pricing.off(o.rate, pr))}</b> / ${(o.rateUnit || t.rateUnit) === 'group' ? 'group' : 'person'}`;
-  openSheet(`<div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div><div class="sbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
-    <p class="hint">${ic('cal', 14)} ${hrs(t.durationHours)} · ${+t.minPax > 1 ? t.minPax + '–' : 'up to '}${t.maxPax} ${pax}${t.deposit ? ' · ' + peso(t.deposit) + ' refundable deposit' : ''}</p>
-    <p class="meta" style="margin-top:4px;white-space:pre-line">${esc(t.desc || '')}</p>
-    ${(z => { const P = ((z || {}).tourPromos || []).filter(p => p.on !== false && (!p.applies || p.applies === 'all' || p.applies === t.id) && (!p.to || p.to >= today)); return P.length ? `<div class="toffers">${ic('tag', 14)} ${P.map(p => esc(p.type === 'group' ? 'Groups of ' + p.minPax + '+: ' + p.pct + '% off' : p.type === 'early' ? 'Book ' + p.days + '+ days ahead: ' + p.pct + '% off' : p.type === 'last' ? 'Last-minute: ' + p.pct + '% off within ' + p.hours + ' h' : 'Kids go free with a paying adult')).join(' · ')}</div>` : ''; })((CAT.businesses || []).find(b => b.id === t.bizId))}
-    ${list('Highlights', t.highlights, 'hl')}
-    ${t.location ? `<p class="hint">${ic('pin', 14)} <b>Meeting point:</b> ${esc(t.location)}</p>` : ''}${t.languages ? `<p class="hint">${ic('chat', 14)} <b>Languages:</b> ${esc(t.languages)}</p>` : ''}
-    ${(t.itinerary || []).length ? `<div class="titin"><b>Itinerary</b>${t.itinerary.map(x => `<div><em>${x.time ? fmtT(x.time) : ''}</em><span>${esc(x.text)}</span></div>`).join('')}</div>` : ''}
-    ${opts.length > 1 || (t.packages || []).length ? `<div class="field mt"><label>Choose ${(t.packages || []).length && t.standalone !== false ? 'an option' : 'a package'}</label><div class="pkgs">${opts.map((o, k) => `<label class="pkg"><input type="radio" name="tpk" value="${esc(o.id)}" ${k === 0 ? 'checked' : ''}><span><b>${esc(o.name)}</b><em>${priceOf(o)}</em>${o.desc ? `<small>${esc(o.desc)}</small>` : ''}${o.includes ? `<small>${ic('check', 12)} ${esc(o.includes)}</small>` : ''}${o.durationHours && +o.durationHours !== +t.durationHours ? `<small>${hrs(o.durationHours)}</small>` : ''}${o.maxPax && +o.maxPax !== +t.maxPax ? `<small>Up to ${o.maxPax} ${pax}</small>` : ''}</span></label>`).join('')}</div></div>` : ''}
-    <div class="tcols">${list('Included', t.includes, 'inc')}${list('Not included', t.excludes, 'exc')}</div>${list('What to bring', t.bring)}
-    <div class="row2 mt"><div class="field"><label>Date</label><input type="date" id="tD" min="${today}" value="${addDays(today, 1)}"></div><div class="field"><label>Start time</label><select id="tT">${times.map(x => `<option value="${x}">${fmtT(x)}</option>`).join('')}</select></div></div>
-    <div class="field mt" id="tPaxF"><label>Number of ${pax}</label><select id="tP"></select></div><div class="field mt" id="tTixF" hidden><label>Tickets</label><div id="tTix"></div></div>
-    ${(t.addons || []).length ? `<div class="field mt"><label>Add-ons</label><div class="taddons">${t.addons.map(a => `<label class="tog"><input type="checkbox" data-tadd="${esc(a.id)}"> ${esc(a.name)} <span class="hint">+${peso(a.price)}${a.per === 'person' ? ' per guest' : ''}</span></label>`).join('')}</div></div>` : ''}
-    <div class="sum" id="tSum"></div>${rentGateHtml(true, 'tour')}<div class="err" id="tErr"></div><button class="btn full mt" id="tAdd">${Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant ? 'Add to cart' : 'Request to book'}</button>${Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant ? '' : `<p class="hint" style="text-align:center">${esc(bizName(t.bizId))} confirms each booking first. Nothing is charged until they accept.</p>`}</div>`);
-  const pkg = () => { const r = document.querySelector('[name=tpk]:checked'); return r ? r.value : ''; };
-  const paxOpts = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, max = Math.max(1, +o.maxPax || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), cur = +($('#tP').value || Math.max(min, 2));
+  const lines = x => Array.isArray(x) ? x : String(x || '').split('\n').map(y => y.trim()).filter(Boolean);
+  const fromOf = o => +o.rate || 0;   /* the adult (first paid) price, as on the cards */
+  const unitOf = o => (o.rateUnit || t.rateUnit) === 'group' ? 'group' : 'person';
+  const ph = ((t.photoList || []).length ? t.photoList : (t.photos || [t.photo]).filter(Boolean).map(u => ({ url: u, caption: '' }))).slice(0, 12);
+  const I = t.inclusions || {}, inc = (I.inc || []).map(k => K.label(K.INC, k)).concat(I.incText || []), exc = (I.exc || []).map(k => K.label(K.INC, k)).concat(I.excText || []);
+  const incL = inc.length ? inc : lines(t.includes), excL = (I.exc || I.excText) ? exc : lines(t.excludes);
+  const M = t.meeting || { mode: 'point', point: { text: t.location } }, P = M.point || {}, areas = M.mode !== 'point' ? ((M.pickup || {}).areas || []) : [];
+  const Kn = t.know || {}, bring = (Kn.bring || []).map(k => K.label(K.BRING, k)).concat(Kn.bringText || []), bringL = bring.length ? bring : lines(t.bring);
+  const Sf = t.safety || {}, hl = (t.highlightList || []).length ? t.highlightList : lines(t.highlights);
+  const promos = (z.tourPromos || []).filter(p => p.on !== false && (!p.applies || p.applies === 'all' || p.applies === t.id) && (!p.to || p.to >= today));
+  const sec = (h, body, id) => body ? `<section class="tsec"${id ? ` id="${id}"` : ''}><h3>${h}</h3>${body}</section>` : '';
+  const pkgCard = (o, k) => { const pol = tPolOf(t, o), free = Policy.badge('tour', pol) === 'Free cancellation';
+    return `<label class="tpkg"><input type="radio" name="tpk" value="${esc(o.id)}" ${(pick != null ? (o.id || '') === pick : k === 0) ? 'checked' : ''}><span class="tpkgb"><span class="tpkgh"><b>${esc(o.name)}</b><span class="tpkgp"><small>from</small> ${pr ? `<s>${peso(fromOf(o))}</s> ` : ''}<b>${peso(Pricing.off(fromOf(o), pr))}</b><small>/${unitOf(o)}</small></span></span>
+      ${o.desc && !o.main ? `<small>${esc(o.desc)}</small>` : ''}${o.includes && !o.main ? `<small>${ic('check', 12)} ${esc(o.includes)}</small>` : ''}
+      <span class="tbadges"><span class="tbadge ${String(o.confirm || 'instant') === 'instant' ? 'ok' : ''}">${ic(String(o.confirm || 'instant') === 'instant' ? 'check' : 'clock', 12)} ${tConf(o.confirm)}</span><span class="tbadge ${free ? 'ok' : 'warn'}">${ic('shield', 12)} ${esc(Policy.badge('tour', pol))}</span>${+o.durationHours && +o.durationHours !== +t.durationHours ? `<span class="tbadge">${ic('clock', 12)} ${tHrs(o.durationHours)}</span>` : ''}${o.rateUnit === 'group' ? `<span class="tbadge">${ic('users', 12)} Up to ${o.maxPax} ${pax}</span>` : ''}</span></span></label>`; };
+  const fromAll = Math.min(...opts.map(fromOf).filter(x => x > 0));
+  openSheet(`<div class="tpage">
+    <div class="tgal" ${ph.length > 1 ? 'tabindex="0" aria-label="Photos, scroll sideways"' : ''}>${ph.length ? ph.map((p, i) => `<figure><img src="${esc(p.url)}" alt="${esc(p.caption || t.name + ' photo ' + (i + 1))}" loading="${i ? 'lazy' : 'eager'}">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('') : `<figure>${sceneArt(t.category === 'service' ? 'group' : 'boat')}</figure>`}</div>
+    ${ph.length > 1 ? `<div class="tgaln">${ph.length} photos${t.video ? ` · <a href="${esc(t.video)}" target="_blank" rel="noopener">${ic('camera', 13)} Watch the video</a>` : ''}</div>` : t.video ? `<div class="tgaln"><a href="${esc(t.video)}" target="_blank" rel="noopener">${ic('camera', 13)} Watch the video</a></div>` : ''}
+    <div class="sbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
+    <div class="tchips">${[[ 'clock', tHrs(t.durationHours)], t.difficulty ? ['star', K.label(K.DIFFICULTY, t.difficulty).split(':')[0]] : null, t.groupType ? ['users', ({ joiner: 'Joiner group', private: 'Private group', both: 'Joiner or private' })[t.groupType]] : null, t.languages ? ['chat', t.languages] : null, ['receipt', ({ qr: 'QR ticket on your phone', id: 'Show your name and ID', print: 'Printed voucher' })[t.voucher || 'qr']]].filter(Boolean).map(([i, x]) => `<span>${ic(i, 13)} ${esc(x)}</span>`).join('')}</div>
+    <p class="tnew">${ic('star', 13)} New on Tara Romblon · reviews open after the pilot</p>
+    ${promos.length ? `<div class="toffers">${ic('tag', 14)} ${promos.map(p => esc(p.type === 'group' ? 'Groups of ' + p.minPax + '+: ' + p.pct + '% off' : p.type === 'early' ? 'Book ' + p.days + '+ days ahead: ' + p.pct + '% off' : p.type === 'last' ? 'Last-minute: ' + p.pct + '% off within ' + p.hours + ' h' : 'Kids go free with a paying adult')).join(' · ')}</div>` : ''}
+    ${hl.length ? `<ul class="thl">${hl.map(x => `<li>${ic('check', 14)} ${esc(x)}</li>`).join('')}</ul>` : ''}
+    <p class="meta tdesc">${esc(t.desc || '')}</p>
+    <section class="tsec tbook" id="tBook"><h3>Select options</h3>
+      ${opts.length > 1 ? `<div class="tpkgs" role="radiogroup" aria-label="Package">${opts.map(pkgCard).join('')}</div>` : `<input type="radio" name="tpk" value="${esc((opts[0] || {}).id || '')}" checked hidden>`}
+      <div class="field mt"><label id="tDL">Date</label><div class="tdays" id="tDays" role="radiogroup" aria-labelledby="tDL"></div><input type="date" id="tD" min="${today}" value="${addDays(today, 1)}" aria-label="Other date"></div>
+      <div class="field mt"><label id="tTL">Departure</label><div class="tslots" id="tSlots" role="radiogroup" aria-labelledby="tTL"></div></div>
+      <div class="field mt" id="tPaxF"><label for="tP">Number of ${pax}</label><select id="tP"></select></div><div class="field mt" id="tTixF" hidden><label>Tickets</label><div id="tTix"></div></div>
+      ${areas.length ? `<div class="field mt"><label for="tPu">Pick-up ${M.mode === 'both' ? '<small>(optional)</small>' : ''}</label><select id="tPu">${M.mode === 'both' ? `<option value="">No pick-up: I'll meet you there</option>` : '<option value="">Choose your area</option>'}${areas.map(a => `<option value="${esc(a.name)}">${esc(a.name)}${+a.fee ? ' · +' + peso(a.fee) : ' · free'}</option>`).join('')}</select></div>` : ''}
+      ${(t.addons || []).length ? `<div class="field mt"><label>Add-ons</label><div class="taddons">${t.addons.map(a => `<label class="tog"><input type="checkbox" data-tadd="${esc(a.id)}"> ${esc(a.name)} <span class="hint">+${peso(a.price)}${a.per === 'person' ? ' per guest' : ''}</span></label>`).join('')}</div></div>` : ''}
+      <div class="sum" id="tSum"></div><div class="tpolnow" id="tPolNow"></div>${rentGateHtml(true, 'tour')}<div class="err" id="tErr" role="alert"></div><button class="btn full mt" id="tAdd">Add to cart</button><p class="hint" id="tReqNote" style="text-align:center" hidden></p></section>
+    <div id="tItin"></div>
+    ${sec('What\'s included', incL.length || excL.length ? `<div class="tcols"><ul class="tinc">${incL.map(x => `<li>${ic('check', 14)} ${esc(x)}</li>`).join('')}</ul>${excL.length ? `<ul class="texc">${excL.map(x => `<li>${ic('x', 14)} ${esc(x)}</li>`).join('')}</ul>` : ''}</div>` : '')}
+    ${sec(M.mode === 'pickup' ? 'Pick-up' : 'Meeting point', `${M.mode !== 'pickup' && (P.text || t.location) ? `<p>${ic('pin', 14)} <b>${esc(P.text || t.location)}</b>${P.lat != null ? ` · <a href="${mapsUrl(P.lat, P.lng)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}</p>${P.photo ? `<img class="tmeetph" src="${esc(P.photo)}" alt="The meeting point">` : ''}` : ''}
+      ${+M.arriveMin ? `<p class="hint">Please arrive ${M.arriveMin} minutes before the start.</p>` : ''}${areas.length ? `<p class="mt"><b>${M.mode === 'both' ? 'Or we pick you up' : 'We pick you up'}</b>${(M.pickup || {}).window ? ' · ' + esc(M.pickup.window) : ''}</p><ul class="tareas">${areas.map(a => `<li><span>${esc(a.name)}</span><b>${+a.fee ? peso(a.fee) : 'Free'}</b></li>`).join('')}</ul>` : ''}`)}
+    ${sec('Know before you go', [bringL.length ? `<p><b>What to bring</b></p><ul class="tdots">${bringL.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '', (Kn.notFor || []).length ? `<p class="mt"><b>Not suitable for</b></p><ul class="tdots">${Kn.notFor.map(k => `<li>${esc(K.label(K.NOT_FOR, k))}</li>`).join('')}</ul>` : '',
+      Kn.ageMin !== '' && Kn.ageMin != null || Kn.ageMax !== '' && Kn.ageMax != null ? `<p class="mt">${ic('users', 14)} Ages ${Kn.ageMin !== '' && Kn.ageMin != null ? Kn.ageMin : 0}${Kn.ageMax !== '' && Kn.ageMax != null ? '–' + Kn.ageMax : '+'}</p>` : '', Kn.fitness ? `<p>${ic('star', 14)} ${esc(Kn.fitness)}</p>` : '', Kn.notes ? `<p class="meta" style="white-space:pre-line">${esc(Kn.notes)}</p>` : ''].join(''))}
+    ${sec('How to use', `<p>${ic('receipt', 14)} ${esc(({ qr: 'Show the QR ticket in My bookings on your phone.', id: 'Give your name and show a valid ID.', print: 'Print your ticket from My bookings and bring it.' })[t.voucher || 'qr'])}</p>${t.checkinText ? `<p class="meta" style="white-space:pre-line">${esc(t.checkinText)}</p>` : ''}`)}
+    <div id="tPolSec"></div>
+    ${sec('Safety', [Sf.vests ? 'Life vests for every guest, in all sizes' : '', Sf.firstAid ? 'First aid kit on every trip' : '', Sf.capacity ? 'Boat / vehicle capacity: ' + Sf.capacity : '', Sf.guideRatio || ''].filter(Boolean).concat((Sf.certs || []).map(k => K.label(K.CERTS, k))).map(x => `<span class="tsafe">${ic('shield', 13)} ${esc(x)}</span>`).join('') + (Sf.notes ? `<p class="meta mt" style="white-space:pre-line">${esc(Sf.notes)}</p>` : ''))}
+    ${sec('FAQs', (t.faqs || []).map(f => `<details class="tfaq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join(''))}
+    <p class="hint mt">${ic('info', 13)} Operated by <b>${esc(z.name || bizName(t.bizId))}</b>. Bad weather (PAGASA signal or Coast Guard suspension): you move for free or get a full refund.</p>
+    </div>
+    <div class="tbar" id="tBar"><div><small id="tBarL">From</small><b id="tBarP">${peso(Pricing.off(fromAll, pr))}</b></div><button class="btn" type="button" id="tBarB">Select options</button></div></div>`);
+  const pkgId = () => { const r = document.querySelector('[name=tpk]:checked'); return r ? r.value : ''; }, opt = () => opts.find(x => (x.id || '') === pkgId()) || opts[0] || t;
+  const TQ = {}; let TAV = {}, time = '';
+  const paxOpts = () => { const o = opt(), max = Math.max(1, +o.maxPax || +t.maxPax || 1), min = Math.min(max, Math.max(1, +o.minPax || +t.minPax || 1)), cur = +($('#tP').value || Math.max(min, 2));
     $('#tP').innerHTML = Array.from({ length: max - min + 1 }, (_, i) => i + min).map(n => `<option value="${n}" ${n === Math.min(max, Math.max(min, cur)) ? 'selected' : ''}>${n}</option>`).join(''); };
-  /* ticket types of the chosen option: a counter for each (Adult / Child / Infant…) */
-  const TQ = {};
-  const tixDraw = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, L = tixOf(o); $('#tTixF').hidden = !L.length; $('#tPaxF').hidden = !!L.length; if (!L.length) return;
-    if (!L.some(x => TQ[x.id])) { const f = L.find(x => !x.noSeat && x.rate > 0); if (f) TQ[f.id] = Math.max(1, +t.minPax || 1, 2); }
-    $('#tTix').innerHTML = L.map(x => `<div class="tixq"><div><b>${esc(x.name)}</b>${x.desc ? `<span class="hint">${esc(x.desc)}</span>` : ''}<span class="hint">${x.rate ? peso(Pricing.off(x.rate, pr)) : 'Free'}${x.noSeat ? ' · no seat' : ''}</span></div><div class="qbtns"><button type="button" data-tq="${esc(x.id)}" data-d="-1">−</button><b>${TQ[x.id] || 0}</b><button type="button" data-tq="${esc(x.id)}" data-d="1">+</button></div></div>`).join('');
-    document.querySelectorAll('[data-tq]').forEach(b => b.onclick = () => { TQ[b.dataset.tq] = Math.max(0, Math.min(50, (TQ[b.dataset.tq] || 0) + +b.dataset.d)); tixDraw(); calc(); }); };
-  const line = () => { const o = opts.find(x => (x.id || '') === pkg()) || opts[0] || t, L = tixOf(o), adds = [...document.querySelectorAll('[data-tadd]:checked')].map(x => x.dataset.tadd);
+  const tixDraw = () => { const L = tixOf(opt()); $('#tTixF').hidden = !L.length; $('#tPaxF').hidden = !!L.length; if (!L.length) return;
+    Object.keys(TQ).forEach(k => { if (!L.some(x => x.id === k)) delete TQ[k]; });
+    if (!L.some(x => TQ[x.id])) { const f = L.find(x => !x.noSeat && x.rate > 0); if (f) TQ[f.id] = Math.max(1, +opt().minPax || +t.minPax || 1, 2); }
+    $('#tTix').innerHTML = L.map(x => { const ages = x.ageFrom !== '' && x.ageFrom != null || x.ageTo !== '' && x.ageTo != null ? 'Age ' + (x.ageFrom !== '' && x.ageFrom != null ? x.ageFrom : 0) + (x.ageTo !== '' && x.ageTo != null ? '–' + x.ageTo : '+') : x.desc || '';
+      return `<div class="tixq"><div><b>${esc(x.name)}</b>${ages ? `<span class="hint">${esc(ages)}</span>` : ''}<span class="hint">${x.rate ? peso(Pricing.off(x.rate, pr)) : 'Free'}${x.noSeat ? ' · no seat' : ''}${x.kind === 'senior' || x.kind === 'pwd' ? ' · bring your ' + (x.kind === 'pwd' ? 'PWD' : 'senior citizen') + ' ID' : ''}</span></div><div class="qbtns"><button type="button" data-tq="${esc(x.id)}" data-d="-1" aria-label="One less ${esc(x.name)}">−</button><b aria-live="polite">${TQ[x.id] || 0}</b><button type="button" data-tq="${esc(x.id)}" data-d="1" aria-label="One more ${esc(x.name)}">+</button></div></div>`; }).join('');
+    document.querySelectorAll('[data-tq]').forEach(b => b.onclick = () => { TQ[b.dataset.tq] = Math.max(0, Math.min(50, (TQ[b.dataset.tq] || 0) + +b.dataset.d)); touched = true; tixDraw(); calc(); }); };
+  const line = () => { const L = tixOf(opt()), adds = [...document.querySelectorAll('[data-tadd]:checked')].map(x => x.dataset.tadd), pu = $('#tPu') ? $('#tPu').value : '';
     const tix = L.length ? L.reduce((m, x) => { if (TQ[x.id]) m[x.id] = TQ[x.id]; return m; }, {}) : undefined;
-    return Object.assign({ type: 'tour', itemId: id, pkg: pkg(), date: $('#tD').value, time: $('#tT').value }, tix ? { tix } : { pax: +$('#tP').value }, adds.length ? { adds } : {}); };
-  const calc = () => { const l = line(), q = Pricing.tour(CAT, l); if (q.error) { $('#tSum').innerHTML = ''; $('#tErr').textContent = q.error; $('#tAdd').disabled = true; return; }
-    /* seats left on the chosen departure (shared by everyone booked on it) */
+    return Object.assign({ type: 'tour', itemId: id, pkg: pkgId(), date: $('#tD').value, time }, tix ? { tix } : { pax: +$('#tP').value }, adds.length ? { adds } : {}, pu ? { pickup: pu } : {}); };
+  const needOk = () => Pricing.tourNeedsOk(CAT, { itemId: id, pkg: pkgId() });
+  let touched = !!pick, lastQ = null;
+  const calc = () => { const l = line(), q = Pricing.tour(CAT, l), req = needOk(); lastQ = null;
+    $('#tAdd').textContent = req ? 'Request to book' : 'Add to cart'; $('#tReqNote').hidden = !req; $('#tReqNote').textContent = req ? bizName(t.bizId) + ' confirms each booking within ' + (String(opt().confirm) === '48' ? '48' : '24') + ' hours. Nothing is charged until they accept.' : '';
+    polDraw(l);
+    if (q.error) { $('#tSum').innerHTML = ''; $('#tErr').textContent = l.time ? q.error : ''; $('#tAdd').disabled = true; barDraw(); return; }
     const sl = (TAV.slots || []).find(x => x.time === l.time), short = TAV.date === l.date && sl ? (sl.closed ? 'That departure is closed. Choose another time or date.' : sl.left < q.pax ? (sl.left ? 'Only ' + sl.left + ' spot' + (sl.left === 1 ? '' : 's') + ' left on this departure.' : 'This departure is sold out. Choose another time or date.') : '') : '';
-    $('#tErr').textContent = short; $('#tAdd').disabled = !!short;
-    $('#tSum').innerHTML = `${(q.tix || []).map(x => `<div class="l"><span>${x.qty} × ${esc(x.name)}</span><span>${x.rate ? peso(Pricing.off(x.rate * x.qty, q.promoPct)) : 'Free'}</span></div>`).join('')}${(q.addons || []).map(a => `<div class="l"><span>${esc(a.name)}${a.qty > 1 ? ' × ' + a.qty : ''}</span><span>${peso(a.total)}</span></div>`).join('')}${q.pkgName && !(q.tix || []).length ? `<div class="l"><span>${esc(q.pkgName)}</span><span>${peso(q.rate)} / ${q.rateUnit === 'group' ? 'group' : 'person'}</span></div>` : ''}${q.season ? `<div class="l"><span>${esc(q.season.name)} prices</span><span>${q.season.pct > 0 ? '+' : ''}${q.season.pct}%</span></div>` : ''}${q.deal ? `<div class="l okl"><span>${esc(q.deal.name)}</span><span>−${peso(q.deal.amount)}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div>${(dp => `<div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`)(Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100))}`; };
-  document.querySelectorAll('[name=tpk]').forEach(r => r.onchange = () => { paxOpts(); tixDraw(); loadAv(); });
-  document.querySelectorAll('[data-tadd]').forEach(x => x.onchange = calc);
-  /* departures for the chosen date, with the seats left on each */
-  let TAV = {};
-  const loadAv = async () => { const d = $('#tD').value, keep = $('#tT').value, pk = (document.querySelector('[name=tpk]:checked') || {}).value || ''; TAV = {};
-    const opt = x => `<option value="${x}">${fmtT(x)}</option>`, T0 = Pricing.tourTimes(t, d, pk); $('#tT').innerHTML = T0.length ? T0.map(opt).join('') : '<option value="" disabled selected>No departures this day</option>'; if ([...$('#tT').options].some(o => o.value === keep)) $('#tT').value = keep; calc();
-    try { const r = await api('tourAvail', { tourId: id, date: d, pkg: pk }); if ($('#tD').value !== d) return; TAV = r; if (!r.slots.length) return;
-      $('#tT').innerHTML = r.slots.map(x => `<option value="${x.time}" ${x.closed || !x.left ? 'disabled' : ''}>${fmtT(x.time)}${x.closed ? ' · closed' : !x.left ? ' · sold out' : x.left <= 5 ? ' · ' + x.left + ' left' : ''}</option>`).join('');
-      const pick = r.slots.find(x => x.time === keep && !x.closed && x.left) || r.slots.find(x => !x.closed && x.left); if (pick) $('#tT').value = pick.time; calc(); } catch (e) { } };
-  $('#tD').onchange = loadAv; ['tT', 'tP'].forEach(x => $('#' + x).onchange = calc); paxOpts(); tixDraw(); loadAv();
-  $('#tAdd').onclick = () => { if (!Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant) return tourRequest(t, line()); cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
+    $('#tErr').textContent = short; $('#tAdd').disabled = !!short; if (!short) lastQ = q;
+    const dp = Math.round(q.total * (CAT.business.downpaymentPct || 50) / 100);
+    $('#tSum').innerHTML = `${(q.tix || []).map(x => `<div class="l"><span>${x.qty} × ${esc(x.name)}</span><span>${x.rate ? peso(Pricing.off(x.rate * x.qty, q.promoPct)) : 'Free'}</span></div>`).join('')}${q.pkgName && !(q.tix || []).length ? `<div class="l"><span>${esc(q.pkgName)}${q.rateUnit === 'person' ? ' × ' + q.pax : ''}</span><span>${peso(q.rateUnit === 'group' ? q.rate : q.rate * q.pax)}</span></div>` : ''}${q.pickup ? `<div class="l"><span>Pick-up · ${esc(q.pickup.name)}</span><span>${q.pickup.fee ? peso(q.pickup.fee) : 'Free'}</span></div>` : ''}${(q.addons || []).map(a => `<div class="l"><span>${esc(a.name)}${a.qty > 1 ? ' × ' + a.qty : ''}</span><span>${peso(a.total)}</span></div>`).join('')}${q.season ? `<div class="l"><span>${esc(q.season.name)} prices</span><span>${q.season.pct > 0 ? '+' : ''}${q.season.pct}%</span></div>` : ''}${q.deal ? `<div class="l okl"><span>${esc(q.deal.name)}</span><span>−${peso(q.deal.amount)}</span></div>` : ''}<div class="l t"><span>Total</span><span>${q.promoPct ? `<span class="was">${peso(q.listTotal)}</span>` : ''}${peso(q.total)}</span></div><div class="l due"><span>Pay now (${CAT.business.downpaymentPct || 50}%)</span><span>${peso(dp)}</span></div><div class="l"><span>Balance on the day</span><span>${peso(q.total - dp)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit on the day (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}`;
+    barDraw(); };
+  /* the cancellation policy of the chosen package, with real dates for the chosen departure */
+  const polDraw = l => { const pol = tPolOf(t, opt()), st = l.date && l.time ? Policy.at(l.date, l.time) : null, tl = st ? Policy.timeline('tour', pol, st) : [];
+    $('#tPolNow').innerHTML = tl.length ? `<p class="tpoll ${tl[0].pct === 100 ? 'ok' : ''}">${ic('shield', 13)} ${esc(tl[0].text)}</p>` : '';
+    $('#tPolSec').innerHTML = `<section class="tsec"><h3>Cancellation policy</h3><p>${esc(Policy.text('tour', pol))}</p>${tl.length ? `<ol class="mmtl">${tl.map(x => `<li class="p${x.pct === 100 ? 'f' : x.pct ? 'h' : 'n'}">${esc(x.text)}</li>`).join('')}</ol><p class="hint">For the ${esc(fmtD(l.date))}, ${esc(fmtT(l.time))} departure${opts.length > 1 ? ' of ' + esc(opt().name) : ''}.</p>` : ''}<p class="hint">Full refund if you cancel within 24 hours of booking (when the trip is 7 or more days away), if ${esc(bizName(t.bizId))} cancels, or if bad weather stops the trip.</p></section>`; };
+  /* itinerary of the chosen package (its own, or the main one) */
+  const itinDraw = () => { const o = opt(), own = o.itinerary && o.itinerary.stops, S = own || t.itinerary || [], note = own ? o.itinerary.weatherNote : t.itineraryNote;
+    $('#tItin').innerHTML = S.length ? `<section class="tsec"><h3>Itinerary${own && opts.length > 1 ? ' · ' + esc(o.name) : ''}</h3><ol class="ttl">${S.map(x => `<li><span class="ttli" aria-hidden="true">${ic(T_STOP_IC[x.type] || 'star', 15)}</span><div><span class="ttlt">${x.time ? fmtT(x.time) : ''}${x.durationMin ? (x.time ? ' · ' : '') + (x.durationMin >= 60 ? (x.durationMin / 60 % 1 ? (x.durationMin / 60).toFixed(1) : x.durationMin / 60) + ' h' : x.durationMin + ' min') : ''}</span><b>${esc(x.title || x.text)}</b>${x.desc ? `<p>${esc(x.desc)}</p>` : ''}${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : ''}</div></li>`).join('')}</ol>${note ? `<p class="hint">${ic('sun', 13)} ${esc(note)}</p>` : ''}</section>` : ''; };
+  /* the next 10 days this package runs, as chips; any other date in the date field */
+  const daysDraw = () => { const D = []; for (let i = 0; i < 60 && D.length < 10; i++) { const d = addDays(today, i); if (Pricing.tourTimes(t, d, pkgId()).length) D.push(d); }
+    const cur = $('#tD').value; if (D.length && !Pricing.tourTimes(t, cur, pkgId()).length) $('#tD').value = D.find(d => d > today) || D[0];
+    $('#tDays').innerHTML = D.map(d => { const x = new Date(d + 'T12:00:00+08:00'); return `<label class="tday ${d === $('#tD').value ? 'on' : ''}"><input type="radio" name="tday" value="${d}" ${d === $('#tD').value ? 'checked' : ''}><small>${x.toLocaleDateString('en-PH', { weekday: 'short' })}</small><b>${x.getDate()}</b><small>${x.toLocaleDateString('en-PH', { month: 'short' })}</small></label>`; }).join('') || '<p class="hint">No departures in the next 60 days. Message the operator.</p>';
+    document.querySelectorAll('[name=tday]').forEach(r => r.onchange = () => { $('#tD').value = r.value; touched = true; daysDraw(); loadAv(); }); };
+  const slotsDraw = (S) => { $('#tSlots').innerHTML = S.length ? S.map(x => `<label class="tslot ${x.time === time ? 'on' : ''} ${x.closed || !x.left ? 'off' : ''}"><input type="radio" name="tslot" value="${x.time}" ${x.time === time ? 'checked' : ''} ${x.closed || !x.left ? 'disabled' : ''}><b>${fmtT(x.time)}</b><small>${x.closed ? 'Closed' : !x.left ? 'Sold out' : x.left <= 5 ? x.left + ' left' : x.left != null ? 'Available' : ''}</small></label>`).join('') : '<p class="hint">No departures on this day. Choose another date.</p>';
+    document.querySelectorAll('[name=tslot]').forEach(r => r.onchange = () => { time = r.value; touched = true; slotsDraw(S); calc(); }); };
+  const loadAv = async () => { const d = $('#tD').value, pk = pkgId(), T0 = Pricing.tourTimes(t, d, pk); TAV = {};
+    if (!T0.includes(time)) time = T0[0] || ''; slotsDraw(T0.map(x => ({ time: x }))); calc();
+    try { const r = await api('tourAvail', { tourId: id, date: d, pkg: pk }); if ($('#tD').value !== d || pkgId() !== pk) return; TAV = r;
+      const ok = r.slots.filter(x => !x.closed && x.left); if (!ok.some(x => x.time === time)) time = (ok[0] || {}).time || ''; slotsDraw(r.slots); calc(); } catch (e) { } };
+  const pkgChange = () => { touched = true; paxOpts(); tixDraw(); itinDraw(); daysDraw(); loadAv(); };
+  /* sticky bar: "Select options" scrolls to the booking box; once chosen it shows the total and books */
+  const barDraw = () => { const ok = touched && lastQ; $('#tBarL').textContent = ok ? 'Total' : 'From'; $('#tBarP').textContent = ok ? peso(lastQ.total) : peso(Pricing.off(fromAll, pr)); $('#tBarB').textContent = ok ? (needOk() ? 'Request to book' : 'Book now') : 'Select options'; };
+  $('#tBarB').onclick = () => { if (touched && lastQ) return $('#tAdd').click(); $('#tBook').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  if ('IntersectionObserver' in window) { const ob = new IntersectionObserver(E => { const bar = $('#tBar'); if (bar) bar.classList.toggle('hide', E[0].isIntersecting); }, { threshold: 0 }); ob.observe($('#tAdd')); }
+  document.querySelectorAll('[name=tpk]').forEach(r => r.onchange = pkgChange);
+  document.querySelectorAll('[data-tadd]').forEach(x => x.onchange = calc); if ($('#tPu')) $('#tPu').onchange = calc;
+  $('#tD').onchange = () => { touched = true; daysDraw(); loadAv(); }; $('#tP').onchange = () => { touched = true; calc(); };
+  paxOpts(); tixDraw(); itinDraw(); daysDraw(); loadAv();
+  $('#tAdd').onclick = () => { if (needOk()) return tourRequest(t, line()); cart.booking.push(Object.assign({ uid: uid() }, line())); saveCart(); closeSheet(); toast(t.name + ' added to cart'); };
 }
 
 /* ================= CART ================= */
@@ -630,7 +691,7 @@ function renderBadges() {
 function bookingLineHtml(c) {
   if (c.type === 'tour') {
     const t = CAT.tours.find(x => x.id === c.itemId), q = Pricing.tour(CAT, c);
-    return `<div class="citem"><div class="ci">${t && t.photo ? `<img src="${esc(t.photo)}">` : ic('boat', 22)}</div><div class="cx"><b>${esc(t ? t.name : 'Unavailable')}</b>${q.pkgName ? `<div class="d">${esc(q.pkgName)}</div>` : ''}<div class="d">${q.ok ? fmtDT(q.start) : esc(c.date)} · ${c.pax} ${t && t.category === 'service' ? 'person' : 'guest'}${c.pax > 1 ? 's' : ''}</div>${q.error ? `<div class="err">${q.error}</div>` : ''}<button class="rm" onclick="rmB('${c.uid}')">Remove</button></div><b>${q.ok ? peso(q.total) : ''}</b></div>`;
+    return `<div class="citem"><div class="ci">${t && t.photo ? `<img src="${esc(t.photo)}">` : ic('boat', 22)}</div><div class="cx"><b>${esc(t ? t.name : 'Unavailable')}</b>${q.pkgName ? `<div class="d">${esc(q.pkgName)}</div>` : ''}<div class="d">${q.ok ? fmtDT(q.start) : esc(c.date)} · ${q.ok ? q.guests : c.pax} ${t && t.category === 'service' ? 'person' : 'guest'}${(q.ok ? q.guests : c.pax) > 1 ? 's' : ''}${q.ok && q.pickup ? ' · pick-up: ' + esc(q.pickup.name) : ''}</div>${q.error ? `<div class="err">${q.error}</div>` : ''}<button class="rm" onclick="rmB('${c.uid}')">Remove</button></div><b>${q.ok ? peso(q.total) : ''}</b></div>`;
   }
   if (c.type === 'stay') {
     const st = CAT.stays.find(s => s.id === c.itemId), q = Pricing.stay(CAT, c);
@@ -1452,7 +1513,7 @@ function bookingCard(b) {
 function tourTicket(ref) {
   const b = (window._myB || []).find(x => x.ref === ref); if (!b) return; const l = b.lines.find(x => x.type === 'tour') || b.lines[0], t = CAT.tours.find(x => x.id === l.itemId) || {};
   let qr = ''; try { const q = qrcode(0, 'M'); q.addData('TR:' + b.ref); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { }
-  openSheet(`<div class="sbody tkt"><h2>${esc(t.name || l.label)}</h2><p class="meta">${esc(fmtD(l.start.slice(0, 10)))} · ${esc(fmtT(l.start.slice(11, 16)))} · ${l.pax} ${t.category === 'service' ? 'person' : 'guest'}${l.pax > 1 ? 's' : ''}${l.pkgName ? ' · ' + esc(l.pkgName) : ''}</p>
+  openSheet(`<div class="sbody tkt"><h2>${esc(t.name || l.label)}</h2><p class="meta">${esc(fmtD(l.start.slice(0, 10)))} · ${esc(fmtT(l.start.slice(11, 16)))} · ${l.pax} ${t.category === 'service' ? 'person' : 'guest'}${l.pax > 1 ? 's' : ''}${l.pkgName ? ' · ' + esc(l.pkgName) : ''}${l.pickup ? ' · pick-up: ' + esc(l.pickup.name) : ''}</p>
     <div class="tktqr">${qr}</div><div class="tktref">${esc(b.ref)}</div><p class="hint" style="text-align:center">Show this at the meeting point to check in.</p>
     ${t.location ? `<div class="sum mt"><div class="l"><span>${ic('pin', 14)} Meeting point</span><b>${esc(t.location)}</b></div></div>` : ''}</div>`);
 }
@@ -1474,7 +1535,7 @@ function tourRequest(t, l) {
     openSheet(`<div class="sbody"><h2>Request to book</h2><p class="meta">${esc(t.name)} · ${esc(fmtD(l.date))} · ${esc(fmtT(q.time))} · ${q.guests} guest${q.guests > 1 ? 's' : ''}</p>
       <div class="sum mt"><div class="l t"><span>Total</span><span>${peso(q.total)}</span></div></div>
       <div class="field mt"><label>Message to ${esc(bizName(t.bizId))} (optional)</label><textarea id="trqM" rows="3" maxlength="400" placeholder="e.g. Company outing, we'd like a private boat"></textarea></div>
-      <div class="err" id="trqE"></div><button class="btn full mt" id="trqGo">Send request</button><p class="note">Nothing is charged now. They answer within 24 hours; then you pay to confirm.</p></div>`);
+      <div class="err" id="trqE"></div><button class="btn full mt" id="trqGo">Send request</button><p class="note">Nothing is charged now. They answer within ${String((Pricing.tourPkg(t, l.pkg) || t).confirm) === '48' ? 48 : 24} hours; then you pay to confirm.</p></div>`);
     $('#trqGo').onclick = async () => { loading(true, 'Sending your request…'); try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: $('#trqM').value.trim(), agree: true, payMethod: 'online' }); loading(false);
       openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(t.bizId))} will answer within 24 hours. We'll notify you by email.</p><div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button></div></div>`, { replace: true }); }
       catch (x) { loading(false); $('#trqE').textContent = String(x.message).replace(/^[A-Z_]+: /, ''); } }; });

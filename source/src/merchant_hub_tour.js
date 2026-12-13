@@ -52,7 +52,7 @@ function rtHome() {
 function rtGuests(id, date, time) {
   const t = CAT.tours.find(x => x.id === id); if (!t) return; const s = rtSlot(t, date, time);
   openSheet(`<div class="sbody"><h2>${esc(t.name)}</h2><p class="meta">${esc(fmtD(date))} · ${rtHm(time)} · ${s.booked} of ${s.seats} booked${s.closed ? ' · closed' : ''}</p>
-    ${s.bk.length ? s.bk.map(b => `<div class="rtg"><div><b>${esc(b.customer.name)}</b> <span class="hint">#${esc(b.ref)}</span><span class="hint">${s.pax(b)} guest${s.pax(b) === 1 ? '' : 's'}${b.lines.find(l => l.itemId === id && l.pkgName) ? ' · ' + esc(b.lines.find(l => l.itemId === id && l.pkgName).pkgName) : ''} · ${esc(b.status)}${b.customer.phone ? ' · ' + esc(b.customer.phone) : ''}</span></div><button class="btn ghost sm" data-det="${esc(b.ref)}" onclick="closeSheet()">Open</button></div>`).join('') : '<p class="meta mt">No guests booked yet.</p>'}</div>`);
+    ${s.bk.length ? s.bk.map(b => `<div class="rtg"><div><b>${esc(b.customer.name)}</b> <span class="hint">#${esc(b.ref)}</span><span class="hint">${s.pax(b)} guest${s.pax(b) === 1 ? '' : 's'}${b.lines.find(l => l.itemId === id && l.pkgName) ? ' · ' + esc(b.lines.find(l => l.itemId === id && l.pkgName).pkgName) : ''}${(b.lines.find(l => l.itemId === id && l.pickup) || {}).pickup ? ' · pick-up: ' + esc(b.lines.find(l => l.itemId === id && l.pickup).pickup.name) : ''} · ${esc(b.status)}${b.customer.phone ? ' · ' + esc(b.customer.phone) : ''}</span></div><button class="btn ghost sm" data-det="${esc(b.ref)}" onclick="closeSheet()">Open</button></div>`).join('') : '<p class="meta mt">No guests booked yet.</p>'}</div>`);
 }
 
 /* ---------- Schedule & availability ---------- */
@@ -120,7 +120,7 @@ function rtCheckin() {
   const kpi = (lab, val, tone) => `<div class="hkpi"><span>${lab}</span><b class="${tone || ''}">${val}</b></div>`;
   const row = b => { const n = pax(b), l = b.lines.find(x => x.itemId === id && x.start === s.at) || {}, isIn = rtIn(b);
     return `<div class="ckrow ${isIn ? 'in' : ''} ${b.noShow ? 'ns' : ''}" data-ckref="${esc(b.ref)}"><div class="ckwho"><b>${esc(b.customer.name)}</b> <span class="ckref">· #${esc(b.ref)}</span>
-        <span>${n} guest${n === 1 ? '' : 's'}${l.pkgName ? ' · ' + esc(l.pkgName) : ''}${b.customer.phone ? ' · ' + esc(b.customer.phone) : ''}${Rules.balanceDue(b) > 0.004 ? ' · <b class="neg">collect ' + peso(Rules.balanceDue(b)) + '</b>' : ''}</span>
+        <span>${n} guest${n === 1 ? '' : 's'}${l.pkgName ? ' · ' + esc(l.pkgName) : ''}${l.pickup ? ' · pick-up: ' + esc(l.pickup.name) : ''}${b.customer.phone ? ' · ' + esc(b.customer.phone) : ''}${Rules.balanceDue(b) > 0.004 ? ' · <b class="neg">collect ' + peso(Rules.balanceDue(b)) + '</b>' : ''}</span>
         ${b.notes ? `<span class="cknote">${esc(b.notes)}</span>` : ''}${b.weather ? `<span class="cknote">Departure cancelled: guest is choosing a new date or a refund</span>` : ''}</div>
       <div class="ckacts">${b.weather ? '' : `<button class="ckwv ${b.waiver ? 'ok' : ''}" data-ckw="${esc(b.ref)}" title="Tap when the waiver is signed on site">${b.waiver ? 'Waiver ✓' : 'Waiver missing'}</button>
         ${isIn ? '' : `<button class="btn ghost sm ${b.noShow ? 'on' : ''}" data-ckns="${esc(b.ref)}">${b.noShow ? 'No-show ✕' : 'No-show'}</button>`}

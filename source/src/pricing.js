@@ -166,6 +166,9 @@ var Pricing = {
       amt = Math.round(amt * 100) / 100; if (amt > 0 && (!best || amt > best.amount)) best = { id: p.id, name: p.name || Pricing.DEAL_NAMES[p.type] || 'Promo', type: p.type, amount: amt }; });
     return best;
   },
+  /* the operator accepts each booking first: the business confirms every booking, or this option is confirmed within 24 / 48 hours */
+  tourNeedsOk: function (cat, l) { var t = Pricing.find(cat.tours, l.itemId); if (!t) return false; var z = (cat.businesses || []).filter(function (b) { return b.id === t.bizId; })[0], o = l.pkg ? Pricing.tourPkg(t, l.pkg) || t : t;
+    return (typeof Rules !== 'undefined' && !Rules.tourRules(z).instant) || ['24', '48'].indexOf(String(o.confirm || 'instant')) >= 0; },
   DEAL_NAMES: { group: 'Group discount', early: 'Early bird', last: 'Last-minute deal', kids: 'Kids go free' },
   tour: function (cat, l) {
     var t = Pricing.find(cat.tours, l.itemId);
@@ -200,9 +203,13 @@ var Pricing = {
     var promoOff = list - Pricing.off(list, pr);
     if (deal && deal.amount > promoOff + 0.004) pr = 0; else deal = null;
     /* add-ons guests can buy (GoPro, hotel pickup…): per booking or per guest; no promo on add-ons */
-    var al = [], at = 0; (Array.isArray(l.adds) ? l.adds : []).forEach(function (id) { var a = ((t.addons) || []).filter(function (x) { return x.id === id; })[0]; if (!a || al.some(function (x) { return x.id === id; })) return; var q = a.per === 'person' ? guests : 1, tt = Math.round(a.price * q * 100) / 100; at += tt; al.push({ id: a.id, name: a.name, price: a.price, per: a.per, qty: q, total: tt }); });
+    /* pick-up from an area the operator serves (its fee is per booking, no promo on it); some activities are pick-up only */
+    var M = t.meeting || {}, areas = (M.mode === 'pickup' || M.mode === 'both') ? ((M.pickup || {}).areas || []) : [], pu = null;
+    if (l.pickup) { pu = areas.filter(function (a) { return a.name === l.pickup; })[0] || null; if (!pu) return { error: 'Choose one of the pick-up areas.' }; }
+    else if (M.mode === 'pickup' && areas.length) return { error: 'Choose your pick-up area.' };
+    var al = [], at = pu ? +pu.fee || 0 : 0; (Array.isArray(l.adds) ? l.adds : []).forEach(function (id) { var a = ((t.addons) || []).filter(function (x) { return x.id === id; })[0]; if (!a || al.some(function (x) { return x.id === id; })) return; var q = a.per === 'person' ? guests : 1, tt = Math.round(a.price * q * 100) / 100; at += tt; al.push({ id: a.id, name: a.name, price: a.price, per: a.per, qty: q, total: tt }); });
     return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name + (pk ? ' · ' + pk.name : ''), pkg: pk ? pk.id : '', pkgName: pk ? pk.name : '', category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, hours * 60)), date: l.date, time: time,
-      pax: pax, guests: guests, tix: tl, addons: al, addTotal: Math.round(at * 100) / 100, rate: rate, rateUnit: unit, promoPct: pr, listTotal: Math.round((list + at) * 100) / 100, total: Math.round(((deal ? list - deal.amount : Pricing.off(list, pr)) + at) * 100) / 100, deal: deal, season: sn ? { name: sn.name, pct: +sn.pct } : null, deposit: +t.deposit || 0 };
+      pax: pax, guests: guests, tix: tl, addons: al, addTotal: Math.round(at * 100) / 100, pickup: pu ? { name: pu.name, fee: +pu.fee || 0 } : null, confirm: String(((pk || t).confirm) || 'instant'), rate: rate, rateUnit: unit, promoPct: pr, listTotal: Math.round((list + at) * 100) / 100, total: Math.round(((deal ? list - deal.amount : Pricing.off(list, pr)) + at) * 100) / 100, deal: deal, season: sn ? { name: sn.name, pct: +sn.pct } : null, deposit: +t.deposit || 0 };
   },
 
   /* Booking (stays + rentals): sum of lines; downpayment % due now; security deposits paid at pick-up */
