@@ -5,6 +5,79 @@ const MM = { kind: '', id: '', it: null, defaults: null, sec: '', d: {}, dirty: 
 const MM_POL = [['flexible', { en: 'Flexible', fil: 'Flexible' }], ['moderate', { en: 'Moderate', fil: 'Moderate' }], ['firm', { en: 'Firm', fil: 'Firm' }], ['nonrefundable', { en: 'Non-refundable', fil: 'Non-refundable' }], ['custom', { en: 'Custom rules', fil: 'Sariling patakaran' }]];
 const mmPolName = p => { if (!p) return ''; if (typeof p === 'string') p = { preset: p }; return p.preset === 'custom' ? (p.name || 'Custom') : (MM_POL.find(x => x[0] === p.preset) || [, { en: p.preset }])[1].en; };
 /* the sections of each kind of listing: summary(it) for the list, fields for the edit page, load/save between listing and form */
+const MM_WD = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+const MM_YN = [['', 'Not set'], ['yes', 'Allowed'], ['no', 'Not allowed']];
+const MM_HM = []; for (let h = 0; h < 24; h++) MM_HM.push([('0' + h).slice(-2) + ':00', (h % 12 || 12) + ':00 ' + (h < 12 ? 'AM' : 'PM')]);
+const MM_CI = ['12:00 NN', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM'].map(x => [x, x]), MM_CO = ['10:00 AM', '11:00 AM', '12:00 NN', '1:00 PM'].map(x => [x, x]);
+const mmN = v => v === '' || v == null ? '' : String(v);
+const MM_STAY_MORE = [
+  { id: 'photos', name: 'Photo tour', summary: it => ((it.photos || []).length || (it.photo ? 1 : 0)) + ' photos' + ((it.photosByRoom || []).length ? ' in ' + [...new Set(it.photosByRoom.map(p => p.room))].length + ' rooms' : ''), photos: true,
+    help: 'Group photos by room. The first photo is the cover. Keep at least 5.', load: it => ({ list: (it.photosByRoom && it.photosByRoom.length ? it.photosByRoom : (it.photos || [it.photo]).filter(Boolean).map(u => ({ url: u, room: 'Other', caption: '' }))).map(x => Object.assign({}, x)) }),
+    out: d => ({ photos: d.list }) },
+  { id: 'property', name: 'Property type', summary: it => [it.propertyType, ({ entire: 'Entire place', private: 'Private room', shared: 'Shared room' })[(it.property || {}).kind]].filter(Boolean).join(' · '),
+    fields: [{ key: 'propertyType', type: 'choice', required: true, label: 'Type of place', options: ['Room', 'Whole house', 'Villa', 'Apartment', 'Cottage', 'Cabin', 'Hostel bed', 'Tent / glamping'].map(x => [x, x]) },
+      { key: 'kind', type: 'pills', required: true, label: 'Guests have', options: [['entire', 'The entire place'], ['private', 'A private room'], ['shared', 'A shared room']] },
+      { key: 'floors', type: 'number', min: 1, max: 50, label: 'Floors in the building', placeholder: 'e.g. 2' }, { key: 'yearBuilt', type: 'number', min: 1900, max: 2100, label: 'Year built', placeholder: 'e.g. 2015' }],
+    load: it => ({ propertyType: it.propertyType || '', kind: (it.property || {}).kind || 'entire', floors: mmN((it.property || {}).floors), yearBuilt: mmN((it.property || {}).yearBuilt) }) },
+  { id: 'rooms', name: 'Rooms & guests', summary: it => [it.maxGuests + ' guests', it.bedrooms != null ? it.bedrooms + ' bedrooms' : '', it.beds ? it.beds + ' beds' : '', it.baths != null ? it.baths + ' baths' : ''].filter(Boolean).join(' · '),
+    fields: [{ key: 'maxGuests', type: 'stepper', required: true, min: 1, max: 30, label: 'Guests' }, { key: 'bedrooms', type: 'stepper', min: 0, max: 20, label: 'Bedrooms' }, { key: 'beds', type: 'stepper', min: 1, max: 30, label: 'Beds' },
+      { key: 'baths', type: 'stepper', min: 0, max: 20, label: 'Bathrooms' }, { type: 'h', label: 'Beds in each room' },
+      { key: 'bedRows', type: 'list', max: 20, addLabel: 'Add a bed', cols: [{ key: 'room', type: 'text', required: true, label: 'Room', placeholder: 'e.g. Bedroom 1' }, { key: 'type', type: 'pills', label: 'Bed', options: Listings.BEDS }, { key: 'n', type: 'number', required: true, label: 'How many' }] },
+      { type: 'h', label: 'Bathrooms' }, { key: 'bathPrivate', type: 'stepper', min: 0, max: 20, label: 'Private' }, { key: 'bathShared', type: 'stepper', min: 0, max: 20, label: 'Shared' }],
+    load: it => ({ maxGuests: +it.maxGuests || 1, bedrooms: +it.bedrooms || 0, beds: +it.beds || 1, baths: +it.baths || 0, bedRows: (it.bedsDetail || []).flatMap(r => r.beds.map(b => ({ room: r.room, type: b.type, n: String(b.n) }))), bathPrivate: +((it.bathsDetail || {}).private) || 0, bathShared: +((it.bathsDetail || {}).shared) || 0 }),
+    out: d => { const R = {}; (d.bedRows || []).forEach(x => { const k = (x.room || '').trim() || 'Bedroom 1'; (R[k] = R[k] || []).push({ type: x.type || 'double', n: +x.n || 1 }); });
+      return { maxGuests: d.maxGuests, bedrooms: d.bedrooms, beds: d.beds, baths: d.baths, bedsDetail: Object.keys(R).map(k => ({ room: k, beds: R[k] })), bathsDetail: { private: d.bathPrivate, shared: d.bathShared } }; } },
+  { id: 'amenities', name: 'Amenities', summary: it => (it.amenityKeys || []).length ? it.amenityKeys.length + ' amenities' : (it.amenities || ''),
+    fields: Listings.AMEN.flatMap(([g, L]) => [{ type: 'h', label: g }, { key: 'amen_' + g, type: 'multi', options: L }]),
+    load: it => { const keys = it.amenityKeys || [], o = {}; Listings.AMEN.forEach(([g, L]) => { o['amen_' + g] = L.map(x => x[0]).filter(k => keys.includes(k)); }); return o; },
+    out: d => ({ amen: Listings.AMEN.flatMap(([g]) => d['amen_' + g] || []) }) },
+  { id: 'location', name: 'Location', summary: it => it.location || '',
+    fields: [{ type: 'raw', html: d => `<div class="field"><label for="mmTown">Town</label><select id="mmTown" data-k="town">${ISLANDS.map(g => `<optgroup label="${esc(g.name)}">${g.towns.map(t => `<option ${d.town === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>` },
+      { key: 'barangay', type: 'text', required: true, maxLen: 80, label: 'Barangay' }, { key: 'street', type: 'text', maxLen: 100, label: 'Street / sitio' }, { key: 'pin', type: 'place', label: 'Map pin' },
+      { key: 'exactAfterBooking', type: 'toggle', label: 'Show the exact pin only after booking (travellers see the area before)' },
+      { key: 'gettingAround', type: 'textarea', rows: 3, maxLen: 600, label: 'Getting around', placeholder: 'e.g. Tricycle from Odiongan port: 15 minutes, about ₱80. Scooter rentals nearby.' }],
+    load: it => { const P = it.place || {}; return { town: it.town || '', barangay: P.barangay || '', street: P.street || '', pin: P.lat != null ? { lat: P.lat, lng: P.lng, name: it.location } : null, exactAfterBooking: P.exactAfterBooking !== false, gettingAround: P.gettingAround || '' }; },
+    out: d => ({ town: d.town, barangay: d.barangay, street: d.street, lat: d.pin ? d.pin.lat : '', lng: d.pin ? d.pin.lng : '', exactAfterBooking: d.exactAfterBooking, gettingAround: d.gettingAround }) },
+  { id: 'pricing', name: 'Pricing', summary: it => peso(it.rate) + '/night' + ((it.pricing || {}).weekend ? ' · weekends ' + peso(it.pricing.weekend) : '') + ((it.pricing || {}).cleaningFee ? ' · cleaning ' + peso(it.pricing.cleaningFee) : ''),
+    fields: [{ key: 'rate', type: 'money', required: true, min: 100, max: 100000, label: 'Nightly price' }, { type: 'raw', html: () => '<div id="mmEarn"></div>' }, { key: 'weekend', type: 'money', min: 100, max: 100000, label: 'Weekend price', placeholder: 'Same as nightly' },
+      { key: 'weekendDays', type: 'multi', options: MM_WD.filter(x => ['thu', 'fri', 'sat', 'sun'].includes(x[0])) }, { type: 'h', label: 'Fees' },
+      { key: 'cleaningFee', type: 'money', min: 0, max: 20000, label: 'Cleaning fee (once per stay)' }, { key: 'extraGuestFee', type: 'money', min: 0, max: 10000, label: 'Extra guest fee (per guest, per night)' },
+      { key: 'extraAfter', type: 'number', min: 1, max: 30, label: 'Starts after how many guests', placeholder: 'e.g. 2' }, { type: 'h', label: 'Discounts (the best one applies)' },
+      { key: 'weeklyPct', type: 'number', min: 0, max: 90, label: 'Weekly stay (7+ nights), %' }, { key: 'monthlyPct', type: 'number', min: 0, max: 90, label: 'Monthly stay (28+ nights), %' },
+      { key: 'ebPct', type: 'number', min: 0, max: 90, label: 'Early bird, %' }, { key: 'ebDays', type: 'number', min: 1, max: 365, label: 'Booked at least how many days ahead', placeholder: 'e.g. 60' },
+      { key: 'lmPct', type: 'number', min: 0, max: 90, label: 'Last minute, %' }, { key: 'lmDays', type: 'number', min: 0, max: 30, label: 'Booked within how many days of check-in', placeholder: 'e.g. 3' },
+      { type: 'h', label: 'Prices for specific dates (holidays, fiesta)' }, { key: 'dateRows', type: 'list', max: 60, addLabel: 'Add a date', cols: [{ key: 'date', type: 'date', required: true, label: 'Date' }, { key: 'price', type: 'money', required: true, label: 'Price' }] }],
+    load: it => { const P = it.pricing || {}; return { rate: mmN(it.rate), weekend: mmN(P.weekend), weekendDays: P.weekendDays || ['fri', 'sat'], cleaningFee: mmN(P.cleaningFee), extraGuestFee: mmN(P.extraGuestFee), extraAfter: mmN(P.extraAfter), weeklyPct: mmN(P.weeklyPct), monthlyPct: mmN(P.monthlyPct),
+      ebPct: mmN((P.earlyBird || {}).pct), ebDays: mmN((P.earlyBird || {}).days), lmPct: mmN((P.lastMinute || {}).pct), lmDays: mmN((P.lastMinute || {}).days), dateRows: Object.keys(P.dates || {}).sort().map(k => ({ date: k, price: String(P.dates[k]) })) }; },
+    out: d => { const dates = {}; (d.dateRows || []).forEach(r => { if (r.date && +r.price > 0) dates[r.date] = +r.price; });
+      return { rate: d.rate, weekend: d.weekend, weekendDays: d.weekendDays, cleaningFee: d.cleaningFee, extraGuestFee: d.extraGuestFee, extraAfter: d.extraAfter, weeklyPct: d.weeklyPct, monthlyPct: d.monthlyPct,
+        earlyBird: +d.ebPct > 0 ? { pct: d.ebPct, days: d.ebDays } : null, lastMinute: +d.lmPct > 0 ? { pct: d.lmPct, days: d.lmDays } : null, dates }; } },
+  { id: 'avail', name: 'Availability', summary: it => { const A = it.avail || {}; return [(A.minNights || 1) + '+ nights', A.maxNights ? 'up to ' + A.maxNights : '', A.noticeDays ? A.noticeDays + ' days notice' : 'same-day booking', A.prepNights ? A.prepNights + ' night prep' : ''].filter(Boolean).join(' · '); },
+    help: 'Block single dates in the Calendar. These rules apply to every booking.',
+    fields: [{ key: 'minNights', type: 'stepper', min: 1, max: 90, label: 'Minimum nights' }, { key: 'maxNights', type: 'number', min: 1, max: 365, label: 'Maximum nights', placeholder: 'No maximum' },
+      { key: 'noticeDays', type: 'pills', label: 'Advance notice', options: [['0', 'Same day'], ['1', '1 day'], ['2', '2 days'], ['3', '3 days'], ['7', '7 days']] },
+      { key: 'prepNights', type: 'pills', label: 'Preparation time (nights kept free before and after each booking)', options: [['0', 'None'], ['1', '1 night'], ['2', '2 nights']] },
+      { key: 'windowMonths', type: 'pills', label: 'How far ahead guests can book', options: [['', 'Any time'], ['3', '3 months'], ['6', '6 months'], ['12', '12 months'], ['24', '24 months']] },
+      { type: 'h', label: 'Check-in days allowed (none ticked = every day)' }, { key: 'checkinDays', type: 'multi', options: MM_WD }],
+    load: it => { const A = it.avail || {}; return { minNights: +A.minNights || 1, maxNights: mmN(A.maxNights), noticeDays: String(A.noticeDays || 0), prepNights: String(A.prepNights || 0), windowMonths: mmN(A.windowMonths), checkinDays: A.checkinDays || [] }; } },
+  { id: 'rules', name: 'House rules', summary: it => String(it.houseRules || '').split('\n').filter(Boolean).slice(0, 2).join(' · ') || 'Not set',
+    fields: [{ key: 'pets', type: 'pills', label: 'Pets', options: MM_YN }, { key: 'events', type: 'pills', label: 'Parties and events', options: MM_YN }, { key: 'smoking', type: 'pills', label: 'Smoking', options: MM_YN },
+      { key: 'visitors', type: 'pills', label: 'Visitors (people not staying)', options: MM_YN }, { key: 'photography', type: 'pills', label: 'Commercial photography', options: MM_YN },
+      { key: 'quietOn', type: 'toggle', label: 'Quiet hours' }, { key: 'quietFrom', type: 'pills', label: 'Quiet from', skip: d => !d.quietOn, options: MM_HM.filter(x => x[0] >= '20:00' || x[0] <= '00:00') }, { key: 'quietTo', type: 'pills', label: 'Until', skip: d => !d.quietOn, options: MM_HM.filter(x => x[0] >= '05:00' && x[0] <= '09:00') },
+      { key: 'checkinFrom', type: 'pills', required: true, label: 'Check-in from', options: MM_CI }, { key: 'checkinTo', type: 'pills', label: 'Latest check-in', options: [['', 'No limit']].concat(['6:00 PM', '8:00 PM', '10:00 PM'].map(x => [x, x])) },
+      { key: 'checkout', type: 'pills', required: true, label: 'Check-out by', options: MM_CO }, { key: 'custom', type: 'textarea', rows: 4, maxLen: 2400, label: 'Other rules (one per line)', placeholder: 'e.g. Rinse sand off before entering\nNo cooking in the rooms' }],
+    load: it => { const R = it.rules || {}; return { pets: R.pets || '', events: R.events || '', smoking: R.smoking || '', visitors: R.visitors || '', photography: R.photography || '', quietOn: !!R.quiet, quietFrom: (R.quiet || {}).from || '22:00', quietTo: (R.quiet || {}).to || '06:00',
+      checkinFrom: R.checkinFrom || it.checkInTime || '2:00 PM', checkinTo: R.checkinTo || '', checkout: R.checkout || it.checkOutTime || '12:00 NN', custom: (R.custom || []).join('\n') }; },
+    out: d => Object.assign({}, d, { custom: String(d.custom || '').split('\n') }) },
+  { id: 'safety', name: 'Guest safety', summary: it => (it.safety || {}).devices && it.safety.devices.length ? it.safety.devices.length + ' safety devices' : 'Not set',
+    fields: [{ type: 'h', label: 'Safety devices' }, { key: 'devices', type: 'multi', options: Listings.SAFETY }, { type: 'h', label: 'Things guests should know' }, { key: 'notes', type: 'multi', options: Listings.SAFETY_NOTES },
+      { key: 'cameras', type: 'text', maxLen: 300, label: 'Where are the security cameras?', skip: d => !(d.notes || []).includes('cameras'), placeholder: 'e.g. Gate and parking only, none inside' }],
+    load: it => { const S = it.safety || {}; return { devices: S.devices || [], notes: S.notes || [], cameras: S.cameras || '' }; } },
+  { id: 'access', name: 'Accessibility', summary: it => { const A = it.access || {}; const n = ['stepFree', 'wideDoors', 'groundFloor', 'accessibleBath'].filter(k => A[k]).length; return n ? n + ' features' : 'Not set'; },
+    fields: [{ key: 'stepFree', type: 'toggle', label: 'Step-free entrance' }, { key: 'wideDoors', type: 'toggle', label: 'Wide doorways (at least 80 cm)' }, { key: 'groundFloor', type: 'toggle', label: 'Bedroom on the ground floor' },
+      { key: 'accessibleBath', type: 'toggle', label: 'Accessible bathroom (grab bars, step-free shower)' }, { key: 'notes', type: 'textarea', rows: 3, maxLen: 400, label: 'Anything else', placeholder: 'e.g. 3 steps to the beach path' }],
+    load: it => Object.assign({ stepFree: false, wideDoors: false, groundFloor: false, accessibleBath: false, notes: '' }, it.access || {}) }
+];
 const MM_SECTIONS = {
   stay: [
     { id: 'title', name: 'Title & description', summary: it => it.name,
@@ -16,9 +89,10 @@ const MM_SECTIONS = {
       fields: [{ key: 'mode', type: 'choice', required: true, options: [['instant', 'Instant booking', 'check', 'Guests book right away'], ['request', 'Request to book', 'clock', 'You accept or decline within 24 hours, or it is declined for you']] },
         { key: 'needPhone', type: 'toggle', label: 'Guests need a verified mobile number' }, { key: 'needId', type: 'toggle', label: 'Guests upload a valid ID before their stay' }],
       load: it => ({ mode: (it.booking || {}).mode || (it.instantBook === false ? 'request' : 'instant'), needPhone: (it.booking || {}).needPhone !== false, needId: (it.booking || {}).needId !== false }) },
+    ...MM_STAY_MORE,
     { id: 'policy', name: 'Cancellation policy', summary: it => (it.policy || {}).use === 'default' || !it.policy ? 'Using your default · ' + mmPolName((MM.defaults || {}).stayPolicy) : mmPolName(it.policy), policy: true, canDefault: true },
     { id: 'status', name: 'Listing status', summary: it => mmStatus(it)[1], status: true },
-    { id: 'more', name: 'Photos, rooms, price & more', summary: () => 'Edit in the listing editor', classic: true }
+    { id: 'more', name: 'Deposit, promo & arrival guide', summary: () => 'Edit in the listing editor', classic: true }
   ],
   tour: [
     { id: 'title', name: 'Title & description', summary: it => it.name,
@@ -65,7 +139,7 @@ function rhManage() {
   if (cur && !MM.preview) mmWire(cur);
 }
 function mmPanel(s) {
-  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.fields.map(f => obwField(Object.assign({ label: '' }, f), MM.d)).join('');
+  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.photos ? mmPhotosBody() : s.fields.filter(f => !(f.skip && f.skip(MM.d))).map(f => f.type === 'h' ? `<h4 class="mmh">${esc(f.label)}</h4>` : f.type === 'raw' ? f.html(MM.d) : obwField(Object.assign({ label: '' }, f), MM.d)).join('');
   return `<div class="mmsec"><button class="link mmup" type="button" id="mmUp">${ic('arrow', 14)} ${esc(MM_SECTIONS[MM.kind].length ? 'Sections' : '')}</button><h3 id="obwQ">${esc(s.name)}</h3>${s.help ? `<p class="hint">${esc(s.help)}</p>` : ''}
     <div class="mmform">${body}</div><div class="err" id="mmErr" role="alert"></div>${s.status ? '' : `<div class="mmsave"><span id="mmDirty" class="hint">${MM.dirty ? 'Unsaved changes' : ''}</span><button class="btn navy" type="button" id="mmSave">Save</button></div>`}</div>`;
 }
@@ -75,20 +149,25 @@ function mmWire(s) {
   if ($('#mmUp')) $('#mmUp').onclick = () => { if (!mmLeave()) return; MM.sec = ''; MM.dirty = false; rhManage(); };
   root.querySelectorAll('input[data-k], textarea[data-k], select[data-k]').forEach(el => { const k = el.dataset.k;
     if (el.type === 'radio') el.onchange = () => { MM.d[k] = el.value; mark(); mmRedraw(s); };
-    else if (el.type === 'checkbox' && el.closest('.obchips')) el.onchange = () => { MM.d[k] = [...root.querySelectorAll('.obchips input[data-k="' + k + '"]:checked')].map(x => x.value); el.closest('label').classList.toggle('on', el.checked); mark(); };
+    else if (el.type === 'checkbox' && el.closest('.obchips')) el.onchange = () => { MM.d[k] = [...root.querySelectorAll('.obchips input[data-k="' + k + '"]:checked')].map(x => x.value); el.closest('label').classList.toggle('on', el.checked); mark(); if ((s.fields || []).some(f => f.skip)) mmRedraw(s); };
     else if (el.type === 'checkbox') el.onchange = () => { MM.d[k] = el.checked; mark(); mmRedraw(s); };
     else el.oninput = () => { MM.d[k] = el.value; const c = root.querySelector('[data-cnt="' + k + '"]'); if (c) c.textContent = el.value.length; mark(); if (s.policy) mmPolPreview(); }; });
-  root.querySelectorAll('[data-lk]').forEach(el => { const [a, n, c] = el.dataset.lk.split('|'); el.oninput = () => { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: el.value }); mark(); if (s.policy) mmPolPreview(); }; });
+  root.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const [k, dl] = b.dataset.step.split('|'), f = (s.fields || []).find(x => x.key === k) || {}; let n = (+MM.d[k] || +(f.min || 0)) + +dl; if (f.min != null) n = Math.max(f.min, n); if (f.max != null) n = Math.min(f.max, n); MM.d[k] = n; const o = root.querySelector('#obf_' + k); if (o) o.textContent = n; mark(); });
+  (s.fields || []).filter(f => f.type === 'place').forEach(f => { if (typeof placeSearch === 'function' && navigator.onLine) placeSearch('obpl_' + f.key, { placeholder: 'Search the place or a landmark near it', near: { lat: (MM.d[f.key] || {}).lat || 12.4, lng: (MM.d[f.key] || {}).lng || 122.2 }, onPick: v => { MM.d[f.key] = v; mark(); mmRedraw(s); } }); });
+  root.querySelectorAll('[data-plx]').forEach(b => b.onclick = () => { MM.d[b.dataset.plx] = null; mark(); mmRedraw(s); });
+  if (s.photos) mmPhotosWire(s, mark);
+  if (s.id === 'pricing' && MM.kind === 'stay') { mmEarn(); root.querySelectorAll('#obf_rate').forEach(x => x.addEventListener('input', mmEarn)); }
+  root.querySelectorAll('[data-lk]').forEach(el => { const [a, n, c] = el.dataset.lk.split('|'); el.onchange = el.tagName === 'SELECT' ? () => { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: el.value }); mark(); } : null; el.oninput = () => { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: el.value }); mark(); if (s.policy) mmPolPreview(); }; });
   root.querySelectorAll('[data-ladd]').forEach(b => b.onclick = () => { const k = b.dataset.ladd; MM.d[k] = (MM.d[k] || []).concat([{}]); mark(); mmRedraw(s); });
   root.querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.ldel.split('|'); MM.d[k] = (MM.d[k] || []).filter((x, i) => i !== +n); mark(); mmRedraw(s); });
   if (s.status) return mmStatusWire();
   if (s.policy) mmPolPreview();
   $('#mmSave').onclick = async () => {
     const er = $('#mmErr'); er.textContent = '';
-    if (s.fields) for (const f of s.fields) { const m = OBE.check(Object.assign({ type: 'text' }, f, { label: '' }), MM.d); if (m) { er.textContent = (f.label ? f.label + ': ' : '') + m; return; } }
+    if (s.fields) for (const f of s.fields) { if (f.type === 'h' || f.type === 'raw' || (f.skip && f.skip(MM.d))) continue; const m = OBE.check(Object.assign({ type: 'text' }, f, { label: '' }), MM.d); if (m) { er.textContent = (f.label ? f.label + ': ' : '') + m; return; } }
     if (s.policy) { const m = MM.d.preset === 'default' ? '' : Policy.check(mmPolOut().policy); if (m) { er.textContent = m; return; } }
     loading(true, 'Saving…');
-    try { const r = await api('mSaveSection', { token: MP.token, kind: MM.kind, id: MM.id, section: s.id, data: s.policy ? mmPolOut() : MM.d }); loading(false);
+    try { const r = await api('mSaveSection', { token: MP.token, kind: MM.kind, id: MM.id, section: s.id, data: s.policy ? mmPolOut() : s.out ? s.out(MM.d) : MM.d }); loading(false);
       MM.it = r.listing; MM.comp = r.completeness; MM.dirty = false; mmSync(r.listing); toast(r.pending ? 'Sent for review' : 'Saved'); rhManage(); }
     catch (x) { loading(false); er.textContent = x.message; } };
 }
@@ -155,3 +234,26 @@ function mmDefaults() {
   sh.querySelectorAll('[data-dmn]').forEach(b => b.onclick = () => { f.minNights = Math.max(1, Math.min(30, f.minNights + +b.dataset.dmn)); $('#dfMin').textContent = f.minNights; });
   $('#dfSave').onclick = async () => { loading(true, 'Saving…'); try { const r = await api('mSaveDefaults', { token: MP.token, defaults: f }); MM.defaults = r.defaults; loading(false); closeSheet(); toast('Defaults saved'); rhManage(); } catch (x) { loading(false); $('#dfErr').textContent = x.message; } };
 }
+
+/* ----- photo tour: room, caption, order (first = cover), add / remove ----- */
+function mmPhotosBody() {
+  const L = MM.d.list || [];
+  return `<div class="mmphotos">${L.map((p, i) => `<div class="mmph"><div class="mmphi"><img src="${esc(p.url)}" alt="">${i ? '' : '<span class="mmcover">Cover</span>'}</div>
+    <div class="mmphf"><select data-pr="${i}" aria-label="Room">${Listings.ROOMS.map(r => `<option ${p.room === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select><input data-pc="${i}" maxlength="120" value="${esc(p.caption || '')}" placeholder="Caption (optional)" aria-label="Caption">
+      <div class="mmpha"><button type="button" class="btn ghost sm" data-pm="${i}|-1" ${i ? '' : 'disabled'} aria-label="Move earlier">←</button><button type="button" class="btn ghost sm" data-pm="${i}|1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Move later">→</button>${i ? `<button type="button" class="btn ghost sm" data-pcv="${i}">Make cover</button>` : ''}<button type="button" class="btn ghost sm danger" data-pdel="${i}" aria-label="Remove photo">${ic('x', 13)}</button></div></div></div>`).join('')}</div>
+    <label class="btn ghost full mt">${ic('camera', 16)} Add photos<input type="file" accept="image/*" multiple id="mmPhAdd" hidden></label>`;
+}
+function mmPhotosWire(s, mark) {
+  const L = () => MM.d.list = MM.d.list || [];
+  document.querySelectorAll('[data-pr]').forEach(x => x.onchange = () => { L()[+x.dataset.pr].room = x.value; mark(); });
+  document.querySelectorAll('[data-pc]').forEach(x => x.oninput = () => { L()[+x.dataset.pc].caption = x.value; mark(); });
+  document.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.pm.split('|').map(Number), A = L(), j = i + d; [A[i], A[j]] = [A[j], A[i]]; mark(); mmRedraw(s); });
+  document.querySelectorAll('[data-pcv]').forEach(b => b.onclick = () => { const A = L(), i = +b.dataset.pcv; A.unshift(A.splice(i, 1)[0]); mark(); mmRedraw(s); });
+  document.querySelectorAll('[data-pdel]').forEach(b => b.onclick = () => { L().splice(+b.dataset.pdel, 1); mark(); mmRedraw(s); });
+  if ($('#mmPhAdd')) $('#mmPhAdd').onchange = async () => { const files = [...$('#mmPhAdd').files].slice(0, 20); if (!files.length) return; loading(true, 'Uploading…');
+    try { for (const f of files) L().push({ url: (await api('mDraftPhoto', { token: MP.token, dataUrl: await resizeImage(f, 1800) })).url, room: 'Other', caption: '' }); loading(false); mark(); mmRedraw(s); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
+}
+/* what the guest pays and what the host earns for one night at this price */
+function mmEarn() { const box = $('#mmEarn'); if (!box) return; const z = (CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}, pf = z.platformFee || { type: 'percent', value: 10 }, r = +MM.d.rate || 0;
+  const fee = pf.type === 'fixed' ? +pf.value : Math.round(r * (+pf.value || 0)) / 100;
+  box.innerHTML = r ? `<div class="mmearn"><span>Guest pays <b>${peso(r)}</b> a night</span><span>You earn <b>${peso(Math.max(0, r - fee))}</b> after the ${pf.type === 'fixed' ? peso(pf.value) : pf.value + '%'} commission</span></div>` : ''; }
