@@ -8,7 +8,7 @@ var POLICY_CONFIG = {
     flexible: { name: 'Flexible', tiers: [{ hoursBefore: 24, refundPct: 100 }], afterKeepNights: 1 },              /* after that, the first night is not refunded */
     moderate: { name: 'Moderate', tiers: [{ hoursBefore: 120, refundPct: 100 }, { hoursBefore: 0, refundPct: 50 }] },
     firm: { name: 'Firm', tiers: [{ hoursBefore: 336, refundPct: 100 }, { hoursBefore: 168, refundPct: 50 }] },
-    nonrefundable: { name: 'Non-refundable', tiers: [], discountPct: 10 }                                         /* TODO: confirm the 10% discount */
+    nonrefundable: { name: 'Non-refundable', tiers: [], discountPct: 0 }   /* TODO: confirm an optional discount (e.g. 10%) for non-refundable stays: comes with the pricing step */
   },
   tour: {
     flexible: { name: 'Flexible', tiers: [{ hoursBefore: 24, refundPct: 100 }] },
@@ -82,6 +82,7 @@ var Policy = {
   /* the copy kept on a booking, so later edits never change it */
   snapshot: function (kind, pol, at) { var R = Policy.resolve(kind, pol); return { snapshot: true, kind: R.kind, preset: R.preset, name: R.name, tiers: R.tiers, alwaysRefund: R.alwaysRefund, afterKeepNights: R.afterKeepNights, grace: POLICY_CONFIG.grace, weatherRule: 'free move or full refund', text: Policy.text(kind, pol), at: at || new Date().toISOString() }; },
   /* which policy applies to a listing (and package) */
-  ofStay: function (st) { return (st && st.policy) || { preset: 'moderate' }; },
+  /* a stay uses its own policy, or the business default ("use: default") */
+  ofStay: function (st, z) { var p = (st && st.policy) || { use: 'default' }; if (p.use !== 'default') return p; var d = z && z.defaults && z.defaults.stayPolicy; return d ? (typeof d === 'string' ? { preset: d } : d) : { preset: 'moderate' }; },
   ofTour: function (t, pkgId) { var p = pkgId && t && (t.packages || []).filter(function (x) { return x.id === pkgId; })[0]; return (p && p.policy) || (t && t.policy) || { preset: 'moderate' }; }
 };

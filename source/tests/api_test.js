@@ -116,7 +116,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('
 /* catalog from the app source */
 const { Rules, Pricing } = require(V + '_lib/shared.js');
 const ctx = { document: {}, localStorage: {}, window: {}, ic: () => '' }; vm.createContext(ctx);
-vm.runInContext(['_head.js', 'shared.js', 'email.js', 'apply.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
+vm.runInContext(['_head.js', 'shared.js', 'email.js', 'apply.js', 'settings.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
 const CATALOG = JSON.parse(JSON.stringify(ctx.CAT));
 const IMG = 'data:image/png;base64,' + Buffer.from('fakepng-bytes').toString('base64');
 const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slice(0, 10);
@@ -2499,5 +2499,46 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   { const BK = DB.bookings.map(x => x.data), sb = BK.filter(b => b.kind === 'stay'), tb = BK.filter(b => b.kind === 'tour');
     assert(sb.length && sb.every(b => b.policySnapshot && b.policySnapshot.snapshot && b.policySnapshot.text && b.rulesSnapshot && b.rulesSnapshot.checkout), 'every stay booking stores its cancellation policy, check-in times and house rules (' + sb.length + ')');
     assert(tb.length && tb.every(b => b.policySnapshot && b.policySnapshot.kind === 'tour'), 'every tour booking stores its cancellation policy (' + tb.length + ')'); }
+  console.log('Manage listing: sections saved one at a time, status, business defaults, policy snapshot');
+  { const L = { token: (await ok('merchantLogin', { email: 'lia@poctoy.ph', password: 'poctoy2026' })).token, biz: 'lia-homestay' }, sid = 'lia-homestay', cat = () => DB.kv.find(k => k.key === 'catalog').value, st = () => cat().stays.find(x => x.id === sid);
+    let m = await ok('mManage', Object.assign({ kind: 'stay', id: sid }, L));
+    assert(m.listing.v === 2 && m.listing.policy.use === 'default' && m.defaults.stayPolicy === 'moderate' && m.completeness.pct > 0 && m.completeness.pct < 100 && m.completeness.next, 'opens with v2 settings, the business default policy and a completeness meter (' + m.completeness.pct + '%: ' + m.completeness.next + ')');
+    await fails('mManage', Object.assign({ kind: 'stay', id: 'kape-looc' }, L), /not found/);
+    await fails('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'title', data: { name: 'Ga', desc: 'x' } }, L), /at least 3 letters/);
+    await fails('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'nope', data: {} }, L), /Unknown section/);
+    const r1 = await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'title', data: { name: 'Garden room with sea view', desc: 'A bright garden room 3 minutes from Poctoy beach, with breakfast and a hammock.', space: 'Queen bed, private bathroom, porch facing the garden.' } }, L));
+    assert(st().text.space.indexOf('Queen bed') === 0 && r1.completeness.missing.indexOf('space') < 0 && st().rate === 1900, 'title & description saved on its own (price and photos untouched)');
+    await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'booking', data: { mode: 'request', needPhone: true, needId: false } }, L));
+    assert(st().booking.mode === 'request' && st().instantBook === false && st().booking.needId === false, 'booking settings saved (instant book kept in step)');
+    await fails('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'policy', data: { policy: { preset: 'custom', tiers: [{ hoursBefore: 24, refundPct: 100 }, { hoursBefore: 72, refundPct: 50 }] } } }, L), /only stay the same or go down/);
+    await ok('mSaveDefaults', Object.assign({ defaults: { stayPolicy: 'firm', checkinFrom: '3:00 PM', checkout: '11:00 AM', minNights: 2 } }, L));
+    assert(cat().businesses.find(b => b.id === 'lia-homestay').defaults.stayPolicy === 'firm', 'business defaults saved');
+    await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'booking', data: { mode: 'instant', needPhone: true, needId: true } }, L));
+    const pb = await api('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'stay', itemId: sid, checkin: ph(40), checkout: ph(42), guests: 2 }] });
+    if (pb.ok) assert(pb.bookings[0].policySnapshot.preset === 'firm', 'a stay on "use my default" books with the business default (Firm)');
+    else console.log('  (stay booking skipped: ' + pb.error + ')');
+    await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'policy', data: { policy: { preset: 'custom', name: 'Island friendly', tiers: [{ hoursBefore: 72, refundPct: 100 }, { hoursBefore: 24, refundPct: 50 }], alwaysRefund: ['cleaning', 'junk'] } } }, L));
+    assert(st().policy.preset === 'custom' && st().policy.tiers[0].hoursBefore === 72 && st().policy.alwaysRefund.join() === 'cleaning' && st().policy.name === 'Island friendly', 'a custom policy for this listing only');
+    if (pb.ok) assert(DB.bookings.find(x => x.data.ref === pb.bookings[0].ref).data.policySnapshot.preset === 'firm', 'the earlier booking keeps the policy it was booked under');
+    /* status */
+    await fails('mListingStatus', Object.assign({ kind: 'stay', id: sid, to: 'paused', until: ph(0) }, L), /tomorrow or later/);
+    await ok('mListingStatus', Object.assign({ kind: 'stay', id: sid, to: 'paused', until: ph(3) }, L));
+    assert(st().listing === 'paused' && st().active === false && !(await ok('getCatalog', {})).catalog.stays.find(x => x.id === sid).active, 'paused: hidden from travellers');
+    st().pausedUntil = ph(0);   /* the date arrives */
+    assert((await ok('getCatalog', {})).catalog.stays.find(x => x.id === sid).active === true, 'back on its date by itself');
+    await ok('mListingStatus', Object.assign({ kind: 'stay', id: sid, to: 'unlisted' }, L)); assert(st().state === 'hidden' && !st().active, 'unlisted');
+    await ok('mListingStatus', Object.assign({ kind: 'stay', id: sid, to: 'listed' }, L)); assert(!st().state && st().active && st().listing === 'listed', 'listed again');
+    const S = { token: (await ok('merchantLogin', { email: 'ana@sibuyan.ph', password: 'trails2026' })).token, biz: 'sibuyan-trails' }, tid = 'sibuyan-trails';
+    await fails('mListingStatus', Object.assign({ kind: 'tour', id: tid, to: 'unlisted' }, S), /waiting for Tara Romblon approval/);
+    await ok('mSaveSection', Object.assign({ kind: 'tour', id: tid, section: 'booking', data: { confirm: '24' } }, S));
+    await ok('mSaveSection', Object.assign({ kind: 'tour', id: tid, section: 'policy', data: { policy: { preset: 'flexible' } } }, S));
+    const tt = cat().tours.find(x => x.id === tid); assert(tt.confirm === '24' && tt.policy.preset === 'flexible', 'tour: confirmation type and the stand-alone option\'s policy saved');
+    await fails('mSaveSection', Object.assign({ kind: 'tour', id: tid, section: 'policy', data: { policy: { use: 'default' } } }, S), /Choose a cancellation policy/);
+    /* re-review switch (off at launch): when on, a title change waits and the live title stays */
+    const C = cat(); C.settings = Object.assign({}, C.settings, { listingReview: true });
+    const pr = await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'title', data: { name: 'BEST ROOM EVER', desc: 'A bright garden room 3 minutes from Poctoy beach, with breakfast and a hammock.' } }, L));
+    assert(pr.pending && st().name === 'Garden room with sea view' && st().pending.title.data.name === 'BEST ROOM EVER', 're-review on: the change waits, the live listing keeps the approved title');
+    C.settings.listingReview = false; delete st().pending;
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

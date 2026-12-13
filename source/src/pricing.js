@@ -55,7 +55,7 @@ var Pricing = {
     delete cat.food;
     cat.foods.forEach(function (f) { f.bizId = f.bizId || 'pahuway'; f.items = f.items || []; f.categories = f.categories || []; f.matrix = f.matrix || []; });
     cat.tours = cat.tours || []; cat.stays = cat.stays || []; cat.rentals = cat.rentals || { locations: [], units: [] };
-    if (typeof Listings !== 'undefined') Listings.migrate(cat);   /* per-listing settings v2 (adds fields only) */
+    if (typeof Listings !== 'undefined') { Listings.migrate(cat); Listings.tick(cat, Pricing.phDate()); }   /* per-listing settings v2 (adds fields only) */
     return cat;
   },
 

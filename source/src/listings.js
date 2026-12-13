@@ -26,7 +26,7 @@ var Listings = {
     st.access = st.access || { stepFree: false, wideDoors: false, groundFloor: false, accessibleBath: false, photos: [] };
     st.place = st.place || { barangay: '', lat: null, lng: null, exactAfterBooking: true, gettingAround: '' };
     st.photosByRoom = st.photosByRoom || [];
-    st.policy = st.policy || { preset: D.stayPolicy };
+    st.policy = st.policy || { use: 'default' };   /* follows the business default until the merchant picks one for this listing */
     st.listing = st.listing || (st.state === 'hidden' ? 'unlisted' : 'listed');
     st.v = Listings.V; return true;
   },
@@ -48,6 +48,20 @@ var Listings = {
     (t.packages || []).forEach(function (p) { if (!p.policy) p.policy = Object.assign({}, pol); if (!p.schedule) p.schedule = sched(p); if (!p.confirm) p.confirm = t.confirm; if (p.minPax == null) p.minPax = t.minPax || 1; if (!p.reschedule) p.reschedule = { untilH: 24 }; });
     t.listing = t.listing || (t.state === 'hidden' ? 'unlisted' : 'listed');
     t.v = Listings.V; return true;
+  },
+  /* a paused listing comes back by itself on its date (Manila) */
+  tick: function (cat, today) { (cat.stays || []).concat(cat.tours || []).forEach(function (it) { if (it.listing === 'paused' && it.pausedUntil && it.pausedUntil <= today) { it.listing = 'listed'; delete it.pausedUntil; it.active = true; } }); },
+  /* how complete a listing is, and the next thing to add */
+  completeness: function (kind, it) {
+    var C = kind === 'stay' ? [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 5 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 5],
+        ['price', 'Set the nightly price', +it.rate > 0], ['guests', 'Set how many guests can stay', +it.maxGuests > 0], ['amen', 'Choose amenities', !!String(it.amenities || '').trim()],
+        ['rules', 'Add house rules', !!(it.rules && ((it.rules.custom || []).length || it.rules.smoking || it.rules.pets || it.rules.events || it.rules.quiet)) || !!String(it.houseRules || '').trim()],
+        ['space', 'Describe the space', !!(it.text && String(it.text.space || '').trim())], ['policy', 'Choose a cancellation policy', !!it.policy], ['safety', 'Add guest safety details', !!(it.safety && ((it.safety.devices || []).length || (it.safety.notes || []).length))]]
+      : [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 3 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 3], ['price', 'Set a price', +it.rate > 0],
+        ['times', 'Add start times', !!String(it.times || '').trim()], ['highlights', 'Add highlights', (it.highlights || []).length >= 3], ['itinerary', 'Add the itinerary', (it.itinerary || []).length >= 2],
+        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && it.inclusions.inc.length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1]];
+    var done = C.filter(function (c) { return c[2]; }).length, next = C.filter(function (c) { return !c[2]; })[0];
+    return { pct: Math.round(100 * done / C.length), next: next ? next[1] : '', missing: C.filter(function (c) { return !c[2]; }).map(function (c) { return c[0]; }) };
   },
   /* upgrade a whole catalog; returns how many listings changed */
   migrate: function (cat) {

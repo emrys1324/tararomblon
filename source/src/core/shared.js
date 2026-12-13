@@ -472,7 +472,7 @@
   /* a copy of the cancellation policy (and, for stays, check-in times and house rules) kept on the booking: later edits never change it */
   function policySnap(cat, b, at) {
     var l = (b.lines || [])[0] || {};
-    if (b.kind === 'stay') { var st = Pricing.find(cat.stays, l.itemId); if (!st) return; b.policySnapshot = Policy.snapshot('stay', Policy.ofStay(st), at);
+    if (b.kind === 'stay') { var st = Pricing.find(cat.stays, l.itemId); if (!st) return; b.policySnapshot = Policy.snapshot('stay', Policy.ofStay(st, biz(cat, b.bizId)), at);
       var R = st.rules || {}; b.rulesSnapshot = { checkinFrom: R.checkinFrom || st.checkInTime || '', checkinTo: R.checkinTo || '', checkout: R.checkout || st.checkOutTime || '', houseRules: st.houseRules || '', custom: (R.custom || []).slice(0, 20) }; }
     if (b.kind === 'tour') { var t = Pricing.find(cat.tours, l.itemId); if (!t) return; b.policySnapshot = Policy.snapshot('tour', Policy.ofTour(t, l.pkg), at); }
   }

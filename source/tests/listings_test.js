@@ -9,7 +9,7 @@ const cat = { businesses: [{ id: 'a', cancelPolicy: 'strict' }, { id: 'b' }],
 const changed = Listings.migrate(cat), st = cat.stays[0], t = cat.tours[0];
 ok(changed === 4, 'every business, stay and tour upgraded once (' + changed + ')');
 ok(st.v === 2 && st.booking.mode === 'request' && st.rules.checkinFrom === '3:00 PM' && st.rules.checkout === '11:00 AM' && st.rules.smoking === 'no' && st.rules.quiet.from === '22:00', 'stay: booking mode, times and known rules carried over');
-ok(st.rules.custom.length === 1 && st.rules.custom[0] === 'Rinse sand off' && st.property.kind === 'private' && st.listing === 'unlisted' && st.policy.preset === 'moderate', 'stay: free-text rules kept, room type, hidden → unlisted, default policy');
+ok(st.rules.custom.length === 1 && st.rules.custom[0] === 'Rinse sand off' && st.property.kind === 'private' && st.listing === 'unlisted' && st.policy.use === 'default', 'stay: free-text rules kept, room type, hidden → unlisted, uses the business default policy');
 ok(st.instantBook === false && st.houseRules && st.checkInTime === '3:00 PM', 'stay: old fields untouched (older screens keep working)');
 ok(t.policy.preset === 'firm' && t.packages[0].policy.preset === 'firm' && t.packages[1].policy.preset === 'flexible', 'tour: business policy copied onto the stand-alone option and every package (old Strict = Firm); a package\'s own policy kept');
 ok(t.packages[0].policy !== t.packages[1].policy && t.packages[0].policy !== t.policy, 'each package has its own policy object (changing one never changes another)');
