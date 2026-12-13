@@ -721,7 +721,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261209134035';
+var BUILD_ID = '20261213154123';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -785,7 +785,7 @@ function createCore(env) {
   function pubMerchant(s) { var a = accessOf(s); return Object.assign(pubStaff(s), { role: a[0].role, bizId: a[0].bizId, access: a, alsoRider: true }); }
   function roleIn(s, bizId) { var a = accessOf(s).filter(function (x) { return x.bizId === bizId; })[0]; return a ? a.role : ''; }
   function setAccess(s, list) { s.access = list; if (list.length) { s.role = list[0].role; s.bizId = list[0].bizId; } return s; }
-  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (s.jobs) o.jobs = s.jobs; if (isMerchantRole(s.role) || riderMerchant(s)) o.access = accessOf(s); return o; }
+  function pubStaff(s) { var o = { email: s.email, name: s.name, role: s.role, bizId: s.bizId || '', phone: s.phone || '', available: !!s.available, lastSeen: s.lastSeen || '' }; if (s.status) o.status = s.status; if (s.jobs) o.jobs = s.jobs; if (isMerchantRole(s.role) || riderMerchant(s)) o.access = accessOf(s); return o; }
   /* one row per business, for the Super Admin user editor */
   function staffRows(list) { var out = []; list.forEach(function (s) { var a = accessOf(s); if (s.role === 'rider') { out.push(adminStaff(s)); a.forEach(function (x) { out.push(Object.assign(pubStaff(s), { role: x.role, bizId: x.bizId })); }); return; } if (a.length > 1) a.forEach(function (x) { out.push(Object.assign(adminStaff(s), { role: x.role, bizId: x.bizId })); }); else out.push(adminStaff(s)); }); return out; }
   var RIDER_FIELDS = ['address', 'town', 'vehicle', 'plate', 'licenseNo', 'licenseExpiry', 'licenseFile', 'licenseStatus', 'licenseNote', 'active', 'joined', 'appId'];
@@ -1779,6 +1779,598 @@ function createCore(env) {
     });
     return out;
   }
+  /* ===================== Email service (Resend) + secure one-time links =====================
+     Every email goes out through env.mail with: a branded HTML version (navy #13305a) next to the plain text,
+     reply-to for merchant support, an idempotency key when the caller gives one, and a line in the email log.
+     Templates: application_received, needs_info, invitation, rejected, password_reset, listing_live (and plain notices). */
+  var MAIL_NAVY = '#13305a', MAIL_CORAL = '#ee7a35', SUPPORT_EMAIL = 'mjvservicesopc@gmail.com';
+  function mailEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function mailLink(s) { return mailEsc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:' + MAIL_CORAL + '">$1</a>'); }
+  /* the shared layout: header bar, title, paragraphs, one big button, small print */
+  function mailLayout(o) {
+    var paras = (o.paras || []).filter(Boolean).map(function (p) { return '<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#1d2b45">' + mailLink(p).replace(/\n/g, '<br>') + '</p>'; }).join('');
+    var list = (o.list || []).length ? '<ol style="margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.6;color:#1d2b45">' + o.list.map(function (x) { return '<li>' + mailEsc(x) + '</li>'; }).join('') + '</ol>' : '';
+    var btn = o.button ? '<table role="presentation" cellspacing="0" cellpadding="0" style="margin:6px 0 20px"><tr><td style="border-radius:12px;background:' + MAIL_CORAL + '"><a href="' + mailEsc(o.button.url) + '" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px">' + mailEsc(o.button.label) + '</a></td></tr></table>'
+      + '<p style="margin:0 0 16px;font-size:13px;color:#6b7280">Button not working? Copy this link: <br><a href="' + mailEsc(o.button.url) + '" style="color:' + MAIL_CORAL + ';word-break:break-all">' + mailEsc(o.button.url) + '</a></p>' : '';
+    var after = (o.after || []).filter(Boolean).map(function (p) { return '<p style="margin:0 0 10px;font-size:14px;line-height:1.5;color:#4b5563">' + mailLink(p) + '</p>'; }).join('');
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + mailEsc(o.title) + '</title></head>'
+      + '<body style="margin:0;padding:0;background:#f6f3ee;font-family:Segoe UI,Roboto,Helvetica,Arial,sans-serif">'
+      + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f6f3ee"><tr><td align="center" style="padding:20px 12px">'
+      + '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">'
+      + '<tr><td style="background:' + MAIL_NAVY + ';padding:18px 24px;color:#ffffff;font-size:20px;font-weight:700;letter-spacing:.2px">Tara Romblon</td></tr>'
+      + '<tr><td style="padding:26px 24px 10px"><h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:' + MAIL_NAVY + '">' + mailEsc(o.title) + '</h1>' + paras + list + btn + after + '</td></tr>'
+      + '<tr><td style="padding:14px 24px 22px;border-top:1px solid #eee;font-size:12px;line-height:1.5;color:#6b7280">Questions? Reply to this email or write to <a href="mailto:' + SUPPORT_EMAIL + '" style="color:' + MAIL_CORAL + '">' + SUPPORT_EMAIL + '</a>.<br>Tara Romblon · Beyond Tech Solutions · Romblon, Philippines</td></tr>'
+      + '</table></td></tr></table></body></html>';
+  }
+  function mailText(o) {
+    return [o.title, ''].concat((o.paras || []).filter(Boolean), (o.list || []).length ? o.list.map(function (x, i) { return (i + 1) + '. ' + x; }) : [], o.button ? ['', o.button.label + ': ' + o.button.url] : [], (o.after || []).length ? [''].concat(o.after.filter(Boolean)) : [],
+      ['', 'Questions? Reply to this email or write to ' + SUPPORT_EMAIL + '.', 'Tara Romblon']).join('\n');
+  }
+  var CAT_LABEL = { stay: 'Stays', food: 'Food', rental: 'Vehicle rentals', tour: 'Things to do' };
+  var MAIL_TPL = {
+    application_received: function (d) { return { subject: 'We received your application - ' + d.businessName, title: 'Application received!', paras: ['Hi ' + (d.name || '') + ',', 'Thanks for applying to list ' + d.businessName + ' (' + (CAT_LABEL[d.category] || d.category) + ') on Tara Romblon. We review applications within 1-2 business days and will email you at ' + d.email + '.', 'Your reference number: ' + d.ref], button: d.statusUrl ? { label: 'Check application status', url: d.statusUrl } : null }; },
+    needs_info: function (d) { return { subject: 'Action needed: your Tara Romblon application ' + d.ref, title: 'We need a little more information', paras: ['Hi ' + (d.name || '') + ',', 'Thanks for applying with ' + d.businessName + '. Before we can approve it, please update the following:'], list: d.items || [], after: [d.note ? 'Note from our team: ' + d.note : '', 'Only these items can be changed. Everything else you sent is kept.'], button: { label: 'Update my application', url: d.url } }; },
+    invitation: function (d) { return { subject: "You're approved! Welcome to Tara Romblon 🎉", title: 'Welcome to Tara Romblon, ' + (d.name || '') + '!', paras: [d.businessName + ' is approved to list ' + (CAT_LABEL[d.category] || d.category) + ' on Tara Romblon.', 'What happens next:'], list: ['Accept your invitation and create your password', 'Set up your listing (about 15 minutes)', 'We check it and your listing goes live'], button: { label: 'Accept invitation', url: d.url }, after: ['This link works once and expires in 7 days (' + d.expires + '). If it expires, you can ask for a new one from the link.', d.terms || ''] }; },
+    rejected: function (d) { return { subject: 'Your Tara Romblon application ' + d.ref, title: 'About your application', paras: ['Hi ' + (d.name || '') + ',', 'Thank you for your interest in listing ' + d.businessName + ' on Tara Romblon. We are not able to approve the application at this time.', 'Reason: ' + d.reason, d.canReapply ? 'You are welcome to apply again once this is resolved.' : 'Please reply to this email if you have questions.'], button: d.canReapply && d.url ? { label: 'Apply again', url: d.url } : null }; },
+    password_reset: function (d) { return { subject: 'Reset your Tara Romblon password', title: 'Reset your password', paras: ['Hi ' + (d.name || '') + ',', 'We received a request to reset the password for ' + d.email + '. Tap the button to choose a new one.'], button: { label: 'Choose a new password', url: d.url }, after: ['This link works once and expires in 1 hour. If you did not ask for this, you can ignore this email: your password stays the same.'] }; },
+    listing_live: function (d) { return { subject: 'Your listing is live: ' + d.listing, title: 'Your listing is live! 🎉', paras: ['Hi ' + (d.name || '') + ',', d.listing + ' is approved and travellers can now find and book it on Tara Romblon.'], button: d.url ? { label: 'Open your Merchant Hub', url: d.url } : null }; },
+    category_added: function (d) { return { subject: 'Approved: ' + d.businessName + ' can now list ' + (CAT_LABEL[d.category] || d.category), title: 'You can now list ' + (CAT_LABEL[d.category] || d.category) + '!', paras: ['Hi ' + (d.name || '') + ',', d.businessName + ' is approved to list ' + (CAT_LABEL[d.category] || d.category) + ' on Tara Romblon. Set up your first listing: it takes about 15 minutes, and we check it before it goes live.', d.ref ? 'Reference: ' + d.ref : ''], button: { label: 'Set up my listing', url: d.url } }; },
+    listing_changes: function (d) { return { subject: 'Changes needed: ' + d.listing, title: 'A few changes before going live', paras: ['Hi ' + (d.name || '') + ',', 'We checked ' + d.listing + '. Please update:'], list: d.items || [], after: ['Your answers are saved: open the link, change what is needed, and send it again.'], button: d.url ? { label: 'Fix my listing', url: d.url } : null }; }
+  };
+  /* a notice that is only text (the many existing in-app emails): same branded layout */
+  function mailFromText(subject, text) { var parts = String(text || '').split(/\n\n+/), last = parts.length > 1 && /^(Open|Review|Sign in|Pay here)/i.test(parts[parts.length - 1]) ? parts.pop() : '';
+    var url = (/(https?:\/\/\S+)/.exec(last) || [])[1]; return { title: subject, paras: parts, button: url ? { label: (/^([^:]+):/.exec(last) || [, 'Open'])[1].trim().slice(0, 40), url: url } : null, after: url ? [] : [last] }; }
+  /* the email log (newest first, last 500): what was sent, to whom, and what Resend says happened to it */
+  async function mailLog(e) { var L = (await env.db.kvGet('emaillog')) || []; L.unshift(e); await env.db.kvPut('emaillog', L.slice(0, 500)); }
+  async function mailLogUpdate(id, f) { var L = (await env.db.kvGet('emaillog')) || [], hit = null; L.forEach(function (e) { if (e.resendId && e.resendId === id) { Object.assign(e, f); hit = e; } }); if (hit) await env.db.kvPut('emaillog', L); return hit; }
+  /* send one templated email. key: idempotency key for this event (a second call with the same key is not sent again) */
+  async function sendMail(template, to, data, key) {
+    var T0 = MAIL_TPL[template]; if (!T0) throw new Error('Unknown email template ' + template);
+    var o = T0(data || {}), subject = o.subject;
+    if (key) { var L = (await env.db.kvGet('emaillog')) || [], prev = L.filter(function (e) { return e.key === key && e.status !== 'failed'; })[0]; if (prev) return prev; }
+    return rawSend(to, subject, mailText(o), mailLayout(o), { template: template, key: key || '', ref: (data && data.ref) || '' });
+  }
+  var envMail0 = env.mail;
+  async function rawSend(to, subject, text, html, meta) {
+    var e = { id: env.uuid().slice(0, 12), at: now(), to: low(to), subject: String(subject).slice(0, 200), template: meta.template || 'notice', key: meta.key || '', ref: meta.ref || '', status: 'sent', resendId: '' };
+    try { var r = await envMail0(to, subject, text, { html: html, key: meta.key || undefined, replyTo: SUPPORT_EMAIL }); if (r && r.skipped) e.status = 'skipped'; else e.resendId = (r && r.id) || ''; }
+    catch (x) { e.status = 'failed'; e.error = String(x.message || x).slice(0, 200); }
+    if (env.demo && env.inbox) env.inbox({ at: e.at, to: e.to, subject: subject, text: text, html: html });
+    await mailLog(e); return e;
+  }
+  /* every existing env.mail(to, subject, text) call now goes out branded, with reply-to, and is logged */
+  env.mail = async function (to, subject, text) { var o = mailFromText(subject, text); var e = await rawSend(to, subject, text, mailLayout(o), { template: 'notice' }); if (e.status === 'failed') throw new Error(e.error); return e; };
+
+  /* ---------- one-time links (invitation, password reset): random token in the link, only its SHA-256 hash is stored ---------- */
+  function randToken() { var a = ''; for (var i = 0; i < 2; i++) a += env.uuid().replace(/-/g, ''); return a; }   /* 2 random UUIDs = 244 random bits */
+  async function makeToken(kind, email, extra, hours) {
+    var raw = randToken(), h = await env.sha256(raw), T = (await env.db.kvGet('tokens')) || {}, t0 = Date.now();
+    Object.keys(T).forEach(function (k) { var r = T[k]; if (Date.parse(r.exp) < t0 - 30 * 864e5) delete T[k]; if (r.kind === kind && r.email === low(email) && r.status === 'pending') r.status = 'revoked'; });   /* a new link replaces older ones */
+    T[h] = Object.assign({ kind: kind, email: low(email), status: 'pending', created: now(), exp: new Date(t0 + (hours || 168) * 36e5).toISOString() }, extra || {});
+    await env.db.kvPut('tokens', T); return { token: raw, exp: T[h].exp };
+  }
+  /* state: valid | expired | used | revoked | invalid (the record is only returned for valid / expired / used) */
+  async function checkToken(kind, raw) {
+    if (!/^[a-f0-9]{40,80}$/.test(String(raw || ''))) return { state: 'invalid' };
+    var h = await env.sha256(raw), T = (await env.db.kvGet('tokens')) || {}, r = T[h];
+    if (!r || r.kind !== kind) return { state: 'invalid' };
+    if (r.status === 'used') return { state: 'used', rec: r, hash: h }; if (r.status === 'revoked') return { state: 'revoked', rec: r, hash: h };
+    if (Date.parse(r.exp) < Date.now()) return { state: 'expired', rec: r, hash: h };
+    return { state: 'valid', rec: r, hash: h };
+  }
+  async function useToken(hash) { var T = (await env.db.kvGet('tokens')) || {}; if (T[hash]) { T[hash].status = 'used'; T[hash].used = now(); await env.db.kvPut('tokens', T); } }
+
+  /* Resend webhook (delivered / bounced / complained): update the log; a bounced invitation alerts Super Admin */
+  async function resendEvent(evt) {
+    var type = String((evt && evt.type) || ''), d = (evt && evt.data) || {}, id = d.email_id || d.id || ''; if (!id) return null;
+    var st = { 'email.delivered': 'delivered', 'email.bounced': 'bounced', 'email.complained': 'complained', 'email.delivery_delayed': 'delayed', 'email.opened': 'opened', 'email.clicked': 'clicked' }[type]; if (!st) return null;
+    var e = await mailLogUpdate(id, st === 'opened' || st === 'clicked' ? { opened: now() } : { status: st, statusAt: now() });
+    if (e && (st === 'bounced' || st === 'complained')) await event('email', (e.template === 'invitation' ? 'Invitation bounced, check the email address: ' : 'Email ' + st + ': ') + e.to + ' (' + e.subject + ')', ['super'], e.ref || '', '', [], '', '');
+    return e;
+  }
+  A.adminEmailLog = async function (p) { await auth(p.token, 'super'); var L = (await env.db.kvGet('emaillog')) || [], q = low(p.q || ''); return { emails: L.filter(function (e) { return !q || (e.to + ' ' + e.subject + ' ' + e.ref).toLowerCase().indexOf(q) >= 0; }).slice(0, Math.min(500, +p.limit || 200)) }; };
+  /* ===================== Public merchant application (no account needed) =====================
+     4 steps + review: category → location → business info → documents. Gets a reference number (TR-APP-2026-00042),
+     a status page (reference + email), duplicate protection, and the "application received" email.
+     The account is created later, when Super Admin approves (Phase 4: invitation link). */
+  var APPLY_CATS = {
+    stay: { label: 'Stays', type: 'Stay', subs: ['Resort', 'Hotel', 'Inn / pension house', 'Homestay', 'Vacation house / villa', 'Hostel', 'Camping / glamping'] },
+    rental: { label: 'Vehicle rentals', type: 'Rental', subs: ['Motorcycle / scooter', 'Car / van', 'Tricycle', 'Bicycle / e-bike', 'Boat'] },
+    tour: { label: 'Things to do', type: 'Tour', subs: ['Island hopping', 'Snorkeling / diving', 'Trekking / hiking', 'Cultural / food tour', 'Water sports', 'Other activity'] },
+    food: { label: 'Food', type: 'Food', subs: ['Restaurant', 'Café', 'Bakery', 'Carinderia / food stall', 'Bar', 'Home-based food'] }
+  };
+  var BIZ_FORMS = [['individual', 'Individual / not yet registered'], ['dti', 'Sole proprietor (DTI)'], ['sec', 'Partnership or corporation (SEC)'], ['coop', 'Cooperative (CDA)']];
+  var BIZ_SIZES = [['1', 'Just me'], ['2-5', '2-5 people'], ['6-20', '6-20 people'], ['21+', 'More than 20']];
+  /* documents asked at application. Super Admin can change this list (kv 'appdocs'): cats = which categories ('all' or a list), req = required */
+  var APP_DOCS_DEFAULT = [
+    { key: 'id', label: "Owner's valid government ID", cats: 'all', req: true },
+    { key: 'permit', label: "Mayor's / business permit", cats: 'all', req: true },
+    { key: 'registration', label: 'DTI / SEC / CDA registration', cats: 'all', req: true, hint: 'Not registered yet? Choose "Individual" in business type and upload it later.' },
+    { key: 'bir', label: 'BIR Certificate of Registration (Form 2303)', cats: 'all', req: true },
+    { key: 'sanitary', label: 'Sanitary permit', cats: ['food'], req: true },
+    { key: 'orcr', label: 'Vehicle OR/CR (one vehicle is enough for now)', cats: ['rental'], req: true },
+    { key: 'marina', label: 'MARINA / Coast Guard permit (boat tours and boat rentals)', cats: ['tour', 'rental'], req: false },
+    { key: 'dot', label: 'DOT accreditation', cats: ['stay', 'tour'], req: false },
+    { key: 'fda', label: 'FDA License to Operate', cats: ['food'], req: false },
+    { key: 'insurance', label: 'Insurance certificate', cats: ['rental', 'tour'], req: false }
+  ];
+  async function appDocs() { var d = await env.db.kvGet('appdocs'); return Array.isArray(d) && d.length ? d : APP_DOCS_DEFAULT; }
+  function docsFor(list, category, bizForm) { return list.filter(function (d) { return d.cats === 'all' || (d.cats || []).indexOf(category) >= 0; })
+    .map(function (d) { var o = Object.assign({}, d); if (o.key === 'registration' && bizForm === 'individual') o.req = false; return o; }); }
+  /* the status names the applicant sees (the admin keeps the existing names) */
+  var APPLY_STATE = { 'New': 'Submitted', 'Contacted': 'Under review', 'Changes requested': 'Needs more information', 'Approved': 'Approved', 'Rejected': 'Not approved', 'Draft': 'Draft' };
+  function normName(s) { return low(s).replace(/[^a-z0-9]+/g, ' ').replace(/\b(the|inc|corp|co)\b/g, '').replace(/\s+/g, ' ').trim(); }
+  async function nextAppRef() { var y = env.today().slice(0, 4), S = (await env.db.kvGet('appseq')) || {}; S[y] = (S[y] || 0) + 1; await env.db.kvPut('appseq', S); return 'TR-APP-' + y + '-' + ('0000' + S[y]).slice(-5); }
+  function statusUrl(ref) { return modUrl('merchant') + '#status=' + encodeURIComponent(ref); }
+
+  /* what the form needs: categories, business types, sizes, the document list, towns are on the page already */
+  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: await appDocs(), toursLive: !!st.toursLive }; };
+
+  A.applySubmit = async function (p) {
+    var f = p.application || {}, c = String(f.category || ''), C = APPLY_CATS[c];
+    if (!C) err('Choose what you want to list.');
+    var e = low(f.email); if (!validEmail(e)) err('Enter a valid email address.');
+    var n = +((await env.cache.get('apply_' + e)) || 0); if (n >= 10) err('Too many tries. Please try again in an hour.'); await env.cache.put('apply_' + e, String(n + 1), 3600);
+    var a = { category: c, type: C.type, subType: str(f.subType, 60), businessName: str(f.businessName, 120), town: str(f.town, 40), barangay: str(f.barangay, 80), landmark: str(f.landmark, 200), address: str(f.address, 200),
+      contactName: str(f.contactName, 120), position: str(f.position, 60), phone: Rules.mobile(f.phone), email: e, bizForm: String(f.bizForm || ''), size: String(f.size || ''),
+      registration: str(f.registration, 60), permits: str(f.permits, 60), tin: str(f.tin, 30), website: str(f.website, 200), description: str(f.description, 1500), heardFrom: str(f.heardFrom, 100) };
+    if (C.subs.indexOf(a.subType) < 0) err('Choose the type of ' + C.label.toLowerCase() + ' business.');
+    if (!TOWNS_OK(a.town)) err('Choose your town.'); if (a.barangay.length < 2) err('Enter your barangay.');
+    var lat = +f.lat, lng = +f.lng; if (f.lat != null && f.lat !== '') { if (!(lat > 11.5 && lat < 13.2 && lng > 121.6 && lng < 122.9)) err('The map pin must be in Romblon.'); a.lat = +lat.toFixed(6); a.lng = +lng.toFixed(6); }
+    if (a.businessName.length < 2) err('Enter the name of your business.'); if (a.contactName.length < 2) err('Enter your full name.');
+    if (!a.phone) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    if (!BIZ_FORMS.some(function (x) { return x[0] === a.bizForm; })) err('Choose how your business is registered.');
+    if (!BIZ_SIZES.some(function (x) { return x[0] === a.size; })) err('Choose how many people work in the business.');
+    if (a.description.length < 20) err('Tell us a little about your business (at least 20 characters).');
+    if (!f.consent) err('Please allow us to collect and use your data (tick the box) so we can review your application.');
+    if (!f.terms) err('Please agree to the merchant terms.');
+    /* one open application per email, and per business name in the same town */
+    var nn = normName(a.businessName), apps = (await env.db.all(T.app)).filter(function (x) { return x.appType === 'business' && x.status !== 'Rejected' && x.status !== 'Draft'; });
+    var dup = apps.filter(function (x) { return low(x.email) === e || low(x.ownerEmail) === e; })[0] || apps.filter(function (x) { return normName(x.businessName) === nn && low(x.town) === low(a.town); })[0];
+    if (dup) err('DUPLICATE:' + (dup.ref || '') + ':' + (low(dup.email) === e || low(dup.ownerEmail) === e ? 'You already applied with this email' : 'An application for ' + dup.businessName + ' in ' + dup.town + ' was already sent') + (dup.status === 'Approved' ? ' and it is approved. Log in to the Merchant app.' : '. Check its status instead of applying again.'));
+    var s = await env.db.get(T.staff, e);
+    if (s && isMerchantRole(s.role)) err('This email already has a business account. Log in to the Merchant app instead.');
+    if (s && s.role === 'applicant') err('This email already started a sign-up. Log in to the Merchant app to finish it.');
+    if (s && s.role) err('This email is used for a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');
+    /* documents (photo or PDF), private files */
+    var need = docsFor(await appDocs(), c, a.bizForm), up = f.docs || {}; a.docs = {};
+    need.forEach(function (d) { if (d.req && !up[d.key]) err('Upload your ' + d.label + '.'); });
+    a.id = env.uuid(); a.ref = await nextAppRef();
+    for (var i = 0; i < need.length; i++) { var k = need[i].key; if (up[k]) { var u = await env.cache.get('apup_' + String(up[k]).slice(0, 40)); u = u ? JSON.parse(u) : null;
+      if (!u || u.email !== e || u.key !== k) err('Please upload your ' + need[i].label + ' again.'); a.docs[k] = u.file; } }
+    Object.assign(a, { appType: 'business', created: now(), submitted: now(), status: 'New', source: 'apply', selfServe: true, adminNotes: '', photos: [], consent: { at: now(), v: PRIVACY_V }, platformFee: { type: 'percent', value: 10 }, history: [{ at: now(), by: e, what: 'Submitted' }] });
+    await audit({ email: e, name: a.contactName }, 'application.submit', appTarget(a), C.label + ' / ' + a.subType + ', ' + a.town);
+    await env.db.put(T.app, a);
+    await event('application', 'New business application ' + a.ref + ': ' + a.businessName + ' (' + C.label + ', ' + a.town + ')', ['super'], a.ref, '', ['super'], 'New business application: ' + a.businessName,
+      a.ref + '\n' + a.businessName + ' - ' + C.label + ' / ' + a.subType + ' - ' + a.barangay + ', ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n\nReview it in Super Admin → Business applications.');
+    try { await sendMail('application_received', e, { name: a.contactName, businessName: a.businessName, category: c, email: e, ref: a.ref, statusUrl: statusUrl(a.ref) }, 'app-received:' + a.ref); } catch (x) { }
+    return { ref: a.ref, email: e, statusUrl: statusUrl(a.ref) };
+  };
+
+  /* documents are uploaded one by one before the form is sent (each request must stay small); the file is kept for 24 hours for that email */
+  A.applyUpload = async function (p) {
+    var e = low(p.email); if (!validEmail(e)) err('Enter your email first (step 3).');
+    var n = +((await env.cache.get('apupn_' + e)) || 0); if (n >= 40) err('Too many uploads. Please try again in an hour.'); await env.cache.put('apupn_' + e, String(n + 1), 3600);
+    var key = String(p.key || '').replace(/[^a-z0-9_]/g, '').slice(0, 30); if (!key) err('Choose the document.');
+    if (!/^data:(image\/(png|jpe?g|webp)|application\/pdf);base64,/.test(String(p.dataUrl || ''))) err('Upload a photo or a PDF.');
+    var f = await env.files.save(p.dataUrl, 'apply-' + key, true), id = env.uuid().replace(/-/g, '');
+    await env.cache.put('apup_' + id, JSON.stringify({ file: f.id, email: e, key: key }), 86400);
+    return { upId: id };
+  };
+  /* status page: reference number + the email used. Wrong pairs get the same answer as unknown references. */
+  A.applyStatus = async function (p) {
+    var ref = String(p.ref || '').trim().toUpperCase(), e = low(p.email);
+    if (!/^TR-APP-\d{4}-\d{5}$/.test(ref)) err('Enter your reference number, e.g. TR-APP-2026-00042.'); if (!validEmail(e)) err('Enter the email you applied with.');
+    var n = +((await env.cache.get('apst_' + ref)) || 0); if (n >= 20) err('Too many tries. Please try again in 15 minutes.'); await env.cache.put('apst_' + ref, String(n + 1), 900);
+    var a = (await env.db.all(T.app)).filter(function (x) { return x.ref === ref && low(x.email) === e; })[0];
+    if (!a) err('We could not find an application with that reference number and email.');
+    var docs = docsFor(await appDocs(), a.category, a.bizForm);
+    return { application: { ref: a.ref, businessName: a.businessName, category: a.category, categoryLabel: (APPLY_CATS[a.category] || {}).label || a.type, subType: a.subType || '', town: a.town, submitted: a.submitted || a.created,
+      status: APPLY_STATE[a.status] || a.status, step: ['New', 'Contacted', 'Changes requested', 'Approved'].indexOf(a.status), needInfo: a.status === 'Changes requested' ? (a.needInfo || { items: [], note: a.changeNote || '' }) : null,
+      rejectReason: a.status === 'Rejected' ? (a.rejectReason || '') : '', docs: docs.map(function (d) { var r = (a.docReview || {})[d.key]; return { key: d.key, label: d.label, sent: !!(a.docs || {})[d.key], status: r ? r.status : '' }; }) } };
+  };
+
+  /* Super Admin: the document list for applications (shown in Phase 3 settings) */
+  A.adminAppDocs = async function (p) { await auth(p.token, 'super'); return { docs: await appDocs(), defaults: APP_DOCS_DEFAULT, cats: APPLY_CATS }; };
+  A.adminAppDocsSave = async function (p) {
+    var who = await auth(p.token, 'super'); if (!Array.isArray(p.docs) || !p.docs.length || p.docs.length > 30) err('Add between 1 and 30 documents.');
+    var seen = {}, list = p.docs.map(function (d) { var key = String(d.key || slug(d.label || '')).replace(/[^a-z0-9_]/g, '').slice(0, 30), label = str(d.label, 120);
+      if (!key || label.length < 3) err('Every document needs a name.'); if (seen[key]) err('Two documents have the same key: ' + key); seen[key] = 1;
+      var cats = d.cats === 'all' || !Array.isArray(d.cats) ? 'all' : d.cats.filter(function (x) { return APPLY_CATS[x]; }); if (Array.isArray(cats) && !cats.length) err('Choose at least one category for ' + label + '.');
+      return { key: key, label: label, cats: cats, req: !!d.req, hint: str(d.hint, 200) }; });
+    await env.db.kvPut('appdocs', list);
+    await audit(who, 'settings.application_docs', { kind: 'settings', id: 'appdocs', name: 'Application documents' }, list.map(function (d) { return d.label + (d.req ? '' : ' (optional)'); }).join('; '));
+    await event('admin', (who.name || 'Super Admin') + ' changed the application document list', ['super'], '', '', [], '', '', who.email);
+    return { docs: list };
+  };
+
+  /* ---------- audit log: every Super Admin action on applications (and the document list), newest first, last 3000 ---------- */
+  async function audit(who, action, target, details) {
+    var L = (await env.db.kvGet('audit')) || [];
+    L.unshift({ id: env.uuid().slice(0, 10), at: now(), by: (who && who.email) || '', byName: (who && who.name) || '', action: action, target: target || {}, details: String(details || '').slice(0, 500) });
+    await env.db.kvPut('audit', L.slice(0, 3000));
+  }
+  function appHist(a, by, what) { a.history = (a.history || []).concat([{ at: now(), by: by || '', what: String(what).slice(0, 300) }]).slice(-60); }
+  function appTarget(a) { return { kind: 'application', id: a.id, ref: a.ref || '', name: a.businessName || a.name || '' }; }
+  A.adminAudit = async function (p) { await auth(p.token, 'super'); var L = (await env.db.kvGet('audit')) || [], q = low(p.q || ''), id = String(p.targetId || '');
+    return { audit: L.filter(function (e) { return (!id || (e.target && e.target.id === id)) && (!q || JSON.stringify(e).toLowerCase().indexOf(q) >= 0); }).slice(0, Math.min(1000, +p.limit || 300)) }; };
+
+  /* ---------- "Request more information": Super Admin picks exactly what to fix; the applicant gets a link that opens only those items ---------- */
+  var FIX_GROUPS = {
+    location: { label: 'Location (town, barangay, landmark, map pin)', keys: ['town', 'barangay', 'address', 'landmark', 'lat', 'lng'] },
+    business: { label: 'Business details (name, registration, permit numbers)', keys: ['businessName', 'bizForm', 'registration', 'permits', 'size'] },
+    description: { label: 'Description and website', keys: ['description', 'website'] },
+    contact: { label: 'Contact person and mobile number', keys: ['contactName', 'position', 'phone'] }
+  };
+  async function docLabel(k) { var d = (await appDocs()).concat(APP_DOCS_DEFAULT).filter(function (x) { return x.key === k; })[0]; return d ? d.label : ({ id: "Owner's valid ID", permit: "Mayor's / business permit", registration: 'DTI / SEC / CDA registration' })[k] || k; }
+  async function needInfo(who, a, keys, note) {
+    if (!Array.isArray(keys) || !keys.length) err('Choose what the applicant should fix.');
+    var items = [];
+    for (var i = 0; i < keys.length && i < 20; i++) { var k = String(keys[i]), m = /^(doc|field):([a-z0-9_]+)$/.exec(k); if (!m) err('Unknown item.');
+      if (m[1] === 'field' && !FIX_GROUPS[m[2]]) err('Unknown item.'); items.push({ key: k, label: m[1] === 'doc' ? await docLabel(m[2]) : FIX_GROUPS[m[2]].label }); }
+    note = str(note, 1000);
+    a.needInfo = { items: items, note: note, at: now(), by: who.email, round: ((a.needInfo || a.lastNeedInfo || {}).round || 0) + 1 };
+    a.status = 'Changes requested'; a.changeNote = note || items.map(function (x) { return x.label; }).join(', '); a.updated = now();
+    items.forEach(function (x) { if (x.key.indexOf('doc:') === 0) { a.docReview = a.docReview || {}; a.docReview[x.key.slice(4)] = { status: 'again', note: note, at: now(), by: who.email }; } });
+    appHist(a, who.email, 'Asked for more information: ' + items.map(function (x) { return x.label; }).join('; '));
+    await env.db.put(T.app, a);
+    var t = await makeToken('appfix', a.email, { appId: a.id }, 14 * 24), url = modUrl('merchant') + '#fix=' + t.token;
+    await sendMail('needs_info', a.email, { name: a.contactName, businessName: a.businessName, ref: a.ref || '', items: items.map(function (x) { return x.label; }), note: note, url: url }, 'needinfo:' + a.id + ':' + a.needInfo.round);
+    await audit(who, 'application.need_info', appTarget(a), items.map(function (x) { return x.label; }).join('; ') + (note ? ' | ' + note : ''));
+    await event('admin', (who.name || 'Super Admin') + ' asked ' + a.businessName + ' for more information', ['super'], a.ref || '', '', [], '', '', who.email);
+    return env.demo ? { fixUrl: url } : {};
+  }
+  A.adminAppNeedInfo = async function (p) {
+    var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
+    if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
+    var r = await needInfo(who, a, p.items, p.note); return Object.assign({ application: a }, r);
+  };
+  /* reject with a reason from the list (+ note); the applicant can be allowed to apply again */
+  var REJECT_REASONS = ['Documents are incomplete or unreadable', 'Documents could not be verified', 'Business is outside Romblon', 'Not a tourism or food business we list', 'Duplicate application', 'No response to our request for information', 'Other'];
+  A.adminAppReject = async function (p) {
+    var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
+    if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
+    var reason = String(p.reason || ''); if (REJECT_REASONS.indexOf(reason) < 0) err('Choose a reason.');
+    var note = str(p.note, 1000); if (reason === 'Other' && !note) err('Write the reason.');
+    a.status = 'Rejected'; a.rejectReason = reason === 'Other' ? note : reason + (note ? '. ' + note : ''); a.rejectNote = a.rejectReason; a.canReapply = !!p.canReapply; a.updated = now(); a.decided = now(); a.decidedBy = who.email;
+    appHist(a, who.email, 'Rejected: ' + a.rejectReason); await env.db.put(T.app, a);
+    await sendMail('rejected', a.email, { name: a.contactName, businessName: a.businessName, ref: a.ref || '', reason: a.rejectReason, canReapply: a.canReapply, url: modUrl('merchant') + '#apply' }, 'rejected:' + a.id);
+    await audit(who, 'application.reject', appTarget(a), a.rejectReason + (a.canReapply ? ' (may apply again)' : ''));
+    await event('admin', (who.name || 'Super Admin') + ' rejected the application of ' + a.businessName + '. Reason: ' + a.rejectReason, ['super'], a.ref || '', '', [], '', '', who.email);
+    return { application: a };
+  };
+
+  /* ---------- the applicant's "update my application" page (link from the needs-info email) ---------- */
+  async function fixApp(token) {
+    var c = await checkToken('appfix', token);
+    if (c.state === 'expired') err('This link has expired. Reply to our email and we will send a new one.');
+    if (c.state === 'used') err('These changes were already sent. Check your application status with your reference number.');
+    if (c.state !== 'valid') err('This link is not valid. Use the newest email from us.');
+    var a = await env.db.get(T.app, c.rec.appId); if (!a || a.status !== 'Changes requested' || !a.needInfo) err('This application has no open request. Check its status with your reference number.');
+    return { a: a, hash: c.hash };
+  }
+  A.applyFix = async function (p) {
+    var x = await fixApp(p.token), a = x.a, vals = {};
+    a.needInfo.items.forEach(function (it) { var m = it.key.split(':'); if (m[0] === 'field') FIX_GROUPS[m[1]].keys.forEach(function (k) { vals[k] = a[k] == null ? '' : a[k]; }); });
+    return { ref: a.ref || '', businessName: a.businessName, email: a.email, category: a.category, items: a.needInfo.items, note: a.needInfo.note, values: vals, forms: BIZ_FORMS, sizes: BIZ_SIZES };
+  };
+  A.applyFixSave = async function (p) {
+    var x = await fixApp(p.token), a = x.a, d = p.data || {}, up = p.docs || {}, changed = [];
+    for (var i = 0; i < a.needInfo.items.length; i++) { var it = a.needInfo.items[i], m = it.key.split(':');
+      if (m[0] === 'doc') { if (!up[m[1]]) err('Upload your ' + it.label + '.'); var u = await env.cache.get('apup_' + String(up[m[1]]).slice(0, 40)); u = u ? JSON.parse(u) : null;
+        if (!u || u.email !== low(a.email) || u.key !== m[1]) err('Please upload your ' + it.label + ' again.'); a.docs = a.docs || {}; a.docs[m[1]] = u.file; if (a.docReview) delete a.docReview[m[1]]; changed.push(it.label); continue; }
+      var g = m[1];
+      if (g === 'location') { var town = str(d.town, 40), br = str(d.barangay, 80); if (!TOWNS_OK(town)) err('Choose your town.'); if (br.length < 2) err('Enter your barangay.'); a.town = town; a.barangay = br; a.address = str(d.address, 200); a.landmark = str(d.landmark, 200);
+        if (d.lat != null && d.lat !== '') { var la = +d.lat, ln = +d.lng; if (!(la > 11.5 && la < 13.2 && ln > 121.6 && ln < 122.9)) err('The map pin must be in Romblon.'); a.lat = +la.toFixed(6); a.lng = +ln.toFixed(6); } }
+      if (g === 'business') { var bn = str(d.businessName, 120); if (bn.length < 2) err('Enter the name of your business.'); if (!BIZ_FORMS.some(function (f) { return f[0] === d.bizForm; })) err('Choose how your business is registered.');
+        if (!BIZ_SIZES.some(function (f) { return f[0] === d.size; })) err('Choose how many people work in the business.'); a.businessName = bn; a.bizForm = d.bizForm; a.size = d.size; a.registration = str(d.registration, 60); a.permits = str(d.permits, 60); }
+      if (g === 'description') { var ds = str(d.description, 1500); if (ds.length < 20) err('Tell us a little about your business (at least 20 characters).'); a.description = ds; a.website = str(d.website, 200); }
+      if (g === 'contact') { var cn = str(d.contactName, 120), ph = Rules.mobile(d.phone); if (cn.length < 2) err('Enter your full name.'); if (!ph) err('Enter a valid PH mobile number (e.g. 0917 123 4567).'); a.contactName = cn; a.position = str(d.position, 60); a.phone = ph; }
+      changed.push(it.label); }
+    a.lastNeedInfo = Object.assign({}, a.needInfo, { answered: now() }); delete a.needInfo; a.status = 'Contacted'; a.updated = now(); a.resubmitted = now();
+    appHist(a, low(a.email), 'Applicant updated: ' + changed.join('; ')); await env.db.put(T.app, a); await useToken(x.hash);
+    await audit({ email: low(a.email), name: a.contactName }, 'application.updated_by_applicant', appTarget(a), changed.join('; '));
+    await event('application', a.businessName + ' (' + (a.ref || '') + ') sent the information you asked for', ['super'], a.ref || '', '', ['super'], 'Application updated: ' + a.businessName, a.businessName + ' updated: ' + changed.join('; ') + '\n\nReview it in Super Admin → Applications.');
+    return { ref: a.ref || '', email: a.email };
+  };
+
+  /* ===================== Phase 4: approval → invitation link → set password (email locked) → first login ===================== */
+  var PAYOUT_SCHEDULES = [['weekly', 'Every Monday, for bookings completed the week before (Monday to Sunday)'],
+    ['twice', 'Twice a month: on the 16th for bookings completed on the 1st-15th, and on the 1st for the rest of the month before'],
+    ['monthly', 'Once a month: on the 5th, for bookings completed the month before']];
+  var PAYOUT_NOTE = 'Payouts go to the GCash, Maya or bank account you add during setup. If the day is a holiday or weekend, it moves to the next working day.';
+  function payoutText(k) { var x = PAYOUT_SCHEDULES.filter(function (s) { return s[0] === k; })[0]; return x ? x[1] : ''; }
+  function feeWords(pf) { return pf.type === 'fixed' ? '₱' + pf.value + ' per booking' : pf.value + '% per booking'; }
+  function inviteDate(iso) { var d = new Date(iso); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear(); }
+  async function sendMerchantInvite(who, a, bizName) {
+    var t = await makeToken('invite', a.email, { bizId: a.bizId, appId: a.id }, 168), url = modUrl('merchant') + '#invite=' + t.token, n = ((a.invite && a.invite.count) || 0) + 1;
+    var pf = a.platformFee || { type: 'percent', value: 10 }, terms = 'Commission: ' + feeWords(pf) + '. Payouts: ' + (payoutText(a.payoutSchedule) || payoutText('weekly')) + '.';
+    var e = await sendMail('invitation', a.email, { name: a.contactName, businessName: bizName || a.businessName, category: a.category, url: url, expires: inviteDate(t.exp), terms: terms, ref: a.ref || '' }, 'invite:' + a.id + ':' + n);
+    a.invite = { sentAt: now(), exp: t.exp, count: n, to: a.email, status: e.status }; appHist(a, (who && who.email) || '', n > 1 ? 'Invitation sent again' : 'Invitation sent');
+    await env.db.put(T.app, a); await audit(who, n > 1 ? 'application.invite_resend' : 'application.invite', appTarget(a), a.email + ', link valid until ' + inviteDate(t.exp));
+    return env.demo ? { inviteUrl: url } : {};
+  }
+  /* called by adminApproveApplication for applications sent through the public form */
+  async function afterApprove(who, a, cat, bid, pf, sched) {
+    var z = cat.businesses.filter(function (b) { return b.id === bid; })[0];
+    if (z) { z.approvedCategories = [a.category]; z.payoutSchedule = sched; z.onboarding = { status: 'pending', category: a.category, since: now() }; z.barangay = a.barangay || ''; if (a.lat != null) { z.lat = a.lat; z.lng = a.lng; } await env.db.kvPut('catalog', cat); }
+    var s = await env.db.get(T.staff, low(a.email)); if (s && !s.pw) { s.status = 'INVITED'; s.invited = now(); await env.db.put(T.staff, s); }
+    a.payoutSchedule = sched; a.platformFee = pf;
+    if (s && s.pw) { await env.db.put(T.app, a); return {}; }   /* already has a password (an existing merchant): no invitation needed */
+    return await sendMerchantInvite(who, a, z && z.name);
+  }
+  A.adminPayoutSchedules = async function (p) { await auth(p.token, 'super'); return { schedules: PAYOUT_SCHEDULES, note: PAYOUT_NOTE }; };
+  A.adminResendInvite = async function (p) {
+    var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.status !== 'Approved' || a.source !== 'apply') err('Only approved applications have an invitation.');
+    var s = await env.db.get(T.staff, low(a.email)); if (!s) err('The Merchant Admin account was removed.'); if (s.pw) err(a.email + ' already accepted the invitation and has a password.');
+    var cat = await catalog(), z = cat.businesses.filter(function (b) { return b.id === a.bizId; })[0];
+    return Object.assign({ application: a }, await sendMerchantInvite(who, a, z && z.name));
+  };
+  async function inviteRec(token) {
+    var c = await checkToken('invite', token);
+    if (c.state === 'valid' || c.state === 'expired' || c.state === 'used') { var s = await env.db.get(T.staff, c.rec.email); if (!s) return { state: 'invalid' }; c.staff = s; }
+    return c;
+  }
+  A.inviteCheck = async function (p) {
+    var c = await inviteRec(p.token), cat = c.rec ? await catalog() : null, z = c.rec && cat.businesses.filter(function (b) { return b.id === c.rec.bizId; })[0];
+    if (c.state === 'valid' && c.staff.pw) c.state = 'used';
+    return { state: c.state, email: c.rec ? c.rec.email : '', name: c.staff ? c.staff.name || '' : '', businessName: z ? z.name : '' };
+  };
+  /* an expired link can ask for a fresh one (sent to the same email only) */
+  A.inviteRenew = async function (p) {
+    var c = await inviteRec(p.token); if (c.state !== 'expired') err(c.state === 'valid' ? 'This link still works.' : c.state === 'used' ? 'This invitation was already accepted. Log in instead.' : 'This link is not valid. Use the newest email from us.');
+    if (c.staff.pw) err('This invitation was already accepted. Log in instead.');
+    var n = +((await env.cache.get('invren_' + c.rec.email)) || 0); if (n >= 3) err('A new link was already sent. Check your email, or reply to it for help.'); await env.cache.put('invren_' + c.rec.email, String(n + 1), 86400);
+    var a = await env.db.get(T.app, c.rec.appId); if (!a) err('Application not found.');
+    var r = await sendMerchantInvite({ email: c.rec.email, name: 'applicant' }, a); return Object.assign({ email: c.rec.email }, r);
+  };
+  A.inviteAccept = async function (p) {
+    var c = await inviteRec(p.token);
+    if (c.state === 'expired') err('This invitation has expired. Tap "Send me a new link".'); if (c.state === 'used' || (c.staff && c.staff.pw)) err('This invitation was already accepted. Log in instead.');
+    if (c.state !== 'valid') err('This link is not valid. Use the newest email from us.');
+    var s = c.staff, pw = await makePw(p.password); if (p.password !== p.password2) err('The passwords do not match.');
+    s.pw = pw; s.status = 'ACTIVE'; s.activated = now(); s.emailVerified = now(); if (!s.consent) s.consent = { at: now(), v: PRIVACY_V };
+    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); await useToken(c.hash);
+    var a = await env.db.get(T.app, c.rec.appId), cat = await catalog(), z = cat.businesses.filter(function (b) { return b.id === c.rec.bizId; })[0];
+    if (a) { a.invite = Object.assign({}, a.invite, { accepted: now() }); appHist(a, s.email, 'Invitation accepted, password created'); await env.db.put(T.app, a); await audit({ email: s.email, name: s.name }, 'application.invite_accepted', appTarget(a), ''); }
+    await event('application', (s.name || s.email) + ' accepted the invitation for ' + (z ? z.name : 'their business'), ['super'], (a && a.ref) || '', c.rec.bizId, [], '', '', s.email);
+    return { token: t, me: pubStaff(s), welcome: { businessName: z ? z.name : '', category: (z && z.onboarding && z.onboarding.category) || (a && a.category) || '', categoryLabel: ((APPLY_CATS[(a && a.category) || ''] || {}).label) || '' } };
+  };
+  /* forgot password (merchants): a one-time link valid for 1 hour. The answer is the same whether or not the email has an account. */
+  A.pwResetLink = async function (p) {
+    var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');
+    var n = +((await env.cache.get('rsl_' + e)) || 0); if (n >= 3) err('We already sent you a link. Check your email (and spam folder), or try again in 15 minutes.'); await env.cache.put('rsl_' + e, String(n + 1), 900);
+    var s = await env.db.get(T.staff, e), out = { sent: true };
+    if (s && (isMerchantRole(s.role) || s.role === 'applicant' || riderMerchant(s)) && s.active !== false) {
+      var t = await makeToken('reset', e, {}, 1), url = modUrl('merchant') + '#reset=' + t.token;
+      await sendMail('password_reset', e, { name: s.name, email: e, url: url });
+      if (env.demo) out.resetUrl = url;
+    }
+    return out;
+  };
+  A.resetCheck = async function (p) { var c = await checkToken('reset', p.token); return { state: c.state, email: c.state === 'valid' ? c.rec.email : '' }; };
+  A.pwResetByLink = async function (p) {
+    var c = await checkToken('reset', p.token);
+    if (c.state === 'expired') err('This link has expired (links work for 1 hour). Ask for a new one.'); if (c.state === 'used') err('This link was already used. Ask for a new one if you still need it.');
+    if (c.state !== 'valid') err('This link is not valid. Use the newest email from us.');
+    if (p.password !== p.password2) err('The passwords do not match.');
+    var s = await env.db.get(T.staff, c.rec.email); if (!s) err('Account not found.'); var pw = await makePw(p.password);
+    s.pw = pw; s.tokens = []; s.mtok = []; s.sessEpoch = (s.sessEpoch || 0) + 1; if (s.status === 'INVITED') { s.status = 'ACTIVE'; s.activated = now(); } s.emailVerified = s.emailVerified || now();
+    var mk = riderMerchant(s), t = mk ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); await useToken(c.hash); await env.cache.remove('lgn_merchant:' + s.email);
+    return { token: t, me: mk ? pubMerchant(s) : pubStaff(s) };
+  };
+
+  /* ===================== Phase 5: setup wizard drafts (autosave / resume) ===================== */
+  var DRAFT_KEYS = ['profile', 'stay', 'rental', 'tour', 'food'];
+  async function draftsAll() { return (await env.db.kvGet('obdrafts')) || {}; }
+  A.mDraft = async function (p) {
+    var who = await auth(p.token, 'manager'), k = String(p.category || ''); if (DRAFT_KEYS.indexOf(k) < 0) err('Unknown setup.');
+    var D = await draftsAll(), cat = await catalog(), z = biz(cat, who.bizId) || {}, payee = (await payees())['biz:' + who.bizId] || null;
+    var a = (await env.db.all(T.app)).filter(function (x) { return x.appType === 'business' && x.bizId === who.bizId; })[0] || {};
+    var ob = z.onboarding || {}, back = k === 'food' ? ((cat.foods || []).filter(function (F) { return F.bizId === who.bizId; })[0] || null) : setupListing(cat, z, k);
+    return { draft: ((D[who.bizId] || {})[k]) || null, status: z.onboarding || null, changes: ob.changes && ob.category === k ? ob.changes : null, listingState: back ? back.state || 'live' : '',
+      prefill: { businessName: z.name || a.businessName || '', description: z.description || a.description || '', phone: z.phone || a.phone || '', website: z.facebook || a.website || '', contactName: a.contactName || who.name || '',
+        town: z.town || a.town || '', barangay: z.barangay || a.barangay || '', landmark: z.landmark || a.landmark || '', lat: z.lat != null ? z.lat : a.lat, lng: z.lng != null ? z.lng : a.lng, subType: a.subType || '', category: (z.onboarding || {}).category || a.category || '',
+        payout: payoutText(z.payoutSchedule || 'weekly'), payoutKey: z.payoutSchedule || 'weekly', hasPayout: !!(payee && payee.accountNo) } };
+  };
+  A.mDraftSave = async function (p) {
+    var who = await auth(p.token, 'manager'), k = String(p.category || ''); if (DRAFT_KEYS.indexOf(k) < 0) err('Unknown setup.');
+    var data = p.data && typeof p.data === 'object' && !Array.isArray(p.data) ? p.data : {}, js = JSON.stringify(data); if (js.length > 150000) err('This draft is too big. Remove some text or photos.');
+    if (!env.demo && /data:[a-z]+\/[a-z0-9.+-]+;base64,/i.test(js)) err('Photos must be uploaded first.');   /* demo keeps photos in the browser */
+    var D = await draftsAll(), B = D[who.bizId] = D[who.bizId] || {}, cur = B[k], up = String(p.updated || now());
+    if (cur && String(cur.updated) > up) return { updated: cur.updated, kept: 'server' };   /* an older copy (e.g. a second phone that was offline) never overwrites a newer one */
+    B[k] = { data: JSON.parse(js), step: Math.max(0, Math.min(200, Math.floor(+p.step || 0))), updated: up, by: who.email, saved: now() };
+    await env.db.kvPut('obdrafts', D); return { updated: up };
+  };
+  A.mDraftPhoto = async function (p) { var who = await auth(p.token, 'manager'); if (!/^data:image\//.test(String(p.dataUrl || ''))) err('Choose a photo.');
+    var n = +((await env.cache.get('obph_' + who.bizId)) || 0); if (n >= 200) err('Too many photos today. Try again tomorrow.'); await env.cache.put('obph_' + who.bizId, String(n + 1), 86400);
+    return { url: (await env.files.save(p.dataUrl, who.bizId + '-setup', false)).url }; };
+  /* the business profile part: applied to the business and its payout account */
+  A.mDraftSubmitProfile = async function (p) {
+    var who = await auth(p.token, 'manager'), d = p.data || {}, cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var desc = str(d.description, 1000); if (desc.length < 40) err('Please write at least 40 characters about your business.');
+    var ph = Rules.mobile(d.phone); if (!ph) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    var m = String(d.payMethod || ''); if (['gcash', 'maya', 'bank'].indexOf(m) < 0) err('Choose where we send your payouts.');
+    var an = str(d.accountName, 120), no = String(d.accountNo || '').replace(/[\s-]/g, ''); if (an.length < 2) err('Enter the account name.');
+    if (m !== 'bank' && !/^09\d{9}$/.test(no)) err('Enter the 11-digit ' + (m === 'gcash' ? 'GCash' : 'Maya') + ' number.'); if (m === 'bank' && (!/^\d{6,30}$/.test(no) || !str(d.bankName))) err('Enter the bank and account number.');
+    var okUrl = function (u) { return !u || /^https:\/\//.test(u) || (env.demo && /^data:image\//.test(u)); };
+    if (!okUrl(d.logo) || !okUrl(d.cover)) err('Upload the photos again.');
+    z.description = desc; z.phone = ph; z.tagline = str(d.tagline, 80); z.facebook = str(d.facebook, 160); if (d.logo) z.logo = d.logo; if (d.cover) z.cover = d.cover;
+    z.onboarding = Object.assign({}, z.onboarding, { profileDone: now() }); await env.db.kvPut('catalog', cat);
+    await savePayee('biz:' + z.id, { accountName: an, bank: m === 'gcash' ? 'GCash' : m === 'maya' ? 'Maya' : str(d.bankName, 80), accountNo: no, notes: 'Added in setup' });
+    var D = await draftsAll(); if (D[who.bizId]) { delete D[who.bizId].profile; await env.db.kvPut('obdrafts', D); }
+    await audit(who, 'onboarding.profile', { kind: 'business', id: z.id, name: z.name }, 'Business profile and payout account (' + m + ' ···· ' + no.slice(-4) + ')');
+    await event('admin', z.name + ' finished their business profile', ['super'], '', z.id, [], '', '', who.email);
+    return { onboarding: z.onboarding };
+  };
+
+  /* ===================== Phase 6+: the first listing from the wizard → the real listing, sent for review ===================== */
+  var AMEN_EN = { wifi: 'Wi-Fi', aircon: 'Air-conditioning', fan: 'Electric fan', hotshower: 'Hot shower', kitchen: 'Kitchen', fridge: 'Refrigerator', tv: 'TV', parking: 'Free parking', beachfront: 'Beachfront', seaview: 'Sea view', pool: 'Swimming pool', breakfast: 'Breakfast included', linens: 'Towels and bed sheets', toiletries: 'Toiletries', generator: 'Backup power / generator', workspace: 'Work desk', pets: 'Pets allowed', pickup: 'Port pick-up' };
+  var RULES_EN = { nosmoking: 'No smoking inside', nopets: 'No pets', noparties: 'No parties or events', quiet: 'Quiet hours 10 PM to 6 AM', novisitors: 'No visitors after 10 PM', shoes: 'Shoes off inside' };
+  var STAY_IN = ['12:00 NN', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM'], STAY_OUT = ['10:00 AM', '11:00 AM', '12:00 NN', '1:00 PM'];
+  function photoList(L, min, max) { L = Array.isArray(L) ? L.filter(function (u, i, a) { return typeof u === 'string' && (/^https:\/\//.test(u) || (env.demo && /^data:image\//.test(u))) && a.indexOf(u) === i; }).slice(0, max) : [];
+    if (L.length < min) err('Add at least ' + min + ' different photos.'); return L; }
+  function stayFromDraft(it, d) {
+    var am = (Array.isArray(d.amen) ? d.amen : []).filter(function (k) { return AMEN_EN[k]; }); if (!am.length) err('Choose at least one thing your place offers.');
+    var desc = str(d.desc, 1500); if (desc.length < 50) err('Describe the place in at least 50 characters.');
+    var rate = +d.rate; if (!(rate >= 100 && rate <= 100000)) err('Set the price per night (₱100 to ₱100,000).');
+    if (STAY_IN.indexOf(d.checkInTime) < 0 || STAY_OUT.indexOf(d.checkOutTime) < 0) err('Choose the check-in and check-out times.');
+    if (['instant', 'request'].indexOf(d.instantBook) < 0) err('Choose how guests book.');
+    if (!(+d.beds >= 1)) err('How many beds? At least 1.');
+    var rules = (Array.isArray(d.ruleKeys) ? d.ruleKeys : []).filter(function (k) { return RULES_EN[k]; }).map(function (k) { return RULES_EN[k]; }), more = str(d.rulesMore, 600);
+    stayContent(it, { name: d.name, propertyType: d.propertyType, location: d.location, desc: desc, amenities: am.map(function (k) { return AMEN_EN[k]; }).join(', '), houseRules: rules.concat(more ? [more] : []).join('\n'),
+      maxGuests: d.maxGuests, bedrooms: d.bedrooms || 0, beds: d.beds, baths: d.baths || 0, checkInTime: d.checkInTime, checkOutTime: d.checkOutTime, instantBook: d.instantBook === 'instant' }, true);
+    it.amenityKeys = am; it.ruleKeys = (d.ruleKeys || []).filter(function (k) { return RULES_EN[k]; }); it.landmark = str(d.landmark, 140); it.rate = Math.round(rate);
+    it.photos = photoList(d.photos, 5, 20); it.photo = it.photos[0];
+  }
+  var INCL_EN = { helmet: 'Helmet', helmet2: 'Second helmet', raincoat: 'Raincoat', phone: 'Phone holder', tank: 'Full tank', insurance: 'Insurance', lock: 'Lock', childseat: 'Child seat', delivery: 'Free delivery to your stay' };
+  function geoOf(g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && +g.lat > 11.5 && +g.lat < 13.2 && +g.lng > 121.6 && +g.lng < 122.9 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; }
+  function unitFromDraft(it, d, z) {
+    var noEng = ['Bicycle', 'E-bike'].indexOf(d.vtype) >= 0, num = function (v, lo, hi, msg, req) { if ((v == null || v === '') && !req) return 0; var x = +v; if (!(x >= lo && x <= hi)) err(msg); return Math.round(x); };
+    var incl = (Array.isArray(d.incl) ? d.incl : []).filter(function (k) { return INCL_EN[k]; });
+    unitContent(it, { name: d.name, vtype: d.vtype, transmission: noEng ? '' : d.transmission || '', fuel: noEng ? (d.vtype === 'E-bike' ? 'Electric' : 'None') : d.fuel || '', engine: noEng ? '' : d.engine || '', desc: d.desc,
+      includes: incl.map(function (k) { return INCL_EN[k]; }).join(', '), plate: d.vtype === 'Bicycle' ? '' : d.plate || '', seats: d.seats || 1, year: d.year || '', needs: d.needs || [] }, true);
+    if (!noEng && (!it.transmission || !it.fuel)) err('Choose the transmission and fuel.');
+    if (d.vtype !== 'Bicycle' && !it.plate) err('Enter the plate number.');
+    if (str(d.desc).length < 20) err('Describe the vehicle in at least 20 characters.');
+    if (!noEng && (it.needs || []).indexOf('license') < 0) err("A driver's license is required for motor vehicles.");
+    it.dailyRate = num(d.dailyRate, 100, 50000, 'Set the daily rate (₱100 to ₱50,000).', true); it.hourlyRate = num(d.hourlyRate, 0, 5000, 'The hourly rate must be ₱0 to ₱5,000.'); it.deposit = num(d.deposit, 0, 100000, 'The deposit must be ₱0 to ₱100,000.');
+    it.inclKeys = incl; it.photos = photoList(d.photos, 3, 10); it.photo = it.photos[0];
+    /* the shop's pick-up / return spot (Merchant → Settings → Business): set from the first vehicle */
+    var pick = str(d.pickup, 200); if (pick.length < 3) err('Enter where renters pick up the vehicle.');
+    var ret = d.sameReturn === false ? str(d.ret, 200) : ''; if (d.sameReturn === false && ret.length < 3) err('Enter where renters return the vehicle.');
+    z.rentalPickup = pick; z.rentalPickupAt = geoOf(d.pickupAt); z.rentalReturn = ret; if (!ret) delete z.rentalReturnAt;
+  }
+  var TINC_EN = { boat: 'Boat and fuel', guide: 'Local guide', lunch: 'Lunch', snacks: 'Snacks and drinking water', snorkel: 'Snorkel gear', vest: 'Life vests', fees: 'Entrance and environmental fees', pickup: 'Pick-up from your stay', photos: 'Photos of your trip' };
+  var TOUR_LANGS = ['English', 'Filipino', 'Romblomanon', 'Onhan', 'Asi', 'Hiligaynon'], TOUR_DUR = [1, 2, 3, 4, 6, 8, 24];
+  function tourFromDraft(it, d, z) {
+    var dur = +d.durationHours; if (TOUR_DUR.indexOf(dur) < 0) err('Choose how long it takes.');
+    var times = (Array.isArray(d.times) ? d.times : []).filter(function (x) { return /^\d{2}:\d{2}$/.test(x); }); if (!times.length) err('Choose at least one start time.');
+    var langs = (Array.isArray(d.langs) ? d.langs : []).filter(function (x) { return TOUR_LANGS.indexOf(x) >= 0; }); if (!langs.length) err('Choose at least one language.');
+    if (str(d.desc).length < 50) err('Describe the experience in at least 50 characters.');
+    var inc = (Array.isArray(d.inc) ? d.inc : []).filter(function (k) { return TINC_EN[k]; }), group = d.priceType === 'group', f = { name: d.name, category: d.category === 'activity' ? 'activity' : 'tour', location: d.location, desc: d.desc,
+      includes: inc.map(function (k) { return TINC_EN[k]; }).join(', '), excludes: d.excludes || '', bring: d.bring || '', times: times, durationHours: dur, seats: d.seats, minPax: d.minPax || 1, languages: langs.join(', '), standalone: true };
+    if (['person', 'group'].indexOf(d.priceType) < 0) err('Choose per person or per group.');
+    if (group) { var gr = +d.groupRate; if (!(gr >= 100 && gr <= 500000)) err('Set the price for the whole group (₱100 or more).'); f.rateUnit = 'group'; f.maxPax = d.maxPax; f.tickets = null; }
+    else { var ad = +d.adult; if (!(ad >= 50 && ad <= 100000)) err('Set the adult price (₱50 or more).'); var ch = d.child === '' || d.child == null ? null : +d.child; if (ch != null && !(ch >= 0 && ch <= 100000)) err('The child price must be ₱0 or more.');
+      f.rateUnit = 'person'; f.maxPax = Math.min(200, Math.max(+d.seats || 1, 1));
+      f.tickets = ch != null || d.infantFree ? [{ name: 'Adult', rate: ad }].concat(ch != null ? [{ name: 'Child (3-11)', rate: ch }] : [], d.infantFree ? [{ name: 'Infant (under 3)', rate: 0, noSeat: true }] : []) : null; }
+    if (['flexible', 'moderate', 'strict'].indexOf(d.cancelPolicy) < 0) err('Choose a cancellation policy.');
+    if (+d.minPax > +(group ? d.maxPax : d.seats)) err('The smallest group is more than the ' + (group ? 'largest group.' : 'seats.'));
+    tourContent(it, f, true); if (!f.tickets) { delete it.tickets; it.rate = Math.round(group ? +d.groupRate : +d.adult); }
+    if (it.minPax > it.seats) err('The smallest group is more than the seats.');
+    tourCheck(it); it.inclKeys = inc; it.meetAt = geoOf(d.meetAt) || null; it.photos = photoList(d.photos, 3, 15); it.photo = it.photos[0];
+    z.cancelPolicy = d.cancelPolicy;   /* refunds for every experience of the business follow it */
+  }
+  var FOOD_TYPES = ['Restaurant', 'Café', 'Bakery', 'Carinderia / food stall', 'Bar', 'Home-based food'], WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  function foodFromDraft(F, z, d) {
+    if (FOOD_TYPES.indexOf(d.storeType) < 0) err('Choose the kind of food place.');
+    var nm = str(d.storeName, 80); if (nm.length < 2) err('Enter the store name.'); var addr = str(d.address, 160); if (addr.length < 3) err('Enter the store address.');
+    var at = geoOf(d.at); if (!at) err('Pin the store on the map (in Romblon), so riders can find it.');
+    var days = (Array.isArray(d.days) ? d.days : []).filter(function (x) { return WEEK.indexOf(x) >= 0; }); if (!days.length) err('Choose the days you are open.');
+    var hm = function (x) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x)) ? x : ''; }, op = hm(d.open), cl = hm(d.close); if (!op || !cl || cl <= op) err('Closing time must be after opening time.');
+    var svc = Array.isArray(d.svc) ? d.svc : [], pay = Array.isArray(d.pay) ? d.pay : [];
+    if (svc.indexOf('delivery') < 0 && svc.indexOf('pickup') < 0) err('Choose delivery, pick-up or both.'); if (pay.indexOf('cod') < 0 && pay.indexOf('online') < 0) err('Choose at least one way to pay.');
+    var prep = +d.prepMin; if ([10, 15, 20, 30, 45, 60].indexOf(prep) < 0) err('Choose the preparation time.');
+    var rows = Array.isArray(d.items) ? d.items : []; if (rows.length < 3) err('Add at least 3 menu items.'); if (rows.length > 40) err('Up to 40 menu items here. Add more in your hub.');
+    var cats = [], items = rows.map(function (r, i) { var n = str(r.name, 60), pr = +r.price, cn = str(r.cat, 30) || 'Menu'; if (n.length < 2) err('Menu item #' + (i + 1) + ' needs a name.'); if (!(pr > 0 && pr <= 100000)) err('Set a price for "' + n + '".');
+      var cid = slug(cn) || 'menu'; if (!cats.some(function (c) { return c.id === cid; })) cats.push({ id: cid, name: cn });
+      var ph = typeof r.photo === 'string' && (/^https:\/\//.test(r.photo) || (env.demo && /^data:image\//.test(r.photo))) ? r.photo : '';
+      return { id: (slug(n) || 'item') + '-' + env.uuid().slice(0, 4), catId: cid, name: n, desc: str(r.desc, 120), price: Math.round(pr * 100) / 100, promoPct: 0, photo: ph, available: true, addonGroups: [] }; });
+    var photo = photoList(d.photo ? [d.photo] : [], 1, 1)[0];
+    Object.assign(F, { storeName: nm, storeType: d.storeType, address: addr, lat: at.lat, lng: at.lng, town: z.town || F.town, photo: photo, deliveryEnabled: svc.indexOf('delivery') >= 0, pickupEnabled: svc.indexOf('pickup') >= 0,
+      codEnabled: pay.indexOf('cod') >= 0, onlineEnabled: pay.indexOf('online') >= 0, categories: cats, items: items, open: true });
+    z.hours = {}; ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].forEach(function (k) { z.hours[k] = { closed: days.indexOf(k) < 0, open: op, close: cl }; }); F.hours = hoursText(z.hours); z.prepMin = prep;
+    if (!F.matrix || !F.matrix.length) F.matrix = [{ upToKm: 3, fee: 50 }];
+  }
+  /* the sent answers stay as the draft (marked sent): if Super Admin asks for changes, the wizard reopens with them */
+  async function keepSent(bizId, k, d) { var D = await draftsAll(), B = D[bizId] = D[bizId] || {}; B[k] = { data: d, step: 200, updated: now(), sent: now() };   /* reopens on the review screen */ await env.db.kvPut('obdrafts', D); }
+  function setupListing(cat, z, k) { var L = z.onboarding && z.onboarding.listing; if (!L || (z.onboarding.category !== k)) return null;
+    var list = L.kind === 'stay' ? cat.stays : L.kind === 'unit' ? cat.rentals.units : L.kind === 'tour' ? cat.tours : null; return list ? list.filter(function (x) { return x.id === L.id && x.bizId === z.id; })[0] || null : null; }
+  A.mDraftSubmitListing = async function (p) {
+    var who = await auth(p.token, 'manager'), k = String(p.category || ''), d = p.data || {}, cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var allowed = z.approvedCategories || [((z.onboarding || {}).category) || '']; if (allowed.indexOf(k) < 0) err('Your business is not approved for this category yet.');
+    if (k === 'food') {   /* one store per business: the store made at approval (or a new one) gets the menu; hidden until approved */
+      var F = (cat.foods || []).filter(function (x) { return x.bizId === who.bizId; })[0]; if (!F) { F = { bizId: who.bizId, town: z.town || '', matrix: clone((cat.foods[0] && cat.foods[0].matrix) || [{ upToKm: 3, fee: 50 }]) }; cat.foods.push(F); }
+      if ((F.items || []).length && !F.state && !F.hidden && F.approved) err('Your store is already live. Add menu items in your hub.');
+      if (z.onboarding) delete z.onboarding.changes;
+      foodFromDraft(F, z, d); var estF = bizEstablished(cat, who.bizId) && !!F.approved;
+      if (estF) { delete F.state; delete F.hidden; } else { F.state = 'review'; F.hidden = true; F.submitted = now(); delete F.reviewNote; }
+      z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: 'store', id: who.bizId } }); await env.db.kvPut('catalog', cat);
+      await keepSent(who.bizId, 'food', d);
+      await audit(who, 'onboarding.listing', { kind: 'store', id: who.bizId, name: F.storeName }, 'Food store ' + F.storeName + ' (' + F.items.length + ' menu items) sent for review');
+      await event('listing', who.name + ' sent a new food store for approval: ' + F.storeName, ['super', 'biz:' + who.bizId], '', who.bizId, ['super'], 'New food store to review: ' + F.storeName, z.name + ' sent "' + F.storeName + '" with ' + F.items.length + ' menu items from the setup wizard.\n\nReview it in Super Admin → Applications → New listings.', who.email);
+      return { listing: { id: who.bizId, name: F.storeName }, onboarding: z.onboarding, review: F.state === 'review' };
+    }
+    var LK = { stay: { list: cat.stays, price: 'rate', word: 'stays', build: function (it) { stayFromDraft(it, d); } }, rental: { list: cat.rentals.units, price: 'dailyRate', word: 'vehicles', build: function (it) { unitFromDraft(it, d, z); } }, tour: { list: cat.tours, price: 'rate', word: 'experiences', build: function (it) { tourFromDraft(it, d, z); } } }[k];
+    if (!LK) err('This setup is not ready yet.');
+    /* reuse the empty placeholder created at approval, else add a new listing */
+    var back = setupListing(cat, z, k), it = back && (back.state === 'draft' || back.state === 'review') ? back : LK.list.filter(function (x) { return x.bizId === who.bizId && !x.state && x.active === false && !(x[LK.price] > 0) && !x.photo && !(x.photos || []).length; })[0], isNew = !it;
+    if (isNew) { if (LK.list.filter(function (x) { return x.bizId === who.bizId; }).length >= 40) err('A business can have up to 40 ' + LK.word + '.'); it = { id: '', bizId: who.bizId, town: z.town || '', promoPct: 0, deposit: 0, active: false, created: now() }; }
+    LK.build(it);
+    if (isNew) { var id; do { id = (slug(it.name) || k) + '-' + env.uuid().slice(0, 4); } while (LK.list.some(function (x) { return x.id === id; })); it.id = id; LK.list.push(it); }
+    it.town = z.town || it.town; it.fromSetup = now();
+    var est = bizEstablished(cat, who.bizId); if (est) { delete it.state; it.active = true; } else { it.state = 'review'; it.submitted = now(); delete it.reviewNote; it.active = false; }
+    z.onboarding = Object.assign({}, z.onboarding, { listingSubmitted: now(), listing: { kind: k === 'rental' ? 'unit' : k, id: it.id } }); delete z.onboarding.changes; await env.db.kvPut('catalog', cat);
+    await keepSent(who.bizId, k, d);
+    await audit(who, 'onboarding.listing', { kind: 'listing', id: it.id, name: it.name }, (k === 'rental' ? 'Vehicle ' + it.name + ' (₱' + it.dailyRate + '/day, ' : k === 'tour' ? 'Experience ' + it.name + ' (₱' + it.rate + '/' + it.rateUnit + ', ' : 'Stay ' + it.name + ' (₱' + it.rate + '/night, ') + it.photos.length + ' photos) ' + (it.state === 'review' ? 'sent for review' : 'published'));
+    await event('listing', who.name + (it.state === 'review' ? ' sent a new listing for approval: ' : ' added a new listing: ') + it.name, ['super', 'biz:' + who.bizId], '', who.bizId, it.state === 'review' ? ['super'] : [], it.state === 'review' ? 'New listing to review: ' + it.name : '', it.state === 'review' ? z.name + ' sent "' + it.name + '" from the setup wizard.\n\nReview it in Super Admin → Applications → New listings.' : '', who.email);
+    return { listing: it, onboarding: z.onboarding, review: it.state === 'review' };
+  };
+
+
+  /* ===================== Phase 10: listing decisions → emails; another category for an existing business ===================== */
+  async function bizManagers(bizId) { return (await staffAll()).filter(function (s) { return accessOf(s).some(function (a) { return a.bizId === bizId && a.role === 'manager'; }); }); }
+  /* called by adminReviewListing after it saved the decision */
+  async function listingDecided(who, cat, kind, it, approve, note) {
+    var bizId = it.bizId, z = biz(cat, bizId) || {}, ob = z.onboarding || {}, name = kind === 'store' ? it.storeName : it.name, fromSetup = ob.listing && ob.listing.id === (kind === 'store' ? bizId : it.id), catKey = { stay: 'stay', unit: 'rental', tour: 'tour', store: 'food' }[kind];
+    if (fromSetup) { if (approve) { z.onboarding = Object.assign({}, ob, { status: 'done', live: now() }); delete z.onboarding.changes; } else { z.onboarding = Object.assign({}, ob, { listingSubmitted: '', changes: { note: note, at: now() } }); } await env.db.kvPut('catalog', cat); }
+    var M = await bizManagers(bizId), url = modUrl('merchant') + (approve ? '' : '#setup=' + catKey);
+    for (var i = 0; i < M.length; i++) await sendMail(approve ? 'listing_live' : 'listing_changes', M[i].email, { name: (M[i].name || '').split(' ')[0], listing: name, items: note ? [note] : [], url: url }, (approve ? 'live:' : 'changes:') + kind + ':' + (kind === 'store' ? bizId : it.id) + ':' + (it.approved || (it.reviewNote || '').length + ':' + now().slice(0, 16)));
+    await audit(who, approve ? 'listing.approve' : 'listing.changes', { kind: 'listing', id: kind === 'store' ? bizId : it.id, name: name }, approve ? 'Published' : note);
+  }
+  /* a live merchant asks to list another category: only the documents for that category are asked (the rest are on file) */
+  A.mApplyCategory = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var c = String(p.category || ''), C = APPLY_CATS[c]; if (!C) err('Choose what you want to list.');
+    var have = z.approvedCategories || [((z.onboarding || {}).category) || ({ Stay: 'stay', Rental: 'rental', Tour: 'tour', Food: 'food' })[z.type] || ''];
+    if (have.indexOf(c) >= 0) err('Your business already lists ' + C.label + '.');
+    var open = (await env.db.all(T.app)).filter(function (a) { return a.addTo === z.id && a.category === c && ['New', 'Contacted', 'Changes requested'].indexOf(a.status) >= 0; })[0]; if (open) err('DUPLICATE:' + open.ref + ':You already applied for ' + C.label + '. Check its status instead of applying again.');
+    if (C.subs.indexOf(p.subType) < 0) err('Choose the type of ' + C.label.toLowerCase() + '.');
+    var desc = str(p.description, 1500); if (desc.length < 20) err('Tell us a little about it (at least 20 characters).');
+    var need = docsFor(await appDocs(), c, 'dti').filter(function (d) { return d.cats !== 'all'; }), up = p.docs || {}, docs = {};
+    for (var i = 0; i < need.length; i++) { var d = need[i]; if (!up[d.key]) { if (d.req) err('Upload your ' + d.label + '.'); continue; }
+      var u = await env.cache.get('apup_' + String(up[d.key]).slice(0, 40)); u = u ? JSON.parse(u) : null; if (!u || u.email !== who.email || u.key !== d.key) err('Please upload your ' + d.label + ' again.'); docs[d.key] = u.file; }
+    var a = { id: env.uuid(), ref: await nextAppRef(), appType: 'business', source: 'apply', addTo: z.id, category: c, type: C.type, subType: p.subType, businessName: z.name, town: z.town || '', barangay: z.barangay || '', contactName: who.name || '', phone: z.phone || '', email: who.email,
+      description: desc, docs: docs, bizForm: 'dti', size: '', status: 'New', created: now(), submitted: now(), selfServe: true, adminNotes: '', platformFee: z.platformFee || { type: 'percent', value: 10 }, history: [{ at: now(), by: who.email, what: 'Applied to add ' + C.label }] };
+    await env.db.put(T.app, a); await audit(who, 'application.add_category', appTarget(a), C.label + ' / ' + a.subType);
+    await event('application', z.name + ' applied to add ' + C.label + ' (' + a.ref + ')', ['super'], a.ref, z.id, ['super'], 'Existing merchant applies for ' + C.label + ': ' + z.name, z.name + ' wants to add ' + C.label + ' (' + a.subType + ').\n\n' + desc + '\n\nReview it in Super Admin → Applications.', who.email);
+    try { await sendMail('application_received', who.email, { name: (who.name || '').split(' ')[0], businessName: z.name, category: c, email: who.email, ref: a.ref, statusUrl: statusUrl(a.ref) }, 'app-received:' + a.ref); } catch (x) { }
+    return { ref: a.ref };
+  };
+  A.mCategories = async function (p) { var who = await auth(p.token, 'manager'), cat = await catalog(), z = biz(cat, who.bizId) || {};
+    var have = z.approvedCategories || [((z.onboarding || {}).category) || ({ Stay: 'stay', Rental: 'rental', Tour: 'tour', Food: 'food' })[z.type] || ''];
+    var apps = (await env.db.all(T.app)).filter(function (a) { return a.addTo === z.id; }).map(function (a) { return { ref: a.ref, category: a.category, status: APPLY_STATE[a.status] || a.status }; });
+    return { have: have, cats: APPLY_CATS, docs: (await appDocs()).filter(function (d) { return d.cats !== 'all'; }), apps: apps }; };
+  /* Super Admin approves an extra category for an existing business: no new account, a placeholder listing, the setup wizard opens for it */
+  async function approveAddCategory(who, a, pf) {
+    var cat = await catalog(true), z = biz(cat, a.addTo); if (!z) err('Business not found.');
+    z.approvedCategories = (z.approvedCategories || [((z.onboarding || {}).category) || ({ Stay: 'stay', Rental: 'rental', Tour: 'tour', Food: 'food' })[z.type] || '']).filter(Boolean);
+    if (z.approvedCategories.indexOf(a.category) < 0) z.approvedCategories.push(a.category);
+    var bid = z.id, town = z.town || 'San Agustin', base = { bizId: bid, town: town, photo: '', promoPct: 0, active: false };
+    if (a.category === 'stay') cat.stays.push(Object.assign({ id: bid + '-stay-' + env.uuid().slice(0, 4), name: z.name, location: town + ', Romblon', rate: 0, maxGuests: 2, deposit: 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN' }, base));
+    if (a.category === 'rental') cat.rentals.units.push(Object.assign({ id: bid + '-unit-' + env.uuid().slice(0, 4), name: z.name + ' (Unit 1)', desc: '', dailyRate: 0, hourlyRate: 0, deposit: 0 }, base));
+    if (a.category === 'tour') cat.tours.push(Object.assign({ id: bid + '-tour-' + env.uuid().slice(0, 4), category: 'tour', name: z.name, location: town + ', Romblon', desc: '', rate: 0, rateUnit: 'person', maxPax: 10, durationHours: 4, times: '08:00', deposit: 0 }, base));
+    if (a.category === 'food' && !(cat.foods || []).some(function (F) { return F.bizId === bid; })) cat.foods.push({ bizId: bid, storeName: z.name, town: town, address: town + ', Romblon', hours: '', lat: z.lat || 12.57, lng: z.lng || 122.13, open: false, hidden: true,
+      deliveryEnabled: true, pickupEnabled: true, codEnabled: true, onlineEnabled: true, matrix: clone((cat.foods[0] && cat.foods[0].matrix) || [{ upToKm: 3, fee: 50 }]), categories: [{ id: 'menu', name: 'Menu' }], items: [] });
+    z.onboarding = { status: 'pending', category: a.category, since: now(), profileDone: (z.onboarding && z.onboarding.profileDone) || now(), added: true };
+    await env.db.kvPut('catalog', cat);
+    a.status = 'Approved'; a.bizId = bid; a.decided = now(); a.decidedBy = who.email; appHist(a, who.email, 'Approved: ' + APPLY_CATS[a.category].label + ' added to ' + z.name); await env.db.put(T.app, a);
+    await audit(who, 'application.approve', appTarget(a), APPLY_CATS[a.category].label + ' added to business ' + bid);
+    var M = await bizManagers(bid), url = modUrl('merchant') + '#setup=' + a.category;
+    for (var i = 0; i < M.length; i++) await sendMail('category_added', M[i].email, { name: (M[i].name || '').split(' ')[0], businessName: z.name, category: a.category, url: url, ref: a.ref }, 'cat-added:' + a.id);
+    return { bizId: bid, catalog: cat, added: a.category };
+  }
   /* ===== core module: customer & public actions (sign-in, profile, booking, payments, rewards, search) ===== */
   A.submitApplication = async function (p) {
     var f = p.application || {}, rider = f.appType === 'rider';
@@ -2722,7 +3314,7 @@ function createCore(env) {
   /* first-time merchant: no approved listing of any kind and no live food store yet */
   function bizEstablished(cat, bizId) {
     var mine = function (x) { return x.bizId === bizId && !x.state && (x.active !== false || !!x.approved); };
-    return cat.stays.some(mine) || cat.rentals.units.some(mine) || cat.tours.some(mine) || (cat.foods || []).some(function (f) { return f.bizId === bizId && f.items && f.items.length; }) || !!((cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}).established;
+    return cat.stays.some(mine) || cat.rentals.units.some(mine) || cat.tours.some(mine) || (cat.foods || []).some(function (f) { return f.bizId === bizId && f.items && f.items.length && f.state !== 'review' && f.state !== 'draft'; }) || !!((cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}).established;
   }
   function stayContent(it, f, isNew) {
     if (f.name != null || isNew) { var n = str(f.name, 80); if (n.length < 3) err('Give the listing a name (at least 3 letters).'); it.name = n; }
@@ -3147,6 +3739,7 @@ function createCore(env) {
     var n = await pwGate('merchant:' + e), s = await env.db.get(T.staff, e);
     if (!s || (['manager', 'staff', 'applicant'].indexOf(s.role) < 0 && !riderMerchant(s))) { await env.cache.put('lgn_merchant:' + e, String(n + 1), 900); err('No business account found for this email. Tap "Create a business account".'); }
     if (s.active === false && !riderMerchant(s)) err('This account is not active. Ask your Merchant Admin or Beyond Tech Solutions.');
+    if (!s.pw && s.status === 'INVITED') err('NO_PASSWORD: Your invitation is waiting. Open the link in the email we sent you to create your password, or tap "Forgot password?" to get a new link.');
     if (!s.pw) err('NO_PASSWORD: This account has no password yet. Tap "Email me a code" to sign in, or "Forgot password?" to set one.');
     if (!(await pwMatches(s, p.password))) await pwFail('merchant:' + e, n);
     await env.cache.remove('lgn_merchant:' + e);
@@ -3388,10 +3981,11 @@ function createCore(env) {
     return { profile: pubCust(c) };
   };
   A.adminUpdateApplication = async function (p) {
-    await auth(p.token, 'super'); var a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
-    if (p.status) { if (Rules.APP_STATUSES.indexOf(p.status) < 0) err('Unknown status.'); a.status = p.status; }
-    if (p.adminNotes != null) a.adminNotes = String(p.adminNotes).slice(0, 2000);
-    if (p.platformFee) a.platformFee = { type: p.platformFee.type === 'fixed' ? 'fixed' : 'percent', value: Math.max(0, +p.platformFee.value || 0) };
+    var who = await auth(p.token, 'super'); var a = await env.db.get(T.app, p.id); if (!a) err('Application not found.'); var ch = [];
+    if (p.status && p.status !== a.status) { if (Rules.APP_STATUSES.indexOf(p.status) < 0) err('Unknown status.'); ch.push('status ' + a.status + ' → ' + p.status); a.status = p.status; }
+    if (p.adminNotes != null && String(p.adminNotes).slice(0, 2000) !== (a.adminNotes || '')) { a.adminNotes = String(p.adminNotes).slice(0, 2000); ch.push('internal notes'); }
+    if (p.platformFee) { var nf = { type: p.platformFee.type === 'fixed' ? 'fixed' : 'percent', value: Math.max(0, +p.platformFee.value || 0) }; if (JSON.stringify(nf) !== JSON.stringify(a.platformFee || {})) ch.push('commission ' + (nf.type === 'fixed' ? '₱' + nf.value : nf.value + '%')); a.platformFee = nf; }
+    if (ch.length) { appHist(a, who.email, 'Changed ' + ch.join(', ')); await audit(who, 'application.update', appTarget(a), ch.join(', ')); }
     await env.db.put(T.app, a); return { application: a };
   };
   A.adminSaveStaff = async function (p) {
@@ -3545,41 +4139,51 @@ function createCore(env) {
   A.adminListingQueue = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), out = [];
     [['stay', cat.stays], ['unit', cat.rentals.units], ['tour', cat.tours]].forEach(function (k) { k[1].forEach(function (x) { if (x.state === 'review') out.push({ kind: k[0], listing: x, biz: ((cat.businesses || []).filter(function (b) { return b.id === x.bizId; })[0] || {}).name || x.bizId }); }); });
+    (cat.foods || []).forEach(function (F) { if (F.state === 'review') out.push({ kind: 'store', listing: Object.assign({}, F, { id: F.bizId, name: F.storeName }), biz: ((cat.businesses || []).filter(function (b) { return b.id === F.bizId; })[0] || {}).name || F.bizId }); });
     return { queue: out.sort(function (a, b) { return String(a.listing.submitted) < String(b.listing.submitted) ? -1 : 1; }) };
   };
   A.adminReviewListing = async function (p) {
-    var who = await auth(p.token, 'super'), cat = await catalog(true), L = p.kind === 'stay' ? cat.stays : p.kind === 'unit' ? cat.rentals.units : p.kind === 'tour' ? cat.tours : [], it = L.filter(function (x) { return x.id === p.id; })[0];
+    var who = await auth(p.token, 'super'), cat = await catalog(true), L = p.kind === 'stay' ? cat.stays : p.kind === 'unit' ? cat.rentals.units : p.kind === 'tour' ? cat.tours : p.kind === 'store' ? cat.foods : [], it = L.filter(function (x) { return p.kind === 'store' ? x.bizId === p.id : x.id === p.id; })[0];
     if (!it || it.state !== 'review') err('This listing is not waiting for approval.');
-    if (p.approve) { delete it.state; delete it.reviewNote; it.active = true; it.approved = now(); var bz = (cat.businesses || []).filter(function (b) { return b.id === it.bizId; })[0]; if (bz) bz.established = true; }
+    if (p.kind === 'store') it.name = it.storeName;
+    if (p.approve) { delete it.state; delete it.reviewNote; if (p.kind === 'store') { delete it.hidden; it.open = true; } else it.active = true; it.approved = now(); var bz = (cat.businesses || []).filter(function (b) { return b.id === it.bizId; })[0]; if (bz) bz.established = true; }
     else { var note = String(p.note || '').trim().slice(0, 500); if (!note) err('Tell the merchant what to change.'); it.state = 'draft'; it.reviewNote = note; }
-    await env.db.kvPut('catalog', cat);
-    await event('listing', p.approve ? it.name + ' was approved and is now live for customers.' : it.name + ' needs changes before it can go live: ' + it.reviewNote, ['super', 'biz:' + it.bizId], '', it.bizId, ['biz:' + it.bizId], p.approve ? 'Your listing is live' : 'Your listing needs changes', '', who.email);
+    if (p.kind === 'store') delete it.name;
+    await env.db.kvPut('catalog', cat); await listingDecided(who, cat, p.kind, it, !!p.approve, p.approve ? '' : it.reviewNote);
+    var nm = p.kind === 'store' ? it.storeName : it.name;
+    await event('listing', p.approve ? nm + ' was approved and is now live for customers.' : it.name + ' needs changes before it can go live: ' + it.reviewNote, ['super', 'biz:' + it.bizId], '', it.bizId, [], '', '', who.email);   /* the email goes out as a template (listing_live / listing_changes) */
     return { listing: it };
   };
   /* Applications review: approve each document, or ask for it again with a note (emailed to the applicant) */
   var APP_DOCS = { registration: 'DTI / SEC / CDA registration', permit: "Mayor's / business permit", id: "Owner's valid ID" };
   A.adminAppDoc = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
-    if (!APP_DOCS[p.key] || !(a.docs || {})[p.key]) err('That document was not uploaded.');
+    if (!(a.docs || {})[p.key]) err('That document was not uploaded.');
+    if (a.source === 'apply' && p.op === 'again') { if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.'); return Object.assign({ application: a }, await needInfo(who, a, ['doc:' + p.key], p.note)); }
+    var dl = await docLabel(p.key);
     if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
     var note = String(p.note || '').trim().slice(0, 300); if (p.op === 'again' && !note) err('Tell the applicant what is wrong with the document.');
     if (['ok', 'again'].indexOf(p.op) < 0) err('Unknown choice.');
     a.docReview = a.docReview || {}; a.docReview[p.key] = { status: p.op, note: p.op === 'again' ? note : '', at: now(), by: who.email };
     if (p.op === 'again') { a.status = 'Changes requested'; a.changeNote = note; }
-    a.updated = now(); await env.db.put(T.app, a);
-    await event('admin', (who.name || 'Super Admin') + (p.op === 'ok' ? ' approved ' : ' asked again for ') + APP_DOCS[p.key] + ' of ' + a.businessName + (note ? '. Reason: ' + note : ''), ['super'], '', '', [], '', '', who.email);
-    if (p.op === 'again') { try { await env.mail(a.email, 'Please upload your ' + APP_DOCS[p.key] + ' again - ' + a.businessName, 'Hi ' + (a.contactName || '') + ',\n\nWe checked your application for ' + a.businessName + '. Please upload your ' + APP_DOCS[p.key] + ' again:\n\n' + note + '\n\nSign in to the Merchant app to upload it and send your application again.\n\nTara Romblon'); } catch (x) { } }
+    a.updated = now(); appHist(a, who.email, (p.op === 'ok' ? 'Document checked: ' : 'Asked again for: ') + dl + (note ? ' (' + note + ')' : '')); await env.db.put(T.app, a);
+    await audit(who, p.op === 'ok' ? 'application.doc_ok' : 'application.doc_again', appTarget(a), dl + (note ? ' | ' + note : ''));
+    await event('admin', (who.name || 'Super Admin') + (p.op === 'ok' ? ' approved ' : ' asked again for ') + dl + ' of ' + a.businessName + (note ? '. Reason: ' + note : ''), ['super'], '', '', [], '', '', who.email);
+    if (p.op === 'again') { try { await env.mail(a.email, 'Please upload your ' + dl + ' again - ' + a.businessName, 'Hi ' + (a.contactName || '') + ',\n\nWe checked your application for ' + a.businessName + '. Please upload your ' + dl + ' again:\n\n' + note + '\n\nSign in to the Merchant app to upload it and send your application again.\n\nTara Romblon'); } catch (x) { } }
     return { application: a };
   };
   /* request changes (the applicant edits and sends again) or reject, always with a note */
   A.adminAppDecide = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a || a.appType === 'rider') err('Application not found.');
     if (['Approved', 'Rejected'].indexOf(a.status) >= 0) err('This application was already decided.');
+    if (a.source === 'apply' && p.op === 'changes') return Object.assign({ application: a }, await needInfo(who, a, p.items, p.note));
+    if (a.source === 'apply' && p.op === 'reject') return await A.adminAppReject({ token: p.token, id: p.id, reason: p.reason || 'Other', note: p.note, canReapply: p.canReapply });
     var note = String(p.note || '').trim().slice(0, 1000); if (!note) err('Write a note to the applicant.');
     if (p.op === 'changes') { a.status = 'Changes requested'; a.changeNote = note; }
     else if (p.op === 'reject') { a.status = 'Rejected'; a.rejectNote = note; }
     else err('Unknown choice.');
-    a.updated = now(); a.decidedBy = who.email; await env.db.put(T.app, a);
+    a.updated = now(); a.decidedBy = who.email; appHist(a, who.email, (p.op === 'reject' ? 'Rejected: ' : 'Asked for changes: ') + note); await env.db.put(T.app, a);
+    await audit(who, p.op === 'reject' ? 'application.reject' : 'application.changes', appTarget(a), note);
     await event('admin', (who.name || 'Super Admin') + (p.op === 'reject' ? ' rejected ' : ' asked for changes to ') + 'the application of ' + a.businessName + '. Reason: ' + note, ['super'], '', '', [], '', '', who.email);
     try { await env.mail(a.email, (p.op === 'reject' ? 'About your application - ' : 'Changes needed on your application - ') + a.businessName, 'Hi ' + (a.contactName || '') + ',\n\n' + (p.op === 'reject' ? 'Thank you for applying to list ' + a.businessName + ' on Tara Romblon. We are not able to approve it at this time:\n\n' : 'We checked your application for ' + a.businessName + '. Please update the following and send it again from the Merchant app:\n\n') + note + '\n\nTara Romblon'); } catch (x) { }
     return { application: a };
@@ -3587,7 +4191,7 @@ function createCore(env) {
   A.adminApproveApplication = async function (p) {
     var who = await auth(p.token, 'super'), a = await env.db.get(T.app, p.id); if (!a) err('Application not found.');
     if (a.status === 'Approved') err('Already approved.');
-    if (a.appType !== 'rider' && a.selfServe) { var notOk = Object.keys(a.docs || {}).filter(function (k) { return APP_DOCS[k] && a.docs[k] && !((a.docReview || {})[k] && a.docReview[k].status === 'ok'); }); if (notOk.length) err('Approve every document first: ' + notOk.map(function (k) { return APP_DOCS[k]; }).join(', ') + '.'); }
+    if (a.appType !== 'rider' && a.selfServe) { var notOk = Object.keys(a.docs || {}).filter(function (k) { return a.docs[k] && !((a.docReview || {})[k] && a.docReview[k].status === 'ok'); }); if (notOk.length) { var nl = []; for (var q = 0; q < notOk.length; q++) nl.push(await docLabel(notOk[q])); err('Approve every document first: ' + nl.join(', ') + '.'); } }
     if (a.appType === 'rider') {
       var e = a.email, all = await staffAll(), ex = all.filter(function (s) { return s.email === e; })[0];
       if (ex && ex.role !== 'rider') err(e + ' already has a ' + (Rules.ROLE_LABEL[ex.role] || ex.role) + ' account.');
@@ -3600,10 +4204,13 @@ function createCore(env) {
       await event('application', 'Rider approved: ' + a.name, ['super', 'rider:' + e], '', '', ['rider:' + e], 'You are now a delivery rider', 'Hi ' + a.name + ',\n\nYour rider application is approved. Sign in to the Rider app with ' + e + ' and the password you created to start receiving deliveries.' + (env.siteUrl ? '\n\n' + modUrl('rider') : ''), who.email);
       return { rider: adminStaff(rec) };
     }
+    if (a.addTo) return await approveAddCategory(who, a);   /* an existing business adds a category: no new business or account */
     var cat = await catalog(true), bid = slug(p.bizId || a.businessName) || env.uuid().slice(0, 8);
     if (cat.businesses.some(function (b) { return b.id === bid; })) err('Business ID "' + bid + '" is already used. Choose another.');
     var type = Rules.BIZ_TYPES.map(function (t) { return t[0]; }).indexOf(p.type) >= 0 ? p.type : 'Stay';
     var pf = p.platformFee || a.platformFee || { type: 'percent', value: 10 }; pf = { type: pf.type === 'fixed' ? 'fixed' : 'percent', value: Math.max(0, +pf.value || 0) };
+    if (a.source === 'apply' && !payoutText(p.payoutSchedule)) err('Choose the payout schedule.');
+    if (pf.type === 'percent' && pf.value > 50) err('Commission looks too high (over 50%).');
     var mgrEmail = low(p.managerEmail || a.email), staff = await staffAll();
     if (!validEmail(mgrEmail)) err('Enter a valid Merchant Admin email.');
     var existing = staff.filter(function (s) { return s.email === mgrEmail; })[0];
@@ -3621,10 +4228,12 @@ function createCore(env) {
     if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
     else await env.db.put(T.staff, setAccess({ id: mgrEmail, email: mgrEmail, name: str(p.managerName || a.contactName, 80), phone: a.phone || '', tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: 'manager' }]));
     if (a.bank) await savePayee('biz:' + bid, a.bank);
-    a.status = 'Approved'; a.platformFee = pf; a.bizId = bid; a.decided = now(); a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as ' + bid; await env.db.put(T.app, a);
-    await event('application', 'Business approved: ' + a.businessName + ' (' + type + ')', ['super', 'biz:' + bid], '', bid, ['biz:' + bid], 'Welcome to ' + ((cat.business && cat.business.name) || 'Tara Romblon'),
+    a.status = 'Approved'; a.platformFee = pf; a.bizId = bid; a.decided = now(); a.decidedBy = who.email; a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as ' + bid; appHist(a, who.email, 'Approved as ' + bid + ' (commission ' + (pf.type === 'fixed' ? '₱' + pf.value : pf.value + '%') + ')'); await env.db.put(T.app, a);
+    await audit(who, 'application.approve', appTarget(a), 'Business ' + bid + ', Merchant Admin ' + mgrEmail + ', commission ' + (pf.type === 'fixed' ? '₱' + pf.value : pf.value + '%'));
+    var inv = a.source === 'apply' ? await afterApprove(who, a, cat, bid, pf, p.payoutSchedule) : {};
+    await event('application', 'Business approved: ' + a.businessName + ' (' + type + ')', ['super', 'biz:' + bid], '', bid, a.source === 'apply' ? [] : ['biz:' + bid], 'Welcome to ' + ((cat.business && cat.business.name) || 'Tara Romblon'),
       'Hi ' + (a.contactName || '') + ',\n\n' + a.businessName + ' is approved. Sign in to the Merchant app with ' + mgrEmail + ' to manage your listings, prices and bookings.' + (env.siteUrl ? '\n\n' + modUrl('merchant') : ''), who.email);
-    return { bizId: bid, catalog: cat };
+    return Object.assign({ bizId: bid, catalog: cat }, inv);
   };
   /* Payouts: net = non-cash collected for the party − platform fees − cash they kept, ± adjustment */
   A.adminPayout = async function (p) {
@@ -3732,6 +4341,7 @@ function createCore(env) {
   return {
     icsFeed: icsFeed,
     dailyMails: dailyMails,
+    resendEvent: resendEvent, sendMail: sendMail, _tokens: { make: makeToken, check: checkToken, use: useToken },
     handle: async function (action, p) { var h = A[action]; if (!h) err('Unknown action: ' + action); reqBiz = String((p && p.biz) || ''); return await h(p || {}); },
     /* Confirms HitPay payments found by the webhook or the daily check, and expires unpaid online bookings after 60 minutes */
     paymentWebhook: async function (ref) { var cb = await changeByRef(ref); if (cb) return await changePaid(cb); var bs = (await allBookings()).filter(function (b) { return b.group === ref || b.ref === ref; }); if (bs.length) return await checkHitpay(bs[0].group); return false; },
