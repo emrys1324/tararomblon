@@ -59,8 +59,22 @@ var Pricing = {
     return cat;
   },
 
-  /* Stay: rate per night × nights between check-in and check-out */
-  stay: function (cat, l) {
+  /* Stay: the nightly price for each night (per-date price, else weekend price, else the nightly rate) + extra guests,
+     a length-of-stay or early-bird / last-minute discount (the best one applies), the listing promo, then the cleaning fee.
+     It also enforces the listing's availability rules (min / max nights, advance notice, booking window, check-in days). */
+  stayNight: function (st, d) { var P = st.pricing || {}, dates = P.dates || {}, dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(Pricing.dayNum(d) * 864e5).getUTCDay()];
+    if (+dates[d] > 0) return +dates[d]; if (+P.weekend > 0 && (P.weekendDays || ['fri', 'sat']).indexOf(dow) >= 0) return +P.weekend; return +st.rate; },
+  stayRules: function (st, l, today) {
+    var A = st.avail || {}, n = Pricing.dayNum(l.checkout) - Pricing.dayNum(l.checkin), t = today || Pricing.phDate(), ahead = Pricing.dayNum(l.checkin) - Pricing.dayNum(t);
+    if (+A.minNights > 1 && n < +A.minNights) return 'This stay needs at least ' + A.minNights + ' nights.';
+    if (+A.maxNights > 0 && n > +A.maxNights) return 'This stay allows at most ' + A.maxNights + ' nights.';
+    if (+A.noticeDays > 0 && ahead < +A.noticeDays) return 'Book at least ' + A.noticeDays + ' day' + (+A.noticeDays > 1 ? 's' : '') + ' before check-in.';
+    if (+A.windowMonths > 0 && ahead > Math.round(+A.windowMonths * 30.5)) return 'You can book up to ' + A.windowMonths + ' month' + (+A.windowMonths > 1 ? 's' : '') + ' ahead.';
+    var days = A.checkinDays || [], dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(Pricing.dayNum(l.checkin) * 864e5).getUTCDay()];
+    if (days.length && days.indexOf(dow) < 0) return 'Check-in is only on ' + days.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(', ') + '.';
+    return '';
+  },
+  stay: function (cat, l, today) {
     var st = Pricing.find(cat.stays, l.itemId);
     if (!st || !st.active) return { error: 'This accommodation is not available.' };
     if (!l.checkin || !l.checkout) return { error: 'Choose check-in and check-out dates.' };
@@ -68,8 +82,20 @@ var Pricing = {
     if (!(n >= 1)) return { error: 'Check-out must be at least one day after check-in.' };
     var g = +l.guests || 0;
     if (g < 1 || g > +st.maxGuests) return { error: 'Guests must be between 1 and ' + st.maxGuests + '.' };
-    var pr = Pricing.promo(st), list = n * +st.rate, total = Pricing.off(list, pr);
-    return { ok: true, type: 'stay', bizId: st.bizId || 'hiraya', itemId: st.id, label: st.name, start: l.checkin, end: l.checkout, nights: n, rate: +st.rate, guests: g, promoPct: pr, listTotal: list, total: total, deposit: +st.deposit || 0 };
+    var rule = Pricing.stayRules(st, l, today); if (rule) return { error: rule };
+    var P = st.pricing || {}, nightly = [], list = 0;
+    for (var i = 0; i < n; i++) { var d = new Date((Pricing.dayNum(l.checkin) + i) * 864e5).toISOString().slice(0, 10), r = Pricing.stayNight(st, d); nightly.push({ date: d, rate: r }); list += r; }
+    var extraN = +P.extraAfter > 0 && +P.extraGuestFee > 0 ? Math.max(0, g - +P.extraAfter) : 0, extra = extraN * +P.extraGuestFee * n;
+    /* discounts: the best of weekly / monthly, early bird and last minute (TODO: confirm whether they should stack) */
+    var t = today || Pricing.phDate(), ahead = Pricing.dayNum(l.checkin) - Pricing.dayNum(t), cands = [];
+    if (n >= 28 && +P.monthlyPct > 0) cands.push(['Monthly stay discount', +P.monthlyPct]); else if (n >= 7 && +P.weeklyPct > 0) cands.push(['Weekly stay discount', +P.weeklyPct]);
+    if (P.earlyBird && +P.earlyBird.pct > 0 && ahead >= +P.earlyBird.days) cands.push(['Early-bird discount', +P.earlyBird.pct]);
+    if (P.lastMinute && +P.lastMinute.pct > 0 && ahead <= +P.lastMinute.days) cands.push(['Last-minute discount', +P.lastMinute.pct]);
+    var best = cands.sort(function (a, b) { return b[1] - a[1]; })[0] || null, sub = list + extra, discAmt = best ? Pricing.round(sub * Math.min(90, best[1]) / 100) : 0;
+    var pr = Pricing.promo(st), afterDisc = sub - discAmt, promoed = Pricing.off(afterDisc, pr), cleaning = Math.max(0, +P.cleaningFee || 0);
+    var total = Pricing.round(promoed + cleaning), avg = Pricing.round(list / n);
+    return { ok: true, type: 'stay', bizId: st.bizId || 'hiraya', itemId: st.id, label: st.name, start: l.checkin, end: l.checkout, nights: n, rate: avg, nightly: nightly, guests: g, extraGuests: extraN, extraFee: Pricing.round(extra),
+      discount: best ? { name: best[0], pct: best[1], amount: discAmt } : null, promoPct: pr, cleaningFee: cleaning, listTotal: Pricing.round(sub + cleaning), total: total, deposit: +st.deposit || 0 };
   },
 
   /* where a rental shop's units are picked up and returned (Merchant → Settings → Business); falls back to the shop address */

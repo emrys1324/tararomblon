@@ -4,6 +4,15 @@
    Nothing here is saved by itself: the upgraded shape is written the next time the catalog is saved. */
 var Listings = {
   V: 2,
+  /* amenity groups (stays): [key, English label]; the traveller page groups them the same way */
+  AMEN: [['Essentials', [['wifi', 'Wi-Fi'], ['aircon', 'Air-conditioning'], ['fan', 'Electric fan'], ['hotshower', 'Hot shower'], ['kitchen', 'Kitchen'], ['fridge', 'Refrigerator'], ['linens', 'Towels and bed sheets'], ['toiletries', 'Toiletries'], ['tv', 'TV'], ['workspace', 'Work desk']]],
+    ['Standout', [['pool', 'Swimming pool'], ['seaview', 'Sea view'], ['garden', 'Garden'], ['bbq', 'Grill / BBQ area'], ['hammock', 'Hammock'], ['balcony', 'Balcony or terrace'], ['breakfast', 'Breakfast included']]],
+    ['Island living', [['beachfront', 'Beachfront'], ['generator', 'Backup power / generator'], ['watertank', 'Water tank (water during interruptions)'], ['boattransfer', 'Boat transfer can be arranged'], ['pickup', 'Port pick-up'], ['parking', 'Free parking'], ['pets', 'Pets allowed']]]],
+  SAFETY: [['smokealarm', 'Smoke alarm'], ['extinguisher', 'Fire extinguisher'], ['firstaid', 'First aid kit'], ['coalarm', 'Carbon monoxide alarm']],
+  SAFETY_NOTES: [['water', 'Near water with no lifeguard'], ['heights', 'Heights without railings'], ['pool', 'Pool without a gate or lock'], ['animals', 'Pets or farm animals on the property'], ['cameras', 'Security cameras outside']],
+  ROOMS: ['Bedroom', 'Bathroom', 'Living area', 'Kitchen', 'Exterior', 'View', 'Pool', 'Other'],
+  BEDS: [['double', 'Double'], ['queen', 'Queen'], ['king', 'King'], ['single', 'Single'], ['bunk', 'Bunk bed'], ['sofa', 'Sofa bed'], ['floor', 'Floor mattress']],
+  amenLabel: function (k) { for (var i = 0; i < Listings.AMEN.length; i++) for (var j = 0; j < Listings.AMEN[i][1].length; j++) if (Listings.AMEN[i][1][j][0] === k) return Listings.AMEN[i][1][j][1]; return ''; },
   STAY_RULE_KEYS: { nosmoking: 'smoking', nopets: 'pets', noparties: 'events' },
   /* business defaults a listing uses unless it has its own (decision: cancellation policy is set per listing / per package) */
   bizDefaults: function (z) {
@@ -18,7 +27,7 @@ var Listings = {
     st.text = st.text || { space: '', access: '', notes: '' };
     st.property = st.property || { kind: st.propertyType === 'Room' || st.propertyType === 'Hostel bed' ? (st.propertyType === 'Hostel bed' ? 'shared' : 'private') : 'entire', floors: '', yearBuilt: '' };
     st.pricing = st.pricing || { weekend: '', weekendDays: ['fri', 'sat'], extraGuestFee: '', extraAfter: '', cleaningFee: '', weeklyPct: '', monthlyPct: '', earlyBird: null, lastMinute: null, dates: {} };
-    st.avail = st.avail || { minNights: D.minNights, maxNights: '', noticeDays: 0, prepNights: 0, windowMonths: 12, checkinDays: [] };
+    st.avail = st.avail || { minNights: D.minNights, maxNights: '', noticeDays: 0, prepNights: 0, windowMonths: '', checkinDays: [] };   /* no booking window until the host sets one (old listings keep working) */
     st.booking = st.booking || { mode: st.instantBook === false ? 'request' : 'instant', needPhone: true, needId: true };
     st.rules = st.rules || { pets: keys.indexOf('nopets') >= 0 ? 'no' : '', events: keys.indexOf('noparties') >= 0 ? 'no' : '', smoking: keys.indexOf('nosmoking') >= 0 ? 'no' : '', quiet: keys.indexOf('quiet') >= 0 ? { from: '22:00', to: '06:00' } : null,
       visitors: '', photography: '', custom: rulesText.filter(function (x) { return !/^(No smoking inside|No pets|No parties or events|Quiet hours 10 PM to 6 AM)$/.test(x); }), checkinFrom: st.checkInTime || D.checkinFrom, checkinTo: D.checkinTo, checkout: st.checkOutTime || D.checkout };

@@ -51,7 +51,9 @@ function emptyTown(what) {
 }
 const saveCart = () => { store('tr3_cart', cart); renderBadges(); };
 const cartRange = x => { if (x.type === 'stay') return [x.checkin, x.checkout]; if (x.type === 'tour') { const q = Pricing.tour(CAT, x); return q.ok ? [q.start, q.end] : ['', '']; } return [x.start, x.end]; };
-const isBusy = (type, id, a, b) => BUSY.some(x => x.type === type && x.itemId === id && a < x.end && b > x.start) ||
+/* a stay's preparation time keeps nights free before and after each booking */
+const prepOf = (type, id) => type === 'stay' ? Math.max(0, Math.min(7, +(((CAT.stays.find(s => s.id === id) || {}).avail || {}).prepNights || 0))) : 0;
+const isBusy = (type, id, a, b) => BUSY.some(x => { const pn = prepOf(type, id); return x.type === type && x.itemId === id && a < (pn && !x.blocked && !x.ext ? addDays(x.end, pn) : x.end) && b > (pn && !x.blocked && !x.ext ? addDays(x.start, -pn) : x.start); }) ||
   cart.booking.some(x => { if (x.type !== type || x.itemId !== id) return false; const r = cartRange(x); return a < r[1] && b > r[0]; });
 
 async function loadCatalog() {

@@ -476,6 +476,7 @@
       var R = st.rules || {}; b.rulesSnapshot = { checkinFrom: R.checkinFrom || st.checkInTime || '', checkinTo: R.checkinTo || '', checkout: R.checkout || st.checkOutTime || '', houseRules: st.houseRules || '', custom: (R.custom || []).slice(0, 20) }; }
     if (b.kind === 'tour') { var t = Pricing.find(cat.tours, l.itemId); if (!t) return; b.policySnapshot = Policy.snapshot('tour', Policy.ofTour(t, l.pkg), at); }
   }
+  function dayPlus(d, n) { var x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) + String(d).slice(10); }
   async function createBooking(who, p) {
     var me = who.rec, cat = await catalog(true), st = settings(cat);
     if (!me.name || !me.phone) err('Please complete your profile first.');
@@ -528,7 +529,8 @@
       var bz = await busy();
       all.lines.forEach(function (l) {
         bz.forEach(function (x) { if (l.type === 'tour' && !x.ext && !x.blocked) return;   /* tours share seats (checked below); a date taken on a connected calendar still blocks them */
-          if (x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start) err(l.label + ' is already booked for those dates. Please choose other dates.'); });
+          var pn = l.type === 'stay' && !x.blocked && !x.ext ? Math.max(0, Math.min(7, +((((cat.stays.filter(function (s0) { return s0.id === l.itemId; })[0] || {}).avail) || {}).prepNights || 0))) : 0;   /* the host's preparation nights around each booking */
+          if (x.type === l.type && x.itemId === l.itemId && l.start < (pn ? dayPlus(x.end, pn) : x.end) && l.end > (pn ? dayPlus(x.start, -pn) : x.start)) err(l.label + ' is already booked for those dates' + (pn ? ' (including the host\'s preparation time)' : '') + '. Please choose other dates.'); });
         if (l.type === 'stay' && l.start < env.today()) err('Check-in date has passed.');
         if (l.type === 'tour' && l.start.slice(0, 10) < env.today()) err('That date has passed.');
         if (l.type === 'tour') { var zt = biz(cat, l.bizId), TR = Rules.tourRules(zt), mins = (Date.parse(l.start + ':00+08:00') - Date.now()) / 6e4;

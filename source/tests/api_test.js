@@ -2538,7 +2538,54 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const C = cat(); C.settings = Object.assign({}, C.settings, { listingReview: true });
     const pr = await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'title', data: { name: 'BEST ROOM EVER', desc: 'A bright garden room 3 minutes from Poctoy beach, with breakfast and a hammock.' } }, L));
     assert(pr.pending && st().name === 'Garden room with sea view' && st().pending.title.data.name === 'BEST ROOM EVER', 're-review on: the change waits, the live listing keeps the approved title');
-    C.settings.listingReview = false; delete st().pending;
+    cat().settings.listingReview = false; delete st().pending;
+  }
+  console.log('Stays: every section, pricing (weekend, per-date, fees, discounts), availability rules, preparation time');
+  { const L = { token: (await ok('merchantLogin', { email: 'lia@poctoy.ph', password: 'poctoy2026' })).token, biz: 'lia-homestay' }, sid = 'lia-homestay', cat = () => DB.kv.find(k => k.key === 'catalog').value, st = () => cat().stays.find(x => x.id === sid);
+    const sv = (section, data) => ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section, data }, L)), bad = (section, data, re) => fails('mSaveSection', Object.assign({ kind: 'stay', id: sid, section, data }, L), re);
+    const P = st().photos.slice(); await bad('photos', { photos: P.slice(0, 3).map(u => ({ url: u, room: 'Bedroom' })) }, /at least 5/);
+    await sv('photos', { photos: P.slice(1).concat(P.slice(0, 1)).map((u, i) => ({ url: u, room: i ? 'Bedroom' : 'View', caption: i ? '' : 'Sunset from the porch' })).concat([{ url: 'http://evil.example/x.jpg', room: 'Bedroom' }]) });
+    assert(st().photo === P[1] && st().photosByRoom[0].room === 'View' && st().photosByRoom[0].caption === 'Sunset from the porch' && st().photos.length === P.length, 'photo tour: order (cover = first), rooms and captions; bad links dropped');
+    await bad('property', { propertyType: 'Room', kind: 'castle' }, /whole place/); await sv('property', { propertyType: 'Cottage', kind: 'entire', floors: 1, yearBuilt: 2019 });
+    await sv('rooms', { maxGuests: 4, bedrooms: 1, beds: 2, baths: 1, bedsDetail: [{ room: 'Bedroom 1', beds: [{ type: 'queen', n: 1 }, { type: 'sofa', n: 1 }, { type: 'throne', n: 1 }] }], bathsDetail: { private: 1 } });
+    assert(st().propertyType === 'Cottage' && st().property.yearBuilt === 2019 && st().maxGuests === 4 && st().bedsDetail[0].beds.length === 2 && st().bathsDetail.private === 1, 'property type and rooms & beds saved (unknown bed type ignored)');
+    await bad('amenities', { amen: ['nope'] }, /at least one/); await sv('amenities', { amen: ['wifi', 'generator', 'watertank', 'boattransfer', 'wifi'] });
+    assert(st().amenities === 'Wi-Fi, Backup power / generator, Water tank (water during interruptions), Boat transfer can be arranged', 'amenities in groups, including island living');
+    await bad('location', { town: 'Odiongan', barangay: 'Poctoy', lat: 14.6, lng: 121 }, /must be in Romblon/);
+    await sv('location', { town: 'Odiongan', barangay: 'Poctoy', street: 'Sitio Ilaya', lat: 12.395, lng: 121.98, exactAfterBooking: true, gettingAround: 'Tricycle from the port: 15 minutes, about ₱80.' });
+    assert(st().location === 'Sitio Ilaya, Poctoy, Odiongan' && st().place.exactAfterBooking && st().place.lat === 12.395, 'location: address, pin, exact location after booking, getting around');
+    await bad('rules', { checkinFrom: 'noon', checkout: '11:00 AM' }, /check-in and check-out/);
+    await sv('rules', { pets: 'no', events: 'no', smoking: 'no', quietOn: true, quietFrom: '21:00', quietTo: '06:00', custom: ['Rinse sand off before entering'], checkinFrom: '3:00 PM', checkout: '11:00 AM' });
+    assert(/No smoking\nNo pets\nNo parties or events\nQuiet hours 21:00 to 06:00\nRinse sand off/.test(st().houseRules) && st().checkInTime === '3:00 PM', 'house rules: structured + custom, readable text kept for older screens');
+    await bad('safety', { notes: ['cameras'] }, /where the security cameras/); await sv('safety', { devices: ['smokealarm', 'firstaid'], notes: ['water', 'cameras'], cameras: 'Gate and parking, not inside' });
+    await sv('access', { stepFree: true, groundFloor: true });
+    assert(st().safety.devices.length === 2 && st().safety.cameras && st().access.stepFree, 'guest safety and accessibility saved');
+    /* pricing */
+    const nextDow = (dow, from) => { for (let i = from; i < from + 14; i++) { const d = ph(i); if (new Date(d + 'T00:00:00Z').getUTCDay() === dow) return i; } };
+    const fri = nextDow(5, 20), dPrice = ph(fri + 7);
+    await bad('pricing', { rate: 50 }, /nightly price/); await bad('pricing', { rate: 1900, extraGuestFee: 300 }, /after how many guests/);
+    await sv('pricing', { rate: 1900, weekend: 2500, weekendDays: ['fri', 'sat'], extraGuestFee: 300, extraAfter: 2, cleaningFee: 500, weeklyPct: 10, monthlyPct: 20, earlyBird: { days: 60, pct: 8 }, lastMinute: { days: 2, pct: 15 }, dates: { [dPrice]: 3000, '2020-01-01': 999 } });
+    const C = JSON.parse(JSON.stringify(cat())); C.stays.find(x => x.id === sid).active = true;
+    let q = Pricing.stay(C, { itemId: sid, checkin: ph(fri - 1), checkout: ph(fri + 2), guests: 2 }, ph(0));   /* Thu, Fri, Sat nights */
+    assert(q.nightly.map(n => n.rate).join() === '1900,2500,2500' && q.cleaningFee === 500 && q.total === 6900 + 500 && !q.discount, 'weekend nights (Fri, Sat) at the weekend price, + cleaning fee: ₱7,400');
+    q = Pricing.stay(C, { itemId: sid, checkin: ph(fri - 1), checkout: ph(fri + 2), guests: 4 }, ph(0));
+    assert(q.extraGuests === 2 && q.extraFee === 1800 && q.total === 6900 + 1800 + 500, 'extra guests: 2 × ₱300 × 3 nights');
+    q = Pricing.stay(C, { itemId: sid, checkin: ph(fri + 7), checkout: ph(fri + 8), guests: 2 }, ph(0)); assert(q.nightly[0].rate === 3000, 'a price set for one date wins');
+    q = Pricing.stay(C, { itemId: sid, checkin: ph(70), checkout: ph(77), guests: 2 }, ph(0)); assert(q.discount && q.discount.name === 'Weekly stay discount' && q.discount.pct === 10, 'a week booked 70 days ahead: the best discount applies (weekly 10% beats early bird 8%)');
+    q = Pricing.stay(C, { itemId: sid, checkin: ph(1), checkout: ph(2), guests: 2 }, ph(0)); assert(q.discount && q.discount.name === 'Last-minute discount' && q.total === Math.round((q.nightly[0].rate * 0.85) * 100) / 100 + 500, 'last-minute discount for tomorrow');
+    assert(!Object.keys(st().pricing.dates).includes('2020-01-01'), 'past date prices are dropped');
+    /* availability rules */
+    await bad('avail', { minNights: 3, maxNights: 2 }, /less than the minimum/);
+    await sv('avail', { minNights: 2, maxNights: 14, noticeDays: 2, prepNights: 1, windowMonths: 6, checkinDays: ['fri', 'sat'] });
+    const C2 = JSON.parse(JSON.stringify(cat())); C2.stays.find(x => x.id === sid).active = true; const at = (a, b) => Pricing.stay(C2, { itemId: sid, checkin: ph(a), checkout: ph(b), guests: 2 }, ph(0)).error || '';
+    assert(/at least 2 nights/.test(at(fri, fri + 1)) && /at most 14/.test(at(fri, fri + 15)) && /at least 2 days before/.test(at(1, 3)) && /up to 6 months/.test(at(fri + 210, fri + 212)) && /only on Fri, Sat/.test(at(fri - 1, fri + 2)) && at(fri, fri + 2) === '', 'minimum / maximum nights, advance notice, booking window and check-in days are enforced');
+    /* preparation time: one night before and after each booking stays free */
+    await sv('avail', { minNights: 1, prepNights: 1 });
+    const bk = DB.bookings.map(x => x.data).find(b => b.kind === 'stay' && b.lines[0].itemId === sid && Rules.FREE.indexOf(b.status) < 0 && b.lines[0].start >= ph(0));
+    if (bk) { const end = bk.lines[0].end, r = await api('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'stay', itemId: sid, checkin: end, checkout: ph(Math.round((Date.parse(end) - Date.parse(ph(0))) / 864e5) + 2), guests: 2 }] });
+      assert(!r.ok && /preparation time/.test(r.error), 'checking in the day the last guest leaves is blocked by the preparation night'); }
+    else console.log('  (no upcoming booking to test preparation time against)');
+    await sv('avail', { minNights: 1, noticeDays: 0, prepNights: 0, windowMonths: '', checkinDays: [] });
   }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });
