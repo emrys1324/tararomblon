@@ -184,7 +184,15 @@ kv weather: [{ id, date, scope: listing|town|province, target, reason, by, at, a
 
 **Total: about 11–12 sessions.** Each step ends with tests, screenshots and a pushed draft branch; nothing is deployed without your go-ahead.
 
-## 6. Decisions I need from you
+## 6. Decisions (answered)
+
+1. Paid stays can be cancelled in the app with the policy's refund: **yes**.
+2. Tour policy: **per package**. Each existing package gets a copy of its business's current policy as its own setting; there is no shared "business default" link for tours.
+3. Admin re-review of edits: **off at launch** (the platform switch exists, default off).
+4. Room types with room counts: **later** (not in this build).
+5. Senior / PWD prices: **set by merchants** (no automatic 20%).
+
+### Original questions
 
 1. **Stay refunds for paid bookings.** Today, a paid stay can't be cancelled in the app. With the engine, guests can cancel and get the policy's refund, as a refund request to your team or via HitPay refund like tours. OK to turn this on for stays?
 2. **Existing tour businesses** use one business-wide policy. Should their current choice become the default for every package (my suggestion), or do you want to set each package?

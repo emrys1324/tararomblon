@@ -1,0 +1,60 @@
+/* ===== Listing settings v2 (Stays and Things to do): the shape every per-listing setting lives in =====
+   Shared by the server and the browser (like rules.js). migrate() upgrades a catalog in place on every load:
+   it only ADDS fields (old fields stay, so older screens keep working) and it is idempotent (v: 2 marks done).
+   Nothing here is saved by itself: the upgraded shape is written the next time the catalog is saved. */
+var Listings = {
+  V: 2,
+  STAY_RULE_KEYS: { nosmoking: 'smoking', nopets: 'pets', noparties: 'events' },
+  /* business defaults a listing uses unless it has its own (decision: cancellation policy is set per listing / per package) */
+  bizDefaults: function (z) {
+    var d = Object.assign({ checkinFrom: '2:00 PM', checkinTo: '', checkout: '12:00 NN', minNights: 1, stayPolicy: 'moderate', tourPolicy: 'moderate' }, (z && z.defaults) || {});
+    if (z && z.cancelPolicy && !(z.defaults && z.defaults.tourPolicy)) d.tourPolicy = z.cancelPolicy === 'strict' ? 'firm' : z.cancelPolicy;   /* old Strict = new Firm */
+    return d;
+  },
+  policyRef: function (old) { return { preset: old === 'strict' ? 'firm' : (['flexible', 'moderate', 'firm', 'nonrefundable'].indexOf(old) >= 0 ? old : 'moderate') }; },
+  stay: function (st, z) {
+    if (st.v >= Listings.V) return false;
+    var D = Listings.bizDefaults(z), keys = st.ruleKeys || [], rulesText = String(st.houseRules || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+    st.text = st.text || { space: '', access: '', notes: '' };
+    st.property = st.property || { kind: st.propertyType === 'Room' || st.propertyType === 'Hostel bed' ? (st.propertyType === 'Hostel bed' ? 'shared' : 'private') : 'entire', floors: '', yearBuilt: '' };
+    st.pricing = st.pricing || { weekend: '', weekendDays: ['fri', 'sat'], extraGuestFee: '', extraAfter: '', cleaningFee: '', weeklyPct: '', monthlyPct: '', earlyBird: null, lastMinute: null, dates: {} };
+    st.avail = st.avail || { minNights: D.minNights, maxNights: '', noticeDays: 0, prepNights: 0, windowMonths: 12, checkinDays: [] };
+    st.booking = st.booking || { mode: st.instantBook === false ? 'request' : 'instant', needPhone: true, needId: true };
+    st.rules = st.rules || { pets: keys.indexOf('nopets') >= 0 ? 'no' : '', events: keys.indexOf('noparties') >= 0 ? 'no' : '', smoking: keys.indexOf('nosmoking') >= 0 ? 'no' : '', quiet: keys.indexOf('quiet') >= 0 ? { from: '22:00', to: '06:00' } : null,
+      visitors: '', photography: '', custom: rulesText.filter(function (x) { return !/^(No smoking inside|No pets|No parties or events|Quiet hours 10 PM to 6 AM)$/.test(x); }), checkinFrom: st.checkInTime || D.checkinFrom, checkinTo: D.checkinTo, checkout: st.checkOutTime || D.checkout };
+    st.safety = st.safety || { devices: [], notes: [], cameras: '' };
+    st.access = st.access || { stepFree: false, wideDoors: false, groundFloor: false, accessibleBath: false, photos: [] };
+    st.place = st.place || { barangay: '', lat: null, lng: null, exactAfterBooking: true, gettingAround: '' };
+    st.photosByRoom = st.photosByRoom || [];
+    st.policy = st.policy || { preset: D.stayPolicy };
+    st.listing = st.listing || (st.state === 'hidden' ? 'unlisted' : 'listed');
+    st.v = Listings.V; return true;
+  },
+  tour: function (t, z) {
+    if (t.v >= Listings.V) return false;
+    var D = Listings.bizDefaults(z), pol = z && z.cancelPolicy ? Listings.policyRef(z.cancelPolicy) : { preset: D.tourPolicy };
+    var sched = function (o) { return { days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], times: String(t.times || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean), seats: +t.seats || +(o && o.maxPax) || +t.maxPax || 10, cutoffH: '', aheadM: '', blackout: [] }; };
+    t.activityType = t.activityType || ''; t.difficulty = t.difficulty || ''; t.groupType = t.groupType || (t.rateUnit === 'group' ? 'private' : 'joiner');
+    t.highlights = t.highlights || []; t.video = t.video || '';
+    /* itinerary stops: keep {time, text} for older screens, add the v2 fields */
+    t.itinerary = (t.itinerary || []).map(function (s, i) { return Object.assign({ id: 'st' + (i + 1), type: 'activity', title: s.text || s.title || '', durationMin: '', desc: '', photo: '' }, s, { text: s.text || s.title || '' }); });
+    t.inclusions = t.inclusions || { inc: [], exc: [], custom: [] };
+    t.meeting = t.meeting || { mode: 'point', point: { text: t.location || '', lat: t.meetAt ? t.meetAt.lat : null, lng: t.meetAt ? t.meetAt.lng : null, photo: '' }, pickup: { areas: [], window: '' } };
+    t.know = t.know || { bring: t.bring ? String(t.bring).split(/,\s*/).filter(Boolean) : [], notFor: [], ageMin: '', ageMax: '' };
+    t.confirm = t.confirm || 'instant'; t.voucher = t.voucher || 'qr'; t.checkinText = t.checkinText || ''; t.faqs = t.faqs || [];
+    t.safety = t.safety || { vests: false, capacity: '', marina: false, certs: [], firstAid: false };
+    /* the stand-alone option and every package get their own schedule and their own cancellation policy (copied from the business) */
+    t.policy = t.policy || Object.assign({}, pol); t.schedule = t.schedule || sched(t); t.reschedule = t.reschedule || { untilH: 24 };
+    (t.packages || []).forEach(function (p) { if (!p.policy) p.policy = Object.assign({}, pol); if (!p.schedule) p.schedule = sched(p); if (!p.confirm) p.confirm = t.confirm; if (p.minPax == null) p.minPax = t.minPax || 1; if (!p.reschedule) p.reschedule = { untilH: 24 }; });
+    t.listing = t.listing || (t.state === 'hidden' ? 'unlisted' : 'listed');
+    t.v = Listings.V; return true;
+  },
+  /* upgrade a whole catalog; returns how many listings changed */
+  migrate: function (cat) {
+    if (!cat) return 0; var n = 0, B = {}; (cat.businesses || []).forEach(function (z) { B[z.id] = z; });
+    (cat.businesses || []).forEach(function (z) { if (!z.defaults) { z.defaults = Listings.bizDefaults(z); n++; } });
+    (cat.stays || []).forEach(function (st) { if (Listings.stay(st, B[st.bizId])) n++; });
+    (cat.tours || []).forEach(function (t) { if (Listings.tour(t, B[t.bizId])) n++; });
+    return n;
+  }
+};
