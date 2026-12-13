@@ -167,8 +167,11 @@ var Pricing = {
     return best;
   },
   /* the operator accepts each booking first: the business confirms every booking, or this option is confirmed within 24 / 48 hours */
-  tourNeedsOk: function (cat, l) { var t = Pricing.find(cat.tours, l.itemId); if (!t) return false; var z = (cat.businesses || []).filter(function (b) { return b.id === t.bizId; })[0], o = l.pkg ? Pricing.tourPkg(t, l.pkg) || t : t;
-    return (typeof Rules !== 'undefined' && !Rules.tourRules(z).instant) || ['24', '48'].indexOf(String(o.confirm || 'instant')) >= 0; },
+  /* "Request to book" (the guest pays after the operator accepts): only when the business confirms every booking itself */
+  tourNeedsOk: function (cat, l) { var t = Pricing.find(cat.tours, l.itemId); if (!t) return false; var z = (cat.businesses || []).filter(function (b) { return b.id === t.bizId; })[0];
+    return typeof Rules !== 'undefined' && !Rules.tourRules(z).instant; },
+  /* pay first, the operator confirms within 24 / 48 hours (decision: not confirmed in time = cancelled with a full refund); 0 = instant */
+  tourConfirmH: function (cat, l) { var t = Pricing.find(cat.tours, l.itemId); if (!t) return 0; var o = l.pkg ? Pricing.tourPkg(t, l.pkg) || t : t, c = String(o.confirm || 'instant'); return c === '24' ? 24 : c === '48' ? 48 : 0; },
   DEAL_NAMES: { group: 'Group discount', early: 'Early bird', last: 'Last-minute deal', kids: 'Kids go free' },
   tour: function (cat, l) {
     var t = Pricing.find(cat.tours, l.itemId);

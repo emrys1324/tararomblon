@@ -43,10 +43,25 @@ function rtHome() {
       ${kpi('Revenue this week', peso(rw), chg == null ? 'Bookings made this week' : (chg >= 0 ? '▲ ' : '▼ ') + Math.abs(chg) + '% vs last week', chg == null ? '' : chg >= 0 ? 'up' : 'down')}${kpi('Requests', reqs.length, reqs.length ? 'Reply within 24 hours' : 'All answered', reqs.length ? 'down' : 'up')}</div>
     <div class="hgrid"><div class="hmain"><div class="acard"><div class="hsec"><h2>Today's departures</h2><button class="link" onclick="MP.tab='schedule';render()">Full schedule</button></div>
         ${today.length ? today.map(row).join('') : `<p class="meta">No departures today.${T.length ? '' : ' Add your first activity in Activities &amp; tickets.'}</p>`}</div></div>
-      <div class="hside"><div class="acard"><h3>Private tour requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(rhName(b))} · ${esc(fmtD(rbDay(b.lines[0].start)))}${rhTime(b.lines[0].start) ? ', ' + rhTime(b.lines[0].start) : ''}</span>${statusActions(b, actor())}</div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
+      <div class="hside">${rtConfirmCard(live)}<div class="acard"><h3>Private tour requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(rhName(b))} · ${esc(fmtD(rbDay(b.lines[0].start)))}${rhTime(b.lines[0].start) ? ', ' + rhTime(b.lines[0].start) : ''}</span>${statusActions(b, actor())}</div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
         <div class="acard"><h3>Almost full this week</h3>${almost.map(s => `<button class="rtalm" onclick="MP.rtw='${s.date}';MP.rtSel='${esc(s.t.id)}|${s.date}|${s.time}';MP.tab='schedule';render()"><span><b>${esc(s.t.name)}</b><small>${esc(new Date(s.date + 'T12:00:00+08:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }))}, ${rtHm(s.time)}</small></span><em>${s.left} spot${s.left === 1 ? '' : 's'} left</em></button>`).join('') || '<p class="meta">Plenty of space on every departure.</p>'}</div>
         <div class="acard"><h3>Needs your attention</h3>${att.map(a => `<div class="hatt"><b class="${a[2]}">${a[0]}</b> · ${a[1]}</div>`).join('') || '<p class="meta">All clear.</p>'}</div></div></div></div>`;
-  wireCards($('#pbody'));
+  wireCards($('#pbody')); rtConfirmWire();
+}
+/* pay first, you confirm: paid bookings of packages confirmed within 24 / 48 hours, with the deadline */
+const rtWaiting = L => L.filter(b => b.kind === 'tour' && b.confirmBy && !b.opConfirmedAt && b.status === 'Payment Confirmed').sort((a, c) => a.confirmBy.localeCompare(c.confirmBy));
+function rtConfirmCard(live) {
+  const W = rtWaiting(live); if (!W.length) return '';
+  return `<div class="acard rtconf"><h3>To confirm · ${W.length}</h3><p class="hint">Paid. Confirm or decline before the deadline, or the booking is cancelled and the guest refunded in full.</p>
+    ${W.map(b => { const l = b.lines[0] || {}, left = Date.parse(b.confirmBy) - Date.now(), h = Math.max(0, Math.floor(left / 36e5)), m = Math.max(0, Math.floor(left % 36e5 / 6e4));
+      return `<div class="rreq"><div class="rreqh"><b>${esc(l.label || '')}</b><b>${peso(Rules.payable(b))}</b></div><div class="hint">${esc(rhName(b))} · ${esc(fmtD(rbDay(l.start)))} ${rtHm(String(l.start).slice(11, 16))} · ${l.guests || l.pax} guest${(l.guests || l.pax) === 1 ? '' : 's'}${l.pickup ? ' · pick-up: ' + esc(l.pickup.name) : ''}</div>
+        <div class="hint ${left < 6 * 36e5 ? 'neg' : ''}">${ic('clock', 12)} Confirm by ${esc(Policy.fmt(b.confirmBy))} (${h} h ${m} min left)</div>
+        <div class="rowbtns mt"><button class="btn sm" data-rtok="${esc(b.ref)}">${ic('check', 14)} Confirm</button><button class="btn ghost sm danger" data-rtno="${esc(b.ref)}">Decline</button></div></div>`; }).join('')}</div>`;
+}
+function rtConfirmWire() {
+  const go = async (ref, status, note) => { loading(true, 'Saving…'); try { await api('setStatus', { token: MP.token, ref, status, note }); await rtReload(); loading(false); toast(status === 'Accepted' ? 'Confirmed. The guest has been told.' : 'Declined. The guest gets a full refund.'); render(); } catch (x) { loading(false); toast(x.message); } };
+  document.querySelectorAll('[data-rtok]').forEach(b => b.onclick = () => go(b.dataset.rtok, 'Accepted', 'Confirmed by the operator'));
+  document.querySelectorAll('[data-rtno]').forEach(b => b.onclick = () => { const why = prompt('Why are you declining? The guest sees this and gets a full refund.', 'Fully booked that day'); if (why == null) return; go(b.dataset.rtno, 'Rejected', why || 'Declined by the operator'); });
 }
 /* guest list of one departure (the full check-in screen comes with Check-in & manifests) */
 function rtGuests(id, date, time) {

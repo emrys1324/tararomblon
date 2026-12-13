@@ -813,6 +813,17 @@
       if (hit && k.reply && !(await env.cache.get('akw_' + t.id + '_' + i))) { await env.cache.put('akw_' + t.id + '_' + i, '1', 600); await postAuto(t, fillTpl(k.reply, ctx), 'keyword'); sent++; break; } }
   }
   /* scheduled messages that are due, and the timed stay messages (before check-in, check-in day, after check-out) */
+  /* pay first, operator confirms: past the deadline and still not confirmed = cancelled with a full refund (decision 17) */
+  async function sweepTourConfirm() {
+    var t0 = Date.parse(now()), L = (await allBookings()).filter(function (b) { return b.kind === 'tour' && b.confirmBy && !b.opConfirmedAt && b.status === 'Payment Confirmed' && Date.parse(b.confirmBy) <= t0; });
+    for (var i = 0; i < L.length; i++) { var b = L[i], cat = await catalog(), bn = bizName(cat, b.bizId);
+      b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', 'Not confirmed by ' + bn + ' in time: cancelled with a full refund');
+      b = await getB(b.ref); b.autoCancelled = now(); await env.db.put(T.book, b); b = await fullRefundReq(b.ref, 'Not confirmed by ' + bn + ' in time: full refund');
+      var amt = (b.refund && b.refund.requested) ? b.refund.requested.amount : 0;
+      await event('booking', b.ref + ': ' + bn + ' did not confirm in time, so your booking was cancelled. You get a full refund of P' + amt + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Booking cancelled - full refund (' + b.ref + ')',
+        'Hi ' + (b.customer.name || '') + ', ' + bn + ' did not confirm your booking ' + b.ref + ' in time, so we cancelled it.\n\nYou get a full refund of P' + amt + ' to the account you paid with, usually within 1-7 days. We\'re sorry. Other activities are waiting for you in the app.', '');
+      await event('booking', b.ref + ': not confirmed in time - cancelled automatically and refunded in full.', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['biz:' + b.bizId], 'Not confirmed in time: ' + b.ref + ' was cancelled', 'You did not confirm ' + b.ref + ' (' + (b.customer.name || '') + ') by the deadline, so it was cancelled and the guest is refunded in full.', ''); }
+  }
   async function sweepSched(force) {
     if (!force && (await env.cache.get('sweepsched'))) return; await env.cache.put('sweepsched', '1', 120);
     var t0 = Date.parse(now()), S = (await env.db.kvGet('sched')) || [], changed = false;
@@ -829,6 +840,7 @@
         catch (x) { console.error('stay message', x.message); } }
     }
     try { await sweepGuides(); } catch (x) { console.error('sweepGuides', x.message); }   /* arrival guide messages */
+    try { await sweepTourConfirm(); } catch (x) { console.error('sweepTourConfirm', x.message); }   /* paid activities not confirmed in time */
     /* rentals: booking confirmation, reminder before pick-up, pick-up day, return reminder, thank-you after return */
     var t1 = Date.parse(now()), rlist = (await allBookings()).filter(function (b) { var a = A2[b.bizId]; return b.kind === 'rental' && a && a.rent && RENT_OPEN.indexOf(b.status) >= 0; });
     for (var q = 0; q < rlist.length; q++) { var rb = rlist[q], rc = (await autoCfg(rb.bizId)).rent, rl = rb.lines[0] || {}, ps = Date.parse(String(rl.start) + ':00+08:00'), pe = Date.parse(String(rl.end) + ':00+08:00'), pd = String(rl.start).slice(0, 10), rdone = rb.autoSent || {};

@@ -427,6 +427,13 @@
       b.cashCollected = { amount: Rules.r2(+amount), expected: exp, by: who.name || who.email, role: who.role, at: now() };
       if (Rules.r2(+amount) !== exp) note = (note ? note + ' · ' : '') + 'Cash received P' + Rules.r2(+amount) + ' (expected P' + exp + ')';
     }
+    var tourOk = '';   /* pay first, operator confirms (things to do) */
+    if (b.kind === 'tour' && b.confirmWithin && !b.opConfirmedAt) {
+      if (status === 'Payment Confirmed' && !b.confirmBy) { b.confirmBy = confirmDeadline(b, now()); tourOk = 'wait'; }
+      else if (status === 'Accepted' && b.confirmBy) { b.opConfirmedAt = now(); tourOk = 'ok'; }
+      else if (status === 'Checked In' && b.confirmBy) b.opConfirmedAt = now();
+    }
+    var paidBefore = b.payStatus === 'Paid';
     b.status = status; b.payStatus = Rules.payStatusFor(b, status);
     var lapsed = false; if (b.change && ['pending', 'awaiting_payment'].indexOf(b.change.status) >= 0 && !canEditItems(b)) { if (b.change.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(b.change.hitpayId); b.change.status = 'expired'; lapsed = Rules.EXCEPTIONS.indexOf(status) < 0; }
     if (status === 'Completed') { await awardPoints(b, cat0); await awardStamps(b, cat0); }
@@ -459,6 +466,19 @@
     if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Approved by ' + approver(b) + ': pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your stay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
     if (((b.kind === 'rental' && ['Payment Confirmed', 'Order Picked Up', 'Returned', 'Completed'].indexOf(status) >= 0) || (b.kind === 'stay' && status === 'Payment Confirmed')) && prev !== status) { try { await sweepSched(true); } catch (x) { console.error('rental messages', x.message); } }   /* the shop's confirmation / return / thank-you messages go out right away */
+    if (tourOk === 'wait') { var dl = Policy.fmt(b.confirmBy);
+      await event('booking', b.ref + ': payment received. ' + bn + ' confirms your booking by ' + dl + '. If they don\'t, it is cancelled and fully refunded automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Payment received - waiting for ' + bn + ' to confirm ' + b.ref,
+        'Hi ' + (b.customer.name || '') + ', we received your payment.\n\n' + summary(b) + '\n\n' + bn + ' confirms your booking by ' + dl + '. If they don\'t, it is cancelled and you get a full refund automatically.', '');
+      await event('booking', b.ref + ': confirm this booking by ' + dl + ' (paid). Not confirmed in time = cancelled with a full refund.', ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'Confirm by ' + dl + ': ' + b.ref + ' (' + (b.customer.name || '') + ')',
+        (b.customer.name || '') + ' booked and paid.\n\n' + summary(b) + '\n\nOpen the Merchant app and tap Confirm (or Decline) by ' + dl + '. If you don\'t, the booking is cancelled and the guest is refunded in full.', ''); }
+    if (tourOk === 'ok') await event('booking', b.ref + ': ' + bn + ' confirmed your booking. See you there!', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Booking confirmed - ' + b.ref, 'Hi ' + (b.customer.name || '') + ', ' + bn + ' confirmed your booking.\n\n' + summary(b) + '\n\nYour ticket is in the app: My bookings > ' + b.ref + '.', '');
+    /* the operator / host cancels or declines a paid stay or activity: always a full refund, and it is noted on the business */
+    if ((status === 'Cancelled' || status === 'Rejected') && paidBefore && (b.kind === 'stay' || b.kind === 'tour') && (who.role === 'manager' || who.role === 'staff')) {
+      b = await fullRefundReq(b.ref, (status === 'Rejected' ? 'Declined' : 'Cancelled') + ' by ' + bn + ': full refund');
+      var cz = await catalog(true), zz = biz(cz, b.bizId); if (zz) { zz.merchantCancels = (zz.merchantCancels || []).concat([{ ref: b.ref, at: now(), status: status }]).slice(-50); await env.db.kvPut('catalog', cz); }
+      await event('booking', b.ref + ': ' + bn + ' ' + (status === 'Rejected' ? 'declined' : 'cancelled') + ' your booking. You get a full refund of P' + ((b.refund && b.refund.requested) ? b.refund.requested.amount : 0) + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Booking ' + (status === 'Rejected' ? 'declined' : 'cancelled') + ' - full refund (' + b.ref + ')',
+        'Hi ' + (b.customer.name || '') + ', ' + bn + ' ' + (status === 'Rejected' ? 'declined' : 'cancelled') + ' your booking ' + b.ref + (note ? ' (' + note + ')' : '') + '.\n\nYou get a full refund of P' + ((b.refund && b.refund.requested) ? b.refund.requested.amount : 0) + ' to the account you paid with, usually within 1-7 days.', '');
+      return b; }
     if (status === 'Cancelled' || status === 'Rejected') return (await autoRefund(b)) || b;
     if (b.kind === 'food' && (status === 'New' || status === 'Payment Confirmed')) { var aa = await autoAccept(b); if (aa) return aa; }
     return b;
@@ -477,8 +497,19 @@
     var l = (b.lines || [])[0] || {};
     if (b.kind === 'stay') { var st = Pricing.find(cat.stays, l.itemId); if (!st) return; b.policySnapshot = Policy.snapshot('stay', Policy.ofStay(st, biz(cat, b.bizId)), at);
       var R = st.rules || {}; b.rulesSnapshot = { checkinFrom: R.checkinFrom || st.checkInTime || '', checkinTo: R.checkinTo || '', checkout: R.checkout || st.checkOutTime || '', houseRules: st.houseRules || '', custom: (R.custom || []).slice(0, 20) }; }
-    if (b.kind === 'tour') { var t = Pricing.find(cat.tours, l.itemId); if (!t) return; b.policySnapshot = Policy.snapshot('tour', Policy.ofTour(t, l.pkg), at); }
+    if (b.kind === 'tour') { var t = Pricing.find(cat.tours, l.itemId); if (!t) return; b.policySnapshot = Policy.snapshot('tour', Policy.ofTour(t, l.pkg), at);
+      var o = (l.pkg && Pricing.tourPkg(t, l.pkg)) || t, H = Pricing.tourConfirmH(cat, l); if (H && !b.request) b.confirmWithin = H;
+      if (o.reschedule && o.reschedule.untilH != null) b.reschedH = +o.reschedule.untilH; }
   }
+  /* pay first, the operator confirms: the deadline is 24 / 48 hours after payment, but at the latest 2 hours before the start
+     (and never less than 1 hour after payment). TODO: confirm the 2-hour margin */
+  function confirmDeadline(b, paidAt) { var l = (b.lines || [])[0] || {}, p0 = Date.parse(paidAt), st = Date.parse(String(l.start) + ':00+08:00') - 2 * 36e5;
+    return new Date(Math.max(p0 + 36e5, Math.min(p0 + b.confirmWithin * 36e5, st))).toISOString(); }
+  /* a full refund of what was paid, to be sent by the Tara Romblon team (Super Admin > Orders & bookings) */
+  async function fullRefundReq(ref, why) { var b = await getB(ref), info = Rules.refundInfo(b); if (!info || info.full || !(info.left > 0) || (b.refund && b.refund.requested)) return b;
+    b.refund = b.refund || {}; b.refund.requested = { amount: info.left, reason: why, by: 'Automatic', at: now() }; b.updated = now(); await env.db.put(T.book, b);
+    await event('refund', b.ref + ': full refund of P' + info.left + ' to send (' + why + ')', ['super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): ' + why + '. Send P' + info.left + ' (' + b.payMethod + ') in Super Admin > Orders & bookings.', '');
+    return b; }
   function dayPlus(d, n) { var x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) + String(d).slice(10); }
   async function createBooking(who, p) {
     var me = who.rec, cat = await catalog(true), st = settings(cat);

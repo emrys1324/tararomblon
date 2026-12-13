@@ -594,6 +594,25 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(pd2.bookings[0].policySnapshot.preset === 'firm' && pv3.pct === 0 && pv3.refund === 0, 'a booking made after the change follows the new Firm policy (no refund within 7 days)');
     await ok('custTourCancel', { token: cust, ref: pd2.bookings[0].ref });
     await save({ cancelPolicy: 'moderate' });
+    /* pay first, the operator confirms within 24 h (decision 17): confirm, decline (full refund), or the deadline passes (cancelled, full refund) */
+    const pkOpt = { name: 'Sunset private', rateUnit: 'group', rate: 6000, maxPax: 6, minPax: 1, durationHours: 3, confirm: '24', policy: { preset: 'moderate' }, reschedule: { untilH: 0 }, schedule: { times: ['16:00'] } };
+    const ps = await ok('mSaveSection', { token: lito, kind: 'tour', id: T.id, section: 'package', data: pkOpt }), PK = ps.listing.packages.find(x => x.name === 'Sunset private');
+    const pbook = d => api('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: T.id, pkg: PK.id, date: d, time: '16:00', pax: 2 }] });
+    const k1 = await pbook(ph(6)); assert(k1.ok && k1.bookings[0].status === 'Awaiting Payment' && k1.bookings[0].confirmWithin === 24 && k1.bookings[0].reschedH === 0, 'a 24-hour package is booked and paid right away (no request), the 24 h rule and the package reschedule rule saved');
+    await ok('setStatus', { token: admin, ref: k1.bookings[0].ref, status: 'Payment Confirmed' }); let kb = DB.bookings.find(r => r.id === k1.bookings[0].ref).data;
+    assert(kb.confirmBy && Math.abs(Date.parse(kb.confirmBy) - Date.now() - 24 * 36e5) < 6e4, 'paid: the operator has 24 hours to confirm');
+    await fails('custTourChoice', { token: cust, ref: kb.ref, op: 'move', date: ph(7), time: '16:00' }, /Wait until/);
+    await ok('setStatus', { token: lito, ref: kb.ref, status: 'Accepted' }); kb = DB.bookings.find(r => r.id === kb.ref).data; assert(kb.opConfirmedAt, 'the operator confirms');
+    await fails('custTourChoice', { token: cust, ref: kb.ref, op: 'move', date: ph(7), time: '16:00' }, /does not offer free date changes/);
+    const k2 = await pbook(ph(8)); await ok('setStatus', { token: admin, ref: k2.bookings[0].ref, status: 'Payment Confirmed' });
+    await ok('setStatus', { token: lito, ref: k2.bookings[0].ref, status: 'Rejected', note: 'Boat in repair' }); let k2b = DB.bookings.find(r => r.id === k2.bookings[0].ref).data;
+    const zc = () => DB.kv.find(k => k.key === 'catalog').value.businesses.find(z => z.id === T.bizId);
+    assert(k2b.refund.requested.amount === k2b.dueNow && /Declined by/.test(k2b.refund.requested.reason) && (zc().merchantCancels || []).some(x => x.ref === k2b.ref), 'declined by the operator: full refund to send, noted on the business');
+    const k3 = await pbook(ph(9)); await ok('setStatus', { token: admin, ref: k3.bookings[0].ref, status: 'Payment Confirmed' });
+    DB.bookings.find(r => r.id === k3.bookings[0].ref).data.confirmBy = new Date(Date.now() - 6e4).toISOString();
+    const crr = mkRes(); await cronFn({ headers: { authorization: 'Bearer cron123' } }, crr); const k3b = DB.bookings.find(r => r.id === k3.bookings[0].ref).data;
+    assert(k3b.status === 'Cancelled' && k3b.autoCancelled && k3b.refund.requested.amount === k3b.dueNow && MAILS.some(m => [].concat(m.to).includes('ana@mail.com') && /full refund/i.test(m.subject || '') && (m.subject + m.text).includes(k3b.ref)), 'not confirmed in time: cancelled automatically, full refund, the guest is emailed');
+    await ok('mSaveSection', { token: lito, kind: 'tour', id: T.id, section: 'packageDel', data: { id: PK.id } });
     console.log('  ok - rules & policies: cut-off, book ahead, seasons, promotions, request to book, cancellation policy, free reschedule'); }
   // Staff & guides: jobs, certificates and the permission grid (enforced on the server)
   { const tm0 = (await ok('mTeam', { token: lito })).team, zid = tour.bizId;
@@ -2691,10 +2710,30 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const base = Pricing.tour(cat(), { itemId: tid, date: sat2, pax: 2 }), withPu = Pricing.tour(cat(), { itemId: tid, date: sat2, pax: 2, pickup: 'San Fernando' });
     assert(base.ok && withPu.total === base.total + 300 && withPu.pickup.name === 'San Fernando' && /pick-up areas/.test(Pricing.tour(cat(), { itemId: tid, date: sat2, pax: 2, pickup: 'Manila' }).error), 'pick-up area fee added to the total (meeting point also allowed)');
     const p24 = tt().packages.find(p => p.confirm === '24');
-    assert(!Pricing.tourNeedsOk(cat(), { itemId: tid, pkg: '' }) && (!p24 || Pricing.tourNeedsOk(cat(), { itemId: tid, pkg: p24.id })), 'an option confirmed within 24 h needs the operator to accept first; instant does not');
+    assert(!Pricing.tourNeedsOk(cat(), { itemId: tid, pkg: '' }) && Pricing.tourConfirmH(cat(), { itemId: tid, pkg: '' }) === 0 && (!p24 || (!Pricing.tourNeedsOk(cat(), { itemId: tid, pkg: p24.id }) && Pricing.tourConfirmH(cat(), { itemId: tid, pkg: p24.id }) === 24)), 'an option confirmed within 24 h: pay first, the operator confirms (no request); instant: confirmed right away');
     await sv('meeting', { mode: 'pickup', areas: [{ name: 'Magdiwang town', fee: 0 }] }); assert(/Choose your pick-up area/.test(Pricing.tour(cat(), { itemId: tid, date: sat2, pax: 2 }).error), 'pick-up only: the area is required');
     const ms = (await ok('mManage', Object.assign({ kind: 'tour', id: tid }, S))); assert(ms.completeness.pct >= 50 && !ms.completeness.missing.includes('highlights') && !ms.completeness.missing.includes('faqs'), 'completeness follows the new sections (' + ms.completeness.pct + '%)');
     t = tt(); t.active = false; t.state = 'review';
+  }
+  console.log('Stays: the guest cancels a paid stay (refund by the policy saved on the booking); the host cancels (full refund)');
+  { const L = { token: (await ok('merchantLogin', { email: 'lia@poctoy.ph', password: 'poctoy2026' })).token, biz: 'lia-homestay' }, sid = 'lia-homestay';
+    await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'policy', data: { policy: { preset: 'firm' } } }, L));
+    await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'avail', data: { minNights: 1, prepNights: 0 } }, L));
+    const mk = async (a, b2) => { const r = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'stay', itemId: sid, checkin: ph(a), checkout: ph(b2), guests: 2 }] }); await ok('setStatus', { token: admin, ref: r.bookings[0].ref, status: 'Payment Confirmed' }); return r.bookings[0].ref; };
+    const r1 = await mk(10, 12), b1 = () => DB.bookings.find(r => r.id === r1).data;
+    b1().created = new Date(Date.now() - 2 * 864e5).toISOString();   /* booked 2 days ago: no 24-hour grace */
+    const v1 = await ok('custStayCancel', { token: cust, ref: r1, preview: true });
+    assert(v1.paid === b1().dueNow && v1.pct === 50 && v1.refund === Rules.r2(v1.paid / 2) && /Firm/i.test(v1.name + v1.text), 'firm, 10 days before check-in: 50% of what was paid back (shown before cancelling)');
+    await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'policy', data: { policy: { preset: 'flexible' } } }, L));
+    const c1 = await ok('custStayCancel', { token: cust, ref: r1, reason: 'My plans changed' });
+    assert(c1.booking.status === 'Cancelled' && c1.refund === v1.refund && c1.booking.cancelReason === 'My plans changed' && c1.booking.refund.requested.amount === v1.refund, 'cancelled: refund by the policy saved at booking (the host changed to Flexible later), reason kept');
+    assert(MAILS.some(m => /Stay cancelled/.test(m.subject || '')) && MAILS.some(m => /Guest cancelled/.test(m.subject || '')), 'emails to the guest and the host with the refund');
+    await fails('custStayCancel', { token: cust, ref: r1 }, /no longer be cancelled/);
+    const r2 = await mk(14, 15); await ok('setStatus', { token: L.token, ref: r2, status: 'Cancelled', note: 'Water problem' }); const b2 = DB.bookings.find(r => r.id === r2).data;
+    assert(b2.refund.requested.amount === b2.dueNow && /full refund/.test(b2.refund.requested.reason), 'the host cancels a paid stay: full refund');
+    const r3 = await mk(3, 4), b3 = () => DB.bookings.find(r => r.id === r3).data; b3().created = new Date(Date.now() - 2 * 864e5).toISOString();
+    const v3 = await ok('custStayCancel', { token: cust, ref: r3, preview: true }); assert(v3.pct === 100, 'flexible (new booking), 3 days before: full refund');
+    await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'policy', data: { policy: { use: 'default' } } }, L));
   }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

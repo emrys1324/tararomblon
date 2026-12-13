@@ -218,4 +218,6 @@ kv weather: [{ id, date, scope: listing|town|province, target, reason, by, at, a
 14. Minimum pax to run a tour: if not reached by the cut-off, does it auto-cancel with a full refund, and when?
 15. Seats when packages share a departure: bookings of different packages at the same start time share one pool of seats (today's rule); the pool size is the booked package's seats. Should a private-boat package instead block the whole departure?
 16. Pick-up fee: charged once per booking (current build) or per guest?
-17. Packages confirmed within 24 / 48 hours: today they use "Request to book" (the guest pays only after the operator accepts). Klook-style is "pay now, operator confirms, auto-cancel with a full refund if not confirmed in time" (planned for step 8). Which one do you want?
+17. ~~Packages confirmed within 24 / 48 hours~~ **Answered: pay first.** The guest pays now; the operator confirms within 24 / 48 hours; not confirmed in time = cancelled automatically with a full refund.
+18. Confirmation deadline for pay-first packages: 24 / 48 hours after payment, but at the latest 2 hours before the start (at least 1 hour after payment). OK?
+19. Refunds from cancellations (guest, host, operator, not confirmed in time) are recorded as "refund to send" for the Tara Romblon team, like today's tour refunds. Should HitPay payments be refunded automatically instead?

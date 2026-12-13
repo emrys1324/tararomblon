@@ -636,7 +636,8 @@ function openTour(id, pick) {
   const needOk = () => Pricing.tourNeedsOk(CAT, { itemId: id, pkg: pkgId() });
   let touched = !!pick, lastQ = null;
   const calc = () => { const l = line(), q = Pricing.tour(CAT, l), req = needOk(); lastQ = null;
-    $('#tAdd').textContent = req ? 'Request to book' : 'Add to cart'; $('#tReqNote').hidden = !req; $('#tReqNote').textContent = req ? bizName(t.bizId) + ' confirms each booking within ' + (String(opt().confirm) === '48' ? '48' : '24') + ' hours. Nothing is charged until they accept.' : '';
+    const cH = Pricing.tourConfirmH(CAT, { itemId: id, pkg: pkgId() });
+    $('#tAdd').textContent = req ? 'Request to book' : 'Add to cart'; $('#tReqNote').hidden = !req && !cH; $('#tReqNote').textContent = req ? bizName(t.bizId) + ' confirms each booking first. Nothing is charged until they accept.' : cH ? 'You pay now and ' + bizName(t.bizId) + ' confirms within ' + cH + ' hours. If they don\'t, you get a full refund automatically.' : '';
     polDraw(l);
     if (q.error) { $('#tSum').innerHTML = ''; $('#tErr').textContent = l.time ? q.error : ''; $('#tAdd').disabled = true; barDraw(); return; }
     const sl = (TAV.slots || []).find(x => x.time === l.time), short = TAV.date === l.date && sl ? (sl.closed ? 'That departure is closed. Choose another time or date.' : sl.left < q.pax ? (sl.left ? 'Only ' + sl.left + ' spot' + (sl.left === 1 ? '' : 's') + ' left on this departure.' : 'This departure is sold out. Choose another time or date.') : '') : '';
@@ -1352,9 +1353,9 @@ async function openStayBooking(ref, tab) {
       <div class="l"><span>Guests · nights</span><b>${l.guests || ''} · ${l.nights || ''}</b></div>
       <div class="l t"><span>Total</span><span>${peso(Rules.payable(b))}</span></div>
       <div class="l ${paid ? 'ok' : 'due'}"><span>${paid ? 'Paid' : 'To pay now'}</span><span>${peso(b.dueNow)}</span></div>
-      <div class="l"><span>Balance at check-in</span><span>${peso(bal)}</span></div>${b.quote && b.quote.deposit ? `<div class="l"><span>Security deposit at check-in (refundable)</span><span>${peso(b.quote.deposit)}</span></div>` : ''}</div>
+      <div class="l"><span>Balance at check-in</span><span>${peso(bal)}</span></div>${b.policySnapshot ? `<div class="l"><span>Cancellation policy (when you booked)</span><b>${esc(b.policySnapshot.name || b.policySnapshot.preset)}</b></div>` : ''}${b.quote && b.quote.deposit ? `<div class="l"><span>Security deposit at check-in (refundable)</span><span>${peso(b.quote.deposit)}</span></div>` : ''}</div>
     <div class="gcline"><div class="gcicon" style="background:var(--navy)">${bizLogo(b.bizId) ? `<img class="bizlogo fill" src="${esc(bizLogo(b.bizId))}" alt="">` : ic('home', 16)}</div><div><b>${esc(z.name || bizName(b.bizId))}</b><span>${esc([z.phone, z.address || st.location].filter(Boolean).join(' · '))}</span></div></div>
-    <div class="rowbtns mt"><button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message the host</button></div>`;
+    ${b.policySnapshot ? `<p class="hint mt">${ic('shield', 13)} ${esc(b.policySnapshot.text)}</p>` : ''}<div class="rowbtns mt"><button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message the host</button></div>`;
   openSheet(`<div class="sbody"><span class="brandl">${esc(st.location || '')}</span><h2>${esc(st.name || 'Your stay')}</h2>
     <div class="seg sbtabs mt"><button type="button" data-sbt="details" class="${tab !== 'guide' ? 'on' : ''}">Booking details</button><button type="button" data-sbt="guide" class="${tab === 'guide' ? 'on' : ''}">Arrival guide</button></div>
     <div id="sbDetails" ${tab === 'guide' ? 'hidden' : ''}>${details}</div><div id="sbGuide" ${tab === 'guide' ? '' : 'hidden'}><p class="meta">Loading the arrival guide…</p></div></div>`);
@@ -1499,12 +1500,14 @@ function bookingCard(b) {
       ${b.status === 'Requested' && b.returned && !b.returned.resolvedAt ? `<div class="warn rqline rtnline">${ic('info', 14)} Returned by the shop: <b>${esc(b.returned.reason)}</b> Upload it by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="resubmitLicense('${esc(b.ref)}')">${ic('upload', 14)} Upload new license</button><button class="btn ghost sm" onclick="rebookRental('${esc(b.ref)}')">${ic('cal', 14)} Rebook</button></div></div>` : b.status === 'Requested' && b.request ? `<div class="hint rqline">${ic('clock', 14)} Waiting for ${b.kind === 'rental' ? 'the shop' : 'the host'} to approve (by ${esc(new Date(b.request.until).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}). Nothing is charged yet.</div>` : ''}
       ${b.status === 'Awaiting Payment' && b.payDeadline ? `<div class="okline rqline">${ic('check', 14)} Approved by ${b.kind === 'rental' ? 'the shop' : 'the host'}. Pay ${peso(b.dueNow)} by ${esc(new Date(b.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} to confirm.</div>` : ''}
       ${b.kind === 'tour' && b.weather ? `<div class="warn rqline">${ic('info', 14)} <b>${esc(bizName(b.bizId))} cancelled this departure (${esc(b.weather.reason)}).</b> Choose a free move to another date or time, or a full refund of what you paid.<div class="rowbtns" style="margin-top:8px"><button class="btn sm" onclick="tourMove('${esc(b.ref)}')">${ic('cal', 14)} Move for free</button><button class="btn ghost sm" onclick="tourRefund('${esc(b.ref)}')">Full refund</button></div></div>` : ''}
-      ${b.kind === 'tour' && !b.weather && !Rules.FREE.includes(b.status) && b.status !== 'Requested' ? `<button class="btn sm" onclick="tourTicket('${esc(b.ref)}')">${ic('receipt', 14)} Show ticket</button>` : ''}
-      ${b.kind === 'tour' && !b.weather && ['Payment Confirmed', 'Accepted'].includes(b.status) && !Rules.custCanCancel(b) ? `<button class="btn ghost sm" onclick="tourMove('${esc(b.ref)}')">${ic('cal', 14)} Change date</button><button class="btn ghost sm dangerbtn2" onclick="tourCancelPaid('${esc(b.ref)}')">${ic('x', 14)} Cancel booking</button>` : ''}
+      ${tourWaiting(b) ? `<div class="okline rqline wait">${ic('clock', 14)}<span>Paid. <b>${esc(bizName(b.bizId))}</b> confirms your booking by <b>${esc(Policy.fmt(b.confirmBy))}</b>. If they don't, it is cancelled and you get a full refund automatically.</span></div>` : ''}
+      ${b.kind === 'tour' && !b.weather && !Rules.FREE.includes(b.status) && b.status !== 'Requested' && !tourWaiting(b) ? `<button class="btn sm" onclick="tourTicket('${esc(b.ref)}')">${ic('receipt', 14)} Show ticket</button>` : ''}
+      ${b.kind === 'tour' && !b.weather && ['Payment Confirmed', 'Accepted'].includes(b.status) && !Rules.custCanCancel(b) ? `${tourWaiting(b) || b.reschedH === 0 ? '' : `<button class="btn ghost sm" onclick="tourMove('${esc(b.ref)}')">${ic('cal', 14)} Change date</button>`}<button class="btn ghost sm dangerbtn2" onclick="tourCancelPaid('${esc(b.ref)}')">${ic('x', 14)} Cancel booking</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}
       ${canTrack(b) ? `<button class="btn sm track" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate')} ${Rules.trackable(b) ? 'Track rider live' : 'Rider & map'}</button>` : ''}
+      ${b.kind === 'stay' && b.payStatus === 'Paid' && ['Payment Confirmed', 'Accepted'].includes(b.status) && !Rules.custCanCancel(b) ? `<button class="btn ghost sm dangerbtn2" onclick="stayCancelPaid('${esc(b.ref)}')">${ic('x', 14)} Cancel stay</button>` : ''}
       ${b.kind === 'stay' && !Rules.FREE.includes(b.status) ? `<button class="btn sm" onclick="openStayBooking('${esc(b.ref)}','guide')">${ic('pin', 14)} Arrival guide</button><button class="btn ghost sm" onclick="openStayBooking('${esc(b.ref)}','details')">${ic('receipt', 14)} Booking details</button>` : ''}
       ${Rules.custCanCancel(b) ? `<button class="btn ghost sm dangerbtn2" onclick="custCancel('${esc(b.ref)}')">${ic('x', 14)} Cancel ${b.kind === 'food' ? 'order' : 'booking'}</button>` : ''}<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message ${esc(bizName(b.bizId))}</button>${b.rider && !Rules.CLOSED.includes(b.status) ? `<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}',chan:'rider'})">${ic('bike')} Message rider</button>` : ''}</div>
     ${activityLog(b)}</div>`;
@@ -1541,11 +1544,27 @@ function tourRequest(t, l) {
       catch (x) { loading(false); $('#trqE').textContent = String(x.message).replace(/^[A-Z_]+: /, ''); } }; });
 }
 /* the guest cancels a paid booking: shows the refund from the operator's cancellation policy first */
+const tourWaiting = b => b.kind === 'tour' && b.confirmBy && !b.opConfirmedAt && b.status === 'Payment Confirmed';
+/* the guest cancels a paid stay: the exact refund first, then a reason, then confirm (refund under the policy saved on the booking) */
+const CANCEL_WHY = ['My plans changed', 'Found another place', 'Travel or ferry problem', 'Weather', 'Health or emergency', 'Booked by mistake', 'Other'];
+async function stayCancelPaid(ref) {
+  loading(true, 'Checking the policy…'); let pv; try { pv = await api('custStayCancel', { token: session.token, ref, preview: true }); } catch (x) { loading(false); return toast(x.message); } loading(false);
+  const b = (window._myB || []).find(x => x.ref === ref) || {}, tl = b.policySnapshot && pv.checkin ? Policy.timeline('stay', b.policySnapshot, pv.checkin, b.created) : [];
+  openSheet(`<div class="sbody"><h2>Cancel this stay?</h2>
+    <div class="sum mt"><div class="l"><span>You paid</span><span>${peso(pv.paid)}</span></div><div class="l t ${pv.refund ? 'okl' : ''}"><span>Your refund</span><span>${peso(pv.refund)}</span></div>${pv.paid - pv.refund > 0.004 ? `<div class="l"><span>Kept by the host</span><span>${peso(pv.paid - pv.refund)}</span></div>` : ''}</div>
+    ${pv.note ? `<p class="hint">${esc(pv.note)}</p>` : ''}<div class="policy mt"><b>Policy when you booked: ${esc(String(pv.name).charAt(0).toUpperCase() + String(pv.name).slice(1))}.</b> ${esc(pv.text)}</div>
+    ${tl.length ? `<ol class="mmtl">${tl.map(x => `<li class="p${x.pct === 100 ? 'f' : x.pct ? 'h' : 'n'}">${esc(x.text)}</li>`).join('')}</ol>` : ''}
+    <div class="field mt"><label for="scWhy">Why are you cancelling?</label><select id="scWhy"><option value="">Choose a reason</option>${CANCEL_WHY.map(x => `<option>${esc(x)}</option>`).join('')}</select></div>
+    <p class="hint">Refunds go back to the account you paid with, usually within 1–7 days.</p><div class="err" id="scE" role="alert"></div>
+    <button class="btn full mt dangerbtn" id="scGo">Cancel stay${pv.refund ? ' · refund ' + peso(pv.refund) : ''}</button><button class="btn ghost full mt" onclick="closeSheet()">Keep my booking</button></div>`);
+  $('#scGo').onclick = async () => { if (!$('#scWhy').value) { $('#scE').textContent = 'Choose a reason.'; return; } loading(true, 'Cancelling…');
+    try { const r = await api('custStayCancel', { token: session.token, ref, reason: $('#scWhy').value }); loading(false); closeSheet(); toast(r.refund ? 'Cancelled. ' + peso(r.refund) + ' will be refunded.' : 'Stay cancelled.'); renderOrders(); } catch (x) { loading(false); $('#scE').textContent = x.message; } };
+}
 async function tourCancelPaid(ref) {
   loading(true, 'Checking the policy…'); let pv; try { pv = await api('custTourCancel', { token: session.token, ref, preview: true }); } catch (x) { loading(false); return toast(x.message); } loading(false);
   openSheet(`<div class="sbody"><h2>Cancel this booking?</h2><div class="policy mt"><b>${esc(pv.policy.charAt(0).toUpperCase() + pv.policy.slice(1))} policy.</b> ${esc(pv.text)}</div>
     <div class="sum mt"><div class="l"><span>You paid</span><span>${peso(pv.paid)}</span></div><div class="l t"><span>Refund (${pv.pct}%)</span><span>${peso(pv.refund)}</span></div></div>
-    ${pv.pct < 100 ? `<p class="hint mt">Tip: you can change the date instead (Change date), if the operator allows it.</p>` : ''}<div class="err" id="tcE"></div><button class="btn full mt danger" id="tcGo">Cancel booking${pv.refund ? ' · refund ' + peso(pv.refund) : ''}</button></div>`);
+    ${pv.pct < 100 ? `<p class="hint mt">Tip: you can change the date instead (Change date), if the operator allows it.</p>` : ''}<div class="err" id="tcE"></div><button class="btn full mt dangerbtn" id="tcGo">Cancel booking${pv.refund ? ' · refund ' + peso(pv.refund) : ''}</button></div>`);
   $('#tcGo').onclick = async () => { loading(true, 'Cancelling…'); try { const r = await api('custTourCancel', { token: session.token, ref }); loading(false); closeSheet(); toast(r.refund ? 'Cancelled. ' + peso(r.refund) + ' will be refunded.' : 'Booking cancelled.'); renderOrders(); } catch (x) { loading(false); $('#tcE').textContent = x.message; } };
 }
 async function tourRefund(ref) {

@@ -280,7 +280,9 @@
     var own = !b.weather;
     if (own) { if (p.op !== 'move' || !l0) err('This booking does not need a choice.'); var TR = Rules.tourRules(biz(cat, b.bizId)), hrs = (Date.parse(l0.start + ':00+08:00') - Date.now()) / 36e5;
       if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Payment Collected', 'Completed', 'Requested'].indexOf(b.status) >= 0) err('This booking can no longer be moved.');
-      if (!TR.reschedH || hrs < TR.reschedH) err(TR.reschedH ? 'Free reschedule is only possible up to ' + TR.reschedH + ' hours before the start. Message ' + bizName(cat, b.bizId) + '.' : bizName(cat, b.bizId) + ' does not offer free reschedules. Message them.'); }
+      var RH = b.reschedH != null ? +b.reschedH : TR.reschedH;   /* the package's rule saved on the booking, else the business rule */
+      if (b.confirmBy && !b.opConfirmedAt) err('Wait until ' + bizName(cat, b.bizId) + ' confirms your booking, then you can change the date.');
+      if (!RH || hrs < RH) err(RH ? 'Free reschedule is only possible up to ' + RH + ' hours before the start. Message ' + bizName(cat, b.bizId) + '.' : 'This package does not offer free date changes. Message ' + bizName(cat, b.bizId) + '.'); }
     if (p.op === 'move') {
       if (!t || !t.active) err('This activity is not available any more. Choose a refund instead.');
       var q = Pricing.tour(cat, { itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax, tix: (l0.tix || []).reduce(function (o, x) { o[x.id] = x.qty; return o; }, {}) }); if (q.error) err(q.error);
@@ -322,6 +324,29 @@
     if (amt > 0) { b = await getB(b.ref); b.refund = b.refund || {}; b.refund.requested = { amount: amt, reason: why, by: 'Automatic', at: now() }; b.updated = now(); await env.db.put(T.book, b);
       await event('refund', b.ref + ': refund of P' + amt + ' to send (' + why + ')', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): ' + why + '. Send P' + amt + ' of P' + paid + ' paid (' + b.payMethod + ') in Super Admin > Orders & bookings.'); }
     return { booking: strip(await getB(b.ref)), refund: amt, pct: pct };
+  };
+  /* the guest cancels a paid stay (decision 1): the refund comes from the policy saved on the booking, shown before they confirm */
+  A.custStayCancel = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email || b.kind !== 'stay') err('Booking not found.');
+    if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Checked Out', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) err('This booking can no longer be cancelled.');
+    if (Rules.custCanCancel(b)) err('USE_CANCEL');
+    if (b.payStatus !== 'Paid') err('This booking can no longer be cancelled here. Message the host.');
+    var cat = await catalog(), l = b.lines[0] || {}, st = Pricing.find(cat.stays, l.itemId) || {}, z = biz(cat, b.bizId) || {};
+    var pol = b.policySnapshot || Policy.snapshot('stay', Policy.ofStay(st, z), b.created), ci = (b.rulesSnapshot && b.rulesSnapshot.checkinFrom) || st.checkInTime || '2:00 PM';
+    var start = Policy.at(String(l.start).slice(0, 10), ci), paid = Rules.r2(+b.dueNow || 0), pay = Rules.payable(b) || paid, share = pay > 0 ? paid / pay : 1;
+    var rf = Policy.refundFor('stay', pol, { start: start, bookedAt: b.created, total: paid, nights: +l.nights || 0, fees: { cleaning: Rules.r2((+l.cleaningFee || 0) * share) } }, now());
+    var why0 = rf.rule === 'grace' ? 'Free: cancelled within 24 hours of booking.' : rf.rule === 'firstNight' ? 'The first night is not refunded.' : rf.rule === 'started' ? 'Check-in time has passed.' : '';
+    if (p.preview) return { name: pol.name || pol.preset, text: pol.text, pct: rf.pct, paid: paid, refund: rf.amount, note: why0, checkin: start };
+    var reason = str(p.reason, 200), why = 'Cancelled by the guest (' + (pol.name || pol.preset) + ' policy: P' + rf.amount + ' of P' + paid + ' refunded)' + (reason ? ' - ' + reason : '');
+    b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', why); b = await getB(b.ref); b.cancelReason = reason; b.cancelledBy = 'guest'; b.updated = now(); await env.db.put(T.book, b);
+    if (rf.amount > 0) { b.refund = b.refund || {}; b.refund.requested = { amount: rf.amount, reason: why, by: 'Automatic', at: now() }; await env.db.put(T.book, b);
+      await event('refund', b.ref + ': refund of P' + rf.amount + ' to send (' + why + ')', ['super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): ' + why + '. Send P' + rf.amount + ' (' + b.payMethod + ') in Super Admin > Orders & bookings.', ''); }
+    var bn = bizName(cat, b.bizId);
+    await event('booking', b.ref + ': you cancelled your stay. ' + (rf.amount > 0 ? 'Refund: P' + rf.amount + ' of P' + paid + ' paid.' : 'No refund under the ' + (pol.name || pol.preset) + ' policy.'), ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Stay cancelled - ' + b.ref,
+      'Hi ' + (b.customer.name || '') + ', your stay at ' + (st.name || bn) + ' (' + b.ref + ') is cancelled.\n\nPaid: P' + paid + '\nRefund: P' + rf.amount + (rf.amount > 0 ? ' (to the account you paid with, usually within 1-7 days)' : '') + '\nPolicy at booking: ' + pol.text + (why0 ? '\n' + why0 : ''), '');
+    await event('booking', b.ref + ': ' + (b.customer.name || 'the guest') + ' cancelled (' + String(l.start).slice(0, 10) + ' to ' + String(l.end).slice(0, 10) + '). Refund P' + rf.amount + ' of P' + paid + '.', ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'Guest cancelled: ' + b.ref,
+      (b.customer.name || 'The guest') + ' cancelled ' + b.ref + ' (' + String(l.start).slice(0, 10) + ' to ' + String(l.end).slice(0, 10) + ').' + (reason ? '\nReason: ' + reason : '') + '\nPaid: P' + paid + ' · refund under your ' + (pol.name || pol.preset) + ' policy: P' + rf.amount + '. The dates are open again.', '');
+    return { booking: strip(await getB(b.ref)), refund: rf.amount, pct: rf.pct };
   };
   A.myRewards = async function (p) {
     var who = await auth(p.token, 'customer'), cat = await catalog(true); await birthdayBonus(who.rec, cat);
