@@ -1279,7 +1279,9 @@ function demoPay(r) {
 }
 /* stays: Booking details and Arrival guide, two tabs of one screen */
 async function openStayBooking(ref, tab) {
-  const b = (window._myB || []).find(x => x.ref === ref); if (!b) { toast('Open My Bookings first.'); return; }
+  let b = (window._myB || []).find(x => x.ref === ref);
+  if (!b && session) { try { window._myB = (await api('myBookings', { token: session.token })).bookings; b = window._myB.find(x => x.ref === ref); } catch (x) { } }
+  if (!b) { toast('We could not find that booking on this account.'); return; }
   const l = b.lines[0] || {}, st = CAT.stays.find(x => x.id === l.itemId) || {}, z = (CAT.businesses || []).find(x => x.id === b.bizId) || {};
   const bal = Pricing.round(Rules.payable(b) - (+b.dueNow || 0)), paid = b.payStatus === 'Paid';
   const details = `<div class="sum">
@@ -1299,10 +1301,28 @@ async function openStayBooking(ref, tab) {
   try { const g = await api('myGuide', { token: session.token, ref }); if (!$('#sbGuide')) return; const G = g.guide;
     const part = (kind, title) => { const rows = Rules.GUIDE.filter(f => f[2] === kind && G[f[0]]); return rows.length ? `<h3 class="ck">${title}</h3><div class="guide">${rows.map(f => `<div class="grow"><span class="lbl">${esc(f[1])}</span>${f[0] === 'mapLink' ? `<a class="link" href="${esc(G[f[0]])}" target="_blank" rel="noopener">Open in Google Maps</a>` : `<p>${esc(G[f[0]])}</p>`}</div>`).join('')}</div>` : ''; };
     const exp = part('expect', 'What to expect'), chk = part('checkin', 'Check-in details');
+    if (g.v2 && guideV2Has(g.v2)) { $('#sbGuide').innerHTML = guideV2Html(g, l); return; }
     $('#sbGuide').innerHTML = `<div class="sum"><div class="l"><span>Check-in</span><b>${fmtD(String(l.start).slice(0, 10))} · from ${esc(g.stay.checkInTime || '2:00 PM')}</b></div><div class="l"><span>Check-out</span><b>${fmtD(String(l.end).slice(0, 10))} · by ${esc(g.stay.checkOutTime || '12:00 NN')}</b></div><div class="l"><span>Address</span><b>${esc(g.host.address || '')}</b></div></div>
       ${exp}${g.checkinOpen ? chk || '<p class="hint mt">The host has not added check-in details yet. Message them if you need anything.</p>' : `<div class="warn mt">${ic('shield', 14)} Check-in details (door or key access, Wi-Fi, arrival contact) appear here once your booking is confirmed.</div>`}
       ${!exp && !chk && g.checkinOpen ? '' : ''}${!exp && !g.checkinOpen ? '<p class="hint mt">The host has not written an arrival guide yet.</p>' : ''}`; }
   catch (x) { if ($('#sbGuide')) $('#sbGuide').innerHTML = `<div class="err">${esc(x.message)}</div>`; }
+}
+/* the arrival guide v2: what is open now, and when the rest opens */
+const guideV2Has = v => v.locked === 'confirm' || (v.checkin && (v.checkin.text || v.checkin.locked)) || ((v.directions || {}).steps || []).length || (v.manual || []).length || ((v.checkout || {}).items || []).length;
+const gWhen = iso => { const d = new Date(Date.parse(iso) + 8 * 36e5), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], h = d.getUTCHours(); return M[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + (h % 12 || 12) + ':' + ('0' + d.getUTCMinutes()).slice(-2) + (h < 12 ? ' AM' : ' PM'); };
+function guideV2Html(g, l) {
+  const v = g.v2, top = `<div class="sum"><div class="l"><span>Check-in</span><b>${fmtD(String(l.start).slice(0, 10))} · from ${esc(g.stay.checkInTime || '2:00 PM')}</b></div><div class="l"><span>Check-out</span><b>${fmtD(String(l.end).slice(0, 10))} · by ${esc(g.stay.checkOutTime || '12:00 NN')}</b></div></div>`;
+  if (v.locked === 'confirm') return top + `<div class="warn mt">${ic('shield', 14)} Your arrival guide appears here once the booking is confirmed.</div>`;
+  const sec = (t, body) => body ? `<div class="ssec"><h3>${esc(t)}</h3>${body}</div>` : '', D = v.directions || {}, C = v.checkin || {};
+  const link = k => { const [t, id] = String(k || '').split(':'); return !id ? '' : ` <button class="link" type="button" onclick="${t === 'food' ? `closeSheet();S.store='${esc(id)}';go('food')` : t === 'tour' ? `openTour('${esc(id)}')` : t === 'ride' ? `openRide('${esc(id)}')` : `openStay('${esc(id)}')`}">Open in Tara Romblon</button>`; };
+  return top
+    + sec('Check-in' + (C.methodName ? ' · ' + C.methodName : ''), C.locked ? `<p class="gopen">${ic('clock', 14)} Your check-in instructions open on <b>${esc(gWhen(C.releaseAt))}</b>.</p>` : `<p class="sdesc">${esc(C.text || '')}</p>${(C.photos || []).length ? `<div class="ptour">${C.photos.map(u => `<img src="${esc(u)}" alt="Check-in photo" loading="lazy">`).join('')}</div>` : ''}`)
+    + sec('Getting there' + (D.port ? ' from ' + D.port : ''), (D.steps || []).length ? `<ol class="gsteps">${D.steps.map(x => `<li>${esc(x.text)}${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : ''}</li>`).join('')}</ol>${D.tricycle ? `<p class="sdesc">${esc(D.tricycle)}</p>` : ''}${D.mapLink ? `<p><a class="link" href="${esc(D.mapLink)}" target="_blank" rel="noopener">${ic('pin', 14)} Open in Google Maps</a></p>` : ''}` : '')
+    + sec('Wi-Fi', v.wifi ? (v.wifi.locked ? `<p>Network: <b>${esc(v.wifi.name)}</b></p><p class="gopen">${ic('clock', 14)} The password appears on check-in day.</p>` : `<p>Network: <b>${esc(v.wifi.name)}</b><br>Password: <b class="gcode">${esc(v.wifi.password || '(none)')}</b></p>`) : '')
+    + sec('Caretaker', v.caretaker ? `<p><b>${esc(v.caretaker.name)}</b>${v.caretaker.phone ? ` · <a href="tel:${esc(v.caretaker.phone)}">${esc(v.caretaker.phone)}</a>` : ''}</p>` : '')
+    + sec('House manual', (v.manual || []).length ? v.manual.map(x => `<details class="gman"><summary>${esc(x.title)}</summary><p class="sdesc">${esc(x.text)}</p></details>`).join('') : '')
+    + sec('Before you check out', ((v.checkout || {}).items || []).length ? `<ul class="gcheck">${v.checkout.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
+    + sec('Local guidebook', (v.guidebook || []).length ? `<ul class="slist">${v.guidebook.map(x => `<li><b>${esc(x.name)}</b>${x.note ? ': ' + esc(x.note) : ''}${link(x.link)}</li>`).join('')}</ul>` : '');
 }
 /* after paying for a stay: a full confirmation page */
 function stayConfirmed(r) {
@@ -1808,6 +1828,8 @@ function go(v, push = true) {
   /* /#signup opens the Create account screen (shareable link) */
   /* "List your business" / "Apply as a merchant": straight to the Create a business account page in the Merchant app */
   if (v === 'list') { location.href = appLink('merchant') + '#signup'; return; }
+  /* /#booking=TR-… (from the arrival guide emails): My Bookings, then that booking's arrival guide */
+  if (/^booking=/.test(v)) { const ref = decodeURIComponent(v.slice(8)); v = 'orders'; (window.catalogReady || Promise.resolve()).then(() => { if (session) openStayBooking(ref, 'guide'); else requireSignIn(() => openStayBooking(ref, 'guide')); }); }
   if (v === 'signup') { v = 'account'; (window.catalogReady || Promise.resolve()).then(() => { if (!session) openSignUp(); }); }
   if (!VIEWS.includes(v)) v = 'home';
   navTrack('page', v + '|' + (v === 'food' ? S.store || '' : ''), k => { const [pv, ps] = k.split('|'); S.store = ps || null; if (pv === 'food' || pv === 'home') S.cat = 'all'; go(pv, false); if (pv === 'food') renderFood(); });

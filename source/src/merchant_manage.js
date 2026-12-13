@@ -78,6 +78,31 @@ const MM_STAY_MORE = [
       { key: 'accessibleBath', type: 'toggle', label: 'Accessible bathroom (grab bars, step-free shower)' }, { key: 'notes', type: 'textarea', rows: 3, maxLen: 400, label: 'Anything else', placeholder: 'e.g. 3 steps to the beach path' }],
     load: it => Object.assign({ stepFree: false, wideDoors: false, groundFloor: false, accessibleBath: false, notes: '' }, it.access || {}) }
 ];
+/* the arrival guide (stays): shown to guests on a confirmed booking; saved with mSaveGuideSection */
+const MM_LINKS = () => [['', 'No link']].concat((CAT.foods || []).filter(f => !f.hidden).map(f => ['food:' + f.bizId, 'Food: ' + f.storeName]), (CAT.tours || []).filter(t => t.active).map(t => ['tour:' + t.id, 'Things to do: ' + t.name]), (CAT.rentals.units || []).filter(u => u.active).map(u => ['ride:' + u.id, 'Rental: ' + u.name]));
+const MM_GUIDE = [
+  { id: 'checkin', name: 'Check-in method', summary: g => (MM.gmeta.methods || {})[g.checkin.method] ? MM.gmeta.methods[g.checkin.method] + ' · shown ' + (+g.checkin.releaseHours ? g.checkin.releaseHours + 'h before' : 'on confirmation') : 'Not set',
+    fields: [{ key: 'method', type: 'choice', required: true, label: 'How guests get in', options: () => Object.entries(MM.gmeta.methods || {}) }, { key: 'text', type: 'textarea', required: true, minLen: 10, maxLen: 1500, rows: 5, label: 'Instructions', placeholder: 'e.g. The lockbox is left of the gate. Code 4821. The key opens the blue door.' },
+      { key: 'photos', type: 'photos', max: 6, label: 'Photos (the gate, the lockbox…)' }, { key: 'releaseHours', type: 'pills', required: true, label: 'Show the instructions', options: [['0', 'Once the booking is confirmed'], ['24', '24 hours before check-in'], ['48', '48 hours before'], ['72', '3 days before'], ['168', '1 week before']] }],
+    load: g => ({ method: g.checkin.method, text: g.checkin.text, photos: g.checkin.photos || [], releaseHours: String(g.checkin.releaseHours) }) },
+  { id: 'directions', name: 'Directions', summary: g => (g.directions.steps || []).length ? g.directions.steps.length + ' steps' + (g.directions.port ? ' from ' + g.directions.port : '') : 'Not set',
+    fields: [{ key: 'port', type: 'pills', label: 'From', options: () => [['', 'Not set']].concat((MM.gmeta.ports || []).map(x => [x, x])) }, { key: 'steps', type: 'list', max: 15, addLabel: 'Add a step', cols: [{ key: 'photo', type: 'photo' }, { key: 'text', type: 'text', required: true, maxLen: 300, label: 'Step', placeholder: 'e.g. Take a tricycle to Poctoy (15 min, about ₱80)' }] },
+      { key: 'tricycle', type: 'textarea', rows: 3, maxLen: 600, label: 'Tricycle and transport tips', placeholder: 'What to tell the driver, fair fares, where to get off' }, { key: 'mapLink', type: 'text', maxLen: 300, label: 'Google Maps link', placeholder: 'https://maps.app.goo.gl/…' }],
+    load: g => ({ port: g.directions.port || '', steps: (g.directions.steps || []).map(x => Object.assign({}, x)), tricycle: g.directions.tricycle || '', mapLink: g.directions.mapLink || '' }) },
+  { id: 'wifi', name: 'Wi-Fi details', summary: g => g.wifi.name ? g.wifi.name + ' · shown from check-in day' : 'Not set',
+    fields: [{ key: 'name', type: 'text', maxLen: 60, label: 'Network name' }, { key: 'password', type: 'text', maxLen: 60, label: 'Password (guests see it from check-in day)' }], load: g => ({ name: g.wifi.name || '', password: g.wifi.password || '' }) },
+  { id: 'manual', name: 'House manual', summary: g => (g.manual || []).length ? g.manual.map(x => x.title).slice(0, 3).join(', ') : 'Not set',
+    fields: [{ key: 'items', type: 'list', max: 20, addLabel: 'Add an item', cols: [{ key: 'title', type: 'text', required: true, maxLen: 60, label: 'What', placeholder: 'e.g. Water heater' }, { key: 'text', type: 'text', required: true, maxLen: 800, label: 'How to use it', placeholder: 'e.g. Switch on 10 minutes before showering' }] }],
+    load: g => ({ items: (g.manual || []).map(x => Object.assign({}, x)) }) },
+  { id: 'checkout', name: 'Checkout instructions', summary: g => (g.checkout.items || []).length ? g.checkout.items.length + ' things · sent on checkout morning' : 'Not set',
+    fields: [{ key: 'items', type: 'textarea', rows: 5, maxLen: 2400, label: 'Checklist (one per line). Sent to the guest on checkout morning.', placeholder: 'Leave the key in the lockbox\nTurn off the aircon\nPut the trash in the bins by the gate' }],
+    load: g => ({ items: (g.checkout.items || []).join('\n') }), out: d => ({ items: String(d.items || '').split('\n') }) },
+  { id: 'guidebook', name: 'Local guidebook', summary: g => (g.guidebook || []).length ? g.guidebook.length + ' places' : 'Not set',
+    fields: [{ key: 'items', type: 'list', max: 25, addLabel: 'Add a place', cols: [{ key: 'name', type: 'text', required: true, maxLen: 80, label: 'Place', placeholder: 'e.g. Bonbon Beach' }, { key: 'note', type: 'text', maxLen: 300, label: 'Why you recommend it' }, { key: 'link', type: 'pills', label: 'Link to a Tara Romblon listing', options: MM_LINKS }] }],
+    load: g => ({ items: (g.guidebook || []).map(x => Object.assign({}, x)) }) },
+  { id: 'caretaker', name: 'Caretaker contact', summary: g => g.caretaker.name ? g.caretaker.name + (g.caretaker.phone ? ' · ' + g.caretaker.phone : '') : 'Not set',
+    fields: [{ key: 'name', type: 'text', maxLen: 80, label: 'Name' }, { key: 'phone', type: 'phone', label: 'Mobile number' }], load: g => ({ name: g.caretaker.name || '', phone: g.caretaker.phone || '' }) }
+];
 const MM_SECTIONS = {
   stay: [
     { id: 'title', name: 'Title & description', summary: it => it.name,
@@ -92,7 +117,7 @@ const MM_SECTIONS = {
     ...MM_STAY_MORE,
     { id: 'policy', name: 'Cancellation policy', summary: it => (it.policy || {}).use === 'default' || !it.policy ? 'Using your default · ' + mmPolName((MM.defaults || {}).stayPolicy) : mmPolName(it.policy), policy: true, canDefault: true },
     { id: 'status', name: 'Listing status', summary: it => mmStatus(it)[1], status: true },
-    { id: 'more', name: 'Deposit, promo & arrival guide', summary: () => 'Edit in the listing editor', classic: true }
+    { id: 'more', name: 'Deposit & promo', summary: () => 'Edit in the listing editor', classic: true }
   ],
   tour: [
     { id: 'title', name: 'Title & description', summary: it => it.name,
@@ -115,31 +140,35 @@ function mmStatus(it) {
 }
 async function manageListing(kind, id) {
   loading(true, 'Opening…');
-  try { const r = await api('mManage', { token: MP.token, kind, id }); Object.assign(MM, { kind, id, it: r.listing, defaults: r.defaults, comp: r.completeness, sec: '', dirty: false, preview: false }); loading(false); MP.manage = { kind, id }; render(); }
+  try { const r = await api('mManage', { token: MP.token, kind, id }); Object.assign(MM, { tab: '', guide: null, gmeta: {}, kind, id, it: r.listing, defaults: r.defaults, comp: r.completeness, sec: '', dirty: false, preview: false }); loading(false); MP.manage = { kind, id }; render(); }
   catch (x) { loading(false); toast(x.message); }
 }
 const mmLeave = () => !MM.dirty || confirm('Leave without saving your changes?');
 window.addEventListener('beforeunload', e => { if (MM.dirty && MP && MP.manage) { e.preventDefault(); e.returnValue = ''; } });
 function rhManage() {
   if (!MM.it || MM.id !== MP.manage.id) { manageListing(MP.manage.kind, MP.manage.id); return; }
-  const it = MM.it, S = MM_SECTIONS[MM.kind], st = mmStatus(it), cur = S.find(s => s.id === MM.sec), wide = matchMedia('(min-width: 900px)').matches;
+  if (MM.tab === 'guide' && !MM.guide) { api('mGuideV2', { token: MP.token, stayId: MM.id }).then(r => { MM.guide = r.guide; MM.gmeta = { methods: r.methods, ports: r.ports }; rhManage(); }).catch(x => toast(x.message)); }
+  const it = MM.it, G = MM.tab === 'guide' && MM.kind === 'stay', S = G ? (MM.guide ? MM_GUIDE : []) : MM_SECTIONS[MM.kind], st = mmStatus(it), cur = S.find(s => s.id === MM.sec), wide = matchMedia('(min-width: 900px)').matches;
+  const src = G ? MM.guide : it;
   $('#hubAct').innerHTML = `<button class="btn ghost" id="mmPrev">${ic('search', 15)} ${MM.preview ? 'Close preview' : 'Preview as traveller'}</button>`;
-  const list = `<div class="mmlist" role="list">${S.map(s => `<button type="button" role="listitem" class="mmrow ${s.id === MM.sec ? 'on' : ''}" data-mms="${s.id}"><span><b>${esc(s.name)}</b><small>${esc(s.summary(it) || 'Not set')}</small></span>${ic('chev', 14)}</button>`).join('')}</div>`;
+  const list = `<div class="mmlist" role="list">${S.map(s => `<button type="button" role="listitem" class="mmrow ${s.id === MM.sec ? 'on' : ''}" data-mms="${s.id}"><span><b>${esc(s.name)}</b><small>${esc(s.summary(src) || 'Not set')}</small></span>${ic('chev', 14)}</button>`).join('')}</div>`;
   const head = `<div class="mmhead"><button class="link" type="button" id="mmBack">${ic('arrow', 14)} All listings</button><div class="mmtitle"><h2>${esc(it.name)}</h2><span class="hbadge ${st[0]}">${esc(st[1])}</span></div>
     <div class="mmcomp"><div class="mmbar"><i style="width:${MM.comp.pct}%"></i></div><span>Your listing is ${MM.comp.pct}% complete${MM.comp.next ? '. ' + esc(MM.comp.next) + '.' : '.'}</span></div>
     ${it.pending ? `<div class="unote">Pending review. Your live listing keeps the previous version until Tara Romblon approves the change.</div>` : ''}</div>`;
   const panel = MM.preview ? mmPreview() : cur ? mmPanel(cur) : (wide ? `<div class="mmempty">${ic('box', 34)}<p>Choose a section on the left to edit it.</p></div>` : '');
-  $('#pbody').innerHTML = `<div class="mm ${cur || MM.preview ? 'open' : ''}">${head}<div class="mmgrid"><div class="mmside">${list}<button class="link mmdef" type="button" id="mmDef">${ic('gear', 14)} Your business defaults</button></div><div class="mmpanel">${panel}</div></div></div>`;
+  const tabs = MM.kind === 'stay' ? `<div class="mmtabs" role="tablist"><button role="tab" aria-selected="${!G}" class="${G ? '' : 'on'}" data-mmt="space">Your space</button><button role="tab" aria-selected="${G}" class="${G ? 'on' : ''}" data-mmt="guide">Arrival guide</button></div>` : '';
+  $('#pbody').innerHTML = `<div class="mm ${cur || MM.preview ? 'open' : ''}">${head}<div class="mmgrid"><div class="mmside">${tabs}${G && !MM.guide ? '<p class="meta">Loading…</p>' : ''}${G ? '<p class="hint mmgh">Guests see this in their booking once it is confirmed. Check-in instructions and Wi-Fi open at the times you choose.</p>' : ''}${list}<button class="link mmdef" type="button" id="mmDef">${ic('gear', 14)} Your business defaults</button></div><div class="mmpanel">${panel}</div></div></div>`;
   $('#mmBack').onclick = () => { if (MM.sec && !wide) { if (!mmLeave()) return; MM.sec = ''; MM.dirty = false; return rhManage(); } if (!mmLeave()) return; MM.dirty = false; MP.manage = null; MM.it = null; render(); };
   $('#mmPrev').onclick = () => { if (!MM.preview && !mmLeave()) return; MM.dirty = false; MM.preview = !MM.preview; if (MM.preview) MM.sec = ''; rhManage(); };
   $('#mmDef').onclick = () => { if (!mmLeave()) return; mmDefaults(); };
+  document.querySelectorAll('[data-mmt]').forEach(b => b.onclick = () => { if (!mmLeave()) return; MM.dirty = false; MM.tab = b.dataset.mmt === 'guide' ? 'guide' : ''; MM.sec = ''; MM.preview = false; rhManage(); });
   document.querySelectorAll('[data-mms]').forEach(b => b.onclick = () => { const s = S.find(x => x.id === b.dataset.mms); if (s.id !== MM.sec && !mmLeave()) return;
     if (s.classic) { MM.dirty = false; MP.manage = null; MP.uedit = MM.id; MP.ukind = MM.kind; MP.tdraft = null; MM.it = null; return render(); }
-    MM.sec = s.id; MM.preview = false; MM.dirty = false; MM.d = s.load ? s.load(it) : s.policy ? mmPolLoad(it, s) : {}; rhManage(); });
+    MM.sec = s.id; MM.preview = false; MM.dirty = false; MM.d = s.load ? s.load(src) : s.policy ? mmPolLoad(it, s) : {}; rhManage(); });
   if (cur && !MM.preview) mmWire(cur);
 }
 function mmPanel(s) {
-  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.photos ? mmPhotosBody() : s.fields.filter(f => !(f.skip && f.skip(MM.d))).map(f => f.type === 'h' ? `<h4 class="mmh">${esc(f.label)}</h4>` : f.type === 'raw' ? f.html(MM.d) : obwField(Object.assign({ label: '' }, f), MM.d)).join('');
+  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.photos ? mmPhotosBody() : s.fields.filter(f => !(f.skip && f.skip(MM.d))).map(f => f.type === 'h' ? `<h4 class="mmh">${esc(f.label)}</h4>` : f.type === 'raw' ? f.html(MM.d) : (f.type === 'choice' || f.type === 'pills') && typeof f.options === 'function' ? (f.type === 'choice' && f.label ? `<p class="mmlab">${esc(f.label)}</p>` : '') + obwField(Object.assign({ label: '' }, f, { options: f.options(MM.d) }), MM.d) : obwField(Object.assign({ label: '' }, f), MM.d)).join('');
   return `<div class="mmsec"><button class="link mmup" type="button" id="mmUp">${ic('arrow', 14)} ${esc(MM_SECTIONS[MM.kind].length ? 'Sections' : '')}</button><h3 id="obwQ">${esc(s.name)}</h3>${s.help ? `<p class="hint">${esc(s.help)}</p>` : ''}
     <div class="mmform">${body}</div><div class="err" id="mmErr" role="alert"></div>${s.status ? '' : `<div class="mmsave"><span id="mmDirty" class="hint">${MM.dirty ? 'Unsaved changes' : ''}</span><button class="btn navy" type="button" id="mmSave">Save</button></div>`}</div>`;
 }
@@ -156,6 +185,13 @@ function mmWire(s) {
   (s.fields || []).filter(f => f.type === 'place').forEach(f => { if (typeof placeSearch === 'function' && navigator.onLine) placeSearch('obpl_' + f.key, { placeholder: 'Search the place or a landmark near it', near: { lat: (MM.d[f.key] || {}).lat || 12.4, lng: (MM.d[f.key] || {}).lng || 122.2 }, onPick: v => { MM.d[f.key] = v; mark(); mmRedraw(s); } }); });
   root.querySelectorAll('[data-plx]').forEach(b => b.onclick = () => { MM.d[b.dataset.plx] = null; mark(); mmRedraw(s); });
   if (s.photos) mmPhotosWire(s, mark);
+  const up = async f => (await api('mDraftPhoto', { token: MP.token, dataUrl: await resizeImage(f, 1600) })).url;
+  root.querySelectorAll('[data-ph]').forEach(inp => inp.onchange = async () => { const k = inp.dataset.ph, f = (s.fields || []).find(x => x.key === k) || {}; loading(true, 'Uploading…');
+    try { for (const file of [...inp.files].slice(0, f.max || 6)) MM.d[k] = (MM.d[k] || []).concat([await up(file)]).slice(0, f.max || 6); loading(false); mark(); mmRedraw(s); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } });
+  root.querySelectorAll('[data-phx]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.phx.split('|'); MM.d[k] = (MM.d[k] || []).filter((x, i) => i !== +n); mark(); mmRedraw(s); });
+  root.querySelectorAll('[data-lph]').forEach(inp => inp.onchange = async () => { const [a, n, c] = inp.dataset.lph.split('|'), file = inp.files[0]; if (!file) return; loading(true, 'Uploading…');
+    try { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: await up(file) }); loading(false); mark(); mmRedraw(s); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } });
+  root.querySelectorAll('[data-lpx]').forEach(b => b.onclick = () => { const [a, n, c] = b.dataset.lpx.split('|'), L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: '' }); mark(); mmRedraw(s); });
   if (s.id === 'pricing' && MM.kind === 'stay') { mmEarn(); root.querySelectorAll('#obf_rate').forEach(x => x.addEventListener('input', mmEarn)); }
   root.querySelectorAll('[data-lk]').forEach(el => { const [a, n, c] = el.dataset.lk.split('|'); el.onchange = el.tagName === 'SELECT' ? () => { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: el.value }); mark(); } : null; el.oninput = () => { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: el.value }); mark(); if (s.policy) mmPolPreview(); }; });
   root.querySelectorAll('[data-ladd]').forEach(b => b.onclick = () => { const k = b.dataset.ladd; MM.d[k] = (MM.d[k] || []).concat([{}]); mark(); mmRedraw(s); });
@@ -167,7 +203,8 @@ function mmWire(s) {
     if (s.fields) for (const f of s.fields) { if (f.type === 'h' || f.type === 'raw' || (f.skip && f.skip(MM.d))) continue; const m = OBE.check(Object.assign({ type: 'text' }, f, { label: '' }), MM.d); if (m) { er.textContent = (f.label ? f.label + ': ' : '') + m; return; } }
     if (s.policy) { const m = MM.d.preset === 'default' ? '' : Policy.check(mmPolOut().policy); if (m) { er.textContent = m; return; } }
     loading(true, 'Saving…');
-    try { const r = await api('mSaveSection', { token: MP.token, kind: MM.kind, id: MM.id, section: s.id, data: s.policy ? mmPolOut() : s.out ? s.out(MM.d) : MM.d }); loading(false);
+    try { if (MM.tab === 'guide') { const g = await api('mSaveGuideSection', { token: MP.token, stayId: MM.id, section: s.id, data: s.out ? s.out(MM.d) : MM.d }); loading(false); MM.guide = g.guide; MM.dirty = false; toast('Saved'); return rhManage(); }
+      const r = await api('mSaveSection', { token: MP.token, kind: MM.kind, id: MM.id, section: s.id, data: s.policy ? mmPolOut() : s.out ? s.out(MM.d) : MM.d }); loading(false);
       MM.it = r.listing; MM.comp = r.completeness; MM.dirty = false; mmSync(r.listing); toast(r.pending ? 'Sent for review' : 'Saved'); rhManage(); }
     catch (x) { loading(false); er.textContent = x.message; } };
 }

@@ -116,7 +116,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('
 /* catalog from the app source */
 const { Rules, Pricing } = require(V + '_lib/shared.js');
 const ctx = { document: {}, localStorage: {}, window: {}, ic: () => '' }; vm.createContext(ctx);
-vm.runInContext(['_head.js', 'shared.js', 'email.js', 'apply.js', 'settings.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
+vm.runInContext(['_head.js', 'shared.js', 'email.js', 'apply.js', 'settings.js', 'guide.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
 const CATALOG = JSON.parse(JSON.stringify(ctx.CAT));
 const IMG = 'data:image/png;base64,' + Buffer.from('fakepng-bytes').toString('base64');
 const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slice(0, 10);
@@ -2586,6 +2586,45 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
       assert(!r.ok && /preparation time/.test(r.error), 'checking in the day the last guest leaves is blocked by the preparation night'); }
     else console.log('  (no upcoming booking to test preparation time against)');
     await sv('avail', { minNights: 1, noticeDays: 0, prepNights: 0, windowMonths: '', checkinDays: [] });
+  }
+  console.log('Arrival guide v2: sections, release timing, Wi-Fi on check-in day, automatic messages once each');
+  { const L = { token: (await ok('merchantLogin', { email: 'lia@poctoy.ph', password: 'poctoy2026' })).token, biz: 'lia-homestay' }, sid = 'lia-homestay';
+    const runCron = async () => { const r0 = mkRes(); await cronFn({ method: 'GET', headers: { authorization: 'Bearer ' + (process.env.CRON_SECRET || 'cron123') } }, r0); };
+    const sv = (section, data) => ok('mSaveGuideSection', Object.assign({ stayId: sid, section, data }, L));
+    let g0 = await ok('mGuideV2', Object.assign({ stayId: sid }, L)); assert(g0.guide.checkin.releaseHours === 48 && g0.methods.lockbox && g0.ports.includes('Odiongan port'), 'guide opens with defaults, check-in methods and ports');
+    await fails('mSaveGuideSection', Object.assign({ stayId: sid, section: 'checkin', data: { method: 'teleport', text: 'x' } }, L), /how guests get in/);
+    await sv('checkin', { method: 'lockbox', text: 'The lockbox is on the left of the gate. Code 4821. Key opens the blue door.', releaseHours: 48 });
+    await sv('directions', { port: 'Odiongan port', steps: [{ text: 'Take a tricycle to Poctoy (15 minutes, about ₱80).' }, { text: 'Stop at the chapel, walk 50 m towards the beach.' }], tricycle: 'Ask for "Lia Homestay, Poctoy".' });
+    await sv('wifi', { name: 'LiaHome', password: 'beach2026' });
+    await sv('manual', { items: [{ title: 'Water heater', text: 'Switch on 10 minutes before showering.' }, { title: 'Generator', text: 'Starts by itself during brownouts.' }] });
+    await sv('checkout', { items: ['Leave the key in the lockbox', 'Turn off the aircon', 'Put the trash in the bins by the gate'] });
+    await sv('guidebook', { items: [{ name: 'Kape Looc', note: 'Best coffee in town', link: 'food:kape-looc' }, { name: 'Bad link', link: 'javascript:alert(1)' }] });
+    await fails('mSaveGuideSection', Object.assign({ stayId: sid, section: 'caretaker', data: { name: 'Mang Ben', phone: '12345' } }, L), /valid PH mobile/);
+    const gv = (await sv('caretaker', { name: 'Mang Ben', phone: '0918 222 3333' })).guide;
+    assert(gv.directions.steps.length === 2 && gv.guidebook.length === 2 && gv.guidebook[1].link === '' && gv.caretaker.phone === '09182223333', 'every section saved (bad guidebook link dropped)');
+    /* a guest's view */
+    const bk = DB.bookings.map(x => x.data).find(b => b.kind === 'stay' && b.lines[0].itemId === sid && b.email === 'ana@mail.com' && Rules.FREE.indexOf(b.status) < 0);
+    assert(bk, 'a stay booking to test with');
+    const m0 = MAILS.length;
+    let gg = (await ok('myGuide', { token: cust, ref: bk.ref })).v2;
+    if (Rules.GUIDE_OPEN.indexOf(bk.status) < 0) { assert(gg.locked === 'confirm', 'not confirmed yet: the guide stays hidden'); await ok('setStatus', { token: admin, ref: bk.ref, status: 'Payment Confirmed' }); }
+    gg = (await ok('myGuide', { token: cust, ref: bk.ref })).v2;
+    assert(gg.checkin.locked && gg.checkin.methodName === 'Lockbox' && !gg.checkin.text && gg.directions.steps.length === 2 && gg.manual.length === 2 && gg.wifi.locked && !gg.wifi.password && gg.caretaker.name === 'Mang Ben', 'confirmed, check-in far away: directions, manual and caretaker shown; lockbox code and Wi-Fi password not yet');
+    let n0 = MAILS.length; await runCron(); await runCron();
+    const conf = MAILS.slice(m0).filter(m => m.to[0] === 'ana@mail.com' && /Your arrival guide/.test(m.subject));
+    assert(conf.length === 1 && /Check-in instructions open on/.test(conf[0].text) && /#booking=/.test(conf[0].html), '"arrival guide" email right after confirmation, once (link opens the booking)');
+    /* the check-in day arrives */
+    const rec = DB.bookings.find(x => x.data.ref === bk.ref).data, nights = Math.round((Date.parse(rec.lines[0].end) - Date.parse(rec.lines[0].start)) / 864e5);
+    rec.lines[0].start = ph(0); rec.lines[0].end = ph(nights);
+    gg = (await ok('myGuide', { token: cust, ref: bk.ref })).v2;
+    assert(!gg.checkin.locked && /Code 4821/.test(gg.checkin.text) && gg.wifi.password === 'beach2026', 'check-in day: lockbox code and Wi-Fi password shown');
+    n0 = MAILS.length; await runCron(); await runCron();
+    assert(MAILS.slice(n0).filter(m => m.to[0] === 'ana@mail.com' && /Check-in details for/.test(m.subject)).length === 1 && DB.bookings.find(x => x.data.ref === bk.ref).data.arrivalGuideReleasedAt, '"check-in details ready" email once, release time recorded');
+    const rec2 = DB.bookings.find(x => x.data.ref === bk.ref).data; rec2.lines[0].start = ph(-nights); rec2.lines[0].end = ph(0); n0 = MAILS.length; await runCron(); await runCron();
+    const co = MAILS.slice(n0).filter(m => m.to[0] === 'ana@mail.com' && /Check-out today/.test(m.subject));
+    assert(co.length === 1 && /Turn off the aircon/.test(co[0].text) && /Leave the key/.test(co[0].html), 'checkout-morning email with the checklist, once');
+    const th = DB.messages ? DB.messages.map(x => x.data).filter(m => /^guide-/.test(m.auto || '')) : []; assert(th.length >= 3, 'the same messages appear in the booking conversation (' + th.length + ')');
+    const old = (await ok('myGuide', { token: cust, ref: bk.ref })); assert(old.guide && old.v2, 'older guide fields still returned for older screens');
   }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

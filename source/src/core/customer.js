@@ -410,7 +410,8 @@
     var cat = await catalog(), sid = (b.lines[0] || {}).itemId, st = cat.stays.filter(function (x) { return x.id === sid; })[0] || {}, g = ((await env.db.kvGet('guides')) || {})[sid] || {}, z = biz(cat, b.bizId) || {};
     var open = Rules.GUIDE_OPEN.indexOf(b.status) >= 0, out = {};
     Rules.GUIDE.forEach(function (f) { if (g[f[0]] && (f[2] === 'expect' || open)) out[f[0]] = g[f[0]]; });
-    return { guide: out, checkinOpen: open, stay: { name: st.name, location: st.location, checkInTime: st.checkInTime, checkOutTime: st.checkOutTime }, host: { name: z.name || '', phone: z.phone || '', address: z.address || st.location || '' }, updated: g.updated || '' };
+    var v2 = guideFor(st, b, ((await env.db.kvGet('guides')) || {})[sid]);
+    return { guide: out, v2: v2, checkinOpen: open, stay: { name: st.name, location: st.location, checkInTime: st.checkInTime, checkOutTime: st.checkOutTime }, host: { name: z.name || '', phone: z.phone || '', address: z.address || st.location || '' }, updated: g.updated || '' };
   };
 
   /* Super Admin removes a customer (spam, duplicate or on request): same erasure as deleting their own account */
