@@ -2735,5 +2735,43 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const v3 = await ok('custStayCancel', { token: cust, ref: r3, preview: true }); assert(v3.pct === 100, 'flexible (new booking), 3 days before: full refund');
     await ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'policy', data: { policy: { use: 'default' } } }, L));
   }
+  console.log('Weather cancellation: one listing (operator), a town or the whole province (Tara Romblon); guests choose; no choice = full refund');
+  { const kc = () => DB.kv.find(k => k.key === 'catalog').value;
+    const L = { token: (await ok('merchantLogin', { email: 'lia@poctoy.ph', password: 'poctoy2026' })).token }, T = kc().tours.find(t => t.bizId === 'cantingas' && t.active);
+    assert(T, 'an active activity to test with');
+    let d = ph(20); while (!Pricing.tourTimes(T, d, null).length) d = Pricing.phDate(new Date(Date.parse(d + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString());
+    const h = Pricing.tourTimes(T, d, null)[0], nx = Pricing.phDate(new Date(Date.parse(d + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString());
+    const tb = async pay => { const r = await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: T.id, date: d, time: h, pax: 1 }] }); if (pay) await ok('setStatus', { token: admin, ref: r.bookings[0].ref, status: 'Payment Confirmed' }); return r.bookings[0].ref; };
+    const tPaid = await tb(true), tUnpaid = await tb(false);
+    const sr = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'stay', itemId: 'lia-homestay', checkin: d, checkout: nx, guests: 2 }] }), sPaid = sr.bookings[0].ref;
+    await ok('setStatus', { token: admin, ref: sPaid, status: 'Payment Confirmed' });
+    const bk = r => DB.bookings.find(x => x.id === r).data;
+    /* an operator: own listings only */
+    await fails('mWeather', Object.assign({ date: d, target: 'tour:' + T.id, kinds: ['tour'], reason: 'Typhoon' }, L), /Listing not found/);
+    await fails('adminWeather', { token: admin, date: d, scope: 'town', target: '', kinds: ['tour'], reason: 'Typhoon' }, /Choose the town/);
+    await fails('adminWeather', { token: admin, date: d, scope: 'province', kinds: ['tour'], reason: 'Other' }, /Say what happened/);
+    await fails('adminWeather', { token: admin, date: ph(-1), scope: 'province', kinds: ['tour'], reason: 'Typhoon' }, /today or a later date/);
+    const pv = await ok('adminWeather', { token: admin, date: d, scope: 'province', kinds: ['tour', 'stay'], reason: 'Coast Guard sea travel suspension', preview: true });
+    assert([tPaid, tUnpaid, sPaid].every(r => pv.bookings.some(x => x.ref === r)) && pv.bookings.find(x => x.ref === tUnpaid).paid === false && pv.departures >= 1 && bk(tPaid).status === 'Payment Confirmed', 'preview: the affected bookings (paid or not) and departures, nothing changed yet');
+    const m0 = MAILS.length, ap = await ok('adminWeather', { token: admin, date: d, scope: 'province', kinds: ['tour', 'stay'], reason: 'Coast Guard sea travel suspension', note: 'No boats leave Romblon port' });
+    assert(bk(tPaid).weather && /Coast Guard/.test(bk(tPaid).weather.reason) && bk(sPaid).weather && bk(tUnpaid).status === 'Cancelled', 'paid guests get a choice; unpaid bookings are cancelled');
+    assert(Pricing.tourTimes(kc().tours.find(t => t.id === T.id), d, null).every(x => Pricing.tourClosed(kc().tours.find(t => t.id === T.id), d, x)), 'every departure that day is closed');
+    assert(MAILS.slice(m0).some(m => /Bad weather: choose/.test(m.subject || '')) && MAILS.slice(m0).some(m => /Bad weather on/.test(m.subject || '')), 'guests and the businesses are emailed');
+    assert((await ok('adminWeatherList', { token: admin })).records[0].id === ap.record.id, 'the cancellation is logged');
+    const again = await ok('adminWeather', { token: admin, date: d, scope: 'province', kinds: ['tour', 'stay'], reason: 'Typhoon', preview: true }); assert(!again.bookings.some(x => x.ref === tPaid), 'a booking already waiting for a choice is not hit twice');
+    /* choices */
+    const so = await ok('custStayWeather', { token: cust, ref: sPaid, op: 'refund' }); assert(so.booking.status === 'Cancelled' && so.booking.refund.requested.amount === bk(sPaid).dueNow && so.booking.weatherDone.choice === 'refund', 'stay: full refund chosen');
+    let mvD = nx; while (!Pricing.tourTimes(T, mvD, null).length) mvD = Pricing.phDate(new Date(Date.parse(mvD + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString());
+    const mv = await ok('custTourChoice', { token: cust, ref: tPaid, op: 'move', date: mvD, time: Pricing.tourTimes(T, mvD, null)[0] });
+    assert(mv.booking.lines[0].start.slice(0, 10) === mvD && !bk(tPaid).weather && bk(tPaid).weatherDone.choice === 'move', 'activity: a free move to another day');
+    /* the operator cancels one listing; nobody chooses; after the date: full refund automatically */
+    const LI = { token: (await ok('merchantLogin', { email: 'lia@poctoy.ph', password: 'poctoy2026' })).token }, d2 = Pricing.phDate(new Date(Date.parse(nx + 'T00:00:00+08:00') + 2 * 864e5 + 36e5).toISOString()), d3 = Pricing.phDate(new Date(Date.parse(d2 + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString());
+    const s2 = (await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'stay', itemId: 'lia-homestay', checkin: d2, checkout: d3, guests: 2 }] })).bookings[0].ref; await ok('setStatus', { token: admin, ref: s2, status: 'Payment Confirmed' });
+    const own = await ok('mWeather', Object.assign({ date: d2, target: 'stay:lia-homestay', kinds: ['stay'], reason: 'Flooding or landslide', note: 'Road to Poctoy closed' }, LI)); assert(own.record.scope === 'listing' && bk(s2).weather, 'an operator cancels a date for their own listing');
+    const s3 = (await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'stay', itemId: 'lia-homestay', checkin: d3, checkout: Pricing.phDate(new Date(Date.parse(d3 + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString()), guests: 2 }] })).bookings[0].ref; await ok('setStatus', { token: admin, ref: s3, status: 'Payment Confirmed' });
+    await ok('mWeather', Object.assign({ date: d3, target: 'stay:lia-homestay', kinds: ['stay'], reason: 'Typhoon' }, LI)); await ok('custStayWeather', { token: cust, ref: s3, op: 'keep' }); assert(!bk(s3).weather && bk(s3).weatherDone.choice === 'keep' && bk(s3).status === 'Payment Confirmed', 'stay: the guest keeps the booking');
+    bk(s2).lines[0].start = ph(-1); const cr = mkRes(); await cronFn({ headers: { authorization: 'Bearer cron123' } }, cr);
+    assert(bk(s2).status === 'Cancelled' && bk(s2).refund.requested.amount === bk(s2).dueNow && bk(s2).weatherDone.auto, 'no choice before the date: full refund automatically');
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

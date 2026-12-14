@@ -116,6 +116,7 @@ const MM_SECTIONS = {
       load: it => ({ mode: (it.booking || {}).mode || (it.instantBook === false ? 'request' : 'instant'), needPhone: (it.booking || {}).needPhone !== false, needId: (it.booking || {}).needId !== false }) },
     ...MM_STAY_MORE,
     { id: 'policy', name: 'Cancellation policy', summary: it => (it.policy || {}).use === 'default' || !it.policy ? 'Using your default · ' + mmPolName((MM.defaults || {}).stayPolicy) : mmPolName(it.policy), policy: true, canDefault: true },
+    { id: 'weather', name: 'Bad weather', summary: () => 'Cancel a date and let guests choose', wx: true },
     { id: 'status', name: 'Listing status', summary: it => mmStatus(it)[1], status: true },
     { id: 'more', name: 'Deposit & promo', summary: () => 'Edit in the listing editor', classic: true }
   ],
@@ -166,6 +167,7 @@ const MM_SECTIONS = {
     { id: 'faqs', name: 'FAQs', summary: it => (it.faqs || []).length ? it.faqs.length + ' questions' : 'Not set',
       fields: [{ key: 'items', type: 'list', max: 15, addLabel: 'Add a question', cols: [{ key: 'q', type: 'text', required: true, maxLen: 200, label: 'Question', placeholder: 'e.g. What if it rains?' }, { key: 'a', type: 'text', required: true, maxLen: 800, label: 'Answer', placeholder: 'e.g. We move you to another day or refund in full.' }] }],
       load: it => ({ items: (it.faqs || []).map(x => Object.assign({}, x)) }) },
+    { id: 'weather', name: 'Bad weather', summary: () => 'Cancel a date and let guests choose', wx: true },
     { id: 'status', name: 'Listing status', summary: it => mmStatus(it)[1], status: true },
     { id: 'more', name: 'Add-ons, deposit & promotions', summary: () => 'Edit in the activity editor', classic: true }
   ]
@@ -203,19 +205,20 @@ function rhManage() {
   document.querySelectorAll('[data-mmt]').forEach(b => b.onclick = () => { if (!mmLeave()) return; MM.dirty = false; MM.tab = b.dataset.mmt === 'guide' ? 'guide' : ''; MM.sec = ''; MM.preview = false; rhManage(); });
   document.querySelectorAll('[data-mms]').forEach(b => b.onclick = () => { const s = S.find(x => x.id === b.dataset.mms); if (s.id !== MM.sec && !mmLeave()) return;
     if (s.classic) { MM.dirty = false; MP.manage = null; MP.uedit = MM.id; MP.ukind = MM.kind; MP.tdraft = null; MM.it = null; return render(); }
-    MM.sec = s.id; MM.pkg = null; MM.preview = false; MM.dirty = false; MM.d = s.load ? s.load(src) : s.policy ? mmPolLoad(it, s) : s.itin ? mmItinLoad('') : {}; rhManage(); });
+    MM.sec = s.id; MM.pkg = null; MM.wxPrev = null; MM.preview = false; MM.dirty = false; MM.d = s.load ? s.load(src) : s.policy ? mmPolLoad(it, s) : s.itin ? mmItinLoad('') : {}; rhManage(); });
   if (cur && !MM.preview) mmWire(cur);
 }
 function mmPanel(s) {
-  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.photos ? mmPhotosBody() : s.pkgs ? mmPkgsBody() : s.itin ? mmItinBody() : s.fields.filter(f => !(f.skip && f.skip(MM.d))).map(f => f.type === 'h' ? `<h4 class="mmh">${esc(f.label)}</h4>` : f.type === 'raw' ? f.html(MM.d) : (f.type === 'choice' || f.type === 'pills') && typeof f.options === 'function' ? (f.type === 'choice' && f.label ? `<p class="mmlab">${esc(f.label)}</p>` : '') + obwField(Object.assign({ label: '' }, f, { options: f.options(MM.d) }), MM.d) : obwField(Object.assign({ label: '' }, f), MM.d)).join('') + (s.withPolicy ? `<h4 class="mmh">Cancellation policy</h4>${mmPolBody(s)}` : '');
+  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.wx ? mmWxBody() : s.photos ? mmPhotosBody() : s.pkgs ? mmPkgsBody() : s.itin ? mmItinBody() : s.fields.filter(f => !(f.skip && f.skip(MM.d))).map(f => f.type === 'h' ? `<h4 class="mmh">${esc(f.label)}</h4>` : f.type === 'raw' ? f.html(MM.d) : (f.type === 'choice' || f.type === 'pills') && typeof f.options === 'function' ? (f.type === 'choice' && f.label ? `<p class="mmlab">${esc(f.label)}</p>` : '') + obwField(Object.assign({ label: '' }, f, { options: f.options(MM.d) }), MM.d) : obwField(Object.assign({ label: '' }, f), MM.d)).join('') + (s.withPolicy ? `<h4 class="mmh">Cancellation policy</h4>${mmPolBody(s)}` : '');
   return `<div class="mmsec"><button class="link mmup" type="button" id="mmUp">${ic('arrow', 14)} ${s.pkg ? 'All options' : 'Sections'}</button><h3 id="obwQ">${esc(s.name)}</h3>${s.help ? `<p class="hint">${esc(s.help)}</p>` : ''}
-    <div class="mmform">${body}</div><div class="err" id="mmErr" role="alert"></div>${s.status || s.pkgs ? '' : `<div class="mmsave"><span id="mmDirty" class="hint">${MM.dirty ? 'Unsaved changes' : ''}</span><button class="btn navy" type="button" id="mmSave">Save</button></div>`}</div>`;
+    <div class="mmform">${body}</div><div class="err" id="mmErr" role="alert"></div>${s.status || s.pkgs || s.wx ? '' : `<div class="mmsave"><span id="mmDirty" class="hint">${MM.dirty ? 'Unsaved changes' : ''}</span><button class="btn navy" type="button" id="mmSave">Save</button></div>`}</div>`;
 }
 /* typing, choices, toggles and steppers update MM.d; choices redraw (other fields may depend on them) */
 function mmWire(s) {
   const root = document.querySelector('.mmform'), mark = () => { MM.dirty = true; const x = $('#mmDirty'); if (x) x.textContent = 'Unsaved changes'; };
   if ($('#mmUp')) $('#mmUp').onclick = () => { if (!mmLeave()) return; if (s.pkg) MM.pkg = null; else MM.sec = ''; MM.dirty = false; rhManage(); };
   if (s.pkgs) return mmPkgsWire();
+  if (s.wx) return mmWxWire();
   if (s.itin) mmItinWire(s, mark);
   root.querySelectorAll('input[data-k], textarea[data-k], select[data-k]').forEach(el => { const k = el.dataset.k;
     if (el.type === 'radio') el.onchange = () => { MM.d[k] = el.value; mark(); mmRedraw(s); };
@@ -426,4 +429,25 @@ function mmItinWire(s, mark) {
   let from = null; document.querySelectorAll('.mmstop').forEach(li => { li.ondragstart = e => { from = +li.dataset.si; e.dataTransfer.effectAllowed = 'move'; li.classList.add('drag'); };
     li.ondragend = () => li.classList.remove('drag'); li.ondragover = e => { e.preventDefault(); li.classList.add('over'); }; li.ondragleave = () => li.classList.remove('over');
     li.ondrop = e => { e.preventDefault(); const to = +li.dataset.si; if (from == null || from === to) return; const A = L(); A.splice(to, 0, A.splice(from, 1)[0]); from = null; redraw(); }; });
+}
+
+/* ----- bad weather: cancel one date of this listing; paid guests choose a free move / keep, or a full refund ----- */
+const MM_WX = ['PAGASA wind signal', 'Coast Guard sea travel suspension', 'Typhoon', 'Flooding or landslide', 'Other'];
+function mmWxBody() {
+  const d = MM.d, P = MM.wxPrev, tmr = new Date(Date.now() + 8 * 36e5 + 864e5).toISOString().slice(0, 10), stay = MM.kind === 'stay';
+  return `<p class="hint">${stay ? 'Guests arriving that day' : 'Every departure that day closes. Guests booked on it'} get a message. Paid guests choose ${stay ? 'to keep their booking or a full refund' : 'a free move to another date or a full refund'}; unpaid bookings are cancelled. Tara Romblon cancels whole towns or the province when PAGASA or the Coast Guard stops travel.</p>
+    <div class="field"><label for="wxD">Date</label><input type="date" id="wxD" min="${new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10)}" value="${esc(d.date || tmr)}"></div>
+    <div class="field"><label for="wxR">Reason</label><select id="wxR"><option value="">Choose…</option>${MM_WX.map(x => `<option ${d.reason === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+    <div class="field"><label for="wxN">Message to guests <small>(optional${d.reason === 'Other' ? ', required for Other' : ''})</small></label><input id="wxN" maxlength="300" value="${esc(d.note || '')}" placeholder="e.g. Waves too high to cross to the island"></div>
+    <div class="rowbtns"><button class="btn ghost" type="button" id="wxPv">${ic('search', 15)} Check who is affected</button></div>
+    ${P ? `<div class="mmpolcard"><b>${P.bookings.length} booking${P.bookings.length === 1 ? '' : 's'}${stay ? '' : ' · ' + P.departures + ' departure' + (P.departures === 1 ? '' : 's') + ' closed'}</b>
+      ${P.bookings.map(b => `<p class="hint" style="margin:4px 0">${esc(b.ref)} · ${esc(b.name)} · ${esc(String(b.start).replace('T', ' '))} · ${b.paid ? 'paid: chooses' : 'not paid: cancelled'}</p>`).join('')}
+      <button class="btn dangerbtn full mt" type="button" id="wxGo">Cancel ${esc(fmtD(d.date || tmr))}${P.bookings.length ? ' and notify ' + P.bookings.length + ' guest' + (P.bookings.length === 1 ? '' : 's') : ''}</button></div>` : ''}`;
+}
+function mmWxWire() {
+  const d = MM.d, read = () => { d.date = $('#wxD').value; d.reason = $('#wxR').value; d.note = $('#wxN').value; }, body = () => ({ token: MP.token, date: d.date, target: MM.kind + ':' + MM.id, kinds: [MM.kind], reason: d.reason, note: d.note });
+  ['wxD', 'wxR'].forEach(id => $('#' + id).onchange = () => { read(); MM.wxPrev = null; mmRedraw(MM_SECTIONS[MM.kind].find(x => x.wx)); }); $('#wxN').oninput = () => { d.note = $('#wxN').value; };
+  $('#wxPv').onclick = async () => { read(); $('#mmErr').textContent = ''; loading(true, 'Checking…'); try { MM.wxPrev = await api('mWeather', Object.assign(body(), { preview: true })); loading(false); mmRedraw(MM_SECTIONS[MM.kind].find(x => x.wx)); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
+  if ($('#wxGo')) $('#wxGo').onclick = async () => { read(); if (!confirm('Cancel ' + fmtD(d.date) + ' for bad weather? Guests are notified right away. This cannot be undone.')) return; loading(true, 'Cancelling and notifying guests…');
+    try { const r = await api('mWeather', body()); loading(false); MM.wxPrev = null; toast(r.record.affected.length ? r.record.affected.length + ' guests notified' : 'Date cancelled'); mmRedraw(MM_SECTIONS[MM.kind].find(x => x.wx)); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
 }

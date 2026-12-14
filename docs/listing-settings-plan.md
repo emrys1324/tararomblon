@@ -221,3 +221,5 @@ kv weather: [{ id, date, scope: listing|town|province, target, reason, by, at, a
 17. ~~Packages confirmed within 24 / 48 hours~~ **Answered: pay first.** The guest pays now; the operator confirms within 24 / 48 hours; not confirmed in time = cancelled automatically with a full refund.
 18. Confirmation deadline for pay-first packages: 24 / 48 hours after payment, but at the latest 2 hours before the start (at least 1 hour after payment). OK?
 19. Refunds from cancellations (guest, host, operator, not confirmed in time) are recorded as "refund to send" for the Tara Romblon team, like today's tour refunds. Should HitPay payments be refunded automatically instead?
+20. Weather and stays: only guests arriving that day are affected, and they choose "keep the booking" or "full refund" (new dates are arranged with the host by message). Should guests already staying get anything, or should stays offer a free date change like activities?
+21. Weather, no choice made: after the date the booking is cancelled with a full refund. OK, or keep the booking instead?

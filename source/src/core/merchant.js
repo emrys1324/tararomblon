@@ -840,7 +840,8 @@
         catch (x) { console.error('stay message', x.message); } }
     }
     try { await sweepGuides(); } catch (x) { console.error('sweepGuides', x.message); }   /* arrival guide messages */
-    try { await sweepTourConfirm(); } catch (x) { console.error('sweepTourConfirm', x.message); }   /* paid activities not confirmed in time */
+    try { await sweepTourConfirm(); } catch (x) { console.error('sweepTourConfirm', x.message); }
+    try { await sweepWeather(); } catch (x) { console.error('sweepWeather', x.message); }   /* bad-weather bookings with no choice after the date */   /* paid activities not confirmed in time */
     /* rentals: booking confirmation, reminder before pick-up, pick-up day, return reminder, thank-you after return */
     var t1 = Date.parse(now()), rlist = (await allBookings()).filter(function (b) { var a = A2[b.bizId]; return b.kind === 'rental' && a && a.rent && RENT_OPEN.indexOf(b.status) >= 0; });
     for (var q = 0; q < rlist.length; q++) { var rb = rlist[q], rc = (await autoCfg(rb.bizId)).rent, rl = rb.lines[0] || {}, ps = Date.parse(String(rl.start) + ':00+08:00'), pe = Date.parse(String(rl.end) + ':00+08:00'), pd = String(rl.start).slice(0, 10), rdone = rb.autoSent || {};
