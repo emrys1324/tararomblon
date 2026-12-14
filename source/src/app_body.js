@@ -1943,6 +1943,63 @@ function renderListBusiness() {
       <p class="hint mt">Already listed? <a class="link" href="${appLink('merchant')}">Sign in to the Merchant app</a></p></div>`;
 }
 
+/* ================= FOR BUSINESSES: how Tara Romblon works for hosts, operators, rental shops and kitchens ================= */
+function renderBusiness() {
+  const el = $('#bizBody'); if (!el || el.dataset.ready) return; el.dataset.ready = 1;
+  const apply = appLink('merchant') + '#signup', mail = (CAT.business || {}).email || '';
+  const kinds = [['bed', 'Stays', 'Resorts, hotels, inns, homestays, villas, hostels and campsites', 'Calendar, nightly and weekend prices, house rules and an arrival guide'],
+    ['scooter', 'Vehicle rentals', 'Scooters, motorcycles, cars, vans, tricycles, bikes and boats', 'Pick-up and return times, deposits, licence checks and handover photos'],
+    ['boat', 'Things to do', 'Island hopping, snorkeling and diving, treks, food and culture tours', 'Packages, departure times, seats, ticket types and an itinerary'],
+    ['cup', 'Food & drinks', 'Restaurants, cafés, bakeries, carinderias, bars and home kitchens', 'Menu, delivery by local riders, pick-up and cash on delivery']];
+  const steps = [['Apply in about 5 minutes', 'Tell us your business name, town and what you offer. Free, and nothing to pay to apply.'],
+    ['Send your documents', 'A valid ID, business permit, DTI / SEC / CDA registration and BIR 2303. We check them within 3 working days.'],
+    ['Set up your listings', 'A guided setup walks you through photos, prices, availability and your cancellation policy. Save and continue any time.'],
+    ['Welcome guests, get paid', 'Bookings and orders arrive in the Merchant app. Online payments reach your GCash, Maya or bank account on your payout day.']];
+  const tools = [['cal', 'One calendar for everything', 'Bookings, blocked dates and departures in one place. Sync with Airbnb or other sites so nothing gets booked twice.'],
+    ['card', 'Paid before they arrive', 'Guests pay a downpayment online with GCash or card. The rest is paid to you on the day.'],
+    ['mail', 'Guests arrive prepared', 'Directions from the port, check-in details and Wi-Fi go out automatically at the right time.'],
+    ['shield', 'Your rules, island-ready', 'Choose your cancellation policy. When PAGASA or the Coast Guard stops travel, guests move dates or get a refund: no arguments.'],
+    ['star', 'Reviews that build trust', 'Real reviews from guests who stayed, your host profile and a public reply to every review.'],
+    ['users', 'Run it with your team', 'Staff accounts with their own permissions, promotions, sales reports and earnings in one app.']];
+  const faqs = [['How much does it cost?', 'Applying and listing are free and there is no monthly fee. Tara Romblon takes a commission only on completed bookings and orders. The rate is agreed with you before you go live and shown in your Merchant app. Ads and boosts are optional.'],
+    ['When do I get paid?', 'You choose when you are approved: every Monday, twice a month, or once a month. Online payments, minus the commission, go to your GCash, Maya or bank account. Money paid to you on the day (the balance, cash on delivery) is already yours.'],
+    ['I am not registered with DTI yet. Can I still apply?', 'Yes. Apply as an individual and upload your registration later. You still need a valid ID, business permit and BIR 2303.'],
+    ['Can I keep my Facebook page and Airbnb listing?', 'Yes. Keep your other channels. Connect your Airbnb or other calendar so the dates stay in sync.'],
+    ['What if bad weather cancels a trip?', 'Guests choose a free move to another date or a full refund, and you are notified right away. You can also cancel one date of a listing for bad weather from the Merchant app.'],
+    ['Can I list more than one place or activity?', 'Yes. Add as many stays, vehicles, packages or menu items as you run. Each one is checked before it goes live.'],
+    ['Which towns can join?', 'All 17 towns of Romblon: Tablas, Romblon, Sibuyan and the smaller islands.'],
+    ['Who do I talk to if I need help?', 'Message us in the Merchant app' + (mail ? ' or email ' + mail : '') + '. We help you with your first listing.']];
+  el.innerHTML = `<section class="bzhero"><div class="wrap"><div class="bzhgrid"><div>
+      <span class="eyebrow2">For Romblon businesses</span><h1>Bring more travellers to your door</h1>
+      <p>List your stay, rental, tour or kitchen on Tara Romblon. Guests find you, book and pay online, and you run everything from one app.</p>
+      <ul class="bzchecks">${['Free to apply and list', 'No monthly fees', 'Keep your other booking channels', 'Paid to GCash, Maya or bank'].map(x => `<li>${ic('check', 16)} ${x}</li>`).join('')}</ul>
+      <div class="rowbtns mt"><a class="btn" href="${apply}">Apply now</a><a class="btn ghost light" href="#bzHow" onclick="event.preventDefault();document.getElementById('bzHow').scrollIntoView({behavior:'smooth'})">See how it works</a></div></div>
+      <div class="bzcard" aria-label="Example payout"><span class="bzcardk">Example payout</span><b>Garden room · 2 nights</b>
+        <div class="l"><span>Booking total</span><span>₱5,000</span></div><div class="l"><span>Paid online by the guest (50%)</span><span>₱2,500</span></div>
+        <div class="l"><span>Commission (example: 10%)</span><span>−₱500</span></div><div class="l t"><span>Sent to your GCash on Monday</span><span>₱2,000</span></div>
+        <div class="l"><span>Balance the guest pays you at check-in</span><span>₱2,500</span></div><small>Example only. Your rate is agreed before you go live.</small></div></div></div></section>
+    <section><div class="wrap"><div class="shead"><h2>What you can list</h2></div><div class="bzkinds">${kinds.map(k => `<div class="bzkind"><span class="bzic">${ic(k[0], 22)}</span><h3>${k[1]}</h3><p>${k[2]}</p><p class="hint">${ic('check', 13)} ${k[3]}</p></div>`).join('')}</div></div></section>
+    <section id="bzHow"><div class="wrap"><div class="shead"><div><h2>How it works</h2><p>From application to your first guest in four steps.</p></div></div>
+      <ol class="bzsteps">${steps.map((x, i) => `<li><span class="bznum">${i + 1}</span><h3>${x[0]}</h3><p>${x[1]}</p></li>`).join('')}</ol>
+      <div class="rowbtns"><a class="btn" href="${apply}">Start your application</a></div></div></section>
+    <section><div class="wrap"><div class="shead"><div><h2>Everything you need to run it</h2><p>The Merchant app works on your phone. No computer needed.</p></div></div>
+      <div class="bztools">${tools.map(t => `<div class="bztool"><span class="bzic">${ic(t[0], 20)}</span><div><h3>${t[1]}</h3><p>${t[2]}</p></div></div>`).join('')}</div></div></section>
+    <section><div class="wrap"><div class="bzpay"><div><div class="shead"><h2>Getting paid</h2></div>
+        <p>Guests pay online through HitPay (GCash or card). We hold the payment safely until the stay, trip or order is completed, then send it to you minus the commission.</p>
+        <ul class="bzchecks dark">${['Every Monday, twice a month or once a month: you choose', 'To your GCash, Maya or bank account', 'Holiday or weekend? It moves to the next working day', 'Every peso is listed in Earnings & payouts'].map(x => `<li>${ic('check', 16)} ${x}</li>`).join('')}</ul></div>
+      <div><div class="shead"><h2>What you need to apply</h2></div><ul class="bzdocs">
+        <li><b>Everyone</b><span>Valid government ID · Mayor's / business permit · DTI, SEC or CDA registration (individuals can add it later) · BIR 2303 · your payout account</span></li>
+        <li><b>Food & drinks</b><span>Sanitary permit</span></li><li><b>Vehicle rentals</b><span>OR/CR of your vehicle (one is enough to start)</span></li>
+        <li><b>Optional, shown as badges</b><span>DOT accreditation · MARINA / Coast Guard permit for boats · insurance · FDA licence</span></li></ul></div></div></div></section>
+    <section><div class="wrap"><div class="shead"><h2>Questions businesses ask</h2></div>
+      <div class="bzfaq">${faqs.map(f => `<details><summary>${esc(f[0])}</summary><p>${esc(f[1])}</p></details>`).join('')}</div></div></section>
+    <section style="padding-top:0"><div class="wrap"><div class="lbcta"><div><span class="eyebrow2">Join Tara Romblon</span><h2>Ready to welcome more guests?</h2>
+      <p>Apply today. We review your documents within 3 working days and help you set up your first listing.</p>
+      <div class="rowbtns"><a class="btn" href="${apply}">Apply now</a>${mail ? `<a class="btn ghost light" href="mailto:${esc(mail)}?subject=${encodeURIComponent('Listing my business on Tara Romblon')}">Email our team</a>` : ''}</div></div></div>
+      <p class="hint mt" style="text-align:center">Already listed? <a class="link" href="${appLink('merchant')}">Sign in to the Merchant app</a> · Want to deliver instead? <button class="link" data-go="rider">Apply as a rider</button></p></div></section>`;
+  el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+}
+
 /* ================= RIDER APPLICATION ================= */
 function renderRiderApply() {
   const el = $('#riderBody'); if (el.dataset.ready) return; el.dataset.ready = 1;
@@ -1978,7 +2035,7 @@ function setupSearch() {
 }
 
 /* ================= ROUTER ================= */
-const VIEWS = ['home', 'explore', 'stays', 'rentals', 'food', 'tours', 'cart', 'orders', 'messages', 'account', 'list', 'rider'];
+const VIEWS = ['home', 'explore', 'stays', 'rentals', 'food', 'tours', 'cart', 'orders', 'messages', 'account', 'list', 'rider', 'business'];
 function renderAll() { renderWelcome(); renderTours(); renderLocSlots(); renderStays(); renderRides(); renderFood(); renderBadges(); if (currentView === 'explore') renderExplore(); }
 function go(v, push = true) {
   /* /#signup opens the Create account screen (shareable link) */
@@ -1996,7 +2053,7 @@ function go(v, push = true) {
   document.querySelectorAll('.nav [data-go],.bnav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   if (v === 'rentals' && $('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
   if (v === 'stays' && $('#stayGate') && isLive('stays')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
-  if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();
+  if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'business') renderBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();
   renderBadges(); window.scrollTo(0, 0);
   if (push) { try { history.replaceState(history.state, '', '#' + v); } catch (e) { } }
 }

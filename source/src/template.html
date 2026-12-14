@@ -22,7 +22,7 @@
       <span id="brandName">Tara Romblon</span>
     </button>
     <nav class="nav">
-      <button data-go="home">Home</button><button data-go="explore">Explore</button><button data-go="food">Food</button><button data-go="rentals">Rentals</button><button data-go="stays">Stays</button><button data-go="orders">My orders</button><button data-go="messages">Messages</button><button data-go="list" class="navlb">List Business</button>
+      <button data-go="home">Home</button><button data-go="explore">Explore</button><button data-go="food">Food</button><button data-go="rentals">Rentals</button><button data-go="stays">Stays</button><button data-go="orders">My orders</button><button data-go="messages">Messages</button><button data-go="business" class="navlb">List Business</button>
     </nav>
     <div class="hright">
       <span id="bellSlot"></span><button class="loginpill" data-go="account" id="loginPill">Log in</button>
@@ -87,7 +87,7 @@
   <section style="padding-top:0"><div class="wrap">
     <div class="lbcta"><div><span class="eyebrow2">List Business</span><h2>Grow your business with travellers to Romblon</h2><p>Resorts, homestays, rentals, restaurants, tour and boat operators from all 17 towns are welcome. Get online bookings, e-wallet payments and your own merchant portal.</p></div>
       <div class="lbsteps"><div><b>1</b>Apply online</div><div><b>2</b>We verify & set up your listing</div><div><b>3</b>Start receiving bookings</div></div>
-      <button class="btn" data-go="list">Apply to list your business</button></div>
+      <div class="rowbtns"><button class="btn" data-go="list">Apply to list your business</button><button class="btn ghost light" data-go="business">See how it works</button></div></div>
     <button class="lbstrip" data-go="list" style="margin-top:14px"><span><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 5.5 4h13L20 9M4 9h16v11H4zM4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M10 20v-5h4v5"/></svg></span><span><b>Own a business in Romblon?</b><br>List your stay, rental, food or tour — apply in 5 minutes</span><span class="arr">→</span></button>
       <button class="lbstrip" data-go="rider" style="margin-top:14px"><span><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-2-8h3M13 9l-2-3H8"/></svg></span><span><b>Ride with us</b><br>Apply as a delivery rider and earn per delivery</span><span>→</span></button>
   </div></section>
@@ -145,6 +145,7 @@
 
 <div class="view" id="v-account"><section><div class="wrap" style="max-width:640px" id="accountBody"></div></section></div>
 
+<div class="view" id="v-business"><div id="bizBody"></div></div>
 <div class="view" id="v-list"><section><div class="wrap" style="max-width:720px" id="listBody"></div></section></div>
 </main>
 
@@ -154,7 +155,7 @@
       <div><b id="footBrand">Tara Romblon</b><span id="footContact"></span></div>
       <div><b>Book</b><button data-go="food">Where to eat</button><button data-go="rentals">Vehicle rentals</button><button data-go="stays">Stays (soon)</button><button data-go="tours">Tours & services (soon)</button></div>
       <div><b>Account</b><button data-go="orders">My bookings & orders</button><button data-go="account">Sign in / Account</button><button data-go="messages">Messages</button></div>
-      <div><b>For businesses</b><button data-go="list">List your business</button><button data-go="rider">Deliver with us</button><a href="merchant.html" id="merchantLink">Merchant login</a></div>
+      <div><b>For businesses</b><button data-go="business">List your business</button><button data-go="rider">Deliver with us</button><a href="merchant.html" id="merchantLink">Merchant login</a></div>
     </div>
     <div class="fown">© <span id="footYear">2026</span> Tara Romblon · Owned by <b>Beyond Tech Solutions</b> · <a href="https://beyondsolutionsopc.com" target="_blank" rel="noopener">beyondsolutionsopc.com</a></div>
   </div>
