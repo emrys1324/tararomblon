@@ -1575,6 +1575,15 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .revst input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.revst.on{color:#e0a100}.revst:focus-within{outline:3px solid var(--coral);outline-offset:1px;border-radius:6px}
 .rev.rvhid{opacity:.6}
 .hrev{margin-top:6px;align-self:flex-start}
+/* Why book with Tara Romblon */
+.why{padding:8px 0 28px}.why>h2{font-size:clamp(24px,4vw,32px);margin:0 0 18px}
+.whygrid{display:grid;grid-template-columns:1fr;gap:22px}
+@media (min-width:700px){.whygrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}}
+.whyi{display:grid;grid-template-columns:84px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:14px;align-items:start}
+.whyi .whyart{grid-row:1/3;width:84px;height:78px}
+.whyi h3{font-size:18px;margin:6px 0 4px;color:var(--ink,#132238)}.whyi p{margin:0;color:var(--muted);line-height:1.5}
+@media (min-width:700px){.whyi{display:block}.whyi .whyart{width:112px;height:102px;margin-bottom:10px}.whyi h3{font-size:21px;margin-top:0}}
+.whyi .soonb{position:static;margin:0 4px 0 6px}
 
 </style>
 </head>
@@ -1626,6 +1635,28 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
   <section style="padding-top:0" id="homeStaysSec"><div class="wrap">
     <div class="shead"><h2>Where to stay</h2><button class="link" data-go="stays">See all →</button></div>
     <div class="hscroll" id="homeStays"></div>
+  </div></section>
+  <section style="padding-top:0" aria-labelledby="whyT"><div class="wrap why">
+    <h2 id="whyT">Why book with Tara Romblon?</h2>
+    <div class="whygrid">
+      <div class="whyi"><svg class="whyart" viewBox="0 0 120 110" aria-hidden="true"><ellipse cx="58" cy="62" rx="50" ry="44" fill="#ece7df"/><path d="M47 20l9-9 9 9" fill="none" stroke="#f2a43a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="22" y="36" width="70" height="48" rx="9" fill="#13305a" transform="rotate(-8 57 60)"/><rect x="25" y="40" width="64" height="40" rx="7" fill="#f6c453" transform="rotate(-8 57 60)"/>
+        <g transform="rotate(-8 57 60)"><circle cx="40" cy="56" r="7" fill="#13305a"/><path d="M30 71c2-6 6-8 10-8s8 2 10 8" fill="#13305a"/><rect x="55" y="50" width="26" height="5" rx="2.5" fill="#13305a"/><rect x="55" y="60" width="20" height="4" rx="2" fill="#13305a" opacity=".55"/><rect x="55" y="68" width="24" height="4" rx="2" fill="#13305a" opacity=".55"/></g>
+        <circle cx="92" cy="80" r="13" fill="#ee7a35" stroke="#fff" stroke-width="3"/><path d="M86 80l4.5 4.5L98 76" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Checked before it goes live</h3><p>We review each business's permits and every listing before travellers can book it.</p></div>
+      <div class="whyi"><svg class="whyart" viewBox="0 0 120 110" aria-hidden="true"><ellipse cx="60" cy="62" rx="50" ry="44" fill="#ece7df"/>
+        <path d="M24 56a34 34 0 0 1 68 0z" fill="#ee7a35"/><path d="M24 56c5-5 11-5 17 0 6-5 11-5 17 0 6-5 11-5 17 0 6-5 11-5 17 0" fill="#f6c453"/><path d="M58 22v4" stroke="#13305a" stroke-width="4" stroke-linecap="round"/>
+        <path d="M58 56v24a6 6 0 0 1-12 0" fill="none" stroke="#13305a" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M18 92c6-5 12-5 18 0s12 5 18 0 12-5 18 0 12 5 18 0 12-5 18 0" fill="none" stroke="#13305a" stroke-width="4" stroke-linecap="round"/>
+        <path d="M96 18l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L87 25l6-1z" fill="#f2a43a"/><path d="M104 44v6M112 50v6M102 58v5" stroke="#5b8fd1" stroke-width="3.5" stroke-linecap="round"/></svg>
+        <h3>Bad weather? You're covered</h3><p>If PAGASA or the Coast Guard stops travel, move your booking for free or get a full refund.</p></div>
+      <div class="whyi"><svg class="whyart" viewBox="0 0 120 110" aria-hidden="true"><ellipse cx="58" cy="62" rx="50" ry="44" fill="#ece7df"/>
+        <rect x="36" y="18" width="44" height="78" rx="10" fill="#13305a"/><rect x="41" y="27" width="34" height="58" rx="5" fill="#f6c453"/><rect x="52" y="89" width="12" height="3" rx="1.5" fill="#f6c453"/>
+        <rect x="45" y="33" width="26" height="9" rx="4.5" fill="#fff"/><rect x="45" y="47" width="12" height="12" rx="3" fill="#13305a" opacity=".85"/><rect x="59" y="47" width="12" height="12" rx="3" fill="#ee7a35"/><rect x="45" y="62" width="12" height="12" rx="3" fill="#ee7a35"/><rect x="59" y="62" width="12" height="12" rx="3" fill="#13305a" opacity=".85"/>
+        <path d="M94 20c-7 0-12 5-12 11 0 8 12 19 12 19s12-11 12-19c0-6-5-11-12-11z" fill="#ee7a35" stroke="#fff" stroke-width="3"/><circle cx="94" cy="31" r="4.5" fill="#fff"/>
+        <circle cx="26" cy="74" r="11" fill="#f2a43a" stroke="#fff" stroke-width="3"/><text x="26" y="79" text-anchor="middle" font-size="13" font-weight="800" fill="#13305a" font-family="system-ui,sans-serif">₱</text></svg>
+        <h3>Your whole trip in one app</h3><p>Order food, rent a scooter, book a stay and things to do<span class="soonb" data-soonb="tours">Soon</span> across all 17 towns, and pay online with GCash.</p></div>
+    </div>
   </div></section>
   <section style="padding-top:0"><div class="wrap">
     <div class="lbcta"><div><span class="eyebrow2">List Business</span><h2>Grow your business with travellers to Romblon</h2><p>Resorts, homestays, rentals, restaurants, tour and boat operators from all 17 towns are welcome. Get online bookings, e-wallet payments and your own merchant portal.</p></div>
@@ -2693,7 +2724,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261214031559';
+var BUILD_ID = '20261214032301';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7527,7 +7558,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261214031559';
+const APP_BUILD = '20261214032301';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
