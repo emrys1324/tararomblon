@@ -204,7 +204,7 @@
   };
 
   /* ===================== Phase 4: approval → invitation link → set password (email locked) → first login ===================== */
-  var PAYOUT_SCHEDULES = [['weekly', 'Every Monday, for bookings completed the week before (Monday to Sunday)'],
+  var PAYOUT_SCHEDULES = [['daily', 'Daily: the next day after the guest checks in, the activity starts or the vehicle is picked up (food orders: the day after they are completed)'], ['weekly', 'Every Monday, for bookings completed the week before (Monday to Sunday)'],
     ['twice', 'Twice a month: on the 16th for bookings completed on the 1st-15th, and on the 1st for the rest of the month before'],
     ['monthly', 'Once a month: on the 5th, for bookings completed the month before']];
   var PAYOUT_NOTE = 'Payouts go to the GCash, Maya or bank account you add during setup. If the day is a holiday or weekend, it moves to the next working day.';
@@ -213,7 +213,7 @@
   function inviteDate(iso) { var d = new Date(iso); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear(); }
   async function sendMerchantInvite(who, a, bizName) {
     var t = await makeToken('invite', a.email, { bizId: a.bizId, appId: a.id }, 168), url = modUrl('merchant') + '#invite=' + t.token, n = ((a.invite && a.invite.count) || 0) + 1;
-    var pf = a.platformFee || { type: 'percent', value: 10 }, terms = 'Commission: ' + feeWords(pf) + '. Payouts: ' + (payoutText(a.payoutSchedule) || payoutText('weekly')) + '.';
+    var pf = a.platformFee || { type: 'percent', value: 10 }, terms = 'Commission: ' + feeWords(pf) + '. Payouts: ' + (payoutText(a.payoutSchedule) || payoutText('daily')) + '.';
     var e = await sendMail('invitation', a.email, { name: a.contactName, businessName: bizName || a.businessName, category: a.category, url: url, expires: inviteDate(t.exp), terms: terms, ref: a.ref || '' }, 'invite:' + a.id + ':' + n);
     a.invite = { sentAt: now(), exp: t.exp, count: n, to: a.email, status: e.status }; appHist(a, (who && who.email) || '', n > 1 ? 'Invitation sent again' : 'Invitation sent');
     await env.db.put(T.app, a); await audit(who, n > 1 ? 'application.invite_resend' : 'application.invite', appTarget(a), a.email + ', link valid until ' + inviteDate(t.exp));
@@ -300,7 +300,7 @@
     return { draft: ((D[who.bizId] || {})[k]) || null, status: z.onboarding || null, changes: ob.changes && ob.category === k ? ob.changes : null, listingState: back ? back.state || 'live' : '',
       prefill: { businessName: z.name || a.businessName || '', description: z.description || a.description || '', phone: z.phone || a.phone || '', website: z.facebook || a.website || '', contactName: a.contactName || who.name || '',
         town: z.town || a.town || '', barangay: z.barangay || a.barangay || '', landmark: z.landmark || a.landmark || '', lat: z.lat != null ? z.lat : a.lat, lng: z.lng != null ? z.lng : a.lng, subType: a.subType || '', category: (z.onboarding || {}).category || a.category || '',
-        payout: payoutText(z.payoutSchedule || 'weekly'), payoutKey: z.payoutSchedule || 'weekly', hasPayout: !!(payee && payee.accountNo) } };
+        payout: payoutText(z.payoutSchedule || 'daily'), payoutKey: z.payoutSchedule || 'daily', hasPayout: !!(payee && payee.accountNo) } };
   };
   A.mDraftSave = async function (p) {
     var who = await auth(p.token, 'manager'), k = String(p.category || ''); if (DRAFT_KEYS.indexOf(k) < 0) err('Unknown setup.');

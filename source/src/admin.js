@@ -286,7 +286,7 @@ function wireApps() {
   });
 }
 function guessType(t) { t = String(t || ''); return /stay|resort|homestay|hotel|inn/i.test(t) ? 'Stay' : /rental|scooter|vehicle|car/i.test(t) ? 'Rental' : /food|restaurant|caf|eat|bake|bar/i.test(t) ? 'Food' : /tour|boat|island|dive|kayak|trip/i.test(t) ? 'Tour' : 'Service'; }
-const PAYOUT_SCHED = [['weekly', 'Weekly: every Monday, for bookings completed the week before (Monday to Sunday)'], ['twice', 'Twice a month: on the 16th (for the 1st-15th) and on the 1st (for the rest of the month)'], ['monthly', 'Monthly: on the 5th, for bookings completed the month before']];
+const PAYOUT_SCHED = [['daily', 'Daily: the next day after check-in, the start of the activity or the vehicle pick-up (food: the day after the order is completed)'], ['weekly', 'Weekly: every Monday, for bookings completed the week before (Monday to Sunday)'], ['twice', 'Twice a month: on the 16th (for the 1st-15th) and on the 1st (for the rest of the month)'], ['monthly', 'Monthly: on the 5th, for bookings completed the month before']];
 function approveApp(a, pf) {
   if (a.addTo) { const z = CAT.businesses.find(b => b.id === a.addTo);   /* an existing business adds a category */
     if (!confirm('Approve ' + ({ stay: 'Stays', rental: 'Vehicle rentals', tour: 'Things to do', food: 'Food' }[a.category] || a.category) + ' for ' + (z ? z.name : a.businessName) + '? Their Merchant Admins get an email to set up the first listing.')) return;

@@ -734,6 +734,14 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(d5.fee === 45 && d5.storeShare === 0 && d5.riderFee === 45 && Pricing.deliverySplit({ settings: { delivery: { minRider: 0 } } }, DF, 2).riderFee === 10, 'Super Admin can change the free km, rate per km and minimum');
   const stayB = all.find(b => b.ref === bk.refs[0]);
   await ok('setStatus', { token: hmgr, ref: stayB.ref, status: 'Completed' });
+  { const rec = DB.bookings.find(r => r.id === stayB.ref).data, ci = rec.lines[0].start;   /* paid out from the day after check-in */
+    assert(!Rules.bizPayable(rec, String(ci).slice(0, 10)) && Rules.bizPayable(rec, Pricing.phDate(new Date(Date.parse(String(ci).slice(0, 10) + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString())), 'stays are ready for payout the day after check-in, not on the check-in day');
+    const nh = Object.assign({}, rec, { status: 'Payment Confirmed', history: [] }); assert(!Rules.bizPayable(nh, '2099-01-01'), 'not before the guest is marked checked in');
+    const syn = (kind, type, status) => ({ kind, status, payStatus: 'Paid', payMethod: 'online', lines: [{ type, start: '2027-03-10T09:00', end: '2027-03-12T09:00' }], history: [{ status }] });
+    assert(Rules.bizPayable(syn('tour', 'tour', 'Checked In'), '2027-03-11') && !Rules.bizPayable(syn('tour', 'tour', 'Checked In'), '2027-03-10'), 'activities: the day after the start');
+    assert(Rules.bizPayable(syn('rental', 'rental', 'Order Picked Up'), '2027-03-11') && !Rules.bizPayable(syn('rental', 'rental', 'Payment Confirmed'), '2027-03-11'), 'rentals: the day after pick-up, once picked up');
+    assert(!Rules.bizPayable(Object.assign(syn('stay', 'stay', 'Checked In'), { status: 'Cancelled' }), '2027-03-20'), 'cancelled bookings are never paid out');
+    rec.lines[0].start = ph(-2); rec.lines[0].end = ph(-1); }
   const po1 = await ok('adminPayout', { token: admin, party: 'biz:hiraya', refs: [stayB.ref], adjustment: -50, adjustmentNote: 'towel' });
   const s2 = all.find(b => b.ref === stayB.ref), m2 = Rules.ledger(Object.assign({}, s2, { status: 'Completed' }), {});
   assert(po1.payout.net === Rules.r2(m2.bizNet - 50) && po1.payout.cash === m2.cashBiz, 'stay payout = downpayment - fee - discount... net ' + po1.payout.net);

@@ -319,8 +319,20 @@ var Rules = {
     return { itemId: best.itemId, name: best.name, amount: Rules.r2(S.rewardMax > 0 ? Math.min(+best.unit, S.rewardMax) : +best.unit), earns: Rules.stampEarns(S, best.itemId) };
   },
   r2: function (n) { return Math.round(n * 100) / 100; },
-  /* Transactions ready for payout: businesses once Completed, riders once delivered */
-  bizPayable: function (b) { return b.status === 'Completed' && !b.bizPaidAt && Rules.confirmed(b); },
+  /* Transactions ready for payout. Stays, things to do and rentals: from the day after check-in / the start of the activity / the vehicle pick-up,
+     once the business marked it as happened (checked in, picked up). Food: once Completed. Riders: once delivered. */
+  BIZ_HAPPENED: ['Checked In', 'Checked Out', 'Order Picked Up', 'Returned', 'Completed'],
+  bizPayDay: function (b) {
+    if (b.kind === 'food') { var h = (b.history || []).filter(function (x) { return x.status === 'Completed'; }).pop(), at = (h && h.at) || b.updated || b.created; return new Date(Date.parse(at) + 8 * 3600e3).toISOString().slice(0, 10); }
+    var l = (b.lines || []).filter(function (x) { return x.type === 'stay' || x.type === 'tour' || x.type === 'rental'; })[0]; return l ? String(l.start).slice(0, 10) : '';
+  },
+  bizPayable: function (b, today) {
+    if (b.bizPaidAt || !Rules.confirmed(b) || Rules.FREE.indexOf(b.status) >= 0) return false;
+    if (b.kind === 'food') return b.status === 'Completed';
+    var td = today || (typeof Pricing !== 'undefined' ? Pricing.phDate() : new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)), day = Rules.bizPayDay(b);
+    var happened = Rules.BIZ_HAPPENED.indexOf(b.status) >= 0 || (b.history || []).some(function (h) { return Rules.BIZ_HAPPENED.indexOf(h.status) >= 0; });
+    return happened && !!day && day < td;
+  },
   riderPayable: function (b) { return !!b.rider && b.kind === 'food' && Rules.delivered(b) && !b.riderPaidAt; },
   /* Discount code amount for an eligible amount (percent of order total or fixed, capped) */
   codeAmount: function (d, amount) {

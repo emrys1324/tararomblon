@@ -1954,7 +1954,7 @@ function renderBusiness() {
   const steps = [['Apply in about 5 minutes', 'Tell us your business name, town and what you offer. Free, and nothing to pay to apply.'],
     ['Send your documents', 'A valid ID, business permit, DTI / SEC / CDA registration and BIR 2303. We check them within 3 working days.'],
     ['Set up your listings', 'A guided setup walks you through photos, prices, availability and your cancellation policy. Save and continue any time.'],
-    ['Welcome guests, get paid', 'Bookings and orders arrive in the Merchant app. Online payments reach your GCash, Maya or bank account on your payout day.']];
+    ['Welcome guests, get paid', 'Bookings and orders arrive in the Merchant app. Your payout is sent the next day after the guest checks in, the activity starts or the vehicle is picked up.']];
   const tools = [['cal', 'One calendar for everything', 'Bookings, blocked dates and departures in one place. Sync with Airbnb or other sites so nothing gets booked twice.'],
     ['card', 'Paid before they arrive', 'Guests pay a downpayment online with GCash or card. The rest is paid to you on the day.'],
     ['mail', 'Guests arrive prepared', 'Directions from the port, check-in details and Wi-Fi go out automatically at the right time.'],
@@ -1962,7 +1962,7 @@ function renderBusiness() {
     ['star', 'Reviews that build trust', 'Real reviews from guests who stayed, your host profile and a public reply to every review.'],
     ['users', 'Run it with your team', 'Staff accounts with their own permissions, promotions, sales reports and earnings in one app.']];
   const faqs = [['How much does it cost?', 'Applying and listing are free and there is no monthly fee. Tara Romblon takes a commission only on completed bookings and orders. The rate is agreed with you before you go live and shown in your Merchant app. Ads and boosts are optional.'],
-    ['When do I get paid?', 'You choose when you are approved: every Monday, twice a month, or once a month. Online payments, minus the commission, go to your GCash, Maya or bank account. Money paid to you on the day (the balance, cash on delivery) is already yours.'],
+    ['When do I get paid?', 'The next day after the guest checks in, the activity starts or the vehicle is picked up. Online payments, minus the commission, go to your GCash, Maya or bank account. Food orders are paid the day after they are completed. Money paid to you on the day (the balance, cash on delivery) is already yours.'],
     ['I am not registered with DTI yet. Can I still apply?', 'Yes. Apply as an individual and upload your registration later. You still need a valid ID, business permit and BIR 2303.'],
     ['Can I keep my Facebook page and Airbnb listing?', 'Yes. Keep your other channels. Connect your Airbnb or other calendar so the dates stay in sync.'],
     ['What if bad weather cancels a trip?', 'Guests choose a free move to another date or a full refund, and you are notified right away. You can also cancel one date of a listing for bad weather from the Merchant app.'],
@@ -1976,7 +1976,7 @@ function renderBusiness() {
       <div class="rowbtns mt"><a class="btn" href="${apply}">Apply now</a><a class="btn ghost light" href="#bzHow" onclick="event.preventDefault();document.getElementById('bzHow').scrollIntoView({behavior:'smooth'})">See how it works</a></div></div>
       <div class="bzcard" aria-label="Example payout"><span class="bzcardk">Example payout</span><b>Garden room · 2 nights</b>
         <div class="l"><span>Booking total</span><span>₱5,000</span></div><div class="l"><span>Paid online by the guest (50%)</span><span>₱2,500</span></div>
-        <div class="l"><span>Commission (example: 10%)</span><span>−₱500</span></div><div class="l t"><span>Sent to your GCash on Monday</span><span>₱2,000</span></div>
+        <div class="l"><span>Commission (example: 10%)</span><span>−₱500</span></div><div class="l t"><span>Sent to your GCash the day after check-in</span><span>₱2,000</span></div>
         <div class="l"><span>Balance the guest pays you at check-in</span><span>₱2,500</span></div><small>Example only. Your rate is agreed before you go live.</small></div></div></div></section>
     <section><div class="wrap"><div class="shead"><h2>What you can list</h2></div><div class="bzkinds">${kinds.map(k => `<div class="bzkind"><span class="bzic">${ic(k[0], 22)}</span><h3>${k[1]}</h3><p>${k[2]}</p><p class="hint">${ic('check', 13)} ${k[3]}</p></div>`).join('')}</div></div></section>
     <section id="bzHow"><div class="wrap"><div class="shead"><div><h2>How it works</h2><p>From application to your first guest in four steps.</p></div></div>
@@ -1985,8 +1985,8 @@ function renderBusiness() {
     <section><div class="wrap"><div class="shead"><div><h2>Everything you need to run it</h2><p>The Merchant app works on your phone. No computer needed.</p></div></div>
       <div class="bztools">${tools.map(t => `<div class="bztool"><span class="bzic">${ic(t[0], 20)}</span><div><h3>${t[1]}</h3><p>${t[2]}</p></div></div>`).join('')}</div></div></section>
     <section><div class="wrap"><div class="bzpay"><div><div class="shead"><h2>Getting paid</h2></div>
-        <p>Guests pay online through HitPay (GCash or card). We hold the payment safely until the stay, trip or order is completed, then send it to you minus the commission.</p>
-        <ul class="bzchecks dark">${['Every Monday, twice a month or once a month: you choose', 'To your GCash, Maya or bank account', 'Holiday or weekend? It moves to the next working day', 'Every peso is listed in Earnings & payouts'].map(x => `<li>${ic('check', 16)} ${x}</li>`).join('')}</ul></div>
+        <p>Guests pay online through HitPay (GCash or card). We hold the payment safely and send it to you minus the commission the next day after the guest checks in, the activity starts or the vehicle is picked up.</p>
+        <ul class="bzchecks dark">${['Paid the next day after check-in, the start of the activity or the vehicle pick-up', 'Food orders: the day after they are completed', 'To your GCash, Maya or bank account', 'Every peso is listed in Earnings & payouts'].map(x => `<li>${ic('check', 16)} ${x}</li>`).join('')}</ul></div>
       <div><div class="shead"><h2>What you need to apply</h2></div><ul class="bzdocs">
         <li><b>Everyone</b><span>Valid government ID · Mayor's / business permit · DTI, SEC or CDA registration (individuals can add it later) · BIR 2303 · your payout account</span></li>
         <li><b>Food & drinks</b><span>Sanitary permit</span></li><li><b>Vehicle rentals</b><span>OR/CR of your vehicle (one is enough to start)</span></li>

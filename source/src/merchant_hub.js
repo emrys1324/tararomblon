@@ -288,17 +288,18 @@ function vReviews() {
 
 /* ---------- Earnings & payouts ---------- */
 async function vEarnings() {
-  const st = (CAT && CAT.settings) || {}, conf = MP.bookings.filter(b => Rules.confirmed(b) && b.status === 'Completed'), led = b => Rules.ledger(b, st);
+  /* earned = ready for payout or already paid out: stays, things to do and rentals from the day after check-in / start / pick-up, food once completed */
+  const st = (CAT && CAT.settings) || {}, conf = MP.bookings.filter(b => Rules.confirmed(b) && (b.bizPaidAt || Rules.bizPayable(b))), led = b => Rules.ledger(b, st);
   const due = conf.filter(b => !b.bizPaidAt), wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString());
   const week = conf.filter(b => Pricing.phDate(b.created) >= wk0), S = (L, k) => Rules.r2(L.reduce((t, b) => t + (+led(b)[k] || 0), 0));
   const paid = {}; conf.filter(b => b.bizPayout).forEach(b => { const p = paid[b.bizPayout] = paid[b.bizPayout] || { id: b.bizPayout, at: b.bizPaidAt, n: 0, net: 0, from: '9', to: '0' }; p.n++; p.net += led(b).bizNet; const d = Pricing.phDate(b.created); if (d < p.from) p.from = d; if (d > p.to) p.to = d; });
   const hist = Object.values(paid).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const dueNet = S(due, 'bizNet'), cash = S(due, 'cashBiz'), store = S(due, 'storeDelivery');
   $('#hubAct').innerHTML = `<button class="btn ghost sm" id="eCsv">Export CSV</button>`;
-  $('#pbody').innerHTML = `<div class="egrid"><div class="ecard hero"><span>Next payout · when Tara Romblon pays out</span><b>${peso(dueNet)}</b><small>${due.length} completed order${due.length === 1 ? '' : 's'} not paid out yet</small></div>
+  $('#pbody').innerHTML = `<div class="egrid"><div class="ecard hero"><span>Next payout · when Tara Romblon pays out</span><b>${peso(dueNet)}</b><small>${due.length} booking${due.length === 1 ? '' : 's'} and order${due.length === 1 ? '' : 's'} not paid out yet</small></div>
       <div class="ecard"><span>Earned so far this week</span><b>${peso(S(week, 'bizNet'))}</b><small>Since ${esc(fmtD(wk0))} · ${week.length} completed orders</small></div>
       <div class="ecard" id="eAcct"><span>Payout account</span><b>Loading…</b></div></div>
-    <div class="egrid2"><div class="acard"><h3>How your next payout is calculated</h3><p class="hint">${due.length} completed orders not yet paid out</p>
+    <div class="egrid2"><div class="acard"><h3>How your next payout is calculated</h3><p class="hint">${due.length} not paid out yet · stays, activities and rentals count from the day after check-in, start or pick-up</p>
       ${[['Gross sales', 'Menu prices customers paid, before discounts you fund', S(due, 'gross')], ['Platform fee', 'Tara Romblon commission', -S(due, 'fee')], ['Discounts & rewards you funded', 'Item promos, your rewards and stamp cards', -S(due, 'discount')], ['Cash you already collected', 'Cash on delivery / pay on pick-up orders the store kept', -cash], ['Your share of delivery fees', 'Delivery subsidy you offer customers', -store]].map(([l, s, v]) => `<div class="erow"><div><b>${l}</b><span class="hint">${s}</span></div><b class="${v < 0 ? 'neg' : ''}">${v < 0 ? '−' + peso(-v) : peso(v)}</b></div>`).join('')}
       <div class="erow tot"><b>Net payout</b><b>${peso(dueNet)}</b></div><p class="hint">A negative amount means you owe Tara Romblon (for example platform fees on cash orders). It is settled at the next payout.</p></div>
       <div class="acard"><h3>Payout history</h3><div class="tscroll"><table class="btable"><tr><th>Paid on</th><th>Sales period</th><th>Orders</th><th>Net amount</th><th>Status</th></tr>${hist.map(p => `<tr><td>${esc(fmtD(Pricing.phDate(p.at)))}</td><td>${esc(fmtD(p.from))} – ${esc(fmtD(p.to))}</td><td>${p.n}</td><td><b>${peso(Rules.r2(p.net))}</b></td><td><span class="hbadge ok">Paid</span></td></tr>`).join('') || '<tr><td colspan="5" class="meta">No payouts yet.</td></tr>'}</table></div></div></div>`;
