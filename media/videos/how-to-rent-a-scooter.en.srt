@@ -1,0 +1,87 @@
+1
+00:00:00,000 --> 00:00:04,454
+Here’s how to rent a scooter on Tara Romblon, from creating your account to your booking confirmation.
+
+2
+00:00:04,504 --> 00:00:09,557
+Open Tara Romblon. Tap Account, then Create account.
+
+3
+00:00:09,607 --> 00:00:19,384
+Enter your name, mobile number and email, and create a password.
+
+4
+00:00:19,434 --> 00:00:23,891
+Tick the box to agree, then tap Create account.
+
+5
+00:00:23,941 --> 00:00:27,757
+Check your details and tap Save and continue. Your account is ready.
+
+6
+00:00:27,807 --> 00:00:42,938
+Next time, just log in with your email and password.
+
+7
+00:00:42,988 --> 00:00:50,580
+Go to Rentals. Before your first rental, verify your account: tap Upload my ID.
+
+8
+00:00:50,630 --> 00:00:58,112
+Choose your ID type, type the number, and add a photo of your ID.
+
+9
+00:00:58,162 --> 00:01:03,174
+Tara Romblon checks your ID. Most are approved in seconds.
+
+10
+00:01:03,224 --> 00:01:10,542
+Now choose your pick-up and return dates.
+
+11
+00:01:10,592 --> 00:01:15,257
+Set your pick-up and return times.
+
+12
+00:01:15,307 --> 00:01:21,732
+Choose your scooter. Available means it’s free for your dates.
+
+13
+00:01:21,782 --> 00:01:24,335
+Check the daily rate, the extra-hour rate and the refundable deposit.
+
+14
+00:01:24,385 --> 00:01:28,885
+Choose how many helmets you need, and see where you pick it up and return it.
+
+15
+00:01:28,935 --> 00:01:35,552
+Check your total, choose to pay part now or in full, then tap Request to book.
+
+16
+00:01:35,602 --> 00:01:41,908
+Add a photo of your driver’s license, and accept the rental terms and the cancellation policy.
+
+17
+00:01:41,958 --> 00:01:46,196
+Tap Send request. Nothing is charged yet.
+
+18
+00:01:46,246 --> 00:01:51,190
+The shop checks your license and approves within 24 hours. We’ll notify you.
+
+19
+00:01:51,240 --> 00:01:56,946
+Approved! Tap Pay, and pay securely through HitPay with GCash, Maya or card.
+
+20
+00:01:56,996 --> 00:02:03,342
+Payment received. Your booking is confirmed, and we email you a copy.
+
+21
+00:02:03,392 --> 00:02:07,559
+At pick-up, bring your license and a valid ID, and pay any balance and the refundable deposit at the shop. Ride safe!
+
+22
+00:02:07,609 --> 00:02:11,550
+Ride around Romblon. Book at app.tararomblon.com.
