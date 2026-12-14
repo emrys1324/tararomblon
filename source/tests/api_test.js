@@ -2798,5 +2798,53 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await fails('hostStats', { bizId: 'nobody' }, /Host not found/);
     await sv({ use: 'business', languages: [], cohosts: [] });
   }
+  console.log('Reviews & ratings: one per finished booking, the average from 3 reviews, host replies and reports, admin hides, review requests');
+  { const L = { token: (await ok('merchantLogin', { email: 'lia@poctoy.ph', password: 'poctoy2026' })).token }, sid = 'lia-homestay', kc = () => DB.kv.find(k => k.key === 'catalog').value, st = () => kc().stays.find(x => x.id === sid), bk = r => DB.bookings.find(x => x.id === r).data;
+    const stayB = async (a, b2) => { const r = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'stay', itemId: sid, checkin: ph(a), checkout: ph(b2), guests: 2 }] }); const ref = r.bookings[0].ref; await ok('setStatus', { token: admin, ref, status: 'Payment Confirmed' }); return ref; };
+    const out = async ref => { await ok('setStatus', { token: admin, ref, status: 'Checked In' }); await ok('setStatus', { token: admin, ref, status: 'Checked Out' }); };
+    const r1 = await stayB(80, 81), r2 = await stayB(82, 83), r3 = await stayB(84, 85), r4 = await stayB(86, 87);
+    assert(!(await ok('reviewCheck', { token: cust, ref: r1 })).can, 'not before the stay is done');
+    await fails('reviewSubmit', { token: cust, ref: r1, overall: 5, text: 'Lovely place, very clean.' }, /once your stay is done/);
+    await out(r1); const m0 = MAILS.length; let cr = mkRes(); await cronFn({ headers: { authorization: 'Bearer cron123' } }, cr);
+    assert(MAILS.slice(m0).some(m => [].concat(m.to).includes('ana@mail.com') && /How was/.test(m.subject || '')) && bk(r1).reviewAsked, 'one review request after check-out');
+    cr = mkRes(); await cronFn({ headers: { authorization: 'Bearer cron123' } }, cr); assert(MAILS.slice(m0).filter(m => /How was/.test(m.subject || '') && (m.text || '').includes(r1)).length <= 1, 'asked only once');
+    const c1 = await ok('reviewCheck', { token: cust, ref: r1 }); assert(c1.can && c1.cats.length === 6, 'the guest can review, with 6 stay categories');
+    await fails('reviewSubmit', { token: cust, ref: r1, overall: 0, text: 'Lovely place, very clean.' }, /star rating|1 to 5/);
+    await fails('reviewSubmit', { token: cust, ref: r1, overall: 5, text: 'Nice' }, /20 characters/);
+    await fails('reviewSubmit', { token: cust, ref: r1, overall: 5, cats: { value: 9 }, text: 'Lovely place, very clean, and Ate Lia was so kind.' }, /1 to 5/);
+    await ok('reviewSubmit', { token: cust, ref: r1, overall: 5, cats: { clean: 5, location: 4 }, text: 'Lovely place, very clean, and Ate Lia was so kind.' });
+    const v = await ok('reviewsFor', { kind: 'stay', id: sid });
+    assert(v.reviews.length === 1 && /^Ana/.test(v.reviews[0].name), 'the review is public with the first name');
+    assert(!v.summary.show && v.summary.count === 1 && v.summary.avg === undefined && st().rating.count === 1 && !st().rating.show && !('email' in v.reviews[0]), 'one review: shown, but no average yet (and no e-mail address)');
+    await fails('reviewSubmit', { token: cust, ref: r1, overall: 4, text: 'Second try at a review here.' }, /already reviewed/);
+    await out(r2); await ok('reviewSubmit', { token: cust, ref: r2, overall: 4, cats: { clean: 4 }, text: 'Good stay, the beach is two minutes away.' });
+    assert(!st().rating.show, 'two reviews: still no average');
+    await out(r3); await ok('reviewSubmit', { token: cust, ref: r3, overall: 3, text: 'Okay, the water heater was not working.' });
+    assert(st().rating.show && st().rating.count === 3 && st().rating.avg === 4 && st().rating.cats.clean === 4.5, 'three reviews: average 4.0 shows, with category averages');
+    assert((await ok('getCatalog', {})).catalog.stays.find(x => x.id === sid).rating.avg === 4, 'travellers get the rating in the catalog');
+    /* host reply and report; admin hides */
+    const mr = await ok('mReviews', L), low = mr.reviews.find(r => r.overall === 3);
+    await ok('mReviewReply', Object.assign({ id: low.id, text: 'Sorry! The heater is fixed now. Salamat.' }, L));
+    await fails('mReviewReport', Object.assign({ id: low.id, reason: 'no' }, L), /Say what is wrong/);
+    await ok('mReviewReport', Object.assign({ id: low.id, reason: 'The guest never stayed with us.' }, L));
+    const other = { token: (await ok('merchantLogin', { email: 'ana@sibuyan.ph', password: 'trails2026' })).token };
+    await fails('mReviewReply', Object.assign({ id: low.id, text: 'Not mine' }, other), /Review not found/);
+    const ar = await ok('adminReviews', { token: admin }); assert(ar.reviews[0].id === low.id && ar.reviews[0].reports.length === 1, 'reported reviews come first for Tara Romblon');
+    await fails('adminReviewHide', { token: admin, id: low.id, hide: true, reason: '' }, /Say why/);
+    await ok('adminReviewHide', { token: admin, id: low.id, hide: true, reason: 'The booking did not take place.' });
+    assert(!st().rating.show && st().rating.count === 2 && !(await ok('reviewsFor', { kind: 'stay', id: sid })).reviews.some(r => r.id === low.id), 'hidden: not public, and the average needs 3 published reviews again');
+    assert(MAILS.some(m => [].concat(m.to).includes('ana@mail.com') && /review was hidden/.test(m.subject || '')), 'the guest is told why');
+    await ok('adminReviewHide', { token: admin, id: low.id, hide: false }); assert(st().rating.show && (await ok('reviewsFor', { kind: 'stay', id: sid })).reviews.find(r => r.id === low.id).reply.text.includes('fixed'), 'shown again, with the host reply');
+    /* the 14-day window */
+    await out(r4); bk(r4).lines[0].end = ph(-20); bk(r4).lines[0].start = ph(-21);
+    await fails('reviewSubmit', { token: cust, ref: r4, overall: 5, text: 'Great place, would come back.' }, /up to 14 days/);
+    /* things to do */
+    const T = kc().tours.find(t => t.bizId === 'cantingas' && t.active); let d = ph(3); while (!Pricing.tourTimes(T, d, null).length) d = Pricing.phDate(new Date(Date.parse(d + 'T00:00:00+08:00') + 864e5 + 36e5).toISOString());
+    const tr = (await ok('createBooking', { token: cust, kind: 'tour', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'tour', itemId: T.id, date: d, time: Pricing.tourTimes(T, d, null)[0], pax: 1 }] })).bookings[0].ref;
+    await ok('setStatus', { token: admin, ref: tr, status: 'Payment Confirmed' }); await ok('setStatus', { token: admin, ref: tr, status: 'Completed' });
+    const tc = await ok('reviewCheck', { token: cust, ref: tr }); assert(tc.can && tc.cats.map(c => c[0]).join() === 'guide,safety,itinerary,value', 'activities: guide, safety, itinerary, value');
+    await ok('reviewSubmit', { token: cust, ref: tr, overall: 5, cats: { guide: 5, safety: 5 }, text: 'Kuya Ben showed us the turtles. Amazing day!' });
+    assert(kc().tours.find(t => t.id === T.id).rating.count >= 1, 'activity review counted');
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

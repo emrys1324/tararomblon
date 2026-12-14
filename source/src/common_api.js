@@ -177,7 +177,8 @@ function openSheet(html, opt) {
     navPush({ sheet: true, back: true, undo: () => { sh.innerHTML = ''; sh.appendChild(keep); ov.classList.add('show'); sh.scrollTop = y; } }); }
   sh.innerHTML = (nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : '') + `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html;
   ov.classList.add('show'); sh.scrollTop = 0;
-  if (typeof hostStatsFill === 'function' && sh.querySelector('.hostcard')) hostStatsFill(sh);   /* "Meet your host": numbers from the server */
+  if (typeof hostStatsFill === 'function' && sh.querySelector('.hostcard')) hostStatsFill(sh);
+  if (typeof reviewsFill === 'function' && sh.querySelector('.revbox')) reviewsFill(sh);   /* reviews of a stay / activity */   /* "Meet your host": numbers from the server */
 }
 function closeSheet(fromBack) {
   $('#ov').classList.remove('show'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }

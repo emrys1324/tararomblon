@@ -128,6 +128,15 @@ cd source && node tests/api_test.js
 - **Numbers from the server** (`hostStats`, cached 10 minutes): time on Tara Romblon, completed stays / trips, typical reply time (median of the business's replies to guest messages over 90 days, shown with 3+ replies), and badges only for documents a Tara Romblon admin verified (business permit or registration, DOT). Document details never leave the server.
 - Completeness asks for a photo and 30+ characters when a person is shown.
 
+## 10c. Reviews & ratings
+
+- **Who:** the guest of a finished booking (stay: checked out; activity: completed), once per booking, within **14 days** of check-out / the activity. One "How was …?" message per finished booking (cron), with a link (`#review=REF`). In My bookings the button shows on the booking, also in History.
+- **What:** overall 1–5 stars (required), category stars (stays: cleanliness, accuracy, check-in, communication, location, value; activities: guide, safety, itinerary, value), text (20–1000 characters), up to 5 photos. Public name = first name + initial; month of the stay; package name for activities.
+- **The rule:** a listing's **average shows only from 3 published reviews** (cards, the listing page, the merchant hub). Below 3, the reviews themselves are shown with "The rating shows after 3 reviews".
+- **Hosts** (Merchant app → Reviews): every review, per-listing rating, filter "Waiting for your reply", one public reply (editable), report to Tara Romblon.
+- **Tara Romblon** (Admin → Reviews): reported reviews first; hide with a reason (the guest is emailed) or show again. Hidden reviews don't count toward the average.
+- **Data:** `kv reviews`; each listing keeps a public summary `rating { count, show, avg, cats }` in the catalog. Guests' emails never leave the server.
+
 ## 11. Not in this build
 
 - Room types (several identical rooms per listing): later (decision 4).
@@ -157,4 +166,6 @@ Each has a working default in the build. Answered: 17 (pay first). Settled by th
 | 19 | Refunds | Recorded as "refund to send" for the team (no automatic HitPay refund) |
 | 20 | Weather and stays | Arrivals that day only; keep or full refund |
 | 21 | Weather, no choice made | Full refund after the date |
+| 23 | Review window | 14 days after check-out / the activity; no editing after posting; hosts don't review guests |
+| 24 | Review storage | `kv reviews` is fine for the pilot; move to its own table if there are thousands of reviews |
 | 22 | Stay discounts | The best one applies (weekly, monthly, early bird, last minute); they don't stack |

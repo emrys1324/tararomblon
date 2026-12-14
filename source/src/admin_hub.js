@@ -1,11 +1,11 @@
 /* ================= ADMIN HUB: grouped navigation, Platform overview, Merchants ================= */
 const ANAV = [['Operations', [['dash', 'chart', 'Overview'], ['approvals', 'check', 'Approvals'], ['merch', 'store', 'Merchants'], ['apps', 'doc', 'Applications'], ['bookings', 'receipt', 'Orders & bookings'], ['weather', 'sun', 'Weather'], ['messages', 'chat', 'Support & messages']]],
   ['Delivery', [['riders', 'bike', 'Riders'], ['riderapps', 'id', 'Rider applications']]],
-  ['Growth', [['discounts', 'tag', 'Campaigns & vouchers'], ['ads', 'star', 'Ads']]],
+  ['Growth', [['discounts', 'tag', 'Campaigns & vouchers'], ['ads', 'star', 'Ads'], ['reviews', 'star', 'Reviews']]],
   ['Finance', [['payouts', 'wallet', 'Payouts & commission'], ['reports', 'chart', 'Reports']]],
   ['People', [['customers', 'users', 'Customers']]],
   ['Platform', [['biz', 'gear', 'Businesses & users'], ['listings', 'box', 'Listings & rates'], ['settings', 'gear', 'Platform settings'], ['audit', 'doc', 'Audit & email log']]]];
-const AHEAD = { weather: ['Overview', 'Weather cancellations', 'Cancel activities and stay arrivals for a town or the whole province on a date. Paid guests choose a free move or a full refund.'], audit: ['Platform', 'Audit & email log', 'Who did what, and every email the platform sent.'], approvals: ['Overview', 'Approvals', 'Everything waiting for a Super Admin, in one place.'], merch: ['Overview', 'Merchants', ''], apps: ['Overview', 'Applications', 'Business sign-ups and new listings waiting for review.'], bookings: ['Overview', 'Orders & bookings', ''], messages: ['Overview', 'Support & messages', ''],
+const AHEAD = { reviews: ['Growth', 'Reviews', 'Guest reviews of stays and things to do. Reported reviews come first. Hide a review only if it breaks the rules; the guest is told why.'], weather: ['Overview', 'Weather cancellations', 'Cancel activities and stay arrivals for a town or the whole province on a date. Paid guests choose a free move or a full refund.'], audit: ['Platform', 'Audit & email log', 'Who did what, and every email the platform sent.'], approvals: ['Overview', 'Approvals', 'Everything waiting for a Super Admin, in one place.'], merch: ['Overview', 'Merchants', ''], apps: ['Overview', 'Applications', 'Business sign-ups and new listings waiting for review.'], bookings: ['Overview', 'Orders & bookings', ''], messages: ['Overview', 'Support & messages', ''],
   riders: ['Delivery', 'Riders', ''], riderapps: ['Delivery', 'Rider applications', ''], discounts: ['Growth', 'Campaigns & vouchers', 'Platform-wide deals. Merchants run their own promos in their hub.'], ads: ['Growth', 'Ads', ''],
   payouts: ['Finance', 'Payouts & commission', ''], reports: ['Finance', 'Reports', ''], customers: ['People', 'Customers', ''], biz: ['Platform', 'Businesses & users', ''], listings: ['Platform', 'Listings & rates', ''], settings: ['Platform', 'Platform settings', 'Changes here affect every merchant and customer.'] };
 /* verticals: food & retail, rentals (vehicles and stays), things to do */
@@ -34,7 +34,7 @@ function renderPortal() {
   document.body.classList.add('hub', 'ahub');
   $('#root').innerHTML = `<div class="ptabs hubnav">${ANAV.map(([g, items]) => `<div class="pgrp">${g}</div>` + items.map(t => `<button class="${AD.tab === t[0] ? 'on' : ''}" onclick="setTab('${t[0]}')">${ic(t[1])} ${t[2]}${badge[t[0]] ? ` <i>${badge[t[0]]}</i>` : ''}</button>`).join('')).join('')}</div><div id="aerr">${loadErrBar()}</div><div id="phero"></div><div id="pbody"></div>`;
   const h = AHEAD[AD.tab]; if (h) $('#phero').innerHTML = `<div class="hubhead"><div><div class="crumb"><a onclick="setTab('dash')">Overview</a> / ${h[0] === 'Overview' ? h[1] : h[0]}</div><h1>${h[1]}</h1>${h[2] ? `<p>${h[2]}</p>` : ''}</div><div class="hubact" id="hubAct"></div></div>`;
-  ({ dash: vOverview, approvals: vApprovals, merch: vMerchants, bookings: vBookings, messages: vMessages, customers: vCustomers, apps: vApps, audit: vAudit, riderapps: vRiderApps, riders: vRiders, biz: vBiz, listings: vListings, payouts: vPayouts, discounts: vDiscounts, weather: vWeather, settings: vSettings, reports: vReports, ads: vAdsAdmin })[AD.tab]();
+  ({ dash: vOverview, approvals: vApprovals, merch: vMerchants, bookings: vBookings, messages: vMessages, customers: vCustomers, apps: vApps, audit: vAudit, riderapps: vRiderApps, riders: vRiders, biz: vBiz, listings: vListings, payouts: vPayouts, discounts: vDiscounts, weather: vWeather, reviews: vReviewsAdmin, settings: vSettings, reports: vReports, ads: vAdsAdmin })[AD.tab]();
 }
 
 /* ---------- Platform overview ---------- */
@@ -345,4 +345,19 @@ function vWeather() {
   $('#wxPv').onclick = async () => { read(); loading(true, 'Checking…'); try { W.preview = await api('adminWeather', Object.assign(body(), { preview: true })); loading(false); vWeather(); } catch (x) { loading(false); $('#wxE').textContent = x.message; } };
   if ($('#wxGo')) $('#wxGo').onclick = async () => { read(); if (!confirm('Cancel ' + fmtD(f.date) + (W.preview.bookings.length ? ' and notify ' + W.preview.bookings.length + ' guest' + (W.preview.bookings.length === 1 ? '' : 's') : '') + '? This cannot be undone.')) return; loading(true, 'Cancelling and notifying guests…');
     try { const r = await api('adminWeather', body()); loading(false); toast(r.record.affected.length + ' bookings handled. Guests and businesses notified.'); W.preview = null; W.loaded = false; vWeather(); } catch (x) { loading(false); $('#wxE').textContent = x.message; } };
+}
+
+/* ---------- Reviews: reported first; hide (with the reason the guest receives) or show again ---------- */
+async function vReviewsAdmin() {
+  const R = AD.rv; if (!R) { $('#pbody').innerHTML = '<p class="meta">Loading…</p>'; try { AD.rv = await api('adminReviews', { token: ADM.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; } if (AD.tab === 'reviews') vReviewsAdmin(); return; }
+  const open = R.reviews.filter(r => r.reports.length && !r.reviewedAt);
+  $('#pbody').innerHTML = `<div class="hkpis"><div class="hkpi"><span>Reviews</span><b>${R.reviews.length}</b></div><div class="hkpi"><span>Reported, to check</span><b>${open.length}</b></div><div class="hkpi"><span>Hidden</span><b>${R.reviews.filter(r => r.hidden).length}</b></div></div>
+    <div class="acard">${R.reviews.length ? R.reviews.map(r => `<article class="rev ${r.hidden ? 'rvhid' : ''}"><div class="revwho"><div><b>${esc(r.name)}</b> <span>${esc(r.email)} · ${esc(r.listing)} (${esc(r.biz)}) · #${esc(r.ref)} · ${esc(new Date(r.at).toLocaleDateString('en-PH'))}</span></div></div>
+      <div class="revstars">${'★'.repeat(r.overall)}${'☆'.repeat(5 - r.overall)}</div><p class="revtext">${esc(r.text)}</p>${r.photos.length ? `<div class="revph">${r.photos.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Guest photo"></a>`).join('')}</div>` : ''}
+      ${r.reply ? `<div class="revreply"><b>Reply</b><p>${esc(r.reply.text)}</p></div>` : ''}${r.reports.map(x => `<p class="warn">Reported ${esc(new Date(x.at).toLocaleDateString('en-PH'))}: ${esc(x.reason)}</p>`).join('')}${r.hidden ? `<p class="hint">Hidden: ${esc(r.hiddenWhy)}</p>` : ''}
+      <div class="rowbtns mt">${r.hidden ? `<button class="btn ghost sm" data-rvs="${esc(r.id)}">Show again</button>` : `<button class="btn ghost sm danger" data-rvh="${esc(r.id)}">Hide</button>`}${r.reports.length && !r.reviewedAt && !r.hidden ? `<button class="btn sm" data-rvk="${esc(r.id)}">Keep it</button>` : ''}</div></article>`).join('') : '<p class="meta">No reviews yet.</p>'}</div>`;
+  const go = async (id, hide, reason) => { loading(true, 'Saving…'); try { await api('adminReviewHide', { token: ADM.token, id, hide, reason }); AD.rv = null; loading(false); toast(hide ? 'Hidden. The guest was told why.' : 'Shown'); vReviewsAdmin(); } catch (x) { loading(false); toast(x.message); } };
+  document.querySelectorAll('[data-rvh]').forEach(b => b.onclick = () => { const why = prompt('Why is this review hidden? The guest receives this reason.', 'Not about the stay or activity'); if (why) go(b.dataset.rvh, true, why); });
+  document.querySelectorAll('[data-rvs]').forEach(b => b.onclick = () => go(b.dataset.rvs, false, ''));
+  document.querySelectorAll('[data-rvk]').forEach(b => b.onclick = () => go(b.dataset.rvk, false, ''));
 }

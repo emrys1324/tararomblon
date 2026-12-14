@@ -79,6 +79,50 @@ function stayPolicyHtml(st, checkin) {
 }
 /* the stay's own sections, as the host set them in Manage listing */
 /* "Meet your host" (stays) / "Your operator" (things to do): the business profile or the listing's own host, co-hosts, and numbers from the server */
+/* ================= REVIEWS & RATINGS (stays, things to do) =================
+   The average shows from 3 published reviews (it.rating.show); the reviews themselves show from the first one. */
+const starsTxt = n => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+const rateFmt = n => (Math.round(n * 100) / 100).toFixed(Math.round(n * 100) % 10 ? 2 : 1);
+function rateTag(it) { const R = it.rating || {};
+  return R.show ? `<span class="rtag" aria-label="Rated ${rateFmt(R.avg)} out of 5 from ${R.count} reviews">${ic('star', 13)} <b>${rateFmt(R.avg)}</b> (${R.count})</span>` : R.count ? `<span class="rtag new">${R.count} review${R.count === 1 ? '' : 's'}</span>` : `<span class="rtag new">New</span>`; }
+const revBox = (kind, id) => `<section class="ssec revbox" id="revBox" data-kind="${kind}" data-id="${esc(id)}"><h3>Reviews</h3><p class="meta">Loading reviews…</p></section>`;
+async function reviewsFill(root) {
+  const el = (root || document).querySelector('.revbox'); if (!el) return; const kind = el.dataset.kind, id = el.dataset.id;
+  let r; try { r = await api('reviewsFor', { kind, id }); } catch (e) { el.innerHTML = '<h3>Reviews</h3><p class="meta">Reviews could not be loaded.</p>'; return; } if (!document.body.contains(el)) return;
+  const S0 = r.summary, L = r.reviews, cat = Object.fromEntries(r.cats), word = kind === 'stay' ? 'stay' : 'trip';
+  const head = S0.show ? `<div class="revhead"><span class="revbig">${ic('star', 22)} ${rateFmt(S0.avg)}</span><span>${S0.count} review${S0.count === 1 ? '' : 's'}</span></div>
+      <div class="revcats">${Object.keys(S0.cats || {}).map(k => `<div class="revcat"><span>${esc(cat[k] || k)}</span><i><em style="width:${S0.cats[k] / 5 * 100}%"></em></i><b>${rateFmt(S0.cats[k])}</b></div>`).join('')}</div>`
+    : `<p class="revnone">${ic('star', 15)} ${S0.count ? S0.count + ' review' + (S0.count === 1 ? '' : 's') + '. ' : 'No reviews yet. '}The rating shows after ${S0.min} reviews.</p>`;
+  const one = x => `<article class="rev"><div class="revwho"><span class="hostav sm hostini" aria-hidden="true">${esc(x.name.charAt(0))}</span><div><b>${esc(x.name)}</b><span>${new Date(x.stay + '-15T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}${x.pkgName ? ' · ' + esc(x.pkgName) : ''}</span></div></div>
+      <div class="revstars" aria-label="${x.overall} out of 5 stars">${starsTxt(x.overall)}</div><p class="revtext">${esc(x.text)}</p>
+      ${x.photos.length ? `<div class="revph">${x.photos.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Guest photo" loading="lazy"></a>`).join('')}</div>` : ''}
+      ${x.reply ? `<div class="revreply"><b>Response from the ${kind === 'stay' ? 'host' : 'operator'}</b><p>${esc(x.reply.text)}</p></div>` : ''}</article>`;
+  el.innerHTML = `<h3>Reviews</h3>${head}${L.length ? `<div class="revlist">${L.slice(0, 4).map(one).join('')}</div>${L.length > 4 ? `<button class="btn ghost full mt" type="button" id="revMore">Show all ${L.length} reviews</button>` : ''}` : `<p class="hint">Reviews come from guests who completed a ${word} booked on Tara Romblon.</p>`}`;
+  if ($('#revMore')) $('#revMore').onclick = () => { el.querySelector('.revlist').innerHTML = L.map(one).join(''); $('#revMore').remove(); };
+}
+/* the guest writes a review of a finished booking */
+async function reviewSheet(ref) {
+  if (!session) return requireSignIn(() => reviewSheet(ref));
+  loading(true, 'Opening…'); let c; try { c = await api('reviewCheck', { token: session.token, ref }); } catch (x) { loading(false); return toast(x.message); } loading(false);
+  const stay = c.kind === 'stay';
+  if (c.review) return openSheet(`<div class="sbody"><h2>Your review</h2><div class="revstars big">${starsTxt(c.review.overall)}</div><p class="revtext">${esc(c.review.text)}</p>${c.review.photos.length ? `<div class="revph">${c.review.photos.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>` : ''}${c.review.reply ? `<div class="revreply"><b>Response</b><p>${esc(c.review.reply.text)}</p></div>` : ''}<p class="hint mt">Thank you! Your review helps other travellers.</p></div>`);
+  if (!c.can) return toast(c.done ? 'Reviews can be written up to 14 days after your ' + (stay ? 'check-out.' : 'activity.') : 'You can review once your ' + (stay ? 'stay' : 'activity') + ' is done.');
+  const D = { overall: 0, cats: {}, photos: [] }, starRow = (key, label, big) => `<div class="revrate ${big ? 'big' : ''}" role="radiogroup" aria-label="${esc(label)}"><span>${esc(label)}</span><span class="revrs">${[1, 2, 3, 4, 5].map(n => `<label class="revst"><input type="radio" name="rv_${key}" value="${n}" data-rv="${key}"><span aria-hidden="true">★</span><span class="sr">${n} star${n > 1 ? 's' : ''}</span></label>`).join('')}</span></div>`;
+  openSheet(`<div class="sbody"><h2>How was your ${stay ? 'stay' : 'activity'}?</h2><p class="meta">Your review is public. We show your first name and the month of your ${stay ? 'stay' : 'trip'}.</p>
+    ${starRow('overall', 'Overall', true)}<h3 class="mt">Rate the details <small class="hint">(optional)</small></h3>${c.cats.map(x => starRow(x[0], x[1])).join('')}
+    <div class="field mt"><label for="rvT">Your review</label><textarea id="rvT" rows="5" maxlength="1000" placeholder="${stay ? 'What did you like? How was the place, the host, the location?' : 'What did you like? How were the guide, the boat, the stops?'}"></textarea><div class="obcount"><span id="rvN">0</span>/1000 · at least 20</div></div>
+    <div class="field"><label>Photos <small>(optional, up to 5)</small></label><div class="revph" id="rvPh"></div><label class="btn ghost sm mt">${ic('camera', 14)} Add photos<input type="file" accept="image/*" multiple id="rvAdd" hidden></label></div>
+    <div class="err" id="rvE" role="alert"></div><button class="btn full mt" id="rvGo">Post review</button></div>`);
+  const sh = document.querySelector('#sheet');
+  sh.querySelectorAll('[data-rv]').forEach(r => r.onchange = () => { const k = r.dataset.rv, v = +r.value; if (k === 'overall') D.overall = v; else D.cats[k] = v;
+    sh.querySelectorAll('[name="rv_' + k + '"]').forEach(x => x.closest('label').classList.toggle('on', +x.value <= v)); });
+  $('#rvT').oninput = () => { $('#rvN').textContent = $('#rvT').value.length; };
+  const drawPh = () => { $('#rvPh').innerHTML = D.photos.map((u, i) => `<span class="revphi"><img src="${u}" alt=""><button type="button" data-rvx="${i}" aria-label="Remove photo">${ic('x', 12)}</button></span>`).join(''); sh.querySelectorAll('[data-rvx]').forEach(b => b.onclick = () => { D.photos.splice(+b.dataset.rvx, 1); drawPh(); }); };
+  $('#rvAdd').onchange = async () => { for (const f of [...$('#rvAdd').files].slice(0, 5 - D.photos.length)) D.photos.push(await resizeImage(f, 1400)); drawPh(); };
+  $('#rvGo').onclick = async () => { const t = $('#rvT').value.trim(); if (!D.overall) return $('#rvE').textContent = 'Choose a star rating for Overall.'; if (t.length < 20) return $('#rvE').textContent = 'Write at least 20 characters.';
+    loading(true, 'Posting your review…'); try { await api('reviewSubmit', { token: session.token, ref, overall: D.overall, cats: D.cats, text: t, photos: D.photos }); loading(false); closeSheet(); toast('Thank you! Your review is posted.'); renderOrders(); } catch (x) { loading(false); $('#rvE').textContent = x.message; } };
+}
+const reviewable = b => (b.kind === 'stay' || b.kind === 'tour') && !b.reviewed && (b.kind === 'stay' ? ['Checked Out', 'Completed'].includes(b.status) : b.status === 'Completed');
 function hostCardHtml(kind, it) {
   const z = (CAT.businesses || []).find(b => b.id === it.bizId) || {}, h = Listings.hostOf(kind, it, z); if (!h.name) return '';
   const av = (src, name, cls) => src ? `<img class="${cls}" src="${esc(src)}" alt="">` : `<span class="${cls} hostini" aria-hidden="true">${esc(String(name || '?').trim().charAt(0).toUpperCase())}</span>`;
@@ -136,7 +180,7 @@ function stayCard(st) {
   const n = Pricing.dayNum(S.sOut) - Pricing.dayNum(S.sIn);
   const ph = Pricing.stayPhotos(st);
   return `<button class="card" onclick="openStay('${st.id}')"><div class="thumb">${(ph[0] ? photoOr(ph[0]) : sceneArt('beach'))}${ph.length > 1 ? `<span class="phcount">${ic('cal', 12)} ${ph.length} photos</span>` : ''}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked on your dates'}</span></div>
-  <div class="cbody"><span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h3>${esc(st.name)}</h3><span class="meta">${ic('pin', 14)} ${esc(townOf(st))} · up to ${st.maxGuests} guests</span>${Policy.badge('stay', stayPol(st)) === 'Free cancellation' ? '<span class="pbadge ok">Free cancellation</span>' : ''}
+  <div class="cbody"><span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h3>${esc(st.name)}</h3>${isLive('stays') ? rateTag(st) : ''}<span class="meta">${ic('pin', 14)} ${esc(townOf(st))} · up to ${st.maxGuests} guests</span>${Policy.badge('stay', stayPol(st)) === 'Free cancellation' ? '<span class="pbadge ok">Free cancellation</span>' : ''}
   <div class="price">${Pricing.promo(st) ? `<span class="was">${peso(st.rate)}</span>` : ''}<b>${peso(Pricing.off(st.rate, Pricing.promo(st)))}</b> / night${Pricing.promo(st) ? `<span class="promo">-${Pricing.promo(st)}%</span>` : ''}${n > 1 ? ` · ${peso(Pricing.off(st.rate * n, Pricing.promo(st)))} for ${n} nights` : ''}</div></div></button>`;
 }
 /* Stays and Things to do are "coming soon" until a Super Admin opens them (Settings) */
@@ -213,7 +257,7 @@ function rideSearchDates(done) {
 function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
-    <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>
+    <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>${(st.rating || {}).show ? `<p class="hostline"><button class="link" type="button" onclick="document.getElementById('revBox').scrollIntoView({behavior:'smooth'})">${ic('star', 14)} ${rateFmt(st.rating.avg)} · ${st.rating.count} reviews</button></p>` : ''}
     ${(h => h.name ? `<p class="hostline">${h.photo ? `<img src="${esc(h.photo)}" alt="">` : ''}Hosted by <b>${esc(h.name)}</b></p>` : '')(Listings.hostOf('stay', st, (CAT.businesses || []).find(b => b.id === st.bizId)))}
     <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc((st.rules || {}).checkinFrom || st.checkInTime)} · check-out ${esc((st.rules || {}).checkout || st.checkOutTime)}</p>
     <p>${polBadge('stay', stayPol(st))}${(st.photosByRoom || []).length ? ` <button class="link" type="button" onclick="photoTour('${esc(st.id)}')">${ic('camera', 14)} Photo tour by room</button>` : ''}</p>
@@ -221,6 +265,7 @@ function openStay(id) {
     ${st.desc ? `<p class="sdesc">${esc(st.desc)}</p>` : ''}
     ${stayDetailsHtml(st)}
     ${hostCardHtml('stay', st)}
+    ${revBox('stay', st.id)}
     <input type="hidden" id="bIn" value="${S.sIn}"><input type="hidden" id="bOut" value="${S.sOut}">
     <div class="rpick" id="bPick"></div>
     <div class="field mt"><label>Number of guests</label><select id="bG">${Array.from({ length: st.maxGuests }, (_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(+S.guests, st.maxGuests) ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('')}</select></div>
@@ -571,7 +616,7 @@ function pairSheet(it, F) {
 function tourCard(t) {
   const pr = Pricing.promo(t);
   return `<button class="card" onclick="openTour('${t.id}')"><div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div>
-  <div class="cbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3><span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
+  <div class="cbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3>${rateTag(t)}<span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
   ${(O => { const free = O.some(o => Policy.badge('tour', tPolOf(t, o)) === 'Free cancellation'), inst = O.some(o => String(o.confirm || 'instant') === 'instant') && Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant; return free || inst ? `<span class="tbadges">${free ? `<span class="tbadge ok">${ic('shield', 12)} Free cancellation</span>` : ''}${inst ? `<span class="tbadge ok">${ic('check', 12)} Instant confirmation</span>` : ''}</span>` : ''; })(tOpts(t))}
   <div class="price">${(f => `${(t.packages || []).length ? '<span class="meta">from</span> ' : ''}${pr ? `<span class="was">${peso(f.rate)}</span>` : ''}<b>${peso(Pricing.off(f.rate, pr))}</b> / ${f.rateUnit === 'group' ? 'group' : 'person'}`)(Pricing.tourFrom(t))}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div></div></button>`;
 }
@@ -619,7 +664,7 @@ function openTour(id, pick) {
     ${ph.length > 1 ? `<div class="tgaln">${ph.length} photos${t.video ? ` · <a href="${esc(t.video)}" target="_blank" rel="noopener">${ic('camera', 13)} Watch the video</a>` : ''}</div>` : t.video ? `<div class="tgaln"><a href="${esc(t.video)}" target="_blank" rel="noopener">${ic('camera', 13)} Watch the video</a></div>` : ''}
     <div class="sbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
     <div class="tchips">${[[ 'clock', tHrs(t.durationHours)], t.difficulty ? ['star', K.label(K.DIFFICULTY, t.difficulty).split(':')[0]] : null, t.groupType ? ['users', ({ joiner: 'Joiner group', private: 'Private group', both: 'Joiner or private' })[t.groupType]] : null, t.languages ? ['chat', t.languages] : null, ['receipt', ({ qr: 'QR ticket on your phone', id: 'Show your name and ID', print: 'Printed voucher' })[t.voucher || 'qr']]].filter(Boolean).map(([i, x]) => `<span>${ic(i, 13)} ${esc(x)}</span>`).join('')}</div>
-    <p class="tnew">${ic('star', 13)} New on Tara Romblon · reviews open after the pilot</p>
+    <p class="tnew">${(t.rating || {}).show ? `<button class="link" type="button" onclick="document.getElementById('revBox').scrollIntoView({behavior:'smooth'})">${ic('star', 14)} <b>${rateFmt(t.rating.avg)}</b> · ${t.rating.count} reviews</button>` : (t.rating || {}).count ? `${ic('star', 13)} ${t.rating.count} review${t.rating.count === 1 ? '' : 's'} · the rating shows after 3` : `${ic('star', 13)} New on Tara Romblon`}</p>
     ${promos.length ? `<div class="toffers">${ic('tag', 14)} ${promos.map(p => esc(p.type === 'group' ? 'Groups of ' + p.minPax + '+: ' + p.pct + '% off' : p.type === 'early' ? 'Book ' + p.days + '+ days ahead: ' + p.pct + '% off' : p.type === 'last' ? 'Last-minute: ' + p.pct + '% off within ' + p.hours + ' h' : 'Kids go free with a paying adult')).join(' · ')}</div>` : ''}
     ${hl.length ? `<ul class="thl">${hl.map(x => `<li>${ic('check', 14)} ${esc(x)}</li>`).join('')}</ul>` : ''}
     <p class="meta tdesc">${esc(t.desc || '')}</p>
@@ -639,6 +684,7 @@ function openTour(id, pick) {
       Kn.ageMin !== '' && Kn.ageMin != null || Kn.ageMax !== '' && Kn.ageMax != null ? `<p class="mt">${ic('users', 14)} Ages ${Kn.ageMin !== '' && Kn.ageMin != null ? Kn.ageMin : 0}${Kn.ageMax !== '' && Kn.ageMax != null ? '–' + Kn.ageMax : '+'}</p>` : '', Kn.fitness ? `<p>${ic('star', 14)} ${esc(Kn.fitness)}</p>` : '', Kn.notes ? `<p class="meta" style="white-space:pre-line">${esc(Kn.notes)}</p>` : ''].join(''))}
     ${sec('How to use', `<p>${ic('receipt', 14)} ${esc(({ qr: 'Show the QR ticket in My bookings on your phone.', id: 'Give your name and show a valid ID.', print: 'Print your ticket from My bookings and bring it.' })[t.voucher || 'qr'])}</p>${t.checkinText ? `<p class="meta" style="white-space:pre-line">${esc(t.checkinText)}</p>` : ''}`)}
     ${hostCardHtml('tour', t)}
+    ${revBox('tour', t.id)}
     <div id="tPolSec"></div>
     ${sec('Safety', [Sf.vests ? 'Life vests for every guest, in all sizes' : '', Sf.firstAid ? 'First aid kit on every trip' : '', Sf.capacity ? 'Boat / vehicle capacity: ' + Sf.capacity : '', Sf.guideRatio || ''].filter(Boolean).concat((Sf.certs || []).map(k => K.label(K.CERTS, k))).map(x => `<span class="tsafe">${ic('shield', 13)} ${esc(x)}</span>`).join('') + (Sf.notes ? `<p class="meta mt" style="white-space:pre-line">${esc(Sf.notes)}</p>` : ''))}
     ${sec('FAQs', (t.faqs || []).map(f => `<details class="tfaq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join(''))}
@@ -1533,6 +1579,7 @@ function bookingCard(b) {
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}
       ${canTrack(b) ? `<button class="btn sm track" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate')} ${Rules.trackable(b) ? 'Track rider live' : 'Rider & map'}</button>` : ''}
+      ${reviewable(b) ? `<button class="btn sm" onclick="reviewSheet('${esc(b.ref)}')">${ic('star', 14)} Write a review</button>` : (b.kind === 'stay' || b.kind === 'tour') && b.reviewed ? `<button class="btn ghost sm" onclick="reviewSheet('${esc(b.ref)}')">${ic('star', 14)} Your review</button>` : ''}
       ${b.kind === 'stay' && b.payStatus === 'Paid' && ['Payment Confirmed', 'Accepted'].includes(b.status) && !Rules.custCanCancel(b) ? `<button class="btn ghost sm dangerbtn2" onclick="stayCancelPaid('${esc(b.ref)}')">${ic('x', 14)} Cancel stay</button>` : ''}
       ${b.kind === 'stay' && !Rules.FREE.includes(b.status) ? `<button class="btn sm" onclick="openStayBooking('${esc(b.ref)}','guide')">${ic('pin', 14)} Arrival guide</button><button class="btn ghost sm" onclick="openStayBooking('${esc(b.ref)}','details')">${ic('receipt', 14)} Booking details</button>` : ''}
       ${Rules.custCanCancel(b) ? `<button class="btn ghost sm dangerbtn2" onclick="custCancel('${esc(b.ref)}')">${ic('x', 14)} Cancel ${b.kind === 'food' ? 'order' : 'booking'}</button>` : ''}<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message ${esc(bizName(b.bizId))}</button>${b.rider && !Rules.CLOSED.includes(b.status) ? `<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}',chan:'rider'})">${ic('bike')} Message rider</button>` : ''}</div>
@@ -1693,7 +1740,7 @@ function wireMsgPanels() {
 function histCard(b) {
   const done = new Date(b.updated || b.created), bad = Rules.EXCEPTIONS.includes(b.status);
   const what = b.kind === 'food' ? b.lines.map(l => l.qty + '× ' + l.name).join(', ') : b.lines.map(l => l.label).join(', ');
-  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
+  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span>${reviewable(b) ? `<button class="btn sm hrev" type="button" onclick="event.preventDefault();event.stopPropagation();reviewSheet('${esc(b.ref)}')">${ic('star', 14)} Write a review</button>` : ''}</div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
 }
 async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); checkChanges(); checkReturned(); } catch (x) { } }
 /* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */
@@ -1938,6 +1985,7 @@ function go(v, push = true) {
   /* "List your business" / "Apply as a merchant": straight to the Create a business account page in the Merchant app */
   if (v === 'list') { location.href = appLink('merchant') + '#signup'; return; }
   /* /#booking=TR-… (from the arrival guide emails): My Bookings, then that booking's arrival guide */
+  if (/^review=/.test(v)) { const ref = decodeURIComponent(v.slice(7)); v = 'orders'; (window.catalogReady || Promise.resolve()).then(() => { if (session) reviewSheet(ref); else requireSignIn(() => reviewSheet(ref)); }); }
   if (/^booking=/.test(v)) { const ref = decodeURIComponent(v.slice(8)); v = 'orders'; (window.catalogReady || Promise.resolve()).then(() => { if (session) openStayBooking(ref, 'guide'); else requireSignIn(() => openStayBooking(ref, 'guide')); }); }
   if (v === 'signup') { v = 'account'; (window.catalogReady || Promise.resolve()).then(() => { if (!session) openSignUp(); }); }
   if (!VIEWS.includes(v)) v = 'home';

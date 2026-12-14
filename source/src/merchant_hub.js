@@ -282,6 +282,7 @@ function vPromos() {
 
 /* ---------- Ratings & reviews ---------- */
 function vReviews() {
+  if ((CAT.stays || []).concat(CAT.tours || []).some(x => x.bizId === MP.me.bizId)) return rvMerchant();   /* stays and things to do have reviews */
   $('#pbody').innerHTML = `<div class="acard empty"><div class="big">${ic('star', 40)}</div><h3>Ratings &amp; reviews are coming soon</h3><p class="meta" style="max-width:460px;margin:8px auto 0">During the pilot, customers can't rate stores yet. When ratings open, you'll see your average, every review and be able to reply here.</p></div>`;
 }
 
@@ -557,3 +558,26 @@ async function vHubSettings(rent) {
     $('#scClose').onclick = async () => { const why = prompt('Close your store for good? Tara Romblon will settle your final payout and end your contract.\n\nReason (optional):', ''); if (why === null) return; try { await api('mCloseRequest', { token: MP.token, reason: why }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); toast('Request sent to Tara Romblon'); vHubSettings(); } catch (x) { toast(x.message); } };
   }
 }
+
+/* ---------- Reviews (stays, things to do): per-listing rating, every review, reply, report ---------- */
+async function rvMerchant() {
+  if (!MP.rv) { $('#pbody').innerHTML = '<p class="meta">Loading reviews…</p>'; try { MP.rv = await api('mReviews', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; } }
+  const R = MP.rv, adm = isAdm(), mine = (CAT.stays || []).map(x => ['stay', x]).concat((CAT.tours || []).map(x => ['tour', x])).filter(([, x]) => x.bizId === MP.me.bizId);
+  const cn = (k, c) => ((R.cats[k] || []).find(x => x[0] === c) || [, c])[1], f = MP.rvf || 'all', L = R.reviews.filter(r => f === 'all' || (f === 'noreply' ? !r.reply && !r.hidden : r.itemId === f));
+  $('#pbody').innerHTML = `<div class="hkpis">${mine.map(([k, x]) => { const g = x.rating || {}; return `<div class="hkpi"><span>${esc(x.name)}</span><b>${g.show ? '★ ' + (Math.round(g.avg * 100) / 100).toFixed(2) : g.count ? g.count + ' of ' + R.min : '—'}</b><small>${g.show ? g.count + ' reviews' : 'The rating shows after ' + R.min + ' reviews'}</small></div>`; }).join('')}</div>
+    <div class="acard"><div class="hsec"><h2>Reviews · ${R.reviews.length}</h2><select id="rvF" aria-label="Show"><option value="all">All reviews</option><option value="noreply" ${f === 'noreply' ? 'selected' : ''}>Waiting for your reply</option>${mine.map(([, x]) => `<option value="${esc(x.id)}" ${f === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+    ${L.length ? L.map(r => `<article class="rev ${r.hidden ? 'rvhid' : ''}"><div class="revwho"><span class="hostav sm hostini" aria-hidden="true">${esc(r.name.charAt(0))}</span><div><b>${esc(r.name)}</b><span>${esc(r.listing)}${r.pkgName ? ' · ' + esc(r.pkgName) : ''} · ${esc(new Date(r.at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }))} · #${esc(r.ref)}</span></div></div>
+        <div class="revstars">${starsTxtM(r.overall)}</div>${Object.keys(r.cats || {}).length ? `<p class="hint">${Object.entries(r.cats).map(([c, v]) => esc(cn(r.kind, c)) + ' ' + v).join(' · ')}</p>` : ''}<p class="revtext">${esc(r.text)}</p>
+        ${r.photos.length ? `<div class="revph">${r.photos.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Guest photo"></a>`).join('')}</div>` : ''}
+        ${r.hidden ? `<p class="warn">Hidden by Tara Romblon: ${esc(r.hiddenWhy)}</p>` : ''}${r.reply ? `<div class="revreply"><b>Your reply</b><p>${esc(r.reply.text)}</p></div>` : ''}
+        ${adm && !r.hidden ? `<div class="rowbtns mt"><button class="btn sm ${r.reply ? 'ghost' : ''}" data-rvr="${esc(r.id)}">${r.reply ? 'Edit reply' : 'Reply'}</button>${r.reported ? '<span class="hint">Reported. Tara Romblon is checking it.</span>' : `<button class="btn ghost sm" data-rvp="${esc(r.id)}">Report</button>`}</div>` : ''}</article>`).join('')
+      : `<p class="meta">${R.reviews.length ? 'No reviews here.' : 'No reviews yet. After each finished stay or activity, guests get a message asking them to review it.'}</p>`}</div>`;
+  $('#rvF').onchange = () => { MP.rvf = $('#rvF').value; rvMerchant(); };
+  document.querySelectorAll('[data-rvr]').forEach(b => b.onclick = () => { const r = R.reviews.find(x => x.id === b.dataset.rvr);
+    openSheet(`<div class="sbody"><h2>Reply to ${esc(r.name)}</h2><p class="meta">Your reply is public, under the review. Thank the guest and answer any concern calmly.</p><div class="field mt"><label for="rvRT">Your reply</label><textarea id="rvRT" rows="5" maxlength="800">${esc(r.reply ? r.reply.text : '')}</textarea></div><div class="err" id="rvRE"></div><button class="btn full mt" id="rvRG">Post reply</button></div>`);
+    $('#rvRG').onclick = async () => { loading(true, 'Saving…'); try { await api('mReviewReply', { token: MP.token, id: r.id, text: $('#rvRT').value }); MP.rv = null; loading(false); closeSheet(); toast('Reply posted'); rvMerchant(); } catch (x) { loading(false); $('#rvRE').textContent = x.message; } }; });
+  document.querySelectorAll('[data-rvp]').forEach(b => b.onclick = () => { const r = R.reviews.find(x => x.id === b.dataset.rvp);
+    openSheet(`<div class="sbody"><h2>Report this review</h2><p class="meta">Tara Romblon checks it. Reviews are hidden only if they break the rules (for example: not about the stay or activity, hateful, private information, or about a booking that did not happen).</p><div class="field mt"><label for="rvPT">What is wrong with it?</label><textarea id="rvPT" rows="4" maxlength="300"></textarea></div><div class="err" id="rvPE"></div><button class="btn full mt" id="rvPG">Send report</button></div>`);
+    $('#rvPG').onclick = async () => { loading(true, 'Sending…'); try { await api('mReviewReport', { token: MP.token, id: r.id, reason: $('#rvPT').value }); MP.rv = null; loading(false); closeSheet(); toast('Report sent to Tara Romblon'); rvMerchant(); } catch (x) { loading(false); $('#rvPE').textContent = x.message; } }; });
+}
+const starsTxtM = n => '★'.repeat(n) + '☆'.repeat(5 - n);
