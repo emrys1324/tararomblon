@@ -180,26 +180,27 @@ function mmStatus(it) {
   return ['ok', 'Listed'];
 }
 async function manageListing(kind, id) {
-  loading(true, 'Opening…');
+  loading(true, mmT('Opening…'));
   try { const r = await api('mManage', { token: MP.token, kind, id }); Object.assign(MM, { tab: '', guide: null, gmeta: {}, kind, id, it: r.listing, defaults: r.defaults, comp: r.completeness, sec: '', dirty: false, preview: false }); loading(false); MP.manage = { kind, id }; render(); }
   catch (x) { loading(false); toast(x.message); }
 }
-const mmLeave = () => !MM.dirty || confirm('Leave without saving your changes?');
+const mmLeave = () => !MM.dirty || confirm(mmT('Leave without saving your changes?'));
 window.addEventListener('beforeunload', e => { if (MM.dirty && MP && MP.manage) { e.preventDefault(); e.returnValue = ''; } });
 function rhManage() {
   if (!MM.it || MM.id !== MP.manage.id) { manageListing(MP.manage.kind, MP.manage.id); return; }
   if (MM.tab === 'guide' && !MM.guide) { api('mGuideV2', { token: MP.token, stayId: MM.id }).then(r => { MM.guide = r.guide; MM.gmeta = { methods: r.methods, ports: r.ports }; rhManage(); }).catch(x => toast(x.message)); }
   const it = MM.it, G = MM.tab === 'guide' && MM.kind === 'stay', S = G ? (MM.guide ? MM_GUIDE : []) : MM_SECTIONS[MM.kind], st = mmStatus(it), cur0 = S.find(s => s.id === MM.sec), cur = cur0 && cur0.pkgs && MM.pkg ? mmPkgSection() : cur0, wide = matchMedia('(min-width: 900px)').matches;
   const src = G ? MM.guide : it;
-  $('#hubAct').innerHTML = `<button class="btn ghost" id="mmPrev">${ic('search', 15)} ${MM.preview ? 'Close preview' : 'Preview as traveller'}</button>`;
-  const list = `<div class="mmlist" role="list">${S.map(s => `<button type="button" role="listitem" class="mmrow ${s.id === MM.sec ? 'on' : ''}" data-mms="${s.id}"><span><b>${esc(s.name)}</b><small>${esc(s.summary(src) || 'Not set')}</small></span>${ic('chev', 14)}</button>`).join('')}</div>`;
-  const head = `<div class="mmhead"><button class="link" type="button" id="mmBack">${ic('arrow', 14)} All listings</button><div class="mmtitle"><h2>${esc(it.name)}</h2><span class="hbadge ${st[0]}">${esc(st[1])}</span></div>
-    <div class="mmcomp"><div class="mmbar"><i style="width:${MM.comp.pct}%"></i></div><span>Your listing is ${MM.comp.pct}% complete${MM.comp.next ? '. ' + esc(MM.comp.next) + '.' : '.'}</span></div>
-    ${it.pending ? `<div class="unote">Pending review. Your live listing keeps the previous version until Tara Romblon approves the change.</div>` : ''}</div>`;
-  const panel = MM.preview ? mmPreview() : cur ? mmPanel(cur) : (wide ? `<div class="mmempty">${ic('box', 34)}<p>Choose a section on the left to edit it.</p></div>` : '');
-  const tabs = MM.kind === 'stay' ? `<div class="mmtabs" role="tablist"><button role="tab" aria-selected="${!G}" class="${G ? '' : 'on'}" data-mmt="space">Your space</button><button role="tab" aria-selected="${G}" class="${G ? 'on' : ''}" data-mmt="guide">Arrival guide</button></div>` : '';
-  $('#pbody').innerHTML = `<div class="mm ${cur || MM.preview ? 'open' : ''}">${head}<div class="mmgrid"><div class="mmside">${tabs}${G && !MM.guide ? '<p class="meta">Loading…</p>' : ''}${G ? '<p class="hint mmgh">Guests see this in their booking once it is confirmed. Check-in instructions and Wi-Fi open at the times you choose.</p>' : ''}${list}<button class="link mmdef" type="button" id="mmDef">${ic('gear', 14)} Your business defaults</button></div><div class="mmpanel">${panel}</div></div></div>`;
+  $('#hubAct').innerHTML = `<button type="button" class="btn ghost sm aplang" id="mmLang" lang="${mmFil() ? 'en' : 'fil'}" aria-label="${mmFil() ? 'Switch to English' : 'Lumipat sa Filipino'}">${mmFil() ? 'English' : 'Filipino'}</button><button class="btn ghost" id="mmPrev">${ic('search', 15)} ${mmT(MM.preview ? 'Close preview' : 'Preview as traveller')}</button>`;
+  const list = `<div class="mmlist" role="list">${S.map(s => `<button type="button" role="listitem" class="mmrow ${s.id === MM.sec ? 'on' : ''}" data-mms="${s.id}"><span><b>${esc(mmT(s.name))}</b><small>${esc(mmTs(s.summary(src) || 'Not set'))}</small></span>${ic('chev', 14)}</button>`).join('')}</div>`;
+  const head = `<div class="mmhead"><button class="link" type="button" id="mmBack">${ic('arrow', 14)} ${mmT('All listings')}</button><div class="mmtitle"><h2>${esc(it.name)}</h2><span class="hbadge ${st[0]}">${esc(mmTs(st[1]))}</span></div>
+    <div class="mmcomp"><div class="mmbar"><i style="width:${MM.comp.pct}%"></i></div><span>${esc(mmTs('Your listing is ' + MM.comp.pct + '% complete' + (MM.comp.next ? '. ' : '.')))}${MM.comp.next ? esc(mmT(MM.comp.next)) + '.' : ''}</span></div>
+    ${it.pending ? `<div class="unote">${mmT('Pending review. Your live listing keeps the previous version until Tara Romblon approves the change.')}</div>` : ''}</div>`;
+  const panel = MM.preview ? mmPreview() : cur ? mmPanel(cur) : (wide ? `<div class="mmempty">${ic('box', 34)}<p>${mmT('Choose a section on the left to edit it.')}</p></div>` : '');
+  const tabs = MM.kind === 'stay' ? `<div class="mmtabs" role="tablist"><button role="tab" aria-selected="${!G}" class="${G ? '' : 'on'}" data-mmt="space">${mmT('Your space')}</button><button role="tab" aria-selected="${G}" class="${G ? 'on' : ''}" data-mmt="guide">${mmT('Arrival guide')}</button></div>` : '';
+  $('#pbody').innerHTML = `<div class="mm ${cur || MM.preview ? 'open' : ''}">${head}<div class="mmgrid"><div class="mmside">${tabs}${G && !MM.guide ? `<p class="meta">${mmT('Loading…')}</p>` : ''}${G ? `<p class="hint mmgh">${mmT('Guests see this in their booking once it is confirmed. Check-in instructions and Wi-Fi open at the times you choose.')}</p>` : ''}${list}<button class="link mmdef" type="button" id="mmDef">${ic('gear', 14)} ${mmT('Your business defaults')}</button></div><div class="mmpanel">${panel}</div></div></div>`;
   $('#mmBack').onclick = () => { if (MM.sec && !wide) { if (!mmLeave()) return; MM.sec = ''; MM.dirty = false; return rhManage(); } if (!mmLeave()) return; MM.dirty = false; MP.manage = null; MM.it = null; render(); };
+  $('#mmLang').onclick = () => { setLang(mmFil() ? 'en' : 'fil'); document.documentElement.lang = mmFil() ? 'fil' : 'en'; rhManage(); };
   $('#mmPrev').onclick = () => { if (!MM.preview && !mmLeave()) return; MM.dirty = false; MM.preview = !MM.preview; if (MM.preview) MM.sec = ''; rhManage(); };
   $('#mmDef').onclick = () => { if (!mmLeave()) return; mmDefaults(); };
   document.querySelectorAll('[data-mmt]').forEach(b => b.onclick = () => { if (!mmLeave()) return; MM.dirty = false; MM.tab = b.dataset.mmt === 'guide' ? 'guide' : ''; MM.sec = ''; MM.preview = false; rhManage(); });
@@ -207,15 +208,16 @@ function rhManage() {
     if (s.classic) { MM.dirty = false; MP.manage = null; MP.uedit = MM.id; MP.ukind = MM.kind; MP.tdraft = null; MM.it = null; return render(); }
     MM.sec = s.id; MM.pkg = null; MM.wxPrev = null; MM.preview = false; MM.dirty = false; MM.d = s.load ? s.load(src) : s.policy ? mmPolLoad(it, s) : s.itin ? mmItinLoad('') : {}; rhManage(); });
   if (cur && !MM.preview) mmWire(cur);
+  mmTrDom(document.querySelector('.mm')); mmTrDom($('#hubAct'));
 }
 function mmPanel(s) {
-  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.wx ? mmWxBody() : s.photos ? mmPhotosBody() : s.pkgs ? mmPkgsBody() : s.itin ? mmItinBody() : s.fields.filter(f => !(f.skip && f.skip(MM.d))).map(f => f.type === 'h' ? `<h4 class="mmh">${esc(f.label)}</h4>` : f.type === 'raw' ? f.html(MM.d) : (f.type === 'choice' || f.type === 'pills') && typeof f.options === 'function' ? (f.type === 'choice' && f.label ? `<p class="mmlab">${esc(f.label)}</p>` : '') + obwField(Object.assign({ label: '' }, f, { options: f.options(MM.d) }), MM.d) : obwField(Object.assign({ label: '' }, f), MM.d)).join('') + (s.withPolicy ? `<h4 class="mmh">Cancellation policy</h4>${mmPolBody(s)}` : '');
-  return `<div class="mmsec"><button class="link mmup" type="button" id="mmUp">${ic('arrow', 14)} ${s.pkg ? 'All options' : 'Sections'}</button><h3 id="obwQ">${esc(s.name)}</h3>${s.help ? `<p class="hint">${esc(s.help)}</p>` : ''}
-    <div class="mmform">${body}</div><div class="err" id="mmErr" role="alert"></div>${s.status || s.pkgs || s.wx ? '' : `<div class="mmsave"><span id="mmDirty" class="hint">${MM.dirty ? 'Unsaved changes' : ''}</span><button class="btn navy" type="button" id="mmSave">Save</button></div>`}</div>`;
+  const body = s.policy ? mmPolBody(s) : s.status ? mmStatusBody() : s.wx ? mmWxBody() : s.photos ? mmPhotosBody() : s.pkgs ? mmPkgsBody() : s.itin ? mmItinBody() : s.fields.filter(f => !(f.skip && f.skip(MM.d))).map(f => f.type === 'h' ? `<h4 class="mmh">${esc(mmT(f.label))}</h4>` : f.type === 'raw' ? f.html(MM.d) : (f.type === 'choice' || f.type === 'pills') && typeof f.options === 'function' ? (f.type === 'choice' && f.label ? `<p class="mmlab">${esc(mmT(f.label))}</p>` : '') + obwField(mmTf(Object.assign({ label: '' }, f, { options: f.options(MM.d) })), MM.d) : obwField(mmTf(Object.assign({ label: '' }, f)), MM.d)).join('') + (s.withPolicy ? `<h4 class="mmh">${mmT('Cancellation policy')}</h4>${mmPolBody(s)}` : '');
+  return `<div class="mmsec"><button class="link mmup" type="button" id="mmUp">${ic('arrow', 14)} ${mmT(s.pkg ? 'All options' : 'Sections')}</button><h3 id="obwQ">${esc(mmT(s.name))}</h3>${s.help ? `<p class="hint">${esc(mmT(s.help))}</p>` : ''}
+    <div class="mmform">${body}</div><div class="err" id="mmErr" role="alert"></div>${s.status || s.pkgs || s.wx ? '' : `<div class="mmsave"><span id="mmDirty" class="hint">${MM.dirty ? mmT('Unsaved changes') : ''}</span><button class="btn navy" type="button" id="mmSave">${mmT('Save')}</button></div>`}</div>`;
 }
 /* typing, choices, toggles and steppers update MM.d; choices redraw (other fields may depend on them) */
 function mmWire(s) {
-  const root = document.querySelector('.mmform'), mark = () => { MM.dirty = true; const x = $('#mmDirty'); if (x) x.textContent = 'Unsaved changes'; };
+  const root = document.querySelector('.mmform'), mark = () => { MM.dirty = true; const x = $('#mmDirty'); if (x) x.textContent = mmT('Unsaved changes'); };
   if ($('#mmUp')) $('#mmUp').onclick = () => { if (!mmLeave()) return; if (s.pkg) MM.pkg = null; else MM.sec = ''; MM.dirty = false; rhManage(); };
   if (s.pkgs) return mmPkgsWire();
   if (s.wx) return mmWxWire();
@@ -230,10 +232,10 @@ function mmWire(s) {
   root.querySelectorAll('[data-plx]').forEach(b => b.onclick = () => { MM.d[b.dataset.plx] = null; mark(); mmRedraw(s); });
   if (s.photos) mmPhotosWire(s, mark);
   const up = async f => (await api('mDraftPhoto', { token: MP.token, dataUrl: await resizeImage(f, 1600) })).url;
-  root.querySelectorAll('[data-ph]').forEach(inp => inp.onchange = async () => { const k = inp.dataset.ph, f = (s.fields || []).find(x => x.key === k) || {}; loading(true, 'Uploading…');
+  root.querySelectorAll('[data-ph]').forEach(inp => inp.onchange = async () => { const k = inp.dataset.ph, f = (s.fields || []).find(x => x.key === k) || {}; loading(true, mmT('Uploading…'));
     try { for (const file of [...inp.files].slice(0, f.max || 6)) MM.d[k] = (MM.d[k] || []).concat([await up(file)]).slice(0, f.max || 6); loading(false); mark(); mmRedraw(s); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } });
   root.querySelectorAll('[data-phx]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.phx.split('|'); MM.d[k] = (MM.d[k] || []).filter((x, i) => i !== +n); mark(); mmRedraw(s); });
-  root.querySelectorAll('[data-lph]').forEach(inp => inp.onchange = async () => { const [a, n, c] = inp.dataset.lph.split('|'), file = inp.files[0]; if (!file) return; loading(true, 'Uploading…');
+  root.querySelectorAll('[data-lph]').forEach(inp => inp.onchange = async () => { const [a, n, c] = inp.dataset.lph.split('|'), file = inp.files[0]; if (!file) return; loading(true, mmT('Uploading…'));
     try { const L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: await up(file) }); loading(false); mark(); mmRedraw(s); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } });
   root.querySelectorAll('[data-lpx]').forEach(b => b.onclick = () => { const [a, n, c] = b.dataset.lpx.split('|'), L = MM.d[a] = (MM.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: '' }); mark(); mmRedraw(s); });
   if (s.id === 'pricing' && MM.kind === 'stay') { mmEarn(); root.querySelectorAll('#obf_rate').forEach(x => x.addEventListener('input', mmEarn)); }
@@ -244,15 +246,15 @@ function mmWire(s) {
   if (s.policy || s.withPolicy) mmPolPreview();
   $('#mmSave').onclick = async () => {
     const er = $('#mmErr'); er.textContent = '';
-    if (s.fields) for (const f of s.fields) { if (f.type === 'h' || f.type === 'raw' || (f.skip && f.skip(MM.d))) continue; const m = OBE.check(Object.assign({ type: 'text' }, f, { label: '' }), MM.d); if (m) { er.textContent = (f.label ? f.label + ': ' : '') + m; return; } }
+    if (s.fields) for (const f of s.fields) { if (f.type === 'h' || f.type === 'raw' || (f.skip && f.skip(MM.d))) continue; const m = OBE.check(Object.assign({ type: 'text' }, f, { label: '' }), MM.d); if (m) { er.textContent = (f.label ? mmT(f.label) + ': ' : '') + m; return; } }
     if (s.policy || s.withPolicy) { const m = MM.d.preset === 'default' ? '' : Policy.check(mmPolOut().policy); if (m) { er.textContent = m; return; } }
-    loading(true, 'Saving…');
-    try { if (MM.tab === 'guide') { const g = await api('mSaveGuideSection', { token: MP.token, stayId: MM.id, section: s.id, data: s.out ? s.out(MM.d) : MM.d }); loading(false); MM.guide = g.guide; MM.dirty = false; toast('Saved'); return rhManage(); }
+    loading(true, mmT('Saving…'));
+    try { if (MM.tab === 'guide') { const g = await api('mSaveGuideSection', { token: MP.token, stayId: MM.id, section: s.id, data: s.out ? s.out(MM.d) : MM.d }); loading(false); MM.guide = g.guide; MM.dirty = false; toast(mmT('Saved')); return rhManage(); }
       const r = await api('mSaveSection', { token: MP.token, kind: MM.kind, id: MM.id, section: s.id, data: s.policy ? mmPolOut() : s.out ? s.out(MM.d) : MM.d }); loading(false);
-      MM.it = r.listing; MM.comp = r.completeness; MM.dirty = false; mmSync(r.listing); if (s.after) s.after(r); toast(r.pending ? 'Sent for review' : 'Saved'); rhManage(); }
+      MM.it = r.listing; MM.comp = r.completeness; MM.dirty = false; mmSync(r.listing); if (s.after) s.after(r); toast(mmT(r.pending ? 'Sent for review' : 'Saved')); rhManage(); }
     catch (x) { loading(false); er.textContent = x.message; } };
 }
-function mmRedraw(s) { const p = document.querySelector('.mmpanel'); if (!p) return; const y = window.scrollY; p.innerHTML = mmPanel(s); mmWire(s); window.scrollTo(0, y); }
+function mmRedraw(s) { const p = document.querySelector('.mmpanel'); if (!p) return; const y = window.scrollY; p.innerHTML = mmPanel(s); mmWire(s); mmTrDom(p); window.scrollTo(0, y); }
 /* keep the hub's copy of the catalog in step with what was saved */
 function mmSync(it) { const L = MM.kind === 'stay' ? CAT.stays : CAT.tours, i = L.findIndex(x => x.id === it.id); if (i >= 0) L[i] = it; }
 
@@ -262,34 +264,34 @@ function mmPolLoad(it, s) { const p = it.policy || { use: 'default' };
 function mmPolOut() { const d = MM.d; if (d.preset === 'default') return { policy: { use: 'default' } };
   return { policy: Object.assign({ preset: d.preset }, d.preset === 'custom' ? { name: d.name, tiers: (d.tiers || []).map(t => ({ hoursBefore: +t.hoursBefore, refundPct: +t.refundPct })) } : {}, MM.kind === 'stay' && d.cleaning ? { alwaysRefund: ['cleaning'] } : {}) }; }
 function mmPolBody(s) {
-  const defName = mmPolName((MM.defaults || {}).stayPolicy), kind = MM.kind, opts = (s.canDefault ? [['default', 'Use my business default', '', 'Currently: ' + defName]] : []).concat(MM_POL.map(p => [p[0], p[1].en, '', p[0] === 'custom' ? 'Set your own refund rules' : Policy.text(kind, { preset: p[0] })]));
+  const defName = mmPolName((MM.defaults || {}).stayPolicy), kind = MM.kind, opts = (s.canDefault ? [['default', mmT('Use my business default'), '', (mmFil() ? 'Ngayon: ' : 'Currently: ') + mmT(defName)]] : []).concat(MM_POL.map(p => [p[0], mmFil() ? p[1].fil : p[1].en, '', p[0] === 'custom' ? mmT('Set your own refund rules') : mmPolText(kind, { preset: p[0] })]));
   return `${obwField({ key: 'preset', type: 'choice', options: opts }, MM.d)}
-    ${MM.d.preset === 'custom' ? `<div class="field mt"><label for="obf_name">Name of your policy (optional)</label><input id="obf_name" data-k="name" maxlength="40" value="${esc(MM.d.name || '')}" placeholder="e.g. Island weather friendly"></div>
-      <h4 class="mt">Refund rules</h4><p class="hint">For each rule: how many hours before ${kind === 'stay' ? 'check-in' : 'the start'}, and how much is refunded. Refunds can only stay the same or go down closer to the start.</p>
-      ${obwField({ key: 'tiers', type: 'list', max: 6, addLabel: 'Add a rule', cols: [{ key: 'hoursBefore', type: 'number', required: true, label: 'Hours before', placeholder: 'e.g. 72' }, { key: 'refundPct', type: 'number', required: true, label: 'Refund %', placeholder: 'e.g. 100' }] }, MM.d)}` : ''}
-    ${kind === 'stay' && MM.d.preset !== 'default' && MM.d.preset !== 'nonrefundable' ? obwField({ key: 'cleaning', type: 'toggle', label: 'Always refund the cleaning fee in full' }, MM.d) : ''}
-    <div class="mmpol" id="mmPol"></div><p class="hint">Whatever the policy: guests get a full refund if they cancel within 24 hours of booking (when the ${kind === 'stay' ? 'stay' : 'trip'} is 7 or more days away), if you cancel, or if bad weather stops the ${kind === 'stay' ? 'trip' : 'activity'} (PAGASA wind signal or Coast Guard suspension). Changes apply to new bookings only.</p>`;
+    ${MM.d.preset === 'custom' ? `<div class="field mt"><label for="obf_name">${mmT('Name of your policy (optional)')}</label><input id="obf_name" data-k="name" maxlength="40" value="${esc(MM.d.name || '')}" placeholder="${esc(mmT('e.g. Island weather friendly'))}"></div>
+      <h4 class="mt">${mmT('Refund rules')}</h4><p class="hint">${mmT('For each rule: how many hours before ' + (kind === 'stay' ? 'check-in' : 'the start') + ', and how much is refunded. Refunds can only stay the same or go down closer to the start.')}</p>
+      ${obwField(mmTf({ key: 'tiers', type: 'list', max: 6, addLabel: 'Add a rule', cols: [{ key: 'hoursBefore', type: 'number', required: true, label: 'Hours before', placeholder: 'e.g. 72' }, { key: 'refundPct', type: 'number', required: true, label: 'Refund %', placeholder: 'e.g. 100' }] }), MM.d)}` : ''}
+    ${kind === 'stay' && MM.d.preset !== 'default' && MM.d.preset !== 'nonrefundable' ? obwField(mmTf({ key: 'cleaning', type: 'toggle', label: 'Always refund the cleaning fee in full' }), MM.d) : ''}
+    <div class="mmpol" id="mmPol"></div><p class="hint">${mmT('Whatever the policy: guests get a full refund if they cancel within 24 hours of booking (when the ' + (kind === 'stay' ? 'stay' : 'trip') + ' is 7 or more days away), if you cancel, or if bad weather stops the ' + (kind === 'stay' ? 'trip' : 'activity') + ' (PAGASA wind signal or Coast Guard suspension). Changes apply to new bookings only.')}</p>`;
 }
 function mmPolPreview() {
   const box = $('#mmPol'); if (!box) return; const o = mmPolOut().policy, pol = o.use === 'default' ? (typeof MM.defaults.stayPolicy === 'string' ? { preset: MM.defaults.stayPolicy } : MM.defaults.stayPolicy) : o;
   if (Policy.check(pol)) { box.innerHTML = `<p class="hint">${esc(Policy.check(pol))}</p>`; return; }
   const ex = new Date(Date.now() + 14 * 864e5), d = new Date(ex.getTime() + 8 * 36e5).toISOString().slice(0, 10), start = MM.kind === 'stay' ? Policy.at(d, (MM.it.rules || {}).checkinFrom || MM.it.checkInTime || '2:00 PM') : Policy.at(d, '08:00');
-  box.innerHTML = `<div class="mmpolcard"><span class="hbadge ${Policy.badge(MM.kind, pol) === 'Free cancellation' ? 'ok' : 'warn'}">${esc(Policy.badge(MM.kind, pol))}</span><p>${esc(Policy.text(MM.kind, pol))}</p>
-    <b>Example: a guest books today for ${esc(Policy.fmt(start))}</b><ol class="mmtl">${Policy.timeline(MM.kind, pol, start).map(x => `<li class="p${x.pct === 100 ? 'f' : x.pct ? 'h' : 'n'}">${esc(x.text)}</li>`).join('')}</ol></div>`;
+  box.innerHTML = `<div class="mmpolcard"><span class="hbadge ${Policy.badge(MM.kind, pol) === 'Free cancellation' ? 'ok' : 'warn'}">${esc(mmT(Policy.badge(MM.kind, pol)))}</span><p>${esc(mmPolText(MM.kind, pol))}</p>
+    <b>${esc((mmFil() ? 'Halimbawa: nag-book ang bisita ngayon para sa ' : 'Example: a guest books today for ') + Policy.fmt(start))}</b><ol class="mmtl">${Policy.timeline(MM.kind, pol, start).map(x => `<li class="p${x.pct === 100 ? 'f' : x.pct ? 'h' : 'n'}">${esc(mmTl(x.text))}</li>`).join('')}</ol></div>`;
 }
 /* ----- listing status ----- */
 function mmStatusBody() {
   const it = MM.it, locked = it.state === 'review' || it.state === 'draft', cur = it.listing === 'paused' ? 'paused' : it.state === 'hidden' || it.listing === 'unlisted' ? 'unlisted' : 'listed';
-  if (locked) return `<p class="meta">${it.state === 'review' ? 'This listing is waiting for Tara Romblon approval. You can change its status once it is approved.' : 'Send this listing for review first.'}</p>`;
+  if (locked) return `<p class="meta">${mmT(it.state === 'review' ? 'This listing is waiting for Tara Romblon approval. You can change its status once it is approved.' : 'Send this listing for review first.')}</p>`;
   const tmr = new Date(Date.now() + 8 * 36e5 + 864e5).toISOString().slice(0, 10);
-  return `${obwField({ key: 'to', type: 'choice', options: [['listed', 'Listed', 'check', 'Travellers can find and book it'], ['paused', 'Paused', 'clock', 'Hidden until a date you choose, then listed again by itself'], ['unlisted', 'Unlisted', 'x', 'Hidden until you list it again. Bookings you already have stay.']] }, Object.assign({ to: cur }, MM.d))}
-    ${(MM.d.to || cur) === 'paused' ? `<div class="field mt"><label for="mmUntil">Back on</label><input type="date" id="mmUntil" min="${tmr}" value="${esc(MM.d.until || it.pausedUntil || '')}"></div>` : ''}
-    <div class="mmsave"><span></span><button class="btn navy" type="button" id="mmStat">Update status</button></div>`;
+  return `${obwField(mmTf({ key: 'to', type: 'choice', options: [['listed', 'Listed', 'check', 'Travellers can find and book it'], ['paused', 'Paused', 'clock', 'Hidden until a date you choose, then listed again by itself'], ['unlisted', 'Unlisted', 'x', 'Hidden until you list it again. Bookings you already have stay.']] }), Object.assign({ to: cur }, MM.d))}
+    ${(MM.d.to || cur) === 'paused' ? `<div class="field mt"><label for="mmUntil">${mmT('Back on')}</label><input type="date" id="mmUntil" min="${tmr}" value="${esc(MM.d.until || it.pausedUntil || '')}"></div>` : ''}
+    <div class="mmsave"><span></span><button class="btn navy" type="button" id="mmStat">${mmT('Update status')}</button></div>`;
 }
 function mmStatusWire() {
   if ($('#mmUntil')) $('#mmUntil').onchange = () => { MM.d.until = $('#mmUntil').value; };
-  if ($('#mmStat')) $('#mmStat').onclick = async () => { const to = MM.d.to || mmStatus(MM.it)[1].toLowerCase(); loading(true, 'Saving…');
-    try { const r = await api('mListingStatus', { token: MP.token, kind: MM.kind, id: MM.id, to: MM.d.to || 'listed', until: MM.d.until || '' }); loading(false); MM.it = r.listing; mmSync(r.listing); MM.d = {}; toast('Status updated'); rhManage(); }
+  if ($('#mmStat')) $('#mmStat').onclick = async () => { const to = MM.d.to || mmStatus(MM.it)[1].toLowerCase(); loading(true, mmT('Saving…'));
+    try { const r = await api('mListingStatus', { token: MP.token, kind: MM.kind, id: MM.id, to: MM.d.to || 'listed', until: MM.d.until || '' }); loading(false); MM.it = r.listing; mmSync(r.listing); MM.d = {}; toast(mmT('Status updated')); rhManage(); }
     catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
 }
 /* ----- traveller preview ----- */
@@ -310,10 +312,10 @@ function mmDefaults() {
     ${obwField({ key: 'checkinFrom', type: 'pills', label: 'Check-in from', options: T }, f)}${obwField({ key: 'checkout', type: 'pills', label: 'Check-out by', options: O }, f)}
     <div class="obstepper mt"><label>Minimum nights</label><div><button type="button" class="btn ghost" data-dmn="-1" aria-label="Fewer">−</button><output id="dfMin">${f.minNights}</output><button type="button" class="btn ghost" data-dmn="1" aria-label="More">+</button></div></div>
     <div class="err" id="dfErr"></div><button class="btn full mt" id="dfSave">Save defaults</button></div>`);
-  const sh = document.querySelector('.sbody');
+  const sh = document.querySelector('.sbody'); mmTrDom(sh);
   sh.querySelectorAll('input[data-k]').forEach(el => el.onchange = () => { f[el.dataset.k] = el.value; sh.querySelectorAll('input[name="' + el.name + '"]').forEach(x => x.closest('label').classList.toggle('on', x.checked)); });
   sh.querySelectorAll('[data-dmn]').forEach(b => b.onclick = () => { f.minNights = Math.max(1, Math.min(30, f.minNights + +b.dataset.dmn)); $('#dfMin').textContent = f.minNights; });
-  $('#dfSave').onclick = async () => { loading(true, 'Saving…'); try { const r = await api('mSaveDefaults', { token: MP.token, defaults: f }); MM.defaults = r.defaults; loading(false); closeSheet(); toast('Defaults saved'); rhManage(); } catch (x) { loading(false); $('#dfErr').textContent = x.message; } };
+  $('#dfSave').onclick = async () => { loading(true, mmT('Saving…')); try { const r = await api('mSaveDefaults', { token: MP.token, defaults: f }); MM.defaults = r.defaults; loading(false); closeSheet(); toast(mmT('Defaults saved')); rhManage(); } catch (x) { loading(false); $('#dfErr').textContent = x.message; } };
 }
 
 /* ----- photo tour: room, caption, order (first = cover), add / remove ----- */
@@ -333,13 +335,13 @@ function mmPhotosWire(s, mark) {
   document.querySelectorAll('[data-pcv]').forEach(b => b.onclick = () => { const A = L(), i = +b.dataset.pcv; A.unshift(A.splice(i, 1)[0]); mark(); mmRedraw(s); });
   document.querySelectorAll('[data-pdel]').forEach(b => b.onclick = () => { L().splice(+b.dataset.pdel, 1); mark(); mmRedraw(s); });
   if ($('#mmVid')) $('#mmVid').oninput = () => { MM.d.video = $('#mmVid').value; mark(); };
-  if ($('#mmPhAdd')) $('#mmPhAdd').onchange = async () => { const files = [...$('#mmPhAdd').files].slice(0, 20); if (!files.length) return; loading(true, 'Uploading…');
+  if ($('#mmPhAdd')) $('#mmPhAdd').onchange = async () => { const files = [...$('#mmPhAdd').files].slice(0, 20); if (!files.length) return; loading(true, mmT('Uploading…'));
     try { for (const f of files) L().push({ url: (await api('mDraftPhoto', { token: MP.token, dataUrl: await resizeImage(f, 1800) })).url, room: MM.kind === 'stay' ? 'Other' : undefined, caption: '' }); loading(false); mark(); mmRedraw(s); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
 }
 /* what the guest pays and what the host earns for one night at this price */
 function mmEarn() { const box = $('#mmEarn'); if (!box) return; const z = (CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}, pf = z.platformFee || { type: 'percent', value: 10 }, r = +MM.d.rate || 0;
   const fee = pf.type === 'fixed' ? +pf.value : Math.round(r * (+pf.value || 0)) / 100;
-  box.innerHTML = r ? `<div class="mmearn"><span>Guest pays <b>${peso(r)}</b> a night</span><span>You earn <b>${peso(Math.max(0, r - fee))}</b> after the ${pf.type === 'fixed' ? peso(pf.value) : pf.value + '%'} commission</span></div>` : ''; }
+  box.innerHTML = r ? `<div class="mmearn"><span>Guest pays <b>${peso(r)}</b> a night</span><span>You earn <b>${peso(Math.max(0, r - fee))}</b> after the ${pf.type === 'fixed' ? peso(pf.value) : pf.value + '%'} commission</span></div>` : ''; mmTrDom(box); }
 
 /* ----- Things to do: options (the main option + packages), each with prices, ticket types, schedule, confirmation and policy ----- */
 const mmOpts = it => (it.standalone === false ? [] : [Object.assign({}, it, { id: '_main', name: it.mainName || ((it.packages || []).length ? 'Main option' : it.name), main: true })]).concat(it.packages || []);
@@ -356,7 +358,7 @@ function mmPkgsBody() {
     <p class="hint mt">Bookings you already have keep the price, schedule and policy they were booked with.</p>`;
 }
 function mmPkgsWire() {
-  const call = async (section, data, msg) => { loading(true, 'Saving…'); try { const r = await api('mSaveSection', { token: MP.token, kind: 'tour', id: MM.id, section, data }); loading(false); MM.it = r.listing; MM.comp = r.completeness; mmSync(r.listing); toast(msg); rhManage(); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
+  const call = async (section, data, msg) => { loading(true, mmT('Saving…')); try { const r = await api('mSaveSection', { token: MP.token, kind: 'tour', id: MM.id, section, data }); loading(false); MM.it = r.listing; MM.comp = r.completeness; mmSync(r.listing); toast(msg); rhManage(); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
   document.querySelectorAll('[data-pke]').forEach(b => b.onclick = () => { MM.pkg = b.dataset.pke; MM.d = mmPkgLoad(MM.pkg); MM.dirty = false; rhManage(); });
   document.querySelectorAll('[data-pkm]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.pkm.split('|').map(Number), ids = (MM.it.packages || []).map(p => p.id); [ids[i], ids[i + d]] = [ids[i + d], ids[i]]; call('packageOrder', { ids }, 'Order saved'); });
   document.querySelectorAll('[data-pkd]').forEach(b => b.onclick = () => { const o = mmOpts(MM.it).find(x => x.id === b.dataset.pkd); if (!confirm(o.main ? 'Turn off the main option? Guests will choose one of your packages.' : 'Remove "' + o.name + '"? Bookings you already have stay.')) return; call('packageDel', { id: o.id }, o.main ? 'Main option turned off' : 'Package removed'); });
@@ -423,7 +425,7 @@ function mmItinWire(s, mark) {
   document.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { const [i, dl] = b.dataset.sm.split('|').map(Number), A = L(); [A[i], A[i + dl]] = [A[i + dl], A[i]]; redraw(); });
   document.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { L().splice(+b.dataset.sx, 1); redraw(); });
   document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { L()[+b.dataset.sp].photo = ''; redraw(); });
-  document.querySelectorAll('[data-su]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; loading(true, 'Uploading…');
+  document.querySelectorAll('[data-su]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; loading(true, mmT('Uploading…'));
     try { L()[+inp.dataset.su].photo = (await api('mDraftPhoto', { token: MP.token, dataUrl: await resizeImage(f, 1600) })).url; loading(false); redraw(); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } });
   /* drag to reorder (mouse); the arrows do the same on phones and with the keyboard */
   let from = null; document.querySelectorAll('.mmstop').forEach(li => { li.ondragstart = e => { from = +li.dataset.si; e.dataTransfer.effectAllowed = 'move'; li.classList.add('drag'); };
@@ -447,7 +449,7 @@ function mmWxBody() {
 function mmWxWire() {
   const d = MM.d, read = () => { d.date = $('#wxD').value; d.reason = $('#wxR').value; d.note = $('#wxN').value; }, body = () => ({ token: MP.token, date: d.date, target: MM.kind + ':' + MM.id, kinds: [MM.kind], reason: d.reason, note: d.note });
   ['wxD', 'wxR'].forEach(id => $('#' + id).onchange = () => { read(); MM.wxPrev = null; mmRedraw(MM_SECTIONS[MM.kind].find(x => x.wx)); }); $('#wxN').oninput = () => { d.note = $('#wxN').value; };
-  $('#wxPv').onclick = async () => { read(); $('#mmErr').textContent = ''; loading(true, 'Checking…'); try { MM.wxPrev = await api('mWeather', Object.assign(body(), { preview: true })); loading(false); mmRedraw(MM_SECTIONS[MM.kind].find(x => x.wx)); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
-  if ($('#wxGo')) $('#wxGo').onclick = async () => { read(); if (!confirm('Cancel ' + fmtD(d.date) + ' for bad weather? Guests are notified right away. This cannot be undone.')) return; loading(true, 'Cancelling and notifying guests…');
+  $('#wxPv').onclick = async () => { read(); $('#mmErr').textContent = ''; loading(true, mmT('Checking…')); try { MM.wxPrev = await api('mWeather', Object.assign(body(), { preview: true })); loading(false); mmRedraw(MM_SECTIONS[MM.kind].find(x => x.wx)); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
+  if ($('#wxGo')) $('#wxGo').onclick = async () => { read(); if (!confirm('Cancel ' + fmtD(d.date) + ' for bad weather? Guests are notified right away. This cannot be undone.')) return; loading(true, mmT('Cancelling and notifying guests…'));
     try { const r = await api('mWeather', body()); loading(false); MM.wxPrev = null; toast(r.record.affected.length ? r.record.affected.length + ' guests notified' : 'Date cancelled'); mmRedraw(MM_SECTIONS[MM.kind].find(x => x.wx)); } catch (x) { loading(false); $('#mmErr').textContent = x.message; } };
 }
