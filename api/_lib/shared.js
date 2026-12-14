@@ -711,8 +711,20 @@ var Rules = {
     return { itemId: best.itemId, name: best.name, amount: Rules.r2(S.rewardMax > 0 ? Math.min(+best.unit, S.rewardMax) : +best.unit), earns: Rules.stampEarns(S, best.itemId) };
   },
   r2: function (n) { return Math.round(n * 100) / 100; },
-  /* Transactions ready for payout: businesses once Completed, riders once delivered */
-  bizPayable: function (b) { return b.status === 'Completed' && !b.bizPaidAt && Rules.confirmed(b); },
+  /* Transactions ready for payout. Stays, things to do and rentals: from the day after check-in / the start of the activity / the vehicle pick-up,
+     once the business marked it as happened (checked in, picked up). Food: once Completed. Riders: once delivered. */
+  BIZ_HAPPENED: ['Checked In', 'Checked Out', 'Order Picked Up', 'Returned', 'Completed'],
+  bizPayDay: function (b) {
+    if (b.kind === 'food') { var h = (b.history || []).filter(function (x) { return x.status === 'Completed'; }).pop(), at = (h && h.at) || b.updated || b.created; return new Date(Date.parse(at) + 8 * 3600e3).toISOString().slice(0, 10); }
+    var l = (b.lines || []).filter(function (x) { return x.type === 'stay' || x.type === 'tour' || x.type === 'rental'; })[0]; return l ? String(l.start).slice(0, 10) : '';
+  },
+  bizPayable: function (b, today) {
+    if (b.bizPaidAt || !Rules.confirmed(b) || Rules.FREE.indexOf(b.status) >= 0) return false;
+    if (b.kind === 'food') return b.status === 'Completed';
+    var td = today || (typeof Pricing !== 'undefined' ? Pricing.phDate() : new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)), day = Rules.bizPayDay(b);
+    var happened = Rules.BIZ_HAPPENED.indexOf(b.status) >= 0 || (b.history || []).some(function (h) { return Rules.BIZ_HAPPENED.indexOf(h.status) >= 0; });
+    return happened && !!day && day < td;
+  },
   riderPayable: function (b) { return !!b.rider && b.kind === 'food' && Rules.delivered(b) && !b.riderPaidAt; },
   /* Discount code amount for an eligible amount (percent of order total or fixed, capped) */
   codeAmount: function (d, amount) {
@@ -970,7 +982,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261214035118';
+var BUILD_ID = '20261214042603';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -984,7 +996,16 @@ function createCore(env) {
   function low(e) { return String(e || '').trim().toLowerCase(); }
   function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); if (c) await backupBeforeV2(c); c = Pricing.norm(c); if (c) await invDaily(c); return c; }
+  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); if (c) await backupBeforeV2(c); c = Pricing.norm(c); if (c) { await invDaily(c); await payoutsDailyOnce(c); } return c; }
+  /* one-time switch (owner's decision): every approved business moves to daily payouts; the old schedule is kept on the business; runs once (kv flag),
+     so a schedule the team sets later is never changed again */
+  async function payoutsDailyOnce(c) {
+    if (await env.db.kvGet('mig_payout_daily')) return;
+    var moved = []; (c.businesses || []).forEach(function (z) { if (z.payoutSchedule && z.payoutSchedule !== 'daily') { z.payoutPrev = z.payoutSchedule; z.payoutSchedule = 'daily'; z.payoutSwitchedAt = now(); moved.push(z.id); } });
+    await env.db.kvPut('mig_payout_daily', { at: now(), moved: moved });
+    if (!moved.length) return; await env.db.kvPut('catalog', c);
+    for (var i = 0; i < moved.length; i++) await event('payout', 'Good news: your payouts are now daily. Tara Romblon sends your payout the next day after the guest checks in, the activity starts or the vehicle is picked up (food orders: the day after they are completed).', ['biz:' + moved[i]], '', moved[i], [], '', '', '');
+  }
   /* listing settings v2: before the first upgrade can be saved, keep one untouched copy of the catalog (kv 'catalog_backup_v2', written once) */
   async function backupBeforeV2(c) {
     var old = (c.stays || []).concat(c.tours || []).some(function (x) { return !(x.v >= 2); }) || (c.businesses || []).some(function (z) { return !z.defaults; });
@@ -2069,9 +2090,9 @@ function createCore(env) {
   }
   async function merchantsDue() {
     var cat = await catalog(), st = settings(cat), td = env.today(), pay = await payees(), all = await allBookings(), out = [];
-    var doneDay = function (b) { var h = (b.history || []).filter(function (x) { return x.status === 'Completed'; }).pop(); var at = (h && h.at) || b.updated || b.created; return new Date(Date.parse(at) + 8 * 3600e3).toISOString().slice(0, 10); };
+    var doneDay = Rules.bizPayDay;   /* check-in / activity start / pick-up day (food: the day it was completed) */
     cat.businesses.forEach(function (z) {
-      var l = all.filter(function (b) { return b.bizId === z.id && Rules.bizPayable(b) && doneDay(b) < td; }); if (!l.length) return;
+      var l = all.filter(function (b) { return b.bizId === z.id && Rules.bizPayable(b, td) && doneDay(b) < td; }); if (!l.length) return;
       var net = Rules.r2(l.reduce(function (s, b) { return s + Rules.ledger(b, st).bizNet; }, 0)); if (!net) return;
       var bk = pay['biz:' + z.id] || {};
       out.push({ bizId: z.id, name: z.name, net: net, n: l.length, refs: l.map(function (b) { return b.ref; }), from: l.map(doneDay).sort()[0], to: l.map(doneDay).sort().pop(), bank: { accountName: bk.accountName || '', bank: bk.bank || '', accountNo: bk.accountNo || '' } });
@@ -2377,7 +2398,7 @@ function createCore(env) {
   };
 
   /* ===================== Phase 4: approval → invitation link → set password (email locked) → first login ===================== */
-  var PAYOUT_SCHEDULES = [['weekly', 'Every Monday, for bookings completed the week before (Monday to Sunday)'],
+  var PAYOUT_SCHEDULES = [['daily', 'Daily: the next day after the guest checks in, the activity starts or the vehicle is picked up (food orders: the day after they are completed)'], ['weekly', 'Every Monday, for bookings completed the week before (Monday to Sunday)'],
     ['twice', 'Twice a month: on the 16th for bookings completed on the 1st-15th, and on the 1st for the rest of the month before'],
     ['monthly', 'Once a month: on the 5th, for bookings completed the month before']];
   var PAYOUT_NOTE = 'Payouts go to the GCash, Maya or bank account you add during setup. If the day is a holiday or weekend, it moves to the next working day.';
@@ -2386,7 +2407,7 @@ function createCore(env) {
   function inviteDate(iso) { var d = new Date(iso); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear(); }
   async function sendMerchantInvite(who, a, bizName) {
     var t = await makeToken('invite', a.email, { bizId: a.bizId, appId: a.id }, 168), url = modUrl('merchant') + '#invite=' + t.token, n = ((a.invite && a.invite.count) || 0) + 1;
-    var pf = a.platformFee || { type: 'percent', value: 10 }, terms = 'Commission: ' + feeWords(pf) + '. Payouts: ' + (payoutText(a.payoutSchedule) || payoutText('weekly')) + '.';
+    var pf = a.platformFee || { type: 'percent', value: 10 }, terms = 'Commission: ' + feeWords(pf) + '. Payouts: ' + (payoutText(a.payoutSchedule) || payoutText('daily')) + '.';
     var e = await sendMail('invitation', a.email, { name: a.contactName, businessName: bizName || a.businessName, category: a.category, url: url, expires: inviteDate(t.exp), terms: terms, ref: a.ref || '' }, 'invite:' + a.id + ':' + n);
     a.invite = { sentAt: now(), exp: t.exp, count: n, to: a.email, status: e.status }; appHist(a, (who && who.email) || '', n > 1 ? 'Invitation sent again' : 'Invitation sent');
     await env.db.put(T.app, a); await audit(who, n > 1 ? 'application.invite_resend' : 'application.invite', appTarget(a), a.email + ', link valid until ' + inviteDate(t.exp));
@@ -2473,7 +2494,7 @@ function createCore(env) {
     return { draft: ((D[who.bizId] || {})[k]) || null, status: z.onboarding || null, changes: ob.changes && ob.category === k ? ob.changes : null, listingState: back ? back.state || 'live' : '',
       prefill: { businessName: z.name || a.businessName || '', description: z.description || a.description || '', phone: z.phone || a.phone || '', website: z.facebook || a.website || '', contactName: a.contactName || who.name || '',
         town: z.town || a.town || '', barangay: z.barangay || a.barangay || '', landmark: z.landmark || a.landmark || '', lat: z.lat != null ? z.lat : a.lat, lng: z.lng != null ? z.lng : a.lng, subType: a.subType || '', category: (z.onboarding || {}).category || a.category || '',
-        payout: payoutText(z.payoutSchedule || 'weekly'), payoutKey: z.payoutSchedule || 'weekly', hasPayout: !!(payee && payee.accountNo) } };
+        payout: payoutText(z.payoutSchedule || 'daily'), payoutKey: z.payoutSchedule || 'daily', hasPayout: !!(payee && payee.accountNo) } };
   };
   A.mDraftSave = async function (p) {
     var who = await auth(p.token, 'manager'), k = String(p.category || ''); if (DRAFT_KEYS.indexOf(k) < 0) err('Unknown setup.');
