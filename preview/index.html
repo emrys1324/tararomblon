@@ -1557,6 +1557,24 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .hostsafe{display:flex;gap:6px;align-items:center;margin-top:12px}
 .hostprev{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;margin:8px 0}.hostprev img,.hostprev .hostini{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}.hostprev p{margin:2px 0 0}
 .oblist.stack .oblrow .field{grid-column:2/4}
+/* reviews & ratings */
+.rtag{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--ink,#132238);margin:2px 0 4px}.rtag svg{color:#e0a100}.rtag.new{color:var(--muted)}
+.revhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}.revbig{display:inline-flex;align-items:center;gap:6px;font-size:28px;font-weight:700}.revbig svg{color:#e0a100}
+.revcats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 18px;margin-bottom:12px}
+.revcat{display:grid;grid-template-columns:1fr 90px 34px;gap:8px;align-items:center;font-size:13px}.revcat i{height:5px;border-radius:9px;background:var(--marble-2,#eee);overflow:hidden}.revcat em{display:block;height:100%;background:var(--navy)}.revcat b{text-align:right}
+.revnone{display:flex;gap:6px;align-items:center;color:var(--muted)}
+.revlist{display:grid;gap:14px}.rev{padding-bottom:12px;border-bottom:1px solid var(--marble-2)}
+.revwho{display:flex;gap:10px;align-items:center}.revwho b{display:block}.revwho span{font-size:12px;color:var(--muted)}
+.revstars{color:#e0a100;letter-spacing:2px;margin:6px 0 2px}.revstars.big{font-size:24px}
+.revtext{white-space:pre-line;margin:4px 0}
+.revph{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.revph img{width:72px;height:72px;object-fit:cover;border-radius:10px}
+.revphi{position:relative}.revphi button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;cursor:pointer}
+.revreply{margin-top:8px;padding:8px 12px;border-left:3px solid var(--navy);background:#f6f8fb;border-radius:0 10px 10px 0}.revreply p{margin:2px 0 0}
+.revrate{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--marble-2)}.revrate.big{font-size:18px;font-weight:600}
+.revrs{display:flex}.revst{position:relative;cursor:pointer;font-size:26px;line-height:1;color:#d5d9e0;padding:4px 3px;min-width:34px;text-align:center}.revrate.big .revst{font-size:34px;min-width:42px}
+.revst input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.revst.on{color:#e0a100}.revst:focus-within{outline:3px solid var(--coral);outline-offset:1px;border-radius:6px}
+.rev.rvhid{opacity:.6}
+.hrev{margin-top:6px;align-self:flex-start}
 
 </style>
 </head>
@@ -2675,7 +2693,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261214025700';
+var BUILD_ID = '20261214031559';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4774,6 +4792,102 @@ function createCore(env) {
       await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', 'Bad weather (' + reason + '): no choice made, full refund'); b = await fullRefundReq(b.ref, 'Bad weather (' + reason + '): no choice made, full refund');
       await event('weather', b.ref + ': you did not choose after the bad-weather cancellation, so it was cancelled with a full refund.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Full refund for ' + b.ref, 'Hi ' + (b.customer.name || '') + ', you did not choose after the bad-weather cancellation of ' + b.ref + ', so we cancelled it with a full refund of P' + ((b.refund && b.refund.requested) ? b.refund.requested.amount : 0) + '.', ''); }
   }
+  /* ===================== Reviews & ratings (Stays and Things to do) =====================
+     One review per completed booking, by its guest, within REVIEW_DAYS of check-out / the activity. Overall 1-5 stars, category stars,
+     text (20+ characters), up to 5 photos. Published right away; the host can reply once (and edit the reply) or report it; Tara Romblon can hide it.
+     The listing's average shows only from REVIEW_MIN published reviews (the reviews themselves show from the first one, like Airbnb).
+     Stored in kv 'reviews'; each listing keeps a public summary in the catalog (it.rating). */
+  var REVIEW_DAYS = 14, REVIEW_MIN = 3;   /* TODO: confirm the 14-day window */
+  var REVIEW_CATS = { stay: [['clean', 'Cleanliness'], ['accuracy', 'Accuracy'], ['checkin', 'Check-in'], ['comms', 'Communication'], ['location', 'Location'], ['value', 'Value']],
+    tour: [['guide', 'Guide'], ['safety', 'Safety'], ['itinerary', 'Itinerary'], ['value', 'Value']] };
+  async function reviewsAll() { return (await env.db.kvGet('reviews')) || []; }
+  /* the line a review is about, when the booking counts as done, and until when it can be reviewed */
+  function reviewTarget(b) {
+    var l = (b.lines || []).filter(function (x) { return x.type === 'stay' || x.type === 'tour'; })[0]; if (!l) return null;
+    var end = l.type === 'stay' ? String(l.end).slice(0, 10) : String(l.start).slice(0, 10), td = env.today();
+    var done = l.type === 'stay' ? ['Checked Out', 'Completed'].indexOf(b.status) >= 0 || (b.status === 'Payment Collected' && end <= td) : b.status === 'Completed' || (['Checked In', 'Payment Collected'].indexOf(b.status) >= 0 && end < td);
+    return { kind: l.type, itemId: l.itemId, pkg: l.pkg || '', pkgName: l.pkgName || '', end: end, done: done, until: dayAdd(end, REVIEW_DAYS) };
+  }
+  function reviewPublic(r) { return { id: r.id, kind: r.kind, itemId: r.itemId, pkgName: r.pkgName || '', name: r.name, at: r.at, stay: r.stayMonth, overall: r.overall, cats: r.cats, text: r.text, photos: r.photos || [], reply: r.reply ? { text: r.reply.text, at: r.reply.at } : null }; }
+  /* the public summary kept on the listing: average and category averages only once REVIEW_MIN reviews are published */
+  function reviewSummary(L) {
+    var P = L.filter(function (r) { return !r.hidden; }), n = P.length, avg = function (f) { var v = P.map(f).filter(function (x) { return x >= 1; }); return v.length ? Math.round(v.reduce(function (t, x) { return t + x; }, 0) / v.length * 100) / 100 : null; };
+    var out = { count: n, show: n >= REVIEW_MIN, min: REVIEW_MIN }; if (n >= REVIEW_MIN) { out.avg = avg(function (r) { return r.overall; }); out.cats = {}; (REVIEW_CATS[P[0].kind] || []).forEach(function (c) { var a = avg(function (r) { return (r.cats || {})[c[0]]; }); if (a != null) out.cats[c[0]] = a; }); }
+    return out;
+  }
+  async function reviewRefresh(kind, itemId) {
+    var L = (await reviewsAll()).filter(function (r) { return r.kind === kind && r.itemId === itemId; }), cat = await catalog(true), it = Pricing.find(kind === 'stay' ? cat.stays : cat.tours, itemId); if (!it) return;
+    it.rating = reviewSummary(L); await env.db.kvPut('catalog', cat);
+  }
+  /* guest: can this booking be reviewed? */
+  A.reviewCheck = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email) err('Booking not found.');
+    var tg = reviewTarget(b); if (!tg) err('Only stays and things to do can be reviewed.');
+    var mine = (await reviewsAll()).filter(function (r) { return r.ref === b.ref; })[0];
+    return { can: tg.done && !mine && env.today() <= tg.until, done: tg.done, until: tg.until, kind: tg.kind, cats: REVIEW_CATS[tg.kind], review: mine ? reviewPublic(mine) : null };
+  };
+  A.reviewSubmit = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email) err('Booking not found.');
+    var tg = reviewTarget(b); if (!tg) err('Only stays and things to do can be reviewed.'); if (!tg.done) err('You can review once your ' + (tg.kind === 'stay' ? 'stay' : 'activity') + ' is done.');
+    if (env.today() > tg.until) err('Reviews can be written up to ' + REVIEW_DAYS + ' days after your ' + (tg.kind === 'stay' ? 'check-out' : 'activity') + '.');
+    var all = await reviewsAll(); if (all.some(function (r) { return r.ref === b.ref; })) err('You already reviewed this booking.');
+    var star = function (v, need) { if (v === '' || v == null) { if (need) err('Choose a star rating.'); return null; } var x = Math.round(+v); if (!(x >= 1 && x <= 5)) err('Ratings are 1 to 5 stars.'); return x; };
+    var overall = star(p.overall, true), cats = {}; REVIEW_CATS[tg.kind].forEach(function (c) { var v = star((p.cats || {})[c[0]], false); if (v) cats[c[0]] = v; });
+    var text = str(p.text, 1000); if (text.length < 20) err('Write at least 20 characters about your ' + (tg.kind === 'stay' ? 'stay' : 'activity') + '.');
+    var ph = (Array.isArray(p.photos) ? p.photos : []).slice(0, 5), photos = [];
+    for (var i = 0; i < ph.length; i++) { if (!/^data:image\//.test(String(ph[i]))) err('Upload the photos again.'); photos.push((await env.files.save(ph[i], 'review-' + b.ref + '-' + i, false)).url); }
+    var nm = String(who.name || b.customer.name || 'Guest').trim().split(/\s+/), cat = await catalog(), it = Pricing.find(tg.kind === 'stay' ? cat.stays : cat.tours, tg.itemId);
+    var r = { id: 'rv-' + env.uuid().slice(0, 10), ref: b.ref, kind: tg.kind, itemId: tg.itemId, bizId: b.bizId, pkg: tg.pkg, pkgName: tg.pkgName, email: who.email, name: nm[0] + (nm[1] ? ' ' + nm[1].charAt(0) + '.' : ''),
+      at: now(), stayMonth: tg.end.slice(0, 7), overall: overall, cats: cats, text: text, photos: photos, reply: null, reports: [], hidden: false };
+    all.push(r); await env.db.kvPut('reviews', all); await reviewRefresh(tg.kind, tg.itemId);
+    b = await getB(b.ref); b.reviewed = r.at; await env.db.put(T.book, b);
+    await event('review', (it ? it.name : b.ref) + ': ' + overall + '-star review from ' + r.name + '. Reply in Reviews.', ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'New ' + overall + '-star review: ' + (it ? it.name : b.ref),
+      r.name + ' reviewed ' + (it ? it.name : '') + ' (' + overall + ' of 5 stars):\n\n"' + text + '"\n\nReply in the Merchant app > Reviews. Guests see your reply under the review.', who.email);
+    return { review: reviewPublic(r) };
+  };
+  /* public: the published reviews of one listing, newest first, and its summary */
+  A.reviewsFor = async function (p) {
+    var kind = p.kind === 'tour' ? 'tour' : 'stay', id = String(p.id || ''), L = (await reviewsAll()).filter(function (r) { return r.kind === kind && r.itemId === id; });
+    var P = L.filter(function (r) { return !r.hidden; }).sort(function (a, b) { return b.at.localeCompare(a.at); });
+    return { summary: reviewSummary(L), cats: REVIEW_CATS[kind], reviews: P.slice(0, Math.min(100, +p.limit || 50)).map(reviewPublic) };
+  };
+  /* merchant: every review of their listings (hidden ones marked), reply, report */
+  A.mReviews = async function (p) {
+    var who = await auth(p.token, 'merchant'), L = (await reviewsAll()).filter(function (r) { return r.bizId === who.bizId; }).sort(function (a, b) { return b.at.localeCompare(a.at); }), cat = await catalog();
+    return { reviews: L.map(function (r) { var it = Pricing.find(r.kind === 'stay' ? cat.stays : cat.tours, r.itemId) || {}; return Object.assign(reviewPublic(r), { ref: r.ref, listing: it.name || r.itemId, hidden: !!r.hidden, hiddenWhy: r.hiddenWhy || '', reported: (r.reports || []).length > 0 }); }), cats: REVIEW_CATS, min: REVIEW_MIN };
+  };
+  async function myReview(p, role) { var who = await auth(p.token, role), all = await reviewsAll(), r = all.filter(function (x) { return x.id === p.id; })[0]; if (!r || (who.role !== 'super' && r.bizId !== who.bizId)) err('Review not found.'); return { who: who, all: all, r: r }; }
+  A.mReviewReply = async function (p) {
+    var c = await myReview(p, 'manager'), text = str(p.text, 800); if (text.length < 2) err('Write your reply.');
+    c.r.reply = { text: text, at: now(), by: c.who.name || c.who.email }; await env.db.kvPut('reviews', c.all);
+    await event('review', bizName(await catalog(), c.r.bizId) + ' replied to your review.', ['cust:' + c.r.email], c.r.ref, c.r.bizId, [], '', '', c.who.email);
+    return { review: reviewPublic(c.r) };
+  };
+  A.mReviewReport = async function (p) {
+    var c = await myReview(p, 'manager'), why = str(p.reason, 300); if (why.length < 5) err('Say what is wrong with this review.');
+    c.r.reports = (c.r.reports || []).concat([{ by: c.who.email, at: now(), reason: why }]); await env.db.kvPut('reviews', c.all);
+    await event('review', 'Review reported by ' + bizName(await catalog(), c.r.bizId) + ': ' + why, ['super'], c.r.ref, c.r.bizId, ['super'], 'Review reported: ' + c.r.ref, 'Reason: ' + why + '\n\nReview (' + c.r.overall + ' stars): "' + c.r.text + '"\n\nOpen Super Admin > Reviews to keep or hide it.', c.who.email);
+    return { ok: true };
+  };
+  /* Tara Romblon: all reviews (reported first), hide / show with a reason */
+  A.adminReviews = async function (p) {
+    await auth(p.token, 'super'); var cat = await catalog(), L = (await reviewsAll()).slice().sort(function (a, b) { return ((b.reports || []).length && !b.reviewedAt ? 1 : 0) - ((a.reports || []).length && !a.reviewedAt ? 1 : 0) || b.at.localeCompare(a.at); });
+    return { reviews: L.slice(0, 300).map(function (r) { var it = Pricing.find(r.kind === 'stay' ? cat.stays : cat.tours, r.itemId) || {}; return Object.assign(reviewPublic(r), { ref: r.ref, email: r.email, listing: it.name || r.itemId, biz: bizName(cat, r.bizId), hidden: !!r.hidden, hiddenWhy: r.hiddenWhy || '', reports: r.reports || [], reviewedAt: r.reviewedAt || '' }); }) };
+  };
+  A.adminReviewHide = async function (p) {
+    var c = await myReview(p, 'super'), why = str(p.reason, 300); if (p.hide && why.length < 5) err('Say why the review is hidden (the guest is told).');
+    c.r.hidden = !!p.hide; c.r.hiddenWhy = p.hide ? why : ''; c.r.reviewedAt = now(); c.r.reviewedBy = c.who.email; await env.db.kvPut('reviews', c.all); await reviewRefresh(c.r.kind, c.r.itemId);
+    if (p.hide) await event('review', 'Your review of booking ' + c.r.ref + ' was hidden by Tara Romblon: ' + why, ['cust:' + c.r.email], c.r.ref, c.r.bizId, ['cust:' + c.r.email], 'Your review was hidden', 'Your review of booking ' + c.r.ref + ' was hidden because: ' + why + '\n\nIf you think this is a mistake, reply to this email.', c.who.email);
+    return { review: reviewPublic(c.r), hidden: c.r.hidden };
+  };
+  /* one message per finished booking: "How was it?" with a link to write the review */
+  async function sweepReviewAsk() {
+    var td = env.today(), L = (await allBookings()).filter(function (b) { if (b.reviewAsked || b.reviewed || (b.kind !== 'stay' && b.kind !== 'tour')) return false; var tg = reviewTarget(b); return tg && tg.done && td <= tg.until; });
+    for (var i = 0; i < L.length; i++) { var b = L[i], tg = reviewTarget(b), cat = await catalog(), it = Pricing.find(tg.kind === 'stay' ? cat.stays : cat.tours, tg.itemId) || {};
+      b.reviewAsked = now(); await env.db.put(T.book, b);
+      await event('review', 'How was ' + (it.name || 'your ' + (tg.kind === 'stay' ? 'stay' : 'activity')) + '? Write a review by ' + tg.until + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'How was ' + (it.name || 'your trip') + '?',
+        'Hi ' + (b.customer.name || '') + ', thank you for booking with ' + bizName(cat, b.bizId) + ' through Tara Romblon.\n\nTell other travellers how it was: rate ' + (it.name || 'it') + ' and write a few lines (photos welcome) by ' + tg.until + '.' + (env.siteUrl ? '\n\nWrite your review: ' + env.siteUrl + '/#review=' + encodeURIComponent(b.ref) : '\n\nOpen My bookings > ' + b.ref + ' > Write a review.'), ''); }
+  }
   /* ===== core module: customer & public actions (sign-in, profile, booking, payments, rewards, search) ===== */
   A.submitApplication = async function (p) {
     var f = p.application || {}, rider = f.appType === 'rider';
@@ -6102,7 +6216,8 @@ function createCore(env) {
     }
     try { await sweepGuides(); } catch (x) { console.error('sweepGuides', x.message); }   /* arrival guide messages */
     try { await sweepTourConfirm(); } catch (x) { console.error('sweepTourConfirm', x.message); }
-    try { await sweepWeather(); } catch (x) { console.error('sweepWeather', x.message); }   /* bad-weather bookings with no choice after the date */   /* paid activities not confirmed in time */
+    try { await sweepWeather(); } catch (x) { console.error('sweepWeather', x.message); }
+    try { await sweepReviewAsk(); } catch (x) { console.error('sweepReviewAsk', x.message); }   /* one review request per finished stay / activity */   /* bad-weather bookings with no choice after the date */   /* paid activities not confirmed in time */
     /* rentals: booking confirmation, reminder before pick-up, pick-up day, return reminder, thank-you after return */
     var t1 = Date.parse(now()), rlist = (await allBookings()).filter(function (b) { var a = A2[b.bizId]; return b.kind === 'rental' && a && a.rent && RENT_OPEN.indexOf(b.status) >= 0; });
     for (var q = 0; q < rlist.length; q++) { var rb = rlist[q], rc = (await autoCfg(rb.bizId)).rent, rl = rb.lines[0] || {}, ps = Date.parse(String(rl.start) + ':00+08:00'), pe = Date.parse(String(rl.end) + ':00+08:00'), pd = String(rl.start).slice(0, 10), rdone = rb.autoSent || {};
@@ -7195,7 +7310,8 @@ function openSheet(html, opt) {
     navPush({ sheet: true, back: true, undo: () => { sh.innerHTML = ''; sh.appendChild(keep); ov.classList.add('show'); sh.scrollTop = y; } }); }
   sh.innerHTML = (nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : '') + `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html;
   ov.classList.add('show'); sh.scrollTop = 0;
-  if (typeof hostStatsFill === 'function' && sh.querySelector('.hostcard')) hostStatsFill(sh);   /* "Meet your host": numbers from the server */
+  if (typeof hostStatsFill === 'function' && sh.querySelector('.hostcard')) hostStatsFill(sh);
+  if (typeof reviewsFill === 'function' && sh.querySelector('.revbox')) reviewsFill(sh);   /* reviews of a stay / activity */   /* "Meet your host": numbers from the server */
 }
 function closeSheet(fromBack) {
   $('#ov').classList.remove('show'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
@@ -7411,7 +7527,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261214025700';
+const APP_BUILD = '20261214031559';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -10379,6 +10495,50 @@ function stayPolicyHtml(st, checkin) {
 }
 /* the stay's own sections, as the host set them in Manage listing */
 /* "Meet your host" (stays) / "Your operator" (things to do): the business profile or the listing's own host, co-hosts, and numbers from the server */
+/* ================= REVIEWS & RATINGS (stays, things to do) =================
+   The average shows from 3 published reviews (it.rating.show); the reviews themselves show from the first one. */
+const starsTxt = n => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+const rateFmt = n => (Math.round(n * 100) / 100).toFixed(Math.round(n * 100) % 10 ? 2 : 1);
+function rateTag(it) { const R = it.rating || {};
+  return R.show ? `<span class="rtag" aria-label="Rated ${rateFmt(R.avg)} out of 5 from ${R.count} reviews">${ic('star', 13)} <b>${rateFmt(R.avg)}</b> (${R.count})</span>` : R.count ? `<span class="rtag new">${R.count} review${R.count === 1 ? '' : 's'}</span>` : `<span class="rtag new">New</span>`; }
+const revBox = (kind, id) => `<section class="ssec revbox" id="revBox" data-kind="${kind}" data-id="${esc(id)}"><h3>Reviews</h3><p class="meta">Loading reviews…</p></section>`;
+async function reviewsFill(root) {
+  const el = (root || document).querySelector('.revbox'); if (!el) return; const kind = el.dataset.kind, id = el.dataset.id;
+  let r; try { r = await api('reviewsFor', { kind, id }); } catch (e) { el.innerHTML = '<h3>Reviews</h3><p class="meta">Reviews could not be loaded.</p>'; return; } if (!document.body.contains(el)) return;
+  const S0 = r.summary, L = r.reviews, cat = Object.fromEntries(r.cats), word = kind === 'stay' ? 'stay' : 'trip';
+  const head = S0.show ? `<div class="revhead"><span class="revbig">${ic('star', 22)} ${rateFmt(S0.avg)}</span><span>${S0.count} review${S0.count === 1 ? '' : 's'}</span></div>
+      <div class="revcats">${Object.keys(S0.cats || {}).map(k => `<div class="revcat"><span>${esc(cat[k] || k)}</span><i><em style="width:${S0.cats[k] / 5 * 100}%"></em></i><b>${rateFmt(S0.cats[k])}</b></div>`).join('')}</div>`
+    : `<p class="revnone">${ic('star', 15)} ${S0.count ? S0.count + ' review' + (S0.count === 1 ? '' : 's') + '. ' : 'No reviews yet. '}The rating shows after ${S0.min} reviews.</p>`;
+  const one = x => `<article class="rev"><div class="revwho"><span class="hostav sm hostini" aria-hidden="true">${esc(x.name.charAt(0))}</span><div><b>${esc(x.name)}</b><span>${new Date(x.stay + '-15T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })}${x.pkgName ? ' · ' + esc(x.pkgName) : ''}</span></div></div>
+      <div class="revstars" aria-label="${x.overall} out of 5 stars">${starsTxt(x.overall)}</div><p class="revtext">${esc(x.text)}</p>
+      ${x.photos.length ? `<div class="revph">${x.photos.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Guest photo" loading="lazy"></a>`).join('')}</div>` : ''}
+      ${x.reply ? `<div class="revreply"><b>Response from the ${kind === 'stay' ? 'host' : 'operator'}</b><p>${esc(x.reply.text)}</p></div>` : ''}</article>`;
+  el.innerHTML = `<h3>Reviews</h3>${head}${L.length ? `<div class="revlist">${L.slice(0, 4).map(one).join('')}</div>${L.length > 4 ? `<button class="btn ghost full mt" type="button" id="revMore">Show all ${L.length} reviews</button>` : ''}` : `<p class="hint">Reviews come from guests who completed a ${word} booked on Tara Romblon.</p>`}`;
+  if ($('#revMore')) $('#revMore').onclick = () => { el.querySelector('.revlist').innerHTML = L.map(one).join(''); $('#revMore').remove(); };
+}
+/* the guest writes a review of a finished booking */
+async function reviewSheet(ref) {
+  if (!session) return requireSignIn(() => reviewSheet(ref));
+  loading(true, 'Opening…'); let c; try { c = await api('reviewCheck', { token: session.token, ref }); } catch (x) { loading(false); return toast(x.message); } loading(false);
+  const stay = c.kind === 'stay';
+  if (c.review) return openSheet(`<div class="sbody"><h2>Your review</h2><div class="revstars big">${starsTxt(c.review.overall)}</div><p class="revtext">${esc(c.review.text)}</p>${c.review.photos.length ? `<div class="revph">${c.review.photos.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>` : ''}${c.review.reply ? `<div class="revreply"><b>Response</b><p>${esc(c.review.reply.text)}</p></div>` : ''}<p class="hint mt">Thank you! Your review helps other travellers.</p></div>`);
+  if (!c.can) return toast(c.done ? 'Reviews can be written up to 14 days after your ' + (stay ? 'check-out.' : 'activity.') : 'You can review once your ' + (stay ? 'stay' : 'activity') + ' is done.');
+  const D = { overall: 0, cats: {}, photos: [] }, starRow = (key, label, big) => `<div class="revrate ${big ? 'big' : ''}" role="radiogroup" aria-label="${esc(label)}"><span>${esc(label)}</span><span class="revrs">${[1, 2, 3, 4, 5].map(n => `<label class="revst"><input type="radio" name="rv_${key}" value="${n}" data-rv="${key}"><span aria-hidden="true">★</span><span class="sr">${n} star${n > 1 ? 's' : ''}</span></label>`).join('')}</span></div>`;
+  openSheet(`<div class="sbody"><h2>How was your ${stay ? 'stay' : 'activity'}?</h2><p class="meta">Your review is public. We show your first name and the month of your ${stay ? 'stay' : 'trip'}.</p>
+    ${starRow('overall', 'Overall', true)}<h3 class="mt">Rate the details <small class="hint">(optional)</small></h3>${c.cats.map(x => starRow(x[0], x[1])).join('')}
+    <div class="field mt"><label for="rvT">Your review</label><textarea id="rvT" rows="5" maxlength="1000" placeholder="${stay ? 'What did you like? How was the place, the host, the location?' : 'What did you like? How were the guide, the boat, the stops?'}"></textarea><div class="obcount"><span id="rvN">0</span>/1000 · at least 20</div></div>
+    <div class="field"><label>Photos <small>(optional, up to 5)</small></label><div class="revph" id="rvPh"></div><label class="btn ghost sm mt">${ic('camera', 14)} Add photos<input type="file" accept="image/*" multiple id="rvAdd" hidden></label></div>
+    <div class="err" id="rvE" role="alert"></div><button class="btn full mt" id="rvGo">Post review</button></div>`);
+  const sh = document.querySelector('#sheet');
+  sh.querySelectorAll('[data-rv]').forEach(r => r.onchange = () => { const k = r.dataset.rv, v = +r.value; if (k === 'overall') D.overall = v; else D.cats[k] = v;
+    sh.querySelectorAll('[name="rv_' + k + '"]').forEach(x => x.closest('label').classList.toggle('on', +x.value <= v)); });
+  $('#rvT').oninput = () => { $('#rvN').textContent = $('#rvT').value.length; };
+  const drawPh = () => { $('#rvPh').innerHTML = D.photos.map((u, i) => `<span class="revphi"><img src="${u}" alt=""><button type="button" data-rvx="${i}" aria-label="Remove photo">${ic('x', 12)}</button></span>`).join(''); sh.querySelectorAll('[data-rvx]').forEach(b => b.onclick = () => { D.photos.splice(+b.dataset.rvx, 1); drawPh(); }); };
+  $('#rvAdd').onchange = async () => { for (const f of [...$('#rvAdd').files].slice(0, 5 - D.photos.length)) D.photos.push(await resizeImage(f, 1400)); drawPh(); };
+  $('#rvGo').onclick = async () => { const t = $('#rvT').value.trim(); if (!D.overall) return $('#rvE').textContent = 'Choose a star rating for Overall.'; if (t.length < 20) return $('#rvE').textContent = 'Write at least 20 characters.';
+    loading(true, 'Posting your review…'); try { await api('reviewSubmit', { token: session.token, ref, overall: D.overall, cats: D.cats, text: t, photos: D.photos }); loading(false); closeSheet(); toast('Thank you! Your review is posted.'); renderOrders(); } catch (x) { loading(false); $('#rvE').textContent = x.message; } };
+}
+const reviewable = b => (b.kind === 'stay' || b.kind === 'tour') && !b.reviewed && (b.kind === 'stay' ? ['Checked Out', 'Completed'].includes(b.status) : b.status === 'Completed');
 function hostCardHtml(kind, it) {
   const z = (CAT.businesses || []).find(b => b.id === it.bizId) || {}, h = Listings.hostOf(kind, it, z); if (!h.name) return '';
   const av = (src, name, cls) => src ? `<img class="${cls}" src="${esc(src)}" alt="">` : `<span class="${cls} hostini" aria-hidden="true">${esc(String(name || '?').trim().charAt(0).toUpperCase())}</span>`;
@@ -10436,7 +10596,7 @@ function stayCard(st) {
   const n = Pricing.dayNum(S.sOut) - Pricing.dayNum(S.sIn);
   const ph = Pricing.stayPhotos(st);
   return `<button class="card" onclick="openStay('${st.id}')"><div class="thumb">${(ph[0] ? photoOr(ph[0]) : sceneArt('beach'))}${ph.length > 1 ? `<span class="phcount">${ic('cal', 12)} ${ph.length} photos</span>` : ''}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked on your dates'}</span></div>
-  <div class="cbody"><span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h3>${esc(st.name)}</h3><span class="meta">${ic('pin', 14)} ${esc(townOf(st))} · up to ${st.maxGuests} guests</span>${Policy.badge('stay', stayPol(st)) === 'Free cancellation' ? '<span class="pbadge ok">Free cancellation</span>' : ''}
+  <div class="cbody"><span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h3>${esc(st.name)}</h3>${isLive('stays') ? rateTag(st) : ''}<span class="meta">${ic('pin', 14)} ${esc(townOf(st))} · up to ${st.maxGuests} guests</span>${Policy.badge('stay', stayPol(st)) === 'Free cancellation' ? '<span class="pbadge ok">Free cancellation</span>' : ''}
   <div class="price">${Pricing.promo(st) ? `<span class="was">${peso(st.rate)}</span>` : ''}<b>${peso(Pricing.off(st.rate, Pricing.promo(st)))}</b> / night${Pricing.promo(st) ? `<span class="promo">-${Pricing.promo(st)}%</span>` : ''}${n > 1 ? ` · ${peso(Pricing.off(st.rate * n, Pricing.promo(st)))} for ${n} nights` : ''}</div></div></button>`;
 }
 /* Stays and Things to do are "coming soon" until a Super Admin opens them (Settings) */
@@ -10513,7 +10673,7 @@ function rideSearchDates(done) {
 function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
-    <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>
+    <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>${(st.rating || {}).show ? `<p class="hostline"><button class="link" type="button" onclick="document.getElementById('revBox').scrollIntoView({behavior:'smooth'})">${ic('star', 14)} ${rateFmt(st.rating.avg)} · ${st.rating.count} reviews</button></p>` : ''}
     ${(h => h.name ? `<p class="hostline">${h.photo ? `<img src="${esc(h.photo)}" alt="">` : ''}Hosted by <b>${esc(h.name)}</b></p>` : '')(Listings.hostOf('stay', st, (CAT.businesses || []).find(b => b.id === st.bizId)))}
     <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc((st.rules || {}).checkinFrom || st.checkInTime)} · check-out ${esc((st.rules || {}).checkout || st.checkOutTime)}</p>
     <p>${polBadge('stay', stayPol(st))}${(st.photosByRoom || []).length ? ` <button class="link" type="button" onclick="photoTour('${esc(st.id)}')">${ic('camera', 14)} Photo tour by room</button>` : ''}</p>
@@ -10521,6 +10681,7 @@ function openStay(id) {
     ${st.desc ? `<p class="sdesc">${esc(st.desc)}</p>` : ''}
     ${stayDetailsHtml(st)}
     ${hostCardHtml('stay', st)}
+    ${revBox('stay', st.id)}
     <input type="hidden" id="bIn" value="${S.sIn}"><input type="hidden" id="bOut" value="${S.sOut}">
     <div class="rpick" id="bPick"></div>
     <div class="field mt"><label>Number of guests</label><select id="bG">${Array.from({ length: st.maxGuests }, (_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(+S.guests, st.maxGuests) ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('')}</select></div>
@@ -10871,7 +11032,7 @@ function pairSheet(it, F) {
 function tourCard(t) {
   const pr = Pricing.promo(t);
   return `<button class="card" onclick="openTour('${t.id}')"><div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div>
-  <div class="cbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3><span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
+  <div class="cbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3>${rateTag(t)}<span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
   ${(O => { const free = O.some(o => Policy.badge('tour', tPolOf(t, o)) === 'Free cancellation'), inst = O.some(o => String(o.confirm || 'instant') === 'instant') && Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant; return free || inst ? `<span class="tbadges">${free ? `<span class="tbadge ok">${ic('shield', 12)} Free cancellation</span>` : ''}${inst ? `<span class="tbadge ok">${ic('check', 12)} Instant confirmation</span>` : ''}</span>` : ''; })(tOpts(t))}
   <div class="price">${(f => `${(t.packages || []).length ? '<span class="meta">from</span> ' : ''}${pr ? `<span class="was">${peso(f.rate)}</span>` : ''}<b>${peso(Pricing.off(f.rate, pr))}</b> / ${f.rateUnit === 'group' ? 'group' : 'person'}`)(Pricing.tourFrom(t))}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div></div></button>`;
 }
@@ -10919,7 +11080,7 @@ function openTour(id, pick) {
     ${ph.length > 1 ? `<div class="tgaln">${ph.length} photos${t.video ? ` · <a href="${esc(t.video)}" target="_blank" rel="noopener">${ic('camera', 13)} Watch the video</a>` : ''}</div>` : t.video ? `<div class="tgaln"><a href="${esc(t.video)}" target="_blank" rel="noopener">${ic('camera', 13)} Watch the video</a></div>` : ''}
     <div class="sbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h2>${esc(t.name)}</h2>
     <div class="tchips">${[[ 'clock', tHrs(t.durationHours)], t.difficulty ? ['star', K.label(K.DIFFICULTY, t.difficulty).split(':')[0]] : null, t.groupType ? ['users', ({ joiner: 'Joiner group', private: 'Private group', both: 'Joiner or private' })[t.groupType]] : null, t.languages ? ['chat', t.languages] : null, ['receipt', ({ qr: 'QR ticket on your phone', id: 'Show your name and ID', print: 'Printed voucher' })[t.voucher || 'qr']]].filter(Boolean).map(([i, x]) => `<span>${ic(i, 13)} ${esc(x)}</span>`).join('')}</div>
-    <p class="tnew">${ic('star', 13)} New on Tara Romblon · reviews open after the pilot</p>
+    <p class="tnew">${(t.rating || {}).show ? `<button class="link" type="button" onclick="document.getElementById('revBox').scrollIntoView({behavior:'smooth'})">${ic('star', 14)} <b>${rateFmt(t.rating.avg)}</b> · ${t.rating.count} reviews</button>` : (t.rating || {}).count ? `${ic('star', 13)} ${t.rating.count} review${t.rating.count === 1 ? '' : 's'} · the rating shows after 3` : `${ic('star', 13)} New on Tara Romblon`}</p>
     ${promos.length ? `<div class="toffers">${ic('tag', 14)} ${promos.map(p => esc(p.type === 'group' ? 'Groups of ' + p.minPax + '+: ' + p.pct + '% off' : p.type === 'early' ? 'Book ' + p.days + '+ days ahead: ' + p.pct + '% off' : p.type === 'last' ? 'Last-minute: ' + p.pct + '% off within ' + p.hours + ' h' : 'Kids go free with a paying adult')).join(' · ')}</div>` : ''}
     ${hl.length ? `<ul class="thl">${hl.map(x => `<li>${ic('check', 14)} ${esc(x)}</li>`).join('')}</ul>` : ''}
     <p class="meta tdesc">${esc(t.desc || '')}</p>
@@ -10939,6 +11100,7 @@ function openTour(id, pick) {
       Kn.ageMin !== '' && Kn.ageMin != null || Kn.ageMax !== '' && Kn.ageMax != null ? `<p class="mt">${ic('users', 14)} Ages ${Kn.ageMin !== '' && Kn.ageMin != null ? Kn.ageMin : 0}${Kn.ageMax !== '' && Kn.ageMax != null ? '–' + Kn.ageMax : '+'}</p>` : '', Kn.fitness ? `<p>${ic('star', 14)} ${esc(Kn.fitness)}</p>` : '', Kn.notes ? `<p class="meta" style="white-space:pre-line">${esc(Kn.notes)}</p>` : ''].join(''))}
     ${sec('How to use', `<p>${ic('receipt', 14)} ${esc(({ qr: 'Show the QR ticket in My bookings on your phone.', id: 'Give your name and show a valid ID.', print: 'Print your ticket from My bookings and bring it.' })[t.voucher || 'qr'])}</p>${t.checkinText ? `<p class="meta" style="white-space:pre-line">${esc(t.checkinText)}</p>` : ''}`)}
     ${hostCardHtml('tour', t)}
+    ${revBox('tour', t.id)}
     <div id="tPolSec"></div>
     ${sec('Safety', [Sf.vests ? 'Life vests for every guest, in all sizes' : '', Sf.firstAid ? 'First aid kit on every trip' : '', Sf.capacity ? 'Boat / vehicle capacity: ' + Sf.capacity : '', Sf.guideRatio || ''].filter(Boolean).concat((Sf.certs || []).map(k => K.label(K.CERTS, k))).map(x => `<span class="tsafe">${ic('shield', 13)} ${esc(x)}</span>`).join('') + (Sf.notes ? `<p class="meta mt" style="white-space:pre-line">${esc(Sf.notes)}</p>` : ''))}
     ${sec('FAQs', (t.faqs || []).map(f => `<details class="tfaq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join(''))}
@@ -11833,6 +11995,7 @@ function bookingCard(b) {
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}
       ${canTrack(b) ? `<button class="btn sm track" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate')} ${Rules.trackable(b) ? 'Track rider live' : 'Rider & map'}</button>` : ''}
+      ${reviewable(b) ? `<button class="btn sm" onclick="reviewSheet('${esc(b.ref)}')">${ic('star', 14)} Write a review</button>` : (b.kind === 'stay' || b.kind === 'tour') && b.reviewed ? `<button class="btn ghost sm" onclick="reviewSheet('${esc(b.ref)}')">${ic('star', 14)} Your review</button>` : ''}
       ${b.kind === 'stay' && b.payStatus === 'Paid' && ['Payment Confirmed', 'Accepted'].includes(b.status) && !Rules.custCanCancel(b) ? `<button class="btn ghost sm dangerbtn2" onclick="stayCancelPaid('${esc(b.ref)}')">${ic('x', 14)} Cancel stay</button>` : ''}
       ${b.kind === 'stay' && !Rules.FREE.includes(b.status) ? `<button class="btn sm" onclick="openStayBooking('${esc(b.ref)}','guide')">${ic('pin', 14)} Arrival guide</button><button class="btn ghost sm" onclick="openStayBooking('${esc(b.ref)}','details')">${ic('receipt', 14)} Booking details</button>` : ''}
       ${Rules.custCanCancel(b) ? `<button class="btn ghost sm dangerbtn2" onclick="custCancel('${esc(b.ref)}')">${ic('x', 14)} Cancel ${b.kind === 'food' ? 'order' : 'booking'}</button>` : ''}<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}'})">${ic('chat')} Message ${esc(bizName(b.bizId))}</button>${b.rider && !Rules.CLOSED.includes(b.status) ? `<button class="btn ghost sm" onclick="Chat.open({ref:'${esc(b.ref)}',chan:'rider'})">${ic('bike')} Message rider</button>` : ''}</div>
@@ -11993,7 +12156,7 @@ function wireMsgPanels() {
 function histCard(b) {
   const done = new Date(b.updated || b.created), bad = Rules.EXCEPTIONS.includes(b.status);
   const what = b.kind === 'food' ? b.lines.map(l => l.qty + '× ' + l.name).join(', ') : b.lines.map(l => l.label).join(', ');
-  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span></div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
+  return `<details class="hcard ${bad ? 'bad' : ''}"><summary><span class="hic">${bizIcon(b.bizId, b.kind)}</span><div class="hmid"><b>${esc(bizName(b.bizId))}</b><span class="hint">${esc(what).slice(0, 90)}</span><span class="hint">${done.toLocaleDateString('en-PH', { dateStyle: 'medium' })} · ${esc(b.ref)}</span>${reviewable(b) ? `<button class="btn sm hrev" type="button" onclick="event.preventDefault();event.stopPropagation();reviewSheet('${esc(b.ref)}')">${ic('star', 14)} Write a review</button>` : ''}</div><div class="hright"><b>${peso(Rules.payable(b))}</b>${statusChip(b.status)}</div></summary>${bookingCard(b)}</details>`;
 }
 async function refreshActive() { if (!session) return; try { window._myB = (await api('myBookings', { token: session.token })).bookings; activeBadges(); checkThanks(); checkChanges(); checkReturned(); } catch (x) { } }
 /* ===== Thank-you pop-up right after a delivery is marked Delivered or a pick-up order is marked picked up (once per order, closes by itself after 20 seconds) ===== */
@@ -12238,6 +12401,7 @@ function go(v, push = true) {
   /* "List your business" / "Apply as a merchant": straight to the Create a business account page in the Merchant app */
   if (v === 'list') { location.href = appLink('merchant') + '#signup'; return; }
   /* /#booking=TR-… (from the arrival guide emails): My Bookings, then that booking's arrival guide */
+  if (/^review=/.test(v)) { const ref = decodeURIComponent(v.slice(7)); v = 'orders'; (window.catalogReady || Promise.resolve()).then(() => { if (session) reviewSheet(ref); else requireSignIn(() => reviewSheet(ref)); }); }
   if (/^booking=/.test(v)) { const ref = decodeURIComponent(v.slice(8)); v = 'orders'; (window.catalogReady || Promise.resolve()).then(() => { if (session) openStayBooking(ref, 'guide'); else requireSignIn(() => openStayBooking(ref, 'guide')); }); }
   if (v === 'signup') { v = 'account'; (window.catalogReady || Promise.resolve()).then(() => { if (!session) openSignUp(); }); }
   if (!VIEWS.includes(v)) v = 'home';
