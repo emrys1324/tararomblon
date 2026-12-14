@@ -1,87 +1,87 @@
 1
-00:00:00,000 --> 00:00:04,455
+00:00:00,000 --> 00:00:04,453
 How to order food on Tara Romblon, from creating your account to your food at your door.
 
 2
-00:00:04,505 --> 00:00:09,614
+00:00:04,503 --> 00:00:09,613
 Open Tara Romblon. Tap Account, then Create account.
 
 3
-00:00:09,664 --> 00:00:19,573
+00:00:09,663 --> 00:00:19,406
 Enter your name, mobile number and email, and create a password.
 
 4
-00:00:19,623 --> 00:00:24,094
+00:00:19,456 --> 00:00:23,904
 Tick the box to agree, then tap Create account.
 
 5
-00:00:24,144 --> 00:00:27,952
+00:00:23,954 --> 00:00:27,760
 Check your details and tap Save and continue. Your account is ready!
 
 6
-00:00:28,002 --> 00:00:43,291
+00:00:27,810 --> 00:00:43,085
 Next time, log in with your email and password.
 
 7
-00:00:43,341 --> 00:00:50,635
+00:00:43,135 --> 00:00:50,452
 Tap Food, then choose a restaurant.
 
 8
-00:00:50,685 --> 00:00:55,817
+00:00:50,502 --> 00:00:55,610
 See if the store is open and whether it delivers. Search the menu or pick a category.
 
 9
-00:00:55,867 --> 00:01:03,220
+00:00:55,660 --> 00:01:03,066
 Tap an item. Choose your options, like hot or iced, then tap Add.
 
 10
-00:01:03,270 --> 00:01:10,234
+00:01:03,116 --> 00:01:10,087
 Add more from the same restaurant.
 
 11
-00:01:10,284 --> 00:01:17,092
+00:01:10,137 --> 00:01:16,913
 Tap the cart, check your items, then tap Checkout food order.
 
 12
-00:01:17,142 --> 00:01:21,722
-Choose Delivery and tap the map to pin your location. The delivery fee is based on distance.
+00:01:16,963 --> 00:01:32,675
+Choose Delivery. Search your address or a landmark with Google Maps, then pick it from the list.
 
 13
-00:01:21,772 --> 00:01:25,739
-Add a note for the store and the rider.
+00:01:32,725 --> 00:01:38,040
+Check the pin: drag it to your exact spot if needed. Then add a note for the rider.
 
 14
-00:01:25,789 --> 00:01:29,644
+00:01:38,090 --> 00:01:41,945
 Pay online with GCash, Maya or card. Cash on delivery unlocks after 3 completed orders.
 
 15
-00:01:29,694 --> 00:01:36,138
+00:01:41,995 --> 00:01:48,441
 Check your total, then tap Pay.
 
 16
-00:01:36,188 --> 00:01:38,947
+00:01:48,491 --> 00:01:51,256
 Payment received! We look for a nearby rider for you.
 
 17
-00:01:38,997 --> 00:01:45,472
+00:01:51,306 --> 00:01:57,789
 Tap Track my order. A rider accepts, and your order goes to the store.
 
 18
-00:01:45,522 --> 00:01:53,646
+00:01:57,839 --> 00:02:05,978
 Follow every step: the store accepts your order, prepares it, and the rider picks it up.
 
 19
-00:01:53,696 --> 00:02:06,298
+00:02:06,028 --> 00:02:18,731
 On the way! Tap Track rider live to see your rider on the map.
 
 20
-00:02:06,348 --> 00:02:10,420
+00:02:18,781 --> 00:02:22,848
 Your rider has arrived. Meet your rider at your pinned location.
 
 21
-00:02:10,470 --> 00:02:14,623
+00:02:22,898 --> 00:02:27,051
 Delivered! The rider adds a photo as proof of delivery. Enjoy your meal!
 
 22
-00:02:14,673 --> 00:02:18,224
+00:02:27,101 --> 00:02:30,651
 Order food around Romblon at app.tararomblon.com.

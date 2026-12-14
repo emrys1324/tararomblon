@@ -7,81 +7,81 @@ How to order food on Tara Romblon.
 Tap Account, then Create account.
 
 3
-00:00:07,553 --> 00:00:12,483
+00:00:07,553 --> 00:00:11,760
 Enter your name, mobile, email and a password.
 
 4
-00:00:12,533 --> 00:00:15,961
+00:00:11,810 --> 00:00:15,220
 Tick the box and tap Create account.
 
 5
-00:00:16,011 --> 00:00:19,176
+00:00:15,270 --> 00:00:18,434
 Check your details. Your account is ready.
 
 6
-00:00:19,226 --> 00:00:25,075
+00:00:18,484 --> 00:00:23,542
 Next time, log in with your email and password.
 
 7
-00:00:25,125 --> 00:00:29,665
+00:00:23,592 --> 00:00:27,225
 Tap Food and choose a restaurant.
 
 8
-00:00:29,715 --> 00:00:33,651
+00:00:27,275 --> 00:00:31,193
 Check it’s open, then browse the menu.
 
 9
-00:00:33,701 --> 00:00:38,587
+00:00:31,243 --> 00:00:35,853
 Tap an item, pick your options, tap Add.
 
 10
-00:00:38,637 --> 00:00:42,483
+00:00:35,903 --> 00:00:39,548
 Add more from the same restaurant.
 
 11
-00:00:42,533 --> 00:00:46,517
+00:00:39,598 --> 00:00:43,341
 Open your cart and tap Checkout.
 
 12
-00:00:46,567 --> 00:00:50,376
-Pin your delivery location on the map.
+00:00:43,391 --> 00:00:51,222
+Search your address with Google Maps and pick it.
 
 13
-00:00:50,426 --> 00:00:53,466
-Add a note for the rider.
+00:00:51,272 --> 00:00:54,798
+Check the pin, then add a note for the rider.
 
 14
-00:00:53,516 --> 00:00:57,371
+00:00:54,848 --> 00:00:58,703
 Pay online with GCash, Maya or card.
 
 15
-00:00:57,421 --> 00:01:01,700
+00:00:58,753 --> 00:01:03,034
 Check your total and tap Pay.
 
 16
-00:01:01,750 --> 00:01:04,509
+00:01:03,084 --> 00:01:05,849
 Payment received. We find you a rider.
 
 17
-00:01:04,559 --> 00:01:08,859
+00:01:05,899 --> 00:01:09,932
 A rider accepts and the store gets your order.
 
 18
-00:01:08,909 --> 00:01:13,400
+00:01:09,982 --> 00:01:14,242
 The store prepares it; the rider picks it up.
 
 19
-00:01:13,450 --> 00:01:19,726
+00:01:14,292 --> 00:01:19,343
 Track your rider live on the map.
 
 20
-00:01:19,776 --> 00:01:23,161
+00:01:19,393 --> 00:01:22,774
 Your rider has arrived.
 
 21
-00:01:23,211 --> 00:01:27,364
+00:01:22,824 --> 00:01:26,977
 Delivered, with a photo as proof. Enjoy!
 
 22
-00:01:27,414 --> 00:01:29,864
+00:01:27,027 --> 00:01:29,477
 Order at app.tararomblon.com.
