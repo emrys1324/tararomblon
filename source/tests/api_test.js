@@ -2773,5 +2773,8 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     bk(s2).lines[0].start = ph(-1); const cr = mkRes(); await cronFn({ headers: { authorization: 'Bearer cron123' } }, cr);
     assert(bk(s2).status === 'Cancelled' && bk(s2).refund.requested.amount === bk(s2).dueNow && bk(s2).weatherDone.auto, 'no choice before the date: full refund automatically');
   }
+  console.log('Listing settings v2: the catalog is backed up once, untouched, before the first upgrade');
+  { const bk = DB.kv.find(k => k.key === 'catalog_backup_v2'); assert(bk && bk.value.catalog && bk.value.at && (bk.value.catalog.stays || []).concat(bk.value.catalog.tours || []).some(x => !(x.v >= 2)), 'backup made from the old catalog');
+    const at0 = bk.value.at; await ok('getCatalog', {}); assert(DB.kv.find(k => k.key === 'catalog_backup_v2').value.at === at0 && DB.kv.filter(k => k.key === 'catalog_backup_v2').length === 1, 'made once, never overwritten'); }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

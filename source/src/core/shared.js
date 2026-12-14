@@ -5,7 +5,13 @@
   function low(e) { return String(e || '').trim().toLowerCase(); }
   function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); c = Pricing.norm(c); if (c) await invDaily(c); return c; }
+  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); if (c) await backupBeforeV2(c); c = Pricing.norm(c); if (c) await invDaily(c); return c; }
+  /* listing settings v2: before the first upgrade can be saved, keep one untouched copy of the catalog (kv 'catalog_backup_v2', written once) */
+  async function backupBeforeV2(c) {
+    var old = (c.stays || []).concat(c.tours || []).some(function (x) { return !(x.v >= 2); }) || (c.businesses || []).some(function (z) { return !z.defaults; });
+    if (!old || (await env.db.kvGet('catalog_backup_v2'))) return;
+    await env.db.kvPut('catalog_backup_v2', { at: now(), note: 'Catalog as it was before listing settings v2. To restore: copy catalog into kv "catalog".', catalog: clone(c) });
+  }
   /* ===== inventory: stock counts, low-stock alerts, the morning reset ===== */
   var counted = function (it) { return !!it && it.stock != null && it.stock !== ''; };
   function qtyBy(lines, sign) { var m = {}; (lines || []).forEach(function (l) { if (l.itemId) m[l.itemId] = (m[l.itemId] || 0) + (sign || 1) * (+l.qty || 0); }); return m; }
