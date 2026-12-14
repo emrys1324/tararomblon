@@ -5,7 +5,16 @@
   function low(e) { return String(e || '').trim().toLowerCase(); }
   function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); if (c) await backupBeforeV2(c); c = Pricing.norm(c); if (c) await invDaily(c); return c; }
+  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); if (c) await backupBeforeV2(c); c = Pricing.norm(c); if (c) { await invDaily(c); await payoutsDailyOnce(c); } return c; }
+  /* one-time switch (owner's decision): every approved business moves to daily payouts; the old schedule is kept on the business; runs once (kv flag),
+     so a schedule the team sets later is never changed again */
+  async function payoutsDailyOnce(c) {
+    if (await env.db.kvGet('mig_payout_daily')) return;
+    var moved = []; (c.businesses || []).forEach(function (z) { if (z.payoutSchedule && z.payoutSchedule !== 'daily') { z.payoutPrev = z.payoutSchedule; z.payoutSchedule = 'daily'; z.payoutSwitchedAt = now(); moved.push(z.id); } });
+    await env.db.kvPut('mig_payout_daily', { at: now(), moved: moved });
+    if (!moved.length) return; await env.db.kvPut('catalog', c);
+    for (var i = 0; i < moved.length; i++) await event('payout', 'Good news: your payouts are now daily. Tara Romblon sends your payout the next day after the guest checks in, the activity starts or the vehicle is picked up (food orders: the day after they are completed).', ['biz:' + moved[i]], '', moved[i], [], '', '', '');
+  }
   /* listing settings v2: before the first upgrade can be saved, keep one untouched copy of the catalog (kv 'catalog_backup_v2', written once) */
   async function backupBeforeV2(c) {
     var old = (c.stays || []).concat(c.tours || []).some(function (x) { return !(x.v >= 2); }) || (c.businesses || []).some(function (z) { return !z.defaults; });

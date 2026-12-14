@@ -2854,5 +2854,11 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await ok('reviewSubmit', { token: cust, ref: tr, overall: 5, cats: { guide: 5, safety: 5 }, text: 'Kuya Ben showed us the turtles. Amazing day!' });
     assert(kc().tours.find(t => t.id === T.id).rating.count >= 1, 'activity review counted');
   }
+  console.log('Payouts: approved businesses moved to daily payouts once, their old schedule kept');
+  { const mg = DB.kv.find(k => k.key === 'mig_payout_daily'); assert(mg && mg.value.at, 'the switch ran once');
+    DB.kv.splice(DB.kv.findIndex(k => k.key === 'mig_payout_daily'), 1); const z0 = DB.kv.find(k => k.key === 'catalog').value.businesses.find(x => x.id === 'hiraya'); z0.payoutSchedule = 'monthly';
+    await ok('hostStats', { bizId: 'hiraya' }); const z = DB.kv.find(k => k.key === 'catalog').value.businesses.find(x => x.id === 'hiraya');
+    assert(z.payoutSchedule === 'daily' && z.payoutPrev === 'monthly' && z.payoutSwitchedAt && DB.kv.find(k => k.key === 'mig_payout_daily').value.moved.includes('hiraya'), 'a business on a monthly schedule is now daily, the old one kept');
+    const zz = DB.kv.find(k => k.key === 'catalog').value.businesses[0]; zz.payoutSchedule = 'weekly'; await ok('hostStats', { bizId: zz.id }); assert(DB.kv.find(k => k.key === 'catalog').value.businesses[0].payoutSchedule === 'weekly', 'a schedule set later is never changed again'); }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });
