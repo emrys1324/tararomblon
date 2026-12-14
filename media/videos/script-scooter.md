@@ -12,12 +12,12 @@ Read at a relaxed pace (about 2.5 words a second). Each line fits its time slot.
 |---|---|---|
 | 00:00–00:04 | How to book a scooter | Here’s how to rent a scooter in Romblon with the Tara Romblon app. |
 | 00:04–00:08 | **1.** Open Tara Romblon and tap Rentals. | Open Tara Romblon and tap Rentals. |
-| 00:08–00:14 | **2.** Choose a scooter. “Available” means it’s free for your dates. | Pick a scooter. An “Available” tag means it’s free for your dates. |
-| 00:14–00:17 | **3.** Check the daily rate, the extra-hour rate and the refundable deposit. | You’ll see the daily rate, the extra-hour rate and the refundable deposit. |
-| 00:17–00:23 | **4.** Tap your pick-up date, then your return date. | Tap your pick-up date, then your return date. |
-| 00:23–00:27 | **5.** Set your pick-up and return times, and how many helmets you need. | Set your pick-up and return times, and how many helmets you need. |
-| 00:27–00:31 | **6.** See where you pick up and return the scooter. | Here’s where you pick up and return it. |
-| 00:31–00:37 | **7.** Check your total, then choose to pay part now or the full amount. | Check your total, then choose to pay part now or the full amount. |
+| 00:08–00:13 | **2.** Choose a scooter. “Available” means it’s free for your dates. | Pick a scooter. An “Available” tag means it’s free for your dates. |
+| 00:13–00:17 | **3.** Check the daily rate, the extra-hour rate and the refundable deposit. | You’ll see the daily rate, the extra-hour rate and the refundable deposit. |
+| 00:17–00:22 | **4.** Tap your pick-up date, then your return date. | Tap your pick-up date, then your return date. |
+| 00:22–00:27 | **5.** Set your pick-up and return times, and how many helmets you need. | Set your pick-up and return times, and how many helmets you need. |
+| 00:27–00:30 | **6.** See where you pick up and return the scooter. | Here’s where you pick up and return it. |
+| 00:30–00:37 | **7.** Check your total, then choose to pay part now or the full amount. | Check your total, then choose to pay part now or the full amount. |
 | 00:37–00:41 | **8.** Tap Request to book. | Tap Request to book. |
 | 00:41–00:45 | **9.** Upload a photo of your driver’s license. Only the shop and Tara Romblon can see it. | Add a photo of your driver’s license. Only the shop and Tara Romblon can see it. |
 | 00:45–00:50 | **10.** Read and accept the rental terms and the cancellation policy. | Read and accept the rental terms and the cancellation policy. |
