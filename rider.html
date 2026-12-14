@@ -1409,7 +1409,7 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .obchoices{display:grid;gap:10px}.obchoice{display:flex;align-items:center;gap:12px;padding:14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;color:var(--navy)}
 .obchoice input{position:absolute;opacity:0;pointer-events:none}.obchoice.on{border-color:var(--navy);background:#eef3fb;box-shadow:0 0 0 2px var(--navy) inset}.obchoice:focus-within{outline:3px solid var(--coral);outline-offset:2px}
 .obchoice small{display:block;color:var(--mute);font-weight:500;margin-top:2px}
-.obchips{display:flex;flex-wrap:wrap;gap:8px}.obchip{padding:9px 14px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-weight:700;font-size:14px;cursor:pointer;color:var(--navy)}.obchip input{position:absolute;opacity:0}.obchip.on{background:var(--navy);color:#fff;border-color:var(--navy)}.obchip:focus-within{outline:3px solid var(--coral);outline-offset:2px}
+.obchips{display:flex;flex-wrap:wrap;gap:8px}.obchip{padding:9px 14px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-weight:700;font-size:14px;cursor:pointer;color:var(--navy)}.obchip{position:relative}.obchip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.obchip.on{background:var(--navy);color:#fff;border-color:var(--navy)}.obchip:focus-within{outline:3px solid var(--coral);outline-offset:2px}
 .obstepper>div{display:flex;align-items:center;gap:14px}.obstepper output{min-width:40px;text-align:center;font-size:22px;font-weight:800;color:var(--navy)}.obstepper .btn{width:46px;height:46px;border-radius:50%;font-size:22px;padding:0}
 .obphotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.obphotos.wide{grid-template-columns:1fr}
 .obph{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--marble-2)}.obphotos.wide .obph,.obphotos.wide .obphadd{aspect-ratio:16/9}.obph img{width:100%;height:100%;object-fit:cover}
@@ -1442,6 +1442,105 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .aptop{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .obwlang button{min-height:40px;min-width:44px}
 .aplang{min-height:40px;min-width:88px;font-weight:700}
+/* Manage listing */
+.mmhead{margin-bottom:14px}.mmtitle{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 6px}.mmtitle h2{margin:0;font-size:24px}
+.mmcomp{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--mute)}.mmbar{flex:0 0 140px;height:8px;border-radius:9px;background:var(--marble-2);overflow:hidden}.mmbar i{display:block;height:100%;background:#2e8b57;border-radius:9px}
+.mmgrid{display:grid;grid-template-columns:1fr;gap:14px}.mmlist{display:grid;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.mmrow{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:14px 16px;border:0;border-top:1px solid var(--marble-2);background:#fff;cursor:pointer;font:inherit;color:inherit;min-height:56px}.mmrow:first-child{border-top:0}
+.mmrow span{flex:1;min-width:0}.mmrow b{display:block;color:var(--navy)}.mmrow small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mmrow .ic{transform:rotate(-90deg);color:var(--mute)}.mmrow.on{background:#eef3fb}
+.mmdef{display:inline-flex;align-items:center;gap:6px;margin:10px 4px}
+.mmsec{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}.mmsec h3{margin:6px 0 10px;font-size:20px;color:var(--navy)}.mmform .field{margin-top:12px}
+.mmsave{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;position:sticky;bottom:0;background:#fff;padding:10px 0 4px}.mmsave .btn{min-width:120px;min-height:44px}
+.mmempty{display:grid;place-items:center;text-align:center;color:var(--mute);min-height:220px;border:2px dashed var(--line);border-radius:16px}
+.mmpolcard{margin-top:14px;padding:12px 14px;border-radius:14px;background:#f7f9fc;border:1px solid var(--line)}.mmpolcard p{margin:8px 0}
+.mmtl{list-style:none;padding:0;margin:8px 0 0}.mmtl li{padding:6px 0 6px 16px;border-left:4px solid;margin-bottom:4px;font-size:14px}.mmtl li.pf{border-color:#2e8b57}.mmtl li.ph{border-color:#d4891c}.mmtl li.pn{border-color:#b42318}
+.mmup .ic,#mmBack .ic{transform:scaleX(-1)}.mmup{display:none}
+/* phone: the list, or one open section full screen */
+@media (max-width:899px){.mm.open .mmside{display:none}.mm.open .mmup{display:inline-flex;align-items:center;gap:4px}.mm:not(.open) .mmpanel{display:none}}
+@media (min-width:900px){.mmgrid{grid-template-columns:320px minmax(0,1fr);align-items:start}.mmside{position:sticky;top:calc(var(--hh,64px) + 12px)}}
+.oblist.nophoto .oblrow{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.oblist.nophoto .oblrow .field:nth-child(2){grid-column:auto}
+.mmh{margin:18px 0 6px;font-size:15px;color:var(--navy)}.mmearn{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;padding:10px 12px;border-radius:12px;background:#f3faf6;font-size:14px}
+.mmphotos{display:grid;gap:12px}.mmph{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:14px}
+.mmphi{position:relative;width:120px;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:var(--marble-2)}.mmphi img{width:100%;height:100%;object-fit:cover}.mmcover{position:absolute;left:6px;top:6px;background:var(--navy);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.mmphf{display:grid;gap:6px}.mmphf select,.mmphf input{height:38px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;background:#fff}.mmpha{display:flex;flex-wrap:wrap;gap:6px}.mmpha .btn{min-height:36px;min-width:40px}
+@media (max-width:480px){.mmph{grid-template-columns:90px minmax(0,1fr)}.mmphi{width:90px}}
+.oblrow .field select{width:100%;height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px;font:inherit;background:#fff}
+/* stay page: sections, policy, badges */
+.ssec{margin-top:18px;padding-top:14px;border-top:1px solid var(--marble-2)}.ssec h3{margin:0 0 8px;font-size:17px;color:var(--navy)}.slist{margin:0;padding-left:18px;line-height:1.7}
+.sgrp{margin-bottom:8px}.sgrp b{display:block;font-size:14px;margin-bottom:4px}.sgrp ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px 12px;font-size:14px}.sgrp .ic{color:#2e8b57}
+.pbadge{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--marble-2);color:var(--navy);margin:4px 6px 0 0}.pbadge.ok{background:#e3f4ea;color:#1e6b41}.pbadge.no{background:#fde8e8;color:#b42318}
+.spol{padding:10px 12px;border-radius:12px;background:#f7f9fc;border:1px solid var(--line)}.spol p{margin:6px 0}
+.sum .l.off span:last-child{color:#1e6b41}.ptour{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.ptour figure{margin:0}.ptour img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}.ptour figcaption{font-size:12.5px;color:var(--mute);margin-top:3px}
+.mmtabs{display:flex;gap:6px;margin-bottom:10px;background:var(--marble-2);border-radius:12px;padding:4px}.mmtabs button{flex:1;border:0;background:none;padding:10px;border-radius:9px;font:inherit;font-weight:700;color:var(--navy);cursor:pointer;min-height:42px}.mmtabs button.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.mmgh{margin:0 0 10px}.mmlab{font-weight:700;margin:8px 0 6px;font-size:14px}
+.gopen{display:flex;align-items:center;gap:6px;padding:10px 12px;border-radius:12px;background:#eef3fb;color:var(--navy);font-size:14px}.gcode{font-family:ui-monospace,monospace;font-size:16px;letter-spacing:.5px;user-select:all}
+.gsteps{padding-left:20px;line-height:1.6}.gsteps img{display:block;width:100%;max-width:320px;border-radius:10px;margin:6px 0}.gman{border-top:1px solid var(--marble-2);padding:8px 0}.gman summary{font-weight:700;cursor:pointer}
+.gcheck{list-style:none;padding:0}.gcheck li{padding:6px 0 6px 28px;position:relative}.gcheck li::before{content:'';position:absolute;left:2px;top:9px;width:16px;height:16px;border:2px solid var(--navy);border-radius:4px}
+.mmgrid{grid-template-columns:minmax(0,1fr)}.mmside,.mmpanel{min-width:0}@media (min-width:900px){.mmgrid{grid-template-columns:320px minmax(0,1fr)}}
+/* Manage listing · Things to do: options and the itinerary builder */
+.mmopts{display:grid;gap:12px}
+.mmopt{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.mmopth{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mmopth b{font-size:16px}
+.mmoptp{margin:4px 0 6px;font-weight:600;color:var(--navy)}
+.mmoptm{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:4px;font-size:13px;color:var(--muted)}.mmoptm li{display:flex;gap:6px;align-items:center}
+.mmstops{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:10px;counter-reset:none}
+.mmstop{padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;position:relative}
+.mmstop.drag{opacity:.5}.mmstop.over{border-color:var(--navy);box-shadow:0 0 0 2px rgba(20,40,80,.12)}
+.mmstoph{display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:grab}
+.mmsic{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#eef3fa;color:var(--navy);flex:none}
+.mmstopa{margin-left:auto;display:flex;gap:4px}
+.mmstopf{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.mmstopph{display:flex;align-items:center;gap:10px;margin-top:4px}.mmstopph img{width:72px;height:54px;object-fit:cover;border-radius:8px}
+.oblist.nophoto .oblrow .field{grid-column:auto}.oblist.nophoto .obldel{grid-column:1/-1}
+/* Things to do: the activity page */
+.tpage{position:relative}
+.tgal{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:#0f1f3a}
+.tgal::-webkit-scrollbar{display:none}
+.tgal figure{margin:0;flex:0 0 100%;scroll-snap-align:start;position:relative;aspect-ratio:16/10;max-height:340px}
+.tgal figure img,.tgal figure>div{width:100%;height:100%;object-fit:cover;display:block}
+.tgal figcaption{position:absolute;left:10px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:3px 8px;border-radius:8px}
+@media (min-width:700px){.tgal figure{flex-basis:70%}}
+.tgaln{font-size:12px;color:var(--muted);padding:6px 16px 0;display:flex;gap:6px;align-items:center}.tgaln a{display:inline-flex;gap:4px;align-items:center}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tchips span{display:inline-flex;align-items:center;gap:5px;font-size:13px;padding:5px 10px;border-radius:999px;background:#f2f5fa;color:var(--navy)}
+.tnew{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;margin:2px 0 8px}
+.thl{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px}.thl li{display:flex;gap:8px;align-items:flex-start}.thl li svg{color:#1f8a4c;flex:none;margin-top:3px}
+.tdesc{white-space:pre-line;margin:6px 0 4px}
+.tsec{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}.tsec h3{font-size:19px;margin:0 0 10px}
+.tbook{scroll-margin-top:70px}
+.tpkgs{display:grid;gap:10px}
+.tpkg{display:block;cursor:pointer;position:relative}.tpkg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.tpkgb{display:grid;gap:4px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:#fff}
+.tpkg input:checked+.tpkgb{border-color:var(--navy);box-shadow:0 0 0 2px rgba(20,40,80,.12);background:#f7f9fd}
+.tpkg input:focus-visible+.tpkgb{outline:3px solid var(--coral);outline-offset:2px}
+.tpkgh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}.tpkgp{white-space:nowrap}.tpkgp small{color:var(--muted);font-weight:400}.tpkgp s{color:var(--muted);font-size:13px}
+.tbadges{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.tbadge{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border-radius:999px;background:#f2f5fa;color:var(--navy)}
+.tbadge.ok{background:#e8f6ee;color:#17663a}.tbadge.warn{background:#fff4e5;color:#8a4b00}
+.tdays,.tslots{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.tday,.tslot{position:relative;flex:none;display:grid;justify-items:center;gap:1px;min-width:62px;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.tday input,.tslot input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.tday small,.tslot small{font-size:11px;color:var(--muted)}.tday b{font-size:18px}
+.tday.on,.tslot.on{border-color:var(--navy);background:var(--navy);color:#fff}.tday.on small,.tslot.on small{color:#dbe4f3}
+.tslot{min-width:92px}.tslot.off{opacity:.5;cursor:not-allowed}.tday:focus-within,.tslot:focus-within{outline:3px solid var(--coral);outline-offset:2px}
+.tpoll{font-size:13px;display:flex;gap:6px;align-items:center;margin:8px 0 0}.tpoll.ok{color:#17663a}
+.ttl{list-style:none;margin:0;padding:0;position:relative}
+.ttl li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding-bottom:14px;position:relative}
+.ttl li:not(:last-child)::before{content:'';position:absolute;left:16px;top:32px;bottom:0;border-left:2px dashed var(--line)}
+.ttli{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#eef3fa;color:var(--navy)}
+.ttlt{display:block;font-size:12px;color:var(--muted)}.ttl p{margin:2px 0 0;font-size:14px;color:var(--muted)}.ttl img{margin-top:6px;width:100%;max-width:320px;border-radius:10px;aspect-ratio:4/3;object-fit:cover}
+.tinc,.texc,.tdots,.tareas{list-style:none;padding:0;margin:0;display:grid;gap:6px}.tinc li,.texc li{display:flex;gap:8px;align-items:flex-start}
+.tinc svg{color:#1f8a4c;flex:none;margin-top:3px}.texc svg{color:#b42318;flex:none;margin-top:3px}
+.tdots li::before{content:'•';margin-right:8px;color:var(--muted)}
+.tareas li{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--marble-2)}
+.tmeetph{width:100%;max-width:360px;border-radius:12px;margin-top:6px;aspect-ratio:4/3;object-fit:cover}
+.tsafe{display:inline-flex;gap:5px;align-items:center;font-size:13px;padding:5px 10px;border-radius:999px;background:#f2f5fa;margin:0 6px 6px 0}
+.tfaq{border-bottom:1px solid var(--marble-2);padding:10px 0}.tfaq summary{cursor:pointer;font-weight:600}.tfaq p{margin:6px 0 0;color:var(--muted)}
+.tbar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(15,31,58,.08);z-index:3}
+.tbar small{display:block;font-size:12px;color:var(--muted)}.tbar b{font-size:18px}.tbar.hide{display:none}
+/* weather cancellations (admin) */
+.wxtbl{width:100%;border-collapse:collapse;font-size:13px}.wxtbl th,.wxtbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--marble-2);vertical-align:top}
+.wxprev{border-top:1px solid var(--line);padding-top:12px;overflow-x:auto}
+.wxrec{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid var(--marble-2)}
 
 </style>
 </head>
@@ -1521,11 +1620,26 @@ var Pricing = {
     delete cat.food;
     cat.foods.forEach(function (f) { f.bizId = f.bizId || 'pahuway'; f.items = f.items || []; f.categories = f.categories || []; f.matrix = f.matrix || []; });
     cat.tours = cat.tours || []; cat.stays = cat.stays || []; cat.rentals = cat.rentals || { locations: [], units: [] };
+    if (typeof Listings !== 'undefined') { Listings.migrate(cat); Listings.tick(cat, Pricing.phDate()); }   /* per-listing settings v2 (adds fields only) */
     return cat;
   },
 
-  /* Stay: rate per night × nights between check-in and check-out */
-  stay: function (cat, l) {
+  /* Stay: the nightly price for each night (per-date price, else weekend price, else the nightly rate) + extra guests,
+     a length-of-stay or early-bird / last-minute discount (the best one applies), the listing promo, then the cleaning fee.
+     It also enforces the listing's availability rules (min / max nights, advance notice, booking window, check-in days). */
+  stayNight: function (st, d) { var P = st.pricing || {}, dates = P.dates || {}, dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(Pricing.dayNum(d) * 864e5).getUTCDay()];
+    if (+dates[d] > 0) return +dates[d]; if (+P.weekend > 0 && (P.weekendDays || ['fri', 'sat']).indexOf(dow) >= 0) return +P.weekend; return +st.rate; },
+  stayRules: function (st, l, today) {
+    var A = st.avail || {}, n = Pricing.dayNum(l.checkout) - Pricing.dayNum(l.checkin), t = today || Pricing.phDate(), ahead = Pricing.dayNum(l.checkin) - Pricing.dayNum(t);
+    if (+A.minNights > 1 && n < +A.minNights) return 'This stay needs at least ' + A.minNights + ' nights.';
+    if (+A.maxNights > 0 && n > +A.maxNights) return 'This stay allows at most ' + A.maxNights + ' nights.';
+    if (+A.noticeDays > 0 && ahead < +A.noticeDays) return 'Book at least ' + A.noticeDays + ' day' + (+A.noticeDays > 1 ? 's' : '') + ' before check-in.';
+    if (+A.windowMonths > 0 && ahead > Math.round(+A.windowMonths * 30.5)) return 'You can book up to ' + A.windowMonths + ' month' + (+A.windowMonths > 1 ? 's' : '') + ' ahead.';
+    var days = A.checkinDays || [], dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(Pricing.dayNum(l.checkin) * 864e5).getUTCDay()];
+    if (days.length && days.indexOf(dow) < 0) return 'Check-in is only on ' + days.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(', ') + '.';
+    return '';
+  },
+  stay: function (cat, l, today) {
     var st = Pricing.find(cat.stays, l.itemId);
     if (!st || !st.active) return { error: 'This accommodation is not available.' };
     if (!l.checkin || !l.checkout) return { error: 'Choose check-in and check-out dates.' };
@@ -1533,8 +1647,20 @@ var Pricing = {
     if (!(n >= 1)) return { error: 'Check-out must be at least one day after check-in.' };
     var g = +l.guests || 0;
     if (g < 1 || g > +st.maxGuests) return { error: 'Guests must be between 1 and ' + st.maxGuests + '.' };
-    var pr = Pricing.promo(st), list = n * +st.rate, total = Pricing.off(list, pr);
-    return { ok: true, type: 'stay', bizId: st.bizId || 'hiraya', itemId: st.id, label: st.name, start: l.checkin, end: l.checkout, nights: n, rate: +st.rate, guests: g, promoPct: pr, listTotal: list, total: total, deposit: +st.deposit || 0 };
+    var rule = Pricing.stayRules(st, l, today); if (rule) return { error: rule };
+    var P = st.pricing || {}, nightly = [], list = 0;
+    for (var i = 0; i < n; i++) { var d = new Date((Pricing.dayNum(l.checkin) + i) * 864e5).toISOString().slice(0, 10), r = Pricing.stayNight(st, d); nightly.push({ date: d, rate: r }); list += r; }
+    var extraN = +P.extraAfter > 0 && +P.extraGuestFee > 0 ? Math.max(0, g - +P.extraAfter) : 0, extra = extraN * +P.extraGuestFee * n;
+    /* discounts: the best of weekly / monthly, early bird and last minute (TODO: confirm whether they should stack) */
+    var t = today || Pricing.phDate(), ahead = Pricing.dayNum(l.checkin) - Pricing.dayNum(t), cands = [];
+    if (n >= 28 && +P.monthlyPct > 0) cands.push(['Monthly stay discount', +P.monthlyPct]); else if (n >= 7 && +P.weeklyPct > 0) cands.push(['Weekly stay discount', +P.weeklyPct]);
+    if (P.earlyBird && +P.earlyBird.pct > 0 && ahead >= +P.earlyBird.days) cands.push(['Early-bird discount', +P.earlyBird.pct]);
+    if (P.lastMinute && +P.lastMinute.pct > 0 && ahead <= +P.lastMinute.days) cands.push(['Last-minute discount', +P.lastMinute.pct]);
+    var best = cands.sort(function (a, b) { return b[1] - a[1]; })[0] || null, sub = list + extra, discAmt = best ? Pricing.round(sub * Math.min(90, best[1]) / 100) : 0;
+    var pr = Pricing.promo(st), afterDisc = sub - discAmt, promoed = Pricing.off(afterDisc, pr), cleaning = Math.max(0, +P.cleaningFee || 0);
+    var total = Pricing.round(promoed + cleaning), avg = Pricing.round(list / n);
+    return { ok: true, type: 'stay', bizId: st.bizId || 'hiraya', itemId: st.id, label: st.name, start: l.checkin, end: l.checkout, nights: n, rate: avg, nightly: nightly, guests: g, extraGuests: extraN, extraFee: Pricing.round(extra),
+      discount: best ? { name: best[0], pct: best[1], amount: discAmt } : null, promoPct: pr, cleaningFee: cleaning, listTotal: Pricing.round(sub + cleaning), total: total, deposit: +st.deposit || 0 };
   },
 
   /* where a rental shop's units are picked up and returned (Merchant → Settings → Business); falls back to the shop address */
@@ -1571,11 +1697,25 @@ var Pricing = {
   tourFrom: function (t) { var o = (t.standalone === false ? [] : [{ rate: +t.rate, rateUnit: t.rateUnit }]).concat((t.packages || []).map(function (p) { return { rate: +p.rate, rateUnit: p.rateUnit || t.rateUnit }; })).filter(function (x) { return x.rate > 0; });
     o.sort(function (a, b) { return a.rate - b.rate; }); return o[0] || { rate: +t.rate || 0, rateUnit: t.rateUnit }; },
   /* departures: the daily start times, plus one-off extra times for a date ("YYYY-MM-DDTHH:MM" in extraSlots) */
-  tourTimes: function (t, date) { var T = String((t && t.times) || '08:00').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  /* departures on a date. Each option (the stand-alone one or a package) can run on some weekdays only, skip blocked dates and have its own
+     start times and seats; empty = the main activity's. pkg: a package (id or object), null/'' = the stand-alone option, left out = every option */
+  DOW: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+  tourOptTimes: function (t, date, pk) {
+    var S = ((pk || t) && (pk || t).schedule) || {}, own = pk && (S.times || []).length ? S.times : String((t && t.times) || '08:00').split(',');
+    if (date && ((S.blackout || []).indexOf(date) >= 0 || ((S.days || []).length && S.days.indexOf(Pricing.DOW[new Date(date + 'T12:00:00+08:00').getUTCDay()]) < 0))) return [];
+    var T = own.map(function (x) { return String(x).trim(); }).filter(Boolean);
     ((t && t.extraSlots) || []).forEach(function (k) { if (String(k).slice(0, 10) === date) T.push(String(k).slice(11, 16)); });
-    return T.filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); },
-  /* seats on one departure (shared by every booking on it): a per-departure override, else the activity's seats, else its group size */
-  tourSeats: function (t, date, time) { var o = ((t && t.slotOv) || {})[date + 'T' + time] || {}; return Math.max(1, +o.cap || +t.seats || +t.maxPax || 10); },
+    return T.filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
+  },
+  tourTimes: function (t, date, pkg) {
+    if (arguments.length >= 3) return Pricing.tourOptTimes(t, date, pkg && typeof pkg === 'object' ? pkg : Pricing.tourPkg(t, pkg));
+    var opts = ((t && t.standalone === false && (t.packages || []).length) ? [] : [null]).concat((t && t.packages) || []), all = [];
+    opts.forEach(function (o) { Pricing.tourOptTimes(t, date, o).forEach(function (h) { if (all.indexOf(h) < 0) all.push(h); }); });
+    return all.sort();
+  },
+  /* seats on one departure (shared by every booking on it): a per-departure override, else the option's seats, else the activity's seats, else its group size */
+  tourSeats: function (t, date, time, pkg) { var o = ((t && t.slotOv) || {})[date + 'T' + time] || {}, pk = pkg && typeof pkg === 'object' ? pkg : Pricing.tourPkg(t, pkg), ps = pk && pk.schedule ? +pk.schedule.seats || 0 : 0;
+    return Math.max(1, +o.cap || ps || +t.seats || +t.maxPax || 10); },
   tourClosed: function (t, date, time) { return !!((((t && t.slotOv) || {})[date + 'T' + time] || {}).closed); },
   /* the best running promotion for this booking: { id, name, amount } or null */
   tourDeal: function (z, t, o) {
@@ -1591,6 +1731,12 @@ var Pricing = {
       amt = Math.round(amt * 100) / 100; if (amt > 0 && (!best || amt > best.amount)) best = { id: p.id, name: p.name || Pricing.DEAL_NAMES[p.type] || 'Promo', type: p.type, amount: amt }; });
     return best;
   },
+  /* the operator accepts each booking first: the business confirms every booking, or this option is confirmed within 24 / 48 hours */
+  /* "Request to book" (the guest pays after the operator accepts): only when the business confirms every booking itself */
+  tourNeedsOk: function (cat, l) { var t = Pricing.find(cat.tours, l.itemId); if (!t) return false; var z = (cat.businesses || []).filter(function (b) { return b.id === t.bizId; })[0];
+    return typeof Rules !== 'undefined' && !Rules.tourRules(z).instant; },
+  /* pay first, the operator confirms within 24 / 48 hours (decision: not confirmed in time = cancelled with a full refund); 0 = instant */
+  tourConfirmH: function (cat, l) { var t = Pricing.find(cat.tours, l.itemId); if (!t) return 0; var o = l.pkg ? Pricing.tourPkg(t, l.pkg) || t : t, c = String(o.confirm || 'instant'); return c === '24' ? 24 : c === '48' ? 48 : 0; },
   DEAL_NAMES: { group: 'Group discount', early: 'Early bird', last: 'Last-minute deal', kids: 'Kids go free' },
   tour: function (cat, l) {
     var t = Pricing.find(cat.tours, l.itemId);
@@ -1599,9 +1745,10 @@ var Pricing = {
     if (l.pkg && !pk) return { error: 'That package is no longer offered. Please choose another.' };
     if (!pk && t.standalone === false && (t.packages || []).length) return { error: 'Choose a package.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(l.date || ''))) return { error: 'Choose a date.' };
-    var times = Pricing.tourTimes(t, l.date);
-    var time = l.time || times[0] || '08:00';
-    if (times.length && times.indexOf(time) < 0) return { error: 'Choose one of the available start times.' };
+    var times = Pricing.tourTimes(t, l.date, pk);
+    if (!times.length) return { error: (pk ? pk.name : t.name) + ' does not run on ' + l.date + '. Please choose another date.' };
+    var time = l.time || times[0];
+    if (times.indexOf(time) < 0) return { error: 'Choose one of the available start times.' };
     if (Pricing.tourClosed(t, l.date, time)) return { error: 'The ' + time + ' departure on ' + l.date + ' is closed. Please choose another time.' };
     var unit0 = (pk && pk.rateUnit) || t.rateUnit || 'person', tix = unit0 === 'person' ? (((pk || t).tickets) || []) : [], tl = [], tsum = 0, guests = 0, pax;
     if (tix.length) {   /* ticket types: Adult / Child / Infant… (seats = tickets that take a seat) */
@@ -1610,7 +1757,7 @@ var Pricing = {
       tix.forEach(function (k) { var n = Math.max(0, Math.floor(+tq[k.id] || 0)); if (!n) return; guests += n; if (!k.noSeat) pax += n; tsum += n * (+k.rate || 0); tl.push({ id: k.id, name: k.name, qty: n, rate: +k.rate || 0 }); });
       if (!guests) return { error: 'Choose how many tickets.' }; if (!pax) return { error: 'Add at least one ticket that takes a seat (e.g. an adult).' };
     } else { pax = Math.floor(+l.pax || 0); guests = pax; }
-    var max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
+    var max = Math.max(1, +(pk && pk.maxPax) || +t.maxPax || 1), min = Math.min(max, Math.max(1, +(pk && pk.minPax) || +t.minPax || 1)), who = t.category === 'service' ? 'persons' : 'guests';
     if (pax < 1 || pax > max) return { error: 'Number of ' + who + ' must be between ' + min + ' and ' + max + '.' };
     if (pax < min) return { error: 'This needs at least ' + min + ' ' + who + '.' };
     var rate = pk ? +pk.rate : +t.rate, unit = (pk && pk.rateUnit) || t.rateUnit || 'person', hours = +(pk && pk.durationHours) || +t.durationHours || 1;
@@ -1624,9 +1771,13 @@ var Pricing = {
     var promoOff = list - Pricing.off(list, pr);
     if (deal && deal.amount > promoOff + 0.004) pr = 0; else deal = null;
     /* add-ons guests can buy (GoPro, hotel pickup…): per booking or per guest; no promo on add-ons */
-    var al = [], at = 0; (Array.isArray(l.adds) ? l.adds : []).forEach(function (id) { var a = ((t.addons) || []).filter(function (x) { return x.id === id; })[0]; if (!a || al.some(function (x) { return x.id === id; })) return; var q = a.per === 'person' ? guests : 1, tt = Math.round(a.price * q * 100) / 100; at += tt; al.push({ id: a.id, name: a.name, price: a.price, per: a.per, qty: q, total: tt }); });
+    /* pick-up from an area the operator serves (its fee is per booking, no promo on it); some activities are pick-up only */
+    var M = t.meeting || {}, areas = (M.mode === 'pickup' || M.mode === 'both') ? ((M.pickup || {}).areas || []) : [], pu = null;
+    if (l.pickup) { pu = areas.filter(function (a) { return a.name === l.pickup; })[0] || null; if (!pu) return { error: 'Choose one of the pick-up areas.' }; }
+    else if (M.mode === 'pickup' && areas.length) return { error: 'Choose your pick-up area.' };
+    var al = [], at = pu ? +pu.fee || 0 : 0; (Array.isArray(l.adds) ? l.adds : []).forEach(function (id) { var a = ((t.addons) || []).filter(function (x) { return x.id === id; })[0]; if (!a || al.some(function (x) { return x.id === id; })) return; var q = a.per === 'person' ? guests : 1, tt = Math.round(a.price * q * 100) / 100; at += tt; al.push({ id: a.id, name: a.name, price: a.price, per: a.per, qty: q, total: tt }); });
     return { ok: true, type: 'tour', bizId: t.bizId, itemId: t.id, label: t.name + (pk ? ' · ' + pk.name : ''), pkg: pk ? pk.id : '', pkgName: pk ? pk.name : '', category: t.category || 'tour', start: start, end: Pricing.addMin(start, Math.max(30, hours * 60)), date: l.date, time: time,
-      pax: pax, guests: guests, tix: tl, addons: al, addTotal: Math.round(at * 100) / 100, rate: rate, rateUnit: unit, promoPct: pr, listTotal: Math.round((list + at) * 100) / 100, total: Math.round(((deal ? list - deal.amount : Pricing.off(list, pr)) + at) * 100) / 100, deal: deal, season: sn ? { name: sn.name, pct: +sn.pct } : null, deposit: +t.deposit || 0 };
+      pax: pax, guests: guests, tix: tl, addons: al, addTotal: Math.round(at * 100) / 100, pickup: pu ? { name: pu.name, fee: +pu.fee || 0 } : null, confirm: String(((pk || t).confirm) || 'instant'), rate: rate, rateUnit: unit, promoPct: pr, listTotal: Math.round((list + at) * 100) / 100, total: Math.round(((deal ? list - deal.amount : Pricing.off(list, pr)) + at) * 100) / 100, deal: deal, season: sn ? { name: sn.name, pct: +sn.pct } : null, deposit: +t.deposit || 0 };
   },
 
   /* Booking (stays + rentals): sum of lines; downpayment % due now; security deposits paid at pick-up */
@@ -2172,6 +2323,192 @@ var Rules = {
 };
 /* ===== END RULES ===== */
 
+/* ===== Cancellation policy engine (Stays + Things to do): one place for refunds, policy text, timelines and badges =====
+   Shared by the server and the browser. All times are Asia/Manila (UTC+8, no daylight saving).
+   A policy is { preset: 'flexible' | 'moderate' | 'firm' | 'nonrefundable' | 'custom', tiers?: [{ hoursBefore, refundPct }], alwaysRefund?: ['cleaning'] }.
+   Every value in POLICY_CONFIG is a default to confirm with the business owner (TODO: confirm). */
+var POLICY_CONFIG = {
+  /* TODO: confirm all preset values */
+  stay: {
+    flexible: { name: 'Flexible', tiers: [{ hoursBefore: 24, refundPct: 100 }], afterKeepNights: 1 },              /* after that, the first night is not refunded */
+    moderate: { name: 'Moderate', tiers: [{ hoursBefore: 120, refundPct: 100 }, { hoursBefore: 0, refundPct: 50 }] },
+    firm: { name: 'Firm', tiers: [{ hoursBefore: 336, refundPct: 100 }, { hoursBefore: 168, refundPct: 50 }] },
+    nonrefundable: { name: 'Non-refundable', tiers: [], discountPct: 0 }   /* TODO: confirm an optional discount (e.g. 10%) for non-refundable stays: comes with the pricing step */
+  },
+  tour: {
+    flexible: { name: 'Flexible', tiers: [{ hoursBefore: 24, refundPct: 100 }] },
+    moderate: { name: 'Moderate', tiers: [{ hoursBefore: 72, refundPct: 100 }, { hoursBefore: 24, refundPct: 50 }] },
+    firm: { name: 'Firm', tiers: [{ hoursBefore: 168, refundPct: 100 }] },
+    nonrefundable: { name: 'Non-refundable', tiers: [] }
+  },
+  grace: { hours: 24, minDaysAway: 7 },   /* TODO: confirm: full refund within 24h of booking if the start is 7+ days away */
+  maxCustomTiers: 6
+};
+var Policy = {
+  PRESETS: ['flexible', 'moderate', 'firm', 'nonrefundable', 'custom'],
+  H: 36e5,
+  /* a policy object → the full rule set used for calculations */
+  resolve: function (kind, pol) {
+    kind = kind === 'tour' ? 'tour' : 'stay'; pol = pol || {};
+    if (pol.snapshot) return { kind: pol.kind || kind, preset: pol.preset, name: pol.name, tiers: (pol.tiers || []).slice(), alwaysRefund: (pol.alwaysRefund || []).slice(), afterKeepNights: pol.afterKeepNights || 0, discountPct: 0 };   /* a booking's saved copy */ var p = pol.preset === 'strict' ? 'firm' : pol.preset, C = POLICY_CONFIG[kind];
+    if (p === 'custom') return { kind: kind, preset: 'custom', name: pol.name || 'Custom', tiers: Policy.cleanTiers(pol.tiers), alwaysRefund: (pol.alwaysRefund || []).slice(0, 5), afterKeepNights: 0 };
+    var b = C[p] || C.moderate; return { kind: kind, preset: C[p] ? p : 'moderate', name: b.name, tiers: b.tiers.slice(), alwaysRefund: (pol.alwaysRefund || []).slice(0, 5), afterKeepNights: b.afterKeepNights || 0, discountPct: b.discountPct || 0 };
+  },
+  cleanTiers: function (T) { var out = (Array.isArray(T) ? T : []).map(function (t) { return { hoursBefore: Math.max(0, Math.min(24 * 90, Math.round(+t.hoursBefore || 0))), refundPct: Math.max(0, Math.min(100, Math.round(+t.refundPct || 0))) }; });
+    out.sort(function (a, b) { return b.hoursBefore - a.hoursBefore; }); return out.filter(function (t, i) { return i === 0 || t.hoursBefore !== out[i - 1].hoursBefore; }).slice(0, POLICY_CONFIG.maxCustomTiers); },
+  /* '' when a custom policy is fine, else what to fix */
+  check: function (pol) { if (!pol || Policy.PRESETS.indexOf(pol.preset) < 0) return 'Choose a cancellation policy.'; if (pol.preset !== 'custom') return '';
+    var T = Policy.cleanTiers(pol.tiers); if (!T.length) return 'Add at least one refund rule.';
+    for (var i = 1; i < T.length; i++) if (T[i].refundPct > T[i - 1].refundPct) return 'A refund can only stay the same or go down closer to the start.'; return ''; },
+  /* "2026-12-20" + "2:00 PM" (or "14:00") → ISO time in Manila */
+  at: function (date, time) { var m = /^(\d{1,2}):(\d{2})\s*(AM|PM|NN|MN)?$/i.exec(String(time || '14:00').trim()), h = m ? +m[1] : 14, mi = m ? +m[2] : 0, ap = m && m[3] ? m[3].toUpperCase() : '';
+    if (ap === 'PM' && h < 12) h += 12; if (ap === 'AM' && h === 12) h = 0; if (ap === 'MN') h = 0; return new Date(Date.parse(String(date).slice(0, 10) + 'T00:00:00+08:00') + (h * 60 + mi) * 6e4).toISOString(); },
+  /* the refund for a cancellation.
+     o: { start: ISO, bookedAt: ISO, total, nights, fees: { cleaning: 0 } }   opt: { weather, byMerchant } */
+  refundFor: function (kind, pol, o, cancelAt, opt) {
+    var R = Policy.resolve(kind, pol), total = Math.max(0, +o.total || 0), now = Date.parse(cancelAt || new Date().toISOString()), start = Date.parse(o.start), booked = Date.parse(o.bookedAt || o.start); opt = opt || {};
+    var full = function (why) { return { pct: 100, amount: Policy.r2(total), rule: why, full: true }; };
+    if (opt.weather) return full('weather');
+    if (opt.byMerchant) return full('merchant');
+    if (now >= start) return { pct: 0, amount: 0, rule: 'started' };
+    var G = POLICY_CONFIG.grace; if (now - booked <= G.hours * Policy.H && start - booked >= G.minDaysAway * 24 * Policy.H) return full('grace');
+    var hrs = (start - now) / Policy.H, keep = 0, pct = 0, rule = 'none';
+    for (var i = 0; i < R.tiers.length; i++) if (hrs >= R.tiers[i].hoursBefore) { pct = R.tiers[i].refundPct; rule = 'tier' + i; break; }
+    var fees = 0; (R.alwaysRefund || []).forEach(function (k) { fees += Math.max(0, +((o.fees || {})[k]) || 0); });
+    var base = Math.max(0, total - fees), amount;
+    if (rule === 'none' && R.afterKeepNights && o.nights > 0) { keep = Math.min(base, base / o.nights * R.afterKeepNights); amount = base - keep; pct = base ? Math.round(amount / base * 100) : 0; rule = 'firstNight'; }
+    else amount = base * pct / 100;
+    return { pct: pct, amount: Policy.r2(amount + fees), rule: rule, full: pct === 100 };
+  },
+  r2: function (n) { return Math.round(n * 100) / 100; },
+  /* when the bookings happen in Manila: "Dec 20, 2:00 PM" */
+  fmt: function (iso) { var d = new Date(Date.parse(iso) + 8 * Policy.H), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], h = d.getUTCHours(), mi = ('0' + d.getUTCMinutes()).slice(-2);
+    return M[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + (h % 12 || 12) + ':' + mi + (h < 12 ? ' AM' : ' PM'); },
+  /* dated steps for the chosen dates: [{ until: ISO | null, pct, text }] (null = until the start) */
+  timeline: function (kind, pol, startIso, bookedAt) {
+    var R = Policy.resolve(kind, pol), start = Date.parse(startIso), out = [], now = Date.parse(bookedAt || new Date().toISOString());
+    R.tiers.forEach(function (t, i) { var until = new Date(start - t.hoursBefore * Policy.H).toISOString(); if (Date.parse(until) <= now && i < R.tiers.length - 1) return;
+      out.push({ until: t.hoursBefore ? until : null, pct: t.refundPct, text: (t.refundPct === 100 ? 'Free cancellation' : t.refundPct + '% refund') + (t.hoursBefore ? ' before ' + Policy.fmt(until) : ' until the start') }); });
+    var last = R.tiers.length ? R.tiers[R.tiers.length - 1] : null;
+    if (!R.tiers.length) out.push({ until: null, pct: 0, text: 'Non-refundable' });
+    else if (last.hoursBefore > 0) out.push({ until: null, pct: 0, text: R.afterKeepNights ? 'After that, the first night is not refunded' : 'No refund after ' + Policy.fmt(new Date(start - last.hoursBefore * Policy.H).toISOString()) });
+    return out;
+  },
+  /* one line for cards and checkout */
+  badge: function (kind, pol) { var R = Policy.resolve(kind, pol); return !R.tiers.length ? 'Non-refundable' : R.tiers[0].refundPct === 100 ? 'Free cancellation' : 'Partial refund'; },
+  /* the policy in words, without dates */
+  text: function (kind, pol) {
+    var R = Policy.resolve(kind, pol), u = function (h) { return h >= 48 && h % 24 === 0 ? (h / 24) + ' days' : h + ' hours'; }, when = kind === 'stay' ? 'check-in' : 'the start';
+    if (!R.tiers.length) return 'Non-refundable: no refund if you cancel.' + (R.discountPct ? ' This rate is ' + R.discountPct + '% cheaper.' : '');
+    var parts = R.tiers.map(function (t, i) { return (t.refundPct === 100 ? 'Full refund' : t.refundPct + '% refund') + (t.hoursBefore ? ' up to ' + u(t.hoursBefore) + ' before ' + when : ' after that'); });
+    var last = R.tiers[R.tiers.length - 1]; if (last.hoursBefore > 0) parts.push(R.afterKeepNights ? 'After that, the first night is not refunded' : 'No refund after that');
+    return parts.join('. ') + '.';
+  },
+  /* the copy kept on a booking, so later edits never change it */
+  snapshot: function (kind, pol, at) { var R = Policy.resolve(kind, pol); return { snapshot: true, kind: R.kind, preset: R.preset, name: R.name, tiers: R.tiers, alwaysRefund: R.alwaysRefund, afterKeepNights: R.afterKeepNights, grace: POLICY_CONFIG.grace, weatherRule: 'free move or full refund', text: Policy.text(kind, pol), at: at || new Date().toISOString() }; },
+  /* which policy applies to a listing (and package) */
+  /* a stay uses its own policy, or the business default ("use: default") */
+  ofStay: function (st, z) { var p = (st && st.policy) || { use: 'default' }; if (p.use !== 'default') return p; var d = z && z.defaults && z.defaults.stayPolicy; return d ? (typeof d === 'string' ? { preset: d } : d) : { preset: 'moderate' }; },
+  ofTour: function (t, pkgId) { var p = pkgId && t && (t.packages || []).filter(function (x) { return x.id === pkgId; })[0]; return (p && p.policy) || (t && t.policy) || { preset: 'moderate' }; }
+};
+
+/* ===== Listing settings v2 (Stays and Things to do): the shape every per-listing setting lives in =====
+   Shared by the server and the browser (like rules.js). migrate() upgrades a catalog in place on every load:
+   it only ADDS fields (old fields stay, so older screens keep working) and it is idempotent (v: 2 marks done).
+   Nothing here is saved by itself: the upgraded shape is written the next time the catalog is saved. */
+var Listings = {
+  V: 2,
+  /* amenity groups (stays): [key, English label]; the traveller page groups them the same way */
+  AMEN: [['Essentials', [['wifi', 'Wi-Fi'], ['aircon', 'Air-conditioning'], ['fan', 'Electric fan'], ['hotshower', 'Hot shower'], ['kitchen', 'Kitchen'], ['fridge', 'Refrigerator'], ['linens', 'Towels and bed sheets'], ['toiletries', 'Toiletries'], ['tv', 'TV'], ['workspace', 'Work desk']]],
+    ['Standout', [['pool', 'Swimming pool'], ['seaview', 'Sea view'], ['garden', 'Garden'], ['bbq', 'Grill / BBQ area'], ['hammock', 'Hammock'], ['balcony', 'Balcony or terrace'], ['breakfast', 'Breakfast included']]],
+    ['Island living', [['beachfront', 'Beachfront'], ['generator', 'Backup power / generator'], ['watertank', 'Water tank (water during interruptions)'], ['boattransfer', 'Boat transfer can be arranged'], ['pickup', 'Port pick-up'], ['parking', 'Free parking'], ['pets', 'Pets allowed']]]],
+  SAFETY: [['smokealarm', 'Smoke alarm'], ['extinguisher', 'Fire extinguisher'], ['firstaid', 'First aid kit'], ['coalarm', 'Carbon monoxide alarm']],
+  SAFETY_NOTES: [['water', 'Near water with no lifeguard'], ['heights', 'Heights without railings'], ['pool', 'Pool without a gate or lock'], ['animals', 'Pets or farm animals on the property'], ['cameras', 'Security cameras outside']],
+  ROOMS: ['Bedroom', 'Bathroom', 'Living area', 'Kitchen', 'Exterior', 'View', 'Pool', 'Other'],
+  BEDS: [['double', 'Double'], ['queen', 'Queen'], ['king', 'King'], ['single', 'Single'], ['bunk', 'Bunk bed'], ['sofa', 'Sofa bed'], ['floor', 'Floor mattress']],
+  amenLabel: function (k) { for (var i = 0; i < Listings.AMEN.length; i++) for (var j = 0; j < Listings.AMEN[i][1].length; j++) if (Listings.AMEN[i][1][j][0] === k) return Listings.AMEN[i][1][j][1]; return ''; },
+  /* Things to do */
+  ACT_TYPES: [['island', 'Island hopping'], ['snorkel', 'Snorkeling'], ['dive', 'Diving'], ['hike', 'Hiking & trekking'], ['kayak', 'Kayak & paddleboard'], ['food', 'Food & culture'], ['heritage', 'Heritage & town tour'], ['waterfalls', 'Waterfalls & caves'], ['fishing', 'Fishing'], ['wellness', 'Wellness & massage'], ['workshop', 'Class or workshop'], ['transfer', 'Transfer'], ['other', 'Other']],
+  DIFFICULTY: [['easy', 'Easy: for everyone'], ['moderate', 'Moderate: some walking or swimming'], ['hard', 'Challenging: good fitness needed']],
+  TIX_KINDS: [['adult', 'Adult'], ['child', 'Child'], ['senior', 'Senior'], ['pwd', 'PWD'], ['infant', 'Infant'], ['other', 'Other']],
+  STOP_TYPES: [['pickup', 'Pick-up'], ['travel', 'Travel'], ['activity', 'Activity'], ['swim', 'Swim & snorkel'], ['sight', 'Sightseeing'], ['meal', 'Meal'], ['free', 'Free time'], ['dropoff', 'Drop-off']],
+  INC: [['boat', 'Boat'], ['guide', 'Local guide'], ['vest', 'Life vest'], ['snorkel', 'Snorkel gear'], ['lunch', 'Lunch'], ['snacks', 'Snacks & drinks'], ['water', 'Drinking water'], ['fees', 'Entrance & environmental fees'], ['pickup', 'Hotel pick-up'], ['insurance', 'Insurance'], ['photos', 'Photos'], ['dryBag', 'Dry bag']],
+  BRING: [['swimwear', 'Swimwear'], ['towel', 'Towel'], ['sunscreen', 'Reef-safe sunscreen'], ['hat', 'Hat & sunglasses'], ['cash', 'Cash for small purchases'], ['id', 'Valid ID'], ['shoes', 'Water shoes'], ['change', 'Change of clothes'], ['meds', 'Personal medicine']],
+  NOT_FOR: [['pregnant', 'Pregnant travellers'], ['back', 'People with back problems'], ['heart', 'People with heart problems'], ['mobility', 'Wheelchair users'], ['noswim', 'People who cannot swim'], ['under5', 'Children under 5']],
+  CERTS: [['dot', 'DOT accredited'], ['marina', 'MARINA boat permit'], ['pcg', 'Coast Guard cleared'], ['lgu', 'LGU tourism permit'], ['padi', 'PADI / SSI dive centre'], ['redcross', 'Red Cross first-aid trained']],
+  label: function (L, k) { for (var i = 0; i < L.length; i++) if (L[i][0] === k) return L[i][1]; return ''; },
+  STAY_RULE_KEYS: { nosmoking: 'smoking', nopets: 'pets', noparties: 'events' },
+  /* business defaults a listing uses unless it has its own (decision: cancellation policy is set per listing / per package) */
+  bizDefaults: function (z) {
+    var d = Object.assign({ checkinFrom: '2:00 PM', checkinTo: '', checkout: '12:00 NN', minNights: 1, stayPolicy: 'moderate', tourPolicy: 'moderate' }, (z && z.defaults) || {});
+    if (z && z.cancelPolicy && !(z.defaults && z.defaults.tourPolicy)) d.tourPolicy = z.cancelPolicy === 'strict' ? 'firm' : z.cancelPolicy;   /* old Strict = new Firm */
+    return d;
+  },
+  policyRef: function (old) { return { preset: old === 'strict' ? 'firm' : (['flexible', 'moderate', 'firm', 'nonrefundable'].indexOf(old) >= 0 ? old : 'moderate') }; },
+  stay: function (st, z) {
+    if (st.v >= Listings.V) return false;
+    var D = Listings.bizDefaults(z), keys = st.ruleKeys || [], rulesText = String(st.houseRules || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+    st.text = st.text || { space: '', access: '', notes: '' };
+    st.property = st.property || { kind: st.propertyType === 'Room' || st.propertyType === 'Hostel bed' ? (st.propertyType === 'Hostel bed' ? 'shared' : 'private') : 'entire', floors: '', yearBuilt: '' };
+    st.pricing = st.pricing || { weekend: '', weekendDays: ['fri', 'sat'], extraGuestFee: '', extraAfter: '', cleaningFee: '', weeklyPct: '', monthlyPct: '', earlyBird: null, lastMinute: null, dates: {} };
+    st.avail = st.avail || { minNights: D.minNights, maxNights: '', noticeDays: 0, prepNights: 0, windowMonths: '', checkinDays: [] };   /* no booking window until the host sets one (old listings keep working) */
+    st.booking = st.booking || { mode: st.instantBook === false ? 'request' : 'instant', needPhone: true, needId: true };
+    st.rules = st.rules || { pets: keys.indexOf('nopets') >= 0 ? 'no' : '', events: keys.indexOf('noparties') >= 0 ? 'no' : '', smoking: keys.indexOf('nosmoking') >= 0 ? 'no' : '', quiet: keys.indexOf('quiet') >= 0 ? { from: '22:00', to: '06:00' } : null,
+      visitors: '', photography: '', custom: rulesText.filter(function (x) { return !/^(No smoking inside|No pets|No parties or events|Quiet hours 10 PM to 6 AM)$/.test(x); }), checkinFrom: st.checkInTime || D.checkinFrom, checkinTo: D.checkinTo, checkout: st.checkOutTime || D.checkout };
+    st.safety = st.safety || { devices: [], notes: [], cameras: '' };
+    st.access = st.access || { stepFree: false, wideDoors: false, groundFloor: false, accessibleBath: false, photos: [] };
+    st.place = st.place || { barangay: '', lat: null, lng: null, exactAfterBooking: true, gettingAround: '' };
+    st.photosByRoom = st.photosByRoom || [];
+    st.policy = st.policy || { use: 'default' };   /* follows the business default until the merchant picks one for this listing */
+    st.listing = st.listing || (st.state === 'hidden' ? 'unlisted' : 'listed');
+    st.v = Listings.V; return true;
+  },
+  tour: function (t, z) {
+    if (t.v >= Listings.V) return false;
+    var D = Listings.bizDefaults(z), pol = z && z.cancelPolicy ? Listings.policyRef(z.cancelPolicy) : { preset: D.tourPolicy };
+    /* a schedule only holds what differs from the main activity: no days = every day, no times = the main start times, no seats = the main seats,
+       no cut-off / booking window = the business's tour rules */
+    var sched = function () { return { days: [], times: [], seats: '', cutoffH: '', aheadM: '', blackout: [] }; };
+    t.activityType = t.activityType || ''; t.difficulty = t.difficulty || ''; t.groupType = t.groupType || (t.rateUnit === 'group' ? 'private' : 'joiner');
+    var lines = function (x) { return Array.isArray(x) ? x.slice() : String(x || '').split('\n').map(function (y) { return y.trim(); }).filter(Boolean); };
+    t.highlightList = t.highlightList || lines(t.highlights); t.video = t.video || '';
+    /* itinerary stops: keep {time, text} for older screens, add the v2 fields */
+    t.itinerary = (t.itinerary || []).map(function (s, i) { return Object.assign({ id: 'st' + (i + 1), type: 'activity', title: s.text || s.title || '', durationMin: '', desc: '', photo: '' }, s, { text: s.text || s.title || '' }); });
+    t.inclusions = t.inclusions || { inc: [], exc: [], custom: [], incText: lines(t.includes), excText: lines(t.excludes) };
+    t.meeting = t.meeting || { mode: 'point', point: { text: t.location || '', lat: t.meetAt ? t.meetAt.lat : null, lng: t.meetAt ? t.meetAt.lng : null, photo: '' }, pickup: { areas: [], window: '' } };
+    t.know = t.know || { bring: t.bring ? String(t.bring).split(/,\s*/).filter(Boolean) : [], notFor: [], ageMin: '', ageMax: '' };
+    t.confirm = t.confirm || 'instant'; t.voucher = t.voucher || 'qr'; t.checkinText = t.checkinText || ''; t.faqs = t.faqs || [];
+    t.safety = t.safety || { vests: false, capacity: '', marina: false, certs: [], firstAid: false };
+    /* the stand-alone option and every package get their own schedule and their own cancellation policy (copied from the business) */
+    t.policy = t.policy || Object.assign({}, pol); t.schedule = t.schedule || sched(); t.reschedule = t.reschedule || { untilH: 24 };
+    (t.packages || []).forEach(function (p) { if (!p.policy) p.policy = Object.assign({}, pol); if (!p.schedule) p.schedule = sched(); if (!p.confirm) p.confirm = t.confirm; if (p.minPax == null) p.minPax = t.minPax || 1; if (!p.reschedule) p.reschedule = { untilH: 24 }; });
+    t.listing = t.listing || (t.state === 'hidden' ? 'unlisted' : 'listed');
+    t.v = Listings.V; return true;
+  },
+  /* a paused listing comes back by itself on its date (Manila) */
+  tick: function (cat, today) { (cat.stays || []).concat(cat.tours || []).forEach(function (it) { if (it.listing === 'paused' && it.pausedUntil && it.pausedUntil <= today) { it.listing = 'listed'; delete it.pausedUntil; it.active = true; } }); },
+  /* how complete a listing is, and the next thing to add */
+  completeness: function (kind, it) {
+    var C = kind === 'stay' ? [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 5 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 5],
+        ['price', 'Set the nightly price', +it.rate > 0], ['guests', 'Set how many guests can stay', +it.maxGuests > 0], ['amen', 'Choose amenities', !!String(it.amenities || '').trim()],
+        ['rules', 'Add house rules', !!(it.rules && ((it.rules.custom || []).length || it.rules.smoking || it.rules.pets || it.rules.events || it.rules.quiet)) || !!String(it.houseRules || '').trim()],
+        ['space', 'Describe the space', !!(it.text && String(it.text.space || '').trim())], ['policy', 'Choose a cancellation policy', !!it.policy], ['safety', 'Add guest safety details', !!(it.safety && ((it.safety.devices || []).length || (it.safety.notes || []).length))]]
+      : [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 3 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 3], ['price', 'Set a price', +it.rate > 0],
+        ['times', 'Add start times', !!String(it.times || '').trim()], ['highlights', 'Add 3 highlights', (it.highlightList || []).length >= 3], ['itinerary', 'Add the itinerary', (it.itinerary || []).length >= 2],
+        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && (it.inclusions.inc || []).length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1]];
+    var done = C.filter(function (c) { return c[2]; }).length, next = C.filter(function (c) { return !c[2]; })[0];
+    return { pct: Math.round(100 * done / C.length), next: next ? next[1] : '', missing: C.filter(function (c) { return !c[2]; }).map(function (c) { return c[0]; }) };
+  },
+  /* upgrade a whole catalog; returns how many listings changed */
+  migrate: function (cat) {
+    if (!cat) return 0; var n = 0, B = {}; (cat.businesses || []).forEach(function (z) { B[z.id] = z; });
+    (cat.businesses || []).forEach(function (z) { if (!z.defaults) { z.defaults = Listings.bizDefaults(z); n++; } });
+    (cat.stays || []).forEach(function (st) { if (Listings.stay(st, B[st.bizId])) n++; });
+    (cat.tours || []).forEach(function (t) { if (Listings.tour(t, B[t.bizId])) n++; });
+    return n;
+  }
+};
+
 </script>
 <script>
 /* ===== CORE BACKEND — one implementation, used by demo mode (browser) and by the Vercel + Supabase API ===== */
@@ -2190,7 +2527,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261213154123';
+var BUILD_ID = '20261214024019';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2204,7 +2541,13 @@ function createCore(env) {
   function low(e) { return String(e || '').trim().toLowerCase(); }
   function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); c = Pricing.norm(c); if (c) await invDaily(c); return c; }
+  async function catalog(required) { var c = (await env.db.kvGet('catalog')) || (env.demo ? clone(env.defaultCatalog) : null); if (!c && required) err('Bookings are not open yet. (Super Admin: open Listings & rates and tap Save once.)'); if (c) await backupBeforeV2(c); c = Pricing.norm(c); if (c) await invDaily(c); return c; }
+  /* listing settings v2: before the first upgrade can be saved, keep one untouched copy of the catalog (kv 'catalog_backup_v2', written once) */
+  async function backupBeforeV2(c) {
+    var old = (c.stays || []).concat(c.tours || []).some(function (x) { return !(x.v >= 2); }) || (c.businesses || []).some(function (z) { return !z.defaults; });
+    if (!old || (await env.db.kvGet('catalog_backup_v2'))) return;
+    await env.db.kvPut('catalog_backup_v2', { at: now(), note: 'Catalog as it was before listing settings v2. To restore: copy catalog into kv "catalog".', catalog: clone(c) });
+  }
   /* ===== inventory: stock counts, low-stock alerts, the morning reset ===== */
   var counted = function (it) { return !!it && it.stock != null && it.stock !== ''; };
   function qtyBy(lines, sign) { var m = {}; (lines || []).forEach(function (l) { if (l.itemId) m[l.itemId] = (m[l.itemId] || 0) + (sign || 1) * (+l.qty || 0); }); return m; }
@@ -2626,6 +2969,13 @@ function createCore(env) {
       b.cashCollected = { amount: Rules.r2(+amount), expected: exp, by: who.name || who.email, role: who.role, at: now() };
       if (Rules.r2(+amount) !== exp) note = (note ? note + ' · ' : '') + 'Cash received P' + Rules.r2(+amount) + ' (expected P' + exp + ')';
     }
+    var tourOk = '';   /* pay first, operator confirms (things to do) */
+    if (b.kind === 'tour' && b.confirmWithin && !b.opConfirmedAt) {
+      if (status === 'Payment Confirmed' && !b.confirmBy) { b.confirmBy = confirmDeadline(b, now()); tourOk = 'wait'; }
+      else if (status === 'Accepted' && b.confirmBy) { b.opConfirmedAt = now(); tourOk = 'ok'; }
+      else if (status === 'Checked In' && b.confirmBy) b.opConfirmedAt = now();
+    }
+    var paidBefore = b.payStatus === 'Paid';
     b.status = status; b.payStatus = Rules.payStatusFor(b, status);
     var lapsed = false; if (b.change && ['pending', 'awaiting_payment'].indexOf(b.change.status) >= 0 && !canEditItems(b)) { if (b.change.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(b.change.hitpayId); b.change.status = 'expired'; lapsed = Rules.EXCEPTIONS.indexOf(status) < 0; }
     if (status === 'Completed') { await awardPoints(b, cat0); await awardStamps(b, cat0); }
@@ -2658,6 +3008,19 @@ function createCore(env) {
     if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Approved by ' + approver(b) + ': pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your stay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
     if (((b.kind === 'rental' && ['Payment Confirmed', 'Order Picked Up', 'Returned', 'Completed'].indexOf(status) >= 0) || (b.kind === 'stay' && status === 'Payment Confirmed')) && prev !== status) { try { await sweepSched(true); } catch (x) { console.error('rental messages', x.message); } }   /* the shop's confirmation / return / thank-you messages go out right away */
+    if (tourOk === 'wait') { var dl = Policy.fmt(b.confirmBy);
+      await event('booking', b.ref + ': payment received. ' + bn + ' confirms your booking by ' + dl + '. If they don\'t, it is cancelled and fully refunded automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Payment received - waiting for ' + bn + ' to confirm ' + b.ref,
+        'Hi ' + (b.customer.name || '') + ', we received your payment.\n\n' + summary(b) + '\n\n' + bn + ' confirms your booking by ' + dl + '. If they don\'t, it is cancelled and you get a full refund automatically.', '');
+      await event('booking', b.ref + ': confirm this booking by ' + dl + ' (paid). Not confirmed in time = cancelled with a full refund.', ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'Confirm by ' + dl + ': ' + b.ref + ' (' + (b.customer.name || '') + ')',
+        (b.customer.name || '') + ' booked and paid.\n\n' + summary(b) + '\n\nOpen the Merchant app and tap Confirm (or Decline) by ' + dl + '. If you don\'t, the booking is cancelled and the guest is refunded in full.', ''); }
+    if (tourOk === 'ok') await event('booking', b.ref + ': ' + bn + ' confirmed your booking. See you there!', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Booking confirmed - ' + b.ref, 'Hi ' + (b.customer.name || '') + ', ' + bn + ' confirmed your booking.\n\n' + summary(b) + '\n\nYour ticket is in the app: My bookings > ' + b.ref + '.', '');
+    /* the operator / host cancels or declines a paid stay or activity: always a full refund, and it is noted on the business */
+    if ((status === 'Cancelled' || status === 'Rejected') && paidBefore && (b.kind === 'stay' || b.kind === 'tour') && (who.role === 'manager' || who.role === 'staff')) {
+      b = await fullRefundReq(b.ref, (status === 'Rejected' ? 'Declined' : 'Cancelled') + ' by ' + bn + ': full refund');
+      var cz = await catalog(true), zz = biz(cz, b.bizId); if (zz) { zz.merchantCancels = (zz.merchantCancels || []).concat([{ ref: b.ref, at: now(), status: status }]).slice(-50); await env.db.kvPut('catalog', cz); }
+      await event('booking', b.ref + ': ' + bn + ' ' + (status === 'Rejected' ? 'declined' : 'cancelled') + ' your booking. You get a full refund of P' + ((b.refund && b.refund.requested) ? b.refund.requested.amount : 0) + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Booking ' + (status === 'Rejected' ? 'declined' : 'cancelled') + ' - full refund (' + b.ref + ')',
+        'Hi ' + (b.customer.name || '') + ', ' + bn + ' ' + (status === 'Rejected' ? 'declined' : 'cancelled') + ' your booking ' + b.ref + (note ? ' (' + note + ')' : '') + '.\n\nYou get a full refund of P' + ((b.refund && b.refund.requested) ? b.refund.requested.amount : 0) + ' to the account you paid with, usually within 1-7 days.', '');
+      return b; }
     if (status === 'Cancelled' || status === 'Rejected') return (await autoRefund(b)) || b;
     if (b.kind === 'food' && (status === 'New' || status === 'Payment Confirmed')) { var aa = await autoAccept(b); if (aa) return aa; }
     return b;
@@ -2668,6 +3031,28 @@ function createCore(env) {
     if (Rules.allowed(b, { role: 'super' }).indexOf('Accepted') < 0) return null;
     try { return await setStatus({ role: 'system', name: 'Auto-accept', email: '' }, b.ref, 'Accepted', 'Accepted automatically (store setting)'); } catch (x) { return null; }
   }
+  /* a copy of the cancellation policy (and, for stays, check-in times and house rules) kept on the booking: later edits never change it */
+  /* the business's tour rules, with the package's (or stand-alone option's) own cut-off and booking window when it has them */
+  function tourRulesFor(cat, z, l) { var TR = Rules.tourRules(z), t = Pricing.find(cat.tours, l.itemId), o = t ? (l.pkg ? Pricing.tourPkg(t, l.pkg) : t) : null, S = (o && o.schedule) || {};
+    if (S.cutoffH !== '' && S.cutoffH != null && !isNaN(+S.cutoffH)) TR.cutoffH = +S.cutoffH; if (S.aheadM !== '' && S.aheadM != null && !isNaN(+S.aheadM)) TR.aheadM = +S.aheadM; return TR; }
+  function policySnap(cat, b, at) {
+    var l = (b.lines || [])[0] || {};
+    if (b.kind === 'stay') { var st = Pricing.find(cat.stays, l.itemId); if (!st) return; b.policySnapshot = Policy.snapshot('stay', Policy.ofStay(st, biz(cat, b.bizId)), at);
+      var R = st.rules || {}; b.rulesSnapshot = { checkinFrom: R.checkinFrom || st.checkInTime || '', checkinTo: R.checkinTo || '', checkout: R.checkout || st.checkOutTime || '', houseRules: st.houseRules || '', custom: (R.custom || []).slice(0, 20) }; }
+    if (b.kind === 'tour') { var t = Pricing.find(cat.tours, l.itemId); if (!t) return; b.policySnapshot = Policy.snapshot('tour', Policy.ofTour(t, l.pkg), at);
+      var o = (l.pkg && Pricing.tourPkg(t, l.pkg)) || t, H = Pricing.tourConfirmH(cat, l); if (H && !b.request) b.confirmWithin = H;
+      if (o.reschedule && o.reschedule.untilH != null) b.reschedH = +o.reschedule.untilH; }
+  }
+  /* pay first, the operator confirms: the deadline is 24 / 48 hours after payment, but at the latest 2 hours before the start
+     (and never less than 1 hour after payment). TODO: confirm the 2-hour margin */
+  function confirmDeadline(b, paidAt) { var l = (b.lines || [])[0] || {}, p0 = Date.parse(paidAt), st = Date.parse(String(l.start) + ':00+08:00') - 2 * 36e5;
+    return new Date(Math.max(p0 + 36e5, Math.min(p0 + b.confirmWithin * 36e5, st))).toISOString(); }
+  /* a full refund of what was paid, to be sent by the Tara Romblon team (Super Admin > Orders & bookings) */
+  async function fullRefundReq(ref, why) { var b = await getB(ref), info = Rules.refundInfo(b); if (!info || info.full || !(info.left > 0) || (b.refund && b.refund.requested)) return b;
+    b.refund = b.refund || {}; b.refund.requested = { amount: info.left, reason: why, by: 'Automatic', at: now() }; b.updated = now(); await env.db.put(T.book, b);
+    await event('refund', b.ref + ': full refund of P' + info.left + ' to send (' + why + ')', ['super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): ' + why + '. Send P' + info.left + ' (' + b.payMethod + ') in Super Admin > Orders & bookings.', '');
+    return b; }
+  function dayPlus(d, n) { var x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) + String(d).slice(10); }
   async function createBooking(who, p) {
     var me = who.rec, cat = await catalog(true), st = settings(cat);
     if (!me.name || !me.phone) err('Please complete your profile first.');
@@ -2710,8 +3095,8 @@ function createCore(env) {
       var hasRental = all.lines.some(function (l) { return l.type === 'rental'; });
       if (hasRental && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');
       /* stays that need the host's approval, and every rental (the shop checks the driver's license), are sent as a request first (no payment yet) */
-      var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; if (l.type === 'tour') return !Rules.tourRules(biz(cat, l.bizId)).instant; var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
-      var tourReq = all.lines.some(function (l) { return l.type === 'tour' && !Rules.tourRules(biz(cat, l.bizId)).instant; });
+      var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; if (l.type === 'tour') return Pricing.tourNeedsOk(cat, l); var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
+      var tourReq = all.lines.some(function (l) { return l.type === 'tour' && Pricing.tourNeedsOk(cat, l); });
       if (needAppr && !p.request && tourReq && !hasRental) err('NEEDS_REQUEST: ' + bizName(cat, all.lines.filter(function (l) { return l.type === 'tour'; })[0].bizId) + ' confirms each booking first. Tap "Request to book".');
       if (needAppr && !p.request) err(hasRental ? 'NEEDS_REQUEST: Rentals need the shop\'s approval first. Open the vehicle and tap "Request to book".' : 'NEEDS_REQUEST: This stay needs the host\'s approval first. Tap "Request to book".');
       if (p.request && (!needAppr || p.lines.length !== 1)) err('Only a stay that needs the host\'s approval or a rental can be requested, one at a time.');
@@ -2720,20 +3105,21 @@ function createCore(env) {
       var bz = await busy();
       all.lines.forEach(function (l) {
         bz.forEach(function (x) { if (l.type === 'tour' && !x.ext && !x.blocked) return;   /* tours share seats (checked below); a date taken on a connected calendar still blocks them */
-          if (x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start) err(l.label + ' is already booked for those dates. Please choose other dates.'); });
+          var pn = l.type === 'stay' && !x.blocked && !x.ext ? Math.max(0, Math.min(7, +((((cat.stays.filter(function (s0) { return s0.id === l.itemId; })[0] || {}).avail) || {}).prepNights || 0))) : 0;   /* the host's preparation nights around each booking */
+          if (x.type === l.type && x.itemId === l.itemId && l.start < (pn ? dayPlus(x.end, pn) : x.end) && l.end > (pn ? dayPlus(x.start, -pn) : x.start)) err(l.label + ' is already booked for those dates' + (pn ? ' (including the host\'s preparation time)' : '') + '. Please choose other dates.'); });
         if (l.type === 'stay' && l.start < env.today()) err('Check-in date has passed.');
         if (l.type === 'tour' && l.start.slice(0, 10) < env.today()) err('That date has passed.');
-        if (l.type === 'tour') { var zt = biz(cat, l.bizId), TR = Rules.tourRules(zt), mins = (Date.parse(l.start + ':00+08:00') - Date.now()) / 6e4;
+        if (l.type === 'tour') { var zt = biz(cat, l.bizId), TR = tourRulesFor(cat, zt, l), mins = (Date.parse(l.start + ':00+08:00') - Date.now()) / 6e4;
           if (mins <= 0) err('The ' + l.start.slice(11, 16) + ' departure has already left. Choose a later time.');
           if (TR.cutoffH && mins < TR.cutoffH * 60) err('Bookings for ' + l.label + ' close ' + TR.cutoffH + ' hour' + (TR.cutoffH === 1 ? '' : 's') + ' before the start. Choose a later departure.');
           if (l.start.slice(0, 10) > dayAdd(env.today(), Math.round(TR.aheadM * 30.5))) err(l.label + ' can be booked up to ' + TR.aheadM + ' month' + (TR.aheadM === 1 ? '' : 's') + ' ahead.'); }
       });
       /* tours: every booking on a departure shares its seats */
       var want = {};
-      all.lines.forEach(function (l) { if (l.type !== 'tour') return; var k = l.itemId + '|' + l.start; want[k] = (want[k] || 0) + (+l.pax || 0); });
+      var wpk = {}; all.lines.forEach(function (l) { if (l.type !== 'tour') return; var k = l.itemId + '|' + l.start; want[k] = (want[k] || 0) + (+l.pax || 0); if (wpk[k] == null) wpk[k] = l.pkg || ''; });
       var wk = Object.keys(want);
       if (wk.length) { var taken = await tourTaken();
-        wk.forEach(function (k) { var pr = k.split('|'), t0 = Pricing.find(cat.tours, pr[0]), d0 = pr[1].slice(0, 10), h0 = pr[1].slice(11, 16), cap = Pricing.tourSeats(t0, d0, h0), left = cap - (taken[k] || 0);
+        wk.forEach(function (k) { var pr = k.split('|'), t0 = Pricing.find(cat.tours, pr[0]), d0 = pr[1].slice(0, 10), h0 = pr[1].slice(11, 16), cap = Pricing.tourSeats(t0, d0, h0, wpk[k]), left = cap - (taken[k] || 0);
           if (want[k] > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on the ' + h0 + ' departure of ' + t0.name + ' on ' + d0 + '. Please book fewer guests or choose another time.' : 'The ' + h0 + ' departure of ' + t0.name + ' on ' + d0 + ' is sold out. Please choose another time or date.'); }); }
       var groups = {};
       p.lines.forEach(function (l, i) { var id = all.lines[i].bizId; (groups[id] = groups[id] || []).push(l); });
@@ -2796,6 +3182,7 @@ function createCore(env) {
       if (b.kind === 'food' && b.fulfillment === 'delivery' && b.payMethod === 'cod' && (st.codCashTo || 'rider') === 'rider') { b.riderPaysStore = true; b.payAtPickup = true; }   /* the rider pays the store for the food at pick-up, collects everything from the customer and keeps the customer's delivery fee */   /* the rider keeps the COD cash; it is settled against their earnings and the platform pays the store */
       if (p.request) { b.status = 'Requested'; b.payStatus = 'Unpaid'; b.request = { at: created, until: new Date(Date.parse(created) + 24 * 3600e3).toISOString(), message: str(p.message, 500) }; }
       if (p.request && b.kind === 'rental' && licFile) b.licenseFile = licFile;
+      policySnap(cat, b, created);
       b.id = b.ref; b.history.push({ at: created, status: b.status, by: me.name, role: 'customer', note: p.request && b.request.message ? 'Message: ' + b.request.message : '' }); out.push(b);
     });
     var due = out.reduce(function (t, b) { return t + Rules.paidNow(b); }, 0);
@@ -3283,6 +3670,9 @@ function createCore(env) {
     rejected: function (d) { return { subject: 'Your Tara Romblon application ' + d.ref, title: 'About your application', paras: ['Hi ' + (d.name || '') + ',', 'Thank you for your interest in listing ' + d.businessName + ' on Tara Romblon. We are not able to approve the application at this time.', 'Reason: ' + d.reason, d.canReapply ? 'You are welcome to apply again once this is resolved.' : 'Please reply to this email if you have questions.'], button: d.canReapply && d.url ? { label: 'Apply again', url: d.url } : null }; },
     password_reset: function (d) { return { subject: 'Reset your Tara Romblon password', title: 'Reset your password', paras: ['Hi ' + (d.name || '') + ',', 'We received a request to reset the password for ' + d.email + '. Tap the button to choose a new one.'], button: { label: 'Choose a new password', url: d.url }, after: ['This link works once and expires in 1 hour. If you did not ask for this, you can ignore this email: your password stays the same.'] }; },
     listing_live: function (d) { return { subject: 'Your listing is live: ' + d.listing, title: 'Your listing is live! 🎉', paras: ['Hi ' + (d.name || '') + ',', d.listing + ' is approved and travellers can now find and book it on Tara Romblon.'], button: d.url ? { label: 'Open your Merchant Hub', url: d.url } : null }; },
+    guide_confirm: function (d) { return { subject: 'Your arrival guide: ' + d.stay, title: 'Getting ready for ' + d.stay, paras: ['Hi ' + (d.name || '') + ',', 'Your stay is confirmed (check-in ' + d.checkin + '). Your arrival guide is in your booking: directions, the house manual and what to do at check-out.', 'Check-in instructions open on ' + d.release + '.'], button: d.url ? { label: 'Open my booking', url: d.url } : null }; },
+    guide_release: function (d) { return { subject: 'Check-in details for ' + d.stay, title: 'Your check-in details are ready', paras: ['Hi ' + (d.name || '') + ',', 'Check-in at ' + d.stay + ' is on ' + d.checkin + '. How to get in, the Wi-Fi and the caretaker\'s number are in your booking.'], button: d.url ? { label: 'See check-in details', url: d.url } : null }; },
+    guide_checkout: function (d) { return { subject: 'Check-out today: ' + d.stay, title: 'Check-out today by ' + (d.checkoutTime || 'noon'), paras: ['Hi ' + (d.name || '') + ',', 'We hope you enjoyed ' + d.stay + '. Before you leave:'], list: d.items || [], after: ['Have a safe trip home!'], button: d.url ? { label: 'Open my booking', url: d.url } : null }; },
     category_added: function (d) { return { subject: 'Approved: ' + d.businessName + ' can now list ' + (CAT_LABEL[d.category] || d.category), title: 'You can now list ' + (CAT_LABEL[d.category] || d.category) + '!', paras: ['Hi ' + (d.name || '') + ',', d.businessName + ' is approved to list ' + (CAT_LABEL[d.category] || d.category) + ' on Tara Romblon. Set up your first listing: it takes about 15 minutes, and we check it before it goes live.', d.ref ? 'Reference: ' + d.ref : ''], button: { label: 'Set up my listing', url: d.url } }; },
     listing_changes: function (d) { return { subject: 'Changes needed: ' + d.listing, title: 'A few changes before going live', paras: ['Hi ' + (d.name || '') + ',', 'We checked ' + d.listing + '. Please update:'], list: d.items || [], after: ['Your answers are saved: open the link, change what is needed, and send it again.'], button: d.url ? { label: 'Fix my listing', url: d.url } : null }; }
   };
@@ -3840,6 +4230,371 @@ function createCore(env) {
     for (var i = 0; i < M.length; i++) await sendMail('category_added', M[i].email, { name: (M[i].name || '').split(' ')[0], businessName: z.name, category: a.category, url: url, ref: a.ref }, 'cat-added:' + a.id);
     return { bizId: bid, catalog: cat, added: a.category };
   }
+  /* ===================== "Manage listing": per-listing settings, saved one section at a time ===================== */
+  var SEC_TEXT = { stay: { name: 80, desc: 1500, space: 1500, access: 800, notes: 800 }, tour: { name: 80, desc: 1500 } };
+  async function manageCtx(p) {
+    var who = await auth(p.token, 'manager'), kind = p.kind === 'tour' ? 'tour' : p.kind === 'stay' ? 'stay' : ''; if (!kind) err('Unknown listing.');
+    var cat = await catalog(true), it = findListing(cat, kind, p.id, who.bizId); if (!it) err('Listing not found.');
+    return { who: who, kind: kind, cat: cat, it: it, z: biz(cat, who.bizId) || {} };
+  }
+  A.mManage = async function (p) { var c = await manageCtx(p); return { listing: c.it, defaults: Listings.bizDefaults(c.z), review: !!settings(c.cat).listingReview, completeness: Listings.completeness(c.kind, c.it) }; };
+  function policyIn(v, allowDefault) {
+    v = v || {}; if (allowDefault && v.use === 'default') return { use: 'default' };
+    var m = Policy.check(v); if (m) err(m);
+    var o = { preset: v.preset }; if (v.preset === 'custom') { o.tiers = Policy.cleanTiers(v.tiers); o.name = str(v.name, 40) || 'Custom'; }
+    if (Array.isArray(v.alwaysRefund)) o.alwaysRefund = v.alwaysRefund.filter(function (k) { return k === 'cleaning'; });
+    return o;
+  }
+  /* each section is checked and saved on its own */
+  var SECTIONS = {
+    stay: {
+      title: function (it, d) { var L = SEC_TEXT.stay, n = str(d.name, L.name); if (n.length < 3) err('Give the listing a title (at least 3 letters).'); var ds = str(d.desc, L.desc); if (ds.length < 50) err('Write at least 50 characters in the description.');
+        it.name = n; it.desc = ds; it.text = { space: str(d.space, L.space), access: str(d.access, L.access), notes: str(d.notes, L.notes) }; },
+      booking: function (it, d) { if (['instant', 'request'].indexOf(d.mode) < 0) err('Choose instant booking or request to book.'); it.booking = { mode: d.mode, needPhone: d.needPhone !== false, needId: d.needId !== false }; it.instantBook = d.mode === 'instant'; },
+      policy: function (it, d) { it.policy = policyIn(d.policy, true); },
+      photos: function (it, d) {
+        var L = (Array.isArray(d.photos) ? d.photos : []).filter(function (x) { return x && okPhoto(x.url); }).slice(0, 40), seen = {};
+        L = L.filter(function (x) { if (seen[x.url]) return false; seen[x.url] = 1; return true; }); if (L.length < 5) err('Keep at least 5 photos.');
+        it.photosByRoom = L.map(function (x) { return { url: x.url, room: Listings.ROOMS.indexOf(x.room) >= 0 ? x.room : 'Other', caption: str(x.caption, 120) }; });
+        it.photos = it.photosByRoom.map(function (x) { return x.url; }); it.photo = it.photos[0]; },
+      property: function (it, d) { stayContent(it, { propertyType: d.propertyType }, false); if (['entire', 'private', 'shared'].indexOf(d.kind) < 0) err('Choose what guests have: the whole place, a private room or a shared room.');
+        var fl = d.floors === '' || d.floors == null ? '' : Math.floor(+d.floors), yb = d.yearBuilt === '' || d.yearBuilt == null ? '' : Math.floor(+d.yearBuilt);
+        if (fl !== '' && !(fl >= 1 && fl <= 50)) err('Floors must be 1 to 50.'); if (yb !== '' && !(yb >= 1900 && yb <= 2100)) err('Enter the year built, e.g. 2015.');
+        it.property = { kind: d.kind, floors: fl, yearBuilt: yb }; },
+      rooms: function (it, d) { stayContent(it, { maxGuests: d.maxGuests, bedrooms: d.bedrooms, beds: d.beds, baths: d.baths }, false); if (!(it.maxGuests >= 1)) err('At least 1 guest.');
+        var keys = Listings.BEDS.map(function (b) { return b[0]; });
+        it.bedsDetail = (Array.isArray(d.bedsDetail) ? d.bedsDetail : []).slice(0, 20).map(function (r, i) { return { room: str(r.room, 40) || 'Bedroom ' + (i + 1), beds: (r.beds || []).filter(function (b) { return keys.indexOf(b.type) >= 0 && +b.n >= 1; }).slice(0, 6).map(function (b) { return { type: b.type, n: Math.min(10, Math.floor(+b.n)) }; }) }; });
+        it.bathsDetail = { private: Math.max(0, Math.min(20, Math.floor(+((d.bathsDetail || {}).private) || 0))), shared: Math.max(0, Math.min(20, Math.floor(+((d.bathsDetail || {}).shared) || 0))) }; },
+      amenities: function (it, d) { var keys = (Array.isArray(d.amen) ? d.amen : []).filter(function (k, i, a) { return Listings.amenLabel(k) && a.indexOf(k) === i; }); if (!keys.length) err('Choose at least one amenity.');
+        it.amenityKeys = keys; it.amenities = keys.map(Listings.amenLabel).join(', '); },
+      location: function (it, d) { if (!TOWNS_OK(String(d.town || ''))) err('Choose the town.'); var br = str(d.barangay, 80); if (br.length < 2) err('Enter the barangay.');
+        var lat = d.lat === '' || d.lat == null ? null : +d.lat, lng = d.lng === '' || d.lng == null ? null : +d.lng; if (lat != null && !(lat > 11.5 && lat < 13.2 && lng > 121.6 && lng < 122.9)) err('The map pin must be in Romblon.');
+        it.town = str(d.town, 40); it.location = str(d.street, 100) ? str(d.street, 100) + ', ' + br + ', ' + it.town : br + ', ' + it.town;
+        it.place = { barangay: br, street: str(d.street, 100), lat: lat != null ? +lat.toFixed(6) : null, lng: lng != null ? +lng.toFixed(6) : null, exactAfterBooking: d.exactAfterBooking !== false, gettingAround: str(d.gettingAround, 600) }; },
+      pricing: function (it, d) {
+        var m = function (v, lo, hi, msg) { if (v === '' || v == null) return ''; var x = +v; if (!(x >= lo && x <= hi)) err(msg); return Math.round(x); }, pc = function (v, msg) { return m(v, 0, 90, msg); };
+        var rate = m(d.rate, 100, 100000, 'Set the nightly price (₱100 to ₱100,000).'); if (rate === '') err('Set the nightly price.'); it.rate = rate;
+        var dates = {}; Object.keys(d.dates || {}).slice(0, 400).forEach(function (k) { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && k >= env.today()) { var v = m(d.dates[k], 100, 100000, 'Prices per date must be ₱100 to ₱100,000.'); if (v) dates[k] = v; } });
+        var WD = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], wd = (Array.isArray(d.weekendDays) ? d.weekendDays : ['fri', 'sat']).filter(function (x) { return WD.indexOf(x) >= 0; });
+        var eb = d.earlyBird && (+d.earlyBird.pct > 0) ? { days: m(d.earlyBird.days, 1, 365, 'Early bird: book 1 to 365 days ahead.') || 30, pct: pc(d.earlyBird.pct, 'Discounts must be 0 to 90%.') } : null;
+        var lm = d.lastMinute && (+d.lastMinute.pct > 0) ? { days: m(d.lastMinute.days, 0, 30, 'Last minute: 0 to 30 days before.') || 3, pct: pc(d.lastMinute.pct, 'Discounts must be 0 to 90%.') } : null;
+        it.pricing = { weekend: m(d.weekend, 100, 100000, 'The weekend price must be ₱100 to ₱100,000.'), weekendDays: wd.length ? wd : ['fri', 'sat'], extraGuestFee: m(d.extraGuestFee, 0, 10000, 'Extra guest fee must be ₱0 to ₱10,000.'),
+          extraAfter: m(d.extraAfter, 1, 30, 'Extra guest fee starts after 1 to 30 guests.'), cleaningFee: m(d.cleaningFee, 0, 20000, 'Cleaning fee must be ₱0 to ₱20,000.'), weeklyPct: pc(d.weeklyPct, 'Discounts must be 0 to 90%.'), monthlyPct: pc(d.monthlyPct, 'Discounts must be 0 to 90%.'), earlyBird: eb, lastMinute: lm, dates: dates };
+        if (+it.pricing.extraGuestFee > 0 && !(+it.pricing.extraAfter >= 1)) err('Say after how many guests the extra guest fee starts.'); },
+      avail: function (it, d) { var m = function (v, lo, hi, def, msg) { if (v === '' || v == null) return def; var x = Math.floor(+v); if (!(x >= lo && x <= hi)) err(msg); return x; };
+        var mn = m(d.minNights, 1, 90, 1, 'Minimum nights: 1 to 90.'), mx = m(d.maxNights, 1, 365, '', 'Maximum nights: 1 to 365.'); if (mx !== '' && mx < mn) err('The maximum nights is less than the minimum.');
+        var WD = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], cd = (Array.isArray(d.checkinDays) ? d.checkinDays : []).filter(function (x) { return WD.indexOf(x) >= 0; });
+        it.avail = { minNights: mn, maxNights: mx, noticeDays: m(d.noticeDays, 0, 7, 0, 'Advance notice: same day to 7 days.'), prepNights: m(d.prepNights, 0, 2, 0, 'Preparation time: 0 to 2 nights.'), windowMonths: m(d.windowMonths, 1, 24, '', 'Booking window: 1 to 24 months.'), checkinDays: cd.length === 7 ? [] : cd }; },
+      rules: function (it, d) { var yn = function (v) { return v === 'yes' || v === 'no' ? v : ''; }, hm = function (v) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? v : ''; };
+        var custom = (Array.isArray(d.custom) ? d.custom : String(d.custom || '').split('\n')).map(function (x) { return str(typeof x === 'string' ? x : x.text, 160); }).filter(Boolean).slice(0, 15);
+        var q = d.quietOn ? { from: hm(d.quietFrom) || '22:00', to: hm(d.quietTo) || '06:00' } : null;
+        var ci = String(d.checkinFrom || ''), co = String(d.checkout || ''); if (!/^(1[0-2]|[1-9]):[0-5]\d (AM|PM|NN)$/.test(ci) || !/^(1[0-2]|[1-9]):[0-5]\d (AM|PM|NN)$/.test(co)) err('Choose the check-in and check-out times.');
+        it.rules = { pets: yn(d.pets), events: yn(d.events), smoking: yn(d.smoking), quiet: q, visitors: yn(d.visitors), photography: yn(d.photography), custom: custom, checkinFrom: ci, checkinTo: /^(1[0-2]|[1-9]):[0-5]\d (AM|PM|NN)$/.test(String(d.checkinTo || '')) ? d.checkinTo : '', checkout: co };
+        it.checkInTime = ci; it.checkOutTime = co;
+        var words = [it.rules.smoking === 'no' ? 'No smoking' : it.rules.smoking === 'yes' ? 'Smoking allowed' : '', it.rules.pets === 'no' ? 'No pets' : it.rules.pets === 'yes' ? 'Pets allowed' : '', it.rules.events === 'no' ? 'No parties or events' : it.rules.events === 'yes' ? 'Events allowed' : '',
+          q ? 'Quiet hours ' + q.from + ' to ' + q.to : '', it.rules.visitors === 'no' ? 'No visitors' : '', it.rules.photography === 'no' ? 'No commercial photography' : ''].filter(Boolean).concat(custom);
+        it.houseRules = words.join('\n'); it.ruleKeys = [it.rules.smoking === 'no' ? 'nosmoking' : '', it.rules.pets === 'no' ? 'nopets' : '', it.rules.events === 'no' ? 'noparties' : '', q ? 'quiet' : ''].filter(Boolean); },
+      safety: function (it, d) { var K = Listings.SAFETY.map(function (x) { return x[0]; }), N = Listings.SAFETY_NOTES.map(function (x) { return x[0]; });
+        var notes = (d.notes || []).filter(function (k) { return N.indexOf(k) >= 0; }), cams = str(d.cameras, 300); if (notes.indexOf('cameras') >= 0 && !cams) err('Say where the security cameras are.');
+        it.safety = { devices: (d.devices || []).filter(function (k) { return K.indexOf(k) >= 0; }), notes: notes, cameras: notes.indexOf('cameras') >= 0 ? cams : '' }; },
+      access: function (it, d) { it.access = { stepFree: !!d.stepFree, wideDoors: !!d.wideDoors, groundFloor: !!d.groundFloor, accessibleBath: !!d.accessibleBath, photos: (d.photos || []).filter(okPhoto).slice(0, 6), notes: str(d.notes, 400) }; }
+    },
+    tour: {
+      title: function (it, d) { var n = str(d.name, 80); if (n.length < 3) err('Give the activity a title (at least 3 letters).'); var ds = str(d.desc, 1500); if (ds.length < 50) err('Write at least 50 characters in the description.'); it.name = n; it.desc = ds;
+        if (d.category != null) { if (['tour', 'activity', 'service'].indexOf(d.category) < 0) err('Choose tour, activity or service.'); it.category = d.category; }
+        if (d.activityType != null) { if (d.activityType && !Listings.label(Listings.ACT_TYPES, d.activityType)) err('Choose the type of activity.'); it.activityType = d.activityType; }
+        if (d.difficulty != null) { if (d.difficulty && !Listings.label(Listings.DIFFICULTY, d.difficulty)) err('Choose how hard it is.'); it.difficulty = d.difficulty; }
+        if (d.groupType != null) { if (['joiner', 'private', 'both'].indexOf(d.groupType) < 0) err('Choose joiner, private or both.'); it.groupType = d.groupType; }
+        if (d.languages != null) it.languages = str(d.languages, 80);
+        if (d.durationHours != null && d.durationHours !== '') { var h = +d.durationHours; if (!(h >= 0.5 && h <= 240)) err('Duration must be between 30 minutes and 240 hours.'); it.durationHours = Math.round(h * 2) / 2; } },
+      highlights: function (it, d) { var L = lineList(d.items, 120, 8); if (L.length < 1) err('Add at least one highlight.'); it.highlightList = L; it.highlights = L.join('\n'); },
+      photos: function (it, d) { var L = (Array.isArray(d.photos) ? d.photos : []).filter(function (x) { return x && okPhoto(x.url); }).slice(0, 30), seen = {};
+        L = L.filter(function (x) { if (seen[x.url]) return false; seen[x.url] = 1; return true; }); if (L.length < 3) err('Keep at least 3 photos.');
+        var v = str(d.video, 300); if (v && !/^https:\/\/(www\.)?(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|tiktok\.com)\//.test(v)) err('Paste a YouTube, Facebook, Vimeo or TikTok link for the video.');
+        it.photoList = L.map(function (x) { return { url: x.url, caption: str(x.caption, 120) }; }); it.photos = it.photoList.map(function (x) { return x.url; }); it.photo = it.photos[0]; it.video = v; },
+      /* one option at a time: '_main' is the stand-alone option, any other id a package; no id = a new package */
+      package: function (it, d) { tourOptionIn(it, d); },
+      packageDel: function (it, d) { var id = String(d.id || '');
+        if (id === '_main') { if (!(it.packages || []).length) err('Add a package first: an activity needs at least one option.'); it.standalone = false; }
+        else { var n0 = (it.packages || []).length; it.packages = (it.packages || []).filter(function (p) { return p.id !== id; }); if (it.packages.length === n0) err('Package not found.');
+          if (!it.packages.length && it.standalone === false) err('Turn on the main option or keep at least one package.'); }
+        tourFromPrice(it); },
+      packageOrder: function (it, d) { var ids = Array.isArray(d.ids) ? d.ids : [], P = it.packages || []; if (ids.length !== P.length || P.some(function (p) { return ids.indexOf(p.id) < 0; })) err('Reload the page and try again.');
+        it.packages = ids.map(function (id) { return P.filter(function (p) { return p.id === id; })[0]; }); },
+      itinerary: function (it, d) {
+        var T = Listings.STOP_TYPES.map(function (x) { return x[0]; }), raw = Array.isArray(d.stops) ? d.stops : []; if (raw.length > 20) err('Up to 20 stops.');
+        var stops = raw.filter(function (x) { return x && str(x.title, 120); }).map(function (x, i) { var dm = x.durationMin === '' || x.durationMin == null ? '' : Math.floor(+x.durationMin); if (dm !== '' && !(dm >= 5 && dm <= 1440)) err('Each stop lasts 5 minutes to 24 hours.');
+          return { id: /^[a-z0-9-]{1,20}$/.test(String(x.id || '')) ? x.id : 'st' + (i + 1) + '-' + env.uuid().slice(0, 3), time: x.time ? hhmm(x.time) : '', durationMin: dm, title: str(x.title, 120), text: str(x.title, 120), desc: str(x.desc, 400), type: T.indexOf(x.type) >= 0 ? x.type : 'activity', photo: okPhoto(x.photo) ? x.photo : '' }; });
+        var times = stops.map(function (x) { return x.time; }).filter(Boolean); for (var i = 1; i < times.length; i++) if (times[i] < times[i - 1]) err('The stop times are out of order. Move the stops or fix the times.');
+        var note = str(d.weatherNote, 300), pk = d.target ? (it.packages || []).filter(function (p) { return p.id === d.target; })[0] : null; if (d.target && !pk) err('Package not found.');
+        if (pk) { if (d.useMain) delete pk.itinerary; else { if (stops.length < 2) err('Add at least 2 stops.'); pk.itinerary = { stops: stops, weatherNote: note }; } }
+        else { if (stops.length < 2) err('Add at least 2 stops.'); it.itinerary = stops; it.itineraryNote = note; } },
+      inclusions: function (it, d) { var K = Listings.INC.map(function (x) { return x[0]; }), keys = function (a) { return (Array.isArray(a) ? a : []).filter(function (k, i, A) { return K.indexOf(k) >= 0 && A.indexOf(k) === i; }); };
+        var inc = keys(d.inc), exc = keys(d.exc).filter(function (k) { return inc.indexOf(k) < 0; }), incText = lineList(d.incText, 120, 12), excText = lineList(d.excText, 120, 12);
+        if (!inc.length && !incText.length) err('Say what is included.');
+        it.inclusions = { inc: inc, exc: exc, incText: incText, excText: excText };
+        it.includes = inc.map(function (k) { return Listings.label(Listings.INC, k); }).concat(incText).join('\n'); it.excludes = exc.map(function (k) { return Listings.label(Listings.INC, k); }).concat(excText).join('\n'); },
+      meeting: function (it, d) { var mode = ['point', 'pickup', 'both'].indexOf(d.mode) >= 0 ? d.mode : err('Choose a meeting point, pick-up, or both.');
+        var lat = d.lat === '' || d.lat == null ? null : +d.lat, lng = d.lng === '' || d.lng == null ? null : +d.lng; if (lat != null && !(lat > 11.5 && lat < 13.2 && lng > 121.6 && lng < 122.9)) err('The map pin must be in Romblon.');
+        var text = str(d.text, 200); if (mode !== 'pickup' && text.length < 5) err('Describe the meeting point (e.g. "Odiongan port, beside the PCG office").');
+        var areas = (Array.isArray(d.areas) ? d.areas : []).filter(function (a) { return a && str(a.name, 60); }).slice(0, 15).map(function (a) { var f = a.fee === '' || a.fee == null ? 0 : +a.fee; if (!(f >= 0 && f <= 20000)) err('Pick-up fees must be ₱0 to ₱20,000.'); return { name: str(a.name, 60), fee: Math.round(f) }; });
+        if (mode !== 'point' && !areas.length) err('Add at least one pick-up area.');
+        it.meeting = { mode: mode, point: { text: text, lat: lat != null ? +lat.toFixed(6) : null, lng: lng != null ? +lng.toFixed(6) : null, photo: okPhoto(d.photo) ? d.photo : '' }, pickup: { areas: areas, window: str(d.window, 120) }, arriveMin: Math.max(0, Math.min(120, Math.floor(+d.arriveMin || 0))) };
+        if (text) it.location = text; if (lat != null) it.meetAt = { lat: it.meeting.point.lat, lng: it.meeting.point.lng }; },
+      know: function (it, d) { var B = Listings.BRING.map(function (x) { return x[0]; }), N = Listings.NOT_FOR.map(function (x) { return x[0]; }), age = function (v, m) { if (v === '' || v == null) return ''; var x = Math.floor(+v); if (!(x >= 0 && x <= 99)) err(m); return x; };
+        var k = { bring: (d.bring || []).filter(function (x) { return B.indexOf(x) >= 0; }), bringText: lineList(d.bringText, 80, 10), notFor: (d.notFor || []).filter(function (x) { return N.indexOf(x) >= 0; }), ageMin: age(d.ageMin, 'Minimum age: 0 to 99.'), ageMax: age(d.ageMax, 'Maximum age: 0 to 99.'), fitness: str(d.fitness, 300), notes: str(d.notes, 600) };
+        if (k.ageMin !== '' && k.ageMax !== '' && k.ageMax < k.ageMin) err('The maximum age is lower than the minimum.');
+        it.know = k; it.bring = k.bring.map(function (x) { return Listings.label(Listings.BRING, x); }).concat(k.bringText).join('\n'); },
+      voucher: function (it, d) { if (['qr', 'id', 'print'].indexOf(d.voucher) < 0) err('Choose how guests show their booking.'); it.voucher = d.voucher; it.checkinText = str(d.checkinText, 600); },
+      safety: function (it, d) { var C = Listings.CERTS.map(function (x) { return x[0]; }), cap = d.capacity === '' || d.capacity == null ? '' : Math.floor(+d.capacity); if (cap !== '' && !(cap >= 1 && cap <= 500)) err('Boat or vehicle capacity: 1 to 500.');
+        it.safety = { vests: !!d.vests, firstAid: !!d.firstAid, guideRatio: str(d.guideRatio, 40), capacity: cap, certs: (d.certs || []).filter(function (x, i, a) { return C.indexOf(x) >= 0 && a.indexOf(x) === i; }), notes: str(d.notes, 600), marina: (d.certs || []).indexOf('marina') >= 0 }; },
+      faqs: function (it, d) { var L = (Array.isArray(d.items) ? d.items : []).filter(function (x) { return x && (str(x.q, 200) || str(x.a, 800)); }); if (L.length > 15) err('Up to 15 questions.');
+        it.faqs = L.map(function (x) { var q = str(x.q, 200), a = str(x.a, 800); if (q.length < 5 || a.length < 2) err('Each question needs a question and an answer.'); return { q: q, a: a }; }); },
+      booking: function (it, d) { if (['instant', '24', '48'].indexOf(String(d.confirm)) < 0) err('Choose how bookings are confirmed.'); it.confirm = String(d.confirm); (it.packages || []).forEach(function (p) { if (!p.confirmSet) p.confirm = it.confirm; }); },
+      policy: function (it, d) { it.policy = policyIn(d.policy, false); }
+    }
+  };
+  function lineList(v, max, n) { return (Array.isArray(v) ? v : String(v || '').split('\n')).map(function (x) { return str(typeof x === 'string' ? x : '', max); }).filter(Boolean).slice(0, n); }
+  /* ticket types (unit types) of an option: Adult / Child / Senior / PWD / Infant…, each with its own price and ages; prices are the merchant's own (decision 5) */
+  function tixIn(arr, what) {
+    if (!Array.isArray(arr)) return []; if (arr.length > 8) err('Up to 8 ticket types for ' + what + '.'); var used = {}, K = Listings.TIX_KINDS.map(function (x) { return x[0]; });
+    var out = arr.filter(function (x) { return x && (str(x.name, 40) || x.kind); }).map(function (x) {
+      var kind = K.indexOf(x.kind) >= 0 ? x.kind : 'other', nm = str(x.name, 40) || Listings.label(Listings.TIX_KINDS, kind), r = +x.rate;
+      if (x.rate === '' || x.rate == null || !(r >= 0) || r > 200000) err('Set a price for the "' + nm + '" ticket (0 for free).');
+      var a0 = x.ageFrom === '' || x.ageFrom == null ? '' : Math.floor(+x.ageFrom), a1 = x.ageTo === '' || x.ageTo == null ? '' : Math.floor(+x.ageTo);
+      if ((a0 !== '' && !(a0 >= 0 && a0 <= 99)) || (a1 !== '' && !(a1 >= 0 && a1 <= 99)) || (a0 !== '' && a1 !== '' && a1 < a0)) err('Check the ages of the "' + nm + '" ticket.');
+      var id = (x.id && /^[a-z0-9-]{1,30}$/.test(x.id) && !used[x.id]) ? x.id : (slug(nm) || kind).slice(0, 20) + (used[slug(nm) || kind] ? '-' + env.uuid().slice(0, 3) : ''); used[id] = 1;
+      return Object.assign({ id: id, name: nm, kind: kind, ageFrom: a0, ageTo: a1, desc: str(x.desc, 60), rate: Math.round(r * 100) / 100 }, x.noSeat || kind === 'infant' && x.noSeat !== false ? { noSeat: true } : {}); });
+    if (out.length && !out.some(function (x) { return !x.noSeat && x.rate > 0; })) err('At least one ticket type for ' + what + ' needs a price and a seat.');
+    return out;
+  }
+  function schedIn(d, main) {
+    var WD = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], n = function (v, lo, hi, m) { if (v === '' || v == null) return ''; var x = Math.floor(+v); if (!(x >= lo && x <= hi)) err(m); return x; };
+    var days = (Array.isArray(d.days) ? d.days : []).filter(function (x, i, a) { return WD.indexOf(x) >= 0 && a.indexOf(x) === i; });
+    var times = (Array.isArray(d.times) ? d.times : String(d.times || '').split(',')).map(function (x) { return String(x).trim(); }).filter(Boolean).map(hhmm).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
+    if (main && !times.length) err('Add at least one start time.'); if (times.length > 12) err('Up to 12 start times a day.');
+    var bl = (Array.isArray(d.blackout) ? d.blackout : []).filter(function (x, i, a) { return /^\d{4}-\d{2}-\d{2}$/.test(x) && x >= env.today() && a.indexOf(x) === i; }).sort().slice(0, 120);
+    return { days: days.length === 7 ? [] : days, times: times, seats: n(d.seats, 1, 500, 'Seats per departure: 1 to 500.'), cutoffH: n(d.cutoffH, 0, 168, 'Booking cut-off: 0 to 168 hours before the start.'), aheadM: n(d.aheadM, 1, 24, 'How far ahead: 1 to 24 months.'), blackout: bl };
+  }
+  function tourFromPrice(it) { var pk = it.packages || []; if (it.standalone === false && pk.length) { var lo = pk.slice().sort(function (a, b) { return a.rate - b.rate; })[0]; it.rate = lo.rate; it.rateUnit = lo.rateUnit; } }
+  function tourOptionIn(it, d) {
+    var main = d.id === '_main', P = it.packages = it.packages || [], pk = main ? null : d.id ? P.filter(function (p) { return p.id === d.id; })[0] : null;
+    if (!main && d.id && !pk) err('Package not found.'); if (!main && !pk && P.length >= 10) err('Up to 10 packages.');
+    var nm = str(d.name, 60); if (!main && nm.length < 2) err('Give the package a name.');
+    var unit = d.rateUnit === 'group' ? 'group' : 'person', tix = unit === 'person' ? tixIn(d.tickets, main ? 'the main option' : 'the package "' + nm + '"') : [];
+    var rate = tix.length ? tix.filter(function (x) { return !x.noSeat && x.rate > 0; })[0].rate : +d.rate; if (!(rate > 0) || rate > 500000) err('Set the price' + (unit === 'group' ? ' for the whole group.' : ' per person.'));
+    var mx = Math.floor(+d.maxPax), mn = d.minPax === '' || d.minPax == null ? 1 : Math.floor(+d.minPax); if (!(mx >= 1 && mx <= 200)) err('Group size must be 1 to 200.'); if (!(mn >= 1 && mn <= mx)) err('The minimum group size must be 1 to ' + mx + '.');
+    var dh = +d.durationHours; if (!(dh >= 0.5 && dh <= 240)) err('Duration must be between 30 minutes and 240 hours.');
+    if (['instant', '24', '48'].indexOf(String(d.confirm)) < 0) err('Choose how bookings are confirmed.');
+    var S = schedIn(d.schedule || {}, main), pol = policyIn(d.policy, false), rh = Math.floor(+((d.reschedule || {}).untilH)); if (![0, 24, 48, 72].some(function (x) { return x === rh; })) err('Choose until when guests can change the date.');
+    var o = main ? it : pk || { id: (slug(nm) || 'pkg') + '-' + env.uuid().slice(0, 4) };
+    if (!main) { o.name = nm; o.desc = str(d.desc, 300); o.includes = str(d.includes, 400); } else { it.mainName = nm; it.standalone = true; }
+    o.rateUnit = unit; o.rate = Math.round(rate * 100) / 100; if (tix.length) o.tickets = tix; else delete o.tickets;
+    o.maxPax = mx; o.minPax = mn; o.durationHours = Math.round(dh * 2) / 2; o.confirm = String(d.confirm); o.confirmSet = true; o.policy = pol; o.reschedule = { untilH: rh };
+    if (main) { it.times = S.times.join(','); if (S.seats !== '') it.seats = S.seats; S.times = []; S.seats = ''; }
+    o.schedule = S; if (!main && !pk) P.push(o); tourFromPrice(it); return o;
+  }
+  var SENSITIVE = ['title', 'photos', 'location'];
+  function okPhoto(u) { return typeof u === 'string' && (/^https:\/\//.test(u) || (env.demo && /^data:image\//.test(u))); }   /* (photos and location join this list when their sections arrive) */
+  A.mSaveSection = async function (p) {
+    var c = await manageCtx(p), f = (SECTIONS[c.kind] || {})[p.section]; if (!f) err('Unknown section.');
+    var d = p.data && typeof p.data === 'object' ? p.data : {}, it = c.it, live = !it.state || it.state === 'hidden';
+    /* re-review of sensitive edits (platform switch, off at launch): the live listing keeps the approved version */
+    var drop = +settings(c.cat).listingReviewDrop || 0, bigDrop = p.section === 'pricing' && drop > 0 && +d.rate > 0 && +d.rate < +it.rate * (1 - drop / 100);   /* TODO: confirm the price-drop threshold */
+    if (settings(c.cat).listingReview && live && it.approved && (SENSITIVE.indexOf(p.section) >= 0 || bigDrop)) {
+      var copy = JSON.parse(JSON.stringify(it)); f(copy, d); it.pending = Object.assign({}, it.pending, (function () { var o = {}; o[p.section] = { data: d, at: now(), by: c.who.email }; return o; })());
+      await env.db.kvPut('catalog', c.cat); await event('listing', c.who.name + ' changed ' + p.section + ' of ' + it.name + ': waiting for review', ['super'], '', c.who.bizId, ['super'], 'Listing edit to review: ' + it.name, '', c.who.email);
+      return { listing: it, pending: true, completeness: Listings.completeness(c.kind, it) };
+    }
+    f(it, d); it.updated = now(); await env.db.kvPut('catalog', c.cat);
+    return { listing: it, completeness: Listings.completeness(c.kind, it) };
+  };
+  /* Listed / Paused until a date / Unlisted (a listing waiting for review or a draft keeps its state) */
+  A.mListingStatus = async function (p) {
+    var c = await manageCtx(p), it = c.it, to = String(p.to || '');
+    if (it.state === 'review' || it.state === 'draft') err(it.state === 'review' ? 'This listing is waiting for Tara Romblon approval.' : 'Send this listing for review first.');
+    if (to === 'listed') { delete it.state; delete it.pausedUntil; it.listing = 'listed'; it.active = true; }
+    else if (to === 'paused') { var u = String(p.until || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(u) || u <= env.today()) err('Choose the date it comes back (tomorrow or later).');
+      if (u > dayAdd(env.today(), 365)) err('Pause for up to 1 year.'); delete it.state; it.listing = 'paused'; it.pausedUntil = u; it.active = false; }
+    else if (to === 'unlisted') { it.state = 'hidden'; it.listing = 'unlisted'; it.active = false; delete it.pausedUntil; }
+    else err('Unknown status.');
+    it.updated = now(); await env.db.kvPut('catalog', c.cat);
+    await event('listing', c.who.name + ' set ' + it.name + ' to ' + (to === 'paused' ? 'paused until ' + it.pausedUntil : to), ['biz:' + c.who.bizId], '', c.who.bizId, [], '', '', c.who.email);
+    return { listing: it };
+  };
+  /* business defaults a stay uses until it gets its own (check-in times, minimum nights, stay cancellation policy) */
+  A.mSaveDefaults = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var d = p.defaults || {}, D = Listings.bizDefaults(z), hm = function (x) { return /^(1[0-2]|[1-9]):[0-5]\d (AM|PM|NN)$/.test(String(x)) ? x : ''; };
+    if (d.stayPolicy != null) { var pol = policyIn(typeof d.stayPolicy === 'string' ? { preset: d.stayPolicy } : d.stayPolicy, false); D.stayPolicy = pol.preset === 'custom' ? pol : pol.preset; }
+    if (d.checkinFrom != null) { if (!hm(d.checkinFrom)) err('Choose the check-in time.'); D.checkinFrom = d.checkinFrom; }
+    if (d.checkout != null) { if (!hm(d.checkout)) err('Choose the check-out time.'); D.checkout = d.checkout; }
+    if (d.minNights != null) { var mn = Math.floor(+d.minNights); if (!(mn >= 1 && mn <= 30)) err('Minimum nights must be 1 to 30.'); D.minNights = mn; }
+    z.defaults = D; await env.db.kvPut('catalog', cat); return { defaults: D };
+  };
+  /* ===================== Arrival guide v2 (stays): structured sections, release timing, automatic messages =====================
+     Stored per stay in kv 'guides' next to the older fields (which keep working). Guests see it only on a confirmed booking:
+     directions, house manual, checkout, guidebook and caretaker right away; check-in instructions X hours before check-in
+     (default 48, TODO: confirm); Wi-Fi from check-in day. Messages: booking confirmed, guide released, checkout morning. */
+  var GUIDE_METHODS = { meet: 'Meet in person', lockbox: 'Lockbox', smartlock: 'Smart lock', frontdesk: 'Front desk', caretaker: 'Caretaker lets you in' };
+  var GUIDE_PORTS = ['San Agustin port', 'Odiongan port', 'Romblon port', 'Looc port', 'Magdiwang port', 'Cajidiocan port', 'Tablas airport'];
+  var CHECKOUT_HM = '07:00';   /* TODO: confirm the checkout-morning message time */
+  async function guidesAll() { return (await env.db.kvGet('guides')) || {}; }
+  /* the v2 guide of a stay: built from the older fields until the host saves the new sections */
+  function guideV2(g) {
+    g = g || {}; var old = function (k) { return String(g[k] || '').trim(); };
+    return {
+      checkin: g.checkin || { method: old('keyAccess') ? 'lockbox' : 'meet', text: [old('checkInSteps'), old('keyAccess')].filter(Boolean).join('\n'), photos: [], releaseHours: 48 },
+      directions: g.directions2 || { port: '', steps: [old('gettingThere'), old('directions')].filter(Boolean).map(function (t) { return { text: t, photo: '' }; }), tricycle: old('parking'), mapLink: old('mapLink') },
+      wifi: g.wifi || { name: old('wifiName'), password: old('wifiPassword') },
+      manual: g.manual || (old('houseRules') || old('whatToBring') ? [old('whatToBring') ? { title: 'What to bring', text: old('whatToBring') } : null].filter(Boolean) : []),
+      checkout: g.checkout || { items: old('checkOutSteps') ? old('checkOutSteps').split('\n').filter(Boolean) : [] },
+      guidebook: g.guidebook || (old('nearby') ? [{ name: 'Nearby', note: old('nearby'), link: '' }] : []),
+      caretaker: g.caretaker || { name: old('arrivalContact'), phone: '' },
+      updated: g.updated || ''
+    };
+  }
+  async function myStay(who, stayId) { var cat = await catalog(), st = cat.stays.filter(function (x) { return x.id === stayId && x.bizId === who.bizId; })[0]; if (!st) err('Stay not found.'); return { cat: cat, st: st }; }
+  A.mGuideV2 = async function (p) { var who = await auth(p.token, 'manager'), c = await myStay(who, p.stayId), G = await guidesAll(); return { guide: guideV2(G[c.st.id]), methods: GUIDE_METHODS, ports: GUIDE_PORTS }; };
+  var okPic = function (u) { return typeof u === 'string' && (/^https:\/\//.test(u) || (env.demo && /^data:image\//.test(u))); };
+  var GUIDE_SEC = {
+    checkin: function (g, d) { if (!GUIDE_METHODS[d.method]) err('Choose how guests get in.'); var t = str(d.text, 1500); if (t.length < 10) err('Write the check-in instructions (at least 10 characters).');
+      var rh = Math.floor(+d.releaseHours); if ([0, 24, 48, 72, 168].indexOf(rh) < 0) err('Choose when the instructions are shown.');
+      g.checkin = { method: d.method, text: t, photos: (d.photos || []).filter(okPic).slice(0, 6), releaseHours: rh }; },
+    directions: function (g, d) { var steps = (Array.isArray(d.steps) ? d.steps : []).map(function (s) { return { text: str(s && s.text, 300), photo: okPic(s && s.photo) ? s.photo : '' }; }).filter(function (s) { return s.text; }).slice(0, 15);
+      if (!steps.length) err('Add at least one step.'); var ml = str(d.mapLink, 300); if (ml && !/^https:\/\//.test(ml)) err('The map link must start with https://');
+      g.directions2 = { port: GUIDE_PORTS.indexOf(d.port) >= 0 ? d.port : '', steps: steps, tricycle: str(d.tricycle, 600), mapLink: ml }; },
+    wifi: function (g, d) { var n = str(d.name, 60), pw = str(d.password, 60); if (pw && !n) err('Enter the network name.'); g.wifi = { name: n, password: pw }; },
+    manual: function (g, d) { g.manual = (Array.isArray(d.items) ? d.items : []).map(function (x) { return { title: str(x && x.title, 60), text: str(x && x.text, 800) }; }).filter(function (x) { return x.title && x.text; }).slice(0, 20); },
+    checkout: function (g, d) { g.checkout = { items: (Array.isArray(d.items) ? d.items : String(d.items || '').split('\n')).map(function (x) { return str(x, 160); }).filter(Boolean).slice(0, 15) }; },
+    guidebook: function (g, d) { g.guidebook = (Array.isArray(d.items) ? d.items : []).map(function (x) { return { name: str(x && x.name, 80), note: str(x && x.note, 300), link: /^(stay|tour|food|ride):[a-z0-9-]{1,60}$/.test(String(x && x.link)) ? x.link : '' }; }).filter(function (x) { return x.name; }).slice(0, 25); },
+    caretaker: function (g, d) { var n = str(d.name, 80), ph = d.phone ? Rules.mobile(d.phone) : ''; if (d.phone && !ph) err('Enter a valid PH mobile number (e.g. 0917 123 4567).'); if (ph && !n) err('Enter the caretaker\'s name.'); g.caretaker = { name: n, phone: ph || '' }; }
+  };
+  A.mSaveGuideSection = async function (p) {
+    var who = await auth(p.token, 'manager'), c = await myStay(who, p.stayId), f = GUIDE_SEC[p.section]; if (!f) err('Unknown section.');
+    var G = await guidesAll(), g = G[c.st.id] = G[c.st.id] || {}; f(g, p.data || {}); g.updated = now(); g.v = 2; await env.db.kvPut('guides', G);
+    return { guide: guideV2(g) };
+  };
+  /* when the check-in instructions open for a booking */
+  function guideTimes(st, b, g) { var l = b.lines[0] || {}, R = st.rules || {}, ci = Policy.at(String(l.start).slice(0, 10), R.checkinFrom || st.checkInTime || '2:00 PM');
+    return { checkinAt: ci, releaseAt: new Date(Date.parse(ci) - (+((g.checkin || {}).releaseHours) || 0) * 36e5).toISOString(), wifiAt: Policy.at(String(l.start).slice(0, 10), '00:00'), checkoutDay: String(l.end).slice(0, 10) }; }
+  /* what the guest may see right now */
+  function guideFor(st, b, raw) {
+    var g = guideV2(raw), TM = guideTimes(st, b, g), t = Date.parse(now()), open = Rules.GUIDE_OPEN.indexOf(b.status) >= 0;
+    if (!open) return { locked: 'confirm' };
+    var rel = t >= Date.parse(TM.releaseAt), wifiOk = t >= Date.parse(TM.wifiAt);
+    return { checkin: rel ? Object.assign({}, g.checkin, { methodName: GUIDE_METHODS[g.checkin.method] || '' }) : { locked: true, releaseAt: TM.releaseAt, methodName: GUIDE_METHODS[g.checkin.method] || '' },
+      directions: g.directions, wifi: g.wifi.name ? (wifiOk ? g.wifi : { name: g.wifi.name, locked: true, at: TM.wifiAt }) : null, manual: g.manual, checkout: g.checkout, guidebook: g.guidebook, caretaker: g.caretaker.name ? g.caretaker : null, times: TM };
+  }
+  /* the three automatic messages (in-app + branded email), once each per booking */
+  async function sweepGuides() {
+    var cat = await catalog(), G = await guidesAll(), t = Date.parse(now()), hm = new Date(t + 8 * 36e5).toISOString().slice(11, 16), today = env.today();
+    var list = (await allBookings()).filter(function (b) { return b.kind === 'stay' && Rules.GUIDE_OPEN.indexOf(b.status) >= 0 && String((b.lines[0] || {}).end).slice(0, 10) >= dayAdd(today, -1); });
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i], st = cat.stays.filter(function (x) { return x.id === (b.lines[0] || {}).itemId; })[0]; if (!st || !G[st.id]) continue;
+      var g = guideV2(G[st.id]), TM = guideTimes(st, b, g), sent = b.guideSent || {}, url = (env.siteUrl || '') + '#booking=' + encodeURIComponent(b.ref);
+      /* only for guides saved in the new format, and "confirmed" only right after the booking is confirmed (no burst of emails for older bookings) */
+      if ((G[st.id] || {}).v !== 2) continue;
+      var due = { confirm: !sent.confirm && justConfirmed(b), release: !sent.release && t >= Date.parse(TM.releaseAt) && t < Date.parse(TM.checkinAt) + 864e5 && !!g.checkin.text,
+        checkout: !sent.checkout && today === TM.checkoutDay && hm >= CHECKOUT_HM && b.status !== 'Checked Out' && (g.checkout.items || []).length > 0 };
+      for (var k in due) { if (!due[k]) continue;
+        try {
+          var th = await threadOf(b.ref), name = (b.customer || {}).name || '', d = { name: name.split(' ')[0], stay: st.name, ref: b.ref, url: url, checkin: Policy.fmt(TM.checkinAt), release: Policy.fmt(TM.releaseAt), items: g.checkout.items || [], checkoutTime: (st.rules || {}).checkout || st.checkOutTime || '' };
+          var text = k === 'confirm' ? 'Your arrival guide for ' + st.name + ' is in your booking: directions, house manual and what to do at check-out.' + (g.checkin.releaseHours ? ' Check-in instructions open on ' + d.release + '.' : '')
+            : k === 'release' ? 'Your check-in instructions for ' + st.name + ' are ready (' + (GUIDE_METHODS[g.checkin.method] || 'check-in') + '). Open your booking to see them.'
+            : 'Check-out today by ' + d.checkoutTime + '. Before you leave: ' + d.items.join(' · ');
+          if (th) await postAuto(th, text, 'guide-' + k, '', false);
+          await sendMail('guide_' + k, b.email, d, 'guide-' + k + ':' + b.ref);
+          await patch(T.book, b.ref, function (r) { r.guideSent = Object.assign(r.guideSent || {}, (function () { var o = {}; o[k] = now(); return o; })()); if (k === 'release') r.arrivalGuideReleasedAt = now(); });
+        } catch (x) { console.error('guide message', x.message); }
+      }
+    }
+  }
+  /* ===================== Weather cancellation: one listing, a town, or the whole province, on one date =====================
+     Things to do: every departure that day closes. Stays: arrivals (check-in) that day.
+     Paid bookings: the guest chooses (activities: a free move to another date or a full refund; stays: keep the booking or a full refund).
+     Unpaid bookings and requests are cancelled; nothing to pay. Guests who never choose get a full refund once the date has passed.
+     Operators can do it for their own listings; Tara Romblon admins for a town or the whole province (PAGASA signal, Coast Guard suspension). */
+  var WX_REASONS = ['PAGASA wind signal', 'Coast Guard sea travel suspension', 'Typhoon', 'Flooding or landslide', 'Other'];
+  function wxTown(cat, x) { var z = biz(cat, x.bizId); return x.town || (z && z.town) || 'San Agustin'; }
+  function wxOpts(p, who) {
+    var date = String(p.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < env.today()) err('Choose today or a later date.');
+    if (date > dayAdd(env.today(), 60)) err('Weather cancellations are for the next 60 days.');
+    var scope = who.role === 'super' ? String(p.scope || '') : 'listing'; if (['listing', 'town', 'province'].indexOf(scope) < 0) err('Choose one listing, a town or the whole province.');
+    var kinds = (Array.isArray(p.kinds) ? p.kinds : ['tour', 'stay']).filter(function (k) { return k === 'tour' || k === 'stay'; }); if (!kinds.length) err('Choose things to do, stays or both.');
+    var reason = str(p.reason, 60), note = str(p.note, 300); if (WX_REASONS.indexOf(reason) < 0) err('Choose the reason.'); if (reason === 'Other' && note.length < 5) err('Say what happened.');
+    var target = str(p.target, 80); if (scope === 'town' && !TOWNS_OK(target)) err('Choose the town.');
+    if (scope === 'listing' && !/^(tour|stay):[a-z0-9-]{1,80}$/.test(target)) err('Choose the listing.');
+    return { date: date, scope: scope, target: target, kinds: kinds, reason: reason, note: note, text: reason === 'Other' ? note : reason + (note ? ': ' + note : '') };
+  }
+  /* the listings in scope: [{ kind, it }] */
+  function wxListings(cat, o, bizId) {
+    var out = []; o.kinds.forEach(function (k) { (k === 'tour' ? cat.tours : cat.stays).forEach(function (it) {
+      if (bizId && it.bizId !== bizId) return;
+      if (o.scope === 'listing' ? o.target === k + ':' + it.id : o.scope === 'town' ? wxTown(cat, it) === o.target : true) out.push({ kind: k, it: it }); }); });
+    return out;
+  }
+  async function wxAffected(cat, o, bizId) {
+    var L = wxListings(cat, o, bizId), key = {}; L.forEach(function (x) { key[x.kind + ':' + x.it.id] = x; });
+    return (await allBookings()).filter(function (b) {
+      if (Rules.CLOSED.indexOf(b.status) >= 0 || ['Checked In', 'Checked Out', 'Order Picked Up', 'Returned', 'Payment Collected'].indexOf(b.status) >= 0 || b.weather) return false;
+      return (b.lines || []).some(function (l) { return (l.type === 'tour' || l.type === 'stay') && key[l.type + ':' + l.itemId] && String(l.start).slice(0, 10) === o.date; }); });
+  }
+  async function wxRun(who, p, bizId) {
+    var o = wxOpts(p, who), cat = await catalog(true);
+    if (o.scope === 'listing') { var kk = o.target.split(':'), it0 = Pricing.find(kk[0] === 'tour' ? cat.tours : cat.stays, kk[1]); if (!it0 || (bizId && it0.bizId !== bizId)) err('Listing not found.'); }
+    var L = wxListings(cat, o, bizId), A = await wxAffected(cat, o, bizId), paidOf = function (b) { return b.payStatus === 'Paid' || (Rules.refundInfo(Object.assign({}, b, { status: 'Cancelled' })) || {}).left > 0; };
+    var rows = A.map(function (b) { var l = b.lines.filter(function (x) { return x.type === 'tour' || x.type === 'stay'; })[0]; return { ref: b.ref, kind: l.type, name: (b.customer || {}).name || '', listing: l.label || '', start: l.start, biz: bizName(cat, b.bizId), paid: paidOf(b), status: b.status }; });
+    if (p.preview) return { listings: L.length, departures: L.filter(function (x) { return x.kind === 'tour'; }).reduce(function (n, x) { return n + Pricing.tourTimes(x.it, o.date).length; }, 0), bookings: rows, text: o.text };
+    var id = 'wx-' + env.uuid().slice(0, 8), by = who.name || who.email, when = Policy.fmt(Policy.at(o.date, '00:00')).replace(/, 12:00 AM$/, '');
+    /* activities: every departure that day closes (so nobody can book it either) */
+    L.filter(function (x) { return x.kind === 'tour'; }).forEach(function (x) { var t = x.it; t.slotOv = t.slotOv || {};
+      Pricing.tourTimes(t, o.date).forEach(function (h) { var k = o.date + 'T' + h, ov = t.slotOv[k] || {}; ov.closed = true; ov.note = 'Cancelled: ' + o.text; ov.by = by; ov.at = now(); ov.wx = id; t.slotOv[k] = ov; }); });
+    await env.db.kvPut('catalog', cat);
+    var done = [], bizs = {};
+    for (var i = 0; i < A.length; i++) { var b = await getB(A[i].ref), l = b.lines.filter(function (x) { return x.type === 'tour' || x.type === 'stay'; })[0], isStay = l.type === 'stay', bn = bizName(cat, b.bizId), paid = paidOf(b);
+      bizs[b.bizId] = (bizs[b.bizId] || 0) + 1;
+      if (!paid) {   /* nothing paid yet: cancelled, nothing to pay */
+        await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', 'Cancelled for bad weather (' + o.text + '). Nothing to pay.');
+        await event('weather', b.ref + ': cancelled for bad weather (' + o.text + '). Nothing to pay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Cancelled for bad weather: ' + (l.label || b.ref),
+          'Hi ' + (b.customer.name || '') + ', your ' + (isStay ? 'stay' : 'booking') + ' ' + b.ref + ' (' + (l.label || '') + ', ' + when + ') was cancelled because of ' + o.text + '. You have nothing to pay. Stay safe, and book again any time.', '');
+        done.push({ ref: b.ref, action: 'cancelled' }); continue; }
+      b.weather = { at: now(), reason: o.text, by: by, id: id, scope: o.scope }; b.updated = now(); await env.db.put(T.book, b);
+      await event('weather', b.ref + ': ' + (isStay ? 'arrivals on ' + when + ' are cancelled' : (l.label || 'your activity') + ' on ' + when + ' is cancelled') + ' (' + o.text + '). Choose in My bookings: ' + (isStay ? 'keep your booking or a full refund.' : 'a free move to another date or a full refund.'), ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+        'Bad weather: choose what happens to ' + b.ref, 'Hi ' + (b.customer.name || '') + ',\n\n' + (isStay ? 'Because of ' + o.text + ', travel to ' + (l.label || 'your stay') + ' on ' + when + ' is not safe.' : (l.label || 'Your activity') + ' on ' + when + ' is cancelled because of ' + o.text + '.') +
+        '\n\nOpen My bookings in the Tara Romblon app and choose:\n' + (isStay ? '- Keep your booking (message ' + bn + ' if you want other dates), or\n- Cancel with a full refund of what you paid.' : '- Move to another date or time, free of charge, or\n- A full refund of what you paid.') + '\n\nIf you don\'t choose, you get a full refund automatically after the date.', '');
+      done.push({ ref: b.ref, action: 'choice' }); }
+    for (var z in bizs) await event('weather', 'Bad weather on ' + when + ' (' + o.text + '): ' + bizs[z] + ' booking' + (bizs[z] === 1 ? '' : 's') + ' affected. Guests choose a free move or a full refund.', ['biz:' + z], '', z, ['biz:' + z], 'Bad weather on ' + when + ': ' + bizs[z] + ' booking' + (bizs[z] === 1 ? '' : 's') + ' affected',
+      (o.scope === 'listing' ? 'You' : 'Tara Romblon') + ' cancelled ' + (o.scope === 'province' ? 'all trips in Romblon' : o.scope === 'town' ? 'trips in ' + o.target : 'one listing') + ' on ' + when + ' because of ' + o.text + '.\n\n' + bizs[z] + ' of your bookings are affected. Paid guests choose a free move or a full refund; unpaid bookings were cancelled. Departures that day are closed.', '');
+    if (who.role !== 'super') await event('weather', by + ' cancelled ' + o.target + ' on ' + o.date + ' for bad weather (' + o.text + '): ' + done.length + ' bookings', ['super'], '', bizId || '', [], '', '', who.email);
+    var rec = { id: id, date: o.date, scope: o.scope, target: o.target, kinds: o.kinds, reason: o.text, by: by, role: who.role, bizId: bizId || '', at: now(), listings: L.length, affected: done };
+    var W = (await env.db.kvGet('weather')) || []; W.push(rec); await env.db.kvPut('weather', W.slice(-200));
+    return { record: rec, bookings: rows };
+  }
+  A.adminWeather = async function (p) { var who = await auth(p.token, 'super'); return wxRun(who, p, ''); };
+  A.adminWeatherList = async function (p) { await auth(p.token, 'super'); return { records: ((await env.db.kvGet('weather')) || []).slice(-40).reverse(), reasons: WX_REASONS }; };
+  A.mWeather = async function (p) { var who = await auth(p.token, 'manager'); return wxRun(who, Object.assign({}, p, { scope: 'listing' }), who.bizId); };
+  /* stays: the guest keeps the booking or takes a full refund */
+  A.custStayWeather = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email || b.kind !== 'stay') err('Booking not found.');
+    if (!b.weather) err('This booking does not need a choice.');
+    if (p.op === 'keep') { b.weatherDone = Object.assign({}, b.weather, { choice: 'keep', decided: now() }); delete b.weather; b.updated = now(); await env.db.put(T.book, b);
+      await event('weather', b.ref + ': ' + (b.customer.name || 'the guest') + ' keeps the booking despite the weather.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', who.email); return { booking: strip(b) }; }
+    if (p.op !== 'refund') err('Unknown choice.');
+    var reason = b.weather.reason; b.weatherDone = Object.assign({}, b.weather, { choice: 'refund', decided: now() }); delete b.weather; b.updated = now(); await env.db.put(T.book, b);
+    await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', 'Bad weather (' + reason + '): the guest chose a full refund');
+    b = await fullRefundReq(b.ref, 'Bad weather (' + reason + '): full refund');
+    await event('weather', b.ref + ': cancelled for bad weather. You get a full refund of P' + ((b.refund && b.refund.requested) ? b.refund.requested.amount : 0) + '.', ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email, 'biz:' + b.bizId], 'Cancelled for bad weather - full refund (' + b.ref + ')',
+      'Booking ' + b.ref + ' was cancelled because of ' + reason + '. A full refund of P' + ((b.refund && b.refund.requested) ? b.refund.requested.amount : 0) + ' goes back to the account used to pay, usually within 1-7 days.', '');
+    return { booking: strip(await getB(b.ref)) };
+  };
+  /* guests who never chose: a full refund once the date has passed (TODO: confirm, vs. keeping the booking) */
+  async function sweepWeather() {
+    var td = env.today(), L = (await allBookings()).filter(function (b) { return b.weather && Rules.FREE.indexOf(b.status) < 0 && (b.lines || []).some(function (l) { return (l.type === 'tour' || l.type === 'stay') && String(l.start).slice(0, 10) < td; }); });
+    for (var i = 0; i < L.length; i++) { var b = L[i], reason = b.weather.reason; b.weatherDone = Object.assign({}, b.weather, { choice: 'refund', decided: now(), auto: true }); delete b.weather; b.updated = now(); await env.db.put(T.book, b);
+      await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', 'Bad weather (' + reason + '): no choice made, full refund'); b = await fullRefundReq(b.ref, 'Bad weather (' + reason + '): no choice made, full refund');
+      await event('weather', b.ref + ': you did not choose after the bad-weather cancellation, so it was cancelled with a full refund.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Full refund for ' + b.ref, 'Hi ' + (b.customer.name || '') + ', you did not choose after the bad-weather cancellation of ' + b.ref + ', so we cancelled it with a full refund of P' + ((b.refund && b.refund.requested) ? b.refund.requested.amount : 0) + '.', ''); }
+  }
   /* ===== core module: customer & public actions (sign-in, profile, booking, payments, rewards, search) ===== */
   A.submitApplication = async function (p) {
     var f = p.application || {}, rider = f.appType === 'rider';
@@ -4108,8 +4863,9 @@ function createCore(env) {
   A.tourAvail = async function (p) {
     var cat = await catalog(), t = Pricing.find(cat.tours, p.tourId || p.itemId); if (!t || !t.active) err('This activity is not available.');
     var d = String(p.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) err('Choose a date.');
-    var taken = await tourTaken(), ext = (await busy()).filter(function (x) { return x.type === 'tour' && x.itemId === t.id && (x.ext || x.blocked); }), mins = Math.max(30, (+t.durationHours || 1) * 60);
-    return { date: d, slots: Pricing.tourTimes(t, d).map(function (h) { var cap = Pricing.tourSeats(t, d, h), bk = taken[t.id + '|' + d + 'T' + h] || 0, st = d + 'T' + h, en = Pricing.addMin(st, mins);
+    var hasPk = p.pkg !== undefined, pk = hasPk && p.pkg ? Pricing.tourPkg(t, p.pkg) : null; if (hasPk && p.pkg && !pk) err('That package is no longer offered.');
+    var taken = await tourTaken(), ext = (await busy()).filter(function (x) { return x.type === 'tour' && x.itemId === t.id && (x.ext || x.blocked); }), mins = Math.max(30, (+(pk && pk.durationHours) || +t.durationHours || 1) * 60);
+    return { date: d, slots: (hasPk ? Pricing.tourTimes(t, d, pk) : Pricing.tourTimes(t, d)).map(function (h) { var cap = Pricing.tourSeats(t, d, h, pk), bk = taken[t.id + '|' + d + 'T' + h] || 0, st = d + 'T' + h, en = Pricing.addMin(st, mins);
       var off = ext.some(function (x) { return st < x.end && en > x.start; });   /* taken on a connected calendar */
       return { time: h, seats: cap, left: off ? 0 : Math.max(0, cap - bk), closed: Pricing.tourClosed(t, d, h) || off }; }) };
   };
@@ -4121,12 +4877,14 @@ function createCore(env) {
     var own = !b.weather;
     if (own) { if (p.op !== 'move' || !l0) err('This booking does not need a choice.'); var TR = Rules.tourRules(biz(cat, b.bizId)), hrs = (Date.parse(l0.start + ':00+08:00') - Date.now()) / 36e5;
       if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Payment Collected', 'Completed', 'Requested'].indexOf(b.status) >= 0) err('This booking can no longer be moved.');
-      if (!TR.reschedH || hrs < TR.reschedH) err(TR.reschedH ? 'Free reschedule is only possible up to ' + TR.reschedH + ' hours before the start. Message ' + bizName(cat, b.bizId) + '.' : bizName(cat, b.bizId) + ' does not offer free reschedules. Message them.'); }
+      var RH = b.reschedH != null ? +b.reschedH : TR.reschedH;   /* the package's rule saved on the booking, else the business rule */
+      if (b.confirmBy && !b.opConfirmedAt) err('Wait until ' + bizName(cat, b.bizId) + ' confirms your booking, then you can change the date.');
+      if (!RH || hrs < RH) err(RH ? 'Free reschedule is only possible up to ' + RH + ' hours before the start. Message ' + bizName(cat, b.bizId) + '.' : 'This package does not offer free date changes. Message ' + bizName(cat, b.bizId) + '.'); }
     if (p.op === 'move') {
       if (!t || !t.active) err('This activity is not available any more. Choose a refund instead.');
       var q = Pricing.tour(cat, { itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax, tix: (l0.tix || []).reduce(function (o, x) { o[x.id] = x.qty; return o; }, {}) }); if (q.error) err(q.error);
       if (q.start < env.today()) err('Choose today or a later date.'); if (q.start === l0.start) err('Choose a different date or time.');
-      var left = Pricing.tourSeats(t, q.date, q.time) - (((await tourTaken())[t.id + '|' + q.start]) || 0); if (l0.pax > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on that departure.' : 'That departure is sold out.');
+      var left = Pricing.tourSeats(t, q.date, q.time, l0.pkg) - (((await tourTaken())[t.id + '|' + q.start]) || 0); if (l0.pax > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on that departure.' : 'That departure is sold out.');
       var was = l0.start; l0.start = q.start; l0.end = q.end; l0.date = q.date; l0.time = q.time; b.lines[li] = l0;
       b.history = (b.history || []).concat([{ status: b.status, at: now(), by: who.email, note: 'Moved for free from ' + was.replace('T', ' ') + ' to ' + q.start.replace('T', ' ') + (own ? ' (free reschedule)' : ' (departure cancelled: ' + b.weather.reason + ')') }]);
       if (own) b.rescheduled = (b.rescheduled || 0) + 1; else { b.weatherDone = Object.assign({}, b.weather, { choice: 'move', from: was, decided: now() }); delete b.weather; } b.updated = now(); await env.db.put(T.book, b);
@@ -4152,13 +4910,40 @@ function createCore(env) {
     if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) err('This booking can no longer be cancelled.');
     if (Rules.custCanCancel(b)) err('USE_CANCEL');
     var cat = await catalog(), z = biz(cat, b.bizId) || {}, pol = z.cancelPolicy || 'moderate', l = b.lines.filter(function (x) { return x.type === 'tour'; })[0], hrs = (Date.parse(l.start + ':00+08:00') - Date.now()) / 36e5;
-    var pct = Rules.tourRefundPct(pol, hrs), info = Rules.refundInfo(b), paid = info ? info.left : 0, amt = Rules.r2(paid * pct / 100);
-    if (p.preview) return { policy: pol, text: Rules.TOUR_POLICY_TEXT[pol][1], pct: pct, paid: paid, refund: amt };
-    var why = 'Cancelled by the guest (' + Rules.TOUR_POLICY_TEXT[pol][0] + ' policy: ' + pct + '% refund)';
+    var info = Rules.refundInfo(b), paid = info ? info.left : 0, pct, amt, pname, ptext;
+    if (b.policySnapshot) {   /* the policy saved when this booking was made */
+      var rf = Policy.refundFor('tour', b.policySnapshot, { start: new Date(Date.parse(l.start + ':00+08:00')).toISOString(), bookedAt: b.created, total: paid }, now());
+      pct = rf.pct; amt = rf.amount; pname = b.policySnapshot.name; ptext = b.policySnapshot.text + (rf.rule === 'grace' ? ' (Free: cancelled within 24 hours of booking.)' : '');
+    } else { pct = Rules.tourRefundPct(pol, hrs); amt = Rules.r2(paid * pct / 100); pname = Rules.TOUR_POLICY_TEXT[pol][0]; ptext = Rules.TOUR_POLICY_TEXT[pol][1]; }   /* older bookings: the business policy as before */
+    if (p.preview) return { policy: b.policySnapshot ? b.policySnapshot.preset : pol, name: pname, text: ptext, pct: pct, paid: paid, refund: amt };
+    var why = 'Cancelled by the guest (' + pname + ' policy: ' + pct + '% refund)';
     b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', why);
     if (amt > 0) { b = await getB(b.ref); b.refund = b.refund || {}; b.refund.requested = { amount: amt, reason: why, by: 'Automatic', at: now() }; b.updated = now(); await env.db.put(T.book, b);
       await event('refund', b.ref + ': refund of P' + amt + ' to send (' + why + ')', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): ' + why + '. Send P' + amt + ' of P' + paid + ' paid (' + b.payMethod + ') in Super Admin > Orders & bookings.'); }
     return { booking: strip(await getB(b.ref)), refund: amt, pct: pct };
+  };
+  /* the guest cancels a paid stay (decision 1): the refund comes from the policy saved on the booking, shown before they confirm */
+  A.custStayCancel = async function (p) {
+    var who = await auth(p.token, 'customer'), b = await getB(p.ref); if (b.email !== who.email || b.kind !== 'stay') err('Booking not found.');
+    if (Rules.FREE.indexOf(b.status) >= 0 || ['Checked In', 'Checked Out', 'Payment Collected', 'Completed'].indexOf(b.status) >= 0) err('This booking can no longer be cancelled.');
+    if (Rules.custCanCancel(b)) err('USE_CANCEL');
+    if (b.payStatus !== 'Paid') err('This booking can no longer be cancelled here. Message the host.');
+    var cat = await catalog(), l = b.lines[0] || {}, st = Pricing.find(cat.stays, l.itemId) || {}, z = biz(cat, b.bizId) || {};
+    var pol = b.policySnapshot || Policy.snapshot('stay', Policy.ofStay(st, z), b.created), ci = (b.rulesSnapshot && b.rulesSnapshot.checkinFrom) || st.checkInTime || '2:00 PM';
+    var start = Policy.at(String(l.start).slice(0, 10), ci), paid = Rules.r2(+b.dueNow || 0), pay = Rules.payable(b) || paid, share = pay > 0 ? paid / pay : 1;
+    var rf = Policy.refundFor('stay', pol, { start: start, bookedAt: b.created, total: paid, nights: +l.nights || 0, fees: { cleaning: Rules.r2((+l.cleaningFee || 0) * share) } }, now());
+    var why0 = rf.rule === 'grace' ? 'Free: cancelled within 24 hours of booking.' : rf.rule === 'firstNight' ? 'The first night is not refunded.' : rf.rule === 'started' ? 'Check-in time has passed.' : '';
+    if (p.preview) return { name: pol.name || pol.preset, text: pol.text, pct: rf.pct, paid: paid, refund: rf.amount, note: why0, checkin: start };
+    var reason = str(p.reason, 200), why = 'Cancelled by the guest (' + (pol.name || pol.preset) + ' policy: P' + rf.amount + ' of P' + paid + ' refunded)' + (reason ? ' - ' + reason : '');
+    b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', why); b = await getB(b.ref); b.cancelReason = reason; b.cancelledBy = 'guest'; b.updated = now(); await env.db.put(T.book, b);
+    if (rf.amount > 0) { b.refund = b.refund || {}; b.refund.requested = { amount: rf.amount, reason: why, by: 'Automatic', at: now() }; await env.db.put(T.book, b);
+      await event('refund', b.ref + ': refund of P' + rf.amount + ' to send (' + why + ')', ['super'], b.ref, b.bizId, ['super'], 'Refund to send: ' + b.ref, b.ref + ' (' + (b.customer.name || '') + '): ' + why + '. Send P' + rf.amount + ' (' + b.payMethod + ') in Super Admin > Orders & bookings.', ''); }
+    var bn = bizName(cat, b.bizId);
+    await event('booking', b.ref + ': you cancelled your stay. ' + (rf.amount > 0 ? 'Refund: P' + rf.amount + ' of P' + paid + ' paid.' : 'No refund under the ' + (pol.name || pol.preset) + ' policy.'), ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Stay cancelled - ' + b.ref,
+      'Hi ' + (b.customer.name || '') + ', your stay at ' + (st.name || bn) + ' (' + b.ref + ') is cancelled.\n\nPaid: P' + paid + '\nRefund: P' + rf.amount + (rf.amount > 0 ? ' (to the account you paid with, usually within 1-7 days)' : '') + '\nPolicy at booking: ' + pol.text + (why0 ? '\n' + why0 : ''), '');
+    await event('booking', b.ref + ': ' + (b.customer.name || 'the guest') + ' cancelled (' + String(l.start).slice(0, 10) + ' to ' + String(l.end).slice(0, 10) + '). Refund P' + rf.amount + ' of P' + paid + '.', ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'Guest cancelled: ' + b.ref,
+      (b.customer.name || 'The guest') + ' cancelled ' + b.ref + ' (' + String(l.start).slice(0, 10) + ' to ' + String(l.end).slice(0, 10) + ').' + (reason ? '\nReason: ' + reason : '') + '\nPaid: P' + paid + ' · refund under your ' + (pol.name || pol.preset) + ' policy: P' + rf.amount + '. The dates are open again.', '');
+    return { booking: strip(await getB(b.ref)), refund: rf.amount, pct: rf.pct };
   };
   A.myRewards = async function (p) {
     var who = await auth(p.token, 'customer'), cat = await catalog(true); await birthdayBonus(who.rec, cat);
@@ -4248,7 +5033,8 @@ function createCore(env) {
     var cat = await catalog(), sid = (b.lines[0] || {}).itemId, st = cat.stays.filter(function (x) { return x.id === sid; })[0] || {}, g = ((await env.db.kvGet('guides')) || {})[sid] || {}, z = biz(cat, b.bizId) || {};
     var open = Rules.GUIDE_OPEN.indexOf(b.status) >= 0, out = {};
     Rules.GUIDE.forEach(function (f) { if (g[f[0]] && (f[2] === 'expect' || open)) out[f[0]] = g[f[0]]; });
-    return { guide: out, checkinOpen: open, stay: { name: st.name, location: st.location, checkInTime: st.checkInTime, checkOutTime: st.checkOutTime }, host: { name: z.name || '', phone: z.phone || '', address: z.address || st.location || '' }, updated: g.updated || '' };
+    var v2 = guideFor(st, b, ((await env.db.kvGet('guides')) || {})[sid]);
+    return { guide: out, v2: v2, checkinOpen: open, stay: { name: st.name, location: st.location, checkInTime: st.checkInTime, checkOutTime: st.checkOutTime }, host: { name: z.name || '', phone: z.phone || '', address: z.address || st.location || '' }, updated: g.updated || '' };
   };
 
   /* Super Admin removes a customer (spam, duplicate or on request): same erasure as deleting their own account */
@@ -5109,6 +5895,17 @@ function createCore(env) {
       if (hit && k.reply && !(await env.cache.get('akw_' + t.id + '_' + i))) { await env.cache.put('akw_' + t.id + '_' + i, '1', 600); await postAuto(t, fillTpl(k.reply, ctx), 'keyword'); sent++; break; } }
   }
   /* scheduled messages that are due, and the timed stay messages (before check-in, check-in day, after check-out) */
+  /* pay first, operator confirms: past the deadline and still not confirmed = cancelled with a full refund (decision 17) */
+  async function sweepTourConfirm() {
+    var t0 = Date.parse(now()), L = (await allBookings()).filter(function (b) { return b.kind === 'tour' && b.confirmBy && !b.opConfirmedAt && b.status === 'Payment Confirmed' && Date.parse(b.confirmBy) <= t0; });
+    for (var i = 0; i < L.length; i++) { var b = L[i], cat = await catalog(), bn = bizName(cat, b.bizId);
+      b = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Cancelled', 'Not confirmed by ' + bn + ' in time: cancelled with a full refund');
+      b = await getB(b.ref); b.autoCancelled = now(); await env.db.put(T.book, b); b = await fullRefundReq(b.ref, 'Not confirmed by ' + bn + ' in time: full refund');
+      var amt = (b.refund && b.refund.requested) ? b.refund.requested.amount : 0;
+      await event('booking', b.ref + ': ' + bn + ' did not confirm in time, so your booking was cancelled. You get a full refund of P' + amt + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Booking cancelled - full refund (' + b.ref + ')',
+        'Hi ' + (b.customer.name || '') + ', ' + bn + ' did not confirm your booking ' + b.ref + ' in time, so we cancelled it.\n\nYou get a full refund of P' + amt + ' to the account you paid with, usually within 1-7 days. We\'re sorry. Other activities are waiting for you in the app.', '');
+      await event('booking', b.ref + ': not confirmed in time - cancelled automatically and refunded in full.', ['biz:' + b.bizId, 'super'], b.ref, b.bizId, ['biz:' + b.bizId], 'Not confirmed in time: ' + b.ref + ' was cancelled', 'You did not confirm ' + b.ref + ' (' + (b.customer.name || '') + ') by the deadline, so it was cancelled and the guest is refunded in full.', ''); }
+  }
   async function sweepSched(force) {
     if (!force && (await env.cache.get('sweepsched'))) return; await env.cache.put('sweepsched', '1', 120);
     var t0 = Date.parse(now()), S = (await env.db.kvGet('sched')) || [], changed = false;
@@ -5124,6 +5921,9 @@ function createCore(env) {
         try { var tt = await threadOf(b.ref); await postAuto(tt, fillTpl(cfg.stay[k].text, await tplCtx(tt, b)), 'stay-' + k, '', true); await patch(T.book, b.ref, function (r) { r.autoSent = Object.assign(r.autoSent || {}, (function () { var o = {}; o[k] = now(); return o; })()); }); done[k] = 1; }
         catch (x) { console.error('stay message', x.message); } }
     }
+    try { await sweepGuides(); } catch (x) { console.error('sweepGuides', x.message); }   /* arrival guide messages */
+    try { await sweepTourConfirm(); } catch (x) { console.error('sweepTourConfirm', x.message); }
+    try { await sweepWeather(); } catch (x) { console.error('sweepWeather', x.message); }   /* bad-weather bookings with no choice after the date */   /* paid activities not confirmed in time */
     /* rentals: booking confirmation, reminder before pick-up, pick-up day, return reminder, thank-you after return */
     var t1 = Date.parse(now()), rlist = (await allBookings()).filter(function (b) { var a = A2[b.bizId]; return b.kind === 'rental' && a && a.rent && RENT_OPEN.indexOf(b.status) >= 0; });
     for (var q = 0; q < rlist.length; q++) { var rb = rlist[q], rc = (await autoCfg(rb.bizId)).rent, rl = rb.lines[0] || {}, ps = Date.parse(String(rl.start) + ':00+08:00'), pe = Date.parse(String(rl.end) + ':00+08:00'), pd = String(rl.start).slice(0, 10), rdone = rb.autoSent || {};
@@ -6431,7 +7231,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261213154123';
+const APP_BUILD = '20261214024019';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
