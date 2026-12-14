@@ -121,6 +121,13 @@ cd source && node tests/api_test.js
 
 `api_test.js` covers every section, the policy copy on bookings, pricing and availability rules, the arrival guide timing and messages, packages and schedules, pick-up fees, pay-first confirmation (confirm, decline, missed deadline), paid stay cancellation, operator cancellations, and weather (preview, apply, choices, automatic refund). Browser checks were run at 360, 768 and 1280 px in English and Filipino (no sideways scroll, no script errors, every field labelled).
 
+## 10b. Host profile
+
+- **Manage listing → Host profile** (stays and things to do): show the **business profile** (name, logo, description from Store profile) or **a person for this listing** (name, role, photo, a few lines, hosting / guiding since, lives in, work), plus languages and up to 4 co-hosts either way. Saved on the listing as `host`; edits go to re-review when that switch is on.
+- **Guests** see "Hosted by …" under the stay title, and a **Meet your host** card (stays) or **Your operator** card (things to do).
+- **Numbers from the server** (`hostStats`, cached 10 minutes): time on Tara Romblon, completed stays / trips, typical reply time (median of the business's replies to guest messages over 90 days, shown with 3+ replies), and badges only for documents a Tara Romblon admin verified (business permit or registration, DOT). Document details never leave the server.
+- Completeness asks for a photo and 30+ characters when a person is shown.
+
 ## 11. Not in this build
 
 - Room types (several identical rooms per listing): later (decision 4).

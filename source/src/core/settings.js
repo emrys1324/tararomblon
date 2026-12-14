@@ -162,7 +162,38 @@
     if (main) { it.times = S.times.join(','); if (S.seats !== '') it.seats = S.seats; S.times = []; S.seats = ''; }
     o.schedule = S; if (!main && !pk) P.push(o); tourFromPrice(it); return o;
   }
-  var SENSITIVE = ['title', 'photos', 'location'];
+  /* host profile of a listing: the business profile, or a person (with co-hosts in both cases) */
+  function hostIn(kind) { return function (it, d) {
+    var R = Listings.HOST_ROLES[kind].map(function (x) { return x[0]; }), L = Listings.HOST_LANGS.map(function (x) { return x[0]; }), yr = +String(env.today()).slice(0, 4);
+    var langs = (Array.isArray(d.languages) ? d.languages : []).filter(function (k, i, a) { return L.indexOf(k) >= 0 && a.indexOf(k) === i; });
+    var co = (Array.isArray(d.cohosts) ? d.cohosts : []).filter(function (c) { return c && str(c.name, 60); }); if (co.length > 4) err('Up to 4 co-hosts.');
+    co = co.map(function (c) { return { name: str(c.name, 60), role: R.indexOf(c.role) >= 0 ? c.role : R[0], photo: okPhoto(c.photo) ? c.photo : '' }; });
+    if (d.use !== 'own') { it.host = { use: 'business', languages: langs, cohosts: co }; return; }
+    var nm = str(d.name, 60), ab = str(d.about, 800), since = d.since === '' || d.since == null ? '' : Math.floor(+d.since);
+    if (nm.length < 2) err('Enter the host\'s name (as guests will call them).'); if (ab.length < 30) err('Write a few lines about the host (at least 30 characters).');
+    if (since !== '' && !(since >= 1950 && since <= yr)) err('Hosting since: a year from 1950 to ' + yr + '.');
+    if (d.photo && !okPhoto(d.photo)) err('Upload the photo again.');
+    it.host = { use: 'own', name: nm, role: R.indexOf(d.role) >= 0 ? d.role : R[0], photo: okPhoto(d.photo) ? d.photo : '', about: ab, since: since, based: d.based && TOWNS_OK(String(d.based)) ? str(d.based, 40) : '', work: str(d.work, 80), languages: langs, cohosts: co };
+  }; }
+  SECTIONS.stay.host = hostIn('stay'); SECTIONS.tour.host = hostIn('tour');
+  /* public numbers for "Meet your host": time on Tara Romblon, completed bookings, typical reply time, verified documents (cached 10 minutes) */
+  A.hostStats = async function (p) {
+    var bizId = String(p.bizId || ''), key = 'hoststats_' + bizId, hit = await env.cache.get(key); if (hit) return JSON.parse(hit);
+    var cat = await catalog(), z = biz(cat, bizId); if (!z) err('Host not found.');
+    var bk = (await allBookings()).filter(function (b) { return b.bizId === bizId && (b.kind === 'stay' || b.kind === 'tour'); }), done = bk.filter(function (b) { return b.status === 'Completed' || b.status === 'Checked Out'; }).length;
+    /* reply time: for each guest message, the first reply from the business after it (last 90 days); shown only with 3 or more replies */
+    var t90 = Date.parse(now()) - 90 * 864e5, thr = {}; (await env.db.all(T.thr)).forEach(function (t) { if (t.bizId === bizId && t.type !== 'rider') thr[t.id] = 1; });
+    var byT = {}; (await env.db.all(T.msg)).forEach(function (m) { if (thr[m.threadId] && Date.parse(m.at) >= t90) (byT[m.threadId] = byT[m.threadId] || []).push(m); });
+    var gaps = []; Object.keys(byT).forEach(function (k) { var L = byT[k].sort(function (a, b) { return a.at.localeCompare(b.at); }), wait = null;
+      L.forEach(function (m) { var guest = m.role === 'customer'; if (guest && wait == null) wait = Date.parse(m.at); else if (!guest && wait != null && m.role !== 'super') { gaps.push((Date.parse(m.at) - wait) / 6e4); wait = null; } }); });
+    gaps.sort(function (a, b) { return a - b; }); var med = gaps.length >= 3 ? gaps[Math.floor(gaps.length / 2)] : null;
+    var D = z.docs || {}, ok = function (k) { var d = D[k]; return !!d && d.status === 'verified' && !(d.exp && d.exp < env.today()); };
+    var app = (await env.db.all(T.app)).filter(function (a) { return a.bizId === bizId && a.status === 'Approved'; })[0], since = String(z.joined || (app && (app.updated || app.created)) || z.created || '').slice(0, 10);
+    var out = { bizId: bizId, since: since, completed: done, replyMins: med == null ? null : Math.round(med), replies: gaps.length, badges: [ok('permit') || ok('registration') ? 'permit' : '', ok('dot') ? 'dot' : ''].filter(Boolean),
+      listings: cat.stays.filter(function (x) { return x.bizId === bizId && x.active; }).length + cat.tours.filter(function (x) { return x.bizId === bizId && x.active; }).length };
+    await env.cache.put(key, JSON.stringify(out), 600); return out;
+  };
+  var SENSITIVE = ['title', 'photos', 'location', 'host'];
   function okPhoto(u) { return typeof u === 'string' && (/^https:\/\//.test(u) || (env.demo && /^data:image\//.test(u))); }   /* (photos and location join this list when their sections arrive) */
   A.mSaveSection = async function (p) {
     var c = await manageCtx(p), f = (SECTIONS[c.kind] || {})[p.section]; if (!f) err('Unknown section.');

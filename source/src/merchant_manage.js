@@ -103,6 +103,22 @@ const MM_GUIDE = [
   { id: 'caretaker', name: 'Caretaker contact', summary: g => g.caretaker.name ? g.caretaker.name + (g.caretaker.phone ? ' · ' + g.caretaker.phone : '') : 'Not set',
     fields: [{ key: 'name', type: 'text', maxLen: 80, label: 'Name' }, { key: 'phone', type: 'phone', label: 'Mobile number' }], load: g => ({ name: g.caretaker.name || '', phone: g.caretaker.phone || '' }) }
 ];
+/* host profile ("Meet your host"): the business profile, or a person for this listing; co-hosts either way */
+const mmHostSec = kind => ({ id: 'host', name: 'Host profile', help: kind === 'stay' ? 'Guests see this as "Meet your host" on the listing. A friendly face and a few lines about you build trust.' : 'Guests see this as "Your operator" on the activity page. Show the team guests will meet.',
+  summary: it => { const h = it.host || {}; return h.use === 'own' ? [h.name, Listings.label(Listings.HOST_ROLES[kind], h.role)].filter(Boolean).join(' · ') + ((h.cohosts || []).length ? ' · +' + h.cohosts.length : '') : 'Your business profile' + ((h.cohosts || []).length ? ' · +' + h.cohosts.length : ''); },
+  fields: [{ key: 'use', type: 'choice', required: true, options: [['business', 'Your business profile', 'store', 'Your business name, logo and description (edit them in Store profile)'], ['own', 'A person for this listing', 'users', kind === 'stay' ? 'The owner or caretaker guests will meet' : 'The guide or captain guests will meet']] },
+    { type: 'raw', skip: d => d.use === 'own', html: () => { const z = (CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}; return `<div class="hostprev">${z.logo || z.photo ? `<img src="${esc(z.logo || z.photo)}" alt="">` : `<span class="hostini">${esc(String(z.name || '?').charAt(0))}</span>`}<div><b>${esc(z.name || '')}</b><p class="hint">${esc(z.description || z.tagline || mmT('Add a description in Store profile so guests know who you are.'))}</p></div></div>`; } },
+    { key: 'name', type: 'text', required: true, maxLen: 60, label: 'Name guests will use', skip: d => d.use !== 'own', placeholder: kind === 'stay' ? 'e.g. Ate Lia' : 'e.g. Kuya Ben' },
+    { key: 'role', type: 'pills', required: true, label: 'Role', skip: d => d.use !== 'own', options: Listings.HOST_ROLES[kind] },
+    { key: 'photo', type: 'photos', max: 1, label: 'Photo', skip: d => d.use !== 'own', hint: 'A clear photo of the face works best.' },
+    { key: 'about', type: 'textarea', required: true, minLen: 30, maxLen: 800, rows: 5, label: 'About the host', skip: d => d.use !== 'own', placeholder: kind === 'stay' ? 'e.g. I grew up in San Agustin and opened our family home to guests in 2019. Ask me about the best beaches and where to eat.' : 'e.g. Boat captain for 15 years. I know every reef around Romblon and I love showing guests the turtles.' },
+    { key: 'since', type: 'number', label: kind === 'stay' ? 'Hosting since (year)' : 'Guiding since (year)', skip: d => d.use !== 'own', placeholder: 'e.g. 2019' },
+    { type: 'raw', skip: d => d.use !== 'own', html: d => `<div class="field"><label for="mmBased">Lives in <small>(optional)</small></label><select id="mmBased" data-k="based"><option value="">Not set</option>${ISLANDS.map(g => `<optgroup label="${esc(g.name)}">${g.towns.map(t => `<option ${d.based === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select></div>` },
+    { key: 'work', type: 'text', maxLen: 80, label: 'Work', skip: d => d.use !== 'own', placeholder: 'e.g. Teacher, fisherman, marble artisan' },
+    { type: 'h', label: 'Languages spoken' }, { key: 'languages', type: 'multi', options: Listings.HOST_LANGS },
+    { type: 'h', label: 'Co-hosts (optional)' }, { key: 'cohosts', type: 'list', cls: 'stack', max: 4, addLabel: 'Add a co-host', cols: [{ key: 'photo', type: 'photo' }, { key: 'name', type: 'text', required: true, maxLen: 60, label: 'Name', placeholder: 'e.g. Mang Ben' }, { key: 'role', type: 'pills', label: 'Role', options: Listings.HOST_ROLES[kind] }] }],
+  load: it => { const h = it.host || {}; return { use: h.use === 'own' ? 'own' : 'business', name: h.name || '', role: h.role || Listings.HOST_ROLES[kind][0][0], photo: h.photo ? [h.photo] : [], about: h.about || '', since: mmN(h.since), based: h.based || '', work: h.work || '', languages: h.languages || [], cohosts: (h.cohosts || []).map(c => Object.assign({}, c)) }; },
+  out: d => Object.assign({}, d, { photo: (d.photo || [])[0] || '' }) });
 const MM_SECTIONS = {
   stay: [
     { id: 'title', name: 'Title & description', summary: it => it.name,
@@ -110,6 +126,7 @@ const MM_SECTIONS = {
         { key: 'space', type: 'textarea', rows: 4, maxLen: 1500, label: 'The space', placeholder: 'Rooms, beds, the view, the garden…' }, { key: 'access', type: 'textarea', rows: 3, maxLen: 800, label: 'Guest access', placeholder: 'Which parts guests can use' },
         { key: 'notes', type: 'textarea', rows: 3, maxLen: 800, label: 'Other things to note', placeholder: 'Steep path, roosters in the morning, no aircon in the living room…' }],
       load: it => ({ name: it.name || '', desc: it.desc || '', space: (it.text || {}).space || '', access: (it.text || {}).access || '', notes: (it.text || {}).notes || '' }) },
+    mmHostSec('stay'),
     { id: 'booking', name: 'Booking settings', summary: it => ((it.booking || {}).mode || (it.instantBook === false ? 'request' : 'instant')) === 'request' ? 'Request to book' : 'Instant booking',
       fields: [{ key: 'mode', type: 'choice', required: true, options: [['instant', 'Instant booking', 'check', 'Guests book right away'], ['request', 'Request to book', 'clock', 'You accept or decline within 24 hours, or it is declined for you']] },
         { key: 'needPhone', type: 'toggle', label: 'Guests need a verified mobile number' }, { key: 'needId', type: 'toggle', label: 'Guests upload a valid ID before their stay' }],
@@ -127,6 +144,7 @@ const MM_SECTIONS = {
         { key: 'difficulty', type: 'pills', label: 'How hard is it?', options: [['', 'Not set']].concat(Listings.DIFFICULTY) }, { key: 'groupType', type: 'pills', required: true, label: 'Group', options: [['joiner', 'Joiner (shared with other guests)'], ['private', 'Private (one group only)'], ['both', 'Both']] },
         { key: 'durationHours', type: 'number', required: true, label: 'Usual duration (hours)', placeholder: 'e.g. 6' }, { key: 'languages', type: 'text', maxLen: 80, label: 'Languages your guides speak', placeholder: 'e.g. English, Filipino, Romblomanon' }],
       load: it => ({ name: it.name || '', desc: it.desc || '', category: it.category || 'tour', activityType: it.activityType || '', difficulty: it.difficulty || '', groupType: it.groupType || 'joiner', durationHours: mmN(it.durationHours), languages: it.languages || '' }) },
+    mmHostSec('tour'),
     { id: 'highlights', name: 'Highlights', summary: it => (it.highlightList || []).length ? it.highlightList.length + ' highlights' : 'Not set', help: '3 to 8 short lines. They are the first thing guests read.',
       fields: [{ key: 'items', type: 'textarea', required: true, rows: 6, maxLen: 1000, label: 'One highlight per line', placeholder: 'Swim at the white sandbar of Cresta de Gallo\nSnorkel with sea turtles\nFresh grilled seafood lunch on the beach' }],
       load: it => ({ items: (it.highlightList || []).join('\n') }), out: d => ({ items: String(d.items || '').split('\n') }) },

@@ -22,6 +22,17 @@ var Listings = {
   BRING: [['swimwear', 'Swimwear'], ['towel', 'Towel'], ['sunscreen', 'Reef-safe sunscreen'], ['hat', 'Hat & sunglasses'], ['cash', 'Cash for small purchases'], ['id', 'Valid ID'], ['shoes', 'Water shoes'], ['change', 'Change of clothes'], ['meds', 'Personal medicine']],
   NOT_FOR: [['pregnant', 'Pregnant travellers'], ['back', 'People with back problems'], ['heart', 'People with heart problems'], ['mobility', 'Wheelchair users'], ['noswim', 'People who cannot swim'], ['under5', 'Children under 5']],
   CERTS: [['dot', 'DOT accredited'], ['marina', 'MARINA boat permit'], ['pcg', 'Coast Guard cleared'], ['lgu', 'LGU tourism permit'], ['padi', 'PADI / SSI dive centre'], ['redcross', 'Red Cross first-aid trained']],
+  /* host profile ("Meet your host"): the business profile, or a person for this listing (owner, caretaker, guide) */
+  HOST_ROLES: { stay: [['host', 'Host'], ['owner', 'Owner'], ['caretaker', 'Caretaker'], ['manager', 'Manager']], tour: [['operator', 'Operator'], ['guide', 'Lead guide'], ['captain', 'Boat captain'], ['owner', 'Owner']] },
+  HOST_LANGS: [['en', 'English'], ['fil', 'Filipino'], ['rom', 'Romblomanon'], ['asi', 'Asi (Bantoanon)'], ['onh', 'Onhan'], ['hil', 'Hiligaynon'], ['ceb', 'Cebuano'], ['bik', 'Bikol'], ['other', 'Other']],
+  hostOf: function (kind, it, z) {
+    var h = (it && it.host) || {}, own = h.use === 'own', zz = z || {}, R = Listings.HOST_ROLES[kind === 'tour' ? 'tour' : 'stay'];
+    return { mode: own ? 'own' : 'business', name: own ? h.name : zz.name || '', photo: own ? h.photo || '' : zz.logo || zz.photo || '', role: Listings.label(R, own ? h.role : R[0][0]) || R[0][1],
+      about: own ? h.about || '' : zz.description || zz.tagline || '', since: own ? h.since || '' : '', based: own ? h.based || '' : zz.town || '', work: own ? h.work || '' : '',
+      languages: (h.languages || []).map(function (k) { return Listings.label(Listings.HOST_LANGS, k); }).filter(Boolean), cohosts: (h.cohosts || []).map(function (c) { return { name: c.name, photo: c.photo || '', role: Listings.label(R, c.role) || c.role || '' }; }) };
+  },
+  /* complete when the listing uses the business profile, or its own host has a photo and a few lines about them */
+  hostDone: function (it) { var h = (it && it.host) || {}; return h.use !== 'own' || !!(h.photo && String(h.about || '').length >= 30); },
   label: function (L, k) { for (var i = 0; i < L.length; i++) if (L[i][0] === k) return L[i][1]; return ''; },
   STAY_RULE_KEYS: { nosmoking: 'smoking', nopets: 'pets', noparties: 'events' },
   /* business defaults a listing uses unless it has its own (decision: cancellation policy is set per listing / per package) */
@@ -78,10 +89,10 @@ var Listings = {
     var C = kind === 'stay' ? [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 5 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 5],
         ['price', 'Set the nightly price', +it.rate > 0], ['guests', 'Set how many guests can stay', +it.maxGuests > 0], ['amen', 'Choose amenities', !!String(it.amenities || '').trim()],
         ['rules', 'Add house rules', !!(it.rules && ((it.rules.custom || []).length || it.rules.smoking || it.rules.pets || it.rules.events || it.rules.quiet)) || !!String(it.houseRules || '').trim()],
-        ['space', 'Describe the space', !!(it.text && String(it.text.space || '').trim())], ['policy', 'Choose a cancellation policy', !!it.policy], ['safety', 'Add guest safety details', !!(it.safety && ((it.safety.devices || []).length || (it.safety.notes || []).length))]]
+        ['space', 'Describe the space', !!(it.text && String(it.text.space || '').trim())], ['policy', 'Choose a cancellation policy', !!it.policy], ['safety', 'Add guest safety details', !!(it.safety && ((it.safety.devices || []).length || (it.safety.notes || []).length))], ['host', 'Introduce the host', Listings.hostDone(it)]]
       : [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 3 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 3], ['price', 'Set a price', +it.rate > 0],
         ['times', 'Add start times', !!String(it.times || '').trim()], ['highlights', 'Add 3 highlights', (it.highlightList || []).length >= 3], ['itinerary', 'Add the itinerary', (it.itinerary || []).length >= 2],
-        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && (it.inclusions.inc || []).length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1]];
+        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && (it.inclusions.inc || []).length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1], ['host', 'Introduce the host', Listings.hostDone(it)]];
     var done = C.filter(function (c) { return c[2]; }).length, next = C.filter(function (c) { return !c[2]; })[0];
     return { pct: Math.round(100 * done / C.length), next: next ? next[1] : '', missing: C.filter(function (c) { return !c[2]; }).map(function (c) { return c[0]; }) };
   },

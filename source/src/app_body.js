@@ -78,6 +78,28 @@ function stayPolicyHtml(st, checkin) {
     <p class="hint">Full refund if you cancel within 24 hours of booking (stays 7 or more days away), if the host cancels, or if bad weather stops sea travel (PAGASA signal or Coast Guard suspension).</p></div>`;
 }
 /* the stay's own sections, as the host set them in Manage listing */
+/* "Meet your host" (stays) / "Your operator" (things to do): the business profile or the listing's own host, co-hosts, and numbers from the server */
+function hostCardHtml(kind, it) {
+  const z = (CAT.businesses || []).find(b => b.id === it.bizId) || {}, h = Listings.hostOf(kind, it, z); if (!h.name) return '';
+  const av = (src, name, cls) => src ? `<img class="${cls}" src="${esc(src)}" alt="">` : `<span class="${cls} hostini" aria-hidden="true">${esc(String(name || '?').trim().charAt(0).toUpperCase())}</span>`;
+  const long = h.about.length > 240, facts = [h.languages.length ? [ic('chat', 14), 'Speaks ' + h.languages.join(', ')] : null, h.since ? [ic('cal', 14), (kind === 'stay' ? 'Hosting since ' : 'Guiding since ') + h.since] : null, h.work ? [ic('id', 14), 'Work: ' + h.work] : null].filter(Boolean);
+  return `<section class="ssec hostcard" data-host="${esc(it.bizId)}" data-kind="${kind}"><h3>${kind === 'stay' ? 'Meet your host' : 'Your operator'}</h3>
+    <div class="hosthead">${av(h.photo, h.name, 'hostav')}<div><b>${esc(h.name)}</b><span>${esc(h.role)}${h.based ? (h.mode === 'own' ? ' · lives in ' : ' · based in ') + esc(h.based) : ''}${h.mode === 'own' && z.name ? ' · ' + esc(z.name) : ''}</span><span class="hoststat" aria-live="polite"></span></div></div>
+    <div class="hostbadges"></div>
+    ${facts.length ? `<ul class="hostfacts">${facts.map(f => `<li>${f[0]} ${esc(f[1])}</li>`).join('')}</ul>` : ''}
+    ${h.about ? `<p class="hostabout ${long ? 'clamp' : ''}">${esc(h.about)}</p>${long ? `<button class="link" type="button" onclick="const p=this.previousElementSibling;p.classList.toggle('clamp');this.textContent=p.classList.contains('clamp')?'Show more':'Show less'">Show more</button>` : ''}` : ''}
+    ${h.cohosts.length ? `<div class="hostco"><span class="hint">${kind === 'stay' ? 'Co-hosts' : 'The team'}</span>${h.cohosts.map(c => `<div class="hostcoi">${av(c.photo, c.name, 'hostav sm')}<span><b>${esc(c.name)}</b><small>${esc(c.role)}</small></span></div>`).join('')}</div>` : ''}
+    <p class="hint hostsafe">${ic('shield', 13)} To protect your payment, always pay and message through Tara Romblon.</p></section>`;
+}
+const HOST_STATS = {};
+async function hostStatsFill(root) {
+  const el = (root || document).querySelector('.hostcard'); if (!el) return; const id = el.dataset.host, kind = el.dataset.kind;
+  try { const s = HOST_STATS[id] || (HOST_STATS[id] = await api('hostStats', { bizId: id })); if (!document.body.contains(el)) return;
+    const mon = s.since ? new Date(s.since + 'T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'short', year: 'numeric' }) : '';
+    const rep = s.replyMins == null ? '' : s.replyMins <= 60 ? 'Usually replies within an hour' : s.replyMins <= 180 ? 'Usually replies within a few hours' : s.replyMins <= 1440 ? 'Usually replies within a day' : 'Usually replies within a few days';
+    el.querySelector('.hoststat').textContent = [mon ? 'On Tara Romblon since ' + mon : '', s.completed ? s.completed + (kind === 'stay' ? ' stay' : ' trip') + (s.completed === 1 ? '' : 's') + ' completed' : '', rep].filter(Boolean).join(' · ');
+    el.querySelector('.hostbadges').innerHTML = s.badges.map(b => `<span class="tbadge ok">${ic('check', 12)} ${b === 'dot' ? 'DOT accredited' : 'Business permit verified'}</span>`).join(''); } catch (e) { }
+}
 function stayDetailsHtml(st) {
   const T = st.text || {}, R = st.rules || {}, Sf = st.safety || {}, Ac = st.access || {}, P = st.place || {}, keys = st.amenityKeys || [];
   const sec = (title, body) => body ? `<div class="ssec"><h3>${esc(title)}</h3>${body}</div>` : '';
@@ -192,11 +214,13 @@ function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
     <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>
+    ${(h => h.name ? `<p class="hostline">${h.photo ? `<img src="${esc(h.photo)}" alt="">` : ''}Hosted by <b>${esc(h.name)}</b></p>` : '')(Listings.hostOf('stay', st, (CAT.businesses || []).find(b => b.id === st.bizId)))}
     <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc((st.rules || {}).checkinFrom || st.checkInTime)} · check-out ${esc((st.rules || {}).checkout || st.checkOutTime)}</p>
     <p>${polBadge('stay', stayPol(st))}${(st.photosByRoom || []).length ? ` <button class="link" type="button" onclick="photoTour('${esc(st.id)}')">${ic('camera', 14)} Photo tour by room</button>` : ''}</p>
     ${st.propertyType || st.bedrooms != null ? `<p class="meta">${[st.propertyType, st.bedrooms != null ? st.bedrooms + ' bedroom' + (st.bedrooms === 1 ? '' : 's') : '', st.beds != null ? st.beds + ' bed' + (st.beds === 1 ? '' : 's') : '', st.baths != null ? st.baths + ' bathroom' + (st.baths === 1 ? '' : 's') : ''].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
     ${st.desc ? `<p class="sdesc">${esc(st.desc)}</p>` : ''}
     ${stayDetailsHtml(st)}
+    ${hostCardHtml('stay', st)}
     <input type="hidden" id="bIn" value="${S.sIn}"><input type="hidden" id="bOut" value="${S.sOut}">
     <div class="rpick" id="bPick"></div>
     <div class="field mt"><label>Number of guests</label><select id="bG">${Array.from({ length: st.maxGuests }, (_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(+S.guests, st.maxGuests) ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('')}</select></div>
@@ -614,6 +638,7 @@ function openTour(id, pick) {
     ${sec('Know before you go', [bringL.length ? `<p><b>What to bring</b></p><ul class="tdots">${bringL.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '', (Kn.notFor || []).length ? `<p class="mt"><b>Not suitable for</b></p><ul class="tdots">${Kn.notFor.map(k => `<li>${esc(K.label(K.NOT_FOR, k))}</li>`).join('')}</ul>` : '',
       Kn.ageMin !== '' && Kn.ageMin != null || Kn.ageMax !== '' && Kn.ageMax != null ? `<p class="mt">${ic('users', 14)} Ages ${Kn.ageMin !== '' && Kn.ageMin != null ? Kn.ageMin : 0}${Kn.ageMax !== '' && Kn.ageMax != null ? '–' + Kn.ageMax : '+'}</p>` : '', Kn.fitness ? `<p>${ic('star', 14)} ${esc(Kn.fitness)}</p>` : '', Kn.notes ? `<p class="meta" style="white-space:pre-line">${esc(Kn.notes)}</p>` : ''].join(''))}
     ${sec('How to use', `<p>${ic('receipt', 14)} ${esc(({ qr: 'Show the QR ticket in My bookings on your phone.', id: 'Give your name and show a valid ID.', print: 'Print your ticket from My bookings and bring it.' })[t.voucher || 'qr'])}</p>${t.checkinText ? `<p class="meta" style="white-space:pre-line">${esc(t.checkinText)}</p>` : ''}`)}
+    ${hostCardHtml('tour', t)}
     <div id="tPolSec"></div>
     ${sec('Safety', [Sf.vests ? 'Life vests for every guest, in all sizes' : '', Sf.firstAid ? 'First aid kit on every trip' : '', Sf.capacity ? 'Boat / vehicle capacity: ' + Sf.capacity : '', Sf.guideRatio || ''].filter(Boolean).concat((Sf.certs || []).map(k => K.label(K.CERTS, k))).map(x => `<span class="tsafe">${ic('shield', 13)} ${esc(x)}</span>`).join('') + (Sf.notes ? `<p class="meta mt" style="white-space:pre-line">${esc(Sf.notes)}</p>` : ''))}
     ${sec('FAQs', (t.faqs || []).map(f => `<details class="tfaq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join(''))}

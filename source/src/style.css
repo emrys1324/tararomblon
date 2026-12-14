@@ -1529,3 +1529,19 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .wxtbl{width:100%;border-collapse:collapse;font-size:13px}.wxtbl th,.wxtbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--marble-2);vertical-align:top}
 .wxprev{border-top:1px solid var(--line);padding-top:12px;overflow-x:auto}
 .wxrec{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid var(--marble-2)}
+/* host profile: "Meet your host" / "Your operator" */
+.hostline{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:14px;color:var(--muted)}.hostline img{width:28px;height:28px;border-radius:50%;object-fit:cover}.hostline b{color:var(--ink,#132238)}
+.hostcard .hosthead{display:flex;gap:14px;align-items:center}
+.hostav{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;background:#eef3fa}
+.hostav.sm{width:40px;height:40px}
+.hostini{display:grid;place-items:center;font-weight:700;font-size:24px;color:var(--navy);background:#eef3fa}.hostav.sm.hostini{font-size:16px}
+.hosthead b{display:block;font-size:18px}.hosthead span{display:block;font-size:13px;color:var(--muted)}
+.hoststat{margin-top:2px}
+.hostbadges{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.hostbadges:empty{display:none}
+.hostfacts{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:4px;font-size:14px}.hostfacts li{display:flex;gap:8px;align-items:center}
+.hostabout{white-space:pre-line;margin:10px 0 2px}.hostabout.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.hostco{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}.hostco>.hint{flex-basis:100%}
+.hostcoi{display:flex;gap:8px;align-items:center}.hostcoi b{display:block;font-size:14px}.hostcoi small{color:var(--muted)}
+.hostsafe{display:flex;gap:6px;align-items:center;margin-top:12px}
+.hostprev{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;margin:8px 0}.hostprev img,.hostprev .hostini{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}.hostprev p{margin:2px 0 0}
+.oblist.stack .oblrow .field{grid-column:2/4}

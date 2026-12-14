@@ -114,7 +114,7 @@ async function staffLogin(email, portal) { await ok('staffSendOtp', { email, por
 const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ok -', m); };
 
 /* catalog from the app source */
-const { Rules, Pricing, Policy } = require(V + '_lib/shared.js');
+const { Rules, Pricing, Policy, Listings } = require(V + '_lib/shared.js');
 const ctx = { document: {}, localStorage: {}, window: {}, ic: () => '' }; vm.createContext(ctx);
 vm.runInContext(['_head.js', 'shared.js', 'email.js', 'apply.js', 'settings.js', 'guide.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
 const CATALOG = JSON.parse(JSON.stringify(ctx.CAT));
@@ -2776,5 +2776,27 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   console.log('Listing settings v2: the catalog is backed up once, untouched, before the first upgrade');
   { const bk = DB.kv.find(k => k.key === 'catalog_backup_v2'); assert(bk && bk.value.catalog && bk.value.at && (bk.value.catalog.stays || []).concat(bk.value.catalog.tours || []).some(x => !(x.v >= 2)), 'backup made from the old catalog');
     const at0 = bk.value.at; await ok('getCatalog', {}); assert(DB.kv.find(k => k.key === 'catalog_backup_v2').value.at === at0 && DB.kv.filter(k => k.key === 'catalog_backup_v2').length === 1, 'made once, never overwritten'); }
+  console.log('Host profile: business profile or a person per listing, co-hosts; public numbers (time on Tara Romblon, completed, reply time, verified documents)');
+  { const L = { token: (await ok('merchantLogin', { email: 'lia@poctoy.ph', password: 'poctoy2026' })).token }, sid = 'lia-homestay', kc = () => DB.kv.find(k => k.key === 'catalog').value, st = () => kc().stays.find(x => x.id === sid);
+    const sv = (data) => ok('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'host', data }, L)), bad = (data, re) => fails('mSaveSection', Object.assign({ kind: 'stay', id: sid, section: 'host', data }, L), re);
+    await sv({ use: 'business', languages: ['en', 'fil', 'xx'], cohosts: [{ name: 'Mang Ben', role: 'caretaker' }] });
+    let h = Listings.hostOf('stay', st(), kc().businesses.find(z => z.id === st().bizId));
+    assert(st().host.use === 'business' && h.name === kc().businesses.find(z => z.id === st().bizId).name && h.languages.join() === 'English,Filipino' && h.cohosts[0].role === 'Caretaker', 'business profile shown as the host, with languages and a co-host');
+    await bad({ use: 'own', name: 'L', about: 'x'.repeat(40) }, /host's name/); await bad({ use: 'own', name: 'Ate Lia', about: 'Short' }, /few lines/);
+    await bad({ use: 'own', name: 'Ate Lia', about: 'x'.repeat(40), since: 1900 }, /Hosting since/);
+    await bad({ use: 'own', name: 'Ate Lia', about: 'x'.repeat(40), cohosts: [1, 2, 3, 4, 5].map(i => ({ name: 'C' + i })) }, /Up to 4/);
+    await sv({ use: 'own', name: 'Ate Lia', role: 'owner', photo: 'https://img.example.com/lia.jpg', about: 'I grew up in Poctoy and love sharing the island with guests.', since: 2019, based: 'San Agustin', work: 'Teacher', languages: ['en', 'rom'] });
+    h = Listings.hostOf('stay', st(), {}); assert(h.mode === 'own' && h.name === 'Ate Lia' && h.role === 'Owner' && h.since === 2019 && h.based === 'San Agustin' && h.languages.join() === 'English,Romblomanon', 'a person for this listing');
+    assert(!(await ok('mManage', Object.assign({ kind: 'stay', id: sid }, L))).completeness.missing.includes('host'), 'completeness: the host is introduced');
+    /* public numbers: reply time from real messages (3+ replies), verified documents only */
+    const z = kc().businesses.find(x => x.id === st().bizId); z.docs = Object.assign({}, z.docs, { permit: { status: 'verified', exp: ph(100) }, dot: { status: 'checking' } });
+    const r = await ok('createBooking', { token: cust, kind: 'stay', agree: true, payMethod: 'transfer', proofPhoto: IMG, lines: [{ type: 'stay', itemId: sid, checkin: ph(70), checkout: ph(71), guests: 2 }] }), ref = r.bookings[0].ref;
+    for (let i = 0; i < 3; i++) { await ok('send', { token: cust, ref, text: 'Question ' + i }); await ok('send', { token: L.token, ref, text: 'Answer ' + i }); }
+    const hs = await ok('hostStats', { bizId: z.id });
+    assert(hs.replies >= 3 && hs.replyMins !== null && hs.replyMins <= 60 && hs.badges.join() === 'permit' && hs.since && hs.listings >= 1 && hs.completed >= 0, 'public numbers: reply time, verified permit only (DOT still being checked), time on Tara Romblon');
+    assert(!JSON.stringify(hs).includes('file') && !('docs' in hs), 'no document details leave the server');
+    await fails('hostStats', { bizId: 'nobody' }, /Host not found/);
+    await sv({ use: 'business', languages: [], cohosts: [] });
+  }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });
