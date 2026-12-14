@@ -870,6 +870,17 @@ var Listings = {
   BRING: [['swimwear', 'Swimwear'], ['towel', 'Towel'], ['sunscreen', 'Reef-safe sunscreen'], ['hat', 'Hat & sunglasses'], ['cash', 'Cash for small purchases'], ['id', 'Valid ID'], ['shoes', 'Water shoes'], ['change', 'Change of clothes'], ['meds', 'Personal medicine']],
   NOT_FOR: [['pregnant', 'Pregnant travellers'], ['back', 'People with back problems'], ['heart', 'People with heart problems'], ['mobility', 'Wheelchair users'], ['noswim', 'People who cannot swim'], ['under5', 'Children under 5']],
   CERTS: [['dot', 'DOT accredited'], ['marina', 'MARINA boat permit'], ['pcg', 'Coast Guard cleared'], ['lgu', 'LGU tourism permit'], ['padi', 'PADI / SSI dive centre'], ['redcross', 'Red Cross first-aid trained']],
+  /* host profile ("Meet your host"): the business profile, or a person for this listing (owner, caretaker, guide) */
+  HOST_ROLES: { stay: [['host', 'Host'], ['owner', 'Owner'], ['caretaker', 'Caretaker'], ['manager', 'Manager']], tour: [['operator', 'Operator'], ['guide', 'Lead guide'], ['captain', 'Boat captain'], ['owner', 'Owner']] },
+  HOST_LANGS: [['en', 'English'], ['fil', 'Filipino'], ['rom', 'Romblomanon'], ['asi', 'Asi (Bantoanon)'], ['onh', 'Onhan'], ['hil', 'Hiligaynon'], ['ceb', 'Cebuano'], ['bik', 'Bikol'], ['other', 'Other']],
+  hostOf: function (kind, it, z) {
+    var h = (it && it.host) || {}, own = h.use === 'own', zz = z || {}, R = Listings.HOST_ROLES[kind === 'tour' ? 'tour' : 'stay'];
+    return { mode: own ? 'own' : 'business', name: own ? h.name : zz.name || '', photo: own ? h.photo || '' : zz.logo || zz.photo || '', role: Listings.label(R, own ? h.role : R[0][0]) || R[0][1],
+      about: own ? h.about || '' : zz.description || zz.tagline || '', since: own ? h.since || '' : '', based: own ? h.based || '' : zz.town || '', work: own ? h.work || '' : '',
+      languages: (h.languages || []).map(function (k) { return Listings.label(Listings.HOST_LANGS, k); }).filter(Boolean), cohosts: (h.cohosts || []).map(function (c) { return { name: c.name, photo: c.photo || '', role: Listings.label(R, c.role) || c.role || '' }; }) };
+  },
+  /* complete when the listing uses the business profile, or its own host has a photo and a few lines about them */
+  hostDone: function (it) { var h = (it && it.host) || {}; return h.use !== 'own' || !!(h.photo && String(h.about || '').length >= 30); },
   label: function (L, k) { for (var i = 0; i < L.length; i++) if (L[i][0] === k) return L[i][1]; return ''; },
   STAY_RULE_KEYS: { nosmoking: 'smoking', nopets: 'pets', noparties: 'events' },
   /* business defaults a listing uses unless it has its own (decision: cancellation policy is set per listing / per package) */
@@ -926,10 +937,10 @@ var Listings = {
     var C = kind === 'stay' ? [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 5 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 5],
         ['price', 'Set the nightly price', +it.rate > 0], ['guests', 'Set how many guests can stay', +it.maxGuests > 0], ['amen', 'Choose amenities', !!String(it.amenities || '').trim()],
         ['rules', 'Add house rules', !!(it.rules && ((it.rules.custom || []).length || it.rules.smoking || it.rules.pets || it.rules.events || it.rules.quiet)) || !!String(it.houseRules || '').trim()],
-        ['space', 'Describe the space', !!(it.text && String(it.text.space || '').trim())], ['policy', 'Choose a cancellation policy', !!it.policy], ['safety', 'Add guest safety details', !!(it.safety && ((it.safety.devices || []).length || (it.safety.notes || []).length))]]
+        ['space', 'Describe the space', !!(it.text && String(it.text.space || '').trim())], ['policy', 'Choose a cancellation policy', !!it.policy], ['safety', 'Add guest safety details', !!(it.safety && ((it.safety.devices || []).length || (it.safety.notes || []).length))], ['host', 'Introduce the host', Listings.hostDone(it)]]
       : [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 3 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 3], ['price', 'Set a price', +it.rate > 0],
         ['times', 'Add start times', !!String(it.times || '').trim()], ['highlights', 'Add 3 highlights', (it.highlightList || []).length >= 3], ['itinerary', 'Add the itinerary', (it.itinerary || []).length >= 2],
-        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && (it.inclusions.inc || []).length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1]];
+        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && (it.inclusions.inc || []).length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1], ['host', 'Introduce the host', Listings.hostDone(it)]];
     var done = C.filter(function (c) { return c[2]; }).length, next = C.filter(function (c) { return !c[2]; })[0];
     return { pct: Math.round(100 * done / C.length), next: next ? next[1] : '', missing: C.filter(function (c) { return !c[2]; }).map(function (c) { return c[0]; }) };
   },
@@ -959,7 +970,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261214024019';
+var BUILD_ID = '20261214025700';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2826,7 +2837,38 @@ function createCore(env) {
     if (main) { it.times = S.times.join(','); if (S.seats !== '') it.seats = S.seats; S.times = []; S.seats = ''; }
     o.schedule = S; if (!main && !pk) P.push(o); tourFromPrice(it); return o;
   }
-  var SENSITIVE = ['title', 'photos', 'location'];
+  /* host profile of a listing: the business profile, or a person (with co-hosts in both cases) */
+  function hostIn(kind) { return function (it, d) {
+    var R = Listings.HOST_ROLES[kind].map(function (x) { return x[0]; }), L = Listings.HOST_LANGS.map(function (x) { return x[0]; }), yr = +String(env.today()).slice(0, 4);
+    var langs = (Array.isArray(d.languages) ? d.languages : []).filter(function (k, i, a) { return L.indexOf(k) >= 0 && a.indexOf(k) === i; });
+    var co = (Array.isArray(d.cohosts) ? d.cohosts : []).filter(function (c) { return c && str(c.name, 60); }); if (co.length > 4) err('Up to 4 co-hosts.');
+    co = co.map(function (c) { return { name: str(c.name, 60), role: R.indexOf(c.role) >= 0 ? c.role : R[0], photo: okPhoto(c.photo) ? c.photo : '' }; });
+    if (d.use !== 'own') { it.host = { use: 'business', languages: langs, cohosts: co }; return; }
+    var nm = str(d.name, 60), ab = str(d.about, 800), since = d.since === '' || d.since == null ? '' : Math.floor(+d.since);
+    if (nm.length < 2) err('Enter the host\'s name (as guests will call them).'); if (ab.length < 30) err('Write a few lines about the host (at least 30 characters).');
+    if (since !== '' && !(since >= 1950 && since <= yr)) err('Hosting since: a year from 1950 to ' + yr + '.');
+    if (d.photo && !okPhoto(d.photo)) err('Upload the photo again.');
+    it.host = { use: 'own', name: nm, role: R.indexOf(d.role) >= 0 ? d.role : R[0], photo: okPhoto(d.photo) ? d.photo : '', about: ab, since: since, based: d.based && TOWNS_OK(String(d.based)) ? str(d.based, 40) : '', work: str(d.work, 80), languages: langs, cohosts: co };
+  }; }
+  SECTIONS.stay.host = hostIn('stay'); SECTIONS.tour.host = hostIn('tour');
+  /* public numbers for "Meet your host": time on Tara Romblon, completed bookings, typical reply time, verified documents (cached 10 minutes) */
+  A.hostStats = async function (p) {
+    var bizId = String(p.bizId || ''), key = 'hoststats_' + bizId, hit = await env.cache.get(key); if (hit) return JSON.parse(hit);
+    var cat = await catalog(), z = biz(cat, bizId); if (!z) err('Host not found.');
+    var bk = (await allBookings()).filter(function (b) { return b.bizId === bizId && (b.kind === 'stay' || b.kind === 'tour'); }), done = bk.filter(function (b) { return b.status === 'Completed' || b.status === 'Checked Out'; }).length;
+    /* reply time: for each guest message, the first reply from the business after it (last 90 days); shown only with 3 or more replies */
+    var t90 = Date.parse(now()) - 90 * 864e5, thr = {}; (await env.db.all(T.thr)).forEach(function (t) { if (t.bizId === bizId && t.type !== 'rider') thr[t.id] = 1; });
+    var byT = {}; (await env.db.all(T.msg)).forEach(function (m) { if (thr[m.threadId] && Date.parse(m.at) >= t90) (byT[m.threadId] = byT[m.threadId] || []).push(m); });
+    var gaps = []; Object.keys(byT).forEach(function (k) { var L = byT[k].sort(function (a, b) { return a.at.localeCompare(b.at); }), wait = null;
+      L.forEach(function (m) { var guest = m.role === 'customer'; if (guest && wait == null) wait = Date.parse(m.at); else if (!guest && wait != null && m.role !== 'super') { gaps.push((Date.parse(m.at) - wait) / 6e4); wait = null; } }); });
+    gaps.sort(function (a, b) { return a - b; }); var med = gaps.length >= 3 ? gaps[Math.floor(gaps.length / 2)] : null;
+    var D = z.docs || {}, ok = function (k) { var d = D[k]; return !!d && d.status === 'verified' && !(d.exp && d.exp < env.today()); };
+    var app = (await env.db.all(T.app)).filter(function (a) { return a.bizId === bizId && a.status === 'Approved'; })[0], since = String(z.joined || (app && (app.updated || app.created)) || z.created || '').slice(0, 10);
+    var out = { bizId: bizId, since: since, completed: done, replyMins: med == null ? null : Math.round(med), replies: gaps.length, badges: [ok('permit') || ok('registration') ? 'permit' : '', ok('dot') ? 'dot' : ''].filter(Boolean),
+      listings: cat.stays.filter(function (x) { return x.bizId === bizId && x.active; }).length + cat.tours.filter(function (x) { return x.bizId === bizId && x.active; }).length };
+    await env.cache.put(key, JSON.stringify(out), 600); return out;
+  };
+  var SENSITIVE = ['title', 'photos', 'location', 'host'];
   function okPhoto(u) { return typeof u === 'string' && (/^https:\/\//.test(u) || (env.demo && /^data:image\//.test(u))); }   /* (photos and location join this list when their sections arrive) */
   A.mSaveSection = async function (p) {
     var c = await manageCtx(p), f = (SECTIONS[c.kind] || {})[p.section]; if (!f) err('Unknown section.');

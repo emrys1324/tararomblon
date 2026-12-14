@@ -1541,6 +1541,22 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .wxtbl{width:100%;border-collapse:collapse;font-size:13px}.wxtbl th,.wxtbl td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--marble-2);vertical-align:top}
 .wxprev{border-top:1px solid var(--line);padding-top:12px;overflow-x:auto}
 .wxrec{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid var(--marble-2)}
+/* host profile: "Meet your host" / "Your operator" */
+.hostline{display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:14px;color:var(--muted)}.hostline img{width:28px;height:28px;border-radius:50%;object-fit:cover}.hostline b{color:var(--ink,#132238)}
+.hostcard .hosthead{display:flex;gap:14px;align-items:center}
+.hostav{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;background:#eef3fa}
+.hostav.sm{width:40px;height:40px}
+.hostini{display:grid;place-items:center;font-weight:700;font-size:24px;color:var(--navy);background:#eef3fa}.hostav.sm.hostini{font-size:16px}
+.hosthead b{display:block;font-size:18px}.hosthead span{display:block;font-size:13px;color:var(--muted)}
+.hoststat{margin-top:2px}
+.hostbadges{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.hostbadges:empty{display:none}
+.hostfacts{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:4px;font-size:14px}.hostfacts li{display:flex;gap:8px;align-items:center}
+.hostabout{white-space:pre-line;margin:10px 0 2px}.hostabout.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.hostco{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}.hostco>.hint{flex-basis:100%}
+.hostcoi{display:flex;gap:8px;align-items:center}.hostcoi b{display:block;font-size:14px}.hostcoi small{color:var(--muted)}
+.hostsafe{display:flex;gap:6px;align-items:center;margin-top:12px}
+.hostprev{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;margin:8px 0}.hostprev img,.hostprev .hostini{width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none}.hostprev p{margin:2px 0 0}
+.oblist.stack .oblrow .field{grid-column:2/4}
 
 </style>
 </head>
@@ -2557,6 +2573,17 @@ var Listings = {
   BRING: [['swimwear', 'Swimwear'], ['towel', 'Towel'], ['sunscreen', 'Reef-safe sunscreen'], ['hat', 'Hat & sunglasses'], ['cash', 'Cash for small purchases'], ['id', 'Valid ID'], ['shoes', 'Water shoes'], ['change', 'Change of clothes'], ['meds', 'Personal medicine']],
   NOT_FOR: [['pregnant', 'Pregnant travellers'], ['back', 'People with back problems'], ['heart', 'People with heart problems'], ['mobility', 'Wheelchair users'], ['noswim', 'People who cannot swim'], ['under5', 'Children under 5']],
   CERTS: [['dot', 'DOT accredited'], ['marina', 'MARINA boat permit'], ['pcg', 'Coast Guard cleared'], ['lgu', 'LGU tourism permit'], ['padi', 'PADI / SSI dive centre'], ['redcross', 'Red Cross first-aid trained']],
+  /* host profile ("Meet your host"): the business profile, or a person for this listing (owner, caretaker, guide) */
+  HOST_ROLES: { stay: [['host', 'Host'], ['owner', 'Owner'], ['caretaker', 'Caretaker'], ['manager', 'Manager']], tour: [['operator', 'Operator'], ['guide', 'Lead guide'], ['captain', 'Boat captain'], ['owner', 'Owner']] },
+  HOST_LANGS: [['en', 'English'], ['fil', 'Filipino'], ['rom', 'Romblomanon'], ['asi', 'Asi (Bantoanon)'], ['onh', 'Onhan'], ['hil', 'Hiligaynon'], ['ceb', 'Cebuano'], ['bik', 'Bikol'], ['other', 'Other']],
+  hostOf: function (kind, it, z) {
+    var h = (it && it.host) || {}, own = h.use === 'own', zz = z || {}, R = Listings.HOST_ROLES[kind === 'tour' ? 'tour' : 'stay'];
+    return { mode: own ? 'own' : 'business', name: own ? h.name : zz.name || '', photo: own ? h.photo || '' : zz.logo || zz.photo || '', role: Listings.label(R, own ? h.role : R[0][0]) || R[0][1],
+      about: own ? h.about || '' : zz.description || zz.tagline || '', since: own ? h.since || '' : '', based: own ? h.based || '' : zz.town || '', work: own ? h.work || '' : '',
+      languages: (h.languages || []).map(function (k) { return Listings.label(Listings.HOST_LANGS, k); }).filter(Boolean), cohosts: (h.cohosts || []).map(function (c) { return { name: c.name, photo: c.photo || '', role: Listings.label(R, c.role) || c.role || '' }; }) };
+  },
+  /* complete when the listing uses the business profile, or its own host has a photo and a few lines about them */
+  hostDone: function (it) { var h = (it && it.host) || {}; return h.use !== 'own' || !!(h.photo && String(h.about || '').length >= 30); },
   label: function (L, k) { for (var i = 0; i < L.length; i++) if (L[i][0] === k) return L[i][1]; return ''; },
   STAY_RULE_KEYS: { nosmoking: 'smoking', nopets: 'pets', noparties: 'events' },
   /* business defaults a listing uses unless it has its own (decision: cancellation policy is set per listing / per package) */
@@ -2613,10 +2640,10 @@ var Listings = {
     var C = kind === 'stay' ? [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 5 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 5],
         ['price', 'Set the nightly price', +it.rate > 0], ['guests', 'Set how many guests can stay', +it.maxGuests > 0], ['amen', 'Choose amenities', !!String(it.amenities || '').trim()],
         ['rules', 'Add house rules', !!(it.rules && ((it.rules.custom || []).length || it.rules.smoking || it.rules.pets || it.rules.events || it.rules.quiet)) || !!String(it.houseRules || '').trim()],
-        ['space', 'Describe the space', !!(it.text && String(it.text.space || '').trim())], ['policy', 'Choose a cancellation policy', !!it.policy], ['safety', 'Add guest safety details', !!(it.safety && ((it.safety.devices || []).length || (it.safety.notes || []).length))]]
+        ['space', 'Describe the space', !!(it.text && String(it.text.space || '').trim())], ['policy', 'Choose a cancellation policy', !!it.policy], ['safety', 'Add guest safety details', !!(it.safety && ((it.safety.devices || []).length || (it.safety.notes || []).length))], ['host', 'Introduce the host', Listings.hostDone(it)]]
       : [['title', 'Add a title and description', !!(it.name && String(it.desc || '').length >= 50)], ['photos', 'Add at least 3 photos', ((it.photos || []).length || (it.photo ? 1 : 0)) >= 3], ['price', 'Set a price', +it.rate > 0],
         ['times', 'Add start times', !!String(it.times || '').trim()], ['highlights', 'Add 3 highlights', (it.highlightList || []).length >= 3], ['itinerary', 'Add the itinerary', (it.itinerary || []).length >= 2],
-        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && (it.inclusions.inc || []).length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1]];
+        ['inc', 'List what is included', !!String(it.includes || '').trim() || !!(it.inclusions && (it.inclusions.inc || []).length)], ['meeting', 'Set the meeting point', !!String(it.location || '').trim()], ['faqs', 'Add FAQs', (it.faqs || []).length >= 1], ['host', 'Introduce the host', Listings.hostDone(it)]];
     var done = C.filter(function (c) { return c[2]; }).length, next = C.filter(function (c) { return !c[2]; })[0];
     return { pct: Math.round(100 * done / C.length), next: next ? next[1] : '', missing: C.filter(function (c) { return !c[2]; }).map(function (c) { return c[0]; }) };
   },
@@ -2648,7 +2675,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261214024019';
+var BUILD_ID = '20261214025700';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4515,7 +4542,38 @@ function createCore(env) {
     if (main) { it.times = S.times.join(','); if (S.seats !== '') it.seats = S.seats; S.times = []; S.seats = ''; }
     o.schedule = S; if (!main && !pk) P.push(o); tourFromPrice(it); return o;
   }
-  var SENSITIVE = ['title', 'photos', 'location'];
+  /* host profile of a listing: the business profile, or a person (with co-hosts in both cases) */
+  function hostIn(kind) { return function (it, d) {
+    var R = Listings.HOST_ROLES[kind].map(function (x) { return x[0]; }), L = Listings.HOST_LANGS.map(function (x) { return x[0]; }), yr = +String(env.today()).slice(0, 4);
+    var langs = (Array.isArray(d.languages) ? d.languages : []).filter(function (k, i, a) { return L.indexOf(k) >= 0 && a.indexOf(k) === i; });
+    var co = (Array.isArray(d.cohosts) ? d.cohosts : []).filter(function (c) { return c && str(c.name, 60); }); if (co.length > 4) err('Up to 4 co-hosts.');
+    co = co.map(function (c) { return { name: str(c.name, 60), role: R.indexOf(c.role) >= 0 ? c.role : R[0], photo: okPhoto(c.photo) ? c.photo : '' }; });
+    if (d.use !== 'own') { it.host = { use: 'business', languages: langs, cohosts: co }; return; }
+    var nm = str(d.name, 60), ab = str(d.about, 800), since = d.since === '' || d.since == null ? '' : Math.floor(+d.since);
+    if (nm.length < 2) err('Enter the host\'s name (as guests will call them).'); if (ab.length < 30) err('Write a few lines about the host (at least 30 characters).');
+    if (since !== '' && !(since >= 1950 && since <= yr)) err('Hosting since: a year from 1950 to ' + yr + '.');
+    if (d.photo && !okPhoto(d.photo)) err('Upload the photo again.');
+    it.host = { use: 'own', name: nm, role: R.indexOf(d.role) >= 0 ? d.role : R[0], photo: okPhoto(d.photo) ? d.photo : '', about: ab, since: since, based: d.based && TOWNS_OK(String(d.based)) ? str(d.based, 40) : '', work: str(d.work, 80), languages: langs, cohosts: co };
+  }; }
+  SECTIONS.stay.host = hostIn('stay'); SECTIONS.tour.host = hostIn('tour');
+  /* public numbers for "Meet your host": time on Tara Romblon, completed bookings, typical reply time, verified documents (cached 10 minutes) */
+  A.hostStats = async function (p) {
+    var bizId = String(p.bizId || ''), key = 'hoststats_' + bizId, hit = await env.cache.get(key); if (hit) return JSON.parse(hit);
+    var cat = await catalog(), z = biz(cat, bizId); if (!z) err('Host not found.');
+    var bk = (await allBookings()).filter(function (b) { return b.bizId === bizId && (b.kind === 'stay' || b.kind === 'tour'); }), done = bk.filter(function (b) { return b.status === 'Completed' || b.status === 'Checked Out'; }).length;
+    /* reply time: for each guest message, the first reply from the business after it (last 90 days); shown only with 3 or more replies */
+    var t90 = Date.parse(now()) - 90 * 864e5, thr = {}; (await env.db.all(T.thr)).forEach(function (t) { if (t.bizId === bizId && t.type !== 'rider') thr[t.id] = 1; });
+    var byT = {}; (await env.db.all(T.msg)).forEach(function (m) { if (thr[m.threadId] && Date.parse(m.at) >= t90) (byT[m.threadId] = byT[m.threadId] || []).push(m); });
+    var gaps = []; Object.keys(byT).forEach(function (k) { var L = byT[k].sort(function (a, b) { return a.at.localeCompare(b.at); }), wait = null;
+      L.forEach(function (m) { var guest = m.role === 'customer'; if (guest && wait == null) wait = Date.parse(m.at); else if (!guest && wait != null && m.role !== 'super') { gaps.push((Date.parse(m.at) - wait) / 6e4); wait = null; } }); });
+    gaps.sort(function (a, b) { return a - b; }); var med = gaps.length >= 3 ? gaps[Math.floor(gaps.length / 2)] : null;
+    var D = z.docs || {}, ok = function (k) { var d = D[k]; return !!d && d.status === 'verified' && !(d.exp && d.exp < env.today()); };
+    var app = (await env.db.all(T.app)).filter(function (a) { return a.bizId === bizId && a.status === 'Approved'; })[0], since = String(z.joined || (app && (app.updated || app.created)) || z.created || '').slice(0, 10);
+    var out = { bizId: bizId, since: since, completed: done, replyMins: med == null ? null : Math.round(med), replies: gaps.length, badges: [ok('permit') || ok('registration') ? 'permit' : '', ok('dot') ? 'dot' : ''].filter(Boolean),
+      listings: cat.stays.filter(function (x) { return x.bizId === bizId && x.active; }).length + cat.tours.filter(function (x) { return x.bizId === bizId && x.active; }).length };
+    await env.cache.put(key, JSON.stringify(out), 600); return out;
+  };
+  var SENSITIVE = ['title', 'photos', 'location', 'host'];
   function okPhoto(u) { return typeof u === 'string' && (/^https:\/\//.test(u) || (env.demo && /^data:image\//.test(u))); }   /* (photos and location join this list when their sections arrive) */
   A.mSaveSection = async function (p) {
     var c = await manageCtx(p), f = (SECTIONS[c.kind] || {})[p.section]; if (!f) err('Unknown section.');
@@ -7137,6 +7195,7 @@ function openSheet(html, opt) {
     navPush({ sheet: true, back: true, undo: () => { sh.innerHTML = ''; sh.appendChild(keep); ov.classList.add('show'); sh.scrollTop = y; } }); }
   sh.innerHTML = (nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : '') + `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html;
   ov.classList.add('show'); sh.scrollTop = 0;
+  if (typeof hostStatsFill === 'function' && sh.querySelector('.hostcard')) hostStatsFill(sh);   /* "Meet your host": numbers from the server */
 }
 function closeSheet(fromBack) {
   $('#ov').classList.remove('show'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
@@ -7352,7 +7411,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261214024019';
+const APP_BUILD = '20261214025700';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -10319,6 +10378,28 @@ function stayPolicyHtml(st, checkin) {
     <p class="hint">Full refund if you cancel within 24 hours of booking (stays 7 or more days away), if the host cancels, or if bad weather stops sea travel (PAGASA signal or Coast Guard suspension).</p></div>`;
 }
 /* the stay's own sections, as the host set them in Manage listing */
+/* "Meet your host" (stays) / "Your operator" (things to do): the business profile or the listing's own host, co-hosts, and numbers from the server */
+function hostCardHtml(kind, it) {
+  const z = (CAT.businesses || []).find(b => b.id === it.bizId) || {}, h = Listings.hostOf(kind, it, z); if (!h.name) return '';
+  const av = (src, name, cls) => src ? `<img class="${cls}" src="${esc(src)}" alt="">` : `<span class="${cls} hostini" aria-hidden="true">${esc(String(name || '?').trim().charAt(0).toUpperCase())}</span>`;
+  const long = h.about.length > 240, facts = [h.languages.length ? [ic('chat', 14), 'Speaks ' + h.languages.join(', ')] : null, h.since ? [ic('cal', 14), (kind === 'stay' ? 'Hosting since ' : 'Guiding since ') + h.since] : null, h.work ? [ic('id', 14), 'Work: ' + h.work] : null].filter(Boolean);
+  return `<section class="ssec hostcard" data-host="${esc(it.bizId)}" data-kind="${kind}"><h3>${kind === 'stay' ? 'Meet your host' : 'Your operator'}</h3>
+    <div class="hosthead">${av(h.photo, h.name, 'hostav')}<div><b>${esc(h.name)}</b><span>${esc(h.role)}${h.based ? (h.mode === 'own' ? ' · lives in ' : ' · based in ') + esc(h.based) : ''}${h.mode === 'own' && z.name ? ' · ' + esc(z.name) : ''}</span><span class="hoststat" aria-live="polite"></span></div></div>
+    <div class="hostbadges"></div>
+    ${facts.length ? `<ul class="hostfacts">${facts.map(f => `<li>${f[0]} ${esc(f[1])}</li>`).join('')}</ul>` : ''}
+    ${h.about ? `<p class="hostabout ${long ? 'clamp' : ''}">${esc(h.about)}</p>${long ? `<button class="link" type="button" onclick="const p=this.previousElementSibling;p.classList.toggle('clamp');this.textContent=p.classList.contains('clamp')?'Show more':'Show less'">Show more</button>` : ''}` : ''}
+    ${h.cohosts.length ? `<div class="hostco"><span class="hint">${kind === 'stay' ? 'Co-hosts' : 'The team'}</span>${h.cohosts.map(c => `<div class="hostcoi">${av(c.photo, c.name, 'hostav sm')}<span><b>${esc(c.name)}</b><small>${esc(c.role)}</small></span></div>`).join('')}</div>` : ''}
+    <p class="hint hostsafe">${ic('shield', 13)} To protect your payment, always pay and message through Tara Romblon.</p></section>`;
+}
+const HOST_STATS = {};
+async function hostStatsFill(root) {
+  const el = (root || document).querySelector('.hostcard'); if (!el) return; const id = el.dataset.host, kind = el.dataset.kind;
+  try { const s = HOST_STATS[id] || (HOST_STATS[id] = await api('hostStats', { bizId: id })); if (!document.body.contains(el)) return;
+    const mon = s.since ? new Date(s.since + 'T12:00:00+08:00').toLocaleDateString('en-PH', { month: 'short', year: 'numeric' }) : '';
+    const rep = s.replyMins == null ? '' : s.replyMins <= 60 ? 'Usually replies within an hour' : s.replyMins <= 180 ? 'Usually replies within a few hours' : s.replyMins <= 1440 ? 'Usually replies within a day' : 'Usually replies within a few days';
+    el.querySelector('.hoststat').textContent = [mon ? 'On Tara Romblon since ' + mon : '', s.completed ? s.completed + (kind === 'stay' ? ' stay' : ' trip') + (s.completed === 1 ? '' : 's') + ' completed' : '', rep].filter(Boolean).join(' · ');
+    el.querySelector('.hostbadges').innerHTML = s.badges.map(b => `<span class="tbadge ok">${ic('check', 12)} ${b === 'dot' ? 'DOT accredited' : 'Business permit verified'}</span>`).join(''); } catch (e) { }
+}
 function stayDetailsHtml(st) {
   const T = st.text || {}, R = st.rules || {}, Sf = st.safety || {}, Ac = st.access || {}, P = st.place || {}, keys = st.amenityKeys || [];
   const sec = (title, body) => body ? `<div class="ssec"><h3>${esc(title)}</h3>${body}</div>` : '';
@@ -10433,11 +10514,13 @@ function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
     <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>
+    ${(h => h.name ? `<p class="hostline">${h.photo ? `<img src="${esc(h.photo)}" alt="">` : ''}Hosted by <b>${esc(h.name)}</b></p>` : '')(Listings.hostOf('stay', st, (CAT.businesses || []).find(b => b.id === st.bizId)))}
     <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc((st.rules || {}).checkinFrom || st.checkInTime)} · check-out ${esc((st.rules || {}).checkout || st.checkOutTime)}</p>
     <p>${polBadge('stay', stayPol(st))}${(st.photosByRoom || []).length ? ` <button class="link" type="button" onclick="photoTour('${esc(st.id)}')">${ic('camera', 14)} Photo tour by room</button>` : ''}</p>
     ${st.propertyType || st.bedrooms != null ? `<p class="meta">${[st.propertyType, st.bedrooms != null ? st.bedrooms + ' bedroom' + (st.bedrooms === 1 ? '' : 's') : '', st.beds != null ? st.beds + ' bed' + (st.beds === 1 ? '' : 's') : '', st.baths != null ? st.baths + ' bathroom' + (st.baths === 1 ? '' : 's') : ''].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
     ${st.desc ? `<p class="sdesc">${esc(st.desc)}</p>` : ''}
     ${stayDetailsHtml(st)}
+    ${hostCardHtml('stay', st)}
     <input type="hidden" id="bIn" value="${S.sIn}"><input type="hidden" id="bOut" value="${S.sOut}">
     <div class="rpick" id="bPick"></div>
     <div class="field mt"><label>Number of guests</label><select id="bG">${Array.from({ length: st.maxGuests }, (_, i) => `<option value="${i + 1}" ${i + 1 === Math.min(+S.guests, st.maxGuests) ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('')}</select></div>
@@ -10855,6 +10938,7 @@ function openTour(id, pick) {
     ${sec('Know before you go', [bringL.length ? `<p><b>What to bring</b></p><ul class="tdots">${bringL.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '', (Kn.notFor || []).length ? `<p class="mt"><b>Not suitable for</b></p><ul class="tdots">${Kn.notFor.map(k => `<li>${esc(K.label(K.NOT_FOR, k))}</li>`).join('')}</ul>` : '',
       Kn.ageMin !== '' && Kn.ageMin != null || Kn.ageMax !== '' && Kn.ageMax != null ? `<p class="mt">${ic('users', 14)} Ages ${Kn.ageMin !== '' && Kn.ageMin != null ? Kn.ageMin : 0}${Kn.ageMax !== '' && Kn.ageMax != null ? '–' + Kn.ageMax : '+'}</p>` : '', Kn.fitness ? `<p>${ic('star', 14)} ${esc(Kn.fitness)}</p>` : '', Kn.notes ? `<p class="meta" style="white-space:pre-line">${esc(Kn.notes)}</p>` : ''].join(''))}
     ${sec('How to use', `<p>${ic('receipt', 14)} ${esc(({ qr: 'Show the QR ticket in My bookings on your phone.', id: 'Give your name and show a valid ID.', print: 'Print your ticket from My bookings and bring it.' })[t.voucher || 'qr'])}</p>${t.checkinText ? `<p class="meta" style="white-space:pre-line">${esc(t.checkinText)}</p>` : ''}`)}
+    ${hostCardHtml('tour', t)}
     <div id="tPolSec"></div>
     ${sec('Safety', [Sf.vests ? 'Life vests for every guest, in all sizes' : '', Sf.firstAid ? 'First aid kit on every trip' : '', Sf.capacity ? 'Boat / vehicle capacity: ' + Sf.capacity : '', Sf.guideRatio || ''].filter(Boolean).concat((Sf.certs || []).map(k => K.label(K.CERTS, k))).map(x => `<span class="tsafe">${ic('shield', 13)} ${esc(x)}</span>`).join('') + (Sf.notes ? `<p class="meta mt" style="white-space:pre-line">${esc(Sf.notes)}</p>` : ''))}
     ${sec('FAQs', (t.faqs || []).map(f => `<details class="tfaq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join(''))}
