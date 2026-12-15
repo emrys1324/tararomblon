@@ -1327,8 +1327,8 @@ function checkoutFood() {
       const qq = quote(), codWhy = st.ful === 'delivery' && F.codEnabled ? Rules.codBlock(SET(), window._myB ? Rules.completedCount(window._myB) : 0, qq.error ? (Pricing.food(CAT, { bizId: F.bizId, lines: cart.food, fulfillment: 'quote' }).subtotal || 0) : qq.total, session.profile && session.profile.created) : null;
       if (st.ful === 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card']);   /* HitPay (GCash) is the default for delivery */
       if (st.ful === 'delivery' && F.codEnabled && !codWhy) o.push(['cod', 'Cash on delivery']);
+      if (st.ful !== 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card']);   /* GCash (online) first for pick-up too */
       if (st.ful === 'pickup') o.push(['pickup', 'Pay upon pick-up']);
-      if (st.ful !== 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card']);
       if (SET().transferEnabled) o.push(['transfer', 'Bank or e-wallet transfer (upload proof)']);
       const cur = (document.querySelector('input[name=pay]:checked') || {}).value;
       /* Cash on delivery not unlocked yet: show it locked, with the rule and how far the customer is */

@@ -898,7 +898,7 @@ function vTeam() {
 
 /* ---- Store settings (Merchant Admin) ---- */
 const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
-const PAYS = ['Cash', 'GCash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
+const PAYS = ['GCash', 'Cash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
 const HALF = (() => { const a = []; for (let h = 0; h < 24; h++) { a.push(pad(h) + ':00'); a.push(pad(h) + ':30'); } return a; })();
 /* simple delivery fees per distance, set by the Merchant Admin */
 function delFeeRows(F) { const b = Pricing.bands(F); return MP.dfee || (MP.dfee = b.length ? b.map(x => ({ upToKm: x.upToKm, fee: +(x.customerFee != null && x.customerFee !== '' ? x.customerFee : x.fee) || 0, subsidy: +x.subsidy || 0 })) : [{ upToKm: 1, fee: 0 }, { upToKm: 3, fee: 30 }, { upToKm: 5, fee: 50 }]); }

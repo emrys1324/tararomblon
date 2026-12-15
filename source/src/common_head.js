@@ -42,7 +42,7 @@ const DEFAULT_CATALOG = {
     { id: 'casados', name: 'Casa Dos', type: 'Stay', town: 'San Agustin', email: '', phone: '', active: true, platformFee: { type: 'percent', value: 10 } },
     { id: 'baybayin', name: 'Baybayin Vehicle Rental', type: 'Rental', town: 'San Agustin', email: 'mjvservicesopc@gmail.com', phone: '', active: true, platformFee: { type: 'percent', value: 8 } },
     { id: 'pahuway', name: 'Pahuway Café', type: 'Food', town: 'San Agustin', email: 'mjvservicesopc@gmail.com', phone: '', active: true, platformFee: { type: 'fixed', value: 10 }, acceptCodes: true, loyverseAllowed: true,
-      address: 'Sitio Sawang, Brgy. Dubduban, San Agustin, Romblon', paymentMethods: ['Cash', 'GCash', 'Maya', 'HitPay online'],
+      address: 'Sitio Sawang, Brgy. Dubduban, San Agustin, Romblon', paymentMethods: ['GCash', 'Cash', 'Maya', 'HitPay online'],
       hours: { mon: { open: '07:00', close: '21:00' }, tue: { open: '07:00', close: '21:00' }, wed: { open: '07:00', close: '21:00' }, thu: { open: '07:00', close: '21:00' }, fri: { open: '07:00', close: '21:00' }, sat: { open: '07:00', close: '21:00' }, sun: { open: '07:00', close: '21:00' } },
       rewards: { enabled: true, loyverse: true, pesoPerPoint: 20, pointValue: 1, signupBonus: 20, birthdayBonus: 50, minRedeem: 50, redeemStep: 10 } },
     { id: 'kusina', name: 'Kusina sa Hiraya', type: 'Food', town: 'San Agustin', email: '', phone: '', active: true, platformFee: { type: 'percent', value: 10 } }

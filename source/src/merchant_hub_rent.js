@@ -239,14 +239,14 @@ function rhBookings() {
   wireCards($('#pbody'));
 }
 const H_STEPS = {
-  pickup: [['id', 'Check driver\'s license & ID', 'Name must match the booking. License must not be expired.', ['License photo', 'Valid ID photo', 'Not expired']], ['dep', 'Collect security deposit', 'Refunded after return inspection, minus any charges.', ['Cash', 'GCash', 'Card hold'], 'dep'],
+  pickup: [['id', 'Check driver\'s license & ID', 'Name must match the booking. License must not be expired.', ['License photo', 'Valid ID photo', 'Not expired']], ['dep', 'Collect security deposit', 'Refunded after return inspection, minus any charges.', ['GCash', 'Cash', 'Card hold'], 'dep'],
     ['insp', 'Inspect & photograph the vehicle', 'Walk around with the renter. Mark existing scratches so they aren\'t charged later.', ['Front', 'Back', 'Left', 'Right', 'Odometer', 'Fuel gauge']], ['fuel', 'Record fuel & odometer', 'Renter returns with the same fuel level.', null, 'fuel'],
     ['sign', 'Renter agrees to the rental terms', 'They accepted the terms when booking. Go over the damage policy together.', ['Rental terms', 'Damage policy']], ['keys', 'Hand over keys & gear', 'Check everything listed is given.', 'inc']],
   return: [['cond', 'Check the vehicle', 'Compare with the pickup photos.', ['Front', 'Back', 'Left', 'Right', 'No new damage']], ['fuel', 'Record fuel & odometer', 'Charge a fuel top-up if lower than at pickup.', null, 'fuel'], ['chg', 'Extra charges', 'Late return, fuel, cleaning or lost items. Taken from the deposit.', null, 'chg'],
-    ['gear', 'Keys & gear returned', '', 'inc'], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['Cash', 'GCash'], 'dep']],
-  checkin: [['id', 'Check guest ID', 'Name must match the booking.', ['Valid ID photo']], ['bal', 'Collect the balance', 'Anything not paid online yet.', ['Cash', 'GCash', 'Card'], 'bal'], ['dep', 'Collect security deposit', 'Refunded after check-out inspection.', ['Cash', 'GCash'], 'dep'],
+    ['gear', 'Keys & gear returned', '', 'inc'], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['GCash', 'Cash'], 'dep']],
+  checkin: [['id', 'Check guest ID', 'Name must match the booking.', ['Valid ID photo']], ['bal', 'Collect the balance', 'Anything not paid online yet.', ['GCash', 'Cash', 'Card'], 'bal'], ['dep', 'Collect security deposit', 'Refunded after check-out inspection.', ['GCash', 'Cash'], 'dep'],
     ['tour', 'Show the room & house rules', 'Wi-Fi, check-out time, quiet hours.', ['Wi-Fi', 'Check-out time', 'House rules']], ['keys', 'Hand over keys', '', ['Room key', 'Gate key']]],
-  checkout: [['insp', 'Inspect the room', 'Check for damage and missing items.', ['Room', 'Bathroom', 'Linens', 'Minibar']], ['chg', 'Extra charges', 'Late check-out, extra guests, damage.', null, 'chg'], ['keys', 'Keys returned', '', ['Room key', 'Gate key']], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['Cash', 'GCash'], 'dep'], ['clean', 'Send to housekeeping', '', ['Housekeeping told']]]
+  checkout: [['insp', 'Inspect the room', 'Check for damage and missing items.', ['Room', 'Bathroom', 'Linens', 'Minibar']], ['chg', 'Extra charges', 'Late check-out, extra guests, damage.', null, 'chg'], ['keys', 'Keys returned', '', ['Room key', 'Gate key']], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['GCash', 'Cash'], 'dep'], ['clean', 'Send to housekeeping', '', ['Housekeeping told']]]
 };
 function rhHandover() {
   const b = MP.bookings.find(x => x.ref === MP.hRef); if (!b) { MP.tab = 'bookings'; return render(); }
