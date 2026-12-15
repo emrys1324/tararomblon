@@ -1014,9 +1014,18 @@ async function revAddr(lat, lng) { try { const r = await fetch('https://photon.k
 /* checkout: a note under the payment options when online payment is picked */
 const AUTO_REFUND_TXT = 'You pay now. If your order is not delivered, the full amount is refunded automatically to the e-wallet or card you paid with.';
 const autoRefundOn = () => (CAT.settings || {}).autoRefundFood !== false;
+/* HitPay's page asks GCash, other e-wallet and InstaPay payers for a mobile number: say it is the customer's own contact number, and that the money goes to HitPay */
+const HP_NOTE = 'GCash, other e-wallets and InstaPay ask for a mobile number on the payment page. Enter <b>your own number</b>: it is only for your contact details, not the merchant\u2019s number. Your payment is sent securely to <b>HitPay</b>, our payment partner.';
+const hpNote = () => `<div class="warn hpnote" data-hpnote style="display:flex;gap:8px;align-items:flex-start;text-align:left">${ic('phone', 15)}<span>${HP_NOTE}</span></div>`;
+function goHitPay(url, pendKey, pendVal, laterGo) {
+  openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>Before you pay</h2>${hpNote()}
+    <button class="btn full mt" id="hpGo">Continue to secure payment</button><button class="btn ghost full mt" id="hpLater">Not now</button></div>`, { replace: true });
+  $('#hpGo').onclick = () => { if (pendKey) store(pendKey, pendVal); loading(true, 'Opening secure payment\u2026'); location.href = url; };
+  $('#hpLater').onclick = () => { closeSheet(); if (laterGo) go(laterGo); };
+}
 function gcashNote(pay, food) {
   const g = session && session.profile.gcash; if (pay !== 'online') return '';
-  return (food && autoRefundOn() ? `<div class="okline arnote" data-arnote>${ic('shield', 14)} ${AUTO_REFUND_TXT}</div>` : '') + (g ? `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Linked GCash: <b>${esc(g.name)}</b> · ${esc(gcMask(g.number))}. Refunds go back to this account.</div>`
+  return hpNote() + (food && autoRefundOn() ? `<div class="okline arnote" data-arnote>${ic('shield', 14)} ${AUTO_REFUND_TXT}</div>` : '') + (g ? `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Linked GCash: <b>${esc(g.name)}</b> · ${esc(gcMask(g.number))}. Refunds go back to this account.</div>`
     : `<div class="hint gcnote" data-gcnote>${ic('wallet', 14)} Tip: <a href="#account" onclick="closeSheet()">link your GCash</a> in Account for faster refunds.</div>`);
 }
 /* checkout shows who is ordering from the account; details are changed in Account, not at checkout */
@@ -1400,12 +1409,12 @@ function checkoutFood() {
 /* ================= AFTER CREATE / PAYMENT ================= */
 function afterCreate(r) {
   if (r.payUrl === 'demo') return demoPay(r);
-  if (r.payUrl) { store('tr5_pending', r.group); loading(true, 'Opening secure payment…'); location.href = r.payUrl; return; }
+  if (r.payUrl) return goHitPay(r.payUrl, 'tr5_pending', r.group, 'orders');
   showConfirm(r);
 }
 function demoPay(r) {
   openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>HitPay checkout (demo)</h2>
-    <p class="meta" style="margin-top:6px">With HitPay connected, customers go to HitPay's secure page to pay ${peso(r.dueNow)} by GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card.</p>
+    <p class="meta" style="margin-top:6px">With HitPay connected, customers go to HitPay's secure page to pay ${peso(r.dueNow)} by GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card.</p>${hpNote()}
     <div class="ref">${esc(r.group)}</div>
     <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dpOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet();go('orders')">Pay later</button></div></div>`, { replace: true });
   $('#dpOk').onclick = async () => { const v = await api('verifyPayment', { group: r.group, demoPaid: true }); showConfirm({ ...r, bookings: v.bookings }); refreshAvailability(); };
@@ -1575,7 +1584,7 @@ function bookingCard(b) {
       ${tourWaiting(b) ? `<div class="okline rqline wait">${ic('clock', 14)}<span>Paid. <b>${esc(bizName(b.bizId))}</b> confirms your booking by <b>${esc(Policy.fmt(b.confirmBy))}</b>. If they don't, it is cancelled and you get a full refund automatically.</span></div>` : ''}
       ${b.kind === 'tour' && !b.weather && !Rules.FREE.includes(b.status) && b.status !== 'Requested' && !tourWaiting(b) ? `<button class="btn sm" onclick="tourTicket('${esc(b.ref)}')">${ic('receipt', 14)} Show ticket</button>` : ''}
       ${b.kind === 'tour' && !b.weather && ['Payment Confirmed', 'Accepted'].includes(b.status) && !Rules.custCanCancel(b) ? `${tourWaiting(b) || b.reschedH === 0 ? '' : `<button class="btn ghost sm" onclick="tourMove('${esc(b.ref)}')">${ic('cal', 14)} Change date</button>`}<button class="btn ghost sm dangerbtn2" onclick="tourCancelPaid('${esc(b.ref)}')">${ic('x', 14)} Cancel booking</button>` : ''}
-      ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<a class="btn sm" href="${esc(b.payUrl)}">Pay ${peso(b.dueNow)}</a>` : ''}
+      ${b.status === 'Awaiting Payment' && b.payUrl && b.payUrl !== 'demo' ? `<button class="btn sm" type="button" data-hppay="${esc(b.payUrl)}" data-grp="${esc(b.group || '')}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payUrl === 'demo' ? `<button class="btn sm" data-demopay="${esc(b.group)}">Pay ${peso(b.dueNow)}</button>` : ''}
       ${b.status === 'Awaiting Payment' && b.payMethod === 'transfer' ? `<button class="btn ghost sm" data-proof="${esc(b.group)}">${ic('upload')} ${b.proofFile ? 'Replace' : 'Upload'} payment proof</button>` : ''}
       ${canTrack(b) ? `<button class="btn sm track" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate')} ${Rules.trackable(b) ? 'Track rider live' : 'Rider & map'}</button>` : ''}
@@ -1790,7 +1799,7 @@ function changePopup(ref) {
     loading(true, c.pay ? 'Opening secure payment…' : 'Confirming…');
     try { const r = await api('custChange', { token: session.token, ref, accept: true });
       if (r.payUrl === 'demo') { loading(false); return demoChangePay(r, c.diff); }
-      if (r.payUrl) { store('tr5_pending', r.payRef); location.href = r.payUrl; return; }
+      if (r.payUrl) { loading(false); return goHitPay(r.payUrl, 'tr5_pending', r.payRef); }
       loading(false); closeSheet(); toast('Change confirmed'); renderOrders(true); refreshActive(); }
     catch (x) { loading(false); $('#chgErr').textContent = x.message; refreshActive(); }
   };
@@ -1830,6 +1839,7 @@ function thankYou(b) {
   setTimeout(close, 20000);
 }
 function wireMyBookings() {
+  document.querySelectorAll('[data-hppay]').forEach(x => x.onclick = () => goHitPay(x.dataset.hppay, x.dataset.grp ? 'tr5_pending' : '', x.dataset.grp));
   document.querySelectorAll('[data-demopay]').forEach(x => x.onclick = () => { const bs = window._myB.filter(b => b.group === x.dataset.demopay); demoPay({ group: x.dataset.demopay, dueNow: bs.reduce((t, b) => t + b.dueNow, 0), bookings: bs }); });
   document.querySelectorAll('[data-proof]').forEach(x => x.onclick = () => {
     openSheet(`<div class="sbody"><h2>Upload payment proof</h2><div class="warn">${esc(SET().transferInstructions)}</div>${uploadField('lateProof', 'Receipt screenshot', 'required')}<div class="err" id="lpErr"></div><button class="btn full mt" id="lpGo">Upload</button></div>`);
