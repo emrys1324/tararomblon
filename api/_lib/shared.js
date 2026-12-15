@@ -403,7 +403,7 @@ var Rules = {
   CASH: ['cod', 'pickup'],                                            // paid in cash to the merchant / rider
   NONCASH: ['online', 'transfer'],                                     // paid through HitPay or bank / e-wallet transfer
   PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (e-wallet / card)', transfer: 'Bank / e-wallet transfer' },
-  MAX_SUPER: 2, MAX_PER_BUSINESS: 4,
+  MAX_SUPER: 5, MAX_PER_BUSINESS: 4,
   BIZ_TYPES: [['Stay', 'Stays'], ['Rental', 'Rentals'], ['Food', 'Food'], ['Tour', 'Tours'], ['Service', 'Other Services']],
   DELIVERED: ['Delivered', 'Payment Collected', 'Completed'],
   /* delivered to the customer? (COD orders paid at pick-up reach Payment Collected before they go out for delivery) */
@@ -982,7 +982,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261214164652';
+var BUILD_ID = '20261215060741';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1961,7 +1961,7 @@ function createCore(env) {
   /* a change payment reference looks like TR-xxxx-C1 */
   async function changeByRef(ref) { var m = /^(.+)-C\d+$/.exec(String(ref || '')); if (!m) return null; var b = await env.db.get(T.book, m[1]); return b && b.change && b.change.payRef === ref ? b : null; }
   /* merchant: store settings, team, rewards, Loyverse */
-  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['Cash', 'GCash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
+  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['GCash', 'Cash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
   function TOWNS_OK(t) { return /^[A-Za-z .'-]{3,40}$/.test(t); }
   function hoursText(h) { var fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); }, open = DAYS.filter(function (d) { return h[d] && !h[d].closed; });
     if (!open.length) return 'Closed'; var same = open.every(function (d) { return h[d].open === h[open[0]].open && h[d].close === h[open[0]].close; });

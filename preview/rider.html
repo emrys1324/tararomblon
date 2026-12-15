@@ -2039,7 +2039,7 @@ var Rules = {
   CASH: ['cod', 'pickup'],                                            // paid in cash to the merchant / rider
   NONCASH: ['online', 'transfer'],                                     // paid through HitPay or bank / e-wallet transfer
   PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (e-wallet / card)', transfer: 'Bank / e-wallet transfer' },
-  MAX_SUPER: 2, MAX_PER_BUSINESS: 4,
+  MAX_SUPER: 5, MAX_PER_BUSINESS: 4,
   BIZ_TYPES: [['Stay', 'Stays'], ['Rental', 'Rentals'], ['Food', 'Food'], ['Tour', 'Tours'], ['Service', 'Other Services']],
   DELIVERED: ['Delivered', 'Payment Collected', 'Completed'],
   /* delivered to the customer? (COD orders paid at pick-up reach Payment Collected before they go out for delivery) */
@@ -2620,7 +2620,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261214164652';
+var BUILD_ID = '20261215060741';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3599,7 +3599,7 @@ function createCore(env) {
   /* a change payment reference looks like TR-xxxx-C1 */
   async function changeByRef(ref) { var m = /^(.+)-C\d+$/.exec(String(ref || '')); if (!m) return null; var b = await env.db.get(T.book, m[1]); return b && b.change && b.change.payRef === ref ? b : null; }
   /* merchant: store settings, team, rewards, Loyverse */
-  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['Cash', 'GCash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
+  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['GCash', 'Cash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
   function TOWNS_OK(t) { return /^[A-Za-z .'-]{3,40}$/.test(t); }
   function hoursText(h) { var fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); }, open = DAYS.filter(function (d) { return h[d] && !h[d].closed; });
     if (!open.length) return 'Closed'; var same = open.every(function (d) { return h[d].open === h[open[0]].open && h[d].close === h[open[0]].close; });
@@ -6919,7 +6919,7 @@ const DEFAULT_CATALOG = {
     { id: 'casados', name: 'Casa Dos', type: 'Stay', town: 'San Agustin', email: '', phone: '', active: true, platformFee: { type: 'percent', value: 10 } },
     { id: 'baybayin', name: 'Baybayin Vehicle Rental', type: 'Rental', town: 'San Agustin', email: 'mjvservicesopc@gmail.com', phone: '', active: true, platformFee: { type: 'percent', value: 8 } },
     { id: 'pahuway', name: 'Pahuway Café', type: 'Food', town: 'San Agustin', email: 'mjvservicesopc@gmail.com', phone: '', active: true, platformFee: { type: 'fixed', value: 10 }, acceptCodes: true, loyverseAllowed: true,
-      address: 'Sitio Sawang, Brgy. Dubduban, San Agustin, Romblon', paymentMethods: ['Cash', 'GCash', 'Maya', 'HitPay online'],
+      address: 'Sitio Sawang, Brgy. Dubduban, San Agustin, Romblon', paymentMethods: ['GCash', 'Cash', 'Maya', 'HitPay online'],
       hours: { mon: { open: '07:00', close: '21:00' }, tue: { open: '07:00', close: '21:00' }, wed: { open: '07:00', close: '21:00' }, thu: { open: '07:00', close: '21:00' }, fri: { open: '07:00', close: '21:00' }, sat: { open: '07:00', close: '21:00' }, sun: { open: '07:00', close: '21:00' } },
       rewards: { enabled: true, loyverse: true, pesoPerPoint: 20, pointValue: 1, signupBonus: 20, birthdayBonus: 50, minRedeem: 50, redeemStep: 10 } },
     { id: 'kusina', name: 'Kusina sa Hiraya', type: 'Food', town: 'San Agustin', email: '', phone: '', active: true, platformFee: { type: 'percent', value: 10 } }
@@ -7463,7 +7463,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261214164652';
+const APP_BUILD = '20261215060741';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {

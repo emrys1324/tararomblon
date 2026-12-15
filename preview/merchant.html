@@ -2039,7 +2039,7 @@ var Rules = {
   CASH: ['cod', 'pickup'],                                            // paid in cash to the merchant / rider
   NONCASH: ['online', 'transfer'],                                     // paid through HitPay or bank / e-wallet transfer
   PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (e-wallet / card)', transfer: 'Bank / e-wallet transfer' },
-  MAX_SUPER: 2, MAX_PER_BUSINESS: 4,
+  MAX_SUPER: 5, MAX_PER_BUSINESS: 4,
   BIZ_TYPES: [['Stay', 'Stays'], ['Rental', 'Rentals'], ['Food', 'Food'], ['Tour', 'Tours'], ['Service', 'Other Services']],
   DELIVERED: ['Delivered', 'Payment Collected', 'Completed'],
   /* delivered to the customer? (COD orders paid at pick-up reach Payment Collected before they go out for delivery) */
@@ -2620,7 +2620,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261214164652';
+var BUILD_ID = '20261215060741';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3599,7 +3599,7 @@ function createCore(env) {
   /* a change payment reference looks like TR-xxxx-C1 */
   async function changeByRef(ref) { var m = /^(.+)-C\d+$/.exec(String(ref || '')); if (!m) return null; var b = await env.db.get(T.book, m[1]); return b && b.change && b.change.payRef === ref ? b : null; }
   /* merchant: store settings, team, rewards, Loyverse */
-  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['Cash', 'GCash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
+  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PAY_METHODS = ['GCash', 'Cash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
   function TOWNS_OK(t) { return /^[A-Za-z .'-]{3,40}$/.test(t); }
   function hoursText(h) { var fmt = function (t) { var x = t.split(':'), hh = +x[0]; return (hh % 12 || 12) + ':' + x[1] + (hh < 12 ? ' AM' : ' PM'); }, open = DAYS.filter(function (d) { return h[d] && !h[d].closed; });
     if (!open.length) return 'Closed'; var same = open.every(function (d) { return h[d].open === h[open[0]].open && h[d].close === h[open[0]].close; });
@@ -6919,7 +6919,7 @@ const DEFAULT_CATALOG = {
     { id: 'casados', name: 'Casa Dos', type: 'Stay', town: 'San Agustin', email: '', phone: '', active: true, platformFee: { type: 'percent', value: 10 } },
     { id: 'baybayin', name: 'Baybayin Vehicle Rental', type: 'Rental', town: 'San Agustin', email: 'mjvservicesopc@gmail.com', phone: '', active: true, platformFee: { type: 'percent', value: 8 } },
     { id: 'pahuway', name: 'Pahuway Café', type: 'Food', town: 'San Agustin', email: 'mjvservicesopc@gmail.com', phone: '', active: true, platformFee: { type: 'fixed', value: 10 }, acceptCodes: true, loyverseAllowed: true,
-      address: 'Sitio Sawang, Brgy. Dubduban, San Agustin, Romblon', paymentMethods: ['Cash', 'GCash', 'Maya', 'HitPay online'],
+      address: 'Sitio Sawang, Brgy. Dubduban, San Agustin, Romblon', paymentMethods: ['GCash', 'Cash', 'Maya', 'HitPay online'],
       hours: { mon: { open: '07:00', close: '21:00' }, tue: { open: '07:00', close: '21:00' }, wed: { open: '07:00', close: '21:00' }, thu: { open: '07:00', close: '21:00' }, fri: { open: '07:00', close: '21:00' }, sat: { open: '07:00', close: '21:00' }, sun: { open: '07:00', close: '21:00' } },
       rewards: { enabled: true, loyverse: true, pesoPerPoint: 20, pointValue: 1, signupBonus: 20, birthdayBonus: 50, minRedeem: 50, redeemStep: 10 } },
     { id: 'kusina', name: 'Kusina sa Hiraya', type: 'Food', town: 'San Agustin', email: '', phone: '', active: true, platformFee: { type: 'percent', value: 10 } }
@@ -7463,7 +7463,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261214164652';
+const APP_BUILD = '20261215060741';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8952,7 +8952,7 @@ function vTeam() {
 
 /* ---- Store settings (Merchant Admin) ---- */
 const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
-const PAYS = ['Cash', 'GCash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
+const PAYS = ['GCash', 'Cash', 'Maya', 'ShopeePay', 'SPayLater', 'MariBank', 'Credit / debit card', 'Bank transfer', 'HitPay online'];
 const HALF = (() => { const a = []; for (let h = 0; h < 24; h++) { a.push(pad(h) + ':00'); a.push(pad(h) + ':30'); } return a; })();
 /* simple delivery fees per distance, set by the Merchant Admin */
 function delFeeRows(F) { const b = Pricing.bands(F); return MP.dfee || (MP.dfee = b.length ? b.map(x => ({ upToKm: x.upToKm, fee: +(x.customerFee != null && x.customerFee !== '' ? x.customerFee : x.fee) || 0, subsidy: +x.subsidy || 0 })) : [{ upToKm: 1, fee: 0 }, { upToKm: 3, fee: 30 }, { upToKm: 5, fee: 50 }]); }
@@ -11476,14 +11476,14 @@ function rhBookings() {
   wireCards($('#pbody'));
 }
 const H_STEPS = {
-  pickup: [['id', 'Check driver\'s license & ID', 'Name must match the booking. License must not be expired.', ['License photo', 'Valid ID photo', 'Not expired']], ['dep', 'Collect security deposit', 'Refunded after return inspection, minus any charges.', ['Cash', 'GCash', 'Card hold'], 'dep'],
+  pickup: [['id', 'Check driver\'s license & ID', 'Name must match the booking. License must not be expired.', ['License photo', 'Valid ID photo', 'Not expired']], ['dep', 'Collect security deposit', 'Refunded after return inspection, minus any charges.', ['GCash', 'Cash', 'Card hold'], 'dep'],
     ['insp', 'Inspect & photograph the vehicle', 'Walk around with the renter. Mark existing scratches so they aren\'t charged later.', ['Front', 'Back', 'Left', 'Right', 'Odometer', 'Fuel gauge']], ['fuel', 'Record fuel & odometer', 'Renter returns with the same fuel level.', null, 'fuel'],
     ['sign', 'Renter agrees to the rental terms', 'They accepted the terms when booking. Go over the damage policy together.', ['Rental terms', 'Damage policy']], ['keys', 'Hand over keys & gear', 'Check everything listed is given.', 'inc']],
   return: [['cond', 'Check the vehicle', 'Compare with the pickup photos.', ['Front', 'Back', 'Left', 'Right', 'No new damage']], ['fuel', 'Record fuel & odometer', 'Charge a fuel top-up if lower than at pickup.', null, 'fuel'], ['chg', 'Extra charges', 'Late return, fuel, cleaning or lost items. Taken from the deposit.', null, 'chg'],
-    ['gear', 'Keys & gear returned', '', 'inc'], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['Cash', 'GCash'], 'dep']],
-  checkin: [['id', 'Check guest ID', 'Name must match the booking.', ['Valid ID photo']], ['bal', 'Collect the balance', 'Anything not paid online yet.', ['Cash', 'GCash', 'Card'], 'bal'], ['dep', 'Collect security deposit', 'Refunded after check-out inspection.', ['Cash', 'GCash'], 'dep'],
+    ['gear', 'Keys & gear returned', '', 'inc'], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['GCash', 'Cash'], 'dep']],
+  checkin: [['id', 'Check guest ID', 'Name must match the booking.', ['Valid ID photo']], ['bal', 'Collect the balance', 'Anything not paid online yet.', ['GCash', 'Cash', 'Card'], 'bal'], ['dep', 'Collect security deposit', 'Refunded after check-out inspection.', ['GCash', 'Cash'], 'dep'],
     ['tour', 'Show the room & house rules', 'Wi-Fi, check-out time, quiet hours.', ['Wi-Fi', 'Check-out time', 'House rules']], ['keys', 'Hand over keys', '', ['Room key', 'Gate key']]],
-  checkout: [['insp', 'Inspect the room', 'Check for damage and missing items.', ['Room', 'Bathroom', 'Linens', 'Minibar']], ['chg', 'Extra charges', 'Late check-out, extra guests, damage.', null, 'chg'], ['keys', 'Keys returned', '', ['Room key', 'Gate key']], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['Cash', 'GCash'], 'dep'], ['clean', 'Send to housekeeping', '', ['Housekeeping told']]]
+  checkout: [['insp', 'Inspect the room', 'Check for damage and missing items.', ['Room', 'Bathroom', 'Linens', 'Minibar']], ['chg', 'Extra charges', 'Late check-out, extra guests, damage.', null, 'chg'], ['keys', 'Keys returned', '', ['Room key', 'Gate key']], ['ref', 'Refund the deposit', 'Deposit minus any extra charges.', ['GCash', 'Cash'], 'dep'], ['clean', 'Send to housekeeping', '', ['Housekeeping told']]]
 };
 function rhHandover() {
   const b = MP.bookings.find(x => x.ref === MP.hRef); if (!b) { MP.tab = 'bookings'; return render(); }
