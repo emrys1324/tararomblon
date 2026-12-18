@@ -402,7 +402,7 @@ var Rules = {
   APP_STATUSES: ['New', 'Contacted', 'Changes requested', 'Approved', 'Rejected'],
   CASH: ['cod', 'pickup'],                                            // paid in cash to the merchant / rider
   NONCASH: ['online', 'transfer'],                                     // paid through HitPay or bank / e-wallet transfer
-  PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (e-wallet / card)', transfer: 'Bank / e-wallet transfer' },
+  PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (GCash, QR Ph or ShopeePay)', transfer: 'Bank / e-wallet transfer' },
   MAX_SUPER: 5, MAX_PER_BUSINESS: 4,
   BIZ_TYPES: [['Stay', 'Stays'], ['Rental', 'Rentals'], ['Food', 'Food'], ['Tour', 'Tours'], ['Service', 'Other Services']],
   DELIVERED: ['Delivered', 'Payment Collected', 'Completed'],
@@ -982,7 +982,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261218093406';
+var BUILD_ID = '20261218102430';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1387,8 +1387,8 @@ function createCore(env) {
     catch (x) { it.status = 'failed'; it.error = String(x.message || x).slice(0, 200); }
     b = await getB(b.ref); b.refund = b.refund || {}; b.refund.items = (b.refund.items || []).concat([it]); if (it.status === 'done') b.refund.requested = null;
     b.updated = now(); await env.db.put(T.book, b);
-    if (it.status === 'done') { var rb = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Refunded', 'Order not delivered: P' + it.amount + ' refunded automatically to the e-wallet or card you paid with, through HitPay');
-      await event('refund', b.ref + ': your order was not delivered, so P' + it.amount + ' was refunded automatically to the e-wallet or card you paid with, through HitPay. It usually shows within 1-7 days depending on your bank or e-wallet.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
+    if (it.status === 'done') { var rb = await setStatus({ role: 'system', name: 'System', email: '' }, b.ref, 'Refunded', 'Order not delivered: P' + it.amount + ' refunded automatically to the account you paid with, through HitPay');
+      await event('refund', b.ref + ': your order was not delivered, so P' + it.amount + ' was refunded automatically to the account you paid with, through HitPay. It usually shows within 1-7 days depending on your bank or e-wallet.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
       return rb; }
     await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
     return b;
@@ -1459,7 +1459,7 @@ function createCore(env) {
     if (!mailStatus(status)) mailTo = [];
     if (status === 'Rider Arrived') { await event('status', txt + ' (at the customer)', audFor(b).filter(function (x) { return x.indexOf('cust:') !== 0; }), b.ref, b.bizId, [], '', '', who.email); await event('status', b.ref + ': your order has arrived. ' + (who.name || 'Your rider') + ' is at your location.', ['cust:' + b.email], b.ref, b.bizId, [], 'Your order ' + b.ref + ' has arrived', 'Your rider has arrived with your order ' + b.ref + ' from ' + bn + '. Please meet them at your location.' + (b.payMethod === 'cod' ? ' Please prepare ' + 'P' + Rules.payable(b) + ' in cash.' : ''), who.email); return b; }
     await event('status', txt, audFor(b), b.ref, b.bizId, mailTo, 'Update on ' + b.ref + ': ' + status, 'Your ' + (b.kind === 'food' ? 'order' : 'booking') + ' ' + b.ref + ' with ' + bn + ' is now: ' + status + (note ? '\nNote: ' + note : '') + '\n\n' + summary(b), who.email);
-    if (status === 'Payment Confirmed' && b.kind === 'food' && b.payMethod === 'online' && settings(cat).autoRefundFood !== false) await event('info', b.ref + ': payment of P' + b.dueNow + ' received. If your order is not delivered, the full amount is refunded automatically to the e-wallet or card you paid with.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
+    if (status === 'Payment Confirmed' && b.kind === 'food' && b.payMethod === 'online' && settings(cat).autoRefundFood !== false) await event('info', b.ref + ': payment of P' + b.dueNow + ' received. If your order is not delivered, the full amount is refunded automatically to the account you paid with.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
     if (status === 'Payment Confirmed' && b.kind === 'stay' && prev !== 'Payment Confirmed') {   /* stays: a confirmation email to the guest and the host once the downpayment is in */
       var z0 = biz(cat0, b.bizId) || {}, l0 = b.lines[0] || {}, s0 = cat0.stays.filter(function (x) { return x.id === l0.itemId; })[0] || {}, bal = Rules.r2(Rules.payable(b) - (+b.dueNow || 0));
       var body0 = summary(b) + '\n\nCheck-in: ' + String(l0.start).slice(0, 10) + ' from ' + (s0.checkInTime || '2:00 PM') + '\nCheck-out: ' + String(l0.end).slice(0, 10) + ' by ' + (s0.checkOutTime || '12:00 NN') + '\nGuests: ' + (l0.guests || '') +
@@ -1695,7 +1695,7 @@ function createCore(env) {
     var was = b.status; b.payStatus = 'Paid'; b.latePaid = now(); if (was === 'Expired') b.status = 'Cancelled';
     b.history = (b.history || []).concat([{ at: now(), status: b.status, by: 'HitPay', role: 'system', note: 'Payment of P' + Rules.paidNow(b) + ' received after the order was ' + was.toLowerCase() }]);
     b.updated = now(); await env.db.put(T.book, b);
-    await event('refund', b.ref + ': your payment of P' + Rules.paidNow(b) + ' arrived after the order was ' + was.toLowerCase() + ', so we are refunding it in full to the e-wallet or card you paid with.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
+    await event('refund', b.ref + ': your payment of P' + Rules.paidNow(b) + ' arrived after the order was ' + was.toLowerCase() + ', so we are refunding it in full to the account you paid with.', ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, [], '', '', '');
     return (await autoRefund(b, true)) || b;
   }
   async function checkLate(group) {
@@ -3715,7 +3715,7 @@ function createCore(env) {
       }
       if (b.change && b.change.status === 'pending') b.change.status = 'replaced';
       await applyChange(b, d, who, why || 'by the store'); await env.db.put(T.book, b);
-      await event('change', b.ref + ': ' + bn + ' changed your order' + (why ? ' (' + why + ')' : '') + '. New total P' + Rules.payable(b) + (refund ? '; P' + refund + ' is refunded to the e-wallet or card you paid with' : '') + '.', ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], 'Your order ' + b.ref + ' was changed', bn + ' changed your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nNow: ' + itemsText(b.lines) + '\nNew total: P' + Rules.payable(b) + (refund ? '\nRefund: P' + refund + ' back to the e-wallet or card you paid with, through HitPay (it can take a few days to appear).' : ''), who.email);
+      await event('change', b.ref + ': ' + bn + ' changed your order' + (why ? ' (' + why + ')' : '') + '. New total P' + Rules.payable(b) + (refund ? '; P' + refund + ' is refunded to the account you paid with' : '') + '.', ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, ['cust:' + b.email], 'Your order ' + b.ref + ' was changed', bn + ' changed your order ' + b.ref + (why ? ' (' + why + ')' : '') + '.\n\nNow: ' + itemsText(b.lines) + '\nNew total: P' + Rules.payable(b) + (refund ? '\nRefund: P' + refund + ' back to the account you paid with, through HitPay (it can take a few days to appear).' : ''), who.email);
       await notifyRiderChange(b);
       return { booking: strip(b), applied: true, refund: refund };
     }
@@ -4779,7 +4779,7 @@ function createCore(env) {
     if (it.status === 'done') b.refund.requested = null;
     b.updated = now(); await env.db.put(T.book, b);
     if (it.status !== 'done') err('Refund failed: ' + (it.error || it.hitpayStatus) + '. Nothing was refunded; you can try again or record a manual refund.');
-    var after = Rules.refundInfo(b), how = it.method === 'hitpay' ? 'to the e-wallet or card you paid with, through HitPay' : 'by ' + it.channel + ' (ref ' + it.reference + ')';
+    var after = Rules.refundInfo(b), how = it.method === 'hitpay' ? 'to the account you paid with, through HitPay' : 'by ' + it.channel + ' (ref ' + it.reference + ')';
     if (after.full && b.status !== 'Refunded') b = await setStatus(who, b.ref, 'Refunded', 'Refunded P' + after.refunded + ' ' + how);
     else await event('refund', b.ref + ': P' + amt + ' refunded ' + how + (after.full ? '' : ' (P' + after.left + ' of P' + after.paid + ' not refunded)'), ['cust:' + b.email, 'biz:' + b.bizId, 'super'], b.ref, b.bizId, ['cust:' + b.email], 'Refund for ' + b.ref, 'We refunded P' + amt + ' ' + how + ' for ' + b.ref + ' (' + bizName(cat, b.bizId) + ').' + (it.method === 'hitpay' ? ' It can take a few days to appear, depending on your bank or e-wallet.' : ''), who.email);
     return { booking: strip(await getB(b.ref), true) };

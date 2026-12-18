@@ -132,8 +132,12 @@ function createEnv() {
     async create(o) {
       const key = E('HITPAY_API_KEY'); if (!key) return null;
       const form = new URLSearchParams({ amount: Number(o.amount).toFixed(2), currency: 'PHP', email: o.email || '', name: o.name || '', phone: o.phone || '', purpose: String(o.purpose || '').slice(0, 250), reference_number: o.ref, redirect_url: hitpay.returnBase() + '/?paid=' + enc(o.ref) + (o.handoff ? '&h=' + enc(o.handoff) : '') });
-      const r = await fetch(hitpay.base() + 'payment-requests', { method: 'POST', headers: { 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
-      const j = await r.json().catch(() => ({}));
+      /* offer only GCash, QR Ph and ShopeePay (HITPAY_METHODS overrides); if HitPay rejects the list, retry once without it so checkout never breaks */
+      const methods = String(E('HITPAY_METHODS') || 'gcash,qrph_netbank,shopee_pay').split(',').map(x => x.trim()).filter(Boolean);
+      const post = body => fetch(hitpay.base() + 'payment-requests', { method: 'POST', headers: { 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+      const withM = new URLSearchParams(form); methods.forEach(m => withM.append('payment_methods[]', m));
+      let r = await post(withM), j = await r.json().catch(() => ({}));
+      if ((!r.ok || !j.url) && methods.length) { console.error('HitPay rejected payment_methods, retrying without', r.status, j && j.message); r = await post(form); j = await r.json().catch(() => ({})); }
       if (!r.ok || !j.url) throw new Error('Payment link could not be created. Please try again or contact us. (' + (j.message || r.status) + ')');
       return { id: j.id, url: j.url };
     },
