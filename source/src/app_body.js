@@ -1173,7 +1173,7 @@ function checkoutBooking() {
     const q = Pricing.booking(CAT, LINES); if (q.error) { toast(q.error); return; }
     const p = session.profile, st = SET(), rentals = q.lines.some(l => l.type === 'rental'), verified = ((p.verify || {}).status === 'verified' && !!(p.verify || {}).file);
     const bizs = [...new Set(q.lines.map(l => l.bizId))];
-    const pays = [['online', `Pay ${peso(q.dueNow)} now via HitPay — GCash, QR Ph or ShopeePay (recommended)`]].concat(st.transferEnabled ? [['transfer', `Bank or e-wallet transfer of ${peso(q.dueNow)} (upload proof)`]] : []);
+    const pays = [['online', `Pay ${peso(q.dueNow)} now via HitPay — GCash, QR Ph (scan with GCash or any bank app) or ShopeePay (recommended)`]].concat(st.transferEnabled ? [['transfer', `Manual GCash payment of ${peso(q.dueNow)}: send it, then upload a screenshot`]] : []);
     openSheet(`<div class="sbody"><h2>Confirm your booking</h2>${bizs.length > 1 ? `<p class="hint" style="margin-top:4px">This creates ${bizs.length} bookings, one per business (${bizs.map(bizName).map(esc).join(', ')}), paid together.</p>` : ''}
       <div class="sum">${q.lines.map(l => `<div class="l"><span>${esc(l.label)}<br><small>${esc(bizName(l.bizId))} · ${l.type === 'stay' ? fmtD(l.start) + ' to ' + fmtD(l.end) + ' · ' + l.nights + 'N' : l.type === 'tour' ? fmtDT(l.start) + ' · ' + l.pax + ' pax' : fmtDT(l.start) + ' to ' + fmtDT(l.end)}</small></span><span>${peso(l.total)}</span></div>`).join('')}
         <div id="bSum"></div></div>
@@ -1182,7 +1182,7 @@ function checkoutBooking() {
       ${verified ? `<div class="okline">${ic('check', 16)} Your ID is verified. No need to upload it again; the host can see your verified ID.</div>` : uploadField('ckId', 'Photo of a valid ID for check-in / pick-up', st.idUploadAtCheckout)}
       <div class="field mt"><label>Notes (arrival time, requests)</label><textarea id="ckN" rows="2"></textarea></div>
       <h3 class="ck">Payment</h3>${payChoice('bpay', pays)}<div id="gcB"></div>
-      <div id="trBox" style="display:none"><div class="warn">${esc(st.transferInstructions)}</div>${uploadField('ckProof', 'Payment proof (receipt screenshot)', st.proofUpload)}</div>
+      <div id="trBox" style="display:none"><div class="warn">${esc(st.transferInstructions)}</div>${uploadField('ckProof', 'GCash receipt screenshot', st.proofUpload)}</div>
       <div class="field mt"><label>Cancellation & refund policy</label></div>${q.lines.filter(l => l.type === 'stay').map(l => { const st = CAT.stays.find(x => x.id === l.itemId); return st ? `<p class="meta"><b>${esc(st.name)}</b></p>${stayPolicyHtml(st, l.start)}` : ''; }).join('')}${q.lines.some(l => l.type !== 'stay') ? `<div class="policy">${esc(CAT.business.refundPolicy)}</div>` : ''}
       ${rentals ? `<details class="okline"><summary>${ic('check', 16)} You accepted the Rental Terms and Conditions <span class="link">View</span></summary><div class="policy">${esc(CAT.business.rentalTerms || '')}</div></details>` : ''}
       <label class="check"><input type="checkbox" id="ckAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
@@ -1328,17 +1328,17 @@ function checkoutFood() {
       ${F.oosPolicy ? `<p class="hint mt">${ic('info', 13)} If an item runs out after you order, the store will ${F.oosPolicy === 'remove' ? 'remove it and refund you for it' : F.oosPolicy === 'cancel' ? 'cancel the order and refund you' : 'call you first'}.</p>` : ''}
       ${promoHtml()}
       <h3 style="margin:18px 0 0;font-size:18px">Payment</h3><div class="opts one" id="payOpts"></div><div id="codWhy"></div>
-      <div id="ftrBox" style="display:none"><div class="warn">${esc(SET().transferInstructions)}</div>${uploadField('fProof', 'Payment proof (receipt screenshot)', SET().proofUpload)}</div>
+      <div id="ftrBox" style="display:none"><div class="warn">${esc(SET().transferInstructions)}</div>${uploadField('fProof', 'GCash receipt screenshot', SET().proofUpload)}</div>
       <div class="sum" id="fSum"></div><div class="err" id="ckErr"></div>
       <button class="btn full mt" id="ckBtn" style="padding:15px">Place order</button></div>`);
     const payOpts = () => {
       const o = [];
       const qq = quote(), codWhy = st.ful === 'delivery' && F.codEnabled ? Rules.codBlock(SET(), window._myB ? Rules.completedCount(window._myB) : 0, qq.error ? (Pricing.food(CAT, { bizId: F.bizId, lines: cart.food, fulfillment: 'quote' }).subtotal || 0) : qq.total, session.profile && session.profile.created) : null;
-      if (st.ful === 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, QR Ph or ShopeePay']);   /* HitPay (GCash) is the default for delivery */
+      if (st.ful === 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, QR Ph (scan with GCash or any bank app) or ShopeePay']);   /* HitPay (GCash) is the default for delivery */
       if (st.ful === 'delivery' && F.codEnabled && !codWhy) o.push(['cod', 'Cash on delivery']);
-      if (st.ful !== 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, QR Ph or ShopeePay']);   /* GCash (online) first for pick-up too */
+      if (st.ful !== 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, QR Ph (scan with GCash or any bank app) or ShopeePay']);   /* GCash (online) first for pick-up too */
       if (st.ful === 'pickup') o.push(['pickup', 'Pay upon pick-up']);
-      if (SET().transferEnabled) o.push(['transfer', 'Bank or e-wallet transfer (upload proof)']);
+      if (SET().transferEnabled) o.push(['transfer', 'Manual GCash payment: send it, then upload a screenshot']);
       const cur = (document.querySelector('input[name=pay]:checked') || {}).value;
       /* Cash on delivery not unlocked yet: show it locked, with the rule and how far the customer is */
       const need = +SET().codMinCompleted || 0, done = window._myB ? Rules.completedCount(window._myB) : null;
