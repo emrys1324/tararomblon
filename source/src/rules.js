@@ -10,7 +10,7 @@ var Rules = {
   APP_STATUSES: ['New', 'Contacted', 'Changes requested', 'Approved', 'Rejected'],
   CASH: ['cod', 'pickup'],                                            // paid in cash to the merchant / rider
   NONCASH: ['online', 'transfer'],                                     // paid through HitPay or bank / e-wallet transfer
-  PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (e-wallet / card)', transfer: 'Bank / e-wallet transfer' },
+  PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (GCash, QR Ph or ShopeePay)', transfer: 'Bank / e-wallet transfer' },
   MAX_SUPER: 5, MAX_PER_BUSINESS: 4,
   BIZ_TYPES: [['Stay', 'Stays'], ['Rental', 'Rentals'], ['Food', 'Food'], ['Tour', 'Tours'], ['Service', 'Other Services']],
   DELIVERED: ['Delivered', 'Payment Collected', 'Completed'],

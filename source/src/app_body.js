@@ -311,7 +311,7 @@ function requestStay(st, l, msg) {
     <div class="field mt"><label>Cancellation policy</label></div>${stayPolicyHtml(st, l.checkin)}
     <label class="check mt"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
     <div class="err" id="rqErr"></div><button class="btn full mt" id="rqGo">Send request</button>
-    <p class="note">Nothing is charged now. The host has 24 hours to answer; then you have 24 hours to pay with HitPay (GCash, Maya, ShopeePay, SPayLater, MariBank or card).</p></div>`);
+    <p class="note">Nothing is charged now. The host has 24 hours to answer; then you have 24 hours to pay with HitPay (GCash, QR Ph or ShopeePay).</p></div>`);
   $('#rqGo').onclick = async () => { if (!$('#rqAgree').checked) { $('#rqErr').textContent = 'Please agree to the cancellation & refund policy.'; return; }
     loading(true, 'Sending your request…');
     try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: msg, agree: true, payMethod: 'online' }); loading(false); refreshAvailability();
@@ -420,7 +420,7 @@ function requestRental(u, l, msg) {
     <div class="field mt"><label>Cancellation & refund policy</label></div><div class="policy">${esc(CAT.business.refundPolicy)}</div>
     <label class="check mt"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
     <div class="err" id="rqErr"></div><button class="btn full mt" id="rqGo">Send request</button>
-    <p class="note">Nothing is charged now. The shop has 24 hours to answer; then you have 24 hours to pay with HitPay (GCash, Maya, ShopeePay, SPayLater, MariBank or card). Bring the same license and a valid ID at pick-up.</p></div>`);
+    <p class="note">Nothing is charged now. The shop has 24 hours to answer; then you have 24 hours to pay with HitPay (GCash, QR Ph or ShopeePay). Bring the same license and a valid ID at pick-up.</p></div>`);
   wireUpload('licUp');
   $('#rqGo').onclick = async () => { const er = $('#rqErr'); er.textContent = '';
     if (!UP.licUp) return (er.textContent = "Please add a photo of your driver's license.");
@@ -1012,10 +1012,10 @@ function placePicker(pre) {
 async function revAddr(lat, lng) { try { const r = await fetch('https://photon.komoot.io/reverse?' + new URLSearchParams({ lat, lon: lng, lang: 'en' })); if (r.ok) { const t = _osmLabel((((await r.json()).features || [])[0] || {}).properties || {}); if (t) return t; } } catch (e) { }
   try { const r = await fetch('https://nominatim.openstreetmap.org/reverse?' + new URLSearchParams({ lat, lon: lng, format: 'jsonv2', zoom: 18, 'accept-language': 'en' })); if (r.ok) return (await r.json()).display_name || ''; } catch (e) { } return ''; }
 /* checkout: a note under the payment options when online payment is picked */
-const AUTO_REFUND_TXT = 'You pay now. If your order is not delivered, the full amount is refunded automatically to the e-wallet or card you paid with.';
+const AUTO_REFUND_TXT = 'You pay now. If your order is not delivered, you get the full amount back: automatically to your GCash or ShopeePay, or sent by our team if you paid by QR Ph.';
 const autoRefundOn = () => (CAT.settings || {}).autoRefundFood !== false;
 /* HitPay's page asks GCash, other e-wallet and InstaPay payers for a mobile number: say it is the customer's own contact number, and that the money goes to HitPay */
-const HP_NOTE = 'GCash, other e-wallets and InstaPay ask for a mobile number on the payment page. Enter <b>your own number</b>: it is only for your contact details, not the merchant\u2019s number. Your payment is sent securely to <b>HitPay</b>, our payment partner.';
+const HP_NOTE = 'GCash, QR Ph and ShopeePay may ask for a mobile number on the payment page. Enter <b>your own number</b>: it is only for your contact details, not the merchant\u2019s number. Your payment is sent securely to <b>HitPay</b>, our payment partner.';
 const hpNote = () => `<div class="warn hpnote" data-hpnote style="display:flex;gap:8px;align-items:flex-start;text-align:left">${ic('phone', 15)}<span>${HP_NOTE}</span></div>`;
 function goHitPay(url, pendKey, pendVal, laterGo) {
   openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>Before you pay</h2>${hpNote()}
@@ -1173,7 +1173,7 @@ function checkoutBooking() {
     const q = Pricing.booking(CAT, LINES); if (q.error) { toast(q.error); return; }
     const p = session.profile, st = SET(), rentals = q.lines.some(l => l.type === 'rental'), verified = ((p.verify || {}).status === 'verified' && !!(p.verify || {}).file);
     const bizs = [...new Set(q.lines.map(l => l.bizId))];
-    const pays = [['online', `Pay ${peso(q.dueNow)} now via HitPay — GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card (recommended)`]].concat(st.transferEnabled ? [['transfer', `Bank or e-wallet transfer of ${peso(q.dueNow)} (upload proof)`]] : []);
+    const pays = [['online', `Pay ${peso(q.dueNow)} now via HitPay — GCash, QR Ph or ShopeePay (recommended)`]].concat(st.transferEnabled ? [['transfer', `Bank or e-wallet transfer of ${peso(q.dueNow)} (upload proof)`]] : []);
     openSheet(`<div class="sbody"><h2>Confirm your booking</h2>${bizs.length > 1 ? `<p class="hint" style="margin-top:4px">This creates ${bizs.length} bookings, one per business (${bizs.map(bizName).map(esc).join(', ')}), paid together.</p>` : ''}
       <div class="sum">${q.lines.map(l => `<div class="l"><span>${esc(l.label)}<br><small>${esc(bizName(l.bizId))} · ${l.type === 'stay' ? fmtD(l.start) + ' to ' + fmtD(l.end) + ' · ' + l.nights + 'N' : l.type === 'tour' ? fmtDT(l.start) + ' · ' + l.pax + ' pax' : fmtDT(l.start) + ' to ' + fmtDT(l.end)}</small></span><span>${peso(l.total)}</span></div>`).join('')}
         <div id="bSum"></div></div>
@@ -1334,9 +1334,9 @@ function checkoutFood() {
     const payOpts = () => {
       const o = [];
       const qq = quote(), codWhy = st.ful === 'delivery' && F.codEnabled ? Rules.codBlock(SET(), window._myB ? Rules.completedCount(window._myB) : 0, qq.error ? (Pricing.food(CAT, { bizId: F.bizId, lines: cart.food, fulfillment: 'quote' }).subtotal || 0) : qq.total, session.profile && session.profile.created) : null;
-      if (st.ful === 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card']);   /* HitPay (GCash) is the default for delivery */
+      if (st.ful === 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, QR Ph or ShopeePay']);   /* HitPay (GCash) is the default for delivery */
       if (st.ful === 'delivery' && F.codEnabled && !codWhy) o.push(['cod', 'Cash on delivery']);
-      if (st.ful !== 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card']);   /* GCash (online) first for pick-up too */
+      if (st.ful !== 'delivery' && F.onlineEnabled) o.push(['online', 'Pay online via HitPay — GCash, QR Ph or ShopeePay']);   /* GCash (online) first for pick-up too */
       if (st.ful === 'pickup') o.push(['pickup', 'Pay upon pick-up']);
       if (SET().transferEnabled) o.push(['transfer', 'Bank or e-wallet transfer (upload proof)']);
       const cur = (document.querySelector('input[name=pay]:checked') || {}).value;
@@ -1414,7 +1414,7 @@ function afterCreate(r) {
 }
 function demoPay(r) {
   openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>HitPay checkout (demo)</h2>
-    <p class="meta" style="margin-top:6px">With HitPay connected, customers go to HitPay's secure page to pay ${peso(r.dueNow)} by GCash, Maya, ShopeePay, SPayLater, MariBank (QR Ph) or card.</p>${hpNote()}
+    <p class="meta" style="margin-top:6px">With HitPay connected, customers go to HitPay's secure page to pay ${peso(r.dueNow)} by GCash, QR Ph or ShopeePay.</p>${hpNote()}
     <div class="ref">${esc(r.group)}</div>
     <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dpOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet();go('orders')">Pay later</button></div></div>`, { replace: true });
   $('#dpOk').onclick = async () => { const v = await api('verifyPayment', { group: r.group, demoPaid: true }); showConfirm({ ...r, bookings: v.bookings }); refreshAvailability(); };
@@ -1486,7 +1486,7 @@ function showConfirm(r) {
     <h2>${paid ? 'Payment received!' : transfer ? 'Booking received' : waiting ? 'Waiting for payment' : 'Order placed!'}</h2><div class="ref">${esc(r.group)}</div>
     <div style="text-align:left">${bs.map(b => `<div class="l" style="display:flex;justify-content:space-between;gap:8px;margin-top:8px"><span>${esc(b.ref)} · ${esc(bizName(b.bizId))}</span>${statusChip(b.status)}</div>${payBox(b)}`).join('')}</div>
     <p class="meta" style="max-width:400px;margin:10px auto 0">${paid ? `Thank you! We received ${peso(r.dueNow || 0)}. Updates will appear in Messages and your email.` : transfer ? 'We will confirm your booking once your transfer is verified. You will be notified in the app and by email.' : waiting ? 'Your booking is saved but not yet paid. You can finish payment from your account.' : 'We have received your order. Follow its progress in your account and Messages.'}</p>
-    ${paid && bs.some(b => b.kind === 'food') && autoRefundOn() ? `<div class="okline arnote" style="text-align:left;max-width:400px;margin:12px auto 0">${ic('shield', 14)} If your order is not delivered, the full ${peso(r.dueNow || 0)} is refunded automatically to your e-wallet or card you paid with.</div>` : ''}
+    ${paid && bs.some(b => b.kind === 'food') && autoRefundOn() ? `<div class="okline arnote" style="text-align:left;max-width:400px;margin:12px auto 0">${ic('shield', 14)} If your order is not delivered, the full ${peso(r.dueNow || 0)} is refunded automatically to the account you paid with.</div>` : ''}
     <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings(${bs.some(b => b.kind !== 'food') ? "'bookings'" : "'orders'"})">${bs.some(b => b.kind !== 'food') ? 'View my booking' : 'Track my order'}</button><button class="btn ghost full" onclick="closeSheet();go('messages')">Messages</button></div></div>`, { replace: true });
 }
 /* return from HitPay: ?paid=<group>&h=<one-time code>. HitPay appends its own parameters (reference, status), sometimes with a second "?", so read our two values by pattern. */
@@ -1945,7 +1945,7 @@ function renderListBusiness() {
   el.innerHTML = `<div class="lbhero"><span class="eyebrow2">For businesses in Romblon</span><h2>List your business on ${esc(CAT.business.name)}</h2>
       <p>Reach travellers planning their Romblon trip. Get bookings and orders with online payment, from any of the 17 towns.</p></div>
     <div class="perks"><div class="perk"><b>${ic('users')} More guests</b><span>Show up when travellers search stays, rentals, food and tours.</span></div>
-      <div class="perk"><b>${ic('card')} Online payments</b><span>Downpayments and orders paid by e-wallet or card through HitPay.</span></div>
+      <div class="perk"><b>${ic('card')} Online payments</b><span>Downpayments and orders paid by GCash, QR Ph or ShopeePay through HitPay.</span></div>
       <div class="perk"><b>${ic('store')} Merchant app</b><span>See confirmed bookings and customer details for your business.</span></div></div>
     <button class="lbstrip" data-go="rider" style="margin:0 0 14px"><span>${ic('bike', 28)}</span><span><b>Want to deliver instead?</b><br>Apply as a delivery rider</span><span>${ic('arrow')}</span></button>
     <div class="acard" style="text-align:center"><h3 style="justify-content:center">Ready to start?</h3><p class="meta">Create your business account in the Merchant app: business details, documents, payout account and your first listings. We review it within 3 working days, then you open your store.</p>
@@ -1966,7 +1966,7 @@ function renderBusiness() {
     ['Set up your listings', 'A guided setup walks you through photos, prices, availability and your cancellation policy. Save and continue any time.'],
     ['Welcome guests, get paid', 'Bookings and orders arrive in the Merchant app. Your payout is sent the next day after the guest checks in, the activity starts or the vehicle is picked up.']];
   const tools = [['cal', 'One calendar for everything', 'Bookings, blocked dates and departures in one place. Sync with Airbnb or other sites so nothing gets booked twice.'],
-    ['card', 'Paid before they arrive', 'Guests pay a downpayment online with GCash or card. The rest is paid to you on the day.'],
+    ['card', 'Paid before they arrive', 'Guests pay a downpayment online with GCash, QR Ph or ShopeePay. The rest is paid to you on the day.'],
     ['mail', 'Guests arrive prepared', 'Directions from the port, check-in details and Wi-Fi go out automatically at the right time.'],
     ['shield', 'Your rules, island-ready', 'Choose your cancellation policy. When PAGASA or the Coast Guard stops travel, guests move dates or get a refund: no arguments.'],
     ['star', 'Reviews that build trust', 'Real reviews from guests who stayed, your host profile and a public reply to every review.'],
@@ -1995,7 +1995,7 @@ function renderBusiness() {
     <section><div class="wrap"><div class="shead"><div><h2>Everything you need to run it</h2><p>The Merchant app works on your phone. No computer needed.</p></div></div>
       <div class="bztools">${tools.map(t => `<div class="bztool"><span class="bzic">${ic(t[0], 20)}</span><div><h3>${t[1]}</h3><p>${t[2]}</p></div></div>`).join('')}</div></div></section>
     <section><div class="wrap"><div class="bzpay"><div><div class="shead"><h2>Getting paid</h2></div>
-        <p>Guests pay online through HitPay (GCash or card). We hold the payment safely and send it to you minus the commission the next day after the guest checks in, the activity starts or the vehicle is picked up.</p>
+        <p>Guests pay online through HitPay (GCash, QR Ph or ShopeePay). We hold the payment safely and send it to you minus the commission the next day after the guest checks in, the activity starts or the vehicle is picked up.</p>
         <ul class="bzchecks dark">${['Paid the next day after check-in, the start of the activity or the vehicle pick-up', 'Food orders: the day after they are completed', 'To your GCash, Maya or bank account', 'Every peso is listed in Earnings & payouts'].map(x => `<li>${ic('check', 16)} ${x}</li>`).join('')}</ul></div>
       <div><div class="shead"><h2>What you need to apply</h2></div><ul class="bzdocs">
         <li><b>Everyone</b><span>Valid government ID · Mayor's / business permit · DTI, SEC or CDA registration (individuals can add it later) · BIR 2303 · your payout account</span></li>
