@@ -1611,6 +1611,9 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .bzdocs{list-style:none;padding:0;margin:0;display:grid;gap:10px}.bzdocs li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:2px}.bzdocs b{font-size:15px}.bzdocs span{font-size:14.5px;color:var(--mute);line-height:1.5}
 .bzfaq details{border-bottom:1px solid var(--marble-2);padding:12px 0}.bzfaq summary{cursor:pointer;font-weight:600;font-size:16px;list-style-position:outside}.bzfaq p{margin:8px 0 0;color:var(--mute);font-size:14.5px;line-height:1.55}
 .bzfaq{max-width:820px}
+.cquick{display:flex;flex-direction:column;gap:4px;margin:8px 0 6px}
+.cquick select{width:100%;padding:9px 10px;border:1px solid var(--line,#e3ddd3);border-radius:10px;background:#fff;font:inherit;font-size:14px;color:inherit}
+.cquick .hint{font-size:12px}
 
 </style>
 </head>
@@ -2764,7 +2767,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261215062544';
+var BUILD_ID = '20261218093406';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7607,7 +7610,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261215062544';
+const APP_BUILD = '20261218093406';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -7976,6 +7979,48 @@ const Chat = {
     if (!this.cur || !$('#ov').classList.contains('show') || !$('#chatLog')) { clearInterval(this.timer); return; }
     try { const r = await api('thread', { token: this.token(), threadId: this.cur.id }); if (r.messages.length !== $('#chatLog').children.length) { this.cur = r.thread; this.render(r.messages); this.markSeen(r.thread); } } catch (e) { }
   },
+  /* merchant quick replies & reminders: ready-made messages filled with the customer's name, booking and dates; the merchant can edit before sending */
+  quickList(t) {
+    const B = ((typeof MP !== 'undefined' && MP.bookings) || []).find(b => b.ref === t.ref) || null, L = B && (B.lines || [])[0] || {}, kind = B ? B.kind : '';
+    const first = String(t.name || '').trim().split(/\s+/)[0] || 'there', biz = bizName(t.bizId), ref = t.ref || '';
+    const when = v => { if (!v) return ''; const s = String(v), d = s.slice(0, 10), tm = s.length > 10 ? s.slice(11, 16) : ''; let out = typeof fmtD === 'function' ? fmtD(d) : d;
+      if (tm && tm !== '00:00') { const [h, m] = tm.split(':').map(Number); out += ', ' + ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM'); } return out; };
+    const start = when(L.start), end = when(L.end);
+    const bal = B && typeof Rules !== 'undefined' && Rules.payable ? Math.max(0, Rules.payable(B) - (+B.dueNow || 0)) : 0, balTxt = bal ? '\u20b1' + Math.round(bal).toLocaleString('en-PH') : '';
+    const due = B && B.payDeadline ? new Date(B.payDeadline).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : '';
+    const R = [], M = [], add = (arr, label, text, ok) => { if (ok !== false) arr.push([label, text]); };
+    add(R, 'Thank you for your message', `Hi ${first}, thank you for your message! We'll get back to you shortly. \u2013 ${biz}`);
+    add(R, kind === 'food' ? 'Order received' : 'Booking received', `Hi ${first}, we received your ${kind === 'food' ? 'order' : 'booking'} ${ref}. We'll confirm it soon. \u2013 ${biz}`, !!B);
+    add(R, 'We\u2019re checking', `Hi ${first}, thanks for waiting. We're checking this now and will reply in a few minutes.`);
+    if (kind === 'food') {
+      add(R, 'Order being prepared', `Hi ${first}, your order ${ref} is being prepared now. Thank you for ordering from ${biz}!`);
+      add(R, 'Ready for pick-up', `Hi ${first}, your order ${ref} is ready for pick-up at ${biz}.`, B.fulfillment === 'pickup');
+      add(R, 'Rider on the way', `Hi ${first}, your order ${ref} is on its way with our rider. You can track the rider live in the app.`, B.fulfillment === 'delivery');
+      add(R, 'Item not available', `Hi ${first}, sorry, an item in your order ${ref} is not available today. Would you like to replace it with something else, or remove it?`);
+      add(R, 'Short delay', `Hi ${first}, sorry for the wait. Your order ${ref} needs about 15 more minutes. Thank you for your patience!`);
+    }
+    if (kind === 'stay') {
+      add(M, 'Check-in reminder', `Hi ${first}, a friendly reminder: your check-in for ${ref} is on ${start}. Your arrival guide is in the app under My Bookings. See you soon!`, !!start);
+      add(M, 'Check-out reminder', `Hi ${first}, a reminder that check-out for ${ref} is on ${end}. Thank you for staying with ${biz}!`, !!end);
+      add(M, 'Balance at check-in', `Hi ${first}, a reminder: the balance of ${balTxt} for ${ref} is paid at check-in.`, !!balTxt);
+    }
+    if (kind === 'rental') {
+      add(M, 'Pick-up reminder', `Hi ${first}, a friendly reminder: your pick-up for ${ref} is on ${start}. Please bring your driver's license and a valid ID.`, !!start);
+      add(M, 'Return reminder', `Hi ${first}, a reminder to return the unit for ${ref} by ${end}. Thank you for riding with ${biz}!`, !!end);
+      add(M, 'Balance at pick-up', `Hi ${first}, a reminder: the balance of ${balTxt} for ${ref} is paid at pick-up, plus the refundable security deposit.`, !!balTxt);
+    }
+    if (kind === 'tour') add(M, 'Activity reminder', `Hi ${first}, a friendly reminder: your activity ${ref} is on ${start}. Please arrive 15 minutes early at the meeting point.`, !!start);
+    if (B && B.status === 'Awaiting Payment') add(M, 'Payment reminder', `Hi ${first}, your booking ${ref} is approved! Please pay in the app (My Bookings \u2192 Pay)${due ? ' by ' + due : ''} to confirm it.`);
+    if (kind === 'stay' || kind === 'rental' || kind === 'tour') add(M, 'Bad weather notice', `Hi ${first}, because of the weather advisory, you can move ${ref} to another date for free, or cancel for a full refund, in the app under My Bookings.`);
+    if (B && /Completed|Delivered|Checked Out|Returned/.test(B.status || '')) add(M, 'Thank you & review', `Hi ${first}, thank you for choosing ${biz}! If you enjoyed it, we'd love a review in the app. Salamat!`);
+    return { R, M };
+  },
+  quickHtml(t) {
+    const role = this.me && this.me.role; if (!(role === 'manager' || role === 'staff') || t.type === 'rider') return '';
+    const { R, M } = this.quickList(t); this._quick = R.concat(M);
+    const opt = (x, i) => `<option value="${i}">${esc(x[0])}</option>`;
+    return `<div class="cquick"><select id="chatQ" aria-label="Quick replies and reminders"><option value="">Quick replies & reminders\u2026</option><optgroup label="Replies">${R.map((x, i) => opt(x, i)).join('')}</optgroup>${M.length ? `<optgroup label="Reminders">${M.map((x, i) => opt(x, R.length + i)).join('')}</optgroup>` : ''}</select><span class="hint">Picks a ready message you can edit before sending.</span></div>`;
+  },
   render(msgs, first) {
     const t = this.cur, meEmail = this.me && this.me.email;
     const rider = t.type === 'rider', role = this.me && this.me.role;
@@ -7983,7 +8028,7 @@ const Chat = {
     const html = `<div class="sbody chat"><span class="brandl">${t.type === 'inquiry' ? 'Inquiry' : (rider ? 'Rider chat · ' : 'Order ') + esc(t.ref)}</span><h2>${esc(head)}</h2>
       <p class="hint">${rider ? 'Between the rider and ' + (t.with === 'customer' ? esc(t.name) : esc(bizName(t.bizId))) + ' only (Beyond Tech Solutions Super Admins can read it)' : esc(t.name) + ' · visible to the customer, ' + esc(bizName(t.bizId)) + ' and Beyond Tech Solutions Super Admins'}</p>
       <div class="clog" id="chatLog">${msgs.map(m => `<div class="cm ${m.email && m.email === meEmail ? 'me' : ''}"><b>${esc(m.name)} <i>${esc(m.auto ? (m.auto === 'scheduled' ? 'Scheduled message' : 'Automatic message') : Rules.ROLE_LABEL[m.role] || (m.role === 'customer' ? 'Customer' : m.role))}</i></b>${esc(m.text)}<small>${new Date(m.at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></div>`).join('') || '<div class="empty" style="padding:20px">Say hello. Messages are saved with this ' + (t.type === 'inquiry' ? 'inquiry' : 'order') + '.</div>'}</div>
-      <form class="cform" id="chatForm"><textarea id="chatT" rows="1" maxlength="1500" placeholder="Write a message…"></textarea><button class="btn" aria-label="Send">${ic('arrow')}</button></form></div>`;
+      ${this.quickHtml(t)}<form class="cform" id="chatForm"><textarea id="chatT" rows="1" maxlength="1500" placeholder="Write a message…"></textarea><button class="btn" aria-label="Send">${ic('arrow')}</button></form></div>`;
     if (first || !$('#chatLog')) openSheet(html); else { const keep = $('#chatT').value; $('#sheet').innerHTML = `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html; $('#chatT').value = keep; }
     const log = $('#chatLog'); log.scrollTop = log.scrollHeight;
     $('#chatForm').onsubmit = async e => {
@@ -7992,6 +8037,7 @@ const Chat = {
       try { const r = await api('send', { token: this.token(), threadId: t.id, text, ref: t.ref || undefined, chan: rider ? (role === 'rider' ? t.with : role === 'super' ? t.with : 'rider') : undefined, inquiryBizId: t.type === 'inquiry' ? t.bizId : undefined, cartBizIds: window.cartBizIds ? cartBizIds() : [] }); this.cur = r.thread; this.refresh(); setTimeout(() => this.refresh(), 300); }
       catch (x) { toast(x.message); $('#chatT').value = text; }
     };
+    if ($('#chatQ')) $('#chatQ').onchange = e => { const q = (this._quick || [])[+e.target.value]; if (q) { const ta = $('#chatT'); ta.value = q[1]; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 180) + 'px'; ta.focus(); } e.target.value = ''; };
     $('#chatT').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#chatForm').requestSubmit(); } };
   }
 };
