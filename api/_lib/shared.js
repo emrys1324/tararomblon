@@ -402,7 +402,7 @@ var Rules = {
   APP_STATUSES: ['New', 'Contacted', 'Changes requested', 'Approved', 'Rejected'],
   CASH: ['cod', 'pickup'],                                            // paid in cash to the merchant / rider
   NONCASH: ['online', 'transfer'],                                     // paid through HitPay or bank / e-wallet transfer
-  PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (GCash, QR Ph or ShopeePay)', transfer: 'Bank / e-wallet transfer' },
+  PAY_LABEL: { cod: 'Cash on delivery', pickup: 'Pay on pick-up', online: 'HitPay (GCash, QR Ph or ShopeePay)', transfer: 'Manual GCash (screenshot)' },
   MAX_SUPER: 5, MAX_PER_BUSINESS: 4,
   BIZ_TYPES: [['Stay', 'Stays'], ['Rental', 'Rentals'], ['Food', 'Food'], ['Tour', 'Tours'], ['Service', 'Other Services']],
   DELIVERED: ['Delivered', 'Payment Collected', 'Completed'],
@@ -982,7 +982,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261218102430';
+var BUILD_ID = '20261218104918';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
