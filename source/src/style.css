@@ -1602,3 +1602,23 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .cquick{display:flex;flex-direction:column;gap:4px;margin:8px 0 6px}
 .cquick select{width:100%;padding:9px 10px;border:1px solid var(--line,#e3ddd3);border-radius:10px;background:#fff;font:inherit;font-size:14px;color:inherit}
 .cquick .hint{font-size:12px}
+
+/* ===== Phones: the side menu is a bottom sheet of tiles that fits the screen and scrolls ===== */
+.snhead{display:none}
+@media(max-width:899px){
+  body.has-sn .sidenav{top:auto;left:0;right:0;bottom:0;width:auto;max-height:min(86vh,720px);border-right:0;border-radius:22px 22px 0 0;padding:0 14px calc(92px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .25s ease;box-shadow:0 -10px 40px rgba(0,0,0,.2);overscroll-behavior:contain}
+  body.sn-open .sidenav{transform:none}
+  body.sn-open{overflow:hidden}
+  .snhead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;background:var(--marble,#f6f3ee);padding:20px 2px 10px;margin:0 0 2px}
+  .snhead b{font-family:'Libre Baskerville',Baskerville,Georgia,serif;font-size:20px;color:var(--navy)}
+  .sngrab{position:absolute;left:50%;top:7px;width:40px;height:5px;margin-left:-20px;border-radius:9px;background:#cfc8bc}
+  .snx{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fffdfa;color:var(--navy)}
+  .sidenav .ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .sidenav .ptabs .pgrp{grid-column:1/-1;padding:12px 2px 2px!important;font-size:12px}
+  .sidenav .ptabs button{position:relative;flex-direction:column;justify-content:center;gap:6px;min-height:86px;padding:12px 6px!important;text-align:center;font-size:13px!important;line-height:1.2;background:#fffdfa;border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere}
+  .sidenav .ptabs button svg{width:26px;height:26px;flex:none}
+  .sidenav .ptabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .sidenav .ptabs button i{position:absolute;top:6px;right:6px;margin:0}
+  .sidenav .ptabs button:active{transform:scale(.97)}
+}
+@media(max-width:899px) and (prefers-reduced-motion:reduce){body.has-sn .sidenav{transition:none}}

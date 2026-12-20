@@ -473,6 +473,10 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
     const t = root.querySelector('.ptabs'), mb = document.getElementById('menuBtn');
     if (!t) { if (!side.querySelector('.ptabs') || root.querySelector('.login, .obhead, .obwait')) { side.innerHTML = ''; const pb = document.getElementById('pbnav'); if (pb) pb.innerHTML = ''; document.body.classList.remove('has-sn', 'sn-open'); if (mb) mb.hidden = true; } return; }
     side.innerHTML = ''; side.appendChild(t); t.setAttribute('role', 'navigation');
+    /* phones: the menu opens as a bottom sheet with a grab handle, a title and a close button (hidden on wide screens) */
+    const hd = document.createElement('div'); hd.className = 'snhead';
+    hd.innerHTML = '<span class="sngrab" aria-hidden="true"></span><b>Menu</b><button type="button" class="snx" aria-label="Close menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    hd.querySelector('.snx').onclick = () => sideNav(false); side.prepend(hd);
     t.querySelectorAll('button').forEach(b => b.addEventListener('click', () => sideNav(false)));
     document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh(); bottomBar(t);
   };
