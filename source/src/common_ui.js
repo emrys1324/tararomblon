@@ -398,6 +398,16 @@ function placeSearch(boxId, opts) {
   }).catch(e => toOsm('google-load', e && e.message));
 }
 const mapsUrl = (lat, lng) => 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+const dirUrl = (lat, lng) => 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
+/* A map customers can see on store, stay, rental and activity pages: the exact pin (tap it to open Google Maps, plus a
+   Directions button), or only the general area when a host shares the exact spot after booking (o.approx). */
+function locMap(g, o) {
+  o = o || {}; if (!g || g.lat == null || g.lng == null || !isFinite(+g.lat) || !isFinite(+g.lng)) return '';
+  const ap = !!o.approx, lat = ap ? Math.round(+g.lat * 100) / 100 : +g.lat, lng = ap ? Math.round(+g.lng * 100) / 100 : +g.lng, d = ap ? 0.014 : 0.005, dl = d * 1.5;
+  const src = 'https://www.openstreetmap.org/export/embed.html?bbox=' + [lng - dl, lat - d, lng + dl, lat + d].map(x => x.toFixed(5)).join('%2C') + '&layer=mapnik' + (ap ? '' : '&marker=' + lat + '%2C' + lng);
+  return `<div class="locbox">${o.addr ? `<p class="locaddr">${ic('pin', 15)} <span>${esc(o.addr)}</span></p>` : ''}<div class="locmap${ap ? ' approx' : ''}"><iframe title="${esc(o.title || 'Map')}" loading="lazy" tabindex="-1" src="${src}"></iframe>${ap ? '<span class="locring"></span>' : `<a class="locopen" href="${mapsUrl(lat, lng)}" target="_blank" rel="noopener" aria-label="Open in Google Maps"></a>`}</div>
+    ${ap ? `<p class="hint">${esc(o.note || 'Approximate area. The exact location is shared after you book.')}</p>` : `<div class="locbtns"><a class="btn ghost locbtn" href="${dirUrl(lat, lng)}" target="_blank" rel="noopener">${ic('nav', 15)} Directions</a><a class="btn ghost locbtn" href="${mapsUrl(lat, lng)}" target="_blank" rel="noopener">${ic('pin', 15)} Open in Google Maps</a></div>`}</div>`;
+}
 
 /* ================= LIVE RIDER TRACKING (Google Maps when a key is set, otherwise OpenStreetMap) ================= */
 function loadGoogle() {
