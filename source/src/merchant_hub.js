@@ -139,9 +139,10 @@ document.addEventListener('click', e => { const d = e.target.closest && e.target
 /* ---------- Menu & items ---------- */
 function vHubMenu() {
   const adm = isAdm(); MP.mtab = MP.mtab || (adm ? 'items' : 'stock');
-  const tabs = adm ? [['items', 'Items'], ['stock', 'Stock & availability'], ['editor', 'Full editor & categories']] : [['stock', 'Availability']];
-  $('#hubAct').innerHTML = adm ? `<button class="btn ghost sm" onclick="window.open('${esc((CAT.apps && CAT.apps.app) || '/')}#food/${esc(MP.me.bizId)}','_blank')">Preview customer view</button><button class="btn sm" onclick="MP.mtab='items';MP.selItem='';render()">${ic('plus', 14)} Add item</button>` : '';
-  $('#phero').insertAdjacentHTML('beforeend', `<div class="hubtabs">${tabs.map(([k, l]) => `<button class="${MP.mtab === k ? 'on' : ''}" onclick="MP.mtab='${k}';render()">${l}</button>`).join('')}</div>`);
+  const tabs = adm ? [['items', 'Items'], ['stock', 'Stock & availability', 'Stock'], ['editor', 'Full editor & categories', 'Editor']] : [['stock', 'Availability']];
+  if (adm) $('#hubAct').classList.add('m3act');
+  $('#hubAct').innerHTML = adm ? `<button class="btn ghost sm" onclick="window.open('${esc((CAT.apps && CAT.apps.app) || '/')}#food/${esc(MP.me.bizId)}','_blank')"><span class="tl">Preview customer view</span><span class="ts">Customer view</span></button><button class="btn sm" onclick="MP.mtab='items';MP.selItem='';render()">${ic('plus', 14)} Add item</button>` : '';
+  $('#phero').insertAdjacentHTML('beforeend', `<div class="hubtabs m3tabs">${tabs.map(([k, l, sh]) => `<button class="${MP.mtab === k ? 'on' : ''}" onclick="MP.mtab='${k}';render()">${sh ? `<span class="tl">${l}</span><span class="ts">${sh}</span>` : l}</button>`).join('')}</div>`);
   if (MP.mtab === 'items' && adm) return vItems3();
   MP.invMode = MP.mtab === 'editor' ? 'menu' : 'stock'; vListings();
 }
