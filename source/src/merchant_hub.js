@@ -5,9 +5,9 @@
 const HUB_NAV = () => {
   const adm = isAdm(), n = [['Operations', [['home', 'home', 'Home', 1], ['live', 'receipt', 'Live orders', 2, 'Orders'], ['history', 'clock', 'Order history'], ['messages', 'chat', 'Messages', adm ? 0 : 4]]],
     ['Store', [['menu', 'box', 'Menu & items', 3, 'Menu']].concat(adm ? [['hours', 'cal', 'Store hours'], ['profile', 'store', 'Store profile']] : [])]];
-  if (adm) n.push(['Growth', [['promos', 'tag', 'Promotions & vouchers'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Ratings & reviews']]],
-    ['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports & insights']]],
-    ['Account', [['staff', 'users', 'Staff & roles'], ['settings', 'gear', 'Settings']]]);
+  if (adm) n.push(['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports & insights']]],
+    ['Account', [['staff', 'users', 'Staff & roles'], ['settings', 'gear', 'Settings']]],
+    ['Growth', [['promos', 'tag', 'Promotions & vouchers'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Ratings & reviews']]]);
   return n;
 };
 const HUB_HEAD = {
