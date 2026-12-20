@@ -1615,6 +1615,26 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
 .cquick select{width:100%;padding:9px 10px;border:1px solid var(--line,#e3ddd3);border-radius:10px;background:#fff;font:inherit;font-size:14px;color:inherit}
 .cquick .hint{font-size:12px}
 
+/* ===== Phones: the side menu is a bottom sheet of tiles that fits the screen and scrolls ===== */
+.snhead{display:none}
+@media(max-width:899px){
+  body.has-sn .sidenav{top:auto;left:0;right:0;bottom:0;width:auto;max-height:min(86vh,720px);border-right:0;border-radius:22px 22px 0 0;padding:0 14px calc(92px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .25s ease;box-shadow:0 -10px 40px rgba(0,0,0,.2);overscroll-behavior:contain}
+  body.sn-open .sidenav{transform:none}
+  body.sn-open{overflow:hidden}
+  .snhead{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;background:var(--marble,#f6f3ee);padding:20px 2px 10px;margin:0 0 2px}
+  .snhead b{font-family:'Libre Baskerville',Baskerville,Georgia,serif;font-size:20px;color:var(--navy)}
+  .sngrab{position:absolute;left:50%;top:7px;width:40px;height:5px;margin-left:-20px;border-radius:9px;background:#cfc8bc}
+  .snx{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fffdfa;color:var(--navy)}
+  .sidenav .ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .sidenav .ptabs .pgrp{grid-column:1/-1;padding:12px 2px 2px!important;font-size:12px}
+  .sidenav .ptabs button{position:relative;flex-direction:column;justify-content:center;gap:6px;min-height:86px;padding:12px 6px!important;text-align:center;font-size:13px!important;line-height:1.2;background:#fffdfa;border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere}
+  .sidenav .ptabs button svg{width:26px;height:26px;flex:none}
+  .sidenav .ptabs button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .sidenav .ptabs button i{position:absolute;top:6px;right:6px;margin:0}
+  .sidenav .ptabs button:active{transform:scale(.97)}
+}
+@media(max-width:899px) and (prefers-reduced-motion:reduce){body.has-sn .sidenav{transition:none}}
+
 </style>
 </head>
 <body class="portal">
@@ -2623,7 +2643,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261218104918';
+var BUILD_ID = '20261220232419';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7466,7 +7486,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261218104918';
+const APP_BUILD = '20261220232419';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8026,6 +8046,10 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
     const t = root.querySelector('.ptabs'), mb = document.getElementById('menuBtn');
     if (!t) { if (!side.querySelector('.ptabs') || root.querySelector('.login, .obhead, .obwait')) { side.innerHTML = ''; const pb = document.getElementById('pbnav'); if (pb) pb.innerHTML = ''; document.body.classList.remove('has-sn', 'sn-open'); if (mb) mb.hidden = true; } return; }
     side.innerHTML = ''; side.appendChild(t); t.setAttribute('role', 'navigation');
+    /* phones: the menu opens as a bottom sheet with a grab handle, a title and a close button (hidden on wide screens) */
+    const hd = document.createElement('div'); hd.className = 'snhead';
+    hd.innerHTML = '<span class="sngrab" aria-hidden="true"></span><b>Menu</b><button type="button" class="snx" aria-label="Close menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    hd.querySelector('.snx').onclick = () => sideNav(false); side.prepend(hd);
     t.querySelectorAll('button').forEach(b => b.addEventListener('click', () => sideNav(false)));
     document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh(); bottomBar(t);
   };
@@ -10703,9 +10727,9 @@ function merchantResetSent(email, r, onDone) {
 const HUB_NAV = () => {
   const adm = isAdm(), n = [['Operations', [['home', 'home', 'Home', 1], ['live', 'receipt', 'Live orders', 2, 'Orders'], ['history', 'clock', 'Order history'], ['messages', 'chat', 'Messages', adm ? 0 : 4]]],
     ['Store', [['menu', 'box', 'Menu & items', 3, 'Menu']].concat(adm ? [['hours', 'cal', 'Store hours'], ['profile', 'store', 'Store profile']] : [])]];
-  if (adm) n.push(['Growth', [['promos', 'tag', 'Promotions & vouchers'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Ratings & reviews']]],
-    ['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports & insights']]],
-    ['Account', [['staff', 'users', 'Staff & roles'], ['settings', 'gear', 'Settings']]]);
+  if (adm) n.push(['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports & insights']]],
+    ['Account', [['staff', 'users', 'Staff & roles'], ['settings', 'gear', 'Settings']]],
+    ['Growth', [['promos', 'tag', 'Promotions & vouchers'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Ratings & reviews']]]);
   return n;
 };
 const HUB_HEAD = {
@@ -11297,7 +11321,7 @@ const RH_NAV = () => { const adm = isAdm(), T = rtOnly();
   const n = [['Operations', (T ? [['home', 'home', 'Home', 1, 'Today'], ['schedule', 'cal', 'Schedule & availability', 2, 'Schedule'], ['checkin', 'check', 'Check-in & manifests', 3, 'Check-in'], ['bookings', 'receipt', 'Bookings & guests']]
       : [['home', 'home', 'Home', 1, 'Today'], ['calendar', 'cal', 'Booking calendar', 2, 'Calendar']].concat(rhHas('tour') ? [['schedule', 'clock', 'Tour schedule'], ['checkin', 'check', 'Tour check-in']] : [], [['bookings', 'receipt', 'Bookings & handover']])).concat([['messages', 'chat', 'Messages', adm ? 0 : 4]])],
     [T ? 'Activities' : 'Listings', [['units', 'box', rhNoun(), T ? 0 : 3, 'Units']].concat(adm ? [['rules', 'doc', T ? 'Rules & policies' : 'Rates, rules & policies'], ['profile', 'store', 'Store profile']] : [])]];
-  if (adm) n.push(['Growth', [['promos', 'tag', 'Promotions'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Reviews']]], ['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports']]], ['Account', [['staff', 'users', T ? 'Staff & guides' : 'Staff & roles'], ['settings', 'gear', 'Settings']]]);
+  if (adm) n.push(['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports']]], ['Account', [['staff', 'users', T ? 'Staff & guides' : 'Staff & roles'], ['settings', 'gear', 'Settings']]], ['Growth', [['promos', 'tag', 'Promotions'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Reviews']]]);
   return n; };
 const RH_HEAD = { calendar: ['Operations', 'Booking calendar', ''], schedule: ['Operations', 'Schedule & availability', ''], checkin: ['Check-in', 'Check-in & manifests', ''], bookings: ['Operations', 'Bookings & handover', 'Every booking, with pick-up, return, check-in and check-out steps.'], messages: ['Operations', 'Messages', ''],
   units: ['Listings', '', ''], rules: ['Listings', 'Rates, rules & policies', 'Customers agree to these when they book. Changes apply to new bookings only.'], profile: ['Store', 'Store profile', 'This is how customers find and recognise your business in the app.'],
