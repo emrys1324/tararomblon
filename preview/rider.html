@@ -160,6 +160,16 @@ section{padding:30px 0}
 .soonlist{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
 .soonlist span{background:#fff;border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600}
 .map{height:240px;border-radius:12px;overflow:hidden;border:1.5px solid var(--line);margin-top:8px;background:var(--navy-l)}
+/* Location map customers see (locMap in common_ui.js) */
+.locbox{margin:8px 0 4px}.locaddr{display:flex;gap:6px;align-items:flex-start;margin:0 0 8px;color:var(--ink);font-weight:600;font-size:14.5px;line-height:1.4}.locaddr svg{flex:none;margin-top:2px;color:var(--coral-d)}
+.locmap{position:relative;height:200px;border-radius:14px;overflow:hidden;border:1.5px solid var(--line);background:var(--navy-l)}
+.locmap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.locopen{position:absolute;inset:0;z-index:2}
+.locring{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(232,116,59,.18);border:2px solid rgba(232,116,59,.7);pointer-events:none}
+.locbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.locbtns .btn{flex:1 1 140px;justify-content:center;text-decoration:none;padding:9px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.storehead .locbtns .btn{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
+.loch{display:flex;align-items:center;gap:6px;font-size:17px;margin:16px 0 4px}
+.shloc{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:8px 2px 0;color:var(--mute);font-size:13.5px;text-align:left}.shloc svg{flex:none;color:var(--coral-d)}.shloc span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shloc u{flex:none;color:var(--coral-d);font-weight:600}
+.shmore .locbox{margin-top:4px}
 .trip{background:#fff;border-radius:var(--r);padding:16px;box-shadow:var(--sh);margin-bottom:12px}
 .trip .th{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .ref{font-family:ui-monospace,monospace;font-weight:700;color:var(--navy)}
@@ -703,7 +713,7 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{flex:none}
 
 .sback{position:absolute;top:12px;left:12px;height:36px;padding:0 14px 0 8px;border-radius:999px;background:rgba(255,255,255,.95);display:inline-flex;align-items:center;gap:2px;z-index:5;font-weight:700;font-size:14px;color:var(--navy);box-shadow:var(--sh)}
-.sback+.sx+.sbody,.sback+.sx+.sbody.confirm{padding-top:58px}
+.sheet.nested>.shbar+.sbody,.sheet.nested>.shbar+.sbody.confirm{padding-top:58px}
 #navBack.backbtn{display:inline-grid}#navBack[hidden]{display:none}
 .phead .hbar>*{min-width:0}.phead .logo{flex-shrink:1;overflow:hidden}.phead .logo>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who{flex:none}
 @media(max-width:380px){.phead .hbar{gap:6px}.phead .logo{font-size:16px}.phead #navBack{width:36px;height:36px;margin-right:0}.who{gap:8px}}
@@ -1649,6 +1659,40 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
   .m3st{grid-column:3;grid-row:2;justify-self:end;padding:4px 10px;font-size:12px;white-space:nowrap}
 }
 @media(max-width:899px){.m3act{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.m3act .tl{display:none}.m3act .ts{display:inline}.m3act .btn{width:100%;justify-content:center;padding-left:8px;padding-right:8px}}
+
+/* Pop-up windows: close/back stay pinned while the window scrolls */
+.shbar{position:sticky;top:0;height:0;z-index:6}.sbt{display:none}
+/* Phones: tall windows open full screen like an app page (see sheetFit in common_api.js) */
+body:has(#ov.show){overflow:hidden}
+@media(max-width:640px){
+  body:has(#ov.show) #demoInboxBtn{display:none}
+  .ov.full{z-index:80;background:var(--marble)}
+  .ov.full .sheet{max-width:none;height:100%;max-height:none;border-radius:0;padding-bottom:env(safe-area-inset-bottom);overscroll-behavior:contain;animation:sfull .22s ease-out}
+  .ov.full .shbar{height:auto;min-height:56px;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:rgba(246,243,238,.97);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .ov.full .shbar .sx,.ov.full .shbar .sback{position:static;box-shadow:none;background:#fff;border:1px solid var(--line);flex:none}
+  .ov.full .shbar .sx{margin-left:auto}
+  .ov.full .sbt{display:block;flex:1;min-width:0;font-size:17px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Libre Baskerville',Baskerville,Georgia,serif;font-weight:700}
+  .ov.full .sheet:not(.nested) .sbt{padding-left:4px}
+  .ov.full .sheet.titled .shbar+.sbody>h2:first-child{display:none}
+  .ov.full .sheet.titled .shbar+.sbody>h2:first-child+*{margin-top:4px!important}
+  .ov.full .sheet.nested>.shbar+.sbody,.ov.full .sheet.nested>.shbar+.sbody.confirm{padding-top:16px}
+  .ov.full .sbody{padding:16px 16px 20px}
+  .ov.full .map{height:min(44vh,360px)}
+  /* main button in a bar pinned to the bottom */
+  .ov.full .sfoot{position:sticky;bottom:0;z-index:4;margin:14px -16px -20px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(246,243,238,.97);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+  .ov.full .sfoot>*{margin-top:0!important}.ov.full .sfoot>.btn{width:100%}
+  .ov.full .sfoot .btn:disabled{opacity:1;filter:grayscale(.35) brightness(1.12);color:rgba(255,255,255,.85)}
+  .ov.full .sheet{padding-bottom:0}.ov.full .sheet:not(:has(.sfoot)){padding-bottom:env(safe-area-inset-bottom)}
+  .ov.full .sheet.short{display:flex;flex-direction:column}.ov.full .sheet.short>*{flex:none}.ov.full .sheet.short>.sbody:last-child{flex:1 0 auto;display:flex;flex-direction:column}.ov.full .sheet.short>.sbody>*{flex:none}.ov.full .sheet.short>.sbody>.btn.sm,.ov.full .sheet.short>.sbody>.btn.ghost{align-self:flex-start}.ov.full .sheet.short .sfoot{margin-top:auto}.ov.full .sfoot>div{display:flex;gap:12px;align-items:center}
+  .ov:not(.full) .sheet{padding-bottom:env(safe-area-inset-bottom)}
+}
+@keyframes sfull{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+/* Phones: 16px text in fields so iPhones don't zoom in when a field is tapped */
+@media(max-width:640px){html body input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),html body select,html body textarea{font-size:16px}}
+.hshift{max-width:100%}.hshift select{flex:1 1 0;min-width:0;width:auto}.hshift>span{flex:none}.hshift .xbtn{flex:none}
+.ov.full .sfoot>div>.btn{flex:1}
+@media(max-width:640px){.savebar.show{flex-wrap:wrap}.savebar>span{flex:1 1 auto}.savebar>div[style]{flex:1 1 100%}.savebar>div[style] .btn{flex:1;white-space:nowrap}}
+.savebar>span{color:var(--ink);font-weight:600}
 
 </style>
 </head>
@@ -2658,7 +2702,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261220233246';
+var BUILD_ID = '20261220235049';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5446,6 +5490,7 @@ function createCore(env) {
     if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
     if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
     var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
+    if (f.storeAt !== undefined) z.storeAt = geo(f.storeAt);   /* stays, rentals, things to do: the store's map pin customers see */
     if (f.rentalPickupAt !== undefined) z.rentalPickupAt = geo(f.rentalPickupAt);
     if (f.rentalReturnAt !== undefined) z.rentalReturnAt = geo(f.rentalReturnAt);
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
@@ -7282,13 +7327,34 @@ function openSheet(html, opt) {
   else if (opt.replace) { const top = NAVS[NAVS.length - 1]; nested = !!(top && top.sheet && top.back); }
   else if (!NAV_RESTORING) { const keep = document.createDocumentFragment(), y = sh.scrollTop; while (sh.firstChild) keep.appendChild(sh.firstChild); nested = true;
     navPush({ sheet: true, back: true, undo: () => { sh.innerHTML = ''; sh.appendChild(keep); ov.classList.add('show'); sh.scrollTop = y; } }); }
-  sh.innerHTML = (nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : '') + `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html;
-  ov.classList.add('show'); sh.scrollTop = 0;
+  sh.innerHTML = `<div class="shbar">${nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : ''}<b class="sbt"></b><button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button></div>` + html;
+  sh.classList.toggle('nested', nested);
+  ov.classList.add('show'); sh.scrollTop = 0; sheetFit(opt.full);
+  setTimeout(() => sheetFit(opt.full, true), 450);   /* photos may have loaded and made it taller */
   if (typeof hostStatsFill === 'function' && sh.querySelector('.hostcard')) hostStatsFill(sh);
   if (typeof reviewsFill === 'function' && sh.querySelector('.revbox')) reviewsFill(sh);   /* reviews of a stay / activity */   /* "Meet your host": numbers from the server */
 }
+/* Phones: a tall window (checkout, address map, details, editors) opens as a full-screen page with a top bar
+   (Back, title, Close) and its main button kept at the bottom, like a mobile app. Short prompts stay bottom sheets. */
+const sheetAction = el => el.matches('.btn') || el.matches('div') && !!el.querySelector(':scope > .btn') && [...el.children].every(c => c.matches('.btn, button, .qty, .err:empty'));
+function sheetFit(force, later) {
+  const ov = $('#ov'), sh = $('#sheet'); if (!ov || !sh) return;
+  const phone = matchMedia('(max-width: 640px)').matches, was = ov.classList.contains('full');
+  if (!later) ov.classList.remove('full');   /* measure the window at its natural height */
+  const full = phone && (force || was && later || !!sh.querySelector('.map') || sh.scrollHeight > innerHeight * 0.72);
+  ov.classList.toggle('full', full);
+  const h = sh.querySelector('.shbar + .sbody > h2:first-child'), t = sh.querySelector('.sbt');
+  if (t) t.textContent = full && h ? h.textContent.trim() : '';
+  sh.classList.toggle('titled', !!(full && h));
+  /* the window's main button (or Cancel/Save row) goes in a bar pinned to the bottom */
+  const body = sh.lastElementChild && sh.lastElementChild.matches('.sbody') ? sh.lastElementChild : null, last = body && body.lastElementChild;
+  if (full && last && !body.querySelector(':scope > .sfoot') && sheetAction(last)) { const f = document.createElement('div'); f.className = 'sfoot'; body.insertBefore(f, last); f.appendChild(last); }
+  sh.classList.toggle('short', full && sh.scrollHeight <= sh.clientHeight + 2);
+  if (full !== was && window._map) setTimeout(() => { try { window._map.invalidateSize(); } catch (e) { } }, 60);
+}
+window.addEventListener('resize', () => { if ($('#ov') && $('#ov').classList.contains('show')) sheetFit(false, true); });
 function closeSheet(fromBack) {
-  $('#ov').classList.remove('show'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
+  $('#ov').classList.remove('show', 'full'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
   if (!fromBack) { for (let i = NAVS.length - 1; i >= 0 && NAVS[i].sheet; i--) NAVS[i].dead = true; navUi(); }
 }
 document.addEventListener('click', e => { if (e.target.id === 'ov') closeSheet(); });
@@ -7501,7 +7567,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261220233246';
+const APP_BUILD = '20261220235049';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -7986,6 +8052,16 @@ function placeSearch(boxId, opts) {
   }).catch(e => toOsm('google-load', e && e.message));
 }
 const mapsUrl = (lat, lng) => 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+const dirUrl = (lat, lng) => 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
+/* A map customers can see on store, stay, rental and activity pages: the exact pin (tap it to open Google Maps, plus a
+   Directions button), or only the general area when a host shares the exact spot after booking (o.approx). */
+function locMap(g, o) {
+  o = o || {}; if (!g || g.lat == null || g.lng == null || !isFinite(+g.lat) || !isFinite(+g.lng)) return '';
+  const ap = !!o.approx, lat = ap ? Math.round(+g.lat * 100) / 100 : +g.lat, lng = ap ? Math.round(+g.lng * 100) / 100 : +g.lng, d = ap ? 0.014 : 0.005, dl = d * 1.5;
+  const src = 'https://www.openstreetmap.org/export/embed.html?bbox=' + [lng - dl, lat - d, lng + dl, lat + d].map(x => x.toFixed(5)).join('%2C') + '&layer=mapnik' + (ap ? '' : '&marker=' + lat + '%2C' + lng);
+  return `<div class="locbox">${o.addr ? `<p class="locaddr">${ic('pin', 15)} <span>${esc(o.addr)}</span></p>` : ''}<div class="locmap${ap ? ' approx' : ''}"><iframe title="${esc(o.title || 'Map')}" loading="lazy" tabindex="-1" src="${src}"></iframe>${ap ? '<span class="locring"></span>' : `<a class="locopen" href="${mapsUrl(lat, lng)}" target="_blank" rel="noopener" aria-label="Open in Google Maps"></a>`}</div>
+    ${ap ? `<p class="hint">${esc(o.note || 'Approximate area. The exact location is shared after you book.')}</p>` : `<div class="locbtns"><a class="btn ghost locbtn" href="${dirUrl(lat, lng)}" target="_blank" rel="noopener">${ic('nav', 15)} Directions</a><a class="btn ghost locbtn" href="${mapsUrl(lat, lng)}" target="_blank" rel="noopener">${ic('pin', 15)} Open in Google Maps</a></div>`}</div>`;
+}
 
 /* ================= LIVE RIDER TRACKING (Google Maps when a key is set, otherwise OpenStreetMap) ================= */
 function loadGoogle() {
