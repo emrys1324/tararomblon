@@ -1634,6 +1634,21 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
   .sidenav .ptabs button:active{transform:scale(.97)}
 }
 @media(max-width:899px) and (prefers-reduced-motion:reduce){body.has-sn .sidenav{transition:none}}
+/* Menu & items: phone fit */
+.hubtabs .ts,.m3act .ts{display:none}
+@media(max-width:899px){
+  .m3tabs{gap:0}.m3tabs button{flex:1 1 0;padding:10px 6px;font-size:15px;text-align:center}.m3tabs .tl{display:none}.m3tabs .ts{display:inline}
+  .m3list{padding:10px}.m3tool{flex-direction:column;gap:8px}.m3tool .msearch{flex:none;width:100%}
+  .m3tool .seg{width:100%;overflow:visible}.m3tool .seg button{flex:1 1 0;padding:8px 6px;text-align:center}
+  .m3item{grid-template-columns:52px minmax(0,1fr) auto;grid-template-rows:auto auto;gap:4px 10px;padding:10px;align-items:start}
+  .m3ph{width:52px;height:52px;grid-row:1/3;font-size:8.5px;align-self:center}
+  .m3x{grid-column:2;grid-row:1/3;align-self:center}
+  .m3x b{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;font-size:15.5px;overflow-wrap:anywhere}
+  .m3x span{white-space:normal;font-size:12.5px;line-height:1.3;margin-top:2px}
+  .m3p{grid-column:3;grid-row:1;justify-self:end;font-size:15px;white-space:nowrap}
+  .m3st{grid-column:3;grid-row:2;justify-self:end;padding:4px 10px;font-size:12px;white-space:nowrap}
+}
+@media(max-width:899px){.m3act{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.m3act .tl{display:none}.m3act .ts{display:inline}.m3act .btn{width:100%;justify-content:center;padding-left:8px;padding-right:8px}}
 
 </style>
 </head>
@@ -2643,7 +2658,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261220232419';
+var BUILD_ID = '20261220233246';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7486,7 +7501,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261220232419';
+const APP_BUILD = '20261220233246';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
