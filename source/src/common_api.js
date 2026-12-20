@@ -175,13 +175,34 @@ function openSheet(html, opt) {
   else if (opt.replace) { const top = NAVS[NAVS.length - 1]; nested = !!(top && top.sheet && top.back); }
   else if (!NAV_RESTORING) { const keep = document.createDocumentFragment(), y = sh.scrollTop; while (sh.firstChild) keep.appendChild(sh.firstChild); nested = true;
     navPush({ sheet: true, back: true, undo: () => { sh.innerHTML = ''; sh.appendChild(keep); ov.classList.add('show'); sh.scrollTop = y; } }); }
-  sh.innerHTML = (nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : '') + `<button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button>` + html;
-  ov.classList.add('show'); sh.scrollTop = 0;
+  sh.innerHTML = `<div class="shbar">${nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : ''}<b class="sbt"></b><button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button></div>` + html;
+  sh.classList.toggle('nested', nested);
+  ov.classList.add('show'); sh.scrollTop = 0; sheetFit(opt.full);
+  setTimeout(() => sheetFit(opt.full, true), 450);   /* photos may have loaded and made it taller */
   if (typeof hostStatsFill === 'function' && sh.querySelector('.hostcard')) hostStatsFill(sh);
   if (typeof reviewsFill === 'function' && sh.querySelector('.revbox')) reviewsFill(sh);   /* reviews of a stay / activity */   /* "Meet your host": numbers from the server */
 }
+/* Phones: a tall window (checkout, address map, details, editors) opens as a full-screen page with a top bar
+   (Back, title, Close) and its main button kept at the bottom, like a mobile app. Short prompts stay bottom sheets. */
+const sheetAction = el => el.matches('.btn') || el.matches('div') && !!el.querySelector(':scope > .btn') && [...el.children].every(c => c.matches('.btn, button, .qty, .err:empty'));
+function sheetFit(force, later) {
+  const ov = $('#ov'), sh = $('#sheet'); if (!ov || !sh) return;
+  const phone = matchMedia('(max-width: 640px)').matches, was = ov.classList.contains('full');
+  if (!later) ov.classList.remove('full');   /* measure the window at its natural height */
+  const full = phone && (force || was && later || !!sh.querySelector('.map') || sh.scrollHeight > innerHeight * 0.72);
+  ov.classList.toggle('full', full);
+  const h = sh.querySelector('.shbar + .sbody > h2:first-child'), t = sh.querySelector('.sbt');
+  if (t) t.textContent = full && h ? h.textContent.trim() : '';
+  sh.classList.toggle('titled', !!(full && h));
+  /* the window's main button (or Cancel/Save row) goes in a bar pinned to the bottom */
+  const body = sh.lastElementChild && sh.lastElementChild.matches('.sbody') ? sh.lastElementChild : null, last = body && body.lastElementChild;
+  if (full && last && !body.querySelector(':scope > .sfoot') && sheetAction(last)) { const f = document.createElement('div'); f.className = 'sfoot'; body.insertBefore(f, last); f.appendChild(last); }
+  sh.classList.toggle('short', full && sh.scrollHeight <= sh.clientHeight + 2);
+  if (full !== was && window._map) setTimeout(() => { try { window._map.invalidateSize(); } catch (e) { } }, 60);
+}
+window.addEventListener('resize', () => { if ($('#ov') && $('#ov').classList.contains('show')) sheetFit(false, true); });
 function closeSheet(fromBack) {
-  $('#ov').classList.remove('show'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
+  $('#ov').classList.remove('show', 'full'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
   if (!fromBack) { for (let i = NAVS.length - 1; i >= 0 && NAVS[i].sheet; i--) NAVS[i].dead = true; navUi(); }
 }
 document.addEventListener('click', e => { if (e.target.id === 'ov') closeSheet(); });

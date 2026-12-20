@@ -691,7 +691,7 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{flex:none}
 
 .sback{position:absolute;top:12px;left:12px;height:36px;padding:0 14px 0 8px;border-radius:999px;background:rgba(255,255,255,.95);display:inline-flex;align-items:center;gap:2px;z-index:5;font-weight:700;font-size:14px;color:var(--navy);box-shadow:var(--sh)}
-.sback+.sx+.sbody,.sback+.sx+.sbody.confirm{padding-top:58px}
+.sheet.nested>.shbar+.sbody,.sheet.nested>.shbar+.sbody.confirm{padding-top:58px}
 #navBack.backbtn{display:inline-grid}#navBack[hidden]{display:none}
 .phead .hbar>*{min-width:0}.phead .logo{flex-shrink:1;overflow:hidden}.phead .logo>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who{flex:none}
 @media(max-width:380px){.phead .hbar{gap:6px}.phead .logo{font-size:16px}.phead #navBack{width:36px;height:36px;margin-right:0}.who{gap:8px}}
@@ -1637,3 +1637,37 @@ button.rcsync{border:0;cursor:pointer;color:#6b4a99;font-weight:700}.gclegend .r
   .m3st{grid-column:3;grid-row:2;justify-self:end;padding:4px 10px;font-size:12px;white-space:nowrap}
 }
 @media(max-width:899px){.m3act{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.m3act .tl{display:none}.m3act .ts{display:inline}.m3act .btn{width:100%;justify-content:center;padding-left:8px;padding-right:8px}}
+
+/* Pop-up windows: close/back stay pinned while the window scrolls */
+.shbar{position:sticky;top:0;height:0;z-index:6}.sbt{display:none}
+/* Phones: tall windows open full screen like an app page (see sheetFit in common_api.js) */
+body:has(#ov.show){overflow:hidden}
+@media(max-width:640px){
+  body:has(#ov.show) #demoInboxBtn{display:none}
+  .ov.full{z-index:80;background:var(--marble)}
+  .ov.full .sheet{max-width:none;height:100%;max-height:none;border-radius:0;padding-bottom:env(safe-area-inset-bottom);overscroll-behavior:contain;animation:sfull .22s ease-out}
+  .ov.full .shbar{height:auto;min-height:56px;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:rgba(246,243,238,.97);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .ov.full .shbar .sx,.ov.full .shbar .sback{position:static;box-shadow:none;background:#fff;border:1px solid var(--line);flex:none}
+  .ov.full .shbar .sx{margin-left:auto}
+  .ov.full .sbt{display:block;flex:1;min-width:0;font-size:17px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Libre Baskerville',Baskerville,Georgia,serif;font-weight:700}
+  .ov.full .sheet:not(.nested) .sbt{padding-left:4px}
+  .ov.full .sheet.titled .shbar+.sbody>h2:first-child{display:none}
+  .ov.full .sheet.titled .shbar+.sbody>h2:first-child+*{margin-top:4px!important}
+  .ov.full .sheet.nested>.shbar+.sbody,.ov.full .sheet.nested>.shbar+.sbody.confirm{padding-top:16px}
+  .ov.full .sbody{padding:16px 16px 20px}
+  .ov.full .map{height:min(44vh,360px)}
+  /* main button in a bar pinned to the bottom */
+  .ov.full .sfoot{position:sticky;bottom:0;z-index:4;margin:14px -16px -20px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(246,243,238,.97);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+  .ov.full .sfoot>*{margin-top:0!important}.ov.full .sfoot>.btn{width:100%}
+  .ov.full .sfoot .btn:disabled{opacity:1;filter:grayscale(.35) brightness(1.12);color:rgba(255,255,255,.85)}
+  .ov.full .sheet{padding-bottom:0}.ov.full .sheet:not(:has(.sfoot)){padding-bottom:env(safe-area-inset-bottom)}
+  .ov.full .sheet.short{display:flex;flex-direction:column}.ov.full .sheet.short>*{flex:none}.ov.full .sheet.short>.sbody:last-child{flex:1 0 auto;display:flex;flex-direction:column}.ov.full .sheet.short>.sbody>*{flex:none}.ov.full .sheet.short>.sbody>.btn.sm,.ov.full .sheet.short>.sbody>.btn.ghost{align-self:flex-start}.ov.full .sheet.short .sfoot{margin-top:auto}.ov.full .sfoot>div{display:flex;gap:12px;align-items:center}
+  .ov:not(.full) .sheet{padding-bottom:env(safe-area-inset-bottom)}
+}
+@keyframes sfull{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+/* Phones: 16px text in fields so iPhones don't zoom in when a field is tapped */
+@media(max-width:640px){html body input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),html body select,html body textarea{font-size:16px}}
+.hshift{max-width:100%}.hshift select{flex:1 1 0;min-width:0;width:auto}.hshift>span{flex:none}.hshift .xbtn{flex:none}
+.ov.full .sfoot>div>.btn{flex:1}
+@media(max-width:640px){.savebar.show{flex-wrap:wrap}.savebar>span{flex:1 1 auto}.savebar>div[style]{flex:1 1 100%}.savebar>div[style] .btn{flex:1;white-space:nowrap}}
+.savebar>span{color:var(--ink);font-weight:600}
