@@ -148,6 +148,16 @@ section{padding:30px 0}
 .soonlist{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
 .soonlist span{background:#fff;border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600}
 .map{height:240px;border-radius:12px;overflow:hidden;border:1.5px solid var(--line);margin-top:8px;background:var(--navy-l)}
+/* Location map customers see (locMap in common_ui.js) */
+.locbox{margin:8px 0 4px}.locaddr{display:flex;gap:6px;align-items:flex-start;margin:0 0 8px;color:var(--ink);font-weight:600;font-size:14.5px;line-height:1.4}.locaddr svg{flex:none;margin-top:2px;color:var(--coral-d)}
+.locmap{position:relative;height:200px;border-radius:14px;overflow:hidden;border:1.5px solid var(--line);background:var(--navy-l)}
+.locmap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.locopen{position:absolute;inset:0;z-index:2}
+.locring{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(232,116,59,.18);border:2px solid rgba(232,116,59,.7);pointer-events:none}
+.locbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.locbtns .btn{flex:1 1 140px;justify-content:center;text-decoration:none;padding:9px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.storehead .locbtns .btn{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
+.loch{display:flex;align-items:center;gap:6px;font-size:17px;margin:16px 0 4px}
+.shloc{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:8px 2px 0;color:var(--mute);font-size:13.5px;text-align:left}.shloc svg{flex:none;color:var(--coral-d)}.shloc span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shloc u{flex:none;color:var(--coral-d);font-weight:600}
+.shmore .locbox{margin-top:4px}
 .trip{background:#fff;border-radius:var(--r);padding:16px;box-shadow:var(--sh);margin-bottom:12px}
 .trip .th{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .ref{font-family:ui-monospace,monospace;font-weight:700;color:var(--navy)}
