@@ -463,7 +463,7 @@ const snow = F => Pricing.storeNow(CAT, F), isOpenNow = F => snow(F).open, close
 const canOrder = F => isOpenNow(F) || Pricing.canPreorder(F);
 function storeCard(F) {
   const photo = F.photo || (F.items.find(i => i.photo) || {}).photo, n = F.items.filter(i => i.available).length;
-  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${(z => [z.priceRange ? '₱'.repeat(z.priceRange) : '', ...(z.cuisines || [])].filter(Boolean).join(' · '))(bizRec(F.bizId) || {}) || n + ' item' + (n === 1 ? '' : 's')} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</span></div></button>`;
+  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${(g => g && F.lat != null && F.lng != null ? `<b class="sdist">${kmTxt(Pricing.km(g.lat, g.lng, +F.lat, +F.lng))}</b> · ` : '')(myGeo())}${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${(z => [z.priceRange ? '₱'.repeat(z.priceRange) : '', ...(z.cuisines || [])].filter(Boolean).join(' · '))(bizRec(F.bizId) || {}) || n + ' item' + (n === 1 ? '' : 's')} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</span></div></button>`;
 }
 /* ===== Ads carousel on the home screen (merchant ads approved by Tara Romblon) ===== */
 let ADS = [], adTimer = null;
@@ -485,6 +485,7 @@ function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food'
 function renderFood() {
   const stores = Pricing.stores(CAT), here = stores.filter(f => inTown(townOf(f)));
   $('#homeFood').innerHTML = here.map(storeCard).join('') || emptyTown('restaurants');
+  if (!myGeo() && here.length) geoQuiet(() => renderAll());
   setTxt('#hFood', here.length ? here.length + ' restaurant' + (here.length > 1 ? 's' : '') : '');
   const F = S.store ? storeOf(S.store) : null;
   if (!F) {
@@ -492,6 +493,7 @@ function renderFood() {
     $('#foodNotice').innerHTML = '';
     $('#storeHead').innerHTML = `<div class="sm ${(CAT.settings || {}).eatLogo ? 'haslogo' : ''}">${(CAT.settings || {}).eatLogo ? `<img src="${esc(CAT.settings.eatLogo)}" alt="">` : ic('cup', 28)}</div><div><h2>Where to eat</h2><p>Choose a restaurant to see its menu. Delivery and pick-up${S.town === 'all' ? ' across Romblon' : ' in ' + esc(locLabel())}.</p></div>`;
     $('#mcats').innerHTML = ''; $('#mcats').className = 'mcats'; $('#storeHead').className = 'storehead'; $('#msearch').innerHTML = ''; S.q = ''; S.qStore = null;
+    if (!myGeo()) geoQuiet(() => renderAll());
     $('#menu').className = 'menu'; $('#menu').innerHTML = `<div class="storecards">${(here.length ? here : stores).map(storeCard).join('')}</div>${!here.length && stores.length ? `<p class="hint mt">No restaurants in ${esc(locLabel())} yet. Showing all of Romblon.</p>` : ''}`;
     return;
   }
