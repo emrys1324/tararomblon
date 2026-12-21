@@ -2702,7 +2702,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261220235049';
+var BUILD_ID = '20261221000131';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5490,7 +5490,9 @@ function createCore(env) {
     if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
     if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
     var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
-    if (f.storeAt !== undefined) z.storeAt = geo(f.storeAt);   /* stays, rentals, things to do: the store's map pin customers see */
+    if (f.storeAt !== undefined) { var sg = geo(f.storeAt); if (sg && !(sg.lat > 11.5 && sg.lat < 13.2 && sg.lng > 121.6 && sg.lng < 122.9)) err('The map pin must be in Romblon.');
+      var fd = (cat.foods || []).find(function (x) { return x.bizId === z.id; });   /* food: the store pin is also where delivery fees are measured from */
+      if (fd) { if (sg) { fd.lat = sg.lat; fd.lng = sg.lng; z.storeAt = sg; } } else z.storeAt = sg; }
     if (f.rentalPickupAt !== undefined) z.rentalPickupAt = geo(f.rentalPickupAt);
     if (f.rentalReturnAt !== undefined) z.rentalReturnAt = geo(f.rentalReturnAt);
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
@@ -7567,7 +7569,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261220235049';
+const APP_BUILD = '20261221000131';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8034,7 +8036,11 @@ function placeSearch(boxId, opts) {
           list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; list.innerHTML = ''; q.value = f.name; pick({ name: f.name, address: f.label, lat: f.lat, lng: f.lng }); });
         } catch (e) { if (my === seq) list.innerHTML = '<div class="hint" style="padding:8px">Address search is unavailable right now. Type the location in the box below instead.</div>'; } }, 350); };
     if (initial) { q.value = initial; q.oninput(); } };
-  if (!(window.MAPCFG && MAPCFG.key)) return osm();
+  if (!(window.MAPCFG && MAPCFG.key)) {   /* Google settings not loaded yet (they come with the catalog): use the free search now, switch to Google when they arrive */
+    osm(); let n = 0; const w = setInterval(() => { const q = box.querySelector('.osmsearch input');
+      if (!document.body.contains(box) || !q || ++n > 40) return clearInterval(w);
+      if (window.MAPCFG && MAPCFG.key && !q.value && document.activeElement !== q) { clearInterval(w); placeSearch(boxId, opts); } }, 300);
+    return; }
   let done = false; const toOsm = (kind, msg, text) => { if (done) return; done = true; mapIssue(kind, msg); osm(text); };
   window.gm_authFailure = () => toOsm('google-key', 'Google Maps rejected the key on ' + location.host);
   loadGoogle().then(async () => {
@@ -11244,7 +11250,7 @@ async function pfRemove(kind) {
 async function vProfile() {
   const food = !!hubF(), F = hubF() || {}; let info; $('#pbody').innerHTML = '<p class="meta">Loading…</p>';
   try { info = await api('mStore', { token: MP.token }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
-  const z = info.business, P = MP.prof = MP.prof && MP.prof.id === z.id ? MP.prof : { id: z.id, name: z.name || '', tagline: z.tagline || '', priceRange: z.priceRange || 0, cuisines: (z.cuisines || []).slice(), features: (z.features || []).slice(), phone: z.phone || '', email: z.email || '', facebook: z.facebook || '', address: z.address || '', landmark: z.landmark || '', minOrder: F.minOrder || '', storeAt: z.storeAt || null, pickup: z.rentalPickup || '', pickupAt: z.rentalPickupAt || null, ret: z.rentalReturn || '', retAt: z.rentalReturnAt || null, same: !z.rentalReturn };
+  const z = info.business, P = MP.prof = MP.prof && MP.prof.id === z.id ? MP.prof : { id: z.id, name: z.name || '', tagline: z.tagline || '', priceRange: z.priceRange || 0, cuisines: (z.cuisines || []).slice(), features: (z.features || []).slice(), phone: z.phone || '', email: z.email || '', facebook: z.facebook || '', address: z.address || '', landmark: z.landmark || '', minOrder: F.minOrder || '', storeAt: z.storeAt || (F.lat != null && F.lng != null ? { lat: +F.lat, lng: +F.lng } : null), pickup: z.rentalPickup || '', pickupAt: z.rentalPickupAt || null, ret: z.rentalReturn || '', retAt: z.rentalReturnAt || null, same: !z.rentalReturn };
   const cover = F.photo || z.photo || '', U = food ? [] : rhUnits(), fromP = k => { const L = U.filter(u => u.kind === k).map(u => +(k === 'rental' ? u.it.dailyRate : u.it.rate) || 0).filter(Boolean); return L.length ? Math.min(...L) : 0; };
   const subLine = () => food ? [z.prepMin != null ? z.prepMin + '–' + (+z.prepMin + 15) + ' min' : '', F.minOrder ? 'Min ' + peso(F.minOrder) : '', z.town || ''] : [fromP('rental') ? 'Vehicles from ' + peso(fromP('rental')) + '/day' : '', fromP('stay') ? 'Rooms from ' + peso(fromP('stay')) : '', z.town || ''];
   $('#hubAct').innerHTML = `<button class="btn ghost" onclick="window.open('${esc((window.APPS && APPS.app) || 'https://app.tararomblon.com')}/#food/${esc(z.id)}','_blank')">Preview store page</button><button class="btn" id="pfSave">Save changes</button>`;
@@ -11261,15 +11267,15 @@ async function vProfile() {
       <div class="field mt"><label>Short description</label><textarea id="pfT" rows="2" maxlength="120">${esc(P.tagline)}</textarea><span class="hint">Up to 120 characters. Shown under your name.</span></div>
       <div class="field mt"><label>Categories customers can find you under (pick up to 3)</label><div class="pchips">${chips(food ? CUISINES : typeof rtOnly === 'function' && rtOnly() ? TCATS : RCATS, P.cuisines, 'pfc')}</div></div>
       <div class="field mt"><label>Store features</label><div class="pchips">${chips(food ? FEATURES : typeof rtOnly === 'function' && rtOnly() ? TFEATS : RFEATS, P.features, 'pff')}</div></div></div>
-    <div class="acard"><h3>Location &amp; pick-up</h3><div class="pfloc ${food ? '' : 'nomap'}"><div><div class="field"><label>Store address</label><input id="pfA" maxlength="160" value="${esc(P.address)}" placeholder="Street, barangay, town"></div>
-      ${!food ? `<div class="field mt"><label>Pin your store on the map</label><span class="hint">Customers see this map and get directions on your listings. A listing with its own pin (pick-up spot, meeting point or stay location) shows that one instead.</span><div id="pfSaS" class="mapsearch mt"></div><div class="pfgmap" id="pfSaMap"></div></div>` : ''}
+    <div class="acard"><h3>Location &amp; pick-up</h3><div class="pfloc nomap"><div><div class="field"><label>Find your store on Google Maps</label><span class="hint">${food ? 'Search your store, then pick it from the list. This sets your address and map pin. Customers see the map on your store page, and delivery fees are measured from this pin.' : 'Search your store, then pick it from the list. This sets your address and map pin. Customers see the map on your listings; a listing with its own pin (pick-up spot, meeting point or stay location) shows that one instead.'}</span><div id="pfSaS" class="mapsearch mt"></div><div class="pfgmap" id="pfSaMap"></div></div>
+      <div class="field mt"><label>Store address</label><input id="pfA" maxlength="160" value="${esc(P.address)}" placeholder="Street, barangay, town"><span class="hint">Filled in when you pick your store above. You can edit it.</span></div>
       <div class="field mt"><label>${food ? 'Pick-up instructions for riders' : 'Directions for customers'}</label><input id="pfL" maxlength="160" value="${esc(P.landmark)}" placeholder="${food ? 'e.g. Beside the pharmacy, use the side door' : 'e.g. Blue gate beside the pharmacy, 2 min walk from the port'}"></div>
       ${!food && rhHas('rental') ? `<div class="pfpd mt"><h4>${ic('pin', 16)} Vehicle pick-up &amp; drop-off</h4><p class="hint">Search the place on Google Maps so customers get the exact pin, then adjust the name they see.</p>
         <div class="field mt"><label>Pick-up location *</label><div id="pfPkS" class="mapsearch"></div><input id="pfPk" class="mt" maxlength="200" value="${esc(P.pickup)}" placeholder="Name customers see, e.g. Our shop, beside San Agustin Port"><div class="pfgmap" id="pfPkMap"></div></div>
         <label class="tog mt"><input type="checkbox" id="pfSame" ${P.same ? 'checked' : ''}> Drop-off at the same place</label>
         <div class="field mt" id="pfRrBox" style="${P.same ? 'display:none' : ''}"><label>Drop-off location</label><div id="pfRrS" class="mapsearch"></div><input id="pfRr" class="mt" maxlength="200" value="${esc(P.ret)}" placeholder="Name customers see, e.g. Romblon Port terminal"><div class="pfgmap" id="pfRrMap"></div></div></div>` : ''}
       <div class="row2 mt" style="${food ? '' : 'display:none'}"><div class="field"><label>Delivery area</label><button class="btn ghost full" type="button" onclick="MP.tab='settings';MP.sset='delivery';render()">Up to ${Math.max(0, ...Pricing.bands(F).map(b => +b.upToKm || 0)) || '–'} km · edit fees</button></div><div class="field"><label>Minimum order (₱)</label><input id="pfM" type="number" min="0" value="${esc(P.minOrder)}" placeholder="No minimum"></div></div></div>
-      <div class="pfmap">${F.lat && F.lng ? `<iframe title="Store location" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${+F.lng - 0.01}%2C${+F.lat - 0.006}%2C${+F.lng + 0.01}%2C${+F.lat + 0.006}&amp;layer=mapnik&amp;marker=${+F.lat}%2C${+F.lng}"></iframe>` : '<span>Map pin not set</span>'}<small>Your pin is set by Tara Romblon. Message us if it needs moving.</small></div></div></div></div>
+      </div></div></div>
     <div><div class="acard"><h3>How customers see you</h3><div id="pfPrev">${prevCard()}</div></div>
     <div class="acard"><h3>Contact details</h3><div class="field"><label>Store phone (for riders &amp; support)</label><input id="pfP" type="tel" maxlength="30" value="${esc(P.phone)}" placeholder="+63 9XX XXX XXXX"></div>
       <div class="field mt"><label>Business email</label><input id="pfE" type="email" maxlength="120" value="${esc(P.email)}" placeholder="store@example.com"></div>
@@ -11282,12 +11288,12 @@ async function vProfile() {
   document.querySelectorAll('[data-pfc]').forEach(b => b.onclick = () => { const c = b.dataset.pfc; if (P.cuisines.includes(c)) P.cuisines = P.cuisines.filter(x => x !== c); else if (P.cuisines.length >= 3) return toast('Pick up to 3 categories'); else P.cuisines.push(c); b.classList.toggle('on', P.cuisines.includes(c)); sync(); });
   document.querySelectorAll('[data-pff]').forEach(b => b.onclick = () => { const c = b.dataset.pff; P.features = P.features.includes(c) ? P.features.filter(x => x !== c) : P.features.concat([c]); b.classList.toggle('on', P.features.includes(c)); });
   document.querySelectorAll('[data-pfup]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; if (!f) return; loading(true, 'Uploading…'); try { await api('mPhoto', { token: MP.token, kind: inp.dataset.pfup, id: inp.dataset.pfup === 'store' ? 'store' : undefined, dataUrl: await resizeImage(f, inp.dataset.pfup === 'logo' ? 600 : 1600) }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Photo updated'); sync(); vProfile(); } catch (x) { loading(false); toast(x.message); } });
-  if ($('#pfSaMap')) {   /* stays, rentals, things to do: the store's own map pin */
+  if ($('#pfSaMap')) {   /* the store's own map pin (food: also where delivery fees are measured from) */
     const lb = f => f.address && !f.address.startsWith(f.name) ? f.name + ', ' + f.address.split(',').slice(0, 3).join(',').trim() : f.address || f.name;
-    const smap = g => { $('#pfSaMap').innerHTML = g ? `<iframe title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${g.lat},${g.lng}&amp;z=16&amp;output=embed"></iframe><div class="pfgpin">${ic('pin', 14)} Pinned · <a href="${mapsUrl(g.lat, g.lng)}" target="_blank" rel="noopener">Open in Google Maps</a> · <button type="button" class="link" id="pfSaX">Remove pin</button></div>` : '<div class="pfgpin none">Not pinned yet. Search your store above to pin it.</div>';
+    const smap = g => { $('#pfSaMap').innerHTML = g ? `<iframe title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${g.lat},${g.lng}&amp;z=16&amp;output=embed"></iframe><div class="pfgpin">${ic('pin', 14)} Pinned · <a href="${mapsUrl(g.lat, g.lng)}" target="_blank" rel="noopener">Open in Google Maps</a>${food ? '' : ' · <button type="button" class="link" id="pfSaX">Remove pin</button>'}</div>` : '<div class="pfgpin none">Not pinned yet. Search your store above to pin it.</div>';
       if ($('#pfSaX')) $('#pfSaX').onclick = () => { P.storeAt = null; smap(null); }; };
     smap(P.storeAt);
-    placeSearch('pfSaS', { near: P.storeAt || P.pickupAt || { lat: 12.5714, lng: 122.1291 }, placeholder: 'Search your store on Google Maps', onPick: f => { P.storeAt = { lat: f.lat, lng: f.lng }; if (!$('#pfA').value.trim()) $('#pfA').value = lb(f).slice(0, 160); sync(); smap(P.storeAt); } });
+    placeSearch('pfSaS', { near: P.storeAt || P.pickupAt || { lat: 12.5714, lng: 122.1291 }, placeholder: 'Search your store on Google Maps', onPick: f => { P.storeAt = { lat: f.lat, lng: f.lng }; $('#pfA').value = lb(f).slice(0, 160); sync(); smap(P.storeAt); } });
   }
   if ($('#pfPk')) {   /* rentals: pick-up and drop-off on Google Maps (OpenStreetMap search if Google is unavailable) */
     const near = P.pickupAt || (F.lat ? { lat: +F.lat, lng: +F.lng } : { lat: 12.5714, lng: 122.1291 });
@@ -11301,7 +11307,7 @@ async function vProfile() {
   }
   $('#pfSave').onclick = async () => { sync(); if (!P.name.trim()) { $('#pfErr').textContent = 'Enter your store name.'; return; }
     if ($('#pfPk') && !P.pickup.trim()) { $('#pfErr').textContent = 'Enter where customers pick up your vehicles.'; return; } loading(true, 'Saving…');
-    try { await api('mSaveStore', { token: MP.token, fields: { name: P.name.trim(), tagline: P.tagline.trim(), priceRange: P.priceRange, cuisines: P.cuisines, features: P.features, address: P.address.trim(), landmark: P.landmark.trim(), minOrder: food ? P.minOrder : undefined, phone: P.phone.trim(), email: P.email.trim(), facebook: P.facebook.trim(), ...(food ? {} : { storeAt: P.storeAt || null }), ...($('#pfPk') ? { rentalPickup: P.pickup.trim(), rentalPickupAt: P.pickupAt || null, rentalReturn: P.same ? '' : P.ret.trim(), rentalReturnAt: P.same ? null : P.retAt || null } : {}) } });
+    try { await api('mSaveStore', { token: MP.token, fields: { name: P.name.trim(), tagline: P.tagline.trim(), priceRange: P.priceRange, cuisines: P.cuisines, features: P.features, address: P.address.trim(), landmark: P.landmark.trim(), minOrder: food ? P.minOrder : undefined, phone: P.phone.trim(), email: P.email.trim(), facebook: P.facebook.trim(), ...(food ? (P.storeAt ? { storeAt: P.storeAt } : {}) : { storeAt: P.storeAt || null }), ...($('#pfPk') ? { rentalPickup: P.pickup.trim(), rentalPickupAt: P.pickupAt || null, rentalReturn: P.same ? '' : P.ret.trim(), rentalReturnAt: P.same ? null : P.retAt || null } : {}) } });
       const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); MP.prof = null; loading(false); toast('Store profile saved'); vProfile(); } catch (x) { loading(false); $('#pfErr').textContent = x.message; toast(x.message); } };
   try { const d = (await api('mDocs', { token: MP.token })).docs, S = { verified: ['ok', 'Verified'], onfile: ['ok', 'On file'], checking: ['warn', 'Being checked'], rejected: ['bad', 'Upload again'], missing: ['bad', 'Missing'] }, soon = x => x.exp && x.exp <= Pricing.phDate(new Date(Date.now() + 60 * 864e5).toISOString());
     $('#pfDocs').innerHTML = d.map(x => { const s = soon(x) ? ['warn', x.exp < Pricing.phDate() ? 'Expired' : 'Renew soon'] : S[x.status] || S.missing; return `<div class="pfdoc"><div><b>${esc(x.name)}</b><span class="hint">${x.status === 'rejected' ? 'Tara Romblon: ' + esc(x.note || 'please upload it again') : x.status === 'missing' ? 'Not uploaded yet' : x.exp ? 'Expires ' + esc(fmtD(x.exp)) : x.at ? 'Uploaded ' + esc(fmtD(Pricing.phDate(x.at))) : ''}</span></div><span class="hbadge ${s[0]}">${s[1]}</span></div>`; }).join('') + `<button class="btn ghost full mt" id="pfUp">Upload document</button>`;
