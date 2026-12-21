@@ -439,7 +439,7 @@ input::placeholder,textarea::placeholder{color:#9aa0aa}
 .storecards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .scard{display:flex;gap:12px;align-items:center;text-align:left;background:#fffdfa;border:1px solid var(--marble-2);border-radius:var(--r);padding:12px;box-shadow:var(--sh);min-width:250px}
 .scard .sl{width:64px;height:64px;border-radius:14px;flex:none;display:grid;place-items:center;background:linear-gradient(150deg,var(--navy),#1f4a80);color:var(--sun);overflow:hidden}.scard .sl img{width:100%;height:100%;object-fit:cover}
-.scard b{display:block;color:var(--ink);font-size:16px}.scard b.sdist{display:inline;font-size:inherit;color:var(--navy);font-family:inherit!important;font-weight:700!important}.scard span{display:block;font-size:12.5px;color:var(--mute)}.scard .pill{display:inline-block;margin-top:4px}
+.scard b{display:block;color:var(--ink);font-size:16px}.card b.sdist{color:var(--navy);font-weight:700}.scard b.sdist{display:inline;font-size:inherit;color:var(--navy);font-family:inherit!important;font-weight:700!important}.scard span{display:block;font-size:12.5px;color:var(--mute)}.scard .pill{display:inline-block;margin-top:4px}
 .backlink{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--navy);margin-bottom:10px}
 .promo{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--sun);color:#fff;font-size:11px;font-weight:800}
 .was{text-decoration:line-through;color:var(--mute);font-weight:500;margin-right:4px}
@@ -2720,7 +2720,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261221004023';
+var BUILD_ID = '20261221004358';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7587,7 +7587,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261221004023';
+const APP_BUILD = '20261221004358';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
