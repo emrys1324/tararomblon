@@ -303,7 +303,7 @@
     var tNow = Date.parse(now()), own = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0 && !(b.status === 'Awaiting Payment' && b.request && b.payDeadline && Date.parse(b.payDeadline) < tNow); })
       .reduce(function (o, b) { return o.concat(b.lines.map(function (l) { return { type: l.type, itemId: l.itemId, start: l.start, end: l.end }; })); }, []);
     var ext = []; try { var d = await icalData(false); Object.keys(d).forEach(function (id) { var m = /^(rental|tour):(.+)$/.exec(id); (d[id].events || []).forEach(function (e) { ext.push(m ? { type: m[1], itemId: m[2], start: e.startAt || e.start + 'T00:00', end: e.endAt || e.end + 'T00:00', ext: true } : { type: 'stay', itemId: id, start: e.start, end: e.end, ext: true }); }); }); } catch (x) { }
-    var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { blk.push(e.type === 'rental' ? { type: 'rental', itemId: id, start: e.start + 'T00:00', end: e.end + 'T00:00', blocked: true } : { type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
+    var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { if (e.type === 'rental' && (e.returnedAt || e.doneAt)) return; blk.push(e.type === 'rental' ? { type: 'rental', itemId: id, start: e.start + 'T00:00', end: e.end + 'T00:00', blocked: true } : { type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
     return own.concat(ext, blk);
   }
   /* ---------- calendar sync (Airbnb, Booking.com, Vrbo, Google… any iCal link) ---------- */

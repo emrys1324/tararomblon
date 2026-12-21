@@ -901,13 +901,30 @@
     var clash = (await allBookings()).filter(function (b) { return b.kind === H.kind && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(function (l) { return l.itemId === id && s0 < l.end && e0 > l.start; }); })[0];
     if (clash) err('These dates include a booking (' + clash.ref + ', ' + clash.customer.name + '). Cancel or move it first, or block other dates.');
     var B = await blocksAll(), list = B[id] || [];
-    if (list.some(function (e) { return start < e.end && end > e.start; })) err('Some of these ' + (H.kind === 'stay' ? 'nights' : 'days') + ' are already blocked.');
+    if (list.some(function (e) { return !(e.returnedAt || e.doneAt) && start < e.end && end > e.start; })) err('Some of these ' + (H.kind === 'stay' ? 'nights' : 'days') + ' are already blocked.');
     var e = { id: env.uuid().slice(0, 8), type: H.kind, start: start, end: end, note: str(p.note, 80), by: who.name || who.email, at: now() };
     B[id] = list.concat([e]).filter(function (x) { return x.end >= env.today(); }).sort(function (a, b) { return a.start.localeCompare(b.start); }); await env.db.kvPut('blocks', B);
     return { block: e, blocks: B[id] };
   };
   A.mUnblock = async function (p) { var who = await auth(p.token, 'staff'); hostOnly(who); adminOnly(who); var cat = await catalog(), id = hostItem(cat, who, p.stayId || p.itemId).item.id, B = await blocksAll(), list = B[id] || [];
     if (!list.some(function (e) { return e.id === p.id; })) err('That block was already removed.'); B[id] = list.filter(function (e) { return e.id !== p.id; }); await env.db.kvPut('blocks', B); return { blocks: B[id] }; };
+  /* Rentals: a blocked vehicle is treated as out (rented outside the app). Staff mark it paid, picked up, returned and complete.
+     Returned or complete frees the vehicle for bookings right away, even before the blocked days end. */
+  A.mBlockStep = async function (p) {
+    var who = await auth(p.token, 'staff'); hostOnly(who); var cat = await catalog(), H = hostItem(cat, who, p.itemId); if (H.kind !== 'rental') err('Only vehicle blocks have these steps.');
+    var id = H.item.id, B = await blocksAll(), e = (B[id] || []).filter(function (x) { return x.id === p.id; })[0]; if (!e) err('That block was removed.');
+    var step = String(p.step || ''), by = who.name || who.email, t = now();
+    if (e.doneAt) err('This block is already complete.');
+    if (step === 'paid') { if (e.paidAt) err('Already marked paid.'); e.paidAt = t; e.paidBy = by; var a = Rules.r2(+p.amount || 0); if (a > 0) e.amount = a; e.payMethod = ['cash', 'gcash', 'bank'].indexOf(p.method) >= 0 ? p.method : 'cash'; }
+    else if (step === 'picked') { if (e.pickedAt) err('Already marked picked up.'); e.pickedAt = t; e.pickedBy = by; }
+    else if (step === 'returned') { if (!e.pickedAt) err('Mark it picked up first.'); if (e.returnedAt) err('Already marked returned.'); e.returnedAt = t; e.returnedBy = by; }
+    else if (step === 'completed') { if (!e.returnedAt) err('Mark it returned first.'); e.doneAt = t; e.doneBy = by; }
+    else err('Unknown step.');
+    e.log = (e.log || []).concat([{ step: step, at: t, by: by }]);
+    await env.db.kvPut('blocks', B);
+    await audit(who, 'block.' + step, { kind: 'block', id: e.id, name: H.item.name }, e.start + ' to ' + e.end + (e.note ? ' · ' + e.note : '') + (step === 'paid' && e.amount ? ' · P' + e.amount + ' ' + e.payMethod : ''));
+    return { block: e, blocks: B[id] };
+  };
   /* ---------- merchants: sign up with a form (name, business, mobile, email, password) and log in with a password ---------- */
   A.merchantSignup = async function (p) {
     var e = low(p.email); if (!validEmail(e)) err('Enter a valid email address.');

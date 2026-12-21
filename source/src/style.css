@@ -1699,3 +1699,4 @@ body:has(#ov.show){overflow:hidden}
 .ov.full .sfoot>div>.btn{flex:1}
 @media(max-width:640px){.savebar.show{flex-wrap:wrap}.savebar>span{flex:1 1 auto}.savebar>div[style]{flex:1 1 100%}.savebar>div[style] .btn{flex:1;white-space:nowrap}}
 .savebar>span{color:var(--ink);font-weight:600}
+.blksteps{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.blkst{font-size:12px;padding:3px 9px;border-radius:999px;background:#f1efeb;color:var(--mute);display:inline-flex;align-items:center;gap:4px}.blkst.ok{background:#e8f1ea;color:#256b3a}.blkrow .rkind.blk,.rkind.blk{background:#ece6f6;color:#5b3d8f;display:inline-block;width:auto;align-self:flex-start;padding:2px 8px;border-radius:6px;font-size:11px}

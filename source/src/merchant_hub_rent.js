@@ -54,10 +54,11 @@ function rhCard(b, col) {
     ${act ? `<button class="btn full ${col === 'out' ? 'warnbtn' : ''}" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${act[0]}';render()">${act[1]}</button>` : statusActions(b, actor())}<button class="link lcdet" data-det="${esc(b.ref)}">Details</button></div>`;
 }
 function rhHome() {
+  rhNeedBlocks();
   const z = hubZ(), U = rhUnits(), td = PHT(), live = rhLive(), f = MP.rhf || 'all', okK = b => f === 'all' || (f === 'vehicles' ? b.kind === 'rental' : f === 'stays' ? b.kind === 'stay' : true);
   const startToday = live.filter(b => notStarted(b) && rbDay((b.lines[0] || {}).start) <= td && okK(b)).sort((a, b) => String(a.lines[0].start).localeCompare(String(b.lines[0].start)));
   const outToday = live.filter(b => R_IN.includes(b.status) && rbDay((b.lines[0] || {}).end) <= td && okK(b)), back = live.filter(b => R_BACK.includes(b.status) && okK(b));
-  const veh = U.filter(u => u.kind === 'rental'), rooms = U.filter(u => u.kind === 'stay'), inUse = id => live.some(b => R_IN.includes(b.status) && b.lines.some(l => l.itemId === id));
+  const veh = U.filter(u => u.kind === 'rental'), rooms = U.filter(u => u.kind === 'stay'), inUse = id => live.some(b => R_IN.includes(b.status) && b.lines.some(l => l.itemId === id)) || rhBlkOutNow(id);
   const tonight = id => live.concat(MP.bookings.filter(b => b.kind === 'stay' && ['Payment Confirmed', 'Checked In'].includes(b.status))).some(b => b.kind === 'stay' && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(l => l.itemId === id && rbDay(l.start) <= td && td < rbDay(l.end)));
   const vOut = veh.filter(u => inUse(u.it.id)).length, rOn = rooms.filter(u => tonight(u.it.id)).length;
   const wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString()), lw0 = Pricing.phDate(new Date(Date.parse(wk0 + 'T00:00:00+08:00') - 7 * 864e5).toISOString());
@@ -128,7 +129,7 @@ async function rcUnblock(uid, bid, after) {
 function rhBlkSide(key) { const [uid, bid] = String(key).split('|'), u = rhUnits().find(x => x.it.id === uid), b = ((MP.blocks || {})[uid] || []).find(x => x.id === bid); if (!u || !b) return;
   $('#gcSide').innerHTML = `<span class="rkind blk">BLOCKED</span><h3>${esc(b.note || 'Blocked dates')}</h3><p class="meta">${esc(u.it.name)}</p>
     <div class="gcfacts"><div><span>${u.kind === 'stay' ? 'Nights' : 'Days'}</span><b>${esc(rcBlkRange(b, u.kind))}</b></div><div><span>Blocked by</span><b>${esc(b.by || '–')}</b></div></div>
-    <p class="hint">Customers can't book these dates.</p>${isAdm() ? `<button class="btn full danger" onclick="rcUnblock('${esc(uid)}','${esc(bid)}')">Unblock these dates</button>` : '<p class="meta">Only the Merchant Admin can unblock dates.</p>'}`;
+    <p class="hint">Customers can't book these dates.</p>${u.kind === 'rental' ? `<div class="blksteps">${rhBlkSteps(b)}</div><div class="rbact mt">${rhBlkBtns(uid, b)}</div>` : ''}${isAdm() && !b.pickedAt ? `<button class="btn full danger mt" onclick="rcUnblock('${esc(uid)}','${esc(bid)}')">Unblock these dates</button>` : !isAdm() ? '<p class="meta">Only the Merchant Admin can unblock dates.</p>' : ''}`; rhBlkWire($('#gcSide'));
   if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
 /* one place for both: block new dates, and every upcoming block with an Unblock button */
 function rhBlockMgr(day) {
@@ -146,7 +147,7 @@ function rhBlockMgr(day) {
 function rhSegs(U) { const out = [], bk = MP.bookings.filter(b => b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0);
   U.forEach(u => { const id = u.it.id;
     bk.forEach(b => b.lines.forEach(l => { if (l.itemId !== id) return; const s = rbDay(l.start); let e = rbDay(l.end); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, b, u, t: rhTone(b), label: rhName(b) + (b.status === 'Requested' ? ' (request)' : '') }); }));
-    ((MP.blocks || {})[id] || []).forEach(x => { const s = x.start.slice(0, 10); let e = x.end.slice(0, 10); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, u, t: 'blk', blk: x, label: x.note || 'Blocked' }); }); });
+    ((MP.blocks || {})[id] || []).filter(x => !(x.type === 'rental' && (x.returnedAt || x.doneAt))).forEach(x => { const s = x.start.slice(0, 10); let e = x.end.slice(0, 10); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, u, t: 'blk', blk: x, label: x.note || 'Blocked' }); }); });
   U.forEach(u => { if (u.kind !== 'tour') out.push(...rhExt(u)); });
   window._rcExt = out.filter(x => x.t === 'ext');
   return out.sort((a, b) => a.s < b.s ? -1 : a.s > b.s ? 1 : a.e > b.e ? -1 : 1); }
@@ -233,10 +234,12 @@ function rhBookings() {
     ['In use / in-house', live.filter(b => R_IN.includes(b.status))], ['Returned · to inspect', live.filter(b => R_BACK.includes(b.status))], ['Upcoming', live.filter(b => notStarted(b) && rbDay(b.lines[0].start) > td)]];
   $('#pbody').innerHTML = `<div class="hubtabs">${[['live', 'Active'], ['all', 'All bookings']].map(([k, l]) => `<button class="${(MP.rbv || 'live') === k ? 'on' : ''}" onclick="MP.rbv='${k}';rhBookings()">${l}</button>`).join('')}</div><div id="rbBody"></div>`;
   if ((MP.rbv || 'live') === 'all') { const keep = $('#pbody').innerHTML; MP.view = MP.view === 'active' ? 'all' : MP.view; vOrders(); $('#pbody').insertAdjacentHTML('afterbegin', `<div class="hubtabs"><button onclick="MP.rbv='live';rhBookings()">Active</button><button class="on">All bookings</button></div>`); return; }
-  $('#rbBody').innerHTML = groups.filter(g => g[1].length).map(([t, L]) => `<h3 class="secttl">${t} <span class="hint">${L.length}</span></h3><div class="rblist">${L.map(b => { const l = b.lines[0], st = notStarted(b) && b.kind !== 'tour', inn = R_IN.includes(b.status) && b.kind !== 'tour';
+  rhNeedBlocks();
+  const blkCards = rhBlkCards();
+  $('#rbBody').innerHTML = blkCards + groups.filter(g => g[1].length).map(([t, L]) => `<h3 class="secttl">${t} <span class="hint">${L.length}</span></h3><div class="rblist">${L.map(b => { const l = b.lines[0], st = notStarted(b) && b.kind !== 'tour', inn = R_IN.includes(b.status) && b.kind !== 'tour';
     return `<div class="acard rbrow"><div class="rbmain"><span class="rkind ${b.kind}">${rhKind(b)}</span><b>${esc(l.label)}</b><span>${esc(b.customer.name)} · ${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ' ' + rhTime(l.start) : ''} → ${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ' ' + rhTime(l.end) : ''} · ${esc(rhLen(l))}</span><span class="hint">#${esc(b.ref.split('-').pop())} · ${esc(b.status)} · ${peso(Rules.payable(b))}${Rules.balanceDue(b) > 0.004 ? ' · balance ' + peso(Rules.balanceDue(b)) : ''}</span></div>
-      <div class="rbact">${st ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkin' : 'pickup'}';render()">${b.kind === 'stay' ? 'Check in guest' : 'Start pickup'}</button>` : inn ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkout' : 'return'}';render()">${b.kind === 'stay' ? 'Check out guest' : 'Start return'}</button>` : statusActions(b, actor())}<button class="link" data-det="${esc(b.ref)}">Details</button></div></div>`; }).join('')}</div>`).join('') || `<div class="empty"><div class="big">${ic('cal', 40)}</div>No active bookings.</div>`;
-  wireCards($('#pbody'));
+      <div class="rbact">${st ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkin' : 'pickup'}';render()">${b.kind === 'stay' ? 'Check in guest' : 'Start pickup'}</button>` : inn ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkout' : 'return'}';render()">${b.kind === 'stay' ? 'Check out guest' : 'Start return'}</button>` : statusActions(b, actor())}<button class="link" data-det="${esc(b.ref)}">Details</button></div></div>`; }).join('')}</div>`).join('') || (blkCards ? '' : `<div class="empty"><div class="big">${ic('cal', 40)}</div>No active bookings.</div>`);
+  wireCards($('#pbody')); rhBlkWire($('#pbody'));
 }
 const H_STEPS = {
   pickup: [['id', 'Check driver\'s license & ID', 'Name must match the booking. License must not be expired.', ['License photo', 'Valid ID photo', 'Not expired']], ['dep', 'Collect security deposit', 'Refunded after return inspection, minus any charges.', ['GCash', 'Cash', 'Card hold'], 'dep'],
@@ -554,4 +557,31 @@ async function rhEarnings() {
   if (rtOnly() && $('#pbody')) { const g0 = document.querySelector('.egrid'); (g0 || $('#pbody').firstElementChild || $('#pbody')).insertAdjacentHTML(g0 ? 'afterend' : 'afterbegin', rtEarnCard()); }
   const live = rhLive(), deps = live.filter(b => R_IN.includes(b.status)), td = PHT(), d30 = Pricing.phDate(new Date(Date.now() + 30 * 864e5).toISOString()), up = live.filter(b => notStarted(b) && rbDay(b.lines[0].start) <= d30);
   const g = document.querySelector('.egrid'); if (g) { g.classList.add('e4'); g.children[1].insertAdjacentHTML('afterend', `<div class="ecard"><span>Deposits you're holding</span><b>${peso(deps.reduce((t, b) => t + (+(b.quote && b.quote.deposit) || 0), 0))}</b><small>${deps.length} active booking${deps.length === 1 ? '' : 's'} · not part of your earnings</small></div><div class="ecard"><span>Upcoming confirmed bookings</span><b>${peso(up.reduce((t, b) => t + Rules.gross(b), 0))}</b><small>Next 30 days · paid out the day after each ${rtOnly() ? 'activity starts' : 'check-in or pick-up'}</small></div>`); g.children[1].remove(); }
+}
+
+/* ---------- Rentals: a blocked vehicle is treated as out (rented outside the app), with Paid → Picked up → Returned → Complete ---------- */
+function rhNeedBlocks() { if (MP.blocks || MP._blkLoading) return; MP._blkLoading = true; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; MP._blkLoading = false; if (['home', 'bookings'].includes(MP.tab)) render(); }).catch(() => { MP._blkLoading = false; }); }
+const rhBlkAll = () => { const out = []; CAT.rentals.units.filter(u => u.bizId === MP.me.bizId).forEach(u => ((MP.blocks || {})[u.id] || []).filter(b => (b.type || 'rental') === 'rental').forEach(b => out.push({ u, b }))); return out; };
+const rhBlkOut = (b, td) => !b.returnedAt && !b.doneAt && (b.pickedAt || (b.start <= td && td < b.end));
+function rhBlkOutNow(id) { const td = PHT(); return ((MP.blocks || {})[id] || []).some(b => (b.type || 'rental') === 'rental' && rhBlkOut(b, td)); }
+const rhBlkState = b => b.doneAt ? 'Complete' : b.returnedAt ? 'Returned · to complete' : b.pickedAt ? 'Out · picked up' : b.start <= PHT() ? 'Out · blocked' : 'Blocked · coming up';
+function rhBlkSteps(b) { const st = [['Paid', b.paidAt, b.amount ? peso(b.amount) : ''], ['Picked up', b.pickedAt], ['Returned', b.returnedAt], ['Complete', b.doneAt]];
+  return st.map(([l, at, x]) => `<span class="blkst ${at ? 'ok' : ''}">${at ? ic('check', 12) : ''} ${l}${at ? ' · ' + esc(new Date(at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}${x ? ' · ' + x : ''}</span>`).join(''); }
+function rhBlkBtns(uid, b) { if (b.doneAt) return '<span class="hint">This block is complete.</span>'; const k = esc(uid + '|' + b.id), out = [];
+  if (!b.pickedAt) out.push(['picked', 'Mark picked up']); else if (!b.returnedAt) out.push(['returned', 'Mark returned']); else out.push(['completed', 'Complete']);
+  return out.map(([s, l]) => `<button class="btn sm" data-blks="${k}|${s}">${ic('arrow')} ${l}</button>`).join('') + (b.paidAt ? '' : `<button class="btn ghost sm" data-blks="${k}|paid">Mark paid</button>`); }
+function rhBlkCards() { const td = PHT(), L = rhBlkAll().filter(({ b }) => !b.doneAt && (b.end > td || b.pickedAt));
+  if (!L.length) return ''; L.sort((x, y) => x.b.start.localeCompare(y.b.start));
+  const out = L.filter(({ b }) => rhBlkOut(b, td) || b.returnedAt), soon = L.filter(x => out.indexOf(x) < 0);
+  const card = ({ u, b }) => `<div class="acard rbrow blkrow"><div class="rbmain"><span class="rkind blk">BLOCKED</span><b>${esc(u.name)}</b><span>${esc(b.note || 'Rented outside the app')} · ${esc(rcBlkRange(b, 'rental'))}</span><span class="hint">${esc(rhBlkState(b))}${b.paidAt ? ' · paid' + (b.amount ? ' ' + peso(b.amount) : '') : ' · not paid yet'}</span><div class="blksteps">${rhBlkSteps(b)}</div></div><div class="rbact">${rhBlkBtns(u.id, b)}</div></div>`;
+  return (out.length ? `<h3 class="secttl">Blocked rentals · out or to complete <span class="hint">${out.length}</span></h3><div class="rblist">${out.map(card).join('')}</div>` : '') + (soon.length ? `<h3 class="secttl">Blocked · coming up <span class="hint">${soon.length}</span></h3><div class="rblist">${soon.map(card).join('')}</div>` : ''); }
+function rhBlkWire(root) { (root || document).querySelectorAll('[data-blks]').forEach(x => x.onclick = () => { const [uid, bid, step] = x.dataset.blks.split('|'); rhBlkStep(uid, bid, step); }); }
+async function rhBlkStep(uid, bid, step) {
+  const go = async extra => { loading(true, 'Saving…'); try { const r = await api('mBlockStep', Object.assign({ token: MP.token, itemId: uid, id: bid, step }, extra || {})); MP.blocks = Object.assign({}, MP.blocks, { [uid]: r.blocks }); loading(false); closeSheet();
+      toast({ paid: 'Marked paid', picked: 'Marked picked up · the vehicle is out', returned: 'Marked returned · the vehicle is free again', completed: 'Block complete' }[step]); render(); if (MP.tab === 'calendar' && typeof rhBlkSide === 'function') rhBlkSide(uid + '|' + bid); } catch (e) { loading(false); toast(e.message); } };
+  if (step !== 'paid') return go();
+  openSheet(`<div class="sbody"><h2>Mark paid</h2><p class="meta" style="margin-top:4px">Record the payment for this blocked rental. It is kept with the block (not in your online earnings).</p>
+    <div class="row2 mt"><div class="field"><label>Amount received (₱, optional)</label><input id="bpA" type="number" min="0" step="any"></div><div class="field"><label>How they paid</label><select id="bpM"><option value="cash">Cash</option><option value="gcash">GCash to the shop</option><option value="bank">Bank transfer</option></select></div></div>
+    <button class="btn full mt" id="bpGo">Mark paid</button></div>`);
+  $('#bpGo').onclick = () => go({ amount: $('#bpA').value, method: $('#bpM').value });
 }
