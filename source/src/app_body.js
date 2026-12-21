@@ -56,6 +56,9 @@ function geoQuiet(done) {
     navigator.geolocation.getCurrentPosition(pos => { S.geo = { lat: pos.coords.latitude, lng: pos.coords.longitude }; keepGeo(); done && done(); }, () => { }, { maximumAge: 300000, timeout: 10000 }); }).catch(() => { });
 }
 const kmTxt = k => k < 1 ? Math.max(10, Math.round(k * 100) * 10) + ' m' : (k < 10 ? k.toFixed(1) : Math.round(k)) + ' km';
+/* restaurants nearest first when the customer's location is known (stores without a map pin go last); otherwise the usual order */
+function byNearest(L) { const g = myGeo(); if (!g) return L; const d = F => F.lat != null && F.lng != null ? Pricing.km(g.lat, g.lng, +F.lat, +F.lng) : Infinity;
+  return L.map((F, i) => [F, d(F), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); }
 function distHtml(F) {
   if (F.lat == null || F.lng == null) return `<span>${esc(F.town || '')}</span>`;
   const g = myGeo(); if (!g) return `<button type="button" class="shdist" onclick="getLocation(() => renderFood())">Show distance from you</button>`;
@@ -483,7 +486,7 @@ function renderAds() {
 }
 function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else { navTrack('page', 'food|' + id, k => { const [pv, ps] = k.split('|'); S.store = ps || null; S.cat = 'all'; go(pv, false); renderFood(); }); renderFood(); } window.scrollTo(0, 0); }
 function renderFood() {
-  const stores = Pricing.stores(CAT), here = stores.filter(f => inTown(townOf(f)));
+  const stores = byNearest(Pricing.stores(CAT)), here = stores.filter(f => inTown(townOf(f)));
   $('#homeFood').innerHTML = here.map(storeCard).join('') || emptyTown('restaurants');
   if (!myGeo() && here.length) geoQuiet(() => renderAll());
   setTxt('#hFood', here.length ? here.length + ' restaurant' + (here.length > 1 ? 's' : '') : '');
