@@ -439,7 +439,7 @@ input::placeholder,textarea::placeholder{color:#9aa0aa}
 .storecards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .scard{display:flex;gap:12px;align-items:center;text-align:left;background:#fffdfa;border:1px solid var(--marble-2);border-radius:var(--r);padding:12px;box-shadow:var(--sh);min-width:250px}
 .scard .sl{width:64px;height:64px;border-radius:14px;flex:none;display:grid;place-items:center;background:linear-gradient(150deg,var(--navy),#1f4a80);color:var(--sun);overflow:hidden}.scard .sl img{width:100%;height:100%;object-fit:cover}
-.scard b{display:block;color:var(--ink);font-size:16px}.scard span{display:block;font-size:12.5px;color:var(--mute)}.scard .pill{display:inline-block;margin-top:4px}
+.scard b{display:block;color:var(--ink);font-size:16px}.scard b.sdist{display:inline;font-size:inherit;color:var(--navy);font-family:inherit!important;font-weight:700!important}.scard span{display:block;font-size:12.5px;color:var(--mute)}.scard .pill{display:inline-block;margin-top:4px}
 .backlink{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--navy);margin-bottom:10px}
 .promo{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--sun);color:#fff;font-size:11px;font-weight:800}
 .was{text-decoration:line-through;color:var(--mute);font-weight:500;margin-right:4px}
@@ -2864,7 +2864,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261221001620';
+var BUILD_ID = '20261221003302';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7731,7 +7731,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261221001620';
+const APP_BUILD = '20261221003302';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -11144,7 +11144,7 @@ const snow = F => Pricing.storeNow(CAT, F), isOpenNow = F => snow(F).open, close
 const canOrder = F => isOpenNow(F) || Pricing.canPreorder(F);
 function storeCard(F) {
   const photo = F.photo || (F.items.find(i => i.photo) || {}).photo, n = F.items.filter(i => i.available).length;
-  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${(z => [z.priceRange ? '₱'.repeat(z.priceRange) : '', ...(z.cuisines || [])].filter(Boolean).join(' · '))(bizRec(F.bizId) || {}) || n + ' item' + (n === 1 ? '' : 's')} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</span></div></button>`;
+  return `<button class="scard" onclick="openStore('${esc(F.bizId)}')"><div class="sl">${photo ? `<img src="${esc(photo)}" alt="">` : ic('cup', 30)}</div><div><b>${bizLogo(F.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(F.bizId))}" alt="">` : ''}${esc(F.storeName)}</b><span>${(g => g && F.lat != null && F.lng != null ? `<b class="sdist">${kmTxt(Pricing.km(g.lat, g.lng, +F.lat, +F.lng))}</b> · ` : '')(myGeo())}${esc(townOf(F))}${F.hours ? ' · ' + esc(F.hours) : ''}</span><span>${(z => [z.priceRange ? '₱'.repeat(z.priceRange) : '', ...(z.cuisines || [])].filter(Boolean).join(' · '))(bizRec(F.bizId) || {}) || n + ' item' + (n === 1 ? '' : 's')} · ${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).join(' & ')}</span><span class="pill">${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</span></div></button>`;
 }
 /* ===== Ads carousel on the home screen (merchant ads approved by Tara Romblon) ===== */
 let ADS = [], adTimer = null;
@@ -11166,6 +11166,7 @@ function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food'
 function renderFood() {
   const stores = Pricing.stores(CAT), here = stores.filter(f => inTown(townOf(f)));
   $('#homeFood').innerHTML = here.map(storeCard).join('') || emptyTown('restaurants');
+  if (!myGeo() && here.length) geoQuiet(() => renderAll());
   setTxt('#hFood', here.length ? here.length + ' restaurant' + (here.length > 1 ? 's' : '') : '');
   const F = S.store ? storeOf(S.store) : null;
   if (!F) {
@@ -11173,6 +11174,7 @@ function renderFood() {
     $('#foodNotice').innerHTML = '';
     $('#storeHead').innerHTML = `<div class="sm ${(CAT.settings || {}).eatLogo ? 'haslogo' : ''}">${(CAT.settings || {}).eatLogo ? `<img src="${esc(CAT.settings.eatLogo)}" alt="">` : ic('cup', 28)}</div><div><h2>Where to eat</h2><p>Choose a restaurant to see its menu. Delivery and pick-up${S.town === 'all' ? ' across Romblon' : ' in ' + esc(locLabel())}.</p></div>`;
     $('#mcats').innerHTML = ''; $('#mcats').className = 'mcats'; $('#storeHead').className = 'storehead'; $('#msearch').innerHTML = ''; S.q = ''; S.qStore = null;
+    if (!myGeo()) geoQuiet(() => renderAll());
     $('#menu').className = 'menu'; $('#menu').innerHTML = `<div class="storecards">${(here.length ? here : stores).map(storeCard).join('')}</div>${!here.length && stores.length ? `<p class="hint mt">No restaurants in ${esc(locLabel())} yet. Showing all of Romblon.</p>` : ''}`;
     return;
   }
