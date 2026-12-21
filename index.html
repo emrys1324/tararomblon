@@ -168,7 +168,9 @@ section{padding:30px 0}
 .locring{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(232,116,59,.18);border:2px solid rgba(232,116,59,.7);pointer-events:none}
 .locbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.locbtns .btn{flex:1 1 140px;justify-content:center;text-decoration:none;padding:9px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.storehead .locbtns .btn{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
 .loch{display:flex;align-items:center;gap:6px;font-size:17px;margin:16px 0 4px}
-.shloc{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:8px 2px 0;color:var(--mute);font-size:13.5px;text-align:left}.shloc svg{flex:none;color:var(--coral-d)}.shloc span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shloc u{flex:none;color:var(--coral-d);font-weight:600}
+.shloc{display:flex;align-items:center;gap:6px;width:100%;padding:8px 2px 0;color:var(--mute);font-size:14px}.shloc svg{flex:none;color:var(--coral-d)}.shloc>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shloc button{background:none;border:0;padding:6px 0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}.shloc .shdist{flex:1;text-align:left;color:inherit}.shloc .shmap{flex:none;margin-left:auto;color:var(--coral-d)}
+.storehead .shloc{color:#e8eef7}.storehead .shloc b{color:#fff}.storehead .shloc svg,.storehead .shloc .shmap{color:#ffb98f}.storehead .locaddr{color:#fff}
 .shmore .locbox{margin-top:4px}
 .trip{background:#fff;border-radius:var(--r);padding:16px;box-shadow:var(--sh);margin-bottom:12px}
 .trip .th{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
@@ -2862,7 +2864,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261221001058';
+var BUILD_ID = '20261221001620';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7729,7 +7731,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261221001058';
+const APP_BUILD = '20261221001620';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -10718,7 +10720,27 @@ function getLocation(ok) {
   if (!navigator.geolocation) { locationHelp(2); return; }
   if (window.isSecureContext === false) { toast('Location needs a secure (https) page.'); locationHelp(2); return; }
   loading(true, 'Finding your location…');
-  navigator.geolocation.getCurrentPosition(pos => { loading(false); S.geo = { lat: pos.coords.latitude, lng: pos.coords.longitude }; ok(S.geo); }, e => { loading(false); locationHelp(e && e.code); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  navigator.geolocation.getCurrentPosition(pos => { loading(false); S.geo = { lat: pos.coords.latitude, lng: pos.coords.longitude }; keepGeo(); ok(S.geo); }, e => { loading(false); locationHelp(e && e.code); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+}
+/* The customer's location for "2.3 km away" on store pages: this visit's location, a recent one (kept on this phone for a day),
+   their saved Home place, or the phone's location when they have already allowed it (never prompts by itself). */
+function keepGeo() { try { if (S.geo) store('tr3_geo', { lat: S.geo.lat, lng: S.geo.lng, at: Date.now() }); } catch (e) { } }
+function myGeo() {
+  if (S.geo) return S.geo;
+  try { const g = store('tr3_geo'); if (g && g.lat != null && Date.now() - (g.at || 0) < 864e5) return (S.geo = { lat: +g.lat, lng: +g.lng }); } catch (e) { }
+  const A = (session && session.profile && session.profile.addresses) || [], h = A.find(a => /home/i.test(a.label || '')) || A[0];
+  return h && h.lat != null ? { lat: +h.lat, lng: +h.lng, label: h.label || 'your saved place' } : null;
+}
+function geoQuiet(done) {
+  if (S._geoQ || !navigator.geolocation || !navigator.permissions || !navigator.permissions.query) return; S._geoQ = true;
+  navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state !== 'granted') return;
+    navigator.geolocation.getCurrentPosition(pos => { S.geo = { lat: pos.coords.latitude, lng: pos.coords.longitude }; keepGeo(); done && done(); }, () => { }, { maximumAge: 300000, timeout: 10000 }); }).catch(() => { });
+}
+const kmTxt = k => k < 1 ? Math.max(10, Math.round(k * 100) * 10) + ' m' : (k < 10 ? k.toFixed(1) : Math.round(k)) + ' km';
+function distHtml(F) {
+  if (F.lat == null || F.lng == null) return `<span>${esc(F.town || '')}</span>`;
+  const g = myGeo(); if (!g) return `<button type="button" class="shdist" onclick="getLocation(() => renderFood())">Show distance from you</button>`;
+  return `<span><b>${kmTxt(Pricing.km(g.lat, g.lng, +F.lat, +F.lng))}</b> away${g.label ? ' from ' + esc(g.label) : ''}</span>`;
 }
 function nearestTown(g) { let best = null, d = 1e9; Object.entries(TOWN_GEO).forEach(([t, c]) => { const k = Pricing.km(g.lat, g.lng, c[0], c[1]); if (k < d) { d = k; best = t; } }); return { town: best, km: d }; }
 function useMyLocation() {
@@ -11160,8 +11182,9 @@ function renderFood() {
   $('#storeHead').innerHTML = `<div class="shrow"><button class="sm" type="button" onclick="S.store=null;renderFood()" title="All restaurants" aria-label="All restaurants">${logo ? `<img src="${esc(logo)}" alt="" style="object-fit:${bizLogo(F.bizId) ? 'contain;background:#fff' : 'cover'}">` : ic('cup', 20)}</button>
     <div class="shmid"><h2>${esc(F.storeName)}</h2><span class="shmeta"><b class="${isOpenNow(F) ? 'op' : 'cl'}">● ${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</b>${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).map(x => ' · ' + x).join('')}</span></div>
     <button class="shinfo" type="button" aria-expanded="${S.shOpen ? 'true' : 'false'}" aria-label="Store info" onclick="S.shOpen=!S.shOpen;renderFood()">${ic('info', 18)}</button></div>
-    ${F.address || F.lat != null ? `<button class="shloc" type="button" onclick="S.shOpen=!S.shOpen;renderFood()">${ic('pin', 14)} <span>${esc(F.address || 'Store location')}</span><u>${S.shOpen ? 'Hide map' : 'See map'}</u></button>` : ''}
-    ${S.shOpen ? `<div class="shmore">${F.lat != null ? locMap({ lat: F.lat, lng: F.lng }, { title: F.storeName + ' location' }) : ''}${F.hours ? `<p>${ic('clock', 13)} ${esc(F.hours)}</p>` : ''}<div>${R0.enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(R0.pesoPerPoint)}</span>` : ''}${S0.enabled ? `<span class="pill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : ''}</div></div>` : ''}`;
+    ${F.address || F.lat != null ? `<div class="shloc">${ic('pin', 14)} ${distHtml(F)}<button type="button" class="shmap" onclick="S.shOpen=!S.shOpen;renderFood()">${S.shOpen ? 'Hide map' : 'See map'}</button></div>` : ''}
+    ${S.shOpen ? `<div class="shmore">${F.lat != null ? locMap({ lat: F.lat, lng: F.lng }, { title: F.storeName + ' location', addr: F.address }) : F.address ? `<p>${ic('pin', 13)} ${esc(F.address)}</p>` : ''}${F.hours ? `<p>${ic('clock', 13)} ${esc(F.hours)}</p>` : ''}<div>${R0.enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(R0.pesoPerPoint)}</span>` : ''}${S0.enabled ? `<span class="pill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : ''}</div></div>` : ''}`;
+  if (!myGeo() && F.lat != null) geoQuiet(() => { if (currentView === 'food' && S.store === F.bizId) renderFood(); });
   const cats = F.categories.filter(c => F.items.some(i => i.catId === c.id));
   if (S.cat !== 'all' && !cats.some(c => c.id === S.cat)) S.cat = 'all';
   /* categories as a dropdown */
