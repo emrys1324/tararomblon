@@ -37,6 +37,7 @@ var Rules = {
     /* instant book: a paid stay is confirmed, no separate Accept step (bookings already marked Accepted keep it so they can move on) */
     if (b.kind === 'stay' && !b.request && pre[0] === 'Awaiting Payment' && b.status !== 'Accepted') pre = ['Awaiting Payment', 'Payment Confirmed'];
     if (b.kind === 'stay') return pre.concat(['Checked In', 'Checked Out', 'Payment Collected', 'Completed']);
+    if (b.kind === 'rental' && b.payPlan === 'walkin') return b.manual && b.manual.payMethod ? ['Payment Collected', 'Order Picked Up', 'Returned', 'Completed'] : ['Accepted', 'Payment Collected', 'Order Picked Up', 'Returned', 'Completed'];   /* booked in person by the shop */
     if (b.kind === 'rental' && b.payPlan === 'cash') return ['Requested', 'Awaiting Payment', 'Payment Collected', 'Order Picked Up', 'Returned', 'Completed'];   /* cash on pickup: the shop records the cash, then hands over */
     if (b.kind === 'rental') return pre.concat(['Order Picked Up', 'Returned', 'Payment Collected', 'Completed']);
     if (b.kind === 'tour') return pre.concat(['Checked In', 'Payment Collected', 'Completed']);

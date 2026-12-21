@@ -1699,3 +1699,4 @@ body:has(#ov.show){overflow:hidden}
 .ov.full .sfoot>div>.btn{flex:1}
 @media(max-width:640px){.savebar.show{flex-wrap:wrap}.savebar>span{flex:1 1 auto}.savebar>div[style]{flex:1 1 100%}.savebar>div[style] .btn{flex:1;white-space:nowrap}}
 .savebar>span{color:var(--ink);font-weight:600}
+.bfph{display:flex;align-items:center;gap:8px;border:1.5px dashed var(--line);border-radius:12px;padding:12px;cursor:pointer;color:var(--mute);font-size:14px;background:#fff}.bfph.on{border-style:solid;border-color:#2e8b57;color:#256b3a}

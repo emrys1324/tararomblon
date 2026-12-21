@@ -87,6 +87,41 @@
     var tok = Rules.rewardsOf(z).loyverse ? ((await secrets())['loyverse:' + z.id] || (z.id === 'pahuway' && env.loyverseToken) || '') : '';
     return { business: z, loyverseConnected: !!tok, loyverseAllowed: !!z.loyverseAllowed || z.id === 'pahuway', bank: (await payees())['biz:' + z.id] || null };
   };
+  /* Rentals: the Merchant Admin books a vehicle for a walk-in / phone customer. The booking is the same as an online one
+     (it blocks the calendar, shows in Bookings & handover, goes through pickup and return, and counts in earnings), with the
+     customer's details, driver's license and ID entered by the shop. */
+  A.mManualRental = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
+    var u = (cat.rentals.units || []).filter(function (x) { return x.id === p.itemId && x.bizId === who.bizId; })[0]; if (!u) err('Choose one of your vehicles.');
+    if (!u.active || u.state) err(u.name + ' is not live yet. Only approved, active vehicles can be booked.');
+    var re = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/; if (!re.test(String(p.start)) || !re.test(String(p.end))) err('Choose the pick-up and return date and time.');
+    var line = { uid: env.uuid().slice(0, 8), type: 'rental', itemId: u.id, start: p.start, end: p.end, helmets: Math.max(0, Math.floor(+p.helmets || 0)) };
+    var q = Pricing.booking(cat, [line]); var ql = q.lines && q.lines[0]; if (!ql || ql.error || !ql.ok) err((ql && ql.error) || q.error || 'Check the dates and times.');
+    var hit = (await busy()).filter(function (x) { return x.type === 'rental' && x.itemId === u.id && p.start < x.end && p.end > x.start; })[0];
+    if (hit) err(u.name + ' is already ' + (hit.blocked ? 'blocked' : 'booked') + ' from ' + String(hit.start).replace('T', ' ') + ' to ' + String(hit.end).replace('T', ' ') + '. Choose other times or another vehicle.');
+    var c = p.customer || {}, nm = str(c.name, 80), ph = Rules.mobile(c.phone), em = low(c.email || '');
+    if (nm.length < 2) err("Enter the customer's full name."); if (!ph) err("Enter the customer's mobile number (e.g. 0917 123 4567).");
+    if (em && !validEmail(em)) err('Check the email address, or leave it empty.');
+    if (!str(c.licenseNo, 40)) err("Enter the customer's driver's license number.");
+    if (!p.licensePhoto) err("Upload a photo of the customer's driver's license."); if (!p.idPhoto) err("Upload a photo of the customer's valid ID.");
+    var pay = p.payment || {}, paidNow = pay.mode === 'now', total = Rules.r2(+q.total || 0), method = ['cash', 'gcash', 'bank'].indexOf(pay.method) >= 0 ? pay.method : 'cash';
+    var amt = paidNow ? total : 0;   /* paid now = the full rental; otherwise it is collected in the pickup checklist, like an online balance */
+    var lic = (await env.files.save(p.licensePhoto, 'license-' + (em || ph), true)).id, idf = (await env.files.save(p.idPhoto, 'id-' + (em || ph), true)).id;
+    var created = now(), ref = newRef('TR'), mlabel = { cash: 'cash', gcash: 'GCash to the shop', bank: 'bank transfer to the shop' }[method];
+    var b = { id: ref, ref: ref, group: newRef('G'), kind: 'rental', bizId: who.bizId, lines: q.lines, quote: q, payMethod: 'pickup', payPlan: 'walkin', dueNow: amt, manual: { by: who.name || who.email, byEmail: who.email, at: created, payMethod: paidNow ? method : '' },
+      created: created, updated: created, email: em, customer: { name: nm, phone: ph, address: str(c.address, 160), licenseNo: str(c.licenseNo, 40), licenseExpiry: str(c.licenseExpiry, 20) }, notes: str(p.notes, 500),
+      status: paidNow ? 'Payment Collected' : 'Accepted', payStatus: paidNow ? 'Paid' : 'Unpaid', fee: Rules.feeFor(z, Rules.gross({ quote: q, kind: 'rental' })), discount: 0,
+      idFile: idf, licenseFile: lic, proofFile: '', rider: '', riderAccepted: false, history: [] };
+    if (paidNow) b.cashCollected = { amount: amt, expected: total, by: who.name || who.email, role: who.role, at: created, method: method };
+    if (cat.business && cat.business.rentalTerms) b.rentalTerms = { acceptedAt: created, clientAt: created, text: cat.business.rentalTerms, inPerson: true };
+    policySnap(cat, b, created);
+    b.history.push({ at: created, status: b.status, by: who.name || who.email, role: who.role, note: 'Booked in person by ' + (who.name || who.email) + (paidNow ? ' · P' + amt + ' paid by ' + mlabel : ' · to be paid at pickup') });
+    await env.db.put(T.book, b);
+    await audit(who, 'booking.manual', { kind: 'booking', id: ref, name: u.name }, nm + ' · ' + p.start + ' to ' + p.end + (paidNow ? ' · P' + amt + ' ' + method : ' · unpaid'));
+    await event('new', 'Walk-in booking ' + ref + ' for ' + u.name + ' (' + nm + '), booked by ' + (who.name || who.email), ['biz:' + who.bizId, 'super'].concat(em ? ['cust:' + em] : []), ref, who.bizId,
+      em ? ['cust:' + em] : [], em ? 'Your rental booking ' + ref + ' - ' + z.name : '', em ? 'Hi ' + nm.split(' ')[0] + ',\n\n' + z.name + ' booked this rental for you:\n\n' + summary(b) + '\n\n' + (paidNow ? 'Paid: P' + amt + ' (' + mlabel + ').' : 'To pay: P' + total + ' at the shop at pick-up.') + ((+q.deposit || 0) ? '\nRefundable security deposit: P' + q.deposit + ', paid at pick-up.' : '') + '\n\nYou can follow it in the Tara Romblon app (My Bookings) if you sign in with this email.' : '', who.email);
+    return { booking: b };
+  };
   A.mSaveStore = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId), f = p.fields || {}; if (!z) err('Business not found.');
     if (!str(f.name)) err('Business name is required.');
