@@ -59,6 +59,14 @@ const kmTxt = k => k < 1 ? Math.max(10, Math.round(k * 100) * 10) + ' m' : (k < 
 /* restaurants nearest first when the customer's location is known (stores without a map pin go last); otherwise the usual order */
 function byNearest(L) { const g = myGeo(); if (!g) return L; const d = F => F.lat != null && F.lng != null ? Pricing.km(g.lat, g.lng, +F.lat, +F.lng) : Infinity;
   return L.map((F, i) => [F, d(F), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); }
+/* distance on stay and rental cards: a stay that shares its exact spot only after booking shows a rounded "about 3 km" from its general area */
+function cardKm(g0, approx) {
+  const g = myGeo(); if (!g || !g0 || g0.lat == null || g0.lng == null) return '';
+  const lat = approx ? Math.round(+g0.lat * 100) / 100 : +g0.lat, lng = approx ? Math.round(+g0.lng * 100) / 100 : +g0.lng, k = Pricing.km(g.lat, g.lng, lat, lng);
+  return approx ? 'about ' + Math.max(1, Math.round(k)) + ' km' : kmTxt(k);
+}
+const stayGeo = st => { const P = st.place || {}; return P.lat != null ? [P, P.exactAfterBooking !== false] : [(bizRec(st.bizId) || {}).storeAt, false]; };
+const rideGeo = u => { const id = u.bizId || 'baybayin'; return Pricing.rentalSpots(CAT, id).pickupAt || (bizRec(id) || {}).storeAt; };
 function distHtml(F) {
   if (F.lat == null || F.lng == null) return `<span>${esc(F.town || '')}</span>`;
   const g = myGeo(); if (!g) return `<button type="button" class="shdist" onclick="getLocation(() => renderFood())">Show distance from you</button>`;
@@ -204,7 +212,7 @@ function stayCard(st) {
   const n = Pricing.dayNum(S.sOut) - Pricing.dayNum(S.sIn);
   const ph = Pricing.stayPhotos(st);
   return `<button class="card" onclick="openStay('${st.id}')"><div class="thumb">${(ph[0] ? photoOr(ph[0]) : sceneArt('beach'))}${ph.length > 1 ? `<span class="phcount">${ic('cal', 12)} ${ph.length} photos</span>` : ''}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked on your dates'}</span></div>
-  <div class="cbody"><span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h3>${esc(st.name)}</h3>${isLive('stays') ? rateTag(st) : ''}<span class="meta">${ic('pin', 14)} ${esc(townOf(st))} · up to ${st.maxGuests} guests</span>${Policy.badge('stay', stayPol(st)) === 'Free cancellation' ? '<span class="pbadge ok">Free cancellation</span>' : ''}
+  <div class="cbody"><span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h3>${esc(st.name)}</h3>${isLive('stays') ? rateTag(st) : ''}<span class="meta">${ic('pin', 14)} ${(d => d ? `<b class="sdist">${d}</b> · ` : '')(cardKm(...stayGeo(st)))}${esc(townOf(st))} · up to ${st.maxGuests} guests</span>${Policy.badge('stay', stayPol(st)) === 'Free cancellation' ? '<span class="pbadge ok">Free cancellation</span>' : ''}
   <div class="price">${Pricing.promo(st) ? `<span class="was">${peso(st.rate)}</span>` : ''}<b>${peso(Pricing.off(st.rate, Pricing.promo(st)))}</b> / night${Pricing.promo(st) ? `<span class="promo">-${Pricing.promo(st)}%</span>` : ''}${n > 1 ? ` · ${peso(Pricing.off(st.rate * n, Pricing.promo(st)))} for ${n} nights` : ''}</div></div></button>`;
 }
 /* Stays and Things to do are "coming soon" until a Super Admin opens them (Settings) */
@@ -217,7 +225,7 @@ function renderSoon() {
   const sh = $('#v-stays .shead'); if (sh) sh.style.display = isLive('stays') ? '' : 'none';
 }
 function renderStays() {
-  renderSoon();
+  renderSoon(); if (!myGeo()) geoQuiet(() => renderAll());
   if (!isLive('stays')) { $('#staysGrid').innerHTML = soonBlock('home', 'Stays are coming soon', 'Beach houses, resorts and homestays across Romblon, bookable right here. Meanwhile, order food or rent a vehicle.'); $('#homeStays').innerHTML = ''; setTxt('#hStays', ''); return; }
   if ($('#stayGate')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
   const list = CAT.stays.filter(s => s.active && inTown(townOf(s)));
@@ -354,7 +362,7 @@ function rideCard(u) {
   const free = !isBusy('rental', u.id, rStart(), rEnd());
   const q = Pricing.rental(CAT, { itemId: u.id, start: rStart(), end: rEnd(), helmets: 1 });
   return `<button class="card" onclick="openRide('${u.id}')"><div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride'))}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked for these times'}</span></div>
-  <div class="cbody"><span class="brandl">${bizTag(u.bizId || 'baybayin')} · ${esc(townOf(u))}</span><h3>${esc(u.name)}</h3><span class="meta">${esc(u.desc)}</span>
+  <div class="cbody"><span class="brandl">${bizTag(u.bizId || 'baybayin')} · ${esc(townOf(u))}</span><h3>${esc(u.name)}</h3>${(d => d ? `<span class="meta">${ic('pin', 14)} <b class="sdist">${d}</b> to pick-up</span>` : '')(cardKm(rideGeo(u)))}<span class="meta">${esc(u.desc)}</span>
   <span class="meta">${peso(u.hourlyRate)}/extra hour · ${peso(u.deposit)} deposit</span>
   <div class="price">${Pricing.promo(u) ? `<span class="was">${peso(u.dailyRate)}</span>` : ''}<b>${peso(Pricing.off(u.dailyRate, Pricing.promo(u)))}</b> / 24 hrs${Pricing.promo(u) ? `<span class="promo">-${Pricing.promo(u)}%</span>` : ''}${q.ok ? ` · ${peso(Pricing.off(q.base + q.extra, Pricing.promo(u)))} for your dates` : ''}</div></div></button>`;
 }
@@ -369,6 +377,7 @@ function rentGateHtml(compact, kind) {
   return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to ${what}</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that match are approved in seconds.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();${redo}})">${ic('upload', 15)} Upload my ID</button></div></div>`;
 }
 function renderRides() {
+  if (!myGeo()) geoQuiet(() => renderAll());
   const list = CAT.rentals.units.filter(u => u.active && inTown(townOf(u)));
   if ($('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
   $('#ridesGrid').innerHTML = list.map(rideCard).join('') || emptyTown('vehicle rentals');
