@@ -743,6 +743,22 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .obup{margin-top:4px}.okc{color:#2e8b57;margin-left:8px}
 .obrow{display:flex;gap:6px;margin-top:8px;align-items:center}.obrow input{flex:1;min-width:0}.obrow input[data-or$='|name']{flex:2}
 .obnav{display:flex;justify-content:space-between;gap:10px;margin:16px 0 30px}.obnav .btn{min-width:120px}
+.obsteps em{font-style:normal}
+/* Phones: forms in one column, rider pages sized for the screen */
+@media(max-width:560px){
+  .agrid{grid-template-columns:minmax(0,1fr)}
+  .obsteps{gap:4px;overflow:visible;flex-wrap:nowrap}.obsteps button{padding:5px;min-width:0}.obsteps button:not(.on) em{display:none}.obsteps button.on{flex:1 1 auto;padding-right:12px}.obsteps button.on em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .obnav .btn{flex:1;min-width:0}
+  html .hours .hrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);row-gap:4px;padding:8px 0}html .hours .hrow>.tog{grid-column:1/-1}html .hours .hrow>span{text-align:center}
+  .btable.rcards,.btable.rcards tbody{display:block;min-width:0!important}.btable.rcards tr:first-child{display:none}
+  .btable.rcards tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff}
+  .btable.rcards td{display:flex;flex-direction:column;border:0;padding:3px 0;font-size:13.5px;min-width:0;overflow-wrap:anywhere}
+  .btable.rcards td::before{content:attr(data-l);font-size:11.5px;color:var(--mute);font-weight:600}
+  .btable.rcards td[data-l=Ref]{font-weight:700;color:var(--navy)}.btable.rcards td[data-l="Delivered to"]{grid-column:1/-1}
+  .btable.rcards tr.none{display:block}.btable.rcards tr.none td::before{content:none}
+  .savebar>.btn,.savebar>button{flex:1 1 auto}
+  #who .link{padding:10px 2px;margin:-10px 0}
+}
 .obwait{text-align:center}.obwait .chk{text-align:left}
 .obrow input{border:1.5px solid var(--line);border-radius:10px;padding:10px 10px;background:#fff;font:inherit;font-size:15px}.obrow input:focus{outline:none;border-color:var(--navy)}.obrow input[type=number]{max-width:96px}
 .rstowns{display:flex;flex-wrap:wrap;gap:6px}.rstowns label{padding:6px 10px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-size:14px;display:inline-flex;gap:6px;align-items:center}.rstowns input{width:auto!important}
@@ -2702,7 +2718,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261221000131';
+var BUILD_ID = '20261221001058';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7569,7 +7585,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261221000131';
+const APP_BUILD = '20261221001058';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8398,8 +8414,8 @@ function vEarn() {
     <div class="kpis"><div class="kpi"><span>Completed deliveries</span><b>${done.length}</b><small>${(() => { const st = Pricing.stores(CAT); if (st.length && st.every(f => f.matrixFees)) return 'Your fee is shown on each request'; const R = Pricing.deliveryRule(CAT); return peso(R.baseFee) + ' within ' + R.freeKm + ' km · ' + peso(R.perKm) + '/km after'; })()}</small></div><div class="kpi"><span>Delivery earnings</span><b>${peso(earned)}</b><small>your delivery fees only · COD cash not included</small></div>
       <div class="kpi"><span>COD cash collected</span><b>${peso(cash)}</b><small>customers' payments, not your earnings</small></div>
       <div class="kpi warnk"><span>${net >= 0 ? 'Due to you' : 'You owe Tara Romblon'}</span><b>${peso(Math.abs(net))}</b><small>${held ? 'earnings ' + peso(Rules.r2(net + held)) + ' − COD cash you hold ' + peso(held) + ' · ' : ''}${hpOpen().length ? peso(hpOpen().reduce((t, x) => t + x.amount, 0)) + ' on the way · ' : ''}settled every ${payDays()} days · next ${nextPayout()}</small></div></div>
-    <div class="acard"><h3>Breakdown</h3><div class="tscroll"><table class="btable"><tr><th>Ref</th><th>Date</th><th>Store</th><th>Delivered to</th><th>Distance</th><th>Customer paid</th><th>Incentive</th><th>You earn</th><th>COD collected</th><th>Paid out</th></tr>
-      ${done.map(b => `<tr><td>${esc(b.ref)}</td><td>${dt(b.updated || b.created)}</td><td>${esc(bizName(b.bizId))}</td><td>${esc(b.landmark || b.customer.address)}</td><td>${b.quote.km != null ? b.quote.km + ' km' : '-'}</td><td>${peso(b.quote.deliveryFee)}</td><td>${peso(Math.max(0, Rules.r2(fee(b) - (+b.quote.deliveryFee || 0) - (+b.quote.storeDeliveryShare || 0))))}</td><td><b>${peso(fee(b))}</b></td><td>${b.payMethod === 'cod' ? peso(Rules.payable(b)) : '-'}</td><td>${b.riderPaidAt ? fmtD(dayOf(b.riderPaidAt)) : hpOnWay(b.ref) ? '<b class="hpchip">On the way</b>' : 'Unpaid'}</td></tr>`).join('') || '<tr><td colspan="10">No completed deliveries in this period.</td></tr>'}</table></div></div>`;
+    <div class="acard"><h3>Breakdown</h3><div class="tscroll"><table class="btable rcards"><tr><th>Ref</th><th>Date</th><th>Store</th><th>Delivered to</th><th>Distance</th><th>Customer paid</th><th>Incentive</th><th>You earn</th><th>COD collected</th><th>Paid out</th></tr>
+      ${done.map(b => `<tr><td data-l="Ref">${esc(b.ref)}</td><td data-l="Date">${dt(b.updated || b.created)}</td><td data-l="Store">${esc(bizName(b.bizId))}</td><td data-l="Delivered to">${esc(b.landmark || b.customer.address)}</td><td data-l="Distance">${b.quote.km != null ? b.quote.km + ' km' : '-'}</td><td data-l="Customer paid">${peso(b.quote.deliveryFee)}</td><td data-l="Incentive">${peso(Math.max(0, Rules.r2(fee(b) - (+b.quote.deliveryFee || 0) - (+b.quote.storeDeliveryShare || 0))))}</td><td data-l="You earn"><b>${peso(fee(b))}</b></td><td data-l="COD collected">${b.payMethod === 'cod' ? peso(Rules.payable(b)) : '-'}</td><td data-l="Paid out">${b.riderPaidAt ? fmtD(dayOf(b.riderPaidAt)) : hpOnWay(b.ref) ? '<b class="hpchip">On the way</b>' : 'Unpaid'}</td></tr>`).join('') || '<tr class="none"><td colspan="10">No completed deliveries in this period.</td></tr>'}</table></div></div>`;
 }
 function vMsgs() {
   const cu = RP.threads.filter(t => t.with === 'customer'), st = RP.threads.filter(t => t.with === 'merchant');
@@ -8463,7 +8479,7 @@ function rsRender() {
       <p class="hint mt">Tara Romblon checks your details and driver's license within 3 working days and emails you when you can start.</p>
       <label class="check mt"><input type="checkbox" id="rsAgree"><span>I confirm the details are true, and I agree that Tara Romblon may verify my driver's license and process this information to review my application. I have read the <a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a> and allow Tara Romblon to collect and use my personal information, including my location while delivering.</span></label></div>`;
   $('#root').innerHTML = `<div class="obhead"><h2>Become a delivery rider</h2><p class="meta">Earn from every delivery and choose when you work. Your answers are kept on this phone until you send them.</p>
-    <div class="obsteps">${RS_STEPS.map((x, i) => `<button type="button" class="${i === RS.step ? 'on' : ''} ${i < RS.step ? 'done' : ''}" data-rss="${i}"><span>${i < RS.step ? ic('check', 13) : i + 1}</span>${x[2]}</button>`).join('')}</div></div>
+    <div class="obsteps">${RS_STEPS.map((x, i) => `<button type="button" class="${i === RS.step ? 'on' : ''} ${i < RS.step ? 'done' : ''}" data-rss="${i}"><span>${i < RS.step ? ic('check', 13) : i + 1}</span><em>${x[2]}</em></button>`).join('')}</div></div>
     ${body}<div class="err" id="rsErr2"></div><div class="obnav"><button class="btn ghost" id="rsPrev">${RS.step ? 'Back' : 'Sign in instead'}</button><button class="btn" id="rsNext">${k === 'review' ? 'Send application' : 'Continue'}</button></div>`;
   const grab = () => document.querySelectorAll('[data-rs]').forEach(i => { RS.d[i.dataset.rs] = i.value.trim(); });
   const licIn = $('#rsLic'); if (licIn) licIn.onchange = async () => { if (licIn.files[0]) { RS.lic = await resizeImage(licIn.files[0], 1600); grab(); rsRender(); } };

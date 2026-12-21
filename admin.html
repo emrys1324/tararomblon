@@ -743,6 +743,22 @@ html,body{max-width:100%;overflow-x:clip}img,video,iframe,canvas,svg{max-width:1
 .obup{margin-top:4px}.okc{color:#2e8b57;margin-left:8px}
 .obrow{display:flex;gap:6px;margin-top:8px;align-items:center}.obrow input{flex:1;min-width:0}.obrow input[data-or$='|name']{flex:2}
 .obnav{display:flex;justify-content:space-between;gap:10px;margin:16px 0 30px}.obnav .btn{min-width:120px}
+.obsteps em{font-style:normal}
+/* Phones: forms in one column, rider pages sized for the screen */
+@media(max-width:560px){
+  .agrid{grid-template-columns:minmax(0,1fr)}
+  .obsteps{gap:4px;overflow:visible;flex-wrap:nowrap}.obsteps button{padding:5px;min-width:0}.obsteps button:not(.on) em{display:none}.obsteps button.on{flex:1 1 auto;padding-right:12px}.obsteps button.on em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .obnav .btn{flex:1;min-width:0}
+  html .hours .hrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);row-gap:4px;padding:8px 0}html .hours .hrow>.tog{grid-column:1/-1}html .hours .hrow>span{text-align:center}
+  .btable.rcards,.btable.rcards tbody{display:block;min-width:0!important}.btable.rcards tr:first-child{display:none}
+  .btable.rcards tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff}
+  .btable.rcards td{display:flex;flex-direction:column;border:0;padding:3px 0;font-size:13.5px;min-width:0;overflow-wrap:anywhere}
+  .btable.rcards td::before{content:attr(data-l);font-size:11.5px;color:var(--mute);font-weight:600}
+  .btable.rcards td[data-l=Ref]{font-weight:700;color:var(--navy)}.btable.rcards td[data-l="Delivered to"]{grid-column:1/-1}
+  .btable.rcards tr.none{display:block}.btable.rcards tr.none td::before{content:none}
+  .savebar>.btn,.savebar>button{flex:1 1 auto}
+  #who .link{padding:10px 2px;margin:-10px 0}
+}
 .obwait{text-align:center}.obwait .chk{text-align:left}
 .obrow input{border:1.5px solid var(--line);border-radius:10px;padding:10px 10px;background:#fff;font:inherit;font-size:15px}.obrow input:focus{outline:none;border-color:var(--navy)}.obrow input[type=number]{max-width:96px}
 .rstowns{display:flex;flex-wrap:wrap;gap:6px}.rstowns label{padding:6px 10px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font-size:14px;display:inline-flex;gap:6px;align-items:center}.rstowns input{width:auto!important}
@@ -2702,7 +2718,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261221000131';
+var BUILD_ID = '20261221001058';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7569,7 +7585,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261221000131';
+const APP_BUILD = '20261221001058';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
