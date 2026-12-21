@@ -39,7 +39,7 @@ function actionLabel(b, s) {
   if (b && b.status === 'Requested' && s === 'Awaiting Payment') return 'Approve request';
   if (b && b.status === 'Requested' && s === 'Rejected') return 'Reject';
   return ({ 'Accepted': 'Accept', 'Payment Confirmed': 'Confirm payment', 'Preparing': 'Start preparing', 'Ready for Pick-up': b.fulfillment === 'delivery' ? 'Ready for rider pick-up' : 'Ready for pick-up', 'Out for Delivery': 'Out for delivery', 'Rider Arrived': 'Arrived at customer',
-    'Delivered': 'Mark delivered', 'Payment Collected': b.kind === 'food' ? 'Payment collected' : 'Mark balance paid' + (Rules.balanceDue(b) > 0 ? ' · ' + peso(Rules.balanceDue(b)) : ''), 'Completed': 'Complete', 'Checked In': 'Check in guest', 'Checked Out': 'Check out guest',
+    'Delivered': 'Mark delivered', 'Payment Collected': Rules.cashPickup(b) ? 'Cash received · ' + peso(Rules.payable(b)) : b.kind === 'food' ? 'Payment collected' : 'Mark balance paid' + (Rules.balanceDue(b) > 0 ? ' · ' + peso(Rules.balanceDue(b)) : ''), 'Completed': 'Complete', 'Checked In': 'Check in guest', 'Checked Out': 'Check out guest',
     'Order Picked Up': b.kind === 'rental' ? 'Scooter picked up' : 'Customer picked up', 'Returned': 'Scooter returned', 'Rejected': 'Reject', 'Cancelled': 'Cancel', 'Refunded': 'Refund', 'Expired': 'Expire',
     'New': 'Set as New', 'Awaiting Payment': 'Set Awaiting Payment' })[s] || s;
 }
@@ -50,6 +50,7 @@ function statusActions(b, actor) {
   const side = allowed.filter(s => s !== main && (!isAdmin ? true : s === 'Rejected' && ['New', 'Payment Confirmed', 'Requested'].indexOf(b.status) >= 0));
   const flow = Rules.flow(b), others = isAdmin ? allowed.filter(s => s !== main && side.indexOf(s) < 0) : [];
   let h = `<div class="sact">`;
+  if (Rules.cashPickup(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} ${b.status === 'Requested' ? 'Cash on pickup: after you approve, the renter has 1 hour to pay ' + peso(Rules.payable(b)) + ' cash at your shop.' : 'Cash on pickup: the renter pays ' + peso(Rules.payable(b)) + ' at your shop by ' + new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '. Unpaid after that, the request is cancelled automatically.'}</span>`;
   if (b.payMethod === 'online' && b.status === 'Awaiting Payment' && actor.role !== 'super' && actor.role !== 'customer') h += `<span class="hint">${ic('clock', 14)} Waiting for HitPay to confirm payment. It updates on its own.</span>`;
   if (main) h += `<button class="btn sbtn" data-ss="${esc(b.ref)}" data-st="${esc(main)}">${ic('arrow')} ${esc(actionLabel(b, main))}</button>`;
   side.forEach(s => h += `<button class="btn ghost sbtn ${Rules.EXCEPTIONS.indexOf(s) >= 0 ? 'danger' : ''}" data-ss="${esc(b.ref)}" data-st="${esc(s)}">${esc(actionLabel(b, s))}</button>`);
@@ -313,7 +314,7 @@ const Chat = {
       add(M, 'Balance at pick-up', `Hi ${first}, a reminder: the balance of ${balTxt} for ${ref} is paid at pick-up, plus the refundable security deposit.`, !!balTxt);
     }
     if (kind === 'tour') add(M, 'Activity reminder', `Hi ${first}, a friendly reminder: your activity ${ref} is on ${start}. Please arrive 15 minutes early at the meeting point.`, !!start);
-    if (B && B.status === 'Awaiting Payment') add(M, 'Payment reminder', `Hi ${first}, your booking ${ref} is approved! Please pay in the app (My Bookings \u2192 Pay)${due ? ' by ' + due : ''} to confirm it.`);
+    if (B && B.status === 'Awaiting Payment') add(M, 'Payment reminder', Rules.cashPickup(B) ? `Hi ${first}, your rental ${ref} is approved! Please come to the shop and pay ${peso(Rules.payable(B))} in cash${due ? ' by ' + due : ' within 1 hour'}, or the request is cancelled automatically.` : `Hi ${first}, your booking ${ref} is approved! Please pay in the app (My Bookings \u2192 Pay)${due ? ' by ' + due : ''} to confirm it.`);
     if (kind === 'stay' || kind === 'rental' || kind === 'tour') add(M, 'Bad weather notice', `Hi ${first}, because of the weather advisory, you can move ${ref} to another date for free, or cancel for a full refund, in the app under My Bookings.`);
     if (B && /Completed|Delivered|Checked Out|Returned/.test(B.status || '')) add(M, 'Thank you & review', `Hi ${first}, thank you for choosing ${biz}! If you enjoyed it, we'd love a review in the app. Salamat!`);
     return { R, M };

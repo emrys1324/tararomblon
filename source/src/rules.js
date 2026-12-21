@@ -37,6 +37,7 @@ var Rules = {
     /* instant book: a paid stay is confirmed, no separate Accept step (bookings already marked Accepted keep it so they can move on) */
     if (b.kind === 'stay' && !b.request && pre[0] === 'Awaiting Payment' && b.status !== 'Accepted') pre = ['Awaiting Payment', 'Payment Confirmed'];
     if (b.kind === 'stay') return pre.concat(['Checked In', 'Checked Out', 'Payment Collected', 'Completed']);
+    if (b.kind === 'rental' && b.payPlan === 'cash') return ['Requested', 'Awaiting Payment', 'Payment Collected', 'Order Picked Up', 'Returned', 'Completed'];   /* cash on pickup: the shop records the cash, then hands over */
     if (b.kind === 'rental') return pre.concat(['Order Picked Up', 'Returned', 'Payment Collected', 'Completed']);
     if (b.kind === 'tour') return pre.concat(['Checked In', 'Payment Collected', 'Completed']);
     if (b.fulfillment === 'delivery' && b.dispatch) pre = b.payMethod === 'online' || b.payMethod === 'transfer' ? ['Awaiting Payment', 'Finding Rider', 'Payment Confirmed', 'Accepted'] : ['Finding Rider', 'New', 'Accepted'];
@@ -132,12 +133,16 @@ var Rules = {
     var v = r.type === 'fixed' ? +r.value || 0 : Math.round(t * (r.type === 'percent' && +r.value > 0 ? +r.value : pct) / 100);
     return Math.max(0, Math.min(t, Math.round(v * 100) / 100));
   },
+  CASH_PICKUP_MIN: 60,
+  cashPickup: function (b) { return !!b && b.kind === 'rental' && b.payPlan === 'cash'; },
   rentalPlans: function (z, total, deposit, cat) {
     var r = (z && z.rentalDown) || {}, down = Rules.rentalDown(z, total, cat), dep = +deposit || 0, t = +total || 0;
     var lbl = r.type === 'fixed' ? 'Partial payment' : 'Partial payment (' + (r.type === 'percent' && +r.value > 0 ? +r.value : +((cat && cat.business) || {}).downpaymentPct || 50) + '%)';
     var out = [];
     if (down > 0 && down < t) out.push({ id: 'partial', label: lbl, now: down, later: Rules.r2(t - down), depositNow: 0 });
     out.push({ id: 'full', label: 'Full amount', now: t, later: 0, depositNow: 0 });
+    /* cash on pickup: nothing online; after the shop approves, the renter has CASH_PICKUP_MIN minutes to pay the rental in cash at the shop, or the request is cancelled automatically */
+    out.push({ id: 'cash', label: 'Cash on pickup', now: 0, later: t, depositNow: 0, cash: true });
     /* security deposits are always paid in the store (at pick-up / check-in / on the day), never online */
     return out;
   },
