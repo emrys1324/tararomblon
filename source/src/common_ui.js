@@ -380,7 +380,11 @@ function placeSearch(boxId, opts) {
           list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; list.innerHTML = ''; q.value = f.name; pick({ name: f.name, address: f.label, lat: f.lat, lng: f.lng }); });
         } catch (e) { if (my === seq) list.innerHTML = '<div class="hint" style="padding:8px">Address search is unavailable right now. Type the location in the box below instead.</div>'; } }, 350); };
     if (initial) { q.value = initial; q.oninput(); } };
-  if (!(window.MAPCFG && MAPCFG.key)) return osm();
+  if (!(window.MAPCFG && MAPCFG.key)) {   /* Google settings not loaded yet (they come with the catalog): use the free search now, switch to Google when they arrive */
+    osm(); let n = 0; const w = setInterval(() => { const q = box.querySelector('.osmsearch input');
+      if (!document.body.contains(box) || !q || ++n > 40) return clearInterval(w);
+      if (window.MAPCFG && MAPCFG.key && !q.value && document.activeElement !== q) { clearInterval(w); placeSearch(boxId, opts); } }, 300);
+    return; }
   let done = false; const toOsm = (kind, msg, text) => { if (done) return; done = true; mapIssue(kind, msg); osm(text); };
   window.gm_authFailure = () => toOsm('google-key', 'Google Maps rejected the key on ' + location.host);
   loadGoogle().then(async () => {

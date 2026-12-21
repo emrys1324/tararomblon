@@ -97,7 +97,9 @@
     if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
     if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
     var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
-    if (f.storeAt !== undefined) z.storeAt = geo(f.storeAt);   /* stays, rentals, things to do: the store's map pin customers see */
+    if (f.storeAt !== undefined) { var sg = geo(f.storeAt); if (sg && !(sg.lat > 11.5 && sg.lat < 13.2 && sg.lng > 121.6 && sg.lng < 122.9)) err('The map pin must be in Romblon.');
+      var fd = (cat.foods || []).find(function (x) { return x.bizId === z.id; });   /* food: the store pin is also where delivery fees are measured from */
+      if (fd) { if (sg) { fd.lat = sg.lat; fd.lng = sg.lng; z.storeAt = sg; } } else z.storeAt = sg; }
     if (f.rentalPickupAt !== undefined) z.rentalPickupAt = geo(f.rentalPickupAt);
     if (f.rentalReturnAt !== undefined) z.rentalReturnAt = geo(f.rentalReturnAt);
     if (f.hours) { z.hours = {}; DAYS.forEach(function (d) { var h = f.hours[d] || {}; z.hours[d] = { closed: !!h.closed, open: /^\d{2}:\d{2}$/.test(h.open) ? h.open : '08:00', close: /^\d{2}:\d{2}$/.test(h.close) ? h.close : '20:00' };
