@@ -2864,7 +2864,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261221004606';
+var BUILD_ID = '20261221004757';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7731,7 +7731,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261221004606';
+const APP_BUILD = '20261221004757';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -10750,6 +10750,8 @@ function cardKm(g0, approx) {
   return approx ? 'about ' + Math.max(1, Math.round(k)) + ' km' : kmTxt(k);
 }
 const stayGeo = st => { const P = st.place || {}; return P.lat != null ? [P, P.exactAfterBooking !== false] : [(bizRec(st.bizId) || {}).storeAt, false]; };
+/* things to do: the meeting point (or the operator's store pin); none for pick-up-only activities */
+const tourGeo = t => { const M = t.meeting || {}; if (M.mode === 'pickup') return null; const P = M.point || {}; return P.lat != null ? P : t.meetAt || (bizRec(t.bizId) || {}).storeAt || null; };
 const rideGeo = u => { const id = u.bizId || 'baybayin'; return Pricing.rentalSpots(CAT, id).pickupAt || (bizRec(id) || {}).storeAt; };
 function distHtml(F) {
   if (F.lat == null || F.lng == null) return `<span>${esc(F.town || '')}</span>`;
@@ -11338,14 +11340,15 @@ function pairSheet(it, F) {
 function tourCard(t) {
   const pr = Pricing.promo(t);
   return `<button class="card" onclick="openTour('${t.id}')"><div class="thumb">${t.photo ? photoOr(t.photo) : sceneArt(t.category === 'service' ? 'group' : 'boat')}</div>
-  <div class="cbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3>${rateTag(t)}<span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
+  <div class="cbody"><span class="brandl">${bizTag(t.bizId)} · ${esc(townOf(t))}</span><h3>${esc(t.name)}</h3>${rateTag(t)}${(d => d ? `<span class="meta">${ic('pin', 14)} <b class="sdist">${d}</b> to the meeting point</span>` : '')(cardKm(tourGeo(t)))}<span class="meta">${esc(String(t.desc || '').slice(0, 110))}</span>
   ${(O => { const free = O.some(o => Policy.badge('tour', tPolOf(t, o)) === 'Free cancellation'), inst = O.some(o => String(o.confirm || 'instant') === 'instant') && Rules.tourRules((CAT.businesses || []).find(b => b.id === t.bizId)).instant; return free || inst ? `<span class="tbadges">${free ? `<span class="tbadge ok">${ic('shield', 12)} Free cancellation</span>` : ''}${inst ? `<span class="tbadge ok">${ic('check', 12)} Instant confirmation</span>` : ''}</span>` : ''; })(tOpts(t))}
   <div class="price">${(f => `${(t.packages || []).length ? '<span class="meta">from</span> ' : ''}${pr ? `<span class="was">${peso(f.rate)}</span>` : ''}<b>${peso(Pricing.off(f.rate, pr))}</b> / ${f.rateUnit === 'group' ? 'group' : 'person'}`)(Pricing.tourFrom(t))}${pr ? `<span class="promo">-${pr}%</span>` : ''}</div></div></button>`;
 }
 function renderTours() {
   const el = $('#toursBody'); if (!el) return;
   if (!isLive('tours')) { el.innerHTML = `<div class="locslot" style="margin-bottom:10px"></div>` + soonBlock('boat', 'Things to do are coming soon', 'Island hopping, guided tours and other services from local operators. Meanwhile, order food or rent a vehicle.'); renderLocSlots(); return; }
-  const all = CAT.tours.filter(t => t.active), list = all.filter(t => inTown(townOf(t))), T = list.filter(t => t.category !== 'service'), Sv = list.filter(t => t.category === 'service');
+  if (!myGeo()) geoQuiet(() => renderAll());
+  const all = byNearest(CAT.tours.filter(t => t.active), tourGeo), list = all.filter(t => inTown(townOf(t))), T = list.filter(t => t.category !== 'service'), Sv = list.filter(t => t.category === 'service');
   if (!all.length) { el.innerHTML = `<div class="empty" style="padding-top:30px"><div class="big">${ic('boat', 40)}</div><h2 style="font-size:28px;color:var(--ink)">Tours & other services</h2><p style="margin-top:8px">Coming soon! Island hopping, guided tours, transfers and more from partners across Romblon.</p><div class="soonlist"><span>Island hopping</span><span>Waterfall & river trips</span><span>Port & airport transfers</span><span>Laundry & errands</span></div><button class="btn ghost mt" data-go="list">List your tour or service</button></div>`; return; }
   el.innerHTML = `<div class="locslot" style="margin-bottom:10px"></div><h2 class="kh" style="margin-top:0">Things to do</h2>
     ${rentGateHtml(false, 'tour')}
