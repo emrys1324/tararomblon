@@ -156,7 +156,9 @@ section{padding:30px 0}
 .locring{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(232,116,59,.18);border:2px solid rgba(232,116,59,.7);pointer-events:none}
 .locbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.locbtns .btn{flex:1 1 140px;justify-content:center;text-decoration:none;padding:9px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.storehead .locbtns .btn{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
 .loch{display:flex;align-items:center;gap:6px;font-size:17px;margin:16px 0 4px}
-.shloc{display:flex;align-items:center;gap:6px;width:100%;background:none;border:0;padding:8px 2px 0;color:var(--mute);font-size:13.5px;text-align:left}.shloc svg{flex:none;color:var(--coral-d)}.shloc span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shloc u{flex:none;color:var(--coral-d);font-weight:600}
+.shloc{display:flex;align-items:center;gap:6px;width:100%;padding:8px 2px 0;color:var(--mute);font-size:14px}.shloc svg{flex:none;color:var(--coral-d)}.shloc>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shloc button{background:none;border:0;padding:6px 0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}.shloc .shdist{flex:1;text-align:left;color:inherit}.shloc .shmap{flex:none;margin-left:auto;color:var(--coral-d)}
+.storehead .shloc{color:#e8eef7}.storehead .shloc b{color:#fff}.storehead .shloc svg,.storehead .shloc .shmap{color:#ffb98f}.storehead .locaddr{color:#fff}
 .shmore .locbox{margin-top:4px}
 .trip{background:#fff;border-radius:var(--r);padding:16px;box-shadow:var(--sh);margin-bottom:12px}
 .trip .th{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
