@@ -57,8 +57,11 @@ function geoQuiet(done) {
 }
 const kmTxt = k => k < 1 ? Math.max(10, Math.round(k * 100) * 10) + ' m' : (k < 10 ? k.toFixed(1) : Math.round(k)) + ' km';
 /* restaurants nearest first when the customer's location is known (stores without a map pin go last); otherwise the usual order */
-function byNearest(L) { const g = myGeo(); if (!g) return L; const d = F => F.lat != null && F.lng != null ? Pricing.km(g.lat, g.lng, +F.lat, +F.lng) : Infinity;
-  return L.map((F, i) => [F, d(F), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); }
+function byNearest(L, geoOf) { const g = myGeo(); if (!g) return L; geoOf = geoOf || (F => F);
+  const d = x => { const p = geoOf(x); return p && p.lat != null && p.lng != null ? Pricing.km(g.lat, g.lng, +p.lat, +p.lng) : Infinity; };
+  return L.map((x, i) => [x, d(x), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); }
+/* stays sort by the same general area their card shows when the exact spot is shared after booking */
+const stayNear = st => { const [p, ap] = stayGeo(st); return p && p.lat != null && ap ? { lat: Math.round(+p.lat * 100) / 100, lng: Math.round(+p.lng * 100) / 100 } : p; };
 /* distance on stay and rental cards: a stay that shares its exact spot only after booking shows a rounded "about 3 km" from its general area */
 function cardKm(g0, approx) {
   const g = myGeo(); if (!g || !g0 || g0.lat == null || g0.lng == null) return '';
@@ -228,7 +231,7 @@ function renderStays() {
   renderSoon(); if (!myGeo()) geoQuiet(() => renderAll());
   if (!isLive('stays')) { $('#staysGrid').innerHTML = soonBlock('home', 'Stays are coming soon', 'Beach houses, resorts and homestays across Romblon, bookable right here. Meanwhile, order food or rent a vehicle.'); $('#homeStays').innerHTML = ''; setTxt('#hStays', ''); return; }
   if ($('#stayGate')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
-  const list = CAT.stays.filter(s => s.active && inTown(townOf(s)));
+  const list = byNearest(CAT.stays.filter(s => s.active && inTown(townOf(s))), stayNear);
   const g = +S.guests;
   $('#staysGrid').innerHTML = !list.length ? emptyTown('stays') : list.filter(s => s.maxGuests >= g).map(stayCard).join('') || `<div class="empty" style="grid-column:1/-1">No accommodation in ${esc(locLabel())} fits ${g} guests.</div>`;
   $('#homeStays').innerHTML = list.map(stayCard).join('') || emptyTown('stays');
@@ -378,7 +381,7 @@ function rentGateHtml(compact, kind) {
 }
 function renderRides() {
   if (!myGeo()) geoQuiet(() => renderAll());
-  const list = CAT.rentals.units.filter(u => u.active && inTown(townOf(u)));
+  const list = byNearest(CAT.rentals.units.filter(u => u.active && inTown(townOf(u))), rideGeo);
   if ($('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
   $('#ridesGrid').innerHTML = list.map(rideCard).join('') || emptyTown('vehicle rentals');
   $('#homeRides').innerHTML = list.map(rideCard).join('') || emptyTown('vehicle rentals');
