@@ -66,6 +66,9 @@
   /* a rider can also be Merchant Admin / Staff of a business: their Merchant app sessions use separate tokens (mtok), the Rider app keeps the rider role */
   function riderMerchant(s) { return !!s && s.role === 'rider' && accessOf(s).length > 0; }
   function isMerchantSess(s, t) { return riderMerchant(s) && (s.mtok || []).indexOf(t) >= 0; }
+  /* Merchant Admin / Staff who becomes a rider: the account takes the rider role and keeps its business access beside it;
+     sign-ins they already have in the Merchant app stay Merchant app sessions */
+  function riderize(s) { if (!s || !isMerchantRole(s.role)) return s; var acc = accessOf(s); s.mtok = (s.tokens || []).concat(s.mtok || []).slice(0, 10); s.role = 'rider'; s.bizId = ''; s.access = acc; return s; }
   function merchantToken(s) { var t = addToken(s); s.mtok = [t].concat(s.mtok || []).slice(0, 10); return t; }
   function pubMerchant(s) { var a = accessOf(s); return Object.assign(pubStaff(s), { role: a[0].role, bizId: a[0].bizId, access: a, alsoRider: true }); }
   function roleIn(s, bizId) { var a = accessOf(s).filter(function (x) { return x.bizId === bizId; })[0]; return a ? a.role : ''; }
@@ -155,7 +158,7 @@
     if (need === 'super' && s.role !== 'super') err('Super Admin access only.');
     if (need === 'merchant' && !isMerchantRole(who.role)) err('Merchant access only.');
     if (need === 'manager' && who.role !== 'manager') err('Merchant Admin access only.');
-    if (need === 'rider' && s.role !== 'rider') err('Rider access only.');
+    if (need === 'rider' && (s.role !== 'rider' || isMerchantSess(s, token))) err('Rider access only. Sign in to the Rider app.');
     return who;
   }
   async function code(key, email, cat, purpose) {

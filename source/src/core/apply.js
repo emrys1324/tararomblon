@@ -60,7 +60,7 @@
     var s = await env.db.get(T.staff, e);
     if (s && isMerchantRole(s.role)) err('This email already has a business account. Log in to the Merchant app instead.');
     if (s && s.role === 'applicant') err('This email already started a sign-up. Log in to the Merchant app to finish it.');
-    if (s && s.role) err('This email is used for a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');
+    if (s && s.role && s.role !== 'rider') err('This email is used for a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');   /* riders can also run a business */
     /* documents (photo or PDF), private files */
     var need = docsFor(await appDocs(), c, a.bizForm), up = f.docs || {}; a.docs = {};
     need.forEach(function (d) { if (d.req && !up[d.key]) err('Upload your ' + d.label + '.'); });
@@ -225,7 +225,9 @@
     if (z) { z.approvedCategories = [a.category]; z.payoutSchedule = sched; z.onboarding = { status: 'pending', category: a.category, since: now() }; z.barangay = a.barangay || ''; if (a.lat != null) { z.lat = a.lat; z.lng = a.lng; } await env.db.kvPut('catalog', cat); }
     var s = await env.db.get(T.staff, low(a.email)); if (s && !s.pw) { s.status = 'INVITED'; s.invited = now(); await env.db.put(T.staff, s); }
     a.payoutSchedule = sched; a.platformFee = pf;
-    if (s && s.pw) { await env.db.put(T.app, a); return {}; }   /* already has a password (an existing merchant): no invitation needed */
+    if (s && s.pw) { await env.db.put(T.app, a);   /* already has a password (an existing merchant or a rider): no invitation, just tell them */
+      try { await env.mail(a.email, (z ? z.name : a.businessName) + ' is approved on Tara Romblon', 'Hi ' + (a.contactName || '') + ',\n\n' + (z ? z.name : a.businessName) + ' is approved. Sign in to the Merchant app with ' + a.email + ' and your usual password to set up your listing.' + (s.role === 'rider' ? ' Your Rider app account stays the same: sign in to the Rider app when you deliver.' : '') + (env.siteUrl ? '\n\n' + modUrl('merchant') : '')); } catch (x) { }
+      return {}; }
     return await sendMerchantInvite(who, a, z && z.name);
   }
   A.adminPayoutSchedules = async function (p) { await auth(p.token, 'super'); return { schedules: PAYOUT_SCHEDULES, note: PAYOUT_NOTE }; };
@@ -259,11 +261,11 @@
     if (c.state !== 'valid') err('This link is not valid. Use the newest email from us.');
     var s = c.staff, pw = await makePw(p.password); if (p.password !== p.password2) err('The passwords do not match.');
     s.pw = pw; s.status = 'ACTIVE'; s.activated = now(); s.emailVerified = now(); if (!s.consent) s.consent = { at: now(), v: PRIVACY_V };
-    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); await useToken(c.hash);
+    var rmI = riderMerchant(s), t = rmI ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); await useToken(c.hash);   /* a rider who now runs a business: a Merchant app session */
     var a = await env.db.get(T.app, c.rec.appId), cat = await catalog(), z = cat.businesses.filter(function (b) { return b.id === c.rec.bizId; })[0];
     if (a) { a.invite = Object.assign({}, a.invite, { accepted: now() }); appHist(a, s.email, 'Invitation accepted, password created'); await env.db.put(T.app, a); await audit({ email: s.email, name: s.name }, 'application.invite_accepted', appTarget(a), ''); }
     await event('application', (s.name || s.email) + ' accepted the invitation for ' + (z ? z.name : 'their business'), ['super'], (a && a.ref) || '', c.rec.bizId, [], '', '', s.email);
-    return { token: t, me: pubStaff(s), welcome: { businessName: z ? z.name : '', category: (z && z.onboarding && z.onboarding.category) || (a && a.category) || '', categoryLabel: ((APPLY_CATS[(a && a.category) || ''] || {}).label) || '' } };
+    return { token: t, me: rmI ? pubMerchant(s) : pubStaff(s), welcome: { businessName: z ? z.name : '', category: (z && z.onboarding && z.onboarding.category) || (a && a.category) || '', categoryLabel: ((APPLY_CATS[(a && a.category) || ''] || {}).label) || '' } };
   };
   /* forgot password (merchants): a one-time link valid for 1 hour. The answer is the same whether or not the email has an account. */
   A.pwResetLink = async function (p) {

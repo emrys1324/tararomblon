@@ -46,7 +46,7 @@ async function start(token, me) {
   }
   MP.token = token; MP.me = me; MP.tab = 'orders';
   Chat.token = () => MP.token; Chat.me = { email: me.email, name: me.name, role: me.role };
-  $('#who').innerHTML = `<span>${esc(me.name || me.email)} · ${Rules.ROLE_LABEL[me.role]}</span><button class="link" onclick="signOutStaff()">Sign out</button>`;
+  $('#who').innerHTML = `<span>${esc(me.name || me.email)} · ${Rules.ROLE_LABEL[me.role]}</span>${me.alsoRider ? `<a class="link" href="${otherApp('rider')}" title="You are also a rider. The Rider app has its own sign-in.">Rider app</a>` : ''}<button class="link" onclick="signOutStaff()">Sign out</button>`;
   if (access.length > 1) { $('#bizbar').innerHTML = `<div class="wrap"><label for="bizPick">Business</label><select id="bizPick" class="bizpick">${access.map(a => `<option value="${esc(a.bizId)}" ${a.bizId === cur.bizId ? 'selected' : ''}>${esc(bizName(a.bizId))} · ${Rules.ROLE_LABEL[a.role]}</option>`).join('')}</select></div>`; $('#bizbar').classList.add('on'); }
   if ($('#bizPick')) $('#bizPick').onchange = e => switchBiz(e.target.value);
   setPTitle(me.bizId); $('#bellSlot').innerHTML = bellBtn();

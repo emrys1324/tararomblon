@@ -401,6 +401,8 @@ function loadMap(elId, lat, lng, ready, failMsg) {
   const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = init; s.onerror = fail; document.head.appendChild(s);
 }
 
+/* link to another Tara Romblon app (rider / merchant): its own subdomain when there is one, else the path; demo: the file */
+function otherApp(m) { if (DEMO) return m + '.html'; const h = location.hostname; if (/^(app|merchant|rider|admin)\./.test(h)) return location.protocol + '//' + h.replace(/^(app|merchant|rider|admin)\./, m + '.'); return '/' + m; }
 function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency (logos) */
   return new Promise((res, rej) => {
     const r = new FileReader(); r.onerror = rej;

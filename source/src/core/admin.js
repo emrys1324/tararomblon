@@ -192,7 +192,8 @@
     if (!validEmail(e)) err('Enter a valid email for the rider.');
     if (!str(r.name)) err('Enter the rider\'s name.');
     var all = await staffAll(), old = all.filter(function (s) { return s.email === e; })[0];
-    if (old && old.role !== 'rider') err(e + ' already has a ' + (Rules.ROLE_LABEL[old.role] || old.role) + ' account.');
+    if (old && old.role !== 'rider' && !isMerchantRole(old.role)) err(e + ' already has a ' + (Rules.ROLE_LABEL[old.role] || old.role) + ' account.');
+    var wasMerchant = !!old && isMerchantRole(old.role); if (wasMerchant) riderize(old);   /* Merchant Admin / Staff can also be a rider */
     var rec = old || { id: e, email: e, role: 'rider', bizId: '', tokens: [], sessEpoch: Date.parse(now()), available: false, lastSeen: '', joined: now(), licenseStatus: 'pending' };
     rec.name = str(r.name, 80); rec.phone = str(r.phone, 30);
     ['address', 'town', 'vehicle', 'plate', 'licenseNo', 'licenseExpiry'].forEach(function (k) { if (r[k] != null) rec[k] = str(r[k], 120); });
@@ -340,14 +341,15 @@
     if (a.appType !== 'rider' && a.selfServe) { var notOk = Object.keys(a.docs || {}).filter(function (k) { return a.docs[k] && !((a.docReview || {})[k] && a.docReview[k].status === 'ok'); }); if (notOk.length) { var nl = []; for (var q = 0; q < notOk.length; q++) nl.push(await docLabel(notOk[q])); err('Approve every document first: ' + nl.join(', ') + '.'); } }
     if (a.appType === 'rider') {
       var e = a.email, all = await staffAll(), ex = all.filter(function (s) { return s.email === e; })[0];
-      if (ex && ex.role !== 'rider') err(e + ' already has a ' + (Rules.ROLE_LABEL[ex.role] || ex.role) + ' account.');
+      if (ex && ex.role !== 'rider' && !isMerchantRole(ex.role)) err(e + ' already has a ' + (Rules.ROLE_LABEL[ex.role] || ex.role) + ' account.');
+      var alsoBiz = !!ex && isMerchantRole(ex.role); if (alsoBiz) riderize(ex);   /* keeps their Merchant Admin / Staff access */
       var rec = ex || { id: e, email: e, role: 'rider', bizId: '', tokens: [], sessEpoch: Date.parse(now()), available: false, lastSeen: '' };
       Object.assign(rec, { name: a.name, phone: a.phone, address: a.address, town: a.town, vehicle: a.vehicle, plate: a.plate, licenseNo: a.licenseNo, licenseExpiry: a.licenseExpiry || '', licenseFile: a.licenseFile, licenseStatus: p.licenseVerified === false ? 'pending' : 'verified', licenseBy: who.email, licenseAt: now(), active: true, joined: now(), appId: a.id });
       if (a.pw) rec.pw = a.pw;
       await env.db.put(T.staff, rec);
       if (a.bank) await savePayee('rider:' + e, a.bank);
       a.status = 'Approved'; a.decided = now(); a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as rider'; await env.db.put(T.app, a);
-      await event('application', 'Rider approved: ' + a.name, ['super', 'rider:' + e], '', '', ['rider:' + e], 'You are now a delivery rider', 'Hi ' + a.name + ',\n\nYour rider application is approved. Sign in to the Rider app with ' + e + ' and the password you created to start receiving deliveries.' + (env.siteUrl ? '\n\n' + modUrl('rider') : ''), who.email);
+      await event('application', 'Rider approved: ' + a.name, ['super', 'rider:' + e], '', '', ['rider:' + e], 'You are now a delivery rider', 'Hi ' + a.name + ',\n\nYour rider application is approved. Sign in to the Rider app with ' + e + ' and the password you created to start receiving deliveries.' + (alsoBiz ? '\n\nYou can still manage your business: sign in to the Merchant app with the same email. Your password is now the one you created in the rider application, for both apps.' : '') + (env.siteUrl ? '\n\n' + modUrl('rider') : ''), who.email);
       return { rider: adminStaff(rec) };
     }
     if (a.addTo) return await approveAddCategory(who, a);   /* an existing business adds a category: no new business or account */
@@ -361,7 +363,7 @@
     if (!validEmail(mgrEmail)) err('Enter a valid Merchant Admin email.');
     var existing = staff.filter(function (s) { return s.email === mgrEmail; })[0];
     if (existing && existing.role === 'applicant') { existing.role = ''; existing.bizId = ''; existing.access = []; }
-    if (existing && existing.role && !isMerchantRole(existing.role)) err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
+    if (existing && existing.role && !isMerchantRole(existing.role) && existing.role !== 'rider') err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
     cat.businesses.push({ id: bid, name: a.businessName, type: type, town: a.town, email: a.email, phone: a.phone, active: true, platformFee: pf });
     var town = a.town || 'San Agustin', base = { bizId: bid, town: town, photo: '', promoPct: 0 }, cap = Math.max(1, parseInt(a.capacity, 10) || 0);
     if (type === 'Stay') cat.stays.push(Object.assign({ id: bid, name: a.businessName, location: a.address || town + ', Romblon', rate: 0, maxGuests: cap > 1 ? cap : 2, deposit: 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', amenities: a.description, active: false }, base));
@@ -371,7 +373,8 @@
     if (type === 'Tour' || type === 'Service') cat.tours.push(Object.assign({ id: bid, category: type === 'Service' ? 'service' : 'tour', name: a.businessName, location: a.address || town + ', Romblon', desc: a.description, rate: 0, rateUnit: 'person', maxPax: cap > 1 ? cap : 10, durationHours: type === 'Service' ? 1 : 4, times: '08:00', deposit: 0, active: false }, base));
     seedStarter(cat, bid, type, a, town);
     await env.db.kvPut('catalog', cat);
-    if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
+    if (existing && existing.role === 'rider') { existing.access = accessOf(existing).concat([{ bizId: bid, role: 'manager' }]); await env.db.put(T.staff, existing); }   /* a rider keeps the rider role; the business is added beside it */
+    else if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
     else await env.db.put(T.staff, setAccess({ id: mgrEmail, email: mgrEmail, name: str(p.managerName || a.contactName, 80), phone: a.phone || '', tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: 'manager' }]));
     if (a.bank) await savePayee('biz:' + bid, a.bank);
     a.status = 'Approved'; a.platformFee = pf; a.bizId = bid; a.decided = now(); a.decidedBy = who.email; a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as ' + bid; appHist(a, who.email, 'Approved as ' + bid + ' (commission ' + (pf.type === 'fixed' ? '₱' + pf.value : pf.value + '%') + ')'); await env.db.put(T.app, a);
