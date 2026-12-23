@@ -2726,7 +2726,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261221114927';
+var BUILD_ID = '20261223071943';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2801,6 +2801,9 @@ function createCore(env) {
   /* a rider can also be Merchant Admin / Staff of a business: their Merchant app sessions use separate tokens (mtok), the Rider app keeps the rider role */
   function riderMerchant(s) { return !!s && s.role === 'rider' && accessOf(s).length > 0; }
   function isMerchantSess(s, t) { return riderMerchant(s) && (s.mtok || []).indexOf(t) >= 0; }
+  /* Merchant Admin / Staff who becomes a rider: the account takes the rider role and keeps its business access beside it;
+     sign-ins they already have in the Merchant app stay Merchant app sessions */
+  function riderize(s) { if (!s || !isMerchantRole(s.role)) return s; var acc = accessOf(s); s.mtok = (s.tokens || []).concat(s.mtok || []).slice(0, 10); s.role = 'rider'; s.bizId = ''; s.access = acc; return s; }
   function merchantToken(s) { var t = addToken(s); s.mtok = [t].concat(s.mtok || []).slice(0, 10); return t; }
   function pubMerchant(s) { var a = accessOf(s); return Object.assign(pubStaff(s), { role: a[0].role, bizId: a[0].bizId, access: a, alsoRider: true }); }
   function roleIn(s, bizId) { var a = accessOf(s).filter(function (x) { return x.bizId === bizId; })[0]; return a ? a.role : ''; }
@@ -2890,7 +2893,7 @@ function createCore(env) {
     if (need === 'super' && s.role !== 'super') err('Super Admin access only.');
     if (need === 'merchant' && !isMerchantRole(who.role)) err('Merchant access only.');
     if (need === 'manager' && who.role !== 'manager') err('Merchant Admin access only.');
-    if (need === 'rider' && s.role !== 'rider') err('Rider access only.');
+    if (need === 'rider' && (s.role !== 'rider' || isMerchantSess(s, token))) err('Rider access only. Sign in to the Rider app.');
     return who;
   }
   async function code(key, email, cat, purpose) {
@@ -4008,7 +4011,7 @@ function createCore(env) {
     var s = await env.db.get(T.staff, e);
     if (s && isMerchantRole(s.role)) err('This email already has a business account. Log in to the Merchant app instead.');
     if (s && s.role === 'applicant') err('This email already started a sign-up. Log in to the Merchant app to finish it.');
-    if (s && s.role) err('This email is used for a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');
+    if (s && s.role && s.role !== 'rider') err('This email is used for a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');   /* riders can also run a business */
     /* documents (photo or PDF), private files */
     var need = docsFor(await appDocs(), c, a.bizForm), up = f.docs || {}; a.docs = {};
     need.forEach(function (d) { if (d.req && !up[d.key]) err('Upload your ' + d.label + '.'); });
@@ -4173,7 +4176,9 @@ function createCore(env) {
     if (z) { z.approvedCategories = [a.category]; z.payoutSchedule = sched; z.onboarding = { status: 'pending', category: a.category, since: now() }; z.barangay = a.barangay || ''; if (a.lat != null) { z.lat = a.lat; z.lng = a.lng; } await env.db.kvPut('catalog', cat); }
     var s = await env.db.get(T.staff, low(a.email)); if (s && !s.pw) { s.status = 'INVITED'; s.invited = now(); await env.db.put(T.staff, s); }
     a.payoutSchedule = sched; a.platformFee = pf;
-    if (s && s.pw) { await env.db.put(T.app, a); return {}; }   /* already has a password (an existing merchant): no invitation needed */
+    if (s && s.pw) { await env.db.put(T.app, a);   /* already has a password (an existing merchant or a rider): no invitation, just tell them */
+      try { await env.mail(a.email, (z ? z.name : a.businessName) + ' is approved on Tara Romblon', 'Hi ' + (a.contactName || '') + ',\n\n' + (z ? z.name : a.businessName) + ' is approved. Sign in to the Merchant app with ' + a.email + ' and your usual password to set up your listing.' + (s.role === 'rider' ? ' Your Rider app account stays the same: sign in to the Rider app when you deliver.' : '') + (env.siteUrl ? '\n\n' + modUrl('merchant') : '')); } catch (x) { }
+      return {}; }
     return await sendMerchantInvite(who, a, z && z.name);
   }
   A.adminPayoutSchedules = async function (p) { await auth(p.token, 'super'); return { schedules: PAYOUT_SCHEDULES, note: PAYOUT_NOTE }; };
@@ -4207,11 +4212,11 @@ function createCore(env) {
     if (c.state !== 'valid') err('This link is not valid. Use the newest email from us.');
     var s = c.staff, pw = await makePw(p.password); if (p.password !== p.password2) err('The passwords do not match.');
     s.pw = pw; s.status = 'ACTIVE'; s.activated = now(); s.emailVerified = now(); if (!s.consent) s.consent = { at: now(), v: PRIVACY_V };
-    var t = addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); await useToken(c.hash);
+    var rmI = riderMerchant(s), t = rmI ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); await useToken(c.hash);   /* a rider who now runs a business: a Merchant app session */
     var a = await env.db.get(T.app, c.rec.appId), cat = await catalog(), z = cat.businesses.filter(function (b) { return b.id === c.rec.bizId; })[0];
     if (a) { a.invite = Object.assign({}, a.invite, { accepted: now() }); appHist(a, s.email, 'Invitation accepted, password created'); await env.db.put(T.app, a); await audit({ email: s.email, name: s.name }, 'application.invite_accepted', appTarget(a), ''); }
     await event('application', (s.name || s.email) + ' accepted the invitation for ' + (z ? z.name : 'their business'), ['super'], (a && a.ref) || '', c.rec.bizId, [], '', '', s.email);
-    return { token: t, me: pubStaff(s), welcome: { businessName: z ? z.name : '', category: (z && z.onboarding && z.onboarding.category) || (a && a.category) || '', categoryLabel: ((APPLY_CATS[(a && a.category) || ''] || {}).label) || '' } };
+    return { token: t, me: rmI ? pubMerchant(s) : pubStaff(s), welcome: { businessName: z ? z.name : '', category: (z && z.onboarding && z.onboarding.category) || (a && a.category) || '', categoryLabel: ((APPLY_CATS[(a && a.category) || ''] || {}).label) || '' } };
   };
   /* forgot password (merchants): a one-time link valid for 1 hour. The answer is the same whether or not the email has an account. */
   A.pwResetLink = async function (p) {
@@ -6681,7 +6686,8 @@ function createCore(env) {
     if (!validEmail(e)) err('Enter a valid email for the rider.');
     if (!str(r.name)) err('Enter the rider\'s name.');
     var all = await staffAll(), old = all.filter(function (s) { return s.email === e; })[0];
-    if (old && old.role !== 'rider') err(e + ' already has a ' + (Rules.ROLE_LABEL[old.role] || old.role) + ' account.');
+    if (old && old.role !== 'rider' && !isMerchantRole(old.role)) err(e + ' already has a ' + (Rules.ROLE_LABEL[old.role] || old.role) + ' account.');
+    var wasMerchant = !!old && isMerchantRole(old.role); if (wasMerchant) riderize(old);   /* Merchant Admin / Staff can also be a rider */
     var rec = old || { id: e, email: e, role: 'rider', bizId: '', tokens: [], sessEpoch: Date.parse(now()), available: false, lastSeen: '', joined: now(), licenseStatus: 'pending' };
     rec.name = str(r.name, 80); rec.phone = str(r.phone, 30);
     ['address', 'town', 'vehicle', 'plate', 'licenseNo', 'licenseExpiry'].forEach(function (k) { if (r[k] != null) rec[k] = str(r[k], 120); });
@@ -6829,14 +6835,15 @@ function createCore(env) {
     if (a.appType !== 'rider' && a.selfServe) { var notOk = Object.keys(a.docs || {}).filter(function (k) { return a.docs[k] && !((a.docReview || {})[k] && a.docReview[k].status === 'ok'); }); if (notOk.length) { var nl = []; for (var q = 0; q < notOk.length; q++) nl.push(await docLabel(notOk[q])); err('Approve every document first: ' + nl.join(', ') + '.'); } }
     if (a.appType === 'rider') {
       var e = a.email, all = await staffAll(), ex = all.filter(function (s) { return s.email === e; })[0];
-      if (ex && ex.role !== 'rider') err(e + ' already has a ' + (Rules.ROLE_LABEL[ex.role] || ex.role) + ' account.');
+      if (ex && ex.role !== 'rider' && !isMerchantRole(ex.role)) err(e + ' already has a ' + (Rules.ROLE_LABEL[ex.role] || ex.role) + ' account.');
+      var alsoBiz = !!ex && isMerchantRole(ex.role); if (alsoBiz) riderize(ex);   /* keeps their Merchant Admin / Staff access */
       var rec = ex || { id: e, email: e, role: 'rider', bizId: '', tokens: [], sessEpoch: Date.parse(now()), available: false, lastSeen: '' };
       Object.assign(rec, { name: a.name, phone: a.phone, address: a.address, town: a.town, vehicle: a.vehicle, plate: a.plate, licenseNo: a.licenseNo, licenseExpiry: a.licenseExpiry || '', licenseFile: a.licenseFile, licenseStatus: p.licenseVerified === false ? 'pending' : 'verified', licenseBy: who.email, licenseAt: now(), active: true, joined: now(), appId: a.id });
       if (a.pw) rec.pw = a.pw;
       await env.db.put(T.staff, rec);
       if (a.bank) await savePayee('rider:' + e, a.bank);
       a.status = 'Approved'; a.decided = now(); a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as rider'; await env.db.put(T.app, a);
-      await event('application', 'Rider approved: ' + a.name, ['super', 'rider:' + e], '', '', ['rider:' + e], 'You are now a delivery rider', 'Hi ' + a.name + ',\n\nYour rider application is approved. Sign in to the Rider app with ' + e + ' and the password you created to start receiving deliveries.' + (env.siteUrl ? '\n\n' + modUrl('rider') : ''), who.email);
+      await event('application', 'Rider approved: ' + a.name, ['super', 'rider:' + e], '', '', ['rider:' + e], 'You are now a delivery rider', 'Hi ' + a.name + ',\n\nYour rider application is approved. Sign in to the Rider app with ' + e + ' and the password you created to start receiving deliveries.' + (alsoBiz ? '\n\nYou can still manage your business: sign in to the Merchant app with the same email. Your password is now the one you created in the rider application, for both apps.' : '') + (env.siteUrl ? '\n\n' + modUrl('rider') : ''), who.email);
       return { rider: adminStaff(rec) };
     }
     if (a.addTo) return await approveAddCategory(who, a);   /* an existing business adds a category: no new business or account */
@@ -6850,7 +6857,7 @@ function createCore(env) {
     if (!validEmail(mgrEmail)) err('Enter a valid Merchant Admin email.');
     var existing = staff.filter(function (s) { return s.email === mgrEmail; })[0];
     if (existing && existing.role === 'applicant') { existing.role = ''; existing.bizId = ''; existing.access = []; }
-    if (existing && existing.role && !isMerchantRole(existing.role)) err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
+    if (existing && existing.role && !isMerchantRole(existing.role) && existing.role !== 'rider') err(mgrEmail + ' is a ' + (Rules.ROLE_LABEL[existing.role] || existing.role) + ' account. Use another email for the Merchant Admin.');
     cat.businesses.push({ id: bid, name: a.businessName, type: type, town: a.town, email: a.email, phone: a.phone, active: true, platformFee: pf });
     var town = a.town || 'San Agustin', base = { bizId: bid, town: town, photo: '', promoPct: 0 }, cap = Math.max(1, parseInt(a.capacity, 10) || 0);
     if (type === 'Stay') cat.stays.push(Object.assign({ id: bid, name: a.businessName, location: a.address || town + ', Romblon', rate: 0, maxGuests: cap > 1 ? cap : 2, deposit: 0, checkInTime: '2:00 PM', checkOutTime: '12:00 NN', amenities: a.description, active: false }, base));
@@ -6860,7 +6867,8 @@ function createCore(env) {
     if (type === 'Tour' || type === 'Service') cat.tours.push(Object.assign({ id: bid, category: type === 'Service' ? 'service' : 'tour', name: a.businessName, location: a.address || town + ', Romblon', desc: a.description, rate: 0, rateUnit: 'person', maxPax: cap > 1 ? cap : 10, durationHours: type === 'Service' ? 1 : 4, times: '08:00', deposit: 0, active: false }, base));
     seedStarter(cat, bid, type, a, town);
     await env.db.kvPut('catalog', cat);
-    if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
+    if (existing && existing.role === 'rider') { existing.access = accessOf(existing).concat([{ bizId: bid, role: 'manager' }]); await env.db.put(T.staff, existing); }   /* a rider keeps the rider role; the business is added beside it */
+    else if (existing) await env.db.put(T.staff, setAccess(existing, accessOf(existing).concat([{ bizId: bid, role: 'manager' }])));
     else await env.db.put(T.staff, setAccess({ id: mgrEmail, email: mgrEmail, name: str(p.managerName || a.contactName, 80), phone: a.phone || '', tokens: [], sessEpoch: Date.parse(now()) }, [{ bizId: bid, role: 'manager' }]));
     if (a.bank) await savePayee('biz:' + bid, a.bank);
     a.status = 'Approved'; a.platformFee = pf; a.bizId = bid; a.decided = now(); a.decidedBy = who.email; a.adminNotes = (a.adminNotes ? a.adminNotes + '\n' : '') + 'Approved as ' + bid; appHist(a, who.email, 'Approved as ' + bid + ' (commission ' + (pf.type === 'fixed' ? '₱' + pf.value : pf.value + '%') + ')'); await env.db.put(T.app, a);
@@ -7606,6 +7614,8 @@ function loadMap(elId, lat, lng, ready, failMsg) {
   const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = init; s.onerror = fail; document.head.appendChild(s);
 }
 
+/* link to another Tara Romblon app (rider / merchant): its own subdomain when there is one, else the path; demo: the file */
+function otherApp(m) { if (DEMO) return m + '.html'; const h = location.hostname; if (/^(app|merchant|rider|admin)\./.test(h)) return location.protocol + '//' + h.replace(/^(app|merchant|rider|admin)\./, m + '.'); return '/' + m; }
 function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency (logos) */
   return new Promise((res, rej) => {
     const r = new FileReader(); r.onerror = rej;
@@ -7620,7 +7630,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261221114927';
+const APP_BUILD = '20261223071943';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8319,7 +8329,7 @@ async function start(token, me) {
   }
   MP.token = token; MP.me = me; MP.tab = 'orders';
   Chat.token = () => MP.token; Chat.me = { email: me.email, name: me.name, role: me.role };
-  $('#who').innerHTML = `<span>${esc(me.name || me.email)} · ${Rules.ROLE_LABEL[me.role]}</span><button class="link" onclick="signOutStaff()">Sign out</button>`;
+  $('#who').innerHTML = `<span>${esc(me.name || me.email)} · ${Rules.ROLE_LABEL[me.role]}</span>${me.alsoRider ? `<a class="link" href="${otherApp('rider')}" title="You are also a rider. The Rider app has its own sign-in.">Rider app</a>` : ''}<button class="link" onclick="signOutStaff()">Sign out</button>`;
   if (access.length > 1) { $('#bizbar').innerHTML = `<div class="wrap"><label for="bizPick">Business</label><select id="bizPick" class="bizpick">${access.map(a => `<option value="${esc(a.bizId)}" ${a.bizId === cur.bizId ? 'selected' : ''}>${esc(bizName(a.bizId))} · ${Rules.ROLE_LABEL[a.role]}</option>`).join('')}</select></div>`; $('#bizbar').classList.add('on'); }
   if ($('#bizPick')) $('#bizPick').onchange = e => switchBiz(e.target.value);
   setPTitle(me.bizId); $('#bellSlot').innerHTML = bellBtn();
