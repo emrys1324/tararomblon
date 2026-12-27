@@ -3005,7 +3005,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261227103037';
+var BUILD_ID = '20261227105933';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5253,7 +5253,7 @@ function createCore(env) {
     for (var i = 0; i < ph.length; i++) { try { a.photos.push((await env.files.save(ph[i], 'app-' + a.businessName, false)).url); } catch (x) { } }
     await env.db.put(T.app, a);
     await event('application', 'New business application: ' + a.businessName + ' (' + a.town + ')', ['super'], '', '', ['super'], 'New business application: ' + a.businessName, a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n\n' + a.description);
-    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for applying to list ' + a.businessName + '. Our team will contact you within 3 working days.\n\nBeyond Tech Solutions'); } catch (x) { }
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for applying to list ' + a.businessName + '. Our team will contact you within 1-2 business days.\n\nBeyond Tech Solutions'); } catch (x) { }
     return {};
   };
   /* customer sign-in & profile */
@@ -6493,7 +6493,7 @@ function createCore(env) {
     a.status = 'New'; a.submitted = now(); a.selfServe = true; a.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.app, a);
     await event('application', 'New business sign-up: ' + a.businessName + ' (' + a.type + ', ' + a.town + ') is ready for review', ['super'], '', '', ['super'], 'New business sign-up: ' + a.businessName,
       a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n' + (a.starter || []).length + ' starter listings\n\nReview it in Super Admin → Business applications.');
-    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your application within 3 working days and email you once your store is approved. Documents are optional for now: your DTI / SEC registration and the owner\'s valid ID are recommended, and your Mayor\'s permit and BIR 2303 are needed after your first 10 completed orders or bookings. You can upload them anytime in the Merchant app (Store profile).\n\nBeyond Tech Solutions'); } catch (x) { }
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your application within 1-2 business days and email you once your store is approved. Documents are optional for now: your DTI / SEC registration and the owner\'s valid ID are recommended, and your Mayor\'s permit and BIR 2303 are needed after your first 10 completed orders or bookings. You can upload them anytime in the Merchant app (Store profile).\n\nBeyond Tech Solutions'); } catch (x) { }
     return { application: obPublic(a), steps: obSteps(a) };
   };
   /* ---------- Arrival guide (stays): the host writes it per stay; guests see it from their booking ---------- */
@@ -7944,7 +7944,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261227103037';
+const APP_BUILD = '20261227105933';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -12924,7 +12924,7 @@ function renderListBusiness() {
       <div class="perk"><b>${ic('card')} Online payments</b><span>Downpayments and orders paid by GCash, QR Ph or ShopeePay through HitPay.</span></div>
       <div class="perk"><b>${ic('store')} Merchant app</b><span>See confirmed bookings and customer details for your business.</span></div></div>
     <button class="lbstrip" data-go="rider" style="margin:0 0 14px"><span>${ic('bike', 28)}</span><span><b>Want to deliver instead?</b><br>Apply as a delivery rider</span><span>${ic('arrow')}</span></button>
-    <div class="acard" style="text-align:center"><h3 style="justify-content:center">Ready to start?</h3><p class="meta">Create your business account in the Merchant app: business details, payout account and your first listings. Documents are optional at first. We review it within 3 working days, then you open your store.</p>
+    <div class="acard" style="text-align:center"><h3 style="justify-content:center">Ready to start?</h3><p class="meta">Create your business account in the Merchant app: business details, payout account and your first listings. Documents are optional at first. We review it within 1-2 business days, then you open your store.</p>
       <a class="btn full mt" style="padding:15px" href="${appLink('merchant')}#signup">${ic('store', 16)} Create a business account</a>
       <p class="hint mt">Already listed? <a class="link" href="${appLink('merchant')}">Sign in to the Merchant app</a></p></div>`;
 }
@@ -12938,7 +12938,7 @@ function renderBusiness() {
     ['boat', 'Things to do', 'Island hopping, snorkeling and diving, treks, food and culture tours', 'Packages, departure times, seats, ticket types and an itinerary'],
     ['cup', 'Food & drinks', 'Restaurants, cafés, bakeries, carinderias, bars and home kitchens', 'Menu, delivery by local riders, pick-up and cash on delivery']];
   const steps = [['Apply in about 5 minutes', 'Tell us your business name, town and what you offer. Free, and nothing to pay to apply.'],
-    ['Get approved', 'We review your application within 3 working days. Documents are optional at first: add your DTI / SEC / CDA registration and a valid ID to be approved faster.'],
+    ['Get approved', 'We review your application within 1-2 business days. Documents are optional at first: add your DTI / SEC / CDA registration and a valid ID to be approved faster.'],
     ['Set up your listings', 'A guided setup walks you through photos, prices, availability and your cancellation policy. Save and continue any time.'],
     ['Welcome guests, get paid', 'Bookings and orders arrive in the Merchant app. Your payout is sent the next day after the guest checks in, the activity starts or the vehicle is picked up.']];
   const tools = [['cal', 'One calendar for everything', 'Bookings, blocked dates and departures in one place. Sync with Airbnb or other sites so nothing gets booked twice.'],
@@ -12979,7 +12979,7 @@ function renderBusiness() {
     <section><div class="wrap"><div class="shead"><h2>Questions businesses ask</h2></div>
       <div class="bzfaq">${faqs.map(f => `<details><summary>${esc(f[0])}</summary><p>${esc(f[1])}</p></details>`).join('')}</div></div></section>
     <section style="padding-top:0"><div class="wrap"><div class="lbcta"><div><span class="eyebrow2">Join Tara Romblon</span><h2>Ready to welcome more guests?</h2>
-      <p>Apply today. We review your application within 3 working days and help you set up your first listing.</p>
+      <p>Apply today. We review your application within 1-2 business days and help you set up your first listing.</p>
       <div class="rowbtns"><a class="btn" href="${apply}">Apply now</a>${mail ? `<a class="btn ghost light" href="mailto:${esc(mail)}?subject=${encodeURIComponent('Listing my business on Tara Romblon')}">Email our team</a>` : ''}</div></div></div>
       <p class="hint mt" style="text-align:center">Already listed? <a class="link" href="${appLink('merchant')}">Sign in to the Merchant app</a> · Want to deliver instead? <button class="link" data-go="rider">Apply as a rider</button></p></div></section>`;
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));

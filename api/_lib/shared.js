@@ -993,7 +993,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261227103037';
+var BUILD_ID = '20261227105933';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3241,7 +3241,7 @@ function createCore(env) {
     for (var i = 0; i < ph.length; i++) { try { a.photos.push((await env.files.save(ph[i], 'app-' + a.businessName, false)).url); } catch (x) { } }
     await env.db.put(T.app, a);
     await event('application', 'New business application: ' + a.businessName + ' (' + a.town + ')', ['super'], '', '', ['super'], 'New business application: ' + a.businessName, a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n\n' + a.description);
-    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for applying to list ' + a.businessName + '. Our team will contact you within 3 working days.\n\nBeyond Tech Solutions'); } catch (x) { }
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for applying to list ' + a.businessName + '. Our team will contact you within 1-2 business days.\n\nBeyond Tech Solutions'); } catch (x) { }
     return {};
   };
   /* customer sign-in & profile */
@@ -4481,7 +4481,7 @@ function createCore(env) {
     a.status = 'New'; a.submitted = now(); a.selfServe = true; a.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.app, a);
     await event('application', 'New business sign-up: ' + a.businessName + ' (' + a.type + ', ' + a.town + ') is ready for review', ['super'], '', '', ['super'], 'New business sign-up: ' + a.businessName,
       a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n' + (a.starter || []).length + ' starter listings\n\nReview it in Super Admin → Business applications.');
-    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your application within 3 working days and email you once your store is approved. Documents are optional for now: your DTI / SEC registration and the owner\'s valid ID are recommended, and your Mayor\'s permit and BIR 2303 are needed after your first 10 completed orders or bookings. You can upload them anytime in the Merchant app (Store profile).\n\nBeyond Tech Solutions'); } catch (x) { }
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your application within 1-2 business days and email you once your store is approved. Documents are optional for now: your DTI / SEC registration and the owner\'s valid ID are recommended, and your Mayor\'s permit and BIR 2303 are needed after your first 10 completed orders or bookings. You can upload them anytime in the Merchant app (Store profile).\n\nBeyond Tech Solutions'); } catch (x) { }
     return { application: obPublic(a), steps: obSteps(a) };
   };
   /* ---------- Arrival guide (stays): the host writes it per stay; guests see it from their booking ---------- */
