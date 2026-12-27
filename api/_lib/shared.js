@@ -76,6 +76,7 @@ var Pricing = {
     return '';
   },
   stay: function (cat, l, today) {
+    var hz = (cat.stays || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var st = Pricing.find(cat.stays, l.itemId);
     if (!st || !st.active) return { error: 'This accommodation is not available.' };
     if (!l.checkin || !l.checkout) return { error: 'Choose check-in and check-out dates.' };
@@ -105,6 +106,7 @@ var Pricing = {
     return { pickup: pick, ret: String(z.rentalReturn || pick), pickupAt: pAt, retAt: z.rentalReturn ? z.rentalReturnAt || null : pAt }; },
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
+    var hz = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
     if (!u || !u.active) return { error: 'This vehicle is not available.' };
     if (!l.start || !l.end) return { error: 'Choose pick-up and return date and time.' };
@@ -175,6 +177,7 @@ var Pricing = {
   tourConfirmH: function (cat, l) { var t = Pricing.find(cat.tours, l.itemId); if (!t) return 0; var o = l.pkg ? Pricing.tourPkg(t, l.pkg) || t : t, c = String(o.confirm || 'instant'); return c === '24' ? 24 : c === '48' ? 48 : 0; },
   DEAL_NAMES: { group: 'Group discount', early: 'Early bird', last: 'Last-minute deal', kids: 'Kids go free' },
   tour: function (cat, l) {
+    var hz = (cat.tours || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var t = Pricing.find(cat.tours, l.itemId);
     if (!t || !t.active) return { error: 'This tour or service is not available.' };
     var pk = Pricing.tourPkg(t, l.pkg);
@@ -257,8 +260,11 @@ var Pricing = {
     return '';
   },
   /* the store takes orders only when "Accepting orders" is on AND it is within its opening hours (unless the merchant chose to ignore the hours) */
+  /* new orders and bookings paused until the business uploads its documents (after its first completed orders) */
+  held: function (cat, bizId) { var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === bizId; })[0]; return !!(z && z.docHold); },
   storeNow: function (cat, F, iso) {
     if (!F) return { open: false, msg: 'This store is not available.' };
+    if (Pricing.held(cat, F.bizId)) return { open: false, manual: true, held: true, msg: (F.storeName || 'This store') + ' is not taking orders right now.' };
     if (F.open === false) return { open: false, manual: true, msg: (F.storeName || 'This store') + ' is not accepting orders right now.' };
     var bu = Pricing.busy(F, iso); if (bu) return { open: false, busy: true, until: bu, next: Pricing.t12(Pricing.phClock(bu).hm), msg: (F.storeName || 'This store') + ' is very busy right now. Orders open again at ' + Pricing.t12(Pricing.phClock(bu).hm) + '.' };
     var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;
@@ -987,7 +993,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261227074255';
+var BUILD_ID = '20261227081716';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1057,6 +1063,7 @@ function createCore(env) {
   async function staffAll() { return await env.db.all(T.staff); }
   function newRef(prefix) { return (prefix || 'TR') + '-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase(); }
   /* Merchant users can work for several businesses: access = [{ bizId, role }]. role/bizId hold the first one (older records have only those). */
+  var DOCS_AFTER = 10;   /* completed orders / bookings before the needed business documents must be uploaded */
   function isMerchantRole(r) { return r === 'manager' || r === 'staff'; }
   function accessOf(s) { return s && isMerchantRole(s.role) ? (s.access && s.access.length ? s.access : [{ bizId: s.bizId || '', role: s.role }]).filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : s && s.role === 'rider' && s.access ? s.access.filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : []; }
   /* a rider can also be Merchant Admin / Staff of a business: their Merchant app sessions use separate tokens (mtok), the Rider app keeps the rider role */
@@ -1456,7 +1463,7 @@ function createCore(env) {
     var paidBefore = b.payStatus === 'Paid';
     b.status = status; b.payStatus = Rules.payStatusFor(b, status);
     var lapsed = false; if (b.change && ['pending', 'awaiting_payment'].indexOf(b.change.status) >= 0 && !canEditItems(b)) { if (b.change.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(b.change.hitpayId); b.change.status = 'expired'; lapsed = Rules.EXCEPTIONS.indexOf(status) < 0; }
-    if (status === 'Completed') { await awardPoints(b, cat0); await awardStamps(b, cat0); }
+    if (status === 'Completed') { await awardPoints(b, cat0); await awardStamps(b, cat0); try { await refreshDocHold(b.bizId); } catch (x) { console.error('doc hold', x.message); } }
     if (b.rider && (Rules.delivered(Object.assign({}, b, { status: status })) || Rules.CLOSED.indexOf(status) >= 0)) {
       var others = (await allBookings()).filter(function (x) { return x.ref !== b.ref && x.rider === b.rider && liveFor(x); });
       if (!others.length) { var rr = await env.db.get(T.staff, b.rider); if (rr && rr.loc && !rr.available) { delete rr.loc; await env.db.put(T.staff, rr); } }
@@ -2224,19 +2231,13 @@ function createCore(env) {
   var BIZ_SIZES = [['1', 'Just me'], ['2-5', '2-5 people'], ['6-20', '6-20 people'], ['21+', 'More than 20']];
   /* documents asked at application. Super Admin can change this list (kv 'appdocs'): cats = which categories ('all' or a list), req = required */
   var APP_DOCS_DEFAULT = [
+    { key: 'registration', label: 'DTI / SEC / CDA registration', cats: 'all', req: true },
     { key: 'id', label: "Owner's valid government ID", cats: 'all', req: true },
     { key: 'permit', label: "Mayor's / business permit", cats: 'all', req: true },
-    { key: 'registration', label: 'DTI / SEC / CDA registration', cats: 'all', req: true, hint: 'Not registered yet? Choose "Individual" in business type and upload it later.' },
-    { key: 'bir', label: 'BIR Certificate of Registration (Form 2303)', cats: 'all', req: true },
-    { key: 'sanitary', label: 'Sanitary permit', cats: ['food'], req: true },
-    { key: 'orcr', label: 'Vehicle OR/CR (one vehicle is enough for now)', cats: ['rental'], req: true },
-    { key: 'marina', label: 'MARINA / Coast Guard permit (boat tours and boat rentals)', cats: ['tour', 'rental'], req: false },
-    { key: 'dot', label: 'DOT accreditation', cats: ['stay', 'tour'], req: false },
-    { key: 'fda', label: 'FDA License to Operate', cats: ['food'], req: false },
-    { key: 'insurance', label: 'Insurance certificate', cats: ['rental', 'tour'], req: false }
+    { key: 'bir', label: 'BIR Certificate of Registration (Form 2303)', cats: 'all', req: true }
   ];
   async function appDocs() { var d = await env.db.kvGet('appdocs'); return Array.isArray(d) && d.length ? d : APP_DOCS_DEFAULT; }
-  function docsFor(list, category, bizForm) { return list.filter(function (d) { return d.cats === 'all' || (d.cats || []).indexOf(category) >= 0; })
+  function docsFor(list, category, bizForm) { return list.filter(function (d) { return DOC_KEYS.indexOf(d.key) >= 0; }).filter(function (d) { return d.cats === 'all' || (d.cats || []).indexOf(category) >= 0; })
     .map(function (d) { var o = Object.assign({}, d); if (o.key === 'registration' && bizForm === 'individual') o.req = false; return o; }); }
   /* the status names the applicant sees (the admin keeps the existing names) */
   var APPLY_STATE = { 'New': 'Submitted', 'Contacted': 'Under review', 'Changes requested': 'Needs more information', 'Approved': 'Approved', 'Rejected': 'Not approved', 'Draft': 'Draft' };
@@ -2245,7 +2246,12 @@ function createCore(env) {
   function statusUrl(ref) { return modUrl('merchant') + '#status=' + encodeURIComponent(ref); }
 
   /* what the form needs: categories, business types, sizes, the document list, towns are on the page already */
-  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: await appDocs(), toursLive: !!st.toursLive }; };
+  /* documents at sign-up: none required. DTI / SEC / CDA registration is recommended; the others that used to be required are needed
+     after the business's first DOCS_AFTER completed orders or bookings (uploaded in the Merchant app, Store profile → Business documents) */
+  /* the four business documents: DTI / SEC and the owner's ID are recommended at sign-up; all four are needed after DOCS_AFTER completed orders */
+  var DOC_KEYS = ['registration', 'id', 'permit', 'bir'], REC_DOCS = ['registration', 'id'];
+  function signupDocs(list) { var o = function (d) { return DOC_KEYS.indexOf(d.key); }; return list.filter(function (d) { return o(d) >= 0; }).sort(function (a, b) { return o(a) - o(b); }).map(function (d) { return Object.assign({}, d, { cats: 'all', req: false, rec: REC_DOCS.indexOf(d.key) >= 0, later: true, after: DOCS_AFTER }); }); }
+  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: signupDocs(await appDocs()), docsAfter: DOCS_AFTER, toursLive: !!st.toursLive }; };
 
   A.applySubmit = async function (p) {
     var f = p.application || {}, c = String(f.category || ''), C = APPLY_CATS[c];
@@ -2275,7 +2281,7 @@ function createCore(env) {
     if (s && s.role && s.role !== 'rider') err('This email is used for a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');   /* riders can also run a business */
     /* documents (photo or PDF), private files */
     var need = docsFor(await appDocs(), c, a.bizForm), up = f.docs || {}; a.docs = {};
-    need.forEach(function (d) { if (d.req && !up[d.key]) err('Upload your ' + d.label + '.'); });
+    /* no document is required to apply (see signupDocs) */
     a.id = env.uuid(); a.ref = await nextAppRef();
     for (var i = 0; i < need.length; i++) { var k = need[i].key; if (up[k]) { var u = await env.cache.get('apup_' + String(up[k]).slice(0, 40)); u = u ? JSON.parse(u) : null;
       if (!u || u.email !== e || u.key !== k) err('Please upload your ' + need[i].label + ' again.'); a.docs[k] = u.file; } }
@@ -3493,7 +3499,7 @@ function createCore(env) {
       if (!RH || hrs < RH) err(RH ? 'Free reschedule is only possible up to ' + RH + ' hours before the start. Message ' + bizName(cat, b.bizId) + '.' : 'This package does not offer free date changes. Message ' + bizName(cat, b.bizId) + '.'); }
     if (p.op === 'move') {
       if (!t || !t.active) err('This activity is not available any more. Choose a refund instead.');
-      var q = Pricing.tour(cat, { itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax, tix: (l0.tix || []).reduce(function (o, x) { o[x.id] = x.qty; return o; }, {}) }); if (q.error) err(q.error);
+      var q = Pricing.tour(cat, { existing: true, itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax, tix: (l0.tix || []).reduce(function (o, x) { o[x.id] = x.qty; return o; }, {}) }); if (q.error) err(q.error);
       if (q.start < env.today()) err('Choose today or a later date.'); if (q.start === l0.start) err('Choose a different date or time.');
       var left = Pricing.tourSeats(t, q.date, q.time, l0.pkg) - (((await tourTaken())[t.id + '|' + q.start]) || 0); if (l0.pax > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on that departure.' : 'That departure is sold out.');
       var was = l0.start; l0.start = q.start; l0.end = q.end; l0.date = q.date; l0.time = q.time; b.lines[li] = l0;
@@ -4014,19 +4020,54 @@ function createCore(env) {
     return { item: it };
   };
   /* business documents: kept privately; Tara Romblon checks them */
-  var BDOCS = [['registration', 'DTI or SEC registration'], ['permit', 'Mayor\'s / business permit', true], ['bir', 'BIR Certificate of Registration (2303)'], ['sanitary', 'Sanitary permit', true, 'food'], ['orcr', 'Vehicle OR/CR & insurance', true, 'rental'], ['dot', 'DOT accreditation (optional)', true, 'stay'], ['bank', 'Bank account proof']];
+  /* [key, name, has an expiry date, only for this kind of business, 'later' = needed after DOCS_AFTER completed orders / 'rec' = recommended] */
+  var BDOCS = [['registration', 'DTI or SEC registration', false, '', 'rec'], ['id', "Owner's valid government ID", true, '', 'rec'], ['permit', 'Mayor\'s / business permit', true, '', 'later'], ['bir', 'BIR Certificate of Registration (2303)', false, '', 'later']];
+  async function bizDocList(cat, z) {
+    var d = z.docs || {}, app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === z.id || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {}, rv = (app && app.docReview) || {};
+    var kinds = { food: !!Pricing.store(cat, z.id), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }), stay: cat.stays.some(function (x) { return x.bizId === z.id; }) }, td = env.today();
+    return BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: (rv[x[0]] || {}).status === 'ok' ? 'verified' : (rv[x[0]] || {}).status === 'again' ? 'rejected' : 'onfile', note: (rv[x[0]] || {}).note || '' } : null);
+      var st = r ? r.status || 'checking' : 'missing', expired = !!(r && r.exp && r.exp < td);
+      return { key: x[0], name: x[1], expires: !!x[2], need: x[4] || '', status: expired ? 'expired' : st, note: r && r.status === 'rejected' ? r.note || '' : '', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; });
+  }
+  /* after DOCS_AFTER completed orders / bookings, a business missing a needed document stops receiving new orders until it uploads it
+     (an uploaded document waiting to be checked counts) */
+  async function docGate(cat, z) {
+    var list = await bizDocList(cat, z), done = (await allBookings()).filter(function (b) { return b.bizId === z.id && b.status === 'Completed'; }).length;
+    var need = list.filter(function (x) { return !!x.need && ['missing', 'rejected', 'expired'].indexOf(x.status) >= 0; }).map(function (x) { return { key: x.key, name: x.name, status: x.status, note: x.note || '' }; });
+    return { done: done, after: DOCS_AFTER, need: need, hold: done >= DOCS_AFTER && need.length > 0, soon: done < DOCS_AFTER && done >= DOCS_AFTER - 3 && need.length > 0 };
+  }
+  function docLines(need) { return need.map(function (x) { return '- ' + x.name + (x.status === 'rejected' ? ' (upload it again' + (x.note ? ': ' + x.note : '') + ')' : x.status === 'expired' ? ' (expired, please upload the current one)' : ''); }).join('\n'); }
+  async function refreshDocHold(bizId) {
+    var cat = await catalog(true), z = biz(cat, bizId); if (!z) return null; var g = await docGate(cat, z), nl = g.need.map(function (x) { return x.name; }), names = nl.length > 1 ? nl.slice(0, -1).join(', ') + ' and ' + nl[nl.length - 1] : (nl[0] || ''), changed = false;
+    var where = 'Upload them in the Merchant app: Store profile, then Business documents. Only the Tara Romblon team sees your documents.';
+    if (g.soon && !z.docWarned) { z.docWarned = now(); changed = true;
+      await event('admin', z.name + ' has ' + g.done + ' of ' + g.after + ' completed orders. Upload your business documents to keep receiving orders after the ' + g.after + 'th: ' + names + '.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id],
+        'Reminder: your business documents for Tara Romblon',
+        'Hi ' + z.name + ',\n\nCongratulations, you now have ' + g.done + ' completed orders and bookings on Tara Romblon!\n\nAfter your first ' + g.after + ', we need the following documents to keep your listing active:\n\n' + docLines(g.need) + '\n\n' + where + '\n\nIf they are not uploaded by your ' + g.after + 'th completed order, new orders and bookings will pause until they are. Orders and bookings you already have are not affected.\n\nThank you,\nTara Romblon', ''); }
+    if (!!z.docHold !== g.hold) { changed = true;
+      if (g.hold) { z.docHold = { since: now(), need: g.need.map(function (x) { return x.key; }) };
+        await event('admin', z.name + ': new orders and bookings are paused until these documents are uploaded: ' + names + '.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id],
+          'Action needed: upload your documents to receive new orders',
+          'Hi ' + z.name + ',\n\nYou have reached ' + g.done + ' completed orders and bookings on Tara Romblon. To keep receiving new ones, we need these documents:\n\n' + docLines(g.need) + '\n\n' + where + '\n\nUntil then, customers see your listing as not taking orders right now. Orders and bookings you already have are not affected, and new ones start again as soon as the documents are uploaded. You do not need to wait for us to check them.\n\nThank you,\nTara Romblon', ''); }
+      else { delete z.docHold;
+        await event('admin', z.name + ': documents received. New orders and bookings are open again.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id],
+          'You are receiving orders again',
+          'Hi ' + z.name + ',\n\nThank you for uploading your documents. Your listing is open again and customers can place new orders and bookings.\n\nThe Tara Romblon team will check the documents and let you know if anything needs to be uploaded again.\n\nThank you,\nTara Romblon', ''); } }
+    if (changed) await env.db.kvPut('catalog', cat);
+    return g;
+  }
   A.mDocs = async function (p) {
-    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {}, d = z.docs || {};
-    var app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === who.bizId || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {};
-    var kinds = { food: !!Pricing.store(cat, who.bizId), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === who.bizId; }), stay: cat.stays.some(function (x) { return x.bizId === who.bizId; }) };
-    return { docs: BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', note: r && r.status === 'rejected' ? r.note || '' : '', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {};
+    return { docs: await bizDocList(cat, z), gate: await docGate(cat, z) };
   };
+  A.mDocGate = async function (p) { var who = await auth(p.token, 'merchant'), cat = await catalog(), z = biz(cat, who.bizId); if (!z) err('Business not found.'); return { gate: await docGate(cat, z) }; };
   A.mDocUpload = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
     var k = BDOCS.filter(function (x) { return x[0] === p.key; })[0]; if (!k) err('Choose the document.'); if (!p.dataUrl) err('Choose a photo or PDF of the document.');
     if (p.exp && !/^\d{4}-\d{2}-\d{2}$/.test(p.exp)) err('Enter the expiry date.');
     z.docs = z.docs || {}; z.docs[k[0]] = { file: (await env.files.save(p.dataUrl, 'bizdoc-' + who.bizId + '-' + k[0], true)).id, at: now(), status: 'checking', exp: p.exp || '', by: who.email };
     await env.db.kvPut('catalog', cat);
+    try { await refreshDocHold(who.bizId); } catch (x) { console.error('doc hold', x.message); }
     await event('application', z.name + ' uploaded ' + k[1] + ' - please check it', ['super'], '', who.bizId, ['super'], 'Document to check: ' + z.name, z.name + ' uploaded "' + k[1] + '"' + (p.exp ? ' (expires ' + p.exp + ')' : '') + '. Check it in Super Admin.', who.email);
     return { ok: true };
   };
@@ -5021,8 +5062,8 @@ function createCore(env) {
     if (!z || !(z.docs || {})[p.key]) err('Document not found.');
     var d = z.docs[p.key], note = String(p.note || '').trim().slice(0, 300);
     if (p.op === 'ok') { d.status = 'verified'; d.note = ''; } else if (p.op === 'again') { if (!note) err('Tell the merchant what is wrong with the document.'); d.status = 'rejected'; d.note = note; } else err('Unknown choice.');
-    d.checkedAt = now(); d.checkedBy = who.email; await env.db.kvPut('catalog', cat);
-    var nm = ({ registration: 'DTI / SEC registration', permit: "Mayor's / business permit", bir: 'BIR 2303', sanitary: 'Sanitary permit', orcr: 'Vehicle OR/CR & insurance', dot: 'DOT accreditation', bank: 'Bank account proof' })[p.key] || p.key;
+    d.checkedAt = now(); d.checkedBy = who.email; await env.db.kvPut('catalog', cat); try { await refreshDocHold(z.id); cat = await catalog(true); } catch (x) { console.error('doc hold', x.message); }
+    var nm = ({ registration: 'DTI / SEC registration', permit: "Mayor's / business permit", bir: 'BIR 2303', id: "Owner's valid government ID"})[p.key] || p.key;
     await event('admin', p.op === 'ok' ? nm + ' of ' + z.name + ' was verified.' : z.name + ': please upload your ' + nm + ' again. ' + note, ['super', 'biz:' + z.id], '', z.id, p.op === 'ok' ? [] : ['biz:' + z.id], p.op === 'ok' ? '' : 'Please upload your ' + nm + ' again', '', who.email);
     return { catalog: cat };
   };
