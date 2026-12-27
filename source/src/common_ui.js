@@ -492,6 +492,7 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
     const hd = document.createElement('div'); hd.className = 'snhead';
     hd.innerHTML = '<span class="sngrab" aria-hidden="true"></span><b>Menu</b><button type="button" class="snx" aria-label="Close menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
     hd.querySelector('.snx').onclick = () => sideNav(false); side.prepend(hd);
+    if (typeof window.SN_FOOT === 'function') { const ft = document.createElement('div'); ft.className = 'snfoot'; ft.innerHTML = window.SN_FOOT(); side.appendChild(ft); if (window.SN_WIRE) window.SN_WIRE(ft); }   /* phones: who is signed in, switch business, sign out */
     t.querySelectorAll('button').forEach(b => b.addEventListener('click', () => sideNav(false)));
     document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh(); bottomBar(t);
   };

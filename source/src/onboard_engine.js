@@ -215,7 +215,8 @@ function obBanner() {
   else if (ob.status === 'pending' && st === 'review') html = `<div class="obban wait" id="obBan"><div><b>Your ${label} is waiting for review</b><span>We check new listings within 1 business day and email you when it is live.</span></div></div>`;
   else { let hide = false; try { hide = !!localStorage.getItem('tr_obadd_' + z.id); } catch (e) { }
     if (!hide && (MP.tab === 'orders' || MP.tab === 'home' || MP.rt === 'home' || !MP.tab)) html = `<div class="obban add" id="obBan"><div><b>List something else?</b><span>Add stays, vehicle rentals, things to do or food to ${esc(z.name)}.</span></div><button class="btn ghost sm" id="obAdd">Apply</button><button class="link" id="obAddX" aria-label="Hide">${ic('x', 14)}</button></div>`; }
-  if (!html) return; ph.insertAdjacentHTML('afterbegin', html);
+  if (!html) return; const pb = document.getElementById('pbody');
+  if (/obban add/.test(html) && pb) pb.insertAdjacentHTML('beforeend', html); else ph.insertAdjacentHTML('afterbegin', html);   /* the "list something else" offer goes at the end of Home, not above the day's work */
   const me0 = MP.me, tok = MP.token;
   if ($('#obGoOn')) $('#obGoOn').onclick = () => { try { sessionStorage.removeItem('tr_obskip_' + z.id); } catch (e) { } start(tok, me0); };
   if ($('#obAdd')) $('#obAdd').onclick = () => merchantAddCategory();

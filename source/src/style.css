@@ -1700,3 +1700,33 @@ body:has(#ov.show){overflow:hidden}
 @media(max-width:640px){.savebar.show{flex-wrap:wrap}.savebar>span{flex:1 1 auto}.savebar>div[style]{flex:1 1 100%}.savebar>div[style] .btn{flex:1;white-space:nowrap}}
 .savebar>span{color:var(--ink);font-weight:600}
 .blksteps{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.blkst{font-size:12px;padding:3px 9px;border-radius:999px;background:#f1efeb;color:var(--mute);display:inline-flex;align-items:center;gap:4px}.blkst.ok{background:#e8f1ea;color:#256b3a}.blkrow .rkind.blk,.rkind.blk{background:#ece6f6;color:#5b3d8f;display:inline-block;width:auto;align-self:flex-start;padding:2px 8px;border-radius:6px;font-size:11px}
+
+/* ===== Merchant Hub: phone header, menu account, compact headers ===== */
+.snfoot{display:none}
+@media(max-width:899px){
+  .snfoot{display:block;grid-column:1/-1;margin:14px 2px 0;padding:14px 4px 0;border-top:1px solid var(--line)}
+  .snacct{display:flex;align-items:center;gap:10px}.snacct b{display:block;color:var(--ink)}.snacct span{display:block;font-size:13px;color:var(--mute)}
+  .snbiz{display:block;margin-top:12px;font-size:13px;font-weight:600;color:var(--mute)}.snbiz select{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
+  .snbtns{display:flex;gap:8px;margin-top:12px}.snbtns .btn{flex:1;justify-content:center;text-decoration:none}
+}
+@media(max-width:640px){
+  body.hub .phead .logo>span{display:none}
+  body.hub .ptitle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
+  body.hub .ptitle .ptlogo{width:26px;height:26px;flex:none}
+  body.hub #who{display:none}
+  body.hub .hubhead:not(.home)>div>p{display:none}
+  body.hub .hubhead{margin-bottom:12px}
+  /* calendar toolbar on one row: view, previous, month, next; the block button on its own row */
+  body.hub #hubAct:has([data-mnav]),body.hub #hubAct:has([data-cnav]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+  body.hub #hubAct:has([data-mnav]) .rcrange,body.hub #hubAct:has([data-cnav]) .rcrange{flex:1;min-width:0;text-align:center;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.hub #hubAct:has([data-mnav]) .seg button,body.hub #hubAct:has([data-cnav]) .seg button{padding:6px 10px}
+  body.hub #hubAct:has([data-mnav]) [data-mnav],body.hub #hubAct:has([data-cnav]) [data-cnav]{flex:none;min-width:36px;padding:6px 10px}
+  body.hub #hubAct:has([data-mnav]) .btn:not([data-mnav]):not(.seg button):last-child,body.hub #hubAct:has([data-cnav]) .btn:not([data-cnav]):last-child{order:-1;flex:1 1 100%;justify-content:center}
+}
+@media(max-width:640px){
+  body.hub .ptitle .ptname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body.hub .gclegend{white-space:nowrap;overflow-x:auto;scrollbar-width:none;font-size:12px;padding-bottom:2px}body.hub .gclegend::-webkit-scrollbar{display:none}
+  body.hub .lcol:has(.lempty){padding:8px 10px}body.hub .lcol:has(.lempty) .lempty{display:none}body.hub .lboard{gap:8px}
+}
+@media(max-width:640px){body.hub .gclegend{flex-wrap:nowrap;gap:4px 12px}body.hub .gclegend span{flex:none}body.hub .gclegend .gcsync,body.hub .gclegend a,body.hub .gclegend button{flex:none}}
+@media(max-width:640px){body.hub .gclegend span{margin-right:-6px}}

@@ -50,6 +50,10 @@ async function start(token, me) {
   if (access.length > 1) { $('#bizbar').innerHTML = `<div class="wrap"><label for="bizPick">Business</label><select id="bizPick" class="bizpick">${access.map(a => `<option value="${esc(a.bizId)}" ${a.bizId === cur.bizId ? 'selected' : ''}>${esc(bizName(a.bizId))} · ${Rules.ROLE_LABEL[a.role]}</option>`).join('')}</select></div>`; $('#bizbar').classList.add('on'); }
   if ($('#bizPick')) $('#bizPick').onchange = e => switchBiz(e.target.value);
   setPTitle(me.bizId); $('#bellSlot').innerHTML = bellBtn();
+  window.SN_FOOT = () => `<div class="snacct"><span class="pflogo sm">${esc(String(me.name || me.email).split(' ').map(x => x.charAt(0)).slice(0, 2).join('').toUpperCase())}</span><div><b>${esc(me.name || me.email)}</b><span>${esc(Rules.ROLE_LABEL[me.role] || '')} · ${esc(bizName(me.bizId))}</span></div></div>
+    ${access.length > 1 ? `<label class="snbiz">Switch business<select id="snBiz">${access.map(a => `<option value="${esc(a.bizId)}" ${a.bizId === me.bizId ? 'selected' : ''}>${esc(bizName(a.bizId))} · ${esc(Rules.ROLE_LABEL[a.role])}</option>`).join('')}</select></label>` : ''}
+    <div class="snbtns">${me.alsoRider ? `<a class="btn ghost sm" href="${otherApp('rider')}">${ic('bike', 15)} Rider app</a>` : ''}<button type="button" class="btn ghost sm" id="snOut">Sign out</button></div>`;
+  window.SN_WIRE = el => { const o = el.querySelector('#snOut'); if (o) o.onclick = () => { sideNav(false); signOutStaff(); }; const s = el.querySelector('#snBiz'); if (s) s.onchange = e => { sideNav(false); switchBiz(e.target.value); }; };
   const snap = snapGet('tr5_mc_' + me.email);
   if (snap && snap.bizId === cur.bizId) { mApply(snap); render(); reload(true).then(() => { const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel, .ov'); if (!typing) render(); }); }
   else { await reload(); render(); }
@@ -936,7 +940,7 @@ function msecWire() {
   document.querySelectorAll('[data-msec]').forEach(b => b.classList.toggle('on', b.dataset.msec === MP.sset));
   const sb = $('#sfSaveBar'); if (sb) sb.style.display = ['business', 'hours', 'payments', 'rewards', 'notifications'].includes(MP.sset) ? '' : 'none';
 }
-function setPTitle(id) { $('#ptitle').innerHTML = (bizLogo(id) ? `<img class="bizlogo ptlogo" src="${esc(bizLogo(id))}" alt="">` : '') + esc(bizName(id)); }
+function setPTitle(id) { $('#ptitle').innerHTML = (bizLogo(id) ? `<img class="bizlogo ptlogo" src="${esc(bizLogo(id))}" alt="">` : '') + '<span class="ptname">' + esc(bizName(id)) + '</span>'; }
 async function vStore() {
   if (isAdm()) { MP.sset = MP.sset || 'business'; navTrack('msec', MP.sset, k => { MP.sset = k; vStore(); });
     if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide' || MP.sset === 'messages' || MP.sset === 'ads') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : MP.sset === 'messages' ? vAuto() : MP.sset === 'ads' ? vAds() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
