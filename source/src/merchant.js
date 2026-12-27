@@ -11,7 +11,6 @@ const actor = () => ({ role: MP.me.role, bizId: MP.me.bizId, email: MP.me.email 
 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
-  setTimeout(() => betaBanner('merchant'), 800);
   await bootCatalog(); CAT = Pricing.norm(CAT);
   const okM = me => ['manager', 'staff', 'applicant'].includes(me.role), q = quickSession('tr5_staff_merchant', me => okM(me) && me.role !== 'applicant', me => 'tr5_mc_' + me.email);
   if (q) return start(q.token, q.me);

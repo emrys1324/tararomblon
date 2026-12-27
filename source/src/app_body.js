@@ -2170,7 +2170,7 @@ async function showInstall() {
   const adsP = api('ads').catch(() => ({ ads: [] }));
   go(location.hash.slice(1) || 'home', false);
   await window.catalogReady; renderAll(); if (currentView === 'cart') renderCart();
-  loadAds(adsP); renderWelcome(); betaBanner('app');
+  loadAds(adsP); renderWelcome();
   startCustomerNotif();
   checkReturnFromPayment();
   refreshActive(); setInterval(() => { if (currentView === 'home' && document.visibilityState === 'visible') refreshActive(); }, 30000);

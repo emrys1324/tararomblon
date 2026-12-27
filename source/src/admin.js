@@ -15,7 +15,6 @@ const feeText = f => !f ? '0%' : f.type === 'fixed' ? peso(f.value) + ' per tran
 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
-  setTimeout(() => betaBanner('admin'), 800);
   const fixCat = () => { CAT = Pricing.norm(CAT); CAT.businesses = CAT.businesses || clone(DEFAULT_CATALOG.businesses); CAT.settings = Object.assign({}, DEFAULT_SETTINGS, CAT.settings || {}); };
   /* listings saved on this device show at once; the server copy replaces them in the background */
   const cc = snapGet('tr_cat_cache_a', 30 * 864e5); if (cc) { window.CAT_SAVED = !!cc.cat; window.AI_MODEL = cc.ai || null; if (cc.cat) CAT = cc.cat; }

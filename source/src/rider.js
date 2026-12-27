@@ -10,7 +10,6 @@ const earn = b => Rules.riderEarning(b, ST()); /* rider earns the full delivery 
 
 async function initPortal() {
   if (DEMO) document.body.classList.add('demo');
-  setTimeout(() => betaBanner('rider'), 800);
   await bootCatalog();
   const q = quickSession('tr5_staff_rider', me => me.role === 'rider', me => 'tr5_rc_' + me.email);
   if (q) return start(q.token, q.me);

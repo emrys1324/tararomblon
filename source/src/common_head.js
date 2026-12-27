@@ -158,9 +158,8 @@ const photoOr = (url, icon, cls) => url ? `<img src="${esc(url)}" alt="" loading
 const gcMask = n => { n = String(n || ''); return n.length >= 8 ? n.slice(0, 4) + ' ••• ' + n.slice(-4) : n; };
 const gcFull = n => { n = String(n || ''); return n.length === 11 ? n.slice(0, 4) + ' ' + n.slice(4, 7) + ' ' + n.slice(7) : n; };
 
-/* ===== Beta notice and privacy notice (shown in every app) ===== */
+/* ===== Privacy notice (shown in every app) ===== */
 const PRIVACY_VERSION = '2026-12';
-const BETA_TEXT = 'Tara Romblon is in beta. We are still testing and improving the app, so some features may change or not work as expected. Payments, bookings and orders are real. If something looks wrong, message us and we will fix it quickly.';
 const CONSENT_TEXT = 'I have read the Privacy Notice and I allow Tara Romblon to collect and use my personal information (name, contact details, ID and license photos, location for deliveries, bookings, payments and messages) to provide its services, as described in the notice and under the Data Privacy Act of 2012.';
 function privacySections() {
   const mail = (typeof CAT !== 'undefined' && CAT.business && CAT.business.email) || 'our support email';
@@ -180,12 +179,5 @@ function openPrivacy() {
     <button class="btn full mt" onclick="closeSheet()">Close</button></div>`);
 }
 function consentBox(id) { return `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${esc(CONSENT_TEXT).replace('Privacy Notice', '<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a>')}</span></label>`; }
-/* beta banner: shown once per device */
-function betaBanner(key) {
-  let seen = false; try { seen = localStorage.getItem('tr_beta_' + key) === PRIVACY_VERSION; } catch (e) { }
-  if (seen || document.getElementById('betaBar')) return;
-  const b = document.createElement('div'); b.id = 'betaBar'; b.className = 'betabar'; b.setAttribute('role', 'status');
-  b.innerHTML = `<span class="betatag">BETA</span><span class="betatxt">${esc(BETA_TEXT)} <a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a></span><button type="button" aria-label="Close" onclick="try{localStorage.setItem('tr_beta_${key}','${PRIVACY_VERSION}')}catch(e){};this.parentNode.remove()">OK</button>`;
-  document.body.appendChild(b);
-  try { localStorage.setItem('tr_beta_' + key, PRIVACY_VERSION); } catch (e) { }   /* shown once per device */
-}
+/* the beta notice was retired: remove it if an older page still shows it */
+function betaBanner() { const b = document.getElementById('betaBar'); if (b) b.remove(); }
