@@ -1713,6 +1713,36 @@ body:has(#ov.show){overflow:hidden}
 .savebar>span{color:var(--ink);font-weight:600}
 .blksteps{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.blkst{font-size:12px;padding:3px 9px;border-radius:999px;background:#f1efeb;color:var(--mute);display:inline-flex;align-items:center;gap:4px}.blkst.ok{background:#e8f1ea;color:#256b3a}.blkrow .rkind.blk,.rkind.blk{background:#ece6f6;color:#5b3d8f;display:inline-block;width:auto;align-self:flex-start;padding:2px 8px;border-radius:6px;font-size:11px}
 
+/* ===== Merchant Hub: phone header, menu account, compact headers ===== */
+.snfoot{display:none}
+@media(max-width:899px){
+  .snfoot{display:block;grid-column:1/-1;margin:14px 2px 0;padding:14px 4px 0;border-top:1px solid var(--line)}
+  .snacct{display:flex;align-items:center;gap:10px}.snacct b{display:block;color:var(--ink)}.snacct span{display:block;font-size:13px;color:var(--mute)}
+  .snbiz{display:block;margin-top:12px;font-size:13px;font-weight:600;color:var(--mute)}.snbiz select{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
+  .snbtns{display:flex;gap:8px;margin-top:12px}.snbtns .btn{flex:1;justify-content:center;text-decoration:none}
+}
+@media(max-width:640px){
+  body.hub .phead .logo>span{display:none}
+  body.hub .ptitle{display:flex;align-items:center;gap:8px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
+  body.hub .ptitle .ptlogo{width:26px;height:26px;flex:none}
+  body.hub #who{display:none}
+  body.hub .hubhead:not(.home)>div>p{display:none}
+  body.hub .hubhead{margin-bottom:12px}
+  /* calendar toolbar on one row: view, previous, month, next; the block button on its own row */
+  body.hub #hubAct:has([data-mnav]),body.hub #hubAct:has([data-cnav]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+  body.hub #hubAct:has([data-mnav]) .rcrange,body.hub #hubAct:has([data-cnav]) .rcrange{flex:1;min-width:0;text-align:center;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.hub #hubAct:has([data-mnav]) .seg button,body.hub #hubAct:has([data-cnav]) .seg button{padding:6px 10px}
+  body.hub #hubAct:has([data-mnav]) [data-mnav],body.hub #hubAct:has([data-cnav]) [data-cnav]{flex:none;min-width:36px;padding:6px 10px}
+  body.hub #hubAct:has([data-mnav]) .btn:not([data-mnav]):not(.seg button):last-child,body.hub #hubAct:has([data-cnav]) .btn:not([data-cnav]):last-child{order:-1;flex:1 1 100%;justify-content:center}
+}
+@media(max-width:640px){
+  body.hub .ptitle .ptname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  body.hub .gclegend{white-space:nowrap;overflow-x:auto;scrollbar-width:none;font-size:12px;padding-bottom:2px}body.hub .gclegend::-webkit-scrollbar{display:none}
+  body.hub .lcol:has(.lempty){padding:8px 10px}body.hub .lcol:has(.lempty) .lempty{display:none}body.hub .lboard{gap:8px}
+}
+@media(max-width:640px){body.hub .gclegend{flex-wrap:nowrap;gap:4px 12px}body.hub .gclegend span{flex:none}body.hub .gclegend .gcsync,body.hub .gclegend a,body.hub .gclegend button{flex:none}}
+@media(max-width:640px){body.hub .gclegend span{margin-right:-6px}}
+
 </style>
 </head>
 <body class="portal">
@@ -2726,7 +2756,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261223071943';
+var BUILD_ID = '20261227073059';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7630,7 +7660,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261223071943';
+const APP_BUILD = '20261227073059';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8209,6 +8239,7 @@ function sideNav(open) { document.body.classList.toggle('sn-open', !!open); cons
     const hd = document.createElement('div'); hd.className = 'snhead';
     hd.innerHTML = '<span class="sngrab" aria-hidden="true"></span><b>Menu</b><button type="button" class="snx" aria-label="Close menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
     hd.querySelector('.snx').onclick = () => sideNav(false); side.prepend(hd);
+    if (typeof window.SN_FOOT === 'function') { const ft = document.createElement('div'); ft.className = 'snfoot'; ft.innerHTML = window.SN_FOOT(); side.appendChild(ft); if (window.SN_WIRE) window.SN_WIRE(ft); }   /* phones: who is signed in, switch business, sign out */
     t.querySelectorAll('button').forEach(b => b.addEventListener('click', () => sideNav(false)));
     document.body.classList.add('has-sn'); if (mb) mb.hidden = false; hh(); bottomBar(t);
   };
@@ -8333,6 +8364,10 @@ async function start(token, me) {
   if (access.length > 1) { $('#bizbar').innerHTML = `<div class="wrap"><label for="bizPick">Business</label><select id="bizPick" class="bizpick">${access.map(a => `<option value="${esc(a.bizId)}" ${a.bizId === cur.bizId ? 'selected' : ''}>${esc(bizName(a.bizId))} · ${Rules.ROLE_LABEL[a.role]}</option>`).join('')}</select></div>`; $('#bizbar').classList.add('on'); }
   if ($('#bizPick')) $('#bizPick').onchange = e => switchBiz(e.target.value);
   setPTitle(me.bizId); $('#bellSlot').innerHTML = bellBtn();
+  window.SN_FOOT = () => `<div class="snacct"><span class="pflogo sm">${esc(String(me.name || me.email).split(' ').map(x => x.charAt(0)).slice(0, 2).join('').toUpperCase())}</span><div><b>${esc(me.name || me.email)}</b><span>${esc(Rules.ROLE_LABEL[me.role] || '')} · ${esc(bizName(me.bizId))}</span></div></div>
+    ${access.length > 1 ? `<label class="snbiz">Switch business<select id="snBiz">${access.map(a => `<option value="${esc(a.bizId)}" ${a.bizId === me.bizId ? 'selected' : ''}>${esc(bizName(a.bizId))} · ${esc(Rules.ROLE_LABEL[a.role])}</option>`).join('')}</select></label>` : ''}
+    <div class="snbtns">${me.alsoRider ? `<a class="btn ghost sm" href="${otherApp('rider')}">${ic('bike', 15)} Rider app</a>` : ''}<button type="button" class="btn ghost sm" id="snOut">Sign out</button></div>`;
+  window.SN_WIRE = el => { const o = el.querySelector('#snOut'); if (o) o.onclick = () => { sideNav(false); signOutStaff(); }; const s = el.querySelector('#snBiz'); if (s) s.onchange = e => { sideNav(false); switchBiz(e.target.value); }; };
   const snap = snapGet('tr5_mc_' + me.email);
   if (snap && snap.bizId === cur.bizId) { mApply(snap); render(); reload(true).then(() => { const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mpanel, .ov'); if (!typing) render(); }); }
   else { await reload(); render(); }
@@ -9219,7 +9254,7 @@ function msecWire() {
   document.querySelectorAll('[data-msec]').forEach(b => b.classList.toggle('on', b.dataset.msec === MP.sset));
   const sb = $('#sfSaveBar'); if (sb) sb.style.display = ['business', 'hours', 'payments', 'rewards', 'notifications'].includes(MP.sset) ? '' : 'none';
 }
-function setPTitle(id) { $('#ptitle').innerHTML = (bizLogo(id) ? `<img class="bizlogo ptlogo" src="${esc(bizLogo(id))}" alt="">` : '') + esc(bizName(id)); }
+function setPTitle(id) { $('#ptitle').innerHTML = (bizLogo(id) ? `<img class="bizlogo ptlogo" src="${esc(bizLogo(id))}" alt="">` : '') + '<span class="ptname">' + esc(bizName(id)) + '</span>'; }
 async function vStore() {
   if (isAdm()) { MP.sset = MP.sset || 'business'; navTrack('msec', MP.sset, k => { MP.sset = k; vStore(); });
     if (MP.sset === 'delivery' || MP.sset === 'team' || MP.sset === 'guide' || MP.sset === 'messages' || MP.sset === 'ads') { await (MP.sset === 'delivery' ? vDelivery() : MP.sset === 'guide' ? vGuide() : MP.sset === 'messages' ? vAuto() : MP.sset === 'ads' ? vAds() : vTeam()); $('#pbody').insertAdjacentHTML('afterbegin', msecBar()); msecWire(); return; } }
@@ -9721,7 +9756,8 @@ function obBanner() {
   else if (ob.status === 'pending' && st === 'review') html = `<div class="obban wait" id="obBan"><div><b>Your ${label} is waiting for review</b><span>We check new listings within 1 business day and email you when it is live.</span></div></div>`;
   else { let hide = false; try { hide = !!localStorage.getItem('tr_obadd_' + z.id); } catch (e) { }
     if (!hide && (MP.tab === 'orders' || MP.tab === 'home' || MP.rt === 'home' || !MP.tab)) html = `<div class="obban add" id="obBan"><div><b>List something else?</b><span>Add stays, vehicle rentals, things to do or food to ${esc(z.name)}.</span></div><button class="btn ghost sm" id="obAdd">Apply</button><button class="link" id="obAddX" aria-label="Hide">${ic('x', 14)}</button></div>`; }
-  if (!html) return; ph.insertAdjacentHTML('afterbegin', html);
+  if (!html) return; const pb = document.getElementById('pbody');
+  if (/obban add/.test(html) && pb) pb.insertAdjacentHTML('beforeend', html); else ph.insertAdjacentHTML('afterbegin', html);   /* the "list something else" offer goes at the end of Home, not above the day's work */
   const me0 = MP.me, tok = MP.token;
   if ($('#obGoOn')) $('#obGoOn').onclick = () => { try { sessionStorage.removeItem('tr_obskip_' + z.id); } catch (e) { } start(tok, me0); };
   if ($('#obAdd')) $('#obAdd').onclick = () => merchantAddCategory();
@@ -11487,9 +11523,9 @@ const rhNoun = () => rhHas('rental') && rhHas('stay') ? 'Vehicles & rooms' : rhH
 const rtOnly = () => rhHas('tour') && !rhHas('stay') && !rhHas('rental');
 const RH_NAV = () => { const adm = isAdm(), T = rtOnly();
   const n = [['Operations', (T ? [['home', 'home', 'Home', 1, 'Today'], ['schedule', 'cal', 'Schedule & availability', 2, 'Schedule'], ['checkin', 'check', 'Check-in & manifests', 3, 'Check-in'], ['bookings', 'receipt', 'Bookings & guests']]
-      : [['home', 'home', 'Home', 1, 'Today'], ['calendar', 'cal', 'Booking calendar', 2, 'Calendar']].concat(rhHas('tour') ? [['schedule', 'clock', 'Tour schedule'], ['checkin', 'check', 'Tour check-in']] : [], [['bookings', 'receipt', 'Bookings & handover']])).concat([['messages', 'chat', 'Messages', adm ? 0 : 4]])],
-    [T ? 'Activities' : 'Listings', [['units', 'box', rhNoun(), T ? 0 : 3, 'Units']].concat(adm ? [['rules', 'doc', T ? 'Rules & policies' : 'Rates, rules & policies'], ['profile', 'store', 'Store profile']] : [])]];
-  if (adm) n.push(['Finance', [['earnings', 'wallet', 'Earnings & payouts', 4, 'Earnings'], ['reports', 'chart', 'Reports']]], ['Account', [['staff', 'users', T ? 'Staff & guides' : 'Staff & roles'], ['settings', 'gear', 'Settings']]], ['Growth', [['promos', 'tag', 'Promotions'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Reviews']]]);
+      : [['home', 'home', 'Home', 1, 'Today'], ['calendar', 'cal', 'Booking calendar', 2, 'Calendar']].concat(rhHas('tour') ? [['schedule', 'clock', 'Tour schedule'], ['checkin', 'check', 'Tour check-in']] : [], [['bookings', 'receipt', 'Bookings & handover', 3, 'Bookings']])).concat([['messages', 'chat', 'Messages', adm ? 0 : 4]])],
+    [T ? 'Activities' : 'Listings', [['units', 'box', rhNoun(), T ? 0 : 4, 'Units']].concat(adm ? [['rules', 'doc', T ? 'Rules & policies' : 'Rates, rules & policies'], ['profile', 'store', 'Store profile']] : [])]];
+  if (adm) n.push(['Finance', [['earnings', 'wallet', 'Earnings & payouts', T ? 4 : 0, 'Earnings'], ['reports', 'chart', 'Reports']]], ['Account', [['staff', 'users', T ? 'Staff & guides' : 'Staff & roles'], ['settings', 'gear', 'Settings']]], ['Growth', [['promos', 'tag', 'Promotions'], ['ads', 'star', 'Ads & boosts'], ['reviews', 'star', 'Reviews']]]);
   return n; };
 const RH_HEAD = { calendar: ['Operations', 'Booking calendar', ''], schedule: ['Operations', 'Schedule & availability', ''], checkin: ['Check-in', 'Check-in & manifests', ''], bookings: ['Operations', 'Bookings & handover', 'Every booking, with pick-up, return, check-in and check-out steps.'], messages: ['Operations', 'Messages', ''],
   units: ['Listings', '', ''], rules: ['Listings', 'Rates, rules & policies', 'Customers agree to these when they book. Changes apply to new bookings only.'], profile: ['Store', 'Store profile', 'This is how customers find and recognise your business in the app.'],
