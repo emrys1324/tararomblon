@@ -195,8 +195,12 @@ function exportBookings(list) {
 
 /* ---- Messages (all conversations) ---- */
 function vMessages() {
-  P(`<p class="meta" style="margin-bottom:12px">Every conversation between customers, merchants and riders. You can read and reply to any of them.</p>${Chat.list(AD.data.threads.slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated))), { showBiz: true, empty: 'No messages yet.', readAll: true })}
-    <div class="rowbtns mt"><button class="btn ghost sm" onclick="dlMessages()">Download conversations list (CSV)</button></div>`);
+  const q = String(AD.mgq || '').toLowerCase().trim(), U = !!AD.mgu, T = AD.data.threads, un = T.filter(t => Chat.unread(t)).length;
+  const L = T.filter(t => (!U || Chat.unread(t)) && (!q || [t.ref, t.name, t.email, bizName(t.bizId), t.last && t.last.text, t.type].join(' ').toLowerCase().includes(q))).sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+  P(`<div class="otools"><label class="osearch">${ic('search', 17)}<input type="search" id="mgQ" placeholder="Search name, order #, merchant, message…" value="${esc(AD.mgq || '')}" autocomplete="off"></label></div>
+    <div class="ostages"><button class="${U ? '' : 'on'}" onclick="AD.mgu=0;vMessages()">All<i>${T.length}</i></button><button class="${U ? 'on' : ''} ${un ? 'hot' : ''}" onclick="AD.mgu=1;vMessages()">Unread<i>${un}</i></button></div>
+    <p class="meta" style="margin-bottom:12px">Every conversation between customers, merchants and riders. You can read and reply to any of them.</p>${Chat.list(L, { showBiz: true, empty: q || U ? 'No conversations match.' : 'No messages yet.', readAll: true })}
+    <div class="rowbtns mt"><button class="btn ghost sm" onclick="dlMessages()">Download conversations list (CSV)</button></div>`);  { const qi = $('#mgQ'); if (qi) qi.oninput = e => { const p = e.target.selectionStart; AD.mgq = e.target.value; vMessages(); const i = $('#mgQ'); i.focus(); try { i.setSelectionRange(p, p); } catch (x) { } }; }
 }
 function dlMessages() { downloadCSV('conversations-' + today + '.csv', [['Updated', 'Type', 'Booking ref', 'Business', 'Customer', 'Email', 'Last message'], ...AD.data.threads.map(t => [t.updated, t.type, t.ref, bizName(t.bizId), t.name, t.email, t.last ? t.last.name + ': ' + t.last.text : ''])]); }
 
@@ -312,9 +316,12 @@ function approveApp(a, pf) {
 
 /* ---- Rider applications (from the customer app) ---- */
 function vRiderApps() {
-  const A = riderApps().sort((a, b) => b.created.localeCompare(a.created));
+  const q = String(AD.raq || '').toLowerCase().trim(), S = AD.ras || '', all = riderApps(), cnt = s => all.filter(a => !s || a.status === s).length;
+  const A = all.filter(a => (!S || a.status === S) && (!q || [a.name, a.email, a.phone, a.town, a.plate, a.licenseNo, a.vehicle].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.status === 'New') - (a.status === 'New') || (a.status === 'New' ? a.created.localeCompare(b.created) : b.created.localeCompare(a.created)));
   const F = [['phone', 'Mobile'], ['email', 'Email'], ['address', 'Address'], ['town', 'Town'], ['vehicle', 'Vehicle'], ['plate', 'Plate no.'], ['licenseNo', "Driver's license no."], ['licenseExpiry', 'License expiry'], ['availability', 'Availability'], ['heardFrom', 'Heard from']];
-  P(`<div class="rowbtns"><span class="meta">${A.length} rider application${A.length === 1 ? '' : 's'} from the customer app</span><button class="btn ghost sm" id="raDl">Download CSV</button></div>
+  P(`<div class="otools"><label class="osearch">${ic('search', 17)}<input type="search" id="raQ" placeholder="Search name, mobile, town, plate…" value="${esc(AD.raq || '')}" autocomplete="off"></label></div>
+    <div class="ostages">${[['', 'All'], ['New', 'To review'], ['Contacted', 'Contacted'], ['Approved', 'Approved'], ['Rejected', 'Rejected']].map(([k, l]) => `<button class="${S === k ? 'on' : ''} ${k === 'New' && cnt('New') ? 'hot' : ''}" onclick="AD.ras='${k}';vRiderApps()">${l}<i>${cnt(k)}</i></button>`).join('')}</div>
+    <div class="rowbtns"><span class="meta">${A.length} rider application${A.length === 1 ? '' : 's'}${S === 'New' ? ', oldest first' : ''}</span><button class="btn ghost sm" id="raDl">Download CSV</button></div>
     <div class="rowbtns"><button class="btn ghost sm" onclick="document.querySelectorAll('details.appd').forEach(d=>d.open=true)">Expand all</button><button class="btn ghost sm" onclick="document.querySelectorAll('details.appd').forEach(d=>d.open=false)">Collapse all</button></div>
     ${A.map(a => `<details class="appd" ${AD.openApp === a.id ? 'open' : ''}><summary><b>${esc(a.name)}</b><span class="schip ${a.status === 'Approved' ? 'done' : a.status === 'Rejected' ? 'bad' : 'wait'}">${esc(a.status)}</span><span class="hint">${esc(a.vehicle || '')} · ${esc(a.town || '')} · ${esc(a.phone || '')} · ${dOnly(a.created)}</span></summary><div class="acard app" data-id="${a.id}"><p class="meta">Received ${dt(a.created)}</p>
       <div class="kv">${F.filter(f => a[f[0]]).map(f => `<div><span>${f[1]}</span><b>${esc(a[f[0]])}</b></div>`).join('')}</div>
@@ -325,6 +332,7 @@ function vRiderApps() {
       <div class="sact"><button class="btn navy sm" data-asave>Save</button>${a.status === 'New' ? '<button class="btn ghost sm" data-ast="Contacted">Mark contacted</button>' : ''}${a.status !== 'Approved' ? '<button class="btn sm" data-approve>Approve as rider</button><button class="btn ghost sm danger" data-ast="Rejected">Reject</button>' : ''}<a class="btn ghost sm" href="mailto:${esc(a.email)}?subject=${encodeURIComponent('Your rider application')}">${ic('mail')} Email applicant</a></div></div></details>`).join('') || '<div class="empty">No rider applications yet. Riders apply from the customer app (Deliver with us).</div>'}`);
   $('#raDl').onclick = () => downloadCSV('rider-applications-' + today + '.csv', [['Received', 'Status', 'Name', ...F.map(f => f[1]), 'Account name', 'Bank', 'Account no.', 'Experience', 'Internal notes'], ...A.map(a => [a.created, a.status, a.name, ...F.map(f => a[f[0]] || ''), (a.bank || {}).accountName || '', (a.bank || {}).bank || '', (a.bank || {}).accountNo || '', a.experience || '', a.adminNotes || ''])]);
   wireApps();
+  { const qi = $('#raQ'); if (qi) qi.oninput = e => { const p = e.target.selectionStart; AD.raq = e.target.value; vRiderApps(); const i = $('#raQ'); i.focus(); try { i.setSelectionRange(p, p); } catch (x) { } }; }
 }
 function approveRider(a) {
   openSheet(`<div class="sbody"><h2>Approve ${esc(a.name)}?</h2><p class="meta">Creates a rider account for ${esc(a.email)}, saves the payout account and emails them a link to the Rider app.</p>
@@ -349,9 +357,9 @@ async function removeRider(email, force) {
 }
 function vRiders() {
   const q = AD.rq.toLowerCase(), st = ST(), B = AD.data.bookings, pay = AD.data.payees || {};
-  const list = riderList().filter(r => (!AD.ra || (typeof activeRiders === 'function' ? activeRiders().includes(r) : r.available)) && (!q || [r.name, r.email, r.phone, r.town, r.plate, r.licenseNo].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.licenseStatus === 'pending') - (a.licenseStatus === 'pending') || (b.available - a.available) || String(a.name).localeCompare(String(b.name)));
+  const list = riderList().filter(r => (!AD.rlic || r.licenseStatus === 'pending') && (!AD.ra || (typeof activeRiders === 'function' ? activeRiders().includes(r) : r.available)) && (!q || [r.name, r.email, r.phone, r.town, r.plate, r.licenseNo].join(' ').toLowerCase().includes(q))).sort((a, b) => (b.licenseStatus === 'pending') - (a.licenseStatus === 'pending') || (b.available - a.available) || String(a.name).localeCompare(String(b.name)));
   const lic = r => `<span class="schip ${r.licenseStatus === 'verified' ? 'done' : r.licenseStatus === 'rejected' ? 'bad' : 'wait'}">License ${esc(r.licenseStatus || 'not uploaded')}</span>`;
-  P(`${typeof activeRidersCard === 'function' ? activeRidersCard() : ''}<div class="filters2"><input id="rq" placeholder="Search name, email, phone, plate, license…" value="${esc(AD.rq)}"><div class="seg">${[[0, 'All riders'], [1, 'Active now']].map(([k, l]) => `<button class="${(AD.ra || 0) === k ? 'on' : ''}" onclick="AD.ra=${k};vRiders()">${l}</button>`).join('')}</div><button class="btn sm" onclick="riderSheet()">${ic('plus')} Add rider</button></div>
+  P(`${typeof activeRidersCard === 'function' ? activeRidersCard() : ''}<div class="filters2"><input id="rq" placeholder="Search name, email, phone, plate, license…" value="${esc(AD.rq)}"><div class="seg">${[[0, 'All riders'], [1, 'Active now']].map(([k, l]) => `<button class="${(AD.ra || 0) === k && !AD.rlic ? 'on' : ''}" onclick="AD.ra=${k};AD.rlic=0;vRiders()">${l}</button>`).join('')}<button class="${AD.rlic ? 'on' : ''}" onclick="AD.rlic=1;AD.ra=0;vRiders()">Licence to check · ${pendingLic()}</button></div><button class="btn sm" onclick="riderSheet()">${ic('plus')} Add rider</button></div>
     <div class="rowbtns"><span class="meta">${list.length} rider${list.length === 1 ? '' : 's'} · ${riderList().filter(r => r.available).length} available now · ${pendingLic()} license${pendingLic() === 1 ? '' : 's'} to verify</span><button class="btn ghost sm" id="rDl">Download CSV</button></div>
     ${list.map(r => { const mine = B.filter(b => b.rider === r.email), done = mine.filter(b => Rules.delivered(b)), owe = mine.filter(Rules.riderPayable).reduce((t, b) => t + Rules.ledger(b, st).riderNet, 0);
       return `<div class="acard"><div class="rcard"><div><h3 style="margin:0">${esc(r.name || r.email)}</h3><div class="rowbtns" style="margin:6px 0 0"><span class="schip ${r.available ? 'go' : ''}">${r.available ? 'Available' : 'Offline'}</span>${lic(r)}${r.active === false ? '<span class="schip bad">Inactive</span>' : ''}</div></div>
