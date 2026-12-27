@@ -1810,6 +1810,37 @@ body:has(#ov.show){overflow:hidden}
 .ronr .dot{flex:none;width:10px;height:10px;border-radius:50%;background:#22a55a;box-shadow:0 0 0 3px #e3f5ea}.ronr .dot.busy{background:#f0a23a;box-shadow:0 0 0 3px #fff1d6}.ronr .ofcall{margin-left:0;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#fff1e8}
 .ronc .btn.full{margin-top:8px;width:100%;justify-content:center}
 .actwrap .ronc{margin-top:14px}
+/* ===== Super Admin on phones ===== */
+@media (max-width:640px){
+  body.ahub .tscroll{overflow:visible!important}
+  body.ahub table.tcards,body.ahub table.tcards tbody,body.ahub table.tcards thead,body.ahub table.tcards tfoot{display:block;width:100%;min-width:0!important}
+  body.ahub table.tcards tr.tchead,body.ahub table.tcards thead tr{display:none}
+  body.ahub table.tcards tr{display:block;padding:10px 2px;border-top:1px solid var(--marble-2);background:none}
+  body.ahub table.tcards tr:first-child,body.ahub table.tcards tr.tchead+tr{border-top:0}
+  body.ahub table.tcards td{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:2px 0!important;border:0!important;text-align:right!important;font-size:14px;min-width:0;white-space:normal!important}
+  body.ahub table.tcards td::before{content:attr(data-l);flex:none;max-width:45%;text-align:left;color:var(--mute);font-size:12.5px;font-weight:600}
+  body.ahub table.tcards td:first-child{display:block;text-align:left!important;font-size:15px;font-weight:700;padding-bottom:4px!important}
+  body.ahub table.tcards td:first-child::before{display:none}
+  body.ahub table.tcards td:empty,body.ahub table.tcards td[data-l=""]::before{display:none}
+  body.ahub table.tcards tr.tcwide td{display:block;text-align:left!important}body.ahub table.tcards tr.tcwide td::before{display:none}
+  body.ahub table.tcards tr.clk{cursor:pointer}body.ahub table.tcards tr.clk.on,body.ahub table.tcards tr.sel{background:#fff7f1;border-radius:12px;padding-left:10px;padding-right:10px}
+  body.ahub table.tcards td input[type=checkbox]{order:2}
+  /* filters stack in a tidy two-column grid */
+  body.ahub .filters2{display:grid;grid-template-columns:1fr 1fr;gap:8px}body.ahub .filters2>*{min-width:0;width:100%;box-sizing:border-box}
+  body.ahub .filters2>input:not([type=date]),body.ahub .filters2>.seg,body.ahub .filters2>.btn{grid-column:1/-1}
+  body.ahub .filters2 label{flex-direction:column;align-items:stretch;gap:3px}body.ahub .filters2 label input,body.ahub .filters2 select{width:100%;min-width:0;box-sizing:border-box}
+  body.ahub .apfilt{display:grid;grid-template-columns:1fr 1fr}body.ahub .apfilt input{grid-column:1/-1}body.ahub .apfilt select{min-width:0;width:100%}
+  /* Approvals: compact two-column tiles */
+  body.ahub .apsum{grid-template-columns:1fr 1fr;gap:8px}body.ahub .apsc{padding:10px 12px}body.ahub .apsc b{font-size:22px}body.ahub .apsc small{font-size:12px;line-height:1.3}body.ahub .apsc span{font-size:13.5px}
+  /* page actions and cards */
+  body.ahub .hubhead .hubact{flex-wrap:wrap;gap:6px}body.ahub .hubhead .hubact .btn{padding:8px 12px;font-size:14px}
+  body.ahub .acard{padding:14px}body.ahub .rowbtns{flex-wrap:wrap}
+  body.ahub .ovride .hsec{flex-wrap:wrap}body.ahub .ovride .hsec .hint{flex-basis:100%}
+  body.ahub .hsec{flex-wrap:wrap;gap:4px 10px}
+}
+@media (max-width:640px){body.ahub .filters2>select{grid-column:1/-1}}
+body.ahub .sheet .sbody>h2:first-child,body.ahub .sheet .sbody>h3:first-child{padding-right:46px}
+@media (max-width:640px){body.ahub .ovtools .seg button{min-height:36px}}
 
 </style>
 </head>
@@ -2830,7 +2861,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261227090141';
+var BUILD_ID = '20261227100135';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7769,7 +7800,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261227090141';
+const APP_BUILD = '20261227100135';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -9926,6 +9957,17 @@ function ridersOnlineCard() {
 }
 document.addEventListener('click', e => { const r = e.target.closest('[data-rider]'), a = e.target.closest('[data-rall]'); if (!r && !a) return;
   AD.rlic = 0; if (r) { AD.rq = r.dataset.rider; AD.ra = 0; } else { AD.rq = ''; AD.ra = 1; } setTab('riders'); });
+
+/* phones: every table becomes a stack of cards, each value labelled with its column name (CSS does the layout under 640px) */
+function cardTables(root) {
+  (root || document).querySelectorAll('table.btable:not([data-tc]), .ahub table:not([data-tc])').forEach(t => {
+    const hr = [...t.rows].find(r => r.querySelector('th') && !r.querySelector('td')); if (!hr) return;
+    const heads = []; [...hr.cells].forEach(c => { for (let i = 0; i < (c.colSpan || 1); i++) heads.push(c.textContent.trim()); });
+    t.dataset.tc = '1'; t.classList.add('tcards'); hr.classList.add('tchead');
+    [...t.rows].forEach(r => { if (r === hr) return; let i = 0; [...r.cells].forEach(c => { if (c.colSpan > 1 && r.cells.length === 1) r.classList.add('tcwide'); else if (heads[i] && !c.dataset.l) c.dataset.l = heads[i]; i += c.colSpan || 1; }); });
+  });
+}
+new MutationObserver(() => { if (cardTables._q) return; cardTables._q = requestAnimationFrame(() => { cardTables._q = 0; cardTables(); }); }).observe(document.documentElement, { childList: true, subtree: true });
 
 ;initPortal();
 
