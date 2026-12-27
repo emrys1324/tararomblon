@@ -1743,6 +1743,18 @@ body:has(#ov.show){overflow:hidden}
 @media(max-width:640px){body.hub .gclegend{flex-wrap:nowrap;gap:4px 12px}body.hub .gclegend span{flex:none}body.hub .gclegend .gcsync,body.hub .gclegend a,body.hub .gclegend button{flex:none}}
 @media(max-width:640px){body.hub .gclegend span{margin-right:-6px}}
 
+/* order / booking cards: the details a store needs at a glance */
+.ofitems{list-style:none;margin:8px 0;padding:0}.ofitems li{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--marble-2);font-size:15px}.ofitems li:last-child{border-bottom:0}
+.ofitems li>b{flex:none;min-width:28px;color:var(--coral-d)}.ofitems li span{color:var(--ink);font-weight:600}.ofitems small{display:block;font-size:13px;color:var(--mute)}.ofitems em{display:block;font-size:13px;color:#8a5a00;font-style:normal}
+.ofnote{display:flex;gap:6px;align-items:flex-start;background:#fff4dd;color:#6b4a00;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px;line-height:1.35}.ofnote svg{flex:none;margin-top:2px}
+.offacts{display:grid;gap:4px;margin:8px 0;font-size:14px;color:var(--ink)}.offacts>div{display:flex;align-items:flex-start;gap:6px}.offacts>div>span{flex:1;min-width:0;line-height:1.35}.offacts>div>svg{margin-top:2px}.offacts>div>svg{flex:none;color:var(--mute)}
+.offacts .ofok{color:#256b3a}.offacts .ofok svg{color:#256b3a}.offacts .ofw{color:#8a5a00;font-weight:600}.offacts .ofw svg{color:#c98a12}
+.ofcall{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--coral-d);text-decoration:none;padding:2px 0}
+.ofkind{font-size:12.5px!important;font-weight:700;padding:2px 9px;border-radius:999px}.ofkind.del{background:#e9effa;color:#1d4a80!important}.ofkind.pu{background:#e8f1ea;color:#256b3a!important}
+.lcdet.btn{display:flex;width:100%;justify-content:center;align-items:center;gap:6px;margin-top:8px;font-size:15px;padding:10px;color:var(--navy)}
+.rbact .lcdet.btn{width:auto;margin-top:0;font-size:14px;padding:7px 12px}
+.hnew h3 .ofkind{vertical-align:middle;margin-left:4px}
+
 </style>
 </head>
 <body>
@@ -2900,7 +2912,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261227073059';
+var BUILD_ID = '20261227074255';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7804,7 +7816,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261227073059';
+const APP_BUILD = '20261227074255';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -7972,6 +7984,42 @@ function progressBar(b, staff) {
     <div class="pnow"><b>${esc(bad ? b.status : L(b.status))}</b>${bad ? '' : done ? '' : `<span>Step ${i + 1} of ${f.length}${nx ? ' · next: ' + esc(L(nx)) : ''}</span>`}</div>${bad || done || (!staff && b.status === 'Finding Rider') ? '' : etaLine(b)}${b.pickupAt && !bad && !done ? pickupLine(b) : ''}</div>`;
 }
 /* pre-orders: the pick-up time the customer chose */
+
+/* Merchant cards: what the store needs to see on a new order or booking, without opening Details */
+const telLink = ph => ph ? `<a class="ofcall" href="tel:${esc(String(ph).replace(/[^\d+]/g, ''))}" onclick="event.stopPropagation()">${ic('phone', 13)} ${esc(ph)}</a>` : '';
+function payFact(b) {
+  const paid = b.payStatus === 'Paid', due = Rules.payable(b);
+  if (b.kind === 'food') {
+    if (b.payMethod === 'cod') return ['ofw', 'Cash on delivery · collect ' + peso(due)];
+    if (b.payMethod === 'pickup') return paid ? ['ofok', 'Paid at pick-up ' + peso(due)] : ['ofw', 'Pay at pick-up · collect ' + peso(due)];
+    if (b.payMethod === 'transfer') return paid ? ['ofok', 'Paid by GCash ' + peso(due)] : ['ofw', 'Manual GCash · check the screenshot'];
+    return paid ? ['ofok', 'Paid online ' + peso(due)] : ['ofw', 'Waiting for online payment'];
+  }
+  const bal = Rules.balanceDue(b), plan = { partial: 'Partial payment', full: 'Full payment', cash: 'Cash on pickup', walkin: 'Booked in person' }[b.payPlan] || '';
+  if (b.status === 'Requested') return ['ofw', (plan ? plan + ' · ' : '') + 'pays ' + peso(b.payPlan === 'cash' ? due : Rules.paidNow(b) || due) + (b.payPlan === 'cash' ? ' cash at the shop' : ' after you approve')];
+  if (!paid && b.payMethod === 'online') return ['ofw', 'Waiting for payment · ' + peso(Rules.paidNow(b))];
+  return bal > 0.004 ? ['ofw', (paid ? 'Paid ' + peso(Rules.r2(due - bal)) + ' · ' : '') + 'collect ' + peso(bal) + ' at ' + (b.kind === 'stay' ? 'check-in' : 'pick-up')] : ['ofok', 'Paid in full ' + peso(due)];
+}
+function orderFactsHtml(b) {
+  const L = b.lines.filter(l => !l.pack), pf = payFact(b), c = b.customer || {};
+  return `<ul class="ofitems">${L.map(l => `<li><b>${l.qty}×</b><div><span>${esc(l.name)}</span>${l.addons && l.addons.length ? `<small>${esc(l.addons.join(' · '))}</small>` : ''}${l.note ? `<em>“${esc(l.note)}”</em>` : ''}</div></li>`).join('')}</ul>
+    ${b.notes ? `<div class="ofnote">${ic('chat', 14)} <span><b>Note:</b> ${esc(b.notes)}</span></div>` : ''}
+    <div class="offacts">${b.fulfillment === 'delivery' ? `<div>${ic('pin', 14)} <span>${esc(b.landmark || c.address || 'Delivery')}${b.quote && b.quote.km != null ? ' · ' + b.quote.km + ' km' : ''}</span></div>` : `<div>${ic('store', 14)} <span>Customer picks up at the store</span></div>`}
+      <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>
+      <div>${ic('users', 14)} <span>${esc(c.name || '')}</span>${telLink(c.phone)}</div>
+      ${b.noCutlery ? `<div class="ofw">${ic('info', 14)} <span>No cutlery or utensils</span></div>` : ''}</div>`;
+}
+function bookFactsHtml(b) {
+  const l = b.lines[0] || {}, pf = payFact(b), c = b.customer || {}, dep = +(b.quote && b.quote.deposit) || 0;
+  const pax = l.type === 'stay' ? (l.guests ? l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') : l.type === 'tour' ? (l.pax || (l.tix ? Object.values(l.tix).reduce((t, n) => t + (+n || 0), 0) : 0)) + ' pax' : (l.helmets ? l.helmets + ' helmet' + (l.helmets > 1 ? 's' : '') : '');
+  const docs = [b.licenseFile ? "Driver's license photo" : '', b.idFile ? 'ID photo' : ''].filter(Boolean).join(' · '), msg = (b.request && b.request.message) || b.notes || '';
+  return `<div class="offacts">
+      <div>${ic('users', 14)} <span>${esc(c.name || '')}${pax ? ' · ' + esc(pax) : ''}</span>${telLink(c.phone)}</div>
+      <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>
+      ${dep ? `<div>${ic('shield', 14)} <span>${peso(dep)} refundable deposit, collected at ${l.type === 'stay' ? 'check-in' : 'pick-up'}</span></div>` : ''}
+      ${docs ? `<div class="ofok">${ic('check', 14)} <span>${esc(docs)} uploaded</span></div>` : ''}</div>
+    ${msg ? `<div class="ofnote">${ic('chat', 14)} <span><b>Message:</b> ${esc(msg)}</span></div>` : ''}`;
+}
 function pickupLine(b) { const d = new Date(b.pickupAt), same = d.toDateString() === new Date().toDateString(); return `<div class="peta pre">${ic('cal', 14)} Scheduled pick-up <b>${same ? 'today' : d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</b></div>`; }
 /* estimated delivery time window for a food delivery (customers, merchants and riders) */
 function etaLine(b) {

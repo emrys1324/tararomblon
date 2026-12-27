@@ -1743,6 +1743,18 @@ body:has(#ov.show){overflow:hidden}
 @media(max-width:640px){body.hub .gclegend{flex-wrap:nowrap;gap:4px 12px}body.hub .gclegend span{flex:none}body.hub .gclegend .gcsync,body.hub .gclegend a,body.hub .gclegend button{flex:none}}
 @media(max-width:640px){body.hub .gclegend span{margin-right:-6px}}
 
+/* order / booking cards: the details a store needs at a glance */
+.ofitems{list-style:none;margin:8px 0;padding:0}.ofitems li{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--marble-2);font-size:15px}.ofitems li:last-child{border-bottom:0}
+.ofitems li>b{flex:none;min-width:28px;color:var(--coral-d)}.ofitems li span{color:var(--ink);font-weight:600}.ofitems small{display:block;font-size:13px;color:var(--mute)}.ofitems em{display:block;font-size:13px;color:#8a5a00;font-style:normal}
+.ofnote{display:flex;gap:6px;align-items:flex-start;background:#fff4dd;color:#6b4a00;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px;line-height:1.35}.ofnote svg{flex:none;margin-top:2px}
+.offacts{display:grid;gap:4px;margin:8px 0;font-size:14px;color:var(--ink)}.offacts>div{display:flex;align-items:flex-start;gap:6px}.offacts>div>span{flex:1;min-width:0;line-height:1.35}.offacts>div>svg{margin-top:2px}.offacts>div>svg{flex:none;color:var(--mute)}
+.offacts .ofok{color:#256b3a}.offacts .ofok svg{color:#256b3a}.offacts .ofw{color:#8a5a00;font-weight:600}.offacts .ofw svg{color:#c98a12}
+.ofcall{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--coral-d);text-decoration:none;padding:2px 0}
+.ofkind{font-size:12.5px!important;font-weight:700;padding:2px 9px;border-radius:999px}.ofkind.del{background:#e9effa;color:#1d4a80!important}.ofkind.pu{background:#e8f1ea;color:#256b3a!important}
+.lcdet.btn{display:flex;width:100%;justify-content:center;align-items:center;gap:6px;margin-top:8px;font-size:15px;padding:10px;color:var(--navy)}
+.rbact .lcdet.btn{width:auto;margin-top:0;font-size:14px;padding:7px 12px}
+.hnew h3 .ofkind{vertical-align:middle;margin-left:4px}
+
 </style>
 </head>
 <body class="portal">
@@ -2756,7 +2768,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261227073059';
+var BUILD_ID = '20261227074255';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7660,7 +7672,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261227073059';
+const APP_BUILD = '20261227074255';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -7828,6 +7840,42 @@ function progressBar(b, staff) {
     <div class="pnow"><b>${esc(bad ? b.status : L(b.status))}</b>${bad ? '' : done ? '' : `<span>Step ${i + 1} of ${f.length}${nx ? ' · next: ' + esc(L(nx)) : ''}</span>`}</div>${bad || done || (!staff && b.status === 'Finding Rider') ? '' : etaLine(b)}${b.pickupAt && !bad && !done ? pickupLine(b) : ''}</div>`;
 }
 /* pre-orders: the pick-up time the customer chose */
+
+/* Merchant cards: what the store needs to see on a new order or booking, without opening Details */
+const telLink = ph => ph ? `<a class="ofcall" href="tel:${esc(String(ph).replace(/[^\d+]/g, ''))}" onclick="event.stopPropagation()">${ic('phone', 13)} ${esc(ph)}</a>` : '';
+function payFact(b) {
+  const paid = b.payStatus === 'Paid', due = Rules.payable(b);
+  if (b.kind === 'food') {
+    if (b.payMethod === 'cod') return ['ofw', 'Cash on delivery · collect ' + peso(due)];
+    if (b.payMethod === 'pickup') return paid ? ['ofok', 'Paid at pick-up ' + peso(due)] : ['ofw', 'Pay at pick-up · collect ' + peso(due)];
+    if (b.payMethod === 'transfer') return paid ? ['ofok', 'Paid by GCash ' + peso(due)] : ['ofw', 'Manual GCash · check the screenshot'];
+    return paid ? ['ofok', 'Paid online ' + peso(due)] : ['ofw', 'Waiting for online payment'];
+  }
+  const bal = Rules.balanceDue(b), plan = { partial: 'Partial payment', full: 'Full payment', cash: 'Cash on pickup', walkin: 'Booked in person' }[b.payPlan] || '';
+  if (b.status === 'Requested') return ['ofw', (plan ? plan + ' · ' : '') + 'pays ' + peso(b.payPlan === 'cash' ? due : Rules.paidNow(b) || due) + (b.payPlan === 'cash' ? ' cash at the shop' : ' after you approve')];
+  if (!paid && b.payMethod === 'online') return ['ofw', 'Waiting for payment · ' + peso(Rules.paidNow(b))];
+  return bal > 0.004 ? ['ofw', (paid ? 'Paid ' + peso(Rules.r2(due - bal)) + ' · ' : '') + 'collect ' + peso(bal) + ' at ' + (b.kind === 'stay' ? 'check-in' : 'pick-up')] : ['ofok', 'Paid in full ' + peso(due)];
+}
+function orderFactsHtml(b) {
+  const L = b.lines.filter(l => !l.pack), pf = payFact(b), c = b.customer || {};
+  return `<ul class="ofitems">${L.map(l => `<li><b>${l.qty}×</b><div><span>${esc(l.name)}</span>${l.addons && l.addons.length ? `<small>${esc(l.addons.join(' · '))}</small>` : ''}${l.note ? `<em>“${esc(l.note)}”</em>` : ''}</div></li>`).join('')}</ul>
+    ${b.notes ? `<div class="ofnote">${ic('chat', 14)} <span><b>Note:</b> ${esc(b.notes)}</span></div>` : ''}
+    <div class="offacts">${b.fulfillment === 'delivery' ? `<div>${ic('pin', 14)} <span>${esc(b.landmark || c.address || 'Delivery')}${b.quote && b.quote.km != null ? ' · ' + b.quote.km + ' km' : ''}</span></div>` : `<div>${ic('store', 14)} <span>Customer picks up at the store</span></div>`}
+      <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>
+      <div>${ic('users', 14)} <span>${esc(c.name || '')}</span>${telLink(c.phone)}</div>
+      ${b.noCutlery ? `<div class="ofw">${ic('info', 14)} <span>No cutlery or utensils</span></div>` : ''}</div>`;
+}
+function bookFactsHtml(b) {
+  const l = b.lines[0] || {}, pf = payFact(b), c = b.customer || {}, dep = +(b.quote && b.quote.deposit) || 0;
+  const pax = l.type === 'stay' ? (l.guests ? l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') : l.type === 'tour' ? (l.pax || (l.tix ? Object.values(l.tix).reduce((t, n) => t + (+n || 0), 0) : 0)) + ' pax' : (l.helmets ? l.helmets + ' helmet' + (l.helmets > 1 ? 's' : '') : '');
+  const docs = [b.licenseFile ? "Driver's license photo" : '', b.idFile ? 'ID photo' : ''].filter(Boolean).join(' · '), msg = (b.request && b.request.message) || b.notes || '';
+  return `<div class="offacts">
+      <div>${ic('users', 14)} <span>${esc(c.name || '')}${pax ? ' · ' + esc(pax) : ''}</span>${telLink(c.phone)}</div>
+      <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>
+      ${dep ? `<div>${ic('shield', 14)} <span>${peso(dep)} refundable deposit, collected at ${l.type === 'stay' ? 'check-in' : 'pick-up'}</span></div>` : ''}
+      ${docs ? `<div class="ofok">${ic('check', 14)} <span>${esc(docs)} uploaded</span></div>` : ''}</div>
+    ${msg ? `<div class="ofnote">${ic('chat', 14)} <span><b>Message:</b> ${esc(msg)}</span></div>` : ''}`;
+}
 function pickupLine(b) { const d = new Date(b.pickupAt), same = d.toDateString() === new Date().toDateString(); return `<div class="peta pre">${ic('cal', 14)} Scheduled pick-up <b>${same ? 'today' : d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</b></div>`; }
 /* estimated delivery time window for a food delivery (customers, merchants and riders) */
 function etaLine(b) {
@@ -10995,7 +11043,7 @@ function vHubHome() {
     <div class="hubhead home"><div><h1>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${esc(first || F.storeName)}</h1><p>${esc(dayName)} · ${esc(hubCloses(F, z))}</p></div>
       <span class="sopen ${status[0]}"><i></i>${status[0] === 'open' ? 'Open' : status[0] === 'busy' ? 'Busy' : status[0] === 'paused' ? 'Paused' : 'Closed'}</span></div>
     ${alert ? `<div class="hnew"><div class="hnewh"><b>${alert.status === 'Payment Confirmed' ? 'Paid order' : 'New order'} · ${esc(ago(alert.created))}</b><b>${peso(Rules.payable(alert))}</b></div>
-      <h3>#${esc(alert.ref.split('-').pop())} · ${esc(alert.customer.name)} · ${alert.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</h3><p>${alert.lines.filter(l => !l.pack).map(l => esc(l.qty + '× ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : ''))).join('<br>')}</p>${statusActions(alert, actor())}</div>` : ''}
+      <h3>#${esc(alert.ref.split('-').pop())} · ${esc(alert.customer.name)} <span class="ofkind ${alert.fulfillment === 'delivery' ? 'del' : 'pu'}">${alert.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span></h3>${orderFactsHtml(alert)}${alert.pickupAt ? pickupLine(alert) : ''}${statusActions(alert, actor())}<button class="btn ghost lcdet" data-det="${esc(alert.ref)}">${ic('doc', 15)} View full details</button></div>` : ''}
     <div class="hstore"><label class="toggle bigtog"><input type="checkbox" id="heroOpen" ${F.open !== false ? 'checked' : ''}><span></span></label>
       <div class="hstxt"><b>${esc(status[1])}</b><span>${esc(status[2] || '')}</span></div>
       <div class="hsbusy"><span class="hint">Busy mode · add prep time</span><div class="seg">${[[0, 'Normal'], [10, '+10 min'], [20, '+20 min']].map(([m, l]) => `<button class="${(+F.prepPlus || 0) === m ? 'on' : ''}" data-pplus="${m}">${l}</button>`).join('')}</div></div>
@@ -11037,10 +11085,9 @@ async function saveOneItem(id, patch, catsIn) {
 
 /* ---------- Live orders board ---------- */
 function liveCard(b) {
-  const items = b.lines.filter(l => !l.pack).map(l => l.qty + '× ' + l.name).join(', ');
-  return `<div class="lcard"><div class="lch"><b>#${esc(b.ref.split('-').pop())} · ${esc(String(b.customer.name || '').split(' ')[0] + (String(b.customer.name || '').split(' ')[1] ? ' ' + String(b.customer.name).split(' ')[1].charAt(0) + '.' : ''))}</b><span>${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span></div>
-    <p>${esc(items)}</p>${b.noCutlery ? '<span class="hbadge warn">No cutlery</span>' : ''}${b.pickupAt ? pickupLine(b) : ''}<div class="lcm"><span class="hint">${b.status === 'Finding Rider' ? 'Finding a rider' : b.status === 'Awaiting Payment' ? 'Waiting for payment' : PREP_ST.includes(b.status) ? 'Preparing · ' + ago((b.history || []).filter(h => PREP_ST.includes(h.status)).map(h => h.at)[0] || b.created).replace(' ago', '') : esc(b.status) + ' · ' + ago(b.created)}</span><b>${peso(Rules.payable(b))}</b></div>
-    ${statusActions(b, actor())}<button class="link lcdet" data-det="${esc(b.ref)}">Details</button></div>`;
+  return `<div class="lcard"><div class="lch"><b>#${esc(b.ref.split('-').pop())} · ${esc(b.customer.name || '')}</b><span class="ofkind ${b.fulfillment === 'delivery' ? 'del' : 'pu'}">${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span></div>
+    ${orderFactsHtml(b)}${b.pickupAt ? pickupLine(b) : ''}<div class="lcm"><span class="hint">${b.status === 'Finding Rider' ? 'Finding a rider' : b.status === 'Awaiting Payment' ? 'Waiting for payment' : PREP_ST.includes(b.status) ? 'Preparing · ' + ago((b.history || []).filter(h => PREP_ST.includes(h.status)).map(h => h.at)[0] || b.created).replace(' ago', '') : esc(b.status) + ' · ' + ago(b.created)}</span><b>${peso(Rules.payable(b))}</b></div>
+    ${statusActions(b, actor())}<button class="btn ghost lcdet" data-det="${esc(b.ref)}">${ic('doc', 15)} View full details</button></div>`;
 }
 function liveBoard(limit) {
   const L = liveFood(), cols = [['new', 'New', NEW_ST], ['prep', 'Preparing', PREP_ST], ['ready', 'Ready & on the way', READY_ST]];
@@ -11560,9 +11607,9 @@ function rhCard(b, col) {
   const lateMin = late ? Math.round((now - endMs) / 6e4) : 0, when = col === 'start' ? rhTime(l.start) || (l.type === 'stay' ? ((CAT.stays.find(s => s.id === l.itemId) || {}).checkInTime || '') : '') : col === 'out' ? (late ? 'Overdue ' + (lateMin > 90 ? Math.round(lateMin / 60) + ' h' : lateMin + ' min') : 'Due ' + (rhTime(l.end) || ((CAT.stays.find(s => s.id === l.itemId) || {}).checkOutTime || ''))) : '';
   const dep = +(b.quote && b.quote.deposit) || 0, bal = Rules.balanceDue(b), act = b.kind === 'rental' ? (col === 'start' ? ['pickup', 'Start pickup'] : col === 'out' ? ['return', 'Mark returned'] : null) : b.kind === 'stay' ? (col === 'start' ? ['checkin', 'Check in guest'] : col === 'out' ? ['checkout', 'Check out guest'] : null) : null;
   return `<div class="lcard rcard2 ${late ? 'late' : ''}"><div class="lch"><b class="rkind ${b.kind}">${rhKind(b).toUpperCase()}</b><span class="${late ? 'neg' : ''}">${esc(when)}</span></div>
-    <h4>${esc(l.label || l.name || '')}</h4><p>${esc(rhName(b))} · ${esc(rhLen(l))}${b.ref ? ' · #' + esc(b.ref.split('-').pop()) : ''}</p>
+    <h4>${esc(l.label || l.name || '')}</h4><p>${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ' ' + rhTime(l.start) : ''} → ${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ' ' + rhTime(l.end) : ''} · ${esc(rhLen(l))}${b.ref ? ' · #' + esc(b.ref.split('-').pop()) : ''}</p>${bookFactsHtml(b)}
     <p class="hint">${col === 'start' ? [b.kind === 'rental' ? 'License check' : 'ID check', dep ? peso(dep) + ' deposit' : '', bal > 0.004 ? peso(bal) + ' balance' : 'Paid'].filter(Boolean).join(' · ') : col === 'out' ? (late && b.kind === 'rental' ? 'Call the renter or add a late fee at return' : 'Due back ' + esc(fmtD(rbDay(l.end)))) : b.kind === 'rental' ? 'Returned · inspect fuel & photos' : 'Checked out · send to housekeeping'}</p>
-    ${act ? `<button class="btn full ${col === 'out' ? 'warnbtn' : ''}" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${act[0]}';render()">${act[1]}</button>` : statusActions(b, actor())}<button class="link lcdet" data-det="${esc(b.ref)}">Details</button></div>`;
+    ${act ? `<button class="btn full ${col === 'out' ? 'warnbtn' : ''}" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${act[0]}';render()">${act[1]}</button>` : statusActions(b, actor())}<button class="btn ghost lcdet" data-det="${esc(b.ref)}">${ic('doc', 15)} View full details</button></div>`;
 }
 function rhHome() {
   rhNeedBlocks();
@@ -11589,7 +11636,7 @@ function rhHome() {
       ${kpi('Handovers today', pick + rets, pick + ' start' + (pick === 1 ? '' : 's') + ' · ' + rets + ' due back')}${kpi('Revenue this week', peso(rw), chg == null ? 'Bookings made this week' : (chg >= 0 ? '▲ ' : '▼ ') + Math.abs(chg) + '% vs last week', chg == null ? '' : chg >= 0 ? 'up' : 'down')}${kpi('Deposits to return', peso(deps), live.filter(b => R_IN.includes(b.status)).length + ' active booking' + (live.filter(b => R_IN.includes(b.status)).length === 1 ? '' : 's'))}</div>
     <div class="hgrid"><div class="hmain"><div class="hsec"><h2>Today's handovers</h2>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['vehicles', 'Vehicles'], ['stays', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" onclick="MP.rhf='${k}';rhHome()">${l}</button>`).join('')}</div>` : ''}</div>
       <div class="lboard">${col('start', rhHas('stay') && rhHas('rental') ? 'Pickups & check-ins' : rhHas('stay') ? 'Check-ins' : 'Pickups', startToday)}${col('out', rhHas('stay') && !rhHas('rental') ? 'Checking out today' : 'Out now · due back today', outToday)}${col('back', rhHas('stay') && !rhHas('rental') ? 'Checked out · clean' : 'Returned · inspect & clean', back)}</div></div>
-      <div class="hside"><div class="acard"><h3>Booking requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(rhName(b))} · ${esc(fmtD(rbDay(b.lines[0].start)))} – ${esc(fmtD(rbDay(b.lines[0].end)))}</span>${statusActions(b, actor())}</div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
+      <div class="hside"><div class="acard"><h3>Booking requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(fmtD(rbDay(b.lines[0].start)))}${rhTime(b.lines[0].start) ? ' ' + rhTime(b.lines[0].start) : ''} → ${esc(fmtD(rbDay(b.lines[0].end)))}${rhTime(b.lines[0].end) ? ' ' + rhTime(b.lines[0].end) : ''} · #${esc(b.ref.split('-').pop())}</span>${bookFactsHtml(b)}${statusActions(b, actor())}<button class="btn ghost lcdet" data-det="${esc(b.ref)}">${ic('doc', 15)} View full details</button></div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
         <div class="acard"><h3>Units right now</h3>${[['Available', avail, '#2a9d8f'], ['Rented / in-house', using, '#3567b0'], ['Cleaning / inspect', cleaning, '#c98a12'], ['Maintenance', maint, '#d0587e']].map(([l, n, c]) => `<div class="rubar"><span>${l}</span><i><em style="width:${n / totU * 100}%;background:${c}"></em></i><b>${n}</b></div>`).join('')}</div>
         <div class="acard"><h3>Needs your attention</h3>${att.map(a => `<div class="hatt"><b class="${a[2]}">${a[0]}</b> · ${a[1]}</div>`).join('') || '<p class="meta">All clear.</p>'}</div></div></div>
     ${overdue[0] ? `<div class="hsoldbar overbar"><b>${esc(overdue[0].lines[0].label)} is overdue</b> · due ${esc(rhTime(overdue[0].lines[0].end) || fmtD(rbDay(overdue[0].lines[0].end)))}. ${overdue[0].customer.phone ? `<a href="tel:${esc(overdue[0].customer.phone)}">Call ${esc(rhName(overdue[0]))}</a>` : ''}</div>` : ''}</div>`;
@@ -11748,8 +11795,8 @@ function rhBookings() {
   rhNeedBlocks();
   const blkCards = rhBlkCards();
   $('#rbBody').innerHTML = blkCards + groups.filter(g => g[1].length).map(([t, L]) => `<h3 class="secttl">${t} <span class="hint">${L.length}</span></h3><div class="rblist">${L.map(b => { const l = b.lines[0], st = notStarted(b) && b.kind !== 'tour', inn = R_IN.includes(b.status) && b.kind !== 'tour';
-    return `<div class="acard rbrow"><div class="rbmain"><span class="rkind ${b.kind}">${rhKind(b)}</span><b>${esc(l.label)}</b><span>${esc(b.customer.name)} · ${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ' ' + rhTime(l.start) : ''} → ${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ' ' + rhTime(l.end) : ''} · ${esc(rhLen(l))}</span><span class="hint">#${esc(b.ref.split('-').pop())} · ${esc(b.status)} · ${peso(Rules.payable(b))}${Rules.balanceDue(b) > 0.004 ? ' · balance ' + peso(Rules.balanceDue(b)) : ''}</span></div>
-      <div class="rbact">${st ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkin' : 'pickup'}';render()">${b.kind === 'stay' ? 'Check in guest' : 'Start pickup'}</button>` : inn ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkout' : 'return'}';render()">${b.kind === 'stay' ? 'Check out guest' : 'Start return'}</button>` : statusActions(b, actor())}<button class="link" data-det="${esc(b.ref)}">Details</button></div></div>`; }).join('')}</div>`).join('') || (blkCards ? '' : `<div class="empty"><div class="big">${ic('cal', 40)}</div>No active bookings.</div>`);
+    return `<div class="acard rbrow"><div class="rbmain"><span class="rkind ${b.kind}">${rhKind(b)}</span><b>${esc(l.label)}</b><span>${esc(b.customer.name)} · ${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ' ' + rhTime(l.start) : ''} → ${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ' ' + rhTime(l.end) : ''} · ${esc(rhLen(l))}</span><span class="hint">#${esc(b.ref.split('-').pop())} · ${esc(b.status)} · ${peso(Rules.payable(b))}</span>${bookFactsHtml(b)}</div>
+      <div class="rbact">${st ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkin' : 'pickup'}';render()">${b.kind === 'stay' ? 'Check in guest' : 'Start pickup'}</button>` : inn ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkout' : 'return'}';render()">${b.kind === 'stay' ? 'Check out guest' : 'Start return'}</button>` : statusActions(b, actor())}<button class="btn ghost sm lcdet" data-det="${esc(b.ref)}">${ic('doc', 14)} Details</button></div></div>`; }).join('')}</div>`).join('') || (blkCards ? '' : `<div class="empty"><div class="big">${ic('cal', 40)}</div>No active bookings.</div>`);
   wireCards($('#pbody')); rhBlkWire($('#pbody'));
 }
 const H_STEPS = {
