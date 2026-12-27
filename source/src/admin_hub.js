@@ -149,7 +149,7 @@ function bizAct(z, act) {
 }
 
 /* ---------- Applications: queue, document-by-document review, automatic checks, decision ---------- */
-const APPD = [['registration', 'DTI / SEC / CDA registration', a => a.registration ? 'Reg. no. ' + a.registration : 'Business name must match the application'], ['permit', "Mayor's / business permit", a => a.permits ? 'Permit no. ' + a.permits : 'Must be valid for this year'], ['id', "Owner's valid ID", a => 'Name must match ' + (a.contactName || 'the owner')]];
+const APPD = [['registration', 'DTI / SEC / CDA registration', a => a.registration ? 'Reg. no. ' + a.registration : 'Business name must match the application'], ['permit', "Mayor's / business permit", a => a.permits ? 'Permit no. ' + a.permits : 'Must be valid for this year'], ['id', "Owner's valid ID", a => 'Name must match ' + (a.contactName || 'the owner')], ['bir', 'BIR 2303', a => 'Business name must match the application']];
 const appWaiting = a => ['New', 'Contacted', 'Changes requested'].includes(a.status);
 const appDocState = (a, k) => !(a.docs || {})[k] ? 'none' : (((a.docReview || {})[k] || {}).status || 'review');
 const APP_CAT = { stay: 'Stays', rental: 'Vehicle rentals', tour: 'Things to do', food: 'Food' }, APP_HINT = { registration: APPD[0][2], permit: APPD[1][2], id: APPD[2][2] };

@@ -1992,7 +1992,7 @@ function renderListBusiness() {
       <div class="perk"><b>${ic('card')} Online payments</b><span>Downpayments and orders paid by GCash, QR Ph or ShopeePay through HitPay.</span></div>
       <div class="perk"><b>${ic('store')} Merchant app</b><span>See confirmed bookings and customer details for your business.</span></div></div>
     <button class="lbstrip" data-go="rider" style="margin:0 0 14px"><span>${ic('bike', 28)}</span><span><b>Want to deliver instead?</b><br>Apply as a delivery rider</span><span>${ic('arrow')}</span></button>
-    <div class="acard" style="text-align:center"><h3 style="justify-content:center">Ready to start?</h3><p class="meta">Create your business account in the Merchant app: business details, documents, payout account and your first listings. We review it within 3 working days, then you open your store.</p>
+    <div class="acard" style="text-align:center"><h3 style="justify-content:center">Ready to start?</h3><p class="meta">Create your business account in the Merchant app: business details, payout account and your first listings. Documents are optional at first. We review it within 3 working days, then you open your store.</p>
       <a class="btn full mt" style="padding:15px" href="${appLink('merchant')}#signup">${ic('store', 16)} Create a business account</a>
       <p class="hint mt">Already listed? <a class="link" href="${appLink('merchant')}">Sign in to the Merchant app</a></p></div>`;
 }
@@ -2006,7 +2006,7 @@ function renderBusiness() {
     ['boat', 'Things to do', 'Island hopping, snorkeling and diving, treks, food and culture tours', 'Packages, departure times, seats, ticket types and an itinerary'],
     ['cup', 'Food & drinks', 'Restaurants, cafés, bakeries, carinderias, bars and home kitchens', 'Menu, delivery by local riders, pick-up and cash on delivery']];
   const steps = [['Apply in about 5 minutes', 'Tell us your business name, town and what you offer. Free, and nothing to pay to apply.'],
-    ['Send your documents', 'A valid ID, business permit, DTI / SEC / CDA registration and BIR 2303. We check them within 3 working days.'],
+    ['Get approved', 'We review your application within 3 working days. Documents are optional at first: add your DTI / SEC / CDA registration and a valid ID to be approved faster.'],
     ['Set up your listings', 'A guided setup walks you through photos, prices, availability and your cancellation policy. Save and continue any time.'],
     ['Welcome guests, get paid', 'Bookings and orders arrive in the Merchant app. Your payout is sent the next day after the guest checks in, the activity starts or the vehicle is picked up.']];
   const tools = [['cal', 'One calendar for everything', 'Bookings, blocked dates and departures in one place. Sync with Airbnb or other sites so nothing gets booked twice.'],
@@ -2047,7 +2047,7 @@ function renderBusiness() {
     <section><div class="wrap"><div class="shead"><h2>Questions businesses ask</h2></div>
       <div class="bzfaq">${faqs.map(f => `<details><summary>${esc(f[0])}</summary><p>${esc(f[1])}</p></details>`).join('')}</div></div></section>
     <section style="padding-top:0"><div class="wrap"><div class="lbcta"><div><span class="eyebrow2">Join Tara Romblon</span><h2>Ready to welcome more guests?</h2>
-      <p>Apply today. We review your documents within 3 working days and help you set up your first listing.</p>
+      <p>Apply today. We review your application within 3 working days and help you set up your first listing.</p>
       <div class="rowbtns"><a class="btn" href="${apply}">Apply now</a>${mail ? `<a class="btn ghost light" href="mailto:${esc(mail)}?subject=${encodeURIComponent('Listing my business on Tara Romblon')}">Email our team</a>` : ''}</div></div></div>
       <p class="hint mt" style="text-align:center">Already listed? <a class="link" href="${appLink('merchant')}">Sign in to the Merchant app</a> · Want to deliver instead? <button class="link" data-go="rider">Apply as a rider</button></p></div></section>`;
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));

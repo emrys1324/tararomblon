@@ -753,7 +753,7 @@
   }
   function obPublic(a) { var c = clone(a); delete c.adminNotes; c.docs = Object.keys(a.docs || {}).reduce(function (o, k) { o[k] = !!a.docs[k]; return o; }, {}); return c; }
   function obSteps(a) {
-    var biz = !!(a.businessName && a.type && a.town && a.contactName && a.phone && a.description), docs = !!(a.registration && a.permits && a.docs && a.docs.permit),
+    var biz = !!(a.businessName && a.type && a.town && a.contactName && a.phone && a.description), docs = true,   /* documents are optional at sign-up: DTI / SEC and the owner's ID recommended; all four needed after the first 10 completed orders */
       bank = !!(a.bank && a.bank.accountName && a.bank.bank && a.bank.accountNo), list = (a.starter || []).length > 0;
     return { business: biz, documents: docs, payout: bank, listings: list, ready: biz && docs && bank && list };
   }
@@ -766,7 +766,7 @@
     if (d.town != null && d.town && !TOWNS_OK(d.town)) err('Choose a town in Romblon.');
     if (d.phone && !Rules.mobile(d.phone)) err('Enter a valid PH mobile number (e.g. 0917 123 4567).');
     if (d.bank) { var bk = cleanBank(d.bank); if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number.'); a.bank = bk; }
-    var DOCS = { permit: "Mayor's / business permit", registration: 'DTI / SEC / CDA certificate', id: "owner's valid ID" };
+    var DOCS = { permit: "Mayor's / business permit", registration: 'DTI / SEC / CDA certificate', id: "owner's valid ID", bir: 'BIR 2303' };
     for (var k in DOCS) if (d['doc_' + k]) { a.docs = a.docs || {}; a.docs[k] = (await env.files.save(d['doc_' + k], 'onboard-' + k + '-' + a.id, true)).id; if (a.docReview) delete a.docReview[k]; }   /* a new upload goes back to review */
     if (d.photo) { a.photos = [(await env.files.save(d.photo, 'onboard-photo-' + a.id, false)).url].concat((a.photos || []).slice(0, 2)); }
     if (d.starter) { if (!Array.isArray(d.starter) || d.starter.length > 30) err('Up to 30 starter listings.');
@@ -782,7 +782,7 @@
     a.status = 'New'; a.submitted = now(); a.selfServe = true; a.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.app, a);
     await event('application', 'New business sign-up: ' + a.businessName + ' (' + a.type + ', ' + a.town + ') is ready for review', ['super'], '', '', ['super'], 'New business sign-up: ' + a.businessName,
       a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n' + (a.starter || []).length + ' starter listings\n\nReview it in Super Admin → Business applications.');
-    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your documents within 3 working days and email you once your store is approved.\n\nBeyond Tech Solutions'); } catch (x) { }
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your application within 3 working days and email you once your store is approved. Documents are optional for now: your DTI / SEC registration and the owner\'s valid ID are recommended, and your Mayor\'s permit and BIR 2303 are needed after your first 10 completed orders or bookings. You can upload them anytime in the Merchant app (Store profile).\n\nBeyond Tech Solutions'); } catch (x) { }
     return { application: obPublic(a), steps: obSteps(a) };
   };
   /* ---------- Arrival guide (stays): the host writes it per stay; guests see it from their booking ---------- */
