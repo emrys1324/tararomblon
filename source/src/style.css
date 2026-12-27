@@ -1747,3 +1747,4 @@ body:has(#ov.show){overflow:hidden}
 .docban{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}.docban b{flex:1 1 100%}.docban span{flex:1 1 260px}
 .unote.warn{background:#fff4dd;color:#6b4a00}.unote.warn b{color:#8a5a00}
 .apdoc small.pill{display:inline-block;width:auto}.hbadge.muted{background:#f1efeb;color:#6b7280}
+.apdoc small.pill{align-self:flex-start;justify-self:start;flex:none}

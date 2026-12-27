@@ -35,7 +35,8 @@
   /* what the form needs: categories, business types, sizes, the document list, towns are on the page already */
   /* documents at sign-up: none required. DTI / SEC / CDA registration is recommended; the others that used to be required are needed
      after the business's first DOCS_AFTER completed orders or bookings (uploaded in the Merchant app, Store profile → Business documents) */
-  function signupDocs(list) { return list.slice().sort(function (a, b) { return (b.key === 'registration') - (a.key === 'registration'); }).map(function (d) { return Object.assign({}, d, { req: false, rec: d.key === 'registration', later: !!d.req && d.key !== 'registration', after: DOCS_AFTER }); }); }
+  var REC_DOCS = ['registration', 'id'];
+  function signupDocs(list) { var R = REC_DOCS, o = function (d) { var i = R.indexOf(d.key); return i < 0 ? 9 : i; }; return list.slice().sort(function (a, b) { return o(a) - o(b); }).map(function (d) { var rec = R.indexOf(d.key) >= 0; return Object.assign({}, d, { req: false, rec: rec, later: !!d.req && !rec, after: DOCS_AFTER }); }); }
   A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: signupDocs(await appDocs()), docsAfter: DOCS_AFTER, toursLive: !!st.toursLive }; };
 
   A.applySubmit = async function (p) {

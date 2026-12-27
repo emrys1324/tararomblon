@@ -322,7 +322,7 @@
   };
   /* business documents: kept privately; Tara Romblon checks them */
   /* [key, name, has an expiry date, only for this kind of business, 'later' = needed after DOCS_AFTER completed orders / 'rec' = recommended] */
-  var BDOCS = [['registration', 'DTI or SEC registration', false, '', 'rec'], ['id', "Owner's valid government ID", true, '', 'later'], ['permit', 'Mayor\'s / business permit', true, '', 'later'], ['bir', 'BIR Certificate of Registration (2303)', false, '', 'later'], ['sanitary', 'Sanitary permit', true, 'food', 'later'], ['orcr', 'Vehicle OR/CR & insurance', true, 'rental', 'later'], ['dot', 'DOT accreditation (optional)', true, 'stay'], ['bank', 'Bank account proof']];
+  var BDOCS = [['registration', 'DTI or SEC registration', false, '', 'rec'], ['id', "Owner's valid government ID", true, '', 'rec'], ['permit', 'Mayor\'s / business permit', true, '', 'later'], ['bir', 'BIR Certificate of Registration (2303)', false, '', 'later'], ['sanitary', 'Sanitary permit', true, 'food', 'later'], ['orcr', 'Vehicle OR/CR & insurance', true, 'rental', 'later'], ['dot', 'DOT accreditation (optional)', true, 'stay'], ['bank', 'Bank account proof']];
   async function bizDocList(cat, z) {
     var d = z.docs || {}, app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === z.id || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {}, rv = (app && app.docReview) || {};
     var kinds = { food: !!Pricing.store(cat, z.id), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }), stay: cat.stays.some(function (x) { return x.bizId === z.id; }) }, td = env.today();
@@ -334,14 +334,27 @@
      (an uploaded document waiting to be checked counts) */
   async function docGate(cat, z) {
     var list = await bizDocList(cat, z), done = (await allBookings()).filter(function (b) { return b.bizId === z.id && b.status === 'Completed'; }).length;
-    var need = list.filter(function (x) { return x.need === 'later' && ['missing', 'rejected', 'expired'].indexOf(x.status) >= 0; }).map(function (x) { return { key: x.key, name: x.name, status: x.status }; });
+    var need = list.filter(function (x) { return x.need === 'later' && ['missing', 'rejected', 'expired'].indexOf(x.status) >= 0; }).map(function (x) { return { key: x.key, name: x.name, status: x.status, note: x.note || '' }; });
     return { done: done, after: DOCS_AFTER, need: need, hold: done >= DOCS_AFTER && need.length > 0, soon: done < DOCS_AFTER && done >= DOCS_AFTER - 3 && need.length > 0 };
   }
+  function docLines(need) { return need.map(function (x) { return '- ' + x.name + (x.status === 'rejected' ? ' (upload it again' + (x.note ? ': ' + x.note : '') + ')' : x.status === 'expired' ? ' (expired, please upload the current one)' : ''); }).join('\n'); }
   async function refreshDocHold(bizId) {
-    var cat = await catalog(true), z = biz(cat, bizId); if (!z) return null; var g = await docGate(cat, z);
-    if (!!z.docHold !== g.hold) { if (g.hold) z.docHold = { since: now(), need: g.need.map(function (x) { return x.key; }) }; else delete z.docHold; await env.db.kvPut('catalog', cat);
-      if (g.hold) await event('admin', z.name + ': new orders and bookings are paused until these documents are uploaded: ' + g.need.map(function (x) { return x.name; }).join(', ') + '.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id], 'Upload your documents to keep receiving orders', 'Hi,\n\n' + z.name + ' has ' + g.done + ' completed orders and bookings on Tara Romblon. To keep receiving new ones, please upload these documents in the Merchant app (Store profile, Business documents):\n\n- ' + g.need.map(function (x) { return x.name + (x.status === 'rejected' ? ' (upload again)' : x.status === 'expired' ? ' (expired)' : ''); }).join('\n- ') + '\n\nNew orders and bookings start again as soon as they are uploaded.', '');
-      else await event('admin', z.name + ': documents uploaded, new orders and bookings are open again.', ['super', 'biz:' + z.id], '', z.id, [], '', '', ''); }
+    var cat = await catalog(true), z = biz(cat, bizId); if (!z) return null; var g = await docGate(cat, z), nl = g.need.map(function (x) { return x.name; }), names = nl.length > 1 ? nl.slice(0, -1).join(', ') + ' and ' + nl[nl.length - 1] : (nl[0] || ''), changed = false;
+    var where = 'Upload them in the Merchant app: Store profile, then Business documents. Only the Tara Romblon team sees your documents.';
+    if (g.soon && !z.docWarned) { z.docWarned = now(); changed = true;
+      await event('admin', z.name + ' has ' + g.done + ' of ' + g.after + ' completed orders. Upload your business documents to keep receiving orders after the ' + g.after + 'th: ' + names + '.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id],
+        'Reminder: your business documents for Tara Romblon',
+        'Hi ' + z.name + ',\n\nCongratulations, you now have ' + g.done + ' completed orders and bookings on Tara Romblon!\n\nAfter your first ' + g.after + ', we need the following documents to keep your listing active:\n\n' + docLines(g.need) + '\n\n' + where + '\n\nIf they are not uploaded by your ' + g.after + 'th completed order, new orders and bookings will pause until they are. Orders and bookings you already have are not affected.\n\nThank you,\nTara Romblon', ''); }
+    if (!!z.docHold !== g.hold) { changed = true;
+      if (g.hold) { z.docHold = { since: now(), need: g.need.map(function (x) { return x.key; }) };
+        await event('admin', z.name + ': new orders and bookings are paused until these documents are uploaded: ' + names + '.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id],
+          'Action needed: upload your documents to receive new orders',
+          'Hi ' + z.name + ',\n\nYou have reached ' + g.done + ' completed orders and bookings on Tara Romblon. To keep receiving new ones, we need these documents:\n\n' + docLines(g.need) + '\n\n' + where + '\n\nUntil then, customers see your listing as not taking orders right now. Orders and bookings you already have are not affected, and new ones start again as soon as the documents are uploaded. You do not need to wait for us to check them.\n\nThank you,\nTara Romblon', ''); }
+      else { delete z.docHold;
+        await event('admin', z.name + ': documents received. New orders and bookings are open again.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id],
+          'You are receiving orders again',
+          'Hi ' + z.name + ',\n\nThank you for uploading your documents. Your listing is open again and customers can place new orders and bookings.\n\nThe Tara Romblon team will check the documents and let you know if anything needs to be uploaded again.\n\nThank you,\nTara Romblon', ''); } }
+    if (changed) await env.db.kvPut('catalog', cat);
     return g;
   }
   A.mDocs = async function (p) {
