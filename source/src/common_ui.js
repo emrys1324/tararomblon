@@ -81,6 +81,42 @@ function progressBar(b, staff) {
     <div class="pnow"><b>${esc(bad ? b.status : L(b.status))}</b>${bad ? '' : done ? '' : `<span>Step ${i + 1} of ${f.length}${nx ? ' · next: ' + esc(L(nx)) : ''}</span>`}</div>${bad || done || (!staff && b.status === 'Finding Rider') ? '' : etaLine(b)}${b.pickupAt && !bad && !done ? pickupLine(b) : ''}</div>`;
 }
 /* pre-orders: the pick-up time the customer chose */
+
+/* Merchant cards: what the store needs to see on a new order or booking, without opening Details */
+const telLink = ph => ph ? `<a class="ofcall" href="tel:${esc(String(ph).replace(/[^\d+]/g, ''))}" onclick="event.stopPropagation()">${ic('phone', 13)} ${esc(ph)}</a>` : '';
+function payFact(b) {
+  const paid = b.payStatus === 'Paid', due = Rules.payable(b);
+  if (b.kind === 'food') {
+    if (b.payMethod === 'cod') return ['ofw', 'Cash on delivery · collect ' + peso(due)];
+    if (b.payMethod === 'pickup') return paid ? ['ofok', 'Paid at pick-up ' + peso(due)] : ['ofw', 'Pay at pick-up · collect ' + peso(due)];
+    if (b.payMethod === 'transfer') return paid ? ['ofok', 'Paid by GCash ' + peso(due)] : ['ofw', 'Manual GCash · check the screenshot'];
+    return paid ? ['ofok', 'Paid online ' + peso(due)] : ['ofw', 'Waiting for online payment'];
+  }
+  const bal = Rules.balanceDue(b), plan = { partial: 'Partial payment', full: 'Full payment', cash: 'Cash on pickup', walkin: 'Booked in person' }[b.payPlan] || '';
+  if (b.status === 'Requested') return ['ofw', (plan ? plan + ' · ' : '') + 'pays ' + peso(b.payPlan === 'cash' ? due : Rules.paidNow(b) || due) + (b.payPlan === 'cash' ? ' cash at the shop' : ' after you approve')];
+  if (!paid && b.payMethod === 'online') return ['ofw', 'Waiting for payment · ' + peso(Rules.paidNow(b))];
+  return bal > 0.004 ? ['ofw', (paid ? 'Paid ' + peso(Rules.r2(due - bal)) + ' · ' : '') + 'collect ' + peso(bal) + ' at ' + (b.kind === 'stay' ? 'check-in' : 'pick-up')] : ['ofok', 'Paid in full ' + peso(due)];
+}
+function orderFactsHtml(b) {
+  const L = b.lines.filter(l => !l.pack), pf = payFact(b), c = b.customer || {};
+  return `<ul class="ofitems">${L.map(l => `<li><b>${l.qty}×</b><div><span>${esc(l.name)}</span>${l.addons && l.addons.length ? `<small>${esc(l.addons.join(' · '))}</small>` : ''}${l.note ? `<em>“${esc(l.note)}”</em>` : ''}</div></li>`).join('')}</ul>
+    ${b.notes ? `<div class="ofnote">${ic('chat', 14)} <span><b>Note:</b> ${esc(b.notes)}</span></div>` : ''}
+    <div class="offacts">${b.fulfillment === 'delivery' ? `<div>${ic('pin', 14)} <span>${esc(b.landmark || c.address || 'Delivery')}${b.quote && b.quote.km != null ? ' · ' + b.quote.km + ' km' : ''}</span></div>` : `<div>${ic('store', 14)} <span>Customer picks up at the store</span></div>`}
+      <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>
+      <div>${ic('users', 14)} <span>${esc(c.name || '')}</span>${telLink(c.phone)}</div>
+      ${b.noCutlery ? `<div class="ofw">${ic('info', 14)} <span>No cutlery or utensils</span></div>` : ''}</div>`;
+}
+function bookFactsHtml(b) {
+  const l = b.lines[0] || {}, pf = payFact(b), c = b.customer || {}, dep = +(b.quote && b.quote.deposit) || 0;
+  const pax = l.type === 'stay' ? (l.guests ? l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') : l.type === 'tour' ? (l.pax || (l.tix ? Object.values(l.tix).reduce((t, n) => t + (+n || 0), 0) : 0)) + ' pax' : (l.helmets ? l.helmets + ' helmet' + (l.helmets > 1 ? 's' : '') : '');
+  const docs = [b.licenseFile ? "Driver's license photo" : '', b.idFile ? 'ID photo' : ''].filter(Boolean).join(' · '), msg = (b.request && b.request.message) || b.notes || '';
+  return `<div class="offacts">
+      <div>${ic('users', 14)} <span>${esc(c.name || '')}${pax ? ' · ' + esc(pax) : ''}</span>${telLink(c.phone)}</div>
+      <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>
+      ${dep ? `<div>${ic('shield', 14)} <span>${peso(dep)} refundable deposit, collected at ${l.type === 'stay' ? 'check-in' : 'pick-up'}</span></div>` : ''}
+      ${docs ? `<div class="ofok">${ic('check', 14)} <span>${esc(docs)} uploaded</span></div>` : ''}</div>
+    ${msg ? `<div class="ofnote">${ic('chat', 14)} <span><b>Message:</b> ${esc(msg)}</span></div>` : ''}`;
+}
 function pickupLine(b) { const d = new Date(b.pickupAt), same = d.toDateString() === new Date().toDateString(); return `<div class="peta pre">${ic('cal', 14)} Scheduled pick-up <b>${same ? 'today' : d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}</b></div>`; }
 /* estimated delivery time window for a food delivery (customers, merchants and riders) */
 function etaLine(b) {

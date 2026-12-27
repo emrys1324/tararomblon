@@ -78,7 +78,7 @@ function vHubHome() {
     <div class="hubhead home"><div><h1>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${esc(first || F.storeName)}</h1><p>${esc(dayName)} · ${esc(hubCloses(F, z))}</p></div>
       <span class="sopen ${status[0]}"><i></i>${status[0] === 'open' ? 'Open' : status[0] === 'busy' ? 'Busy' : status[0] === 'paused' ? 'Paused' : 'Closed'}</span></div>
     ${alert ? `<div class="hnew"><div class="hnewh"><b>${alert.status === 'Payment Confirmed' ? 'Paid order' : 'New order'} · ${esc(ago(alert.created))}</b><b>${peso(Rules.payable(alert))}</b></div>
-      <h3>#${esc(alert.ref.split('-').pop())} · ${esc(alert.customer.name)} · ${alert.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</h3><p>${alert.lines.filter(l => !l.pack).map(l => esc(l.qty + '× ' + l.name + (l.addons && l.addons.length ? ' (' + l.addons.join(', ') + ')' : ''))).join('<br>')}</p>${statusActions(alert, actor())}</div>` : ''}
+      <h3>#${esc(alert.ref.split('-').pop())} · ${esc(alert.customer.name)} <span class="ofkind ${alert.fulfillment === 'delivery' ? 'del' : 'pu'}">${alert.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span></h3>${orderFactsHtml(alert)}${alert.pickupAt ? pickupLine(alert) : ''}${statusActions(alert, actor())}<button class="btn ghost lcdet" data-det="${esc(alert.ref)}">${ic('doc', 15)} View full details</button></div>` : ''}
     <div class="hstore"><label class="toggle bigtog"><input type="checkbox" id="heroOpen" ${F.open !== false ? 'checked' : ''}><span></span></label>
       <div class="hstxt"><b>${esc(status[1])}</b><span>${esc(status[2] || '')}</span></div>
       <div class="hsbusy"><span class="hint">Busy mode · add prep time</span><div class="seg">${[[0, 'Normal'], [10, '+10 min'], [20, '+20 min']].map(([m, l]) => `<button class="${(+F.prepPlus || 0) === m ? 'on' : ''}" data-pplus="${m}">${l}</button>`).join('')}</div></div>
@@ -120,10 +120,9 @@ async function saveOneItem(id, patch, catsIn) {
 
 /* ---------- Live orders board ---------- */
 function liveCard(b) {
-  const items = b.lines.filter(l => !l.pack).map(l => l.qty + '× ' + l.name).join(', ');
-  return `<div class="lcard"><div class="lch"><b>#${esc(b.ref.split('-').pop())} · ${esc(String(b.customer.name || '').split(' ')[0] + (String(b.customer.name || '').split(' ')[1] ? ' ' + String(b.customer.name).split(' ')[1].charAt(0) + '.' : ''))}</b><span>${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span></div>
-    <p>${esc(items)}</p>${b.noCutlery ? '<span class="hbadge warn">No cutlery</span>' : ''}${b.pickupAt ? pickupLine(b) : ''}<div class="lcm"><span class="hint">${b.status === 'Finding Rider' ? 'Finding a rider' : b.status === 'Awaiting Payment' ? 'Waiting for payment' : PREP_ST.includes(b.status) ? 'Preparing · ' + ago((b.history || []).filter(h => PREP_ST.includes(h.status)).map(h => h.at)[0] || b.created).replace(' ago', '') : esc(b.status) + ' · ' + ago(b.created)}</span><b>${peso(Rules.payable(b))}</b></div>
-    ${statusActions(b, actor())}<button class="link lcdet" data-det="${esc(b.ref)}">Details</button></div>`;
+  return `<div class="lcard"><div class="lch"><b>#${esc(b.ref.split('-').pop())} · ${esc(b.customer.name || '')}</b><span class="ofkind ${b.fulfillment === 'delivery' ? 'del' : 'pu'}">${b.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span></div>
+    ${orderFactsHtml(b)}${b.pickupAt ? pickupLine(b) : ''}<div class="lcm"><span class="hint">${b.status === 'Finding Rider' ? 'Finding a rider' : b.status === 'Awaiting Payment' ? 'Waiting for payment' : PREP_ST.includes(b.status) ? 'Preparing · ' + ago((b.history || []).filter(h => PREP_ST.includes(h.status)).map(h => h.at)[0] || b.created).replace(' ago', '') : esc(b.status) + ' · ' + ago(b.created)}</span><b>${peso(Rules.payable(b))}</b></div>
+    ${statusActions(b, actor())}<button class="btn ghost lcdet" data-det="${esc(b.ref)}">${ic('doc', 15)} View full details</button></div>`;
 }
 function liveBoard(limit) {
   const L = liveFood(), cols = [['new', 'New', NEW_ST], ['prep', 'Preparing', PREP_ST], ['ready', 'Ready & on the way', READY_ST]];
