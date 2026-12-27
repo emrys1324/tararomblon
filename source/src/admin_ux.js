@@ -200,3 +200,14 @@ function ridersOnlineCard() {
 }
 document.addEventListener('click', e => { const r = e.target.closest('[data-rider]'), a = e.target.closest('[data-rall]'); if (!r && !a) return;
   AD.rlic = 0; if (r) { AD.rq = r.dataset.rider; AD.ra = 0; } else { AD.rq = ''; AD.ra = 1; } setTab('riders'); });
+
+/* phones: every table becomes a stack of cards, each value labelled with its column name (CSS does the layout under 640px) */
+function cardTables(root) {
+  (root || document).querySelectorAll('table.btable:not([data-tc]), .ahub table:not([data-tc])').forEach(t => {
+    const hr = [...t.rows].find(r => r.querySelector('th') && !r.querySelector('td')); if (!hr) return;
+    const heads = []; [...hr.cells].forEach(c => { for (let i = 0; i < (c.colSpan || 1); i++) heads.push(c.textContent.trim()); });
+    t.dataset.tc = '1'; t.classList.add('tcards'); hr.classList.add('tchead');
+    [...t.rows].forEach(r => { if (r === hr) return; let i = 0; [...r.cells].forEach(c => { if (c.colSpan > 1 && r.cells.length === 1) r.classList.add('tcwide'); else if (heads[i] && !c.dataset.l) c.dataset.l = heads[i]; i += c.colSpan || 1; }); });
+  });
+}
+new MutationObserver(() => { if (cardTables._q) return; cardTables._q = requestAnimationFrame(() => { cardTables._q = 0; cardTables(); }); }).observe(document.documentElement, { childList: true, subtree: true });

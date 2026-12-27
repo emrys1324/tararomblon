@@ -1798,3 +1798,34 @@ body:has(#ov.show){overflow:hidden}
 .ronr .dot{flex:none;width:10px;height:10px;border-radius:50%;background:#22a55a;box-shadow:0 0 0 3px #e3f5ea}.ronr .dot.busy{background:#f0a23a;box-shadow:0 0 0 3px #fff1d6}.ronr .ofcall{margin-left:0;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#fff1e8}
 .ronc .btn.full{margin-top:8px;width:100%;justify-content:center}
 .actwrap .ronc{margin-top:14px}
+/* ===== Super Admin on phones ===== */
+@media (max-width:640px){
+  body.ahub .tscroll{overflow:visible!important}
+  body.ahub table.tcards,body.ahub table.tcards tbody,body.ahub table.tcards thead,body.ahub table.tcards tfoot{display:block;width:100%;min-width:0!important}
+  body.ahub table.tcards tr.tchead,body.ahub table.tcards thead tr{display:none}
+  body.ahub table.tcards tr{display:block;padding:10px 2px;border-top:1px solid var(--marble-2);background:none}
+  body.ahub table.tcards tr:first-child,body.ahub table.tcards tr.tchead+tr{border-top:0}
+  body.ahub table.tcards td{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:2px 0!important;border:0!important;text-align:right!important;font-size:14px;min-width:0;white-space:normal!important}
+  body.ahub table.tcards td::before{content:attr(data-l);flex:none;max-width:45%;text-align:left;color:var(--mute);font-size:12.5px;font-weight:600}
+  body.ahub table.tcards td:first-child{display:block;text-align:left!important;font-size:15px;font-weight:700;padding-bottom:4px!important}
+  body.ahub table.tcards td:first-child::before{display:none}
+  body.ahub table.tcards td:empty,body.ahub table.tcards td[data-l=""]::before{display:none}
+  body.ahub table.tcards tr.tcwide td{display:block;text-align:left!important}body.ahub table.tcards tr.tcwide td::before{display:none}
+  body.ahub table.tcards tr.clk{cursor:pointer}body.ahub table.tcards tr.clk.on,body.ahub table.tcards tr.sel{background:#fff7f1;border-radius:12px;padding-left:10px;padding-right:10px}
+  body.ahub table.tcards td input[type=checkbox]{order:2}
+  /* filters stack in a tidy two-column grid */
+  body.ahub .filters2{display:grid;grid-template-columns:1fr 1fr;gap:8px}body.ahub .filters2>*{min-width:0;width:100%;box-sizing:border-box}
+  body.ahub .filters2>input:not([type=date]),body.ahub .filters2>.seg,body.ahub .filters2>.btn{grid-column:1/-1}
+  body.ahub .filters2 label{flex-direction:column;align-items:stretch;gap:3px}body.ahub .filters2 label input,body.ahub .filters2 select{width:100%;min-width:0;box-sizing:border-box}
+  body.ahub .apfilt{display:grid;grid-template-columns:1fr 1fr}body.ahub .apfilt input{grid-column:1/-1}body.ahub .apfilt select{min-width:0;width:100%}
+  /* Approvals: compact two-column tiles */
+  body.ahub .apsum{grid-template-columns:1fr 1fr;gap:8px}body.ahub .apsc{padding:10px 12px}body.ahub .apsc b{font-size:22px}body.ahub .apsc small{font-size:12px;line-height:1.3}body.ahub .apsc span{font-size:13.5px}
+  /* page actions and cards */
+  body.ahub .hubhead .hubact{flex-wrap:wrap;gap:6px}body.ahub .hubhead .hubact .btn{padding:8px 12px;font-size:14px}
+  body.ahub .acard{padding:14px}body.ahub .rowbtns{flex-wrap:wrap}
+  body.ahub .ovride .hsec{flex-wrap:wrap}body.ahub .ovride .hsec .hint{flex-basis:100%}
+  body.ahub .hsec{flex-wrap:wrap;gap:4px 10px}
+}
+@media (max-width:640px){body.ahub .filters2>select{grid-column:1/-1}}
+body.ahub .sheet .sbody>h2:first-child,body.ahub .sheet .sbody>h3:first-child{padding-right:46px}
+@media (max-width:640px){body.ahub .ovtools .seg button{min-height:36px}}
