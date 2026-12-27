@@ -27,7 +27,7 @@
     for (var i = 0; i < ph.length; i++) { try { a.photos.push((await env.files.save(ph[i], 'app-' + a.businessName, false)).url); } catch (x) { } }
     await env.db.put(T.app, a);
     await event('application', 'New business application: ' + a.businessName + ' (' + a.town + ')', ['super'], '', '', ['super'], 'New business application: ' + a.businessName, a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n\n' + a.description);
-    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for applying to list ' + a.businessName + '. Our team will contact you within 3 working days.\n\nBeyond Tech Solutions'); } catch (x) { }
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for applying to list ' + a.businessName + '. Our team will contact you within 1-2 business days.\n\nBeyond Tech Solutions'); } catch (x) { }
     return {};
   };
   /* customer sign-in & profile */

@@ -1094,7 +1094,7 @@ function obRender() {
       <button type="button" class="btn ghost sm mt" id="obAddRow">${ic('plus', 14)} Add another</button></div>`; }
   if (k === 'review') { const s = OB.steps;
     body = `<div class="acard"><h3><span class=\"hl\">${ic('check')} Ready to send?</span></h3><div class="chk">${OB_STEPS.slice(0, 4).map((x, i) => `<div class="chkrow ${s[x[0]] ? 'ok' : ''}"><span class="chkdot">${s[x[0]] ? ic('check', 14) : ''}</span><div><b>${x[2]}</b><span class="hint">${x[0] === 'business' ? esc([a.businessName, a.type, a.town].filter(Boolean).join(' · ')) : x[0] === 'documents' ? esc((n => n ? n + ' of 4 uploaded' : 'Optional for now: you can add them later')(['registration', 'id', 'permit', 'bir'].filter(d => (a.docs || {})[d]).length)) : x[0] === 'payout' ? esc(a.bank ? a.bank.bank + ' · ' + a.bank.accountName : '') : (a.starter || []).length + ' listing(s)'}</span></div>${s[x[0]] ? '' : `<button class="btn ghost sm" data-obs="${i}">Finish</button>`}</div>`).join('')}</div>
-      <p class="hint mt">Tara Romblon reviews your application within 3 working days. Once approved you can open your store, add photos and start taking orders. A platform fee applies to each completed sale (10% unless agreed otherwise).</p>
+      <p class="hint mt">Tara Romblon reviews your application within 1-2 business days. Once approved you can open your store, add photos and start taking orders. A platform fee applies to each completed sale (10% unless agreed otherwise).</p>
       <label class="check mt"><input type="checkbox" id="obAgree"><span>I confirm these details are true and agree to the Tara Romblon merchant terms.</span></label></div>`; }
   $('#root').innerHTML = obHead() + body + `<div class="err" id="obErr"></div><div class="obnav">${OB.step ? '<button class="btn ghost" id="obPrev">Back</button>' : '<span></span>'}<button class="btn" id="obNext">${k === 'review' ? 'Send for approval' : 'Save and continue'}</button></div>`;
   document.querySelectorAll('[data-obs]').forEach(b => b.onclick = async () => { if (k !== 'review' && !(await obSave(true))) return; OB.step = +b.dataset.obs; obRender(); window.scrollTo(0, 0); });
@@ -1130,7 +1130,7 @@ async function obSubmit() {
 }
 function obWaiting() {
   $('#root').innerHTML = `<div class="acard obwait"><div class="lmark">${ic('clock', 34)}</div><h2>Thanks! We're reviewing ${esc(OB.a.businessName || 'your business')}</h2>
-    <p class="meta">We review your application within 3 working days and email <b>${esc(OB.me.email)}</b> when your store is approved. Then sign in here to open your store.</p>
+    <p class="meta">We review your application within 1-2 business days and email <b>${esc(OB.me.email)}</b> when your store is approved. Then sign in here to open your store.</p>
     <div class="chk mt">${[['Account created', 1], ['Details and documents sent', 1], ['Approval by Tara Romblon', 0], ['Open your store', 0]].map(x => `<div class="chkrow ${x[1] ? 'ok' : ''}"><span class="chkdot">${x[1] ? ic('check', 14) : ''}</span><div><b>${x[0]}</b></div></div>`).join('')}</div>
     <button class="btn ghost mt" id="obCheck">Check status</button></div>`;
   $('#obCheck').onclick = async () => { loading(true, 'Checking…'); try { const r = await api('staffMe', { token: OB.token }); loading(false); if (r.me.role !== 'applicant') { store('tr5_staff_merchant', { token: OB.token, me: r.me }); location.reload(); } else toast('Still under review. We\'ll email you.'); } catch (x) { loading(false); toast(x.message); } };
