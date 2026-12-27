@@ -24,7 +24,7 @@ async function merchantApply(onDone) {
 function apDocsNeeded() { const c = AP.d.category; return (AP.cfg.docs || []).filter(d => d.cats === 'all' || (d.cats || []).includes(c)).map(d => Object.assign({}, d, d.key === 'registration' && AP.d.bizForm === 'individual' ? { req: false } : {})); }
 function apDraw(err) {
   const root = $('#root'), s = AP_STEPS[AP.step][0], d = AP.d, C = AP.cfg.cats;
-  const steps = `<div class="obsteps" role="list">${AP_STEPS.map((x, i) => `<button type="button" role="listitem" class="${i === AP.step ? 'on' : ''} ${i < AP.step ? 'done' : ''}" data-aps="${i}" ${i > AP.step ? 'disabled' : ''} aria-current="${i === AP.step ? 'step' : 'false'}"><span>${i < AP.step ? ic('check', 13) : i + 1}</span>${esc(Lx(x[1]))}</button>`).join('')}</div>`;
+  const steps = `<div class="obsteps" role="list">${AP_STEPS.map((x, i) => `<button type="button" role="listitem" class="${i === AP.step ? 'on' : ''} ${i < AP.step ? 'done' : ''}" data-aps="${i}" ${i > AP.step ? 'disabled' : ''} aria-current="${i === AP.step ? 'step' : 'false'}"><span>${i < AP.step ? ic('check', 13) : i + 1}</span><em>${esc(Lx(x[1]))}</em></button>`).join('')}</div>`;
   let body = '';
   if (s === 'what') body = `<h2>${Lx("What do you want to list?")}</h2><p class="meta">${Lx("You can add other categories later from your dashboard.")}</p>
     <div class="apcats">${Object.keys(C).map(k => `<label class="apcat ${d.category === k ? 'on' : ''}"><input type="radio" name="apC" value="${k}" ${d.category === k ? 'checked' : ''}>${ic(apCatIcon[k] || 'store', 26)}<b>${esc(Lx(C[k].label))}</b>${k === 'tour' && !AP.cfg.toursLive ? '<small class="pill">' + Lx("Coming soon · apply early") + '</small>' : ''}</label>`).join('')}</div>
