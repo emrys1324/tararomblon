@@ -18,7 +18,7 @@ const pk = n => n >= 1e6 ? '₱' + (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : n
 const pct = (a, b) => b ? Math.round((a - b) / b * 100) : a ? 100 : 0;
 const CANCELLED = ['Cancelled', 'Rejected', 'Declined', 'Refunded'];
 /* documents each kind of business is asked for (mirrors the server list) */
-const ADOCS = [['registration', 'DTI / SEC registration'], ['permit', 'Mayor\'s permit', true], ['bir', 'BIR 2303'], ['sanitary', 'Sanitary permit', true, 'food'], ['orcr', 'Vehicle OR/CR & insurance', true, 'rent'], ['dot', 'DOT accreditation (optional)', false, 'stay'], ['bank', 'Bank account proof']];
+const ADOCS = [['registration', 'DTI / SEC registration'], ['id', "Owner's valid ID", true], ['permit', 'Mayor\'s permit', true], ['bir', 'BIR 2303']];
 function bizDocs(z) { const v = bizVert(z), d = z.docs || {}, td = today, app = ((AD.data && AD.data.applications) || []).find(a => a.appType === 'business' && (a.bizId === z.id || a.businessName === z.name) && a.docs), ad = (app && app.docs) || {};
   return ADOCS.filter(x => !x[3] || x[3] === v || (x[3] === 'stay' && z.type === 'Stay')).map(x => { const r = d[x[0]] || (ad[x[0]] ? { status: 'onfile' } : null); const exp = r && r.exp, soon = exp && exp <= addDays(td, 30);
     return { key: x[0], name: x[1], st: !r ? (x[0] === 'dot' ? 'optional' : 'missing') : exp && exp < td ? 'expired' : r.status === 'rejected' ? 'rejected' : r.status === 'checking' ? 'checking' : soon ? 'expiring' : 'ok', exp }; }); }
@@ -294,7 +294,7 @@ async function vAudit() {
 }
 
 /* ---------- Approvals: everything waiting for a Super Admin ---------- */
-const DOCNAME = { registration: 'DTI / SEC registration', permit: "Mayor's / business permit", bir: 'BIR 2303', sanitary: 'Sanitary permit', orcr: 'Vehicle OR/CR & insurance', dot: 'DOT accreditation', bank: 'Bank account proof' };
+const DOCNAME = { id: "Owner's valid ID", registration: 'DTI / SEC registration', permit: "Mayor's / business permit", bir: 'BIR 2303', sanitary: 'Sanitary permit', orcr: 'Vehicle OR/CR & insurance', dot: 'DOT accreditation', bank: 'Bank account proof' };
 const docsToCheck = () => CAT.businesses.reduce((o, z) => o.concat(Object.keys(z.docs || {}).filter(k => (z.docs[k] || {}).status === 'checking').map(k => ({ z, k, d: z.docs[k] }))), []).sort((a, b) => String(a.d.at).localeCompare(String(b.d.at)));
 const closeReqs = () => CAT.businesses.filter(z => z.closeRequest);
 const lqCount = () => CAT.stays.concat(CAT.rentals.units, CAT.tours).filter(x => x.state === 'review').length;

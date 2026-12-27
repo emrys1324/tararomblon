@@ -322,7 +322,7 @@
   };
   /* business documents: kept privately; Tara Romblon checks them */
   /* [key, name, has an expiry date, only for this kind of business, 'later' = needed after DOCS_AFTER completed orders / 'rec' = recommended] */
-  var BDOCS = [['registration', 'DTI or SEC registration', false, '', 'rec'], ['id', "Owner's valid government ID", true, '', 'rec'], ['permit', 'Mayor\'s / business permit', true, '', 'later'], ['bir', 'BIR Certificate of Registration (2303)', false, '', 'later'], ['sanitary', 'Sanitary permit', true, 'food', 'later'], ['orcr', 'Vehicle OR/CR & insurance', true, 'rental', 'later'], ['dot', 'DOT accreditation (optional)', true, 'stay'], ['bank', 'Bank account proof']];
+  var BDOCS = [['registration', 'DTI or SEC registration', false, '', 'rec'], ['id', "Owner's valid government ID", true, '', 'rec'], ['permit', 'Mayor\'s / business permit', true, '', 'later'], ['bir', 'BIR Certificate of Registration (2303)', false, '', 'later']];
   async function bizDocList(cat, z) {
     var d = z.docs || {}, app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === z.id || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {}, rv = (app && app.docReview) || {};
     var kinds = { food: !!Pricing.store(cat, z.id), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }), stay: cat.stays.some(function (x) { return x.bizId === z.id; }) }, td = env.today();
@@ -334,7 +334,7 @@
      (an uploaded document waiting to be checked counts) */
   async function docGate(cat, z) {
     var list = await bizDocList(cat, z), done = (await allBookings()).filter(function (b) { return b.bizId === z.id && b.status === 'Completed'; }).length;
-    var need = list.filter(function (x) { return x.need === 'later' && ['missing', 'rejected', 'expired'].indexOf(x.status) >= 0; }).map(function (x) { return { key: x.key, name: x.name, status: x.status, note: x.note || '' }; });
+    var need = list.filter(function (x) { return !!x.need && ['missing', 'rejected', 'expired'].indexOf(x.status) >= 0; }).map(function (x) { return { key: x.key, name: x.name, status: x.status, note: x.note || '' }; });
     return { done: done, after: DOCS_AFTER, need: need, hold: done >= DOCS_AFTER && need.length > 0, soon: done < DOCS_AFTER && done >= DOCS_AFTER - 3 && need.length > 0 };
   }
   function docLines(need) { return need.map(function (x) { return '- ' + x.name + (x.status === 'rejected' ? ' (upload it again' + (x.note ? ': ' + x.note : '') + ')' : x.status === 'expired' ? ' (expired, please upload the current one)' : ''); }).join('\n'); }

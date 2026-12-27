@@ -12,19 +12,13 @@
   var BIZ_SIZES = [['1', 'Just me'], ['2-5', '2-5 people'], ['6-20', '6-20 people'], ['21+', 'More than 20']];
   /* documents asked at application. Super Admin can change this list (kv 'appdocs'): cats = which categories ('all' or a list), req = required */
   var APP_DOCS_DEFAULT = [
+    { key: 'registration', label: 'DTI / SEC / CDA registration', cats: 'all', req: true },
     { key: 'id', label: "Owner's valid government ID", cats: 'all', req: true },
     { key: 'permit', label: "Mayor's / business permit", cats: 'all', req: true },
-    { key: 'registration', label: 'DTI / SEC / CDA registration', cats: 'all', req: true, hint: 'Not registered yet? Choose "Individual" in business type and upload it later.' },
-    { key: 'bir', label: 'BIR Certificate of Registration (Form 2303)', cats: 'all', req: true },
-    { key: 'sanitary', label: 'Sanitary permit', cats: ['food'], req: true },
-    { key: 'orcr', label: 'Vehicle OR/CR (one vehicle is enough for now)', cats: ['rental'], req: true },
-    { key: 'marina', label: 'MARINA / Coast Guard permit (boat tours and boat rentals)', cats: ['tour', 'rental'], req: false },
-    { key: 'dot', label: 'DOT accreditation', cats: ['stay', 'tour'], req: false },
-    { key: 'fda', label: 'FDA License to Operate', cats: ['food'], req: false },
-    { key: 'insurance', label: 'Insurance certificate', cats: ['rental', 'tour'], req: false }
+    { key: 'bir', label: 'BIR Certificate of Registration (Form 2303)', cats: 'all', req: true }
   ];
   async function appDocs() { var d = await env.db.kvGet('appdocs'); return Array.isArray(d) && d.length ? d : APP_DOCS_DEFAULT; }
-  function docsFor(list, category, bizForm) { return list.filter(function (d) { return d.cats === 'all' || (d.cats || []).indexOf(category) >= 0; })
+  function docsFor(list, category, bizForm) { return list.filter(function (d) { return DOC_KEYS.indexOf(d.key) >= 0; }).filter(function (d) { return d.cats === 'all' || (d.cats || []).indexOf(category) >= 0; })
     .map(function (d) { var o = Object.assign({}, d); if (o.key === 'registration' && bizForm === 'individual') o.req = false; return o; }); }
   /* the status names the applicant sees (the admin keeps the existing names) */
   var APPLY_STATE = { 'New': 'Submitted', 'Contacted': 'Under review', 'Changes requested': 'Needs more information', 'Approved': 'Approved', 'Rejected': 'Not approved', 'Draft': 'Draft' };
@@ -35,8 +29,9 @@
   /* what the form needs: categories, business types, sizes, the document list, towns are on the page already */
   /* documents at sign-up: none required. DTI / SEC / CDA registration is recommended; the others that used to be required are needed
      after the business's first DOCS_AFTER completed orders or bookings (uploaded in the Merchant app, Store profile → Business documents) */
-  var REC_DOCS = ['registration', 'id'];
-  function signupDocs(list) { var R = REC_DOCS, o = function (d) { var i = R.indexOf(d.key); return i < 0 ? 9 : i; }; return list.slice().sort(function (a, b) { return o(a) - o(b); }).map(function (d) { var rec = R.indexOf(d.key) >= 0; return Object.assign({}, d, { req: false, rec: rec, later: !!d.req && !rec, after: DOCS_AFTER }); }); }
+  /* the four business documents: DTI / SEC and the owner's ID are recommended at sign-up; all four are needed after DOCS_AFTER completed orders */
+  var DOC_KEYS = ['registration', 'id', 'permit', 'bir'], REC_DOCS = ['registration', 'id'];
+  function signupDocs(list) { var o = function (d) { return DOC_KEYS.indexOf(d.key); }; return list.filter(function (d) { return o(d) >= 0; }).sort(function (a, b) { return o(a) - o(b); }).map(function (d) { return Object.assign({}, d, { cats: 'all', req: false, rec: REC_DOCS.indexOf(d.key) >= 0, later: true, after: DOCS_AFTER }); }); }
   A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: signupDocs(await appDocs()), docsAfter: DOCS_AFTER, toursLive: !!st.toursLive }; };
 
   A.applySubmit = async function (p) {
