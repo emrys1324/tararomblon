@@ -285,7 +285,7 @@
       if (!RH || hrs < RH) err(RH ? 'Free reschedule is only possible up to ' + RH + ' hours before the start. Message ' + bizName(cat, b.bizId) + '.' : 'This package does not offer free date changes. Message ' + bizName(cat, b.bizId) + '.'); }
     if (p.op === 'move') {
       if (!t || !t.active) err('This activity is not available any more. Choose a refund instead.');
-      var q = Pricing.tour(cat, { itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax, tix: (l0.tix || []).reduce(function (o, x) { o[x.id] = x.qty; return o; }, {}) }); if (q.error) err(q.error);
+      var q = Pricing.tour(cat, { existing: true, itemId: t.id, pkg: l0.pkg || '', date: p.date, time: p.time, pax: l0.pax, tix: (l0.tix || []).reduce(function (o, x) { o[x.id] = x.qty; return o; }, {}) }); if (q.error) err(q.error);
       if (q.start < env.today()) err('Choose today or a later date.'); if (q.start === l0.start) err('Choose a different date or time.');
       var left = Pricing.tourSeats(t, q.date, q.time, l0.pkg) - (((await tourTaken())[t.id + '|' + q.start]) || 0); if (l0.pax > left) err(left > 0 ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left on that departure.' : 'That departure is sold out.');
       var was = l0.start; l0.start = q.start; l0.end = q.end; l0.date = q.date; l0.time = q.time; b.lines[li] = l0;

@@ -321,19 +321,41 @@
     return { item: it };
   };
   /* business documents: kept privately; Tara Romblon checks them */
-  var BDOCS = [['registration', 'DTI or SEC registration'], ['permit', 'Mayor\'s / business permit', true], ['bir', 'BIR Certificate of Registration (2303)'], ['sanitary', 'Sanitary permit', true, 'food'], ['orcr', 'Vehicle OR/CR & insurance', true, 'rental'], ['dot', 'DOT accreditation (optional)', true, 'stay'], ['bank', 'Bank account proof']];
+  /* [key, name, has an expiry date, only for this kind of business, 'later' = needed after DOCS_AFTER completed orders / 'rec' = recommended] */
+  var BDOCS = [['registration', 'DTI or SEC registration', false, '', 'rec'], ['id', "Owner's valid government ID", true, '', 'later'], ['permit', 'Mayor\'s / business permit', true, '', 'later'], ['bir', 'BIR Certificate of Registration (2303)', false, '', 'later'], ['sanitary', 'Sanitary permit', true, 'food', 'later'], ['orcr', 'Vehicle OR/CR & insurance', true, 'rental', 'later'], ['dot', 'DOT accreditation (optional)', true, 'stay'], ['bank', 'Bank account proof']];
+  async function bizDocList(cat, z) {
+    var d = z.docs || {}, app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === z.id || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {}, rv = (app && app.docReview) || {};
+    var kinds = { food: !!Pricing.store(cat, z.id), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }), stay: cat.stays.some(function (x) { return x.bizId === z.id; }) }, td = env.today();
+    return BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: (rv[x[0]] || {}).status === 'ok' ? 'verified' : (rv[x[0]] || {}).status === 'again' ? 'rejected' : 'onfile', note: (rv[x[0]] || {}).note || '' } : null);
+      var st = r ? r.status || 'checking' : 'missing', expired = !!(r && r.exp && r.exp < td);
+      return { key: x[0], name: x[1], expires: !!x[2], need: x[4] || '', status: expired ? 'expired' : st, note: r && r.status === 'rejected' ? r.note || '' : '', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; });
+  }
+  /* after DOCS_AFTER completed orders / bookings, a business missing a needed document stops receiving new orders until it uploads it
+     (an uploaded document waiting to be checked counts) */
+  async function docGate(cat, z) {
+    var list = await bizDocList(cat, z), done = (await allBookings()).filter(function (b) { return b.bizId === z.id && b.status === 'Completed'; }).length;
+    var need = list.filter(function (x) { return x.need === 'later' && ['missing', 'rejected', 'expired'].indexOf(x.status) >= 0; }).map(function (x) { return { key: x.key, name: x.name, status: x.status }; });
+    return { done: done, after: DOCS_AFTER, need: need, hold: done >= DOCS_AFTER && need.length > 0, soon: done < DOCS_AFTER && done >= DOCS_AFTER - 3 && need.length > 0 };
+  }
+  async function refreshDocHold(bizId) {
+    var cat = await catalog(true), z = biz(cat, bizId); if (!z) return null; var g = await docGate(cat, z);
+    if (!!z.docHold !== g.hold) { if (g.hold) z.docHold = { since: now(), need: g.need.map(function (x) { return x.key; }) }; else delete z.docHold; await env.db.kvPut('catalog', cat);
+      if (g.hold) await event('admin', z.name + ': new orders and bookings are paused until these documents are uploaded: ' + g.need.map(function (x) { return x.name; }).join(', ') + '.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id], 'Upload your documents to keep receiving orders', 'Hi,\n\n' + z.name + ' has ' + g.done + ' completed orders and bookings on Tara Romblon. To keep receiving new ones, please upload these documents in the Merchant app (Store profile, Business documents):\n\n- ' + g.need.map(function (x) { return x.name + (x.status === 'rejected' ? ' (upload again)' : x.status === 'expired' ? ' (expired)' : ''); }).join('\n- ') + '\n\nNew orders and bookings start again as soon as they are uploaded.', '');
+      else await event('admin', z.name + ': documents uploaded, new orders and bookings are open again.', ['super', 'biz:' + z.id], '', z.id, [], '', '', ''); }
+    return g;
+  }
   A.mDocs = async function (p) {
-    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {}, d = z.docs || {};
-    var app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === who.bizId || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {};
-    var kinds = { food: !!Pricing.store(cat, who.bizId), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === who.bizId; }), stay: cat.stays.some(function (x) { return x.bizId === who.bizId; }) };
-    return { docs: BDOCS.filter(function (x) { return !x[3] || kinds[x[3]]; }).map(function (x) { var r = d[x[0]] || (ad[x[0]] ? { at: app.created, status: 'onfile' } : null); return { key: x[0], name: x[1], expires: !!x[2], status: r ? r.status || 'checking' : 'missing', note: r && r.status === 'rejected' ? r.note || '' : '', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; }) };
+    var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId) || {};
+    return { docs: await bizDocList(cat, z), gate: await docGate(cat, z) };
   };
+  A.mDocGate = async function (p) { var who = await auth(p.token, 'merchant'), cat = await catalog(), z = biz(cat, who.bizId); if (!z) err('Business not found.'); return { gate: await docGate(cat, z) }; };
   A.mDocUpload = async function (p) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), z = biz(cat, who.bizId); if (!z) err('Business not found.');
     var k = BDOCS.filter(function (x) { return x[0] === p.key; })[0]; if (!k) err('Choose the document.'); if (!p.dataUrl) err('Choose a photo or PDF of the document.');
     if (p.exp && !/^\d{4}-\d{2}-\d{2}$/.test(p.exp)) err('Enter the expiry date.');
     z.docs = z.docs || {}; z.docs[k[0]] = { file: (await env.files.save(p.dataUrl, 'bizdoc-' + who.bizId + '-' + k[0], true)).id, at: now(), status: 'checking', exp: p.exp || '', by: who.email };
     await env.db.kvPut('catalog', cat);
+    try { await refreshDocHold(who.bizId); } catch (x) { console.error('doc hold', x.message); }
     await event('application', z.name + ' uploaded ' + k[1] + ' - please check it', ['super'], '', who.bizId, ['super'], 'Document to check: ' + z.name, z.name + ' uploaded "' + k[1] + '"' + (p.exp ? ' (expires ' + p.exp + ')' : '') + '. Check it in Super Admin.', who.email);
     return { ok: true };
   };

@@ -61,6 +61,7 @@
   async function staffAll() { return await env.db.all(T.staff); }
   function newRef(prefix) { return (prefix || 'TR') + '-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase(); }
   /* Merchant users can work for several businesses: access = [{ bizId, role }]. role/bizId hold the first one (older records have only those). */
+  var DOCS_AFTER = 10;   /* completed orders / bookings before the needed business documents must be uploaded */
   function isMerchantRole(r) { return r === 'manager' || r === 'staff'; }
   function accessOf(s) { return s && isMerchantRole(s.role) ? (s.access && s.access.length ? s.access : [{ bizId: s.bizId || '', role: s.role }]).filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : s && s.role === 'rider' && s.access ? s.access.filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : []; }
   /* a rider can also be Merchant Admin / Staff of a business: their Merchant app sessions use separate tokens (mtok), the Rider app keeps the rider role */
@@ -460,7 +461,7 @@
     var paidBefore = b.payStatus === 'Paid';
     b.status = status; b.payStatus = Rules.payStatusFor(b, status);
     var lapsed = false; if (b.change && ['pending', 'awaiting_payment'].indexOf(b.change.status) >= 0 && !canEditItems(b)) { if (b.change.hitpayId && env.hitpay.cancel) await env.hitpay.cancel(b.change.hitpayId); b.change.status = 'expired'; lapsed = Rules.EXCEPTIONS.indexOf(status) < 0; }
-    if (status === 'Completed') { await awardPoints(b, cat0); await awardStamps(b, cat0); }
+    if (status === 'Completed') { await awardPoints(b, cat0); await awardStamps(b, cat0); try { await refreshDocHold(b.bizId); } catch (x) { console.error('doc hold', x.message); } }
     if (b.rider && (Rules.delivered(Object.assign({}, b, { status: status })) || Rules.CLOSED.indexOf(status) >= 0)) {
       var others = (await allBookings()).filter(function (x) { return x.ref !== b.ref && x.rider === b.rider && liveFor(x); });
       if (!others.length) { var rr = await env.db.get(T.staff, b.rider); if (rr && rr.loc && !rr.available) { delete rr.loc; await env.db.put(T.staff, rr); } }

@@ -75,6 +75,7 @@ var Pricing = {
     return '';
   },
   stay: function (cat, l, today) {
+    var hz = (cat.stays || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var st = Pricing.find(cat.stays, l.itemId);
     if (!st || !st.active) return { error: 'This accommodation is not available.' };
     if (!l.checkin || !l.checkout) return { error: 'Choose check-in and check-out dates.' };
@@ -104,6 +105,7 @@ var Pricing = {
     return { pickup: pick, ret: String(z.rentalReturn || pick), pickupAt: pAt, retAt: z.rentalReturn ? z.rentalReturnAt || null : pAt }; },
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
+    var hz = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
     if (!u || !u.active) return { error: 'This vehicle is not available.' };
     if (!l.start || !l.end) return { error: 'Choose pick-up and return date and time.' };
@@ -174,6 +176,7 @@ var Pricing = {
   tourConfirmH: function (cat, l) { var t = Pricing.find(cat.tours, l.itemId); if (!t) return 0; var o = l.pkg ? Pricing.tourPkg(t, l.pkg) || t : t, c = String(o.confirm || 'instant'); return c === '24' ? 24 : c === '48' ? 48 : 0; },
   DEAL_NAMES: { group: 'Group discount', early: 'Early bird', last: 'Last-minute deal', kids: 'Kids go free' },
   tour: function (cat, l) {
+    var hz = (cat.tours || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var t = Pricing.find(cat.tours, l.itemId);
     if (!t || !t.active) return { error: 'This tour or service is not available.' };
     var pk = Pricing.tourPkg(t, l.pkg);
@@ -256,8 +259,11 @@ var Pricing = {
     return '';
   },
   /* the store takes orders only when "Accepting orders" is on AND it is within its opening hours (unless the merchant chose to ignore the hours) */
+  /* new orders and bookings paused until the business uploads its documents (after its first completed orders) */
+  held: function (cat, bizId) { var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === bizId; })[0]; return !!(z && z.docHold); },
   storeNow: function (cat, F, iso) {
     if (!F) return { open: false, msg: 'This store is not available.' };
+    if (Pricing.held(cat, F.bizId)) return { open: false, manual: true, held: true, msg: (F.storeName || 'This store') + ' is not taking orders right now.' };
     if (F.open === false) return { open: false, manual: true, msg: (F.storeName || 'This store') + ' is not accepting orders right now.' };
     var bu = Pricing.busy(F, iso); if (bu) return { open: false, busy: true, until: bu, next: Pricing.t12(Pricing.phClock(bu).hm), msg: (F.storeName || 'This store') + ' is very busy right now. Orders open again at ' + Pricing.t12(Pricing.phClock(bu).hm) + '.' };
     var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === F.bizId; })[0], H = z && z.hours;

@@ -33,7 +33,10 @@
   function statusUrl(ref) { return modUrl('merchant') + '#status=' + encodeURIComponent(ref); }
 
   /* what the form needs: categories, business types, sizes, the document list, towns are on the page already */
-  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: await appDocs(), toursLive: !!st.toursLive }; };
+  /* documents at sign-up: none required. DTI / SEC / CDA registration is recommended; the others that used to be required are needed
+     after the business's first DOCS_AFTER completed orders or bookings (uploaded in the Merchant app, Store profile → Business documents) */
+  function signupDocs(list) { return list.slice().sort(function (a, b) { return (b.key === 'registration') - (a.key === 'registration'); }).map(function (d) { return Object.assign({}, d, { req: false, rec: d.key === 'registration', later: !!d.req && d.key !== 'registration', after: DOCS_AFTER }); }); }
+  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: signupDocs(await appDocs()), docsAfter: DOCS_AFTER, toursLive: !!st.toursLive }; };
 
   A.applySubmit = async function (p) {
     var f = p.application || {}, c = String(f.category || ''), C = APPLY_CATS[c];
@@ -63,7 +66,7 @@
     if (s && s.role && s.role !== 'rider') err('This email is used for a ' + (Rules.ROLE_LABEL[s.role] || s.role) + ' account. Use another email for your business.');   /* riders can also run a business */
     /* documents (photo or PDF), private files */
     var need = docsFor(await appDocs(), c, a.bizForm), up = f.docs || {}; a.docs = {};
-    need.forEach(function (d) { if (d.req && !up[d.key]) err('Upload your ' + d.label + '.'); });
+    /* no document is required to apply (see signupDocs) */
     a.id = env.uuid(); a.ref = await nextAppRef();
     for (var i = 0; i < need.length; i++) { var k = need[i].key; if (up[k]) { var u = await env.cache.get('apup_' + String(up[k]).slice(0, 40)); u = u ? JSON.parse(u) : null;
       if (!u || u.email !== e || u.key !== k) err('Please upload your ' + need[i].label + ' again.'); a.docs[k] = u.file; } }

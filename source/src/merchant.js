@@ -74,7 +74,15 @@ async function reload(quiet) {
   } catch (x) { toast(x.message); if (/sign in/i.test(x.message)) signOutStaff(); }
   loading(false);
 }
-function render() { render0(); adminBanner(); if (typeof obBanner === 'function') obBanner(); }
+function render() { render0(); adminBanner(); docBanner(); if (typeof obBanner === 'function') obBanner(); }
+/* business documents: needed after the first 10 completed orders / bookings, else new orders pause */
+function docBanner() {
+  if (!MP.me || !MP.token) return; if (!MP.dg) { if (!MP._dgL) { MP._dgL = true; api('mDocGate', { token: MP.token }).then(r => { MP.dg = r.gate; MP._dgL = false; render(); }).catch(() => { MP._dgL = false; }); } return; }
+  const g = MP.dg, z = (CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}, hold = g.hold || !!z.docHold, ph = document.getElementById('phero') || document.getElementById('pbody');
+  if (!ph || document.getElementById('docBan') || !g.need.length || (!hold && !(g.soon && ['home', 'orders'].includes(MP.tab)))) return;
+  const names = g.need.map(x => esc(x.name) + (x.status === 'rejected' ? ' (upload again)' : x.status === 'expired' ? ' (expired)' : '')).join(', ');
+  ph.insertAdjacentHTML('afterbegin', `<div class="unote ${hold ? 'bad' : 'warn'} docban" id="docBan"><b>${hold ? 'New orders and bookings are paused' : 'Upload your documents soon'}</b><span>${hold ? 'You have ' + g.done + ' completed orders and bookings. Upload these to start receiving new ones again: ' + names + '.' : 'You have ' + g.done + ' of ' + g.after + ' completed orders and bookings. After your ' + g.after + 'th, new ones pause until you upload: ' + names + '.'}</span>${isAdm() ? `<button class="btn sm" onclick="MP.tab='profile';MP.dg=null;render();setTimeout(()=>{const e=document.getElementById('pfDocs');e&&e.scrollIntoView({block:'center'})},700)">Upload documents</button>` : '<span class="hint">Ask your Merchant Admin to upload them.</span>'}</div>`);
+}
 /* paused or suspended by Tara Romblon: say so on every page */
 function adminBanner() { const z = (CAT.businesses || []).find(b => b.id === (MP.me || {}).bizId), ph = document.getElementById('phero') || document.getElementById('pbody'); if (!z || !z.adminStatus || !ph || document.getElementById('admBan')) return;
   ph.insertAdjacentHTML('afterbegin', `<div class="unote bad" id="admBan"><b>Your store is ${esc(z.adminStatus)} by Tara Romblon</b>Customers can't see or order from it right now. Reason: ${esc(z.adminReason || 'see your notifications')}. Message Tara Romblon to reopen it.</div>`); }

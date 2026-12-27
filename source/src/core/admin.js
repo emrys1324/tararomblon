@@ -266,7 +266,7 @@
     if (!z || !(z.docs || {})[p.key]) err('Document not found.');
     var d = z.docs[p.key], note = String(p.note || '').trim().slice(0, 300);
     if (p.op === 'ok') { d.status = 'verified'; d.note = ''; } else if (p.op === 'again') { if (!note) err('Tell the merchant what is wrong with the document.'); d.status = 'rejected'; d.note = note; } else err('Unknown choice.');
-    d.checkedAt = now(); d.checkedBy = who.email; await env.db.kvPut('catalog', cat);
+    d.checkedAt = now(); d.checkedBy = who.email; await env.db.kvPut('catalog', cat); try { await refreshDocHold(z.id); cat = await catalog(true); } catch (x) { console.error('doc hold', x.message); }
     var nm = ({ registration: 'DTI / SEC registration', permit: "Mayor's / business permit", bir: 'BIR 2303', sanitary: 'Sanitary permit', orcr: 'Vehicle OR/CR & insurance', dot: 'DOT accreditation', bank: 'Bank account proof' })[p.key] || p.key;
     await event('admin', p.op === 'ok' ? nm + ' of ' + z.name + ' was verified.' : z.name + ': please upload your ' + nm + ' again. ' + note, ['super', 'biz:' + z.id], '', z.id, p.op === 'ok' ? [] : ['biz:' + z.id], p.op === 'ok' ? '' : 'Please upload your ' + nm + ' again', '', who.email);
     return { catalog: cat };
