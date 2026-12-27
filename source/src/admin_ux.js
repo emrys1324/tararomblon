@@ -107,6 +107,8 @@ vOverview = function () {
   _vOverview();
   const side = [...document.querySelectorAll('#pbody .hside .acard')].find(c => /team's queue/.test((c.querySelector('h3') || {}).textContent || '')); if (side) side.remove();
   const main = document.querySelector('#pbody .hkpis') || document.querySelector('#pbody .hgrid'); if (main) main.insertAdjacentHTML('beforebegin', `<div class="actwrap">${actionCard()}</div>`);
+  const narrow = matchMedia('(max-width: 899px)').matches, sideCol = document.querySelector('#pbody .hside'), aw = document.querySelector('#pbody .actwrap');
+  if (narrow && aw) aw.insertAdjacentHTML('beforeend', ridersOnlineCard()); else if (sideCol) sideCol.insertAdjacentHTML('afterbegin', ridersOnlineCard());
   wireActs($('#pbody'));
   const q = $('#ovQ'); if (q) { q.placeholder = 'Search merchants, orders, customers…'; q.type = 'search'; }
 };
@@ -186,3 +188,15 @@ function ordFilterSheet() {
   $('#ofClr').onclick = () => { Object.assign(f, { biz: '', status: '', pay: '', ful: '', from: '', to: '', sort: 'new' }); closeSheet(); vBookings(); };
   $('#ofGo').onclick = () => { Object.assign(f, { from: $('#ofFrom').value, to: $('#ofTo').value, biz: $('#ofBiz').value, status: $('#ofSt').value, pay: $('#ofPay').value, ful: $('#ofFul').value, sort: $('#ofSort').value }); closeSheet(); vBookings(); };
 }
+
+/* Overview: riders online right now (switched on in the Rider app, or still out on a delivery) */
+function ridersOnlineCard() {
+  const L = activeRiders(), busy = L.filter(r => riderJobs(r).length), free = L.length - busy.length, reg = riderList().filter(r => r.active !== false).length, wait = orderIssues('rider').length;
+  const row = r => { const j = riderJobs(r), b = j[0]; return `<button class="ronr" data-rider="${esc(r.email)}"><i class="dot ${j.length ? 'busy' : 'on'}"></i><span><b>${esc(r.name || r.email)}</b><small>${j.length ? 'Delivering ' + esc(b.ref.split('-').pop()) + ' · ' + esc(bizName(b.bizId)) + (j.length > 1 ? ' +' + (j.length - 1) : '') : 'Waiting for orders' + (r.town ? ' · ' + esc(r.town) : '')}</small></span>${r.phone ? `<a class="ofcall" href="tel:${esc(String(r.phone).replace(/[^\d+]/g, ''))}" onclick="event.stopPropagation()" aria-label="Call ${esc(r.name || '')}">${ic('phone', 15)}</a>` : ''}</button>`; };
+  return `<div class="acard ronc"><div class="hsec"><h3><i class="livedot"></i> Riders online · ${L.length}</h3><button class="link" data-rall>All riders</button></div>
+    <div class="ronstat"><div><b>${free}</b><span>Waiting for orders</span></div><div><b>${busy.length}</b><span>Delivering</span></div><div class="${wait ? 'bad' : ''}"><b>${wait}</b><span>Orders without a rider</span></div></div>
+    ${L.length ? `<div class="ronlist">${L.slice(0, 8).map(row).join('')}</div>${L.length > 8 ? `<button class="link" data-rall>+${L.length - 8} more online</button>` : ''}` : `<p class="meta">No riders are online right now${reg ? ` (${reg} registered)` : ''}.</p>`}
+    ${wait ? `<button class="btn sm full" data-act="rider">${ic('bike', 14)} Assign riders to ${wait} order${wait === 1 ? '' : 's'}</button>` : ''}</div>`;
+}
+document.addEventListener('click', e => { const r = e.target.closest('[data-rider]'), a = e.target.closest('[data-rall]'); if (!r && !a) return;
+  AD.rlic = 0; if (r) { AD.rq = r.dataset.rider; AD.ra = 0; } else { AD.rq = ''; AD.ra = 1; } setTab('riders'); });
