@@ -117,7 +117,7 @@ function obwDraw(err) {
     ${!s.required && !['info', 'review', 'group'].includes(s.type) ? `<button class="link obwskip" type="button" id="obwS">${t('skip')}</button>` : ''}</div>`;
   obwStatus(OBW.state);
   const set = (k, v) => { OBW.d[k] = v; obwChanged(); };
-  $('#root').querySelectorAll('select[data-k]').forEach(el => el.onchange = () => { set(el.dataset.k, el.value); if (OBW.onSelect) OBW.onSelect(el.dataset.k, el.value); });
+  $('#root').querySelectorAll('select[data-k]').forEach(el => el.onchange = () => { set(el.dataset.k, el.value); { const e = $('#obwErr'); if (e) e.textContent = ''; } if (OBW.onSelect) OBW.onSelect(el.dataset.k, el.value); });
   $('#root').querySelectorAll('input[data-k], textarea[data-k]').forEach(el => {
     const k = el.dataset.k;
     if (el.type === 'radio') el.onchange = () => { set(k, el.value); obwDraw(); };
