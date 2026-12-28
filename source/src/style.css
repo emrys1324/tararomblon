@@ -1865,3 +1865,23 @@ body.subview:not(.portal) .pageback{display:block}
 .pageback .pbk{display:inline-flex;align-items:center;gap:4px;min-height:var(--tap);padding:0 12px 0 4px;margin:6px 0 -4px -4px;border-radius:var(--r-pill);font:700 15px 'Source Sans 3',system-ui,sans-serif;color:var(--navy-700)}
 .pageback .pbk:hover{background:var(--navy-100)}
 .pageback .pbk svg{width:22px;height:22px}
+
+/* ===== Phase 2: availability before price ===== */
+.card.booked .thumb img,.card.booked .thumb svg{filter:grayscale(.7);opacity:.75}
+.card.booked h3{color:var(--muted)}
+.card.booked .price{color:var(--muted)}
+.nextfree{display:block;margin-top:6px;font-weight:700;font-size:14px;color:var(--sunset-700)}
+.agroup{grid-column:1/-1;font:700 13px 'Source Sans 3',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 -4px}
+.availbox{margin:8px 0 4px}.availbox:empty{display:none}
+.avok{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;background:var(--success-100);color:var(--success-700);font-weight:700;font-size:14px}
+.availno{border:1.5px solid #F2C9A8;background:var(--sunset-100);border-radius:14px;padding:12px 14px;color:var(--ink)}
+.availno b{color:var(--sunset-text)}.availno>span{color:var(--muted);font-size:14px}.availno p{margin:4px 0 0;font-size:14px;color:var(--sunset-text)}
+.altrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.altbtn{flex:1 1 100px;min-height:var(--tap);border-radius:12px;background:var(--card);border:1.5px solid var(--success-700);color:var(--success-700);font-weight:700;font-size:14px;line-height:1.2;padding:6px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.altbtn small{font-weight:600;font-size:12px;color:var(--muted)}.altbtn:hover{background:var(--success-100)}
+.note.idnote,.hint.idwait{display:flex;gap:6px;align-items:flex-start;background:var(--navy-100);color:var(--navy-700);border-radius:10px;padding:8px 10px}
+.reqsteps{list-style:none;margin:8px 0;padding:0}.reqsteps li{display:flex;gap:10px;align-items:center;padding:4px 0;font-size:15px}
+.reqsteps .c{width:24px;height:24px;border-radius:999px;display:grid;place-items:center;flex:none;border:2px solid var(--line);color:var(--muted)}
+.reqsteps .done{color:var(--success-700)}.reqsteps .done .c{background:var(--success-700);border-color:var(--success-700);color:#fff}
+.reqsteps .now{color:var(--ink);font-weight:700}.reqsteps .now .c{border-color:var(--sunset-500);background:var(--sunset-100);color:var(--sunset-text)}
+.reqsteps .later{color:var(--muted)}

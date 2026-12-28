@@ -406,6 +406,11 @@
     await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
     return b;
   }
+  /* the customer's ID was just verified: tell each host with a request waiting on it that they can approve now */
+  async function idVerifiedNotify(email) {
+    var reqs = (await allBookings()).filter(function (b) { return b.email === email && b.status === 'Requested'; });
+    for (var i = 0; i < reqs.length; i++) { try { await event('status', reqs[i].ref + ': ' + ((reqs[i].customer || {}).name || 'The customer') + '\'s ID is verified. You can approve the request now.', ['biz:' + reqs[i].bizId], reqs[i].ref, reqs[i].bizId, [], '', '', ''); } catch (x) { } }
+  }
   async function setStatus(who, ref, status, note, amount) {
     if (['Cancelled', 'Rejected', 'Expired'].indexOf(status) >= 0 && who.name !== 'HitPay') {
       var ub = await getB(ref);
@@ -427,6 +432,10 @@
     }
     if (Rules.allowed(b, actor).indexOf(status) < 0) err(who.role === 'staff' ? 'Merchant Staff can only move an order to its next step. Ask your Merchant Admin to override.' : 'You can\'t set that status.');
     var prev = b.status, cat0 = await catalog();
+    if (prev === 'Requested' && status === 'Awaiting Payment' && settings(cat0).requireIdVerification) {   /* the guest's ID must be verified before the host can approve (and the guest is asked to pay) */
+      var cuV = await env.db.get(T.cust, b.email) || {};
+      if (!(cuV.verify && cuV.verify.status === 'verified')) err('ID_PENDING: ' + ((b.customer || {}).name || 'The customer') + '\'s ID is still being checked by Tara Romblon. You can approve once it is verified; we will notify you. You can still reject the request.');
+    }
     if (prev === 'Requested' && status === 'Awaiting Payment') {   /* fresh calendar check first: the dates may have been booked on Airbnb / another calendar while the request waited */
       await syncBeforeBooking(b.lines);
       var bz2 = await busy();
@@ -569,7 +578,9 @@
       drafts.push({ kind: 'food', bizId: F.bizId || 'pahuway', lines: q.lines, quote: q, payMethod: pm, pickupAt: pickAt || undefined, fulfillment: p.fulfillment, landmark: String(p.landmark || '').slice(0, 200), lat: p.lat, lng: p.lng, dueNow: Rules.NONCASH.indexOf(pm) >= 0 ? q.total : 0 });
     } else {
       if (!p.agree) err('Please agree to the cancellation & refund policy.');
-      if (st.requireIdVerification && (!me.verify || me.verify.status !== 'verified')) err(me.verify && me.verify.status === 'pending' ? 'ID_PENDING: Your ID is being reviewed. You can book stays and rentals once it is approved.' : 'ID_REQUIRED: Please upload a valid ID before booking stays and rentals.');
+      /* a request can be sent while the ID is being checked: the host approves (and the guest pays) only once it is verified */
+      var idWait = !!(p.request && me.verify && me.verify.status === 'pending' && me.verify.file);
+      if (st.requireIdVerification && (!me.verify || me.verify.status !== 'verified') && !idWait) err(me.verify && me.verify.status === 'pending' ? 'ID_PENDING: Your ID is being reviewed. You can book instantly once it is approved, or send a request now.' : 'ID_REQUIRED: Please upload a valid ID before booking stays and rentals.');
       if (p.request) p.payMethod = p.payPlan === 'cash' ? 'pickup' : 'online';   /* rentals: cash on pickup is paid at the shop */
       if (p.payMethod === 'pickup' && !(p.request && (p.lines || []).length && (p.lines || []).every(function (l) { return l && l.type === 'rental'; }))) err('Cash on pickup is only for vehicle rentals.');
       if (['online', 'transfer', 'pickup'].indexOf(p.payMethod) < 0 || (p.payMethod === 'transfer' && !st.transferEnabled)) err('Choose a payment option.');
@@ -652,7 +663,7 @@
       var pl = Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat).filter(function (x) { return x.id === plan; })[0] || Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat)[0];
       d.payPlan = pl.id; d.dueNow = pl.now; if (pl.id === 'cash') d.payMethod = 'pickup';
     });
-    var idVerified = !!(me.verify && me.verify.status === 'verified' && me.verify.file);
+    var idVerified = !!(me.verify && (me.verify.status === 'verified' || (p.request && me.verify.status === 'pending')) && me.verify.file);   /* a pending ID still goes with a request, so the host can see it */
     var needId = drafts[0].kind !== 'food' && st.idUploadAtCheckout !== 'off' && !idVerified, needProof = drafts[0].payMethod === 'transfer' && st.proofUpload !== 'off';
     if (needId && st.idUploadAtCheckout === 'required' && !p.idPhoto) err('Please upload a photo of your ID.');
     if (needProof && st.proofUpload === 'required' && !p.proofPhoto) err('Please upload your payment proof.');

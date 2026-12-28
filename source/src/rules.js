@@ -6,6 +6,20 @@ var Rules = {
   EXCEPTIONS: ['Cancelled', 'Rejected', 'Refunded', 'Expired'],
   FREE: ['Cancelled', 'Rejected', 'Refunded', 'Expired'],          // these release dates/units and earn no platform fee
   CLOSED: ['Completed', 'Cancelled', 'Rejected', 'Refunded', 'Expired'],
+  /* The redesign's booking stages, mapped from the statuses above (statuses stay as they are):
+     draft → requested → id_pending → host_confirmed → paid → active → completed, or cancelled.
+     idStatus is the customer's ID check ('pending' while it is being reviewed). */
+  STAGES: ['draft', 'requested', 'id_pending', 'host_confirmed', 'paid', 'active', 'completed', 'cancelled'],
+  stage: function (b, idStatus) {
+    var s = b && b.status;
+    if (['Cancelled', 'Rejected', 'Refunded', 'Expired'].indexOf(s) >= 0) return 'cancelled';
+    if (['Completed', 'Checked Out', 'Returned', 'Delivered'].indexOf(s) >= 0) return 'completed';
+    if (['Order Picked Up', 'Checked In', 'Out for Delivery', 'Rider Arrived'].indexOf(s) >= 0) return 'active';
+    if (s === 'Requested') return idStatus === 'pending' ? 'id_pending' : 'requested';
+    if (s === 'Awaiting Payment') return b.request ? 'host_confirmed' : 'draft';
+    if (['Payment Confirmed', 'Payment Collected'].indexOf(s) >= 0) return 'paid';
+    return b.payStatus === 'Paid' ? 'paid' : 'host_confirmed';   /* New, Accepted, Preparing, Ready, Finding Rider: confirmed; cash orders pay on delivery */
+  },
   PAY_STATUSES: ['Unpaid', 'Pending', 'Paid', 'Refunded', 'Expired'],
   APP_STATUSES: ['New', 'Contacted', 'Changes requested', 'Approved', 'Rejected'],
   CASH: ['cod', 'pickup'],                                            // paid in cash to the merchant / rider

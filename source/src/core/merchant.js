@@ -243,8 +243,9 @@
     if (who.role === 'staff') list = list.filter(function (b) { return Rules.CLOSED.indexOf(b.status) < 0 || b.created.slice(0, 10) === td || String(b.updated || '').slice(0, 10) === td; });
     var Sb = Rules.stampsOf(biz(await catalog(), who.bizId)), stByEmail = {};
     if (Sb.enabled) (await env.db.all(T.cust)).forEach(function (cu) { var s0 = (cu.stamps || {})[who.bizId]; if (s0) stByEmail[cu.email] = s0.count || 0; });
+    var idW = {}; if (settings(await catalog()).requireIdVerification && list.some(function (b) { return b.status === 'Requested'; })) (await env.db.all(T.cust)).forEach(function (cu) { if (cu.verify && cu.verify.status === 'pending') idW[cu.email] = 1; });   /* requests waiting for the customer's ID check */
     var hideG = who.role === 'staff' && !(await tourCan(who, 'guests'));   /* jobs without guest-list access: no phone numbers or emails */
-    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (hideG && b.kind === 'tour') { c.customer = Object.assign({}, c.customer, { phone: '', email: '' }); c.email = ''; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
+    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (hideG && b.kind === 'tour') { c.customer = Object.assign({}, c.customer, { phone: '', email: '' }); c.email = ''; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; if (b.status === 'Requested' && idW[b.email]) c.idPending = true; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
   };
   A.mUpdate = async function (p) {
     var who = await auth(p.token, 'manager'), b = await getB(p.ref); if (b.bizId !== who.bizId) err('Booking not found.');

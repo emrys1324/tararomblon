@@ -145,6 +145,7 @@
     c.verify.check = chk;
     if (chk.ok) { c.verify.status = 'verified'; c.verify.decided = now(); c.verify.by = 'Automatic check'; } else c.verify.alerted = now();
     c = await custSave(c, ['verify']);
+    if (chk.ok) await idVerifiedNotify(c.email);
     if (chk.ok) { await event('verification', 'ID verified automatically for ' + (c.name || c.email) + ' (' + t.name + '). Nothing to review', ['cust:' + c.email, 'super'], '', '', ['cust:' + c.email], 'Your account is verified', 'Hi ' + (c.name || '') + ', your ' + t.name + ' was checked and approved. You can now book stays and rentals.'); return { profile: pubCust(c), auto: true }; }
     await idAlert(c);
     return { profile: pubCust(c) };
