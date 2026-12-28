@@ -114,7 +114,7 @@
     if (!env.gemini) { out.reasons.push('Photo check not available (Gemini not connected)'); return out; }
     var r;
     try { r = await env.gemini.json('You check photos of identity documents for a booking app. Read the document in the image and report exactly what is printed. Do not guess. If the image is not an identity document, or a field cannot be read, leave it empty and set readable to false.',
-      'Expected document type: ' + t.name + (t.k === 'intl' ? ' (a passport)' : ' (Philippines)') + '. Report the document type, the ID / card / license / passport number, the full name, and the expiry date as YYYY-MM-DD (empty if none printed).',
+      'Expected document type: ' + t.name + (t.doc ? ' (' + t.doc + ')' : ' (Philippines)') + '. Report the document type, the ID / card / license / passport number, the full name, and the expiry date as YYYY-MM-DD (empty if none printed).',
       { type: 'object', properties: { isIdDocument: { type: 'boolean' }, readable: { type: 'boolean' }, documentType: { type: 'string' }, number: { type: 'string' }, fullName: { type: 'string' }, expiry: { type: 'string' } }, required: ['isIdDocument', 'readable', 'number', 'fullName', 'expiry'] }, [dataUrl], { timeoutMs: 15000 }); }
     catch (e) { await geminiFailed(e); out.reasons.push('Photo check failed: ' + String(e.message || e).slice(0, 120)); return out; }
     await geminiOk();
@@ -133,8 +133,9 @@
     var t = Rules.idType(p.idType), num = Rules.idClean(p.idNumber), exp = /^\d{4}-\d{2}-\d{2}$/.test(p.idExpiry || '') ? p.idExpiry : '';
     if (!t) err('Choose the type of ID.');
     var fmt = Rules.idFormatError(t.k, num, exp, env.today()); if (fmt) err(fmt);
+    if (t.foreign && str(p.country, 60).length < 2) err('Enter the country that issued your ' + t.name + '.');
     var f = await env.files.save(p.dataUrl, 'verify-' + c.email, true);
-    c.verify = { status: 'pending', idType: t.name, idKey: t.k, idNumber: num, idExpiry: exp, country: t.k === 'intl' ? str(p.country, 60) : 'Philippines', file: f.id, submitted: now() };
+    c.verify = { status: 'pending', idType: t.name, idKey: t.k, idNumber: num, idExpiry: exp, country: t.foreign ? str(p.country, 60) : 'Philippines', file: f.id, submitted: now() };
     c = await custSave(c, ['verify']);   /* saved as pending first: if the photo check is slow or fails, the ID is already in the Super Admin review queue */
     /* tell Super Admin straight away (bell + live refresh of an open Admin page), before the photo check: if the check runs too long and the request is cut off, the ID is still seen */
     await event('verification', (c.name || c.email) + ' uploaded an ID (' + t.name + '). Automatic check running', ['super'], '', '', []);

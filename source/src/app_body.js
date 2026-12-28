@@ -1134,12 +1134,13 @@ function verifyGate(next) {
     ${uploadField('idUp', 'Photo of your ID', 'required', 'The whole ID, flat and readable. Your name must match your account name.')}
     <p class="hint">IDs that match their official format and photo are approved in seconds. Others are checked by our team.</p><div class="err" id="idErr"></div><button class="btn full mt" id="idGo">Submit for verification</button></div>`);
   wireUpload('idUp');
-  const fmtShow = () => { const t = Rules.idType($('#idType').value), n = $('#idNum').value; $('#idNum').placeholder = 'e.g. ' + t.ex; $('#idExpBox').style.display = t.exp ? '' : 'none'; $('#idCtyBox').style.display = t.k === 'intl' ? '' : 'none';
+  const fmtShow = () => { const t = Rules.idType($('#idType').value), n = $('#idNum').value; $('#idNum').placeholder = 'e.g. ' + t.ex; $('#idExpBox').style.display = t.exp ? '' : 'none'; $('#idCtyBox').style.display = t.foreign ? '' : 'none';
     const e = n.trim() ? Rules.idFormatError(t.k, n, t.exp ? ($('#idExp').value || '2999-01-01') : '', today) : null; $('#idFmt').innerHTML = !n.trim() ? 'Format: ' + esc(t.ex) : e ? `<span class="bad">${esc(e)}</span>` : `<span class="okc">${ic('check', 12)} Format looks right</span>`; };
   ['idType', 'idNum', 'idExp'].forEach(id => { $('#' + id).addEventListener('input', fmtShow); $('#' + id).addEventListener('change', fmtShow); }); fmtShow();
   $('#idGo').onclick = async () => {
     const t = Rules.idType($('#idType').value), e = Rules.idFormatError(t.k, $('#idNum').value, t.exp ? $('#idExp').value : '', today);
     if (e) { $('#idErr').textContent = e; return; }
+    if (t.foreign && $('#idCty').value.trim().length < 2) { $('#idErr').textContent = 'Enter the country that issued your ' + t.name + '.'; return; }
     if (!UP.idUp) { $('#idErr').textContent = 'Add a photo of your ID.'; return; }
     loading(true, 'Checking your ID…');
     try { const r = await api('submitId', { token: session.token, idType: t.k, idNumber: $('#idNum').value, idExpiry: t.exp ? $('#idExp').value : '', country: $('#idCty').value, dataUrl: UP.idUp }); session.profile = r.profile; store('tr4_session', session); loading(false); if (r.auto) toast('Your ID is verified'); verifyGate(next); }

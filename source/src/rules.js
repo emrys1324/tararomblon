@@ -254,6 +254,8 @@ var Rules = {
   ID_TYPES: [
     { k: 'philsys', name: 'PhilSys National ID', re: /^\d{16}$/, ex: '1234-5678-9012-3456', exp: false },
     { k: 'dl', name: "Driver's license (LTO)", re: /^[A-Z]\d{2}\d{2}\d{6}$/, ex: 'N01-12-345678', exp: true },
+    { k: 'idp', name: 'International Driving Permit (IDP)', re: /^[A-Z0-9]{5,15}$/, ex: 'AB1234567', exp: true, foreign: true, doc: 'an International Driving Permit (booklet or card) issued outside the Philippines' },
+    { k: 'fdl', name: "Driver's license (other country)", re: /^[A-Z0-9]{5,20}$/, ex: 'D12345678', exp: true, foreign: true, doc: "a driver's license issued outside the Philippines" },
     { k: 'passport', name: 'Philippine passport', re: /^(P\d{7}[A-Z]|[A-Z]{2}\d{7})$/, ex: 'P1234567A', exp: true },
     { k: 'umid', name: 'UMID', re: /^\d{12}$/, ex: '0111-1234567-8', exp: false },
     { k: 'sss', name: 'SSS ID', re: /^\d{10}$/, ex: '34-1234567-8', exp: false },
@@ -262,7 +264,7 @@ var Rules = {
     { k: 'philhealth', name: 'PhilHealth ID', re: /^\d{12}$/, ex: '12-345678901-2', exp: false },
     { k: 'postal', name: 'Postal ID', re: /^[A-Z0-9]{12}$/, ex: '100141234567', exp: true },
     { k: 'voter', name: "Voter's ID", re: /^\d{4}[A-Z0-9]{15,20}$/, ex: '1234-5678A-B123ABC45678', exp: false },
-    { k: 'intl', name: 'Passport (other country)', re: /^[A-Z0-9]{6,9}$/, ex: 'X12345678', exp: true }],
+    { k: 'intl', name: 'Passport (other country)', re: /^[A-Z0-9]{6,9}$/, ex: 'X12345678', exp: true, foreign: true, doc: 'a passport' }],
   idType: function (k) { return Rules.ID_TYPES.filter(function (t) { return t.k === k; })[0] || null; },
   idClean: function (n) { return String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); },
   /* null when the number fits the ID type's format, else what is wrong */
