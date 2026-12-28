@@ -1874,7 +1874,11 @@ function bookingCard(b) {
     ${activityLog(b)}</div>`;
 }
 /* ===== Things to do: ticket with a QR code (scanned at the meeting point), and the choice after a cancelled departure ===== */
+/* the QR code library loads the first time a ticket is opened (live site); the demo has it built in */
+let _qrP = null;
+function loadQR() { if (typeof qrcode !== 'undefined') return Promise.resolve(); return _qrP || (_qrP = new Promise((ok, no) => { const t = document.createElement('script'); t.src = '/qr.js?v=' + BUILD_ID; t.onload = ok; t.onerror = () => { _qrP = null; no(new Error('Could not load the ticket. Check your connection and try again.')); }; document.head.appendChild(t); })); }
 function tourTicket(ref) {
+  if (typeof qrcode === 'undefined') { loading(true, 'Opening your ticket…'); return loadQR().then(() => { loading(false); tourTicket(ref); }, e => { loading(false); toast(e.message); }); }
   const b = (window._myB || []).find(x => x.ref === ref); if (!b) return; const l = b.lines.find(x => x.type === 'tour') || b.lines[0], t = CAT.tours.find(x => x.id === l.itemId) || {};
   let qr = ''; try { const q = qrcode(0, 'M'); q.addData('TR:' + b.ref); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { }
   openSheet(`<div class="sbody tkt"><h2>${esc(t.name || l.label)}</h2><p class="meta">${esc(fmtD(l.start.slice(0, 10)))} · ${esc(fmtT(l.start.slice(11, 16)))} · ${l.pax} ${t.category === 'service' ? 'person' : 'guest'}${l.pax > 1 ? 's' : ''}${l.pkgName ? ' · ' + esc(l.pkgName) : ''}${l.pickup ? ' · pick-up: ' + esc(l.pickup.name) : ''}</p>

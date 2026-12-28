@@ -1990,3 +1990,11 @@ footer .soonb{display:none;font-size:11px;font-weight:700;background:var(--sunse
 .idchips button.on{border-color:var(--navy-700);background:var(--navy-100);color:var(--navy-700)}
 .idtips{margin-top:14px;background:var(--navy-100);color:var(--navy-700);border-radius:14px;padding:12px 14px}.idtips ul{margin:4px 0 0 18px;font-size:14px}
 .idskip{display:block;margin:12px auto 0;min-height:var(--tap)}
+
+/* ===== Phase 7: loading placeholders (first visit, before listings arrive) ===== */
+.skel{flex:none;width:240px;height:220px;border-radius:var(--r-card);background:linear-gradient(90deg,#EFEAE2 0,#F7F3EC 40%,#EFEAE2 80%);background-size:200% 100%;animation:skel 1.2s ease-in-out infinite}
+.hscroll.stores .skel{width:280px;height:120px}
+@keyframes skel{from{background-position:120% 0}to{background-position:-80% 0}}
+
+/* the footer starts below the first screen, so it does not jump down while the page fills in */
+body:not(.portal) main{min-height:100vh;min-height:100dvh}
