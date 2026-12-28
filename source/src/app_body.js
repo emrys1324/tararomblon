@@ -365,10 +365,10 @@ const vehSpecs = u => [u.vtype, u.transmission, u.engine ? u.engine + (/^\d+$/.t
 const noHelmet = u => ['Car', 'Van', 'Tricycle'].includes(u.vtype);
 function rideCard(u) {
   const free = !isBusy('rental', u.id, rStart(), rEnd());
-  const q = Pricing.rental(CAT, { itemId: u.id, start: rStart(), end: rEnd(), helmets: 1 });
+  const q = Pricing.rental(CAT, { itemId: u.id, start: rStart(), end: rEnd(), helmets: 1, quote: true });
   return `<button class="card" onclick="openRide('${u.id}')"><div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride'))}<span class="tag ${free ? 'ok' : 'no'}">${free ? 'Available' : 'Booked for these times'}</span></div>
   <div class="cbody"><span class="brandl">${bizTag(u.bizId || 'baybayin')} · ${esc(townOf(u))}</span><h3>${esc(u.name)}</h3>${(d => d ? `<span class="meta">${ic('pin', 14)} <b class="sdist">${d}</b> to pick-up</span>` : '')(cardKm(rideGeo(u)))}<span class="meta">${esc(u.desc)}</span>
-  <span class="meta">${peso(u.hourlyRate)}/extra hour · ${peso(u.deposit)} deposit</span>
+  <span class="meta">${peso(u.hourlyRate)}/extra hour · ${peso(u.deposit)} deposit</span>${(W => W.pick || W.ret ? `<span class="meta">${ic('clock', 13)} ${[W.pick && 'Pick-up ' + fmtT(W.pick[0]) + '–' + fmtT(W.pick[1]), W.ret && 'return ' + fmtT(W.ret[0]) + '–' + fmtT(W.ret[1])].filter(Boolean).join(' · ')}</span>` : '')(Pricing.rentalWin(u))}
   <div class="price">${Pricing.promo(u) ? `<span class="was">${peso(u.dailyRate)}</span>` : ''}<b>${peso(Pricing.off(u.dailyRate, Pricing.promo(u)))}</b> / 24 hrs${Pricing.promo(u) ? `<span class="promo">-${Pricing.promo(u)}%</span>` : ''}${q.ok ? ` · ${peso(Pricing.off(q.base + q.extra, Pricing.promo(u)))} for your dates` : ''}</div></div></button>`;
 }
 /* renting needs an account and a verified ID: tell visitors what to do before they pick a vehicle */
@@ -389,6 +389,10 @@ function renderRides() {
   $('#homeRides').innerHTML = list.map(rideCard).join('') || emptyTown('vehicle rentals');
   setTxt('#hRides', list.length ? list.length + (list.length === 1 ? ' vehicle' : ' vehicles') + ' · from ' + peso(Math.min(...list.map(u => u.dailyRate))) + '/day' : '');
 }
+/* a vehicle's own pick-up / return window narrows the time lists; empty = the usual list */
+function rideTimes(u, k) { const w = Pricing.rentalWin(u)[k]; if (!w) return TIMES; const a = []; for (let h = 0; h < 24; h++) ['00', '30'].forEach(m => { const t = pad(h) + ':' + m; if (t >= w[0] && t <= w[1]) a.push(t); }); return a.length ? a : TIMES; }
+const rideTimeOpts = (u, k, sel) => { const L = rideTimes(u, k), v = L.includes(sel) ? sel : (L.find(t => t >= sel) || L[L.length - 1]); return L.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join(''); };
+const rideWinNote = u => { const W = Pricing.rentalWin(u); return W.pick || W.ret ? `<p class="meta rwin">${ic('clock', 14)} ${[W.pick && 'Pick-up ' + fmtT(W.pick[0]) + '–' + fmtT(W.pick[1]), W.ret && 'Return ' + fmtT(W.ret[0]) + '–' + fmtT(W.ret[1])].filter(Boolean).join(' · ')}</p>` : ''; };
 function openRide(id) {
   const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals, spot = Pricing.rentalSpots(CAT, u.bizId || 'baybayin');
   openSheet(`<div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride'))}</div><div class="sbody">
@@ -396,7 +400,7 @@ function openRide(id) {
     <div class="sum" style="margin-top:10px"><div class="l"><span>Daily rate (per 24 hours)</span><span>${peso(u.dailyRate)}</span></div><div class="l"><span>Each extra hour</span><span>${peso(u.hourlyRate)}</span></div><div class="l"><span>Security deposit (refundable)</span><span>${peso(u.deposit)}</span></div></div>
     <input type="hidden" id="kD" value="${S.rD}"><input type="hidden" id="kRD" value="${S.rRD}">
     <div class="rpick" id="kPick"></div>
-    <div class="row2 mt"><div class="field"><label>Pick-up time</label><select id="kT">${timeOpts(S.rT)}</select></div><div class="field"><label>Return time</label><select id="kRT">${timeOpts(S.rRT)}</select></div></div>
+    <div class="row2 mt"><div class="field"><label>Pick-up time</label><select id="kT">${rideTimeOpts(u, 'pick', S.rT)}</select></div><div class="field"><label>Return time</label><select id="kRT">${rideTimeOpts(u, 'ret', S.rRT)}</select></div></div>${rideWinNote(u)}
     <div class="field mt" ${noHelmet(u) ? 'style="display:none"' : ''}><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
     <div class="sum mt rspots"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}${spot.pickupAt ? `<a href="${mapsUrl(spot.pickupAt.lat, spot.pickupAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}${spot.retAt ? `<a href="${mapsUrl(spot.retAt.lat, spot.retAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div></div>
     ${(() => { const zb = bizRec(u.bizId || 'baybayin') || {}, g = spot.pickupAt || zb.storeAt; return g ? `<h3 class="loch">${ic('pin', 17)} Pick-up location</h3>` + locMap(g, { addr: spot.pickupAt ? spot.pickup : zb.address || spot.pickup, title: 'Pick-up location' }) : zb.address ? `<p class="locaddr mt">${ic('pin', 15)} <span>Shop: ${esc(zb.address)}</span></p>` : ''; })()}

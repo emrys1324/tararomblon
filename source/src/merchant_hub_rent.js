@@ -404,15 +404,26 @@ function rhVehicleEditor() {
       <div class="field"><label>Included</label><input id="veInc" maxlength="300" value="${esc(it.includes || '')}" placeholder="e.g. 2 helmets, phone holder, full tank"></div></div>
     <div class="acard"><h3>Price</h3><div class="snums">${inp('veDay', 'Daily rate (₱ per 24 h)', it.dailyRate, 'e.g. 500', 'number', 'min="1"')}${inp('veHr', 'Each extra hour (₱)', it.hourlyRate || '', 'e.g. 50', 'number', 'min="0"')}${inp('veDep', 'Security deposit (₱)', it.deposit || '', 'e.g. 1000', 'number', 'min="0"')}${inp('vePromo', 'Discount (%)', it.promoPct || '', 'None', 'number', 'min="0" max="90"')}</div>
       <p class="hint">Pick-up and return spots, office hours and extra charges are set once for all vehicles in Rates, rules &amp; policies.</p></div>
+    <div class="acard"><h3>Pick-up &amp; return times</h3><p class="hint" style="margin-top:0">Renters can only choose times in these windows for this vehicle. Leave on "Any time" to allow any time.</p>
+      ${[['pick', 'Pick-up between'], ['ret', 'Return between']].map(([k, l]) => { const a = it[k + 'From'] || '', b = it[k + 'To'] || '', o = (id, v, any) => `<select id="${id}" data-vtw="${k}"><option value="">${any}</option>${HALF.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select>`;
+        return `<div class="field"><label>${l}</label><div class="hshift vtwin">${o('ve' + k + 'F', a, 'Any time')}<span>and</span>${o('ve' + k + 'T', b, 'Any time')}</div></div>`; }).join('')}
+      <div class="rowbtns" style="margin-top:6px"><button type="button" class="btn ghost sm" id="veTwOffice">Use office hours for both</button><button type="button" class="btn ghost sm" id="veTwAny">Any time</button></div></div>
     ${isNew ? '<p class="hint">You add a photo right after saving. Vehicles with photos get far more bookings.</p>' : ''}
     <div class="err" id="veErr"></div>
     <div class="rowbtns sebar">${isNew ? `<button class="btn ghost" id="veDraft">Save as draft</button><button class="btn" id="veGo">${est ? 'Publish vehicle' : 'Send for approval'}</button>` : '<button class="btn" id="veSave">Save changes</button>'}</div></div>`;
   document.querySelectorAll('[data-ven]').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  /* picking one end of a window fills the other with a sensible default */
+  document.querySelectorAll('[data-vtw]').forEach(s => s.onchange = () => { const k = s.dataset.vtw, F = $('#ve' + k + 'F'), T = $('#ve' + k + 'T'); if (!F.value && !T.value) return; if (!F.value) F.value = '08:00'; if (!T.value) T.value = F.value < '18:00' ? '18:00' : '21:00'; });
+  { const z = (CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}, h = (z.hours || {}).mon || { open: '08:00', close: '18:00' };
+    $('#veTwOffice').onclick = () => { ['pick', 'ret'].forEach(k => { $('#ve' + k + 'F').value = h.open || '08:00'; $('#ve' + k + 'T').value = h.close || '18:00'; }); };
+    $('#veTwAny').onclick = () => ['vepickF', 'vepickT', 'veretF', 'veretT'].forEach(i => $('#' + i).value = ''); }
   $('#veCancel').onclick = back;
   const collect = () => ({ name: $('#veName').value.trim(), vtype: $('#veType').value, town: $('#veTown').value, desc: $('#veDesc').value.trim(), transmission: $('#veTr').value, engine: $('#veEng').value.trim(), seats: $('#veSeats').value, fuel: $('#veFuel').value,
     year: $('#veYear').value, plate: $('#vePlate').value.trim(), odometer: $('#veOdo').value, needs: [...document.querySelectorAll('[data-ven].on')].map(b => b.dataset.ven), includes: $('#veInc').value.trim(),
-    dailyRate: $('#veDay').value, hourlyRate: $('#veHr').value || 0, deposit: $('#veDep').value || 0, promoPct: $('#vePromo').value || 0 });
+    dailyRate: $('#veDay').value, hourlyRate: $('#veHr').value || 0, deposit: $('#veDep').value || 0, promoPct: $('#vePromo').value || 0,
+    pickFrom: $('#vepickF').value, pickTo: $('#vepickT').value, retFrom: $('#veretF').value, retTo: $('#veretT').value });
   const go = async draft => { const f = collect(); $('#veErr').textContent = ''; if (!f.name) return $('#veErr').textContent = 'Give the vehicle a name.'; if (!(+f.dailyRate > 0)) return $('#veErr').textContent = 'Set the daily rate.';
+    for (const [k, l] of [['pick', 'Pick-up'], ['ret', 'Return']]) { const a = f[k + 'From'], b = f[k + 'To']; if ((a || b) && !(a && b)) return $('#veErr').textContent = l + ' times: choose both times, or Any time.'; if (a && b && a >= b) return $('#veErr').textContent = l + ' times: the second time must be later than the first.'; }
     loading(true, 'Saving…'); try {
       if (isNew) { const r = await api('mNewListing', { token: MP.token, kind: 'unit', fields: f, draft }); await rhReloadCat(); loading(false); MP.uedit = null; MP.ucopy = null; MP.ut = 'rental'; MP.usel = r.listing.id; render();
         toast(r.listing.state === 'review' ? 'Sent to Tara Romblon for approval. Add a photo now.' : r.listing.state === 'draft' ? 'Draft saved. Add a photo, then publish.' : 'Your vehicle is live. Add a photo now.'); }

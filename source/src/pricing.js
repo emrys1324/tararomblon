@@ -103,12 +103,20 @@ var Pricing = {
   rentalSpots: function (cat, bizId) { var z = (cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}, R = cat.rentals || {}, first = ((R.locations || [])[0] || {}).name || '';
     var pick = String(z.rentalPickup || z.address || first || z.name || 'The rental shop'), pAt = z.rentalPickupAt || null;
     return { pickup: pick, ret: String(z.rentalReturn || pick), pickupAt: pAt, retAt: z.rentalReturn ? z.rentalReturnAt || null : pAt }; },
+  /* per-vehicle pick-up and return windows ("HH:MM"); empty = any time */
+  rentalWin: function (u) { var ok = function (x) { return /^\d{2}:\d{2}$/.test(String(x || '')); };
+    return { pick: ok(u && u.pickFrom) && ok(u.pickTo) ? [u.pickFrom, u.pickTo] : null, ret: ok(u && u.retFrom) && ok(u.retTo) ? [u.retFrom, u.retTo] : null }; },
+  rentalTimeErr: function (u, start, end) { var W = Pricing.rentalWin(u), a = String(start || '').slice(11, 16), b = String(end || '').slice(11, 16), t = Pricing.t12;
+    if (W.pick && a && (a < W.pick[0] || a > W.pick[1])) return 'Pick-up for ' + u.name + ' is from ' + t(W.pick[0]) + ' to ' + t(W.pick[1]) + '.';
+    if (W.ret && b && (b < W.ret[0] || b > W.ret[1])) return 'Return for ' + u.name + ' is from ' + t(W.ret[0]) + ' to ' + t(W.ret[1]) + '.';
+    return ''; },
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
     var hz = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
     if (!u || !u.active) return { error: 'This vehicle is not available.' };
     if (!l.start || !l.end) return { error: 'Choose pick-up and return date and time.' };
+    if (!l.existing && !l.quote) { var te = Pricing.rentalTimeErr(u, l.start, l.end); if (te) return { error: te }; }
     var mins = Pricing.minutes(l.end) - Pricing.minutes(l.start);
     if (!(mins > 0)) return { error: 'Return must be after pick-up.' };
     var days = Math.max(1, Math.floor(mins / 1440));

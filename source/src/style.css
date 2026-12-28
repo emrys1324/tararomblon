@@ -1825,3 +1825,5 @@ body:has(#ov.show){overflow:hidden}
 @media (max-width:640px){body.ahub .filters2>select{grid-column:1/-1}}
 body.ahub .sheet .sbody>h2:first-child,body.ahub .sheet .sbody>h3:first-child{padding-right:46px}
 @media (max-width:640px){body.ahub .ovtools .seg button{min-height:36px}}
+.vtwin{display:flex;align-items:center;gap:8px}.vtwin select{flex:1;min-width:0}.vtwin span{color:var(--mute);font-size:13px}
+.rwin{display:flex;align-items:center;gap:6px;margin-top:6px;color:#1d4a80;font-weight:600}

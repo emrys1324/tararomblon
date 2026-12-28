@@ -503,7 +503,8 @@
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId), f = p.fields || {};
     if (!it || !EDITABLE[p.kind]) err('Listing not found.');
     if (p.kind === 'stay' && f.instantBook != null) it.instantBook = !!f.instantBook;   /* off = guests send a request the host approves first */
-    if (f.plate != null) it.plate = str(f.plate, 20); if (f.includes != null) it.includes = str(f.includes, 300);
+    if (f.plate != null) it.plate = str(f.plate, 20);
+    if (f.includes != null) it.includes = str(f.includes, 300);
     if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
     if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
     EDITABLE[p.kind].forEach(function (k) {
@@ -550,6 +551,10 @@
     if (f.desc != null) it.desc = str(f.desc, 300);
     if (f.includes != null) it.includes = str(f.includes, 300);
     if (f.plate != null) it.plate = str(f.plate, 20);
+    [['pick', 'Pick-up'], ['ret', 'Return']].forEach(function (w) { var a = f[w[0] + 'From'], b = f[w[0] + 'To']; if (a == null && b == null) return; a = String(a || ''); b = String(b || '');
+      if (!a && !b) { delete it[w[0] + 'From']; delete it[w[0] + 'To']; return; }
+      if (!/^\d{2}:\d{2}$/.test(a) || !/^\d{2}:\d{2}$/.test(b)) err(w[1] + ' times: choose both the earliest and the latest time.'); if (a >= b) err(w[1] + ' times: the latest time must be after the earliest.');
+      it[w[0] + 'From'] = a; it[w[0] + 'To'] = b; });
     if (f.town != null) it.town = str(f.town, 40);
     if (f.seats != null && f.seats !== '') { var se = Math.floor(+f.seats); if (!(se >= 1 && se <= 30)) err('Seats must be between 1 and 30.'); it.seats = se; }
     if (f.year != null && f.year !== '') { var y = Math.floor(+f.year); if (!(y >= 1980 && y <= 2100)) err('Enter the model year, e.g. 2022.'); it.year = y; }
