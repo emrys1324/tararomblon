@@ -412,6 +412,20 @@ var Rules = {
   EXCEPTIONS: ['Cancelled', 'Rejected', 'Refunded', 'Expired'],
   FREE: ['Cancelled', 'Rejected', 'Refunded', 'Expired'],          // these release dates/units and earn no platform fee
   CLOSED: ['Completed', 'Cancelled', 'Rejected', 'Refunded', 'Expired'],
+  /* The redesign's booking stages, mapped from the statuses above (statuses stay as they are):
+     draft → requested → id_pending → host_confirmed → paid → active → completed, or cancelled.
+     idStatus is the customer's ID check ('pending' while it is being reviewed). */
+  STAGES: ['draft', 'requested', 'id_pending', 'host_confirmed', 'paid', 'active', 'completed', 'cancelled'],
+  stage: function (b, idStatus) {
+    var s = b && b.status;
+    if (['Cancelled', 'Rejected', 'Refunded', 'Expired'].indexOf(s) >= 0) return 'cancelled';
+    if (['Completed', 'Checked Out', 'Returned', 'Delivered'].indexOf(s) >= 0) return 'completed';
+    if (['Order Picked Up', 'Checked In', 'Out for Delivery', 'Rider Arrived'].indexOf(s) >= 0) return 'active';
+    if (s === 'Requested') return idStatus === 'pending' ? 'id_pending' : 'requested';
+    if (s === 'Awaiting Payment') return b.request ? 'host_confirmed' : 'draft';
+    if (['Payment Confirmed', 'Payment Collected'].indexOf(s) >= 0) return 'paid';
+    return b.payStatus === 'Paid' ? 'paid' : 'host_confirmed';   /* New, Accepted, Preparing, Ready, Finding Rider: confirmed; cash orders pay on delivery */
+  },
   PAY_STATUSES: ['Unpaid', 'Pending', 'Paid', 'Refunded', 'Expired'],
   APP_STATUSES: ['New', 'Contacted', 'Changes requested', 'Approved', 'Rejected'],
   CASH: ['cod', 'pickup'],                                            // paid in cash to the merchant / rider
@@ -1003,7 +1017,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228100637';
+var BUILD_ID = '20261228153407';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1418,6 +1432,11 @@ function createCore(env) {
     await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
     return b;
   }
+  /* the customer's ID was just verified: tell each host with a request waiting on it that they can approve now */
+  async function idVerifiedNotify(email) {
+    var reqs = (await allBookings()).filter(function (b) { return b.email === email && b.status === 'Requested'; });
+    for (var i = 0; i < reqs.length; i++) { try { await event('status', reqs[i].ref + ': ' + ((reqs[i].customer || {}).name || 'The customer') + '\'s ID is verified. You can approve the request now.', ['biz:' + reqs[i].bizId], reqs[i].ref, reqs[i].bizId, [], '', '', ''); } catch (x) { } }
+  }
   async function setStatus(who, ref, status, note, amount) {
     if (['Cancelled', 'Rejected', 'Expired'].indexOf(status) >= 0 && who.name !== 'HitPay') {
       var ub = await getB(ref);
@@ -1439,6 +1458,10 @@ function createCore(env) {
     }
     if (Rules.allowed(b, actor).indexOf(status) < 0) err(who.role === 'staff' ? 'Merchant Staff can only move an order to its next step. Ask your Merchant Admin to override.' : 'You can\'t set that status.');
     var prev = b.status, cat0 = await catalog();
+    if (prev === 'Requested' && status === 'Awaiting Payment' && settings(cat0).requireIdVerification) {   /* the guest's ID must be verified before the host can approve (and the guest is asked to pay) */
+      var cuV = await env.db.get(T.cust, b.email) || {};
+      if (!(cuV.verify && cuV.verify.status === 'verified')) err('ID_PENDING: ' + ((b.customer || {}).name || 'The customer') + '\'s ID is still being checked by Tara Romblon. You can approve once it is verified; we will notify you. You can still reject the request.');
+    }
     if (prev === 'Requested' && status === 'Awaiting Payment') {   /* fresh calendar check first: the dates may have been booked on Airbnb / another calendar while the request waited */
       await syncBeforeBooking(b.lines);
       var bz2 = await busy();
@@ -1581,7 +1604,9 @@ function createCore(env) {
       drafts.push({ kind: 'food', bizId: F.bizId || 'pahuway', lines: q.lines, quote: q, payMethod: pm, pickupAt: pickAt || undefined, fulfillment: p.fulfillment, landmark: String(p.landmark || '').slice(0, 200), lat: p.lat, lng: p.lng, dueNow: Rules.NONCASH.indexOf(pm) >= 0 ? q.total : 0 });
     } else {
       if (!p.agree) err('Please agree to the cancellation & refund policy.');
-      if (st.requireIdVerification && (!me.verify || me.verify.status !== 'verified')) err(me.verify && me.verify.status === 'pending' ? 'ID_PENDING: Your ID is being reviewed. You can book stays and rentals once it is approved.' : 'ID_REQUIRED: Please upload a valid ID before booking stays and rentals.');
+      /* a request can be sent while the ID is being checked: the host approves (and the guest pays) only once it is verified */
+      var idWait = !!(p.request && me.verify && me.verify.status === 'pending' && me.verify.file);
+      if (st.requireIdVerification && (!me.verify || me.verify.status !== 'verified') && !idWait) err(me.verify && me.verify.status === 'pending' ? 'ID_PENDING: Your ID is being reviewed. You can book instantly once it is approved, or send a request now.' : 'ID_REQUIRED: Please upload a valid ID before booking stays and rentals.');
       if (p.request) p.payMethod = p.payPlan === 'cash' ? 'pickup' : 'online';   /* rentals: cash on pickup is paid at the shop */
       if (p.payMethod === 'pickup' && !(p.request && (p.lines || []).length && (p.lines || []).every(function (l) { return l && l.type === 'rental'; }))) err('Cash on pickup is only for vehicle rentals.');
       if (['online', 'transfer', 'pickup'].indexOf(p.payMethod) < 0 || (p.payMethod === 'transfer' && !st.transferEnabled)) err('Choose a payment option.');
@@ -1664,7 +1689,7 @@ function createCore(env) {
       var pl = Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat).filter(function (x) { return x.id === plan; })[0] || Rules.rentalPlans(biz(cat, d.bizId), pay, dep, cat)[0];
       d.payPlan = pl.id; d.dueNow = pl.now; if (pl.id === 'cash') d.payMethod = 'pickup';
     });
-    var idVerified = !!(me.verify && me.verify.status === 'verified' && me.verify.file);
+    var idVerified = !!(me.verify && (me.verify.status === 'verified' || (p.request && me.verify.status === 'pending')) && me.verify.file);   /* a pending ID still goes with a request, so the host can see it */
     var needId = drafts[0].kind !== 'food' && st.idUploadAtCheckout !== 'off' && !idVerified, needProof = drafts[0].payMethod === 'transfer' && st.proofUpload !== 'off';
     if (needId && st.idUploadAtCheckout === 'required' && !p.idPhoto) err('Please upload a photo of your ID.');
     if (needProof && st.proofUpload === 'required' && !p.proofPhoto) err('Please upload your payment proof.');
@@ -1909,7 +1934,19 @@ function createCore(env) {
   /* ---------- actions ---------- */
   var A = {};
   /* public */
-  A.getCatalog = async function () { var c0 = Pricing.norm(await env.db.kvGet('catalog')); if (c0) await invDaily(c0); return { catalog: c0, maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null, apps: { merchant: modUrl('merchant'), rider: modUrl('rider'), admin: modUrl('admin') } }; };
+  /* Best sellers: each store's most-ordered items in the last 60 days (top 3, at least 5 ordered), from real orders.
+     Only item ids are shared, no counts. Worked out at most every 30 minutes. */
+  async function bestSellers() {
+    var hit = await env.cache.get('best:v1'); if (hit) { try { return JSON.parse(hit); } catch (x) { } }   /* the cache keeps text */
+    var since = new Date(Date.parse(now()) - 60 * 864e5).toISOString(), n = {}, out = {};
+    (await allBookings()).forEach(function (b) {
+      if (b.kind !== 'food' || Rules.FREE.indexOf(b.status) >= 0 || String(b.created || '') < since) return;
+      (b.lines || []).forEach(function (l) { if (!l || l.pack || !l.itemId) return; var k = (b.bizId || '') + '|' + l.itemId; n[k] = (n[k] || 0) + (+l.qty || 1); });
+    });
+    Object.keys(n).filter(function (k) { return n[k] >= 5; }).sort(function (a, b) { return n[b] - n[a]; }).forEach(function (k) { var z = k.split('|'); out[z[0]] = out[z[0]] || []; if (out[z[0]].length < 3) out[z[0]].push(z[1]); });
+    await env.cache.put('best:v1', JSON.stringify(out), 1800); return out;
+  }
+  A.getCatalog = async function () { var c0 = Pricing.norm(await env.db.kvGet('catalog')); if (c0) await invDaily(c0); var best = {}; try { best = await bestSellers(); } catch (x) { } return { best: best, catalog: c0, maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null, apps: { merchant: modUrl('merchant'), rider: modUrl('rider'), admin: modUrl('admin') } }; };
   A.availability = async function () { try { await sweepRequests(); } catch (x) { } return { busy: await busy() }; };
   A.changePassword = async function (p) {
     var who = await auth(p.token); if (who.kind !== 'customer' && who.role !== 'rider') err('Not allowed.');
@@ -3371,6 +3408,7 @@ function createCore(env) {
     c.verify.check = chk;
     if (chk.ok) { c.verify.status = 'verified'; c.verify.decided = now(); c.verify.by = 'Automatic check'; } else c.verify.alerted = now();
     c = await custSave(c, ['verify']);
+    if (chk.ok) await idVerifiedNotify(c.email);
     if (chk.ok) { await event('verification', 'ID verified automatically for ' + (c.name || c.email) + ' (' + t.name + '). Nothing to review', ['cust:' + c.email, 'super'], '', '', ['cust:' + c.email], 'Your account is verified', 'Hi ' + (c.name || '') + ', your ' + t.name + ' was checked and approved. You can now book stays and rentals.'); return { profile: pubCust(c), auto: true }; }
     await idAlert(c);
     return { profile: pubCust(c) };
@@ -3955,8 +3993,9 @@ function createCore(env) {
     if (who.role === 'staff') list = list.filter(function (b) { return Rules.CLOSED.indexOf(b.status) < 0 || b.created.slice(0, 10) === td || String(b.updated || '').slice(0, 10) === td; });
     var Sb = Rules.stampsOf(biz(await catalog(), who.bizId)), stByEmail = {};
     if (Sb.enabled) (await env.db.all(T.cust)).forEach(function (cu) { var s0 = (cu.stamps || {})[who.bizId]; if (s0) stByEmail[cu.email] = s0.count || 0; });
+    var idW = {}; if (settings(await catalog()).requireIdVerification && list.some(function (b) { return b.status === 'Requested'; })) (await env.db.all(T.cust)).forEach(function (cu) { if (cu.verify && cu.verify.status === 'pending') idW[cu.email] = 1; });   /* requests waiting for the customer's ID check */
     var hideG = who.role === 'staff' && !(await tourCan(who, 'guests'));   /* jobs without guest-list access: no phone numbers or emails */
-    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (hideG && b.kind === 'tour') { c.customer = Object.assign({}, c.customer, { phone: '', email: '' }); c.email = ''; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
+    return { bookings: list.map(function (b) { var c = strip(b); if (who.role === 'staff') { delete c.fee; delete c.discount; } if (hideG && b.kind === 'tour') { c.customer = Object.assign({}, c.customer, { phone: '', email: '' }); c.email = ''; } if (Sb.enabled && b.kind === 'food') c.custStamps = stByEmail[b.email] || 0; if (b.status === 'Requested' && idW[b.email]) c.idPending = true; return c; }), stampCard: Sb.enabled ? { name: Sb.name, need: Sb.need } : null };
   };
   A.mUpdate = async function (p) {
     var who = await auth(p.token, 'manager'), b = await getB(p.ref); if (b.bizId !== who.bizId) err('Booking not found.');
@@ -4935,7 +4974,7 @@ function createCore(env) {
   A.adminVerify = async function (p) {
     var who = await auth(p.token, 'super'), c = await env.db.get(T.cust, low(p.email)); if (!c || !c.verify) err('Customer not found.');
     if (['verified', 'rejected'].indexOf(p.decision) < 0) err('Choose approve or reject.');
-    c.verify.status = p.decision; c.verify.note = String(p.note || '').slice(0, 300); c.verify.decided = now(); c.verify.by = who.email; c = await custSave(c, ['verify']);
+    c.verify.status = p.decision; c.verify.note = String(p.note || '').slice(0, 300); c.verify.decided = now(); c.verify.by = who.email; c = await custSave(c, ['verify']); if (p.decision === 'verified') await idVerifiedNotify(c.email);
     await event('verification', 'ID ' + (p.decision === 'verified' ? 'approved' : 'not approved') + ' for ' + (c.name || c.email), ['cust:' + c.email, 'super'], '', '', ['cust:' + c.email],
       p.decision === 'verified' ? 'Your account is verified' : 'We could not verify your ID', p.decision === 'verified' ? 'Hi ' + c.name + ', your ID has been approved. You can now book stays and rentals.' : 'Hi ' + c.name + ', we could not verify the ID you uploaded' + (c.verify.note ? ' (' + c.verify.note + ')' : '') + '. Please upload a clear photo of a valid government ID in the app.', who.email);
     return { profile: pubCust(c) };
