@@ -908,7 +908,19 @@
   /* ---------- actions ---------- */
   var A = {};
   /* public */
-  A.getCatalog = async function () { var c0 = Pricing.norm(await env.db.kvGet('catalog')); if (c0) await invDaily(c0); return { catalog: c0, maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null, apps: { merchant: modUrl('merchant'), rider: modUrl('rider'), admin: modUrl('admin') } }; };
+  /* Best sellers: each store's most-ordered items in the last 60 days (top 3, at least 5 ordered), from real orders.
+     Only item ids are shared, no counts. Worked out at most every 30 minutes. */
+  async function bestSellers() {
+    var hit = await env.cache.get('best:v1'); if (hit) { try { return JSON.parse(hit); } catch (x) { } }   /* the cache keeps text */
+    var since = new Date(Date.parse(now()) - 60 * 864e5).toISOString(), n = {}, out = {};
+    (await allBookings()).forEach(function (b) {
+      if (b.kind !== 'food' || Rules.FREE.indexOf(b.status) >= 0 || String(b.created || '') < since) return;
+      (b.lines || []).forEach(function (l) { if (!l || l.pack || !l.itemId) return; var k = (b.bizId || '') + '|' + l.itemId; n[k] = (n[k] || 0) + (+l.qty || 1); });
+    });
+    Object.keys(n).filter(function (k) { return n[k] >= 5; }).sort(function (a, b) { return n[b] - n[a]; }).forEach(function (k) { var z = k.split('|'); out[z[0]] = out[z[0]] || []; if (out[z[0]].length < 3) out[z[0]].push(z[1]); });
+    await env.cache.put('best:v1', JSON.stringify(out), 1800); return out;
+  }
+  A.getCatalog = async function () { var c0 = Pricing.norm(await env.db.kvGet('catalog')); if (c0) await invDaily(c0); var best = {}; try { best = await bestSellers(); } catch (x) { } return { best: best, catalog: c0, maps: env.maps || null, google: env.googleClientId || null, ai: env.gemini ? env.gemini.model : null, apps: { merchant: modUrl('merchant'), rider: modUrl('rider'), admin: modUrl('admin') } }; };
   A.availability = async function () { try { await sweepRequests(); } catch (x) { } return { busy: await busy() }; };
   A.changePassword = async function (p) {
     var who = await auth(p.token); if (who.kind !== 'customer' && who.role !== 'rider') err('Not allowed.');

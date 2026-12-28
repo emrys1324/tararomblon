@@ -1927,3 +1927,28 @@ body.subview:not(.portal) .pageback{display:block}
 .rbplan.on{border-color:var(--navy-700);background:var(--navy-100)}.rbplan input{width:20px;height:20px;margin-top:2px;accent-color:var(--navy-700);flex:none}
 .rbplan .rb{display:flex;flex-direction:column;min-width:0;flex:1}.rbplan .amt{margin-left:auto;white-space:nowrap}
 .rbterms summary{cursor:pointer;font-weight:700;color:var(--navy-700);min-height:var(--tap);display:flex;align-items:center}
+
+/* ===== Phase 4: café menu and cart ===== */
+.fultog{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:#EFEAE2;border-radius:12px;padding:4px;margin:10px 0 2px}
+.fultog button{min-height:48px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;color:var(--muted);padding:4px 6px}
+.fultog button b{font-size:15px}.fultog button small{font-size:12px;font-weight:600;text-align:center}
+.fultog .on{background:var(--card);color:var(--navy-700);box-shadow:0 1px 3px rgba(0,0,0,.08)}.fultog .on small{color:var(--muted)}
+.mtools+.mtabs{margin-top:-4px}
+.mtabs{position:sticky;top:var(--hdr-h,64px);z-index:15;display:flex;gap:20px;overflow-x:auto;scrollbar-width:none;background:var(--sand);border-bottom:1px solid var(--line);margin:8px -18px 10px;padding:0 18px}
+.mtabs::-webkit-scrollbar{display:none}
+.mtabs button{flex:none;min-height:var(--tap);font-weight:700;font-size:15px;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+.mtabs button.on{color:var(--navy-700);border-bottom-color:var(--sunset-500)}
+.mitem .p .cline{font-weight:700;color:var(--ink)}
+.itag.bestseller{background:var(--sunset-100);color:var(--sunset-text)}
+.fcbar{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:40;max-width:520px;margin:0 auto}
+.fcbar[hidden]{display:none}
+.fcbar button{width:100%;height:56px;border-radius:14px;background:var(--sunset-500);color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 16px;font-weight:700;font-size:16px;box-shadow:var(--shadow-float)}
+.fcbar .n{background:var(--ink);color:var(--sunset-500);border-radius:999px;min-width:28px;height:28px;display:grid;place-items:center;font-size:14px}
+.fcbar b{margin-left:auto;font-size:18px}
+@media(min-width:861px){.fcbar{bottom:24px}}
+body:has(#fcBar:not([hidden])) #v-food .menu{padding-bottom:80px}
+.ctabs2{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin-bottom:6px}
+.ctabs2 button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:15px;color:var(--muted);border-bottom:3px solid transparent}
+.ctabs2 button.on{color:var(--navy-700);border-bottom-color:var(--sunset-500)}
+.ctabnote{margin:0 0 8px}
+.note.cartrefund{display:flex;gap:6px;align-items:flex-start;background:var(--navy-100);color:var(--navy-700);border-radius:10px;padding:8px 10px;margin-top:10px}

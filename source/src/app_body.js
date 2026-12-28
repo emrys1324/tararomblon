@@ -5,7 +5,7 @@ let cart = store('tr3_cart') || { booking: [], food: [] };
 /* rentals are requested one at a time (license check by the shop), so they no longer sit in the cart */
 if ((cart.booking || []).some(x => x.type === 'rental')) { cart.booking = cart.booking.filter(x => x.type !== 'rental'); store('tr3_cart', cart); window._rentCartMoved = true; }
 if (cart.food.length && !cart.foodBiz) cart.foodBiz = 'pahuway';
-const S = { town: (function () { try { return JSON.parse(localStorage.getItem('tr3_town')) || 'all'; } catch (e) { return 'all'; } })(), sIn: addDays(today, 1), sOut: addDays(today, 3), guests: 2, rD: addDays(today, 1), rT: '09:00', rRD: addDays(today, 3), rRT: '09:00', rF: 'all', cat: 'all', store: null, geo: null };
+const S = { town: (function () { try { return JSON.parse(localStorage.getItem('tr3_town')) || 'all'; } catch (e) { return 'all'; } })(), sIn: addDays(today, 1), sOut: addDays(today, 3), guests: 2, rD: addDays(today, 1), rT: '09:00', rRD: addDays(today, 3), rRT: '09:00', rF: 'all', ful: '', cat: 'all', store: null, geo: null };
 const storeOf = id => Pricing.store(CAT, id);
 const cartStore = () => storeOf(cart.foodBiz) || Pricing.stores(CAT)[0];
 let currentView = 'home';
@@ -128,7 +128,7 @@ const idState = () => !session || !session.profile ? 'guest' : !SET().requireIdV
 
 async function loadCatalog() {
   const cP = api('getCatalog'), aP = api('availability');   /* both requests at once */
-  try { const r = await cP; window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) { CAT = r.catalog; if (!DEMO) store('tr_cat_cache', { at: Date.now(), cat: r.catalog, ai: !!r.ai, apps: r.apps || null }); } } catch (e) { toast('Could not load latest rates: ' + e.message); }
+  try { const r = await cP; window.BEST = r.best || {}; window.CAT_SAVED = !!r.catalog; window.AI_ON = !!r.ai; window.APPS = r.apps || null; if (r.catalog) { CAT = r.catalog; if (!DEMO) store('tr_cat_cache', { at: Date.now(), cat: r.catalog, ai: !!r.ai, apps: r.apps || null, best: r.best || {} }); } } catch (e) { toast('Could not load latest rates: ' + e.message); }
   try { const r = await aP; BUSY = r.busy || []; } catch (e) { }
   if (CAT && CAT.foods) CAT.foods = CAT.foods.filter(f => !f.hidden);   /* stores the merchant deactivated are hidden from customers */
   if (CAT && CAT.businesses) { const hid = CAT.businesses.filter(z => z.hidden).map(z => z.id); if (hid.length) { CAT.stays = (CAT.stays || []).filter(x => !hid.includes(x.bizId)); CAT.tours = (CAT.tours || []).filter(x => !hid.includes(x.bizId)); if (CAT.rentals) CAT.rentals.units = (CAT.rentals.units || []).filter(x => !hid.includes(x.bizId || 'baybayin')); } }
@@ -653,14 +653,18 @@ function renderFood() {
   $('#storeHead').innerHTML = `<div class="shrow"><button class="sm" type="button" onclick="S.store=null;renderFood()" title="All restaurants" aria-label="All restaurants">${logo ? `<img src="${esc(logo)}" alt="" style="object-fit:${bizLogo(F.bizId) ? 'contain;background:#fff' : 'cover'}">` : ic('cup', 20)}</button>
     <div class="shmid"><h2>${esc(F.storeName)}</h2><span class="shmeta"><b class="${isOpenNow(F) ? 'op' : 'cl'}">● ${isOpenNow(F) ? 'Open' : esc(closedLabel(F))}</b>${[F.deliveryEnabled && 'Delivery', F.pickupEnabled && 'Pick-up'].filter(Boolean).map(x => ' · ' + x).join('')}</span></div>
     <button class="shinfo" type="button" aria-expanded="${S.shOpen ? 'true' : 'false'}" aria-label="Store info" onclick="S.shOpen=!S.shOpen;renderFood()">${ic('info', 18)}</button></div>
+    ${fulToggle(F)}
     ${F.address || F.lat != null ? `<div class="shloc">${ic('pin', 14)} ${distHtml(F)}<button type="button" class="shmap" onclick="S.shOpen=!S.shOpen;renderFood()">${S.shOpen ? 'Hide map' : 'See map'}</button></div>` : ''}
     ${S.shOpen ? `<div class="shmore">${F.lat != null ? locMap({ lat: F.lat, lng: F.lng }, { title: F.storeName + ' location', addr: F.address }) : F.address ? `<p>${ic('pin', 13)} ${esc(F.address)}</p>` : ''}${F.hours ? `<p>${ic('clock', 13)} ${esc(F.hours)}</p>` : ''}<div>${R0.enabled ? `<span class="pill">${ic('star', 12)} 1 point per ${peso(R0.pesoPerPoint)}</span>` : ''}${S0.enabled ? `<span class="pill">${ic('check', 12)} ${esc(S0.name)}: ${S0.need} stamps = 1 free item</span>` : ''}</div></div>` : ''}`;
   if (!myGeo() && F.lat != null) geoQuiet(() => { if (currentView === 'food' && S.store === F.bizId) renderFood(); });
   const cats = F.categories.filter(c => F.items.some(i => i.catId === c.id));
   if (S.cat !== 'all' && !cats.some(c => c.id === S.cat)) S.cat = 'all';
-  /* categories as a dropdown */
-  $('#mcats').className = 'mcatsel';
-  $('#mcats').innerHTML = `<label for="mcatSel">${ic('filter', 15)} Category</label><select id="mcatSel" onchange="S.cat=this.value;renderFood()">${[{ id: 'all', name: 'All items' }, ...cats].map(c => `<option value="${esc(c.id)}" ${c.id === S.cat ? 'selected' : ''}>${esc(c.name)} (${c.id === 'all' ? F.items.length : F.items.filter(i => i.catId === c.id).length})</option>`).join('')}</select>`;
+  /* categories as sticky tabs (a dropdown is kept for screen readers' quick jump) */
+  $('#mcats').className = 'mtabs';
+  $('#mcats').setAttribute('role', 'tablist'); $('#mcats').setAttribute('aria-label', 'Menu categories');
+  $('#mcats').innerHTML = [{ id: 'all', name: 'All' }, ...cats].map(c => `<button type="button" role="tab" aria-selected="${c.id === S.cat}" class="${c.id === S.cat ? 'on' : ''}" data-mcat="${esc(c.id)}">${esc(c.name)}</button>`).join('');
+  $('#mcats').querySelectorAll('[data-mcat]').forEach(b => b.onclick = () => { S.cat = b.dataset.mcat; renderFood(); const m = $('#mcats'); if (m.getBoundingClientRect().top < 0 || scrollY > m.offsetTop) window.scrollTo({ top: m.offsetTop - 70, behavior: 'smooth' }); });
+  { const on = $('#mcats .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); }
   /* menu search: typing re-renders only the list, so the search box keeps focus */
   if (S.qStore !== F.bizId) { S.qStore = F.bizId; S.q = '';
     $('#msearch').innerHTML = `<div class="msearch">${ic('search', 17)}<input id="mq" type="search" placeholder="Search the menu" autocomplete="off" enterkeyhint="search" aria-label="Search the menu"><button type="button" id="mqx" aria-label="Clear search" hidden>${ic('x', 15)}</button></div>`;
@@ -683,8 +687,11 @@ function renderFood() {
     + (words.length ? `<p class="mqres">${items.length ? `${items.length} item${items.length === 1 ? '' : 's'} for “${esc(S.q.trim())}”${S.cat !== 'all' ? ' in all categories' : ''}` : `Nothing on the menu matches “${esc(S.q.trim())}”. Try another word.`}</p>` : '')
     + rows.map(r => `<div class="mgroup"><h3 class="mgh">${esc(r.c.name)} <span>${r.list.length}</span></h3><div class="mgrid">${r.list.map(i => menuItem(i, F)).join('')}</div></div>`).join('') || (words.length ? '' : '<div class="empty">No items yet.</div>');
   $('#menu').querySelectorAll('[data-mscroll]').forEach(b => b.onclick = () => { const t = b.closest('.mnrow').querySelector('.mntrack'); t.scrollBy({ left: +b.dataset.mscroll * t.clientWidth * .8, behavior: 'smooth' }); });
-  hlAuto();
+  hlAuto(); fcBarUpd(); hdrH();
 }
+/* sticky category tabs sit right under the header, whatever its height (demo bar, small phones) */
+function hdrH() { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hdr-h', h.offsetHeight + 'px'); }
+window.addEventListener('resize', () => hdrH());
 /* What's for you: items this customer orders here most (then most recently), then new things from the categories they like */
 /* a menu item right now: sold out, outside its hours, or a few left */
 const itemsOf = i => ((Pricing.stores(CAT).find(F => F.items.includes(i)) || {}).items);
@@ -727,10 +734,47 @@ function hlAuto() {
     const c = t.firstElementChild; if (!c) return; const step = c.getBoundingClientRect().width + 10, end = t.scrollLeft + t.clientWidth >= t.scrollWidth - 4;
     t.scrollTo({ left: end ? 0 : t.scrollLeft + step, behavior: 'smooth' }); }, 3500);
 }
+/* "Hot ₱110 · Iced ₱120": the prices of an item's one required choice (or its sizes), on one line */
+function choiceLine(i) {
+  const pr = Pricing.promo(i), on = o => o.active !== false;
+  if (i.sizes && i.sizes.length >= 2 && i.sizes.length <= 3) return i.sizes.map(z => esc(z.name) + ' ' + peso(Pricing.off(+z.price || 0, pr))).join(' · ');
+  const g = Pricing.addonGroups(i).find(g => g.required && +g.max === 1 && g.options.filter(on).length >= 2 && g.options.filter(on).length <= 3);
+  return g ? g.options.filter(on).map(o => esc(o.name) + ' ' + peso(Pricing.off((+i.price || 0) + (+o.price || 0), pr))).join(' · ') : '';
+}
+/* best sellers: the store's most-ordered items (from real orders, worked out on the server); a store's own tag also counts */
+const isBest = (i, F) => (i.tags || []).includes('bestseller') || ((window.BEST || {})[F.bizId] || []).includes(i.id);
+/* Delivery or pick-up, chosen at the top of the menu, with an estimated time and the delivery fee.
+   The estimate uses the store's prep time (Store settings) plus about 20 km/h for the ride and 10 minutes for hand-overs. */
+function foodPrep(F) { const z = bizRec(F.bizId) || {}; return (+F.prepPlus || 0) + (z.prepMin != null ? +z.prepMin : (CAT.settings || {}).prepMin != null ? +CAT.settings.prepMin : 15); }
+const r5 = m => Math.max(5, Math.round(m / 5) * 5);
+function fulInfo(F) {
+  const prep = foodPrep(F), g = myGeo(), km = g && F.lat != null ? Pricing.round(Pricing.km(+F.lat, +F.lng, g.lat, g.lng)) : null;
+  let free = 0; for (let k = 0.5; k <= 5; k += 0.5) { const x = Pricing.deliverySplit(CAT, F, k); if (x && +x.fee === 0) free = k; else break; }
+  const sp = km != null ? Pricing.deliverySplit(CAT, F, km) : null, ride = km != null ? km / 20 * 60 + 10 : null;
+  const del = !F.deliveryEnabled ? null : km == null ? { eta: r5(prep + 15) + '–' + r5(prep + 30) + ' min', fee: free ? 'free within ' + free + ' km' : 'fee by distance' }
+    : !sp ? { out: true, eta: '', fee: 'outside the delivery area' } : { eta: r5(prep + ride) + '–' + r5(prep + ride + 10) + ' min', fee: +sp.fee ? peso(sp.fee) + ' delivery' : 'free delivery' };
+  return { del, pick: F.pickupEnabled ? { eta: 'ready in about ' + r5(prep) + ' min' } : null };
+}
+function fulToggle(F) {
+  const I = fulInfo(F); if (!I.del && !I.pick) return '';
+  if (!S.ful || (S.ful === 'delivery' && (!I.del || I.del.out)) || (S.ful === 'pickup' && !I.pick)) S.ful = I.del && !I.del.out ? 'delivery' : 'pickup';
+  const b = (k, t, sub) => `<button type="button" role="radio" aria-checked="${S.ful === k}" class="${S.ful === k ? 'on' : ''}" onclick="S.ful='${k}';renderFood()"><b>${t}</b><small>${esc(sub)}</small></button>`;
+  return `<div class="fultog" role="radiogroup" aria-label="Delivery or pick-up">${I.del ? b('delivery', 'Delivery', I.del.out ? I.del.fee : 'About ' + I.del.eta + ' · ' + I.del.fee) : ''}${I.pick ? b('pickup', 'Pick-up', I.pick.eta) : ''}</div>`;
+}
+/* floating "View cart" bar on the Food screens whenever the cart has food */
+function fcBarUpd() {
+  const el = $('#fcBar'); if (!el) return;
+  const on = currentView === 'food' && cart.food.length > 0;
+  el.hidden = !on; if (!on) return;
+  const q = Pricing.food(CAT, { bizId: cart.foodBiz, lines: cart.food, fulfillment: 'quote' }), n = cart.food.reduce((t, l) => t + (+l.qty || 1), 0);
+  el.innerHTML = `<button type="button" onclick="go('cart')"><span class="n" aria-hidden="true">${n}</span><span>View cart <span class="sr">(${n} item${n > 1 ? 's' : ''})</span></span><b>${q.ok ? peso(q.subtotal) : ''}</b></button>`;
+}
 function menuItem(i, F) {
-  const pr = Pricing.promo(i);
+  const pr = Pricing.promo(i), cl = choiceLine(i), plain = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const desc = i.combo && i.combo.length ? comboText(i, F) : (cl && plain(i.desc) === plain(cl.replace(/&amp;/g, '&')) ? '' : i.desc);
+  const tags = tagsHtml({ tags: [...(isBest(i, F) && !(i.tags || []).includes('bestseller') ? ['bestseller'] : []), ...(i.tags || [])] });
   return `<button class="mitem ${itOk(i) && canOrder(F) ? '' : 'na'}" onclick="openItem('${i.id}','${esc(F.bizId)}')"><div class="mph">${photoOr(i.photo, 'cup', 'x')}</div>
-  <div class="mi"><b>${esc(i.name)}</b>${tagsHtml(i)}<div class="d">${esc(i.combo && i.combo.length ? comboText(i, F) : i.desc)}</div><div class="p">${priceHtml(i, pr)}${pr ? `<span class="promo">-${pr}%</span>` : ''}${itLabel(i)}</div></div><span class="plus">+</span></button>`;
+  <div class="mi"><b>${esc(i.name)}</b>${tags}${desc ? `<div class="d">${esc(desc)}</div>` : ''}<div class="p">${cl ? `<span class="cline">${cl}</span>` : priceHtml(i, pr)}${pr ? `<span class="promo">-${pr}%</span>` : ''}${itLabel(i)}</div></div><span class="plus" aria-hidden="true">+</span></button>`;
 }
 function comboText(i, F) { return 'Includes ' + i.combo.map(c => { const o = F.items.find(x => x.id === c.itemId); return o ? (c.qty > 1 ? c.qty + '× ' : '') + o.name : ''; }).filter(Boolean).join(' + ') + (i.desc ? ' · ' + i.desc : ''); }
 function comboSaving(i, F) { const sep = i.combo.reduce((t, c) => { const o = F.items.find(x => x.id === c.itemId); return t + (o ? Pricing.off(Pricing.basePrice(o), Pricing.promo(o)) * (c.qty || 1) : 0); }, 0), p = Pricing.off(+i.price, Pricing.promo(i)); return sep > p ? Rules.r2(sep - p) : 0;
@@ -925,11 +969,12 @@ function openTour(id, pick) {
 
 /* ================= CART ================= */
 function renderBadges() {
+  try { fcBarUpd(); } catch (e) { }
   const n = cart.booking.length + cart.food.reduce((t, l) => t + l.qty, 0);
   $('#cartBadge').textContent = n || ''; $('#cartBadge').dataset.n = n;
   const fn = cart.food.reduce((t, l) => t + l.qty, 0);
   const q = fn ? Pricing.food(CAT, { bizId: cart.foodBiz, lines: cart.food, fulfillment: 'quote' }) : null;
-  $('#floatcart').classList.toggle('show', currentView === 'food' && fn > 0);
+  $('#floatcart').classList.remove('show');   /* replaced by the full-width cart bar (#fcBar) */
   $('#fcText').textContent = fn + ' item' + (fn > 1 ? 's' : '') + (q && q.ok ? ' · ' + peso(q.subtotal) : '');
   $('#acctBtn').classList.toggle('signed', !!session);
   const b2 = $('#cartBadge2'); b2.textContent = n || ''; b2.dataset.n = n;
@@ -974,20 +1019,24 @@ function fq(i, d) { cart.food[i].qty += d; if (cart.food[i].qty < 1) cart.food.s
 function renderCart() {
   const hasB = cart.booking.length, hasF = cart.food.length;
   if (!hasB && !hasF) { $('#cartBody').innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><p>Your cart is empty.</p><div style="display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap"><button class="btn navy" data-go="stays">Find a stay</button><button class="btn ghost" data-go="rentals">Rent a vehicle</button><button class="btn ghost" data-go="food">Order food</button></div></div>`; return; }
-  let h = '';
-  if (hasB) {
+  /* food and bookings check out separately: with both in the cart, tabs show one at a time */
+  if (!S.cartTab || (S.cartTab === 'food' && !hasF) || (S.cartTab === 'book' && !hasB)) S.cartTab = hasF ? 'food' : 'book';
+  const both = hasB && hasF, nF = cart.food.reduce((t, l) => t + (+l.qty || 1), 0);
+  let h = both ? `<div class="ctabs2" role="tablist" aria-label="Cart">${[['food', ic('cup', 18) + ' Food · ' + nF], ['book', ic('cal', 18) + ' Bookings · ' + cart.booking.length]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${S.cartTab === k}" class="${S.cartTab === k ? 'on' : ''}" onclick="S.cartTab='${k}';renderCart()">${t}</button>`).join('')}</div><p class="hint ctabnote">Food and bookings check out separately.</p>` : '';
+  if (hasB && (!both || S.cartTab === 'book')) {
     const q = Pricing.booking(CAT, cart.booking);
     h += `<div class="cgroup"><h3>Stays, rentals & tours</h3>${cart.booking.map(bookingLineHtml).join('')}
       ${q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Total</span><span>${peso(q.total)}</span></div><div class="l due"><span>Pay now (${q.pct}%)</span><span>${peso(q.dueNow)}</span></div><div class="l"><span>Balance on check-in / pick-up</span><span>${peso(q.balance)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit at pick-up</span><span>${peso(q.deposit)}</span></div>` : ''}</div>` : ''}
       <button class="btn full mt" onclick="window._bookOnly=null;checkoutBooking()" ${q.ok ? '' : 'disabled'}>Checkout · pay ${q.ok ? peso(q.dueNow) : ''} downpayment</button></div>`;
   }
-  if (hasF) {
+  if (hasF && (!both || S.cartTab === 'food')) {
     const q = Pricing.food(CAT, { bizId: cart.foodBiz, lines: cart.food, fulfillment: 'quote' });
     const issues = cart.food.map(cartIssue).filter(Boolean), F0 = cartStore() || {};
     h += `<div class="cgroup"><h3>${esc(F0.storeName || 'Food')} order</h3>${cart.food.map(foodLineHtml).join('')}
       ${issues.length ? `<div class="cwarn">${ic('info', 16)}<div><b>${issues.length === 1 ? '1 item needs' : issues.length + ' items need'} your attention</b><span>${(r => r && issues.every(x => x.fix === 'remove') ? 'Sold out or not available right now. Remove ' + (issues.length > 1 ? 'them' : 'it') + ' to continue.' : r ? 'Remove the sold-out items and change the quantity to continue.' : 'Less is left than you picked. Change the quantity to continue.')(issues.some(x => x.fix === 'remove'))}</span>${F0.bizId ? `<button class="link" onclick="openStore('${esc(F0.bizId)}')">Pick something else from ${esc(F0.storeName)} →</button>` : ''}</div></div>` : ''}
       ${issues.length ? '' : q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div>${q.packaging ? `<div class="l"><span class="hint">incl. packaging</span><span class="hint">${peso(q.packaging)}</span></div>` : ''}<div class="l"><span>Delivery fee</span><span>calculated at checkout</span></div>${+F0.minOrder > 0 && q.subtotal - (q.packaging || 0) < +F0.minOrder ? `<div class="hint" style="margin-top:4px">${ic('info', 13)} Delivery needs a minimum order of ${peso(F0.minOrder)} (add ${peso(Rules.r2(+F0.minOrder - q.subtotal + (q.packaging || 0)))} more). Pick-up has no minimum.</div>` : ''}${earnText(cart.foodBiz, q.subtotal) ? `<div class="l earn"><span>${ic('star', 14)} Earn ${earnText(cart.foodBiz, q.subtotal)} reward points with this order</span><span></span></div>` : ''}</div>` : `<div class="err">${q.error}</div>`}
-      <button class="btn navy full mt" onclick="checkoutFood()" ${q.ok && !issues.length ? '' : 'disabled'}>Checkout food order</button></div>`;
+      <p class="note cartrefund">${ic('shield', 15)} Paid online and not delivered? You're refunded automatically to the account you paid with.</p>
+      <button class="btn full mt" onclick="checkoutFood()" ${q.ok && !issues.length ? '' : 'disabled'}>Checkout${q.ok ? ' · ' + peso(q.subtotal) : ''}</button>${F0.bizId ? `<button class="btn ghost full mt" onclick="openStore('${esc(F0.bizId)}')">Add more from ${esc(F0.storeName)}</button>` : ''}</div>`;
   }
   $('#cartBody').innerHTML = h;
 }
@@ -1490,7 +1539,7 @@ function checkoutFood() {
     const sn = Pricing.storeNow(CAT, F);
     const pre = Pricing.canPreorder(F), slots = pre ? pickupSlots(F) : [];
     if (!sn.open && !(pre && slots.length)) { openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('clock', 34)}</div><h2>Store closed</h2><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(sn.msg)} Your cart is saved, so you can order when it opens.</p><button class="btn full mt" onclick="closeSheet()">OK</button></div>`); return; }
-    const st = { ful: F.deliveryEnabled && sn.open ? 'delivery' : 'pickup', lat: null, lng: null };
+    const st = { ful: S.ful === 'pickup' && F.pickupEnabled ? 'pickup' : F.deliveryEnabled && sn.open ? 'delivery' : 'pickup', lat: null, lng: null };   /* the menu's Delivery / Pick-up choice */
     openSheet(`<div class="sbody"><h2>Checkout — ${esc(F.storeName)}</h2>
       ${!sn.open ? `<div class="warn" style="margin-top:12px">${ic('clock', 14)} ${esc(sn.msg)} You can pre-order now for a scheduled pick-up.</div>` : ''}
       <div class="opts" style="margin-top:12px">${F.deliveryEnabled && sn.open ? `<label><input type="radio" name="ful" value="delivery" ${st.ful === 'delivery' ? 'checked' : ''}> ${ic('scooter')} Delivery</label>` : ''}${F.pickupEnabled ? `<label><input type="radio" name="ful" value="pickup" ${st.ful === 'pickup' ? 'checked' : ''}> ${ic('store')} Pick-up</label>` : ''}</div>
@@ -2329,7 +2378,7 @@ async function showInstall() {
   await resumeFromPayment();
   if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   /* show the listings saved from the last visit straight away, then refresh them from the server */
-  const cc = DEMO ? null : store('tr_cat_cache'); if (cc && cc.cat && Date.now() - cc.at < 30 * 864e5) { CAT = cc.cat; window.CAT_SAVED = true; window.AI_ON = cc.ai; window.APPS = cc.apps; }
+  const cc = DEMO ? null : store('tr_cat_cache'); if (cc && cc.cat && Date.now() - cc.at < 30 * 864e5) { CAT = cc.cat; window.BEST = cc.best || {}; window.CAT_SAVED = true; window.AI_ON = cc.ai; window.APPS = cc.apps; }
   setupSearch(); renderAll();
   window.catalogReady = loadCatalog(); /* settings from the server (incl. Google sign-in) */
   const adsP = api('ads').catch(() => ({ ads: [] }));
