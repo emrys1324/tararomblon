@@ -1990,6 +1990,19 @@ footer .soonb{display:none;font-size:11px;font-weight:700;background:var(--sunse
 .actmore{display:flex;align-items:center;gap:6px;width:100%;min-height:var(--tap);padding:0 14px;margin:-4px 0 12px;font-size:14px;color:var(--muted);text-align:left}
 #homeId,#homeActive{margin-top:12px}#homeId:empty,#homeActive:empty{display:none}
 
+/* ===== Phase 6: sign-up and ID ===== */
+.authstep{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 4px}
+.orline{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;margin:16px 0 10px}.orline:before,.orline:after{content:'';flex:1;height:1px;background:var(--line)}
+.codein{font-size:22px!important;letter-spacing:.3em;text-align:center}
+.sbody.auth .swap{text-align:center}
+.joincard{display:flex;gap:12px;align-items:center;padding:14px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);text-decoration:none}
+.joincard>svg:first-child{color:var(--sunset-700);flex:none}.joincard>span{flex:1;display:flex;flex-direction:column;gap:2px}.joincard b{font-size:16px}.joincard:hover{border-color:var(--navy-700)}
+.idchips{display:flex;flex-wrap:wrap;gap:8px}
+.idchips button{min-height:var(--tap);padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:15px;color:var(--ink)}
+.idchips button.on{border-color:var(--navy-700);background:var(--navy-100);color:var(--navy-700)}
+.idtips{margin-top:14px;background:var(--navy-100);color:var(--navy-700);border-radius:14px;padding:12px 14px}.idtips ul{margin:4px 0 0 18px;font-size:14px}
+.idskip{display:block;margin:12px auto 0;min-height:var(--tap)}
+
 </style>
 </head>
 <body class="portal">
@@ -3033,7 +3046,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228153407';
+var BUILD_ID = '20261228154827';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5321,10 +5334,15 @@ function createCore(env) {
     var wasGone = c.deleted; reopen(c); if (!c.name && g.name) c.name = g.name;
     var t = addToken(c); c = await custSave(c, wasGone ? ['tokens', 'name', 'deleted', 'deletedBy', 'reopened'] : ['tokens', 'name']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: created };
   };
+  /* email code sign-in; a new email creates the account (the Data Privacy Act consent is asked first and recorded) */
   A.verifyOtp = async function (p) {
-    var e = low(p.email); await check('cust:' + e, p.code);
-    var c = (await env.db.get(T.cust, e)) || { id: e, email: e, name: '', phone: '', address: '', created: now(), verify: { status: 'unverified' } };
-    reopen(c); var t = addToken(c); c = await custSave(c, ['tokens', 'deleted', 'deletedBy', 'reopened']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    var e = low(p.email), c0 = await env.db.get(T.cust, e), fresh = !c0 || custGone(c0);
+    if (fresh && !p.consent) err('CONSENT: Please allow us to collect and use your data (tick the box) to create your account.');
+    await check('cust:' + e, p.code);
+    var c = c0 || { id: e, email: e, name: '', phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'email' };
+    var ch = ['tokens', 'deleted', 'deletedBy', 'reopened'];
+    if (p.consent && !c.consent) { c.consent = { at: now(), v: PRIVACY_V }; ch.push('consent'); }
+    reopen(c); var t = addToken(c); c = await custSave(c, ch); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: fresh };
   };
   /* Customers: create an account with email + password, log in, reset a forgotten password */
   A.signUp = async function (p) {
@@ -8026,7 +8044,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261228153407';
+const APP_BUILD = '20261228154827';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
