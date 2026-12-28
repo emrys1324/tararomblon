@@ -16,7 +16,7 @@ const lastCode = p => p.evaluate(() => { const x = /(\d{6})/.exec(JSON.stringify
   await p.evaluate(() => openSignUp()); await p.waitForTimeout(400);
   ok(/Step 1 of 2/.test(await p.innerText('#sheet')) && /Book in a few taps/.test(await p.innerText('#sheet h2')), 'step 1 of 2: "Book in a few taps"');
   ok(await p.locator('#sheet input[type=password]').count() === 0, 'no password fields');
-  ok(await p.evaluate(() => !!window.GOOGLE_CLIENT) || await p.locator('#sheet .orline').count() === 0, 'no "or" divider when Google sign-in is not set up');
+  ok(await p.locator('#sheet .orline').count() === 0, 'one divider at most (the Google block brings its own)');
   await p.fill('#auE', 'first.timer@email.demo'); await p.click('#auSend'); await p.waitForTimeout(300);
   ok(/tick the box/.test(await p.innerText('#auErr')) && await p.isVisible('#auA'), 'the consent must be ticked before a code is sent');
   ok((await p.innerText('#auConBox')).length < 200 && /Data Privacy Act of 2012/.test(await p.innerText('#auConBox')), 'the consent is short and names the Data Privacy Act');

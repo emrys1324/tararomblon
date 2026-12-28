@@ -1097,7 +1097,6 @@ function openAuth(next, mode, email) {
   const up = mode === 'signup';
   openSheet(`<div class="sbody auth"><p class="authstep">Step 1 of 2</p><h2>${up ? 'Book in a few taps' : 'Log in'}</h2><p class="meta" style="margin-top:4px">${up ? 'Sign up to book stays, rentals, food and things to do in Romblon.' : 'Welcome back. Continue with Google, or get a code by email.'}</p>
     ${googleBlock(up ? 'signup' : '')}
-    ${window.GOOGLE_CLIENT ? '<div class="orline"><span>or use your email</span></div>' : ''}
     <div id="auA"><div class="field"><label for="auE">Email</label><input type="email" id="auE" autocomplete="email" inputmode="email" placeholder="you@email.com" value="${esc(email || '')}"></div>
       <p class="hint">We'll email you a 6-digit code. No password needed.</p>
       <div id="auConBox"${up ? '' : ' hidden'}>${shortConsent('auCon')}</div>
