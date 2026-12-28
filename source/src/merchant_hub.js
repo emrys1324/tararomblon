@@ -456,12 +456,13 @@ async function vProfile() {
         <div class="field mt" id="pfRrBox" style="${P.same ? 'display:none' : ''}"><label>Drop-off location</label><div id="pfRrS" class="mapsearch"></div><input id="pfRr" class="mt" maxlength="200" value="${esc(P.ret)}" placeholder="Name customers see, e.g. Romblon Port terminal"><div class="pfgmap" id="pfRrMap"></div></div></div>` : ''}
       <div class="row2 mt" style="${food ? '' : 'display:none'}"><div class="field"><label>Delivery area</label><button class="btn ghost full" type="button" onclick="MP.tab='settings';MP.sset='delivery';render()">Up to ${Math.max(0, ...Pricing.bands(F).map(b => +b.upToKm || 0)) || '–'} km · edit fees</button></div><div class="field"><label>Minimum order (₱)</label><input id="pfM" type="number" min="0" value="${esc(P.minOrder)}" placeholder="No minimum"></div></div></div>
       </div></div>
-    ${!food && typeof rhHoursCards === 'function' && !(typeof rtOnly === 'function' && rtOnly()) ? rhHoursCards(z) : ''}
+</div>
+    <div class="pfside"><div class="acard pfprevc"><h3>How customers see you</h3><div id="pfPrev">${prevCard()}</div><p class="hint">Updates as you type. Tap Preview store page to see the full page.</p></div>
     <div class="acard"><h3>Contact details</h3><div class="field"><label>Store phone (for riders &amp; support)</label><input id="pfP" type="tel" maxlength="30" value="${esc(P.phone)}" placeholder="+63 9XX XXX XXXX"></div>
       <div class="field mt"><label>Business email</label><input id="pfE" type="email" maxlength="120" value="${esc(P.email)}" placeholder="store@example.com"></div>
       <div class="field mt"><label>Facebook or Instagram page (optional)</label><input id="pfFb" maxlength="160" value="${esc(P.facebook)}" placeholder="facebook.com/yourstore"></div></div>
-    <div class="acard"><h3>Business documents</h3><p class="hint">Needed to stay listed and receive payouts. Kept private; only Tara Romblon sees them.</p><div id="pfDocs"><p class="meta">Loading…</p></div></div></div>
-    <div class="pfside"><div class="acard pfprevc"><h3>How customers see you</h3><div id="pfPrev">${prevCard()}</div><p class="hint">Updates as you type. Tap Preview store page to see the full page.</p></div></div></div>
+    ${!food && typeof rhHoursCards === 'function' && !(typeof rtOnly === 'function' && rtOnly()) ? rhHoursCards(z) : ''}
+    <div class="acard"><h3>Business documents</h3><p class="hint">Needed to stay listed and receive payouts. Kept private; only Tara Romblon sees them.</p><div id="pfDocs"><p class="meta">Loading…</p></div></div></div></div>
     <div class="err" id="pfErr"></div>`;
   const sync = () => { if ($('#pfPk')) P.pickup = $('#pfPk').value; if ($('#pfRr')) P.ret = $('#pfRr').value; P.name = $('#pfN').value; P.tagline = $('#pfT').value; P.address = $('#pfA').value; P.landmark = $('#pfL').value; P.minOrder = $('#pfM').value; P.phone = $('#pfP').value; P.email = $('#pfE').value; P.facebook = $('#pfFb').value; $('#pfPrev').innerHTML = prevCard(); };
   document.querySelectorAll('#pbody input:not([type=file]):not([data-oh]),#pbody textarea').forEach(i => i.oninput = sync);
