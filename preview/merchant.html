@@ -2867,7 +2867,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228083237';
+var BUILD_ID = '20261228085216';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4453,7 +4453,8 @@ function createCore(env) {
     var noEng = ['Bicycle', 'E-bike'].indexOf(d.vtype) >= 0, num = function (v, lo, hi, msg, req) { if ((v == null || v === '') && !req) return 0; var x = +v; if (!(x >= lo && x <= hi)) err(msg); return Math.round(x); };
     var incl = (Array.isArray(d.incl) ? d.incl : []).filter(function (k) { return INCL_EN[k]; });
     unitContent(it, { name: d.name, vtype: d.vtype, transmission: noEng ? '' : d.transmission || '', fuel: noEng ? (d.vtype === 'E-bike' ? 'Electric' : 'None') : d.fuel || '', engine: noEng ? '' : d.engine || '', desc: d.desc,
-      includes: incl.map(function (k) { return INCL_EN[k]; }).join(', '), plate: d.vtype === 'Bicycle' ? '' : d.plate || '', seats: d.seats || 1, year: d.year || '', needs: d.needs || [] }, true);
+      includes: incl.map(function (k) { return INCL_EN[k]; }).join(', '), plate: d.vtype === 'Bicycle' ? '' : d.plate || '', seats: d.seats || 1, year: d.year || '', needs: d.needs || [],
+      pickFrom: d.pickFrom || '', pickTo: d.pickTo || '', retFrom: d.retFrom || '', retTo: d.retTo || '' }, true);
     if (!noEng && (!it.transmission || !it.fuel)) err('Choose the transmission and fuel.');
     if (d.vtype !== 'Bicycle' && !it.plate) err('Enter the plate number.');
     if (str(d.desc).length < 20) err('Describe the vehicle in at least 20 characters.');
@@ -7804,7 +7805,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261228083237';
+const APP_BUILD = '20261228085216';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -9758,8 +9759,8 @@ const OBE = {
   /* the newer of the phone copy and the server copy wins */
   newer(a, b) { if (!a) return b || null; if (!b) return a; return String(a.updated || '') >= String(b.updated || '') ? a : b; },
   /* answers shown on the review screen */
-  answer(step, d) { const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => { const x = OBE.answer(Object.assign({ type: 'text' }, f), d); return x && f.type === 'stepper' ? x + ' ' + tx(f.label).toLowerCase() : x; }).filter(Boolean).join(' · ');
-    if (OBE.empty(v)) return ''; if (step.type === 'choice' || step.type === 'pills') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
+  answer(step, d) { if (step.answer) return step.answer(d); const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => { const x = OBE.answer(Object.assign({ type: 'text' }, f), d); return x && f.type === 'stepper' ? x + ' ' + tx(f.label).toLowerCase() : x; }).filter(Boolean).join(' · ');
+    if (OBE.empty(v)) return ''; if (step.type === 'choice' || step.type === 'pills' || step.type === 'select') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
     if (step.type === 'multi') return v.map(x => { const o = (step.options || []).find(o => o[0] === x); return o ? tx(o[1]) : x; }).join(', ');
     if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'list') return v.length + ' · ' + v.slice(0, 3).map(r => r[((step.cols || []).find(c => c.type !== 'photo') || {}).key]).filter(Boolean).join(', ') + (v.length > 3 ? '…' : ''); if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
     if (step.type === 'place') return v && (v.name || v.address) ? '📍 ' + (v.name || v.address) : '';
@@ -9804,6 +9805,7 @@ function obwField(f, d) {
   if (ty === 'textarea') return `<div class="field">${lab}<textarea id="${id}" ${named} data-k="${f.key}" rows="${f.rows || 5}" maxlength="${f.maxLen || 2000}" placeholder="${esc(ph)}">${esc(v || '')}</textarea>${f.maxLen ? `<div class="obcount"><span data-cnt="${f.key}">${String(v || '').length}</span>/${f.maxLen}</div>` : ''}</div>`;
   if (['text', 'phone', 'number', 'money'].includes(ty)) return `<div class="field">${lab}<div class="${ty === 'money' ? 'obmoney' : ''}"><input id="${id}" ${named} data-k="${f.key}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph)}" ${ty === 'phone' ? 'inputmode="tel" autocomplete="tel"' : ty === 'number' || ty === 'money' ? 'inputmode="decimal"' : ''} maxlength="${f.maxLen || 200}" ${f.auto ? 'autocomplete="' + f.auto + '"' : ''}></div></div>`;
   if (ty === 'choice') return `<div class="obchoices" role="radiogroup" aria-label="${esc(tx(f.label) || t('choose'))}">${(f.options || []).map(o => `<label class="obchoice ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${o[2] ? ic(o[2], 22) : ''}<span><b>${esc(tx(o[1]))}</b>${o[3] ? `<small>${esc(tx(o[3]))}</small>` : ''}</span></label>`).join('')}</div>`;
+  if (ty === 'select') return `<div class="field">${lab}<select id="${id}" ${named} data-k="${f.key}">${(f.options || []).map(o => `<option value="${esc(o[0])}" ${String(v || '') === o[0] ? 'selected' : ''}>${esc(tx(o[1]))}</option>`).join('')}</select></div>`;
   if (ty === 'pills') return `<div class="field">${lab}<div class="obchips" role="radiogroup">${(f.options || []).map(o => `<label class="obchip ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${esc(tx(o[1]))}</label>`).join('')}</div></div>`;
   if (ty === 'place') return `<div class="field">${lab}<div id="obpl_${f.key}" class="obplace"></div><div class="hint">${v && v.lat ? ic('pin', 14) + ' ' + esc(v.name || v.address || '') + ` <a href="${mapsUrl(v.lat, v.lng)}" target="_blank" rel="noopener">${esc(tx({ en: 'Check on map', fil: 'Tingnan sa mapa' }))}</a> · <button class="link" type="button" data-plx="${f.key}">${t('remove')}</button>` : esc(tx(f.hint) || tx({ en: 'Search the place, then pick it from the list.', fil: 'Hanapin ang lugar, tapos piliin sa listahan.' }))}</div></div>`;
   if (ty === 'list') { const L = v || [], cols = f.cols || [];
@@ -9843,6 +9845,7 @@ function obwDraw(err) {
     ${!s.required && !['info', 'review', 'group'].includes(s.type) ? `<button class="link obwskip" type="button" id="obwS">${t('skip')}</button>` : ''}</div>`;
   obwStatus(OBW.state);
   const set = (k, v) => { OBW.d[k] = v; obwChanged(); };
+  $('#root').querySelectorAll('select[data-k]').forEach(el => el.onchange = () => { set(el.dataset.k, el.value); { const e = $('#obwErr'); if (e) e.textContent = ''; } if (OBW.onSelect) OBW.onSelect(el.dataset.k, el.value); });
   $('#root').querySelectorAll('input[data-k], textarea[data-k]').forEach(el => {
     const k = el.dataset.k;
     if (el.type === 'radio') el.onchange = () => { set(k, el.value); obwDraw(); };
@@ -10032,6 +10035,8 @@ OB_CFGS.stay = {
 
 /* ================= Setup wizard: Vehicle rentals (first vehicle) =================
    Writes the same rental unit the hub and customer app use (cat.rentals.units), plus the shop's pick-up / return spot. */
+/* half-hour times for the pick-up / return windows; '' = any time */
+const OB_RTIMES = [['', { en: 'Any time', fil: 'Kahit anong oras' }]].concat(Array.from({ length: 48 }, (_, i) => { const h = Math.floor(i / 2), m = i % 2 ? '30' : '00', v = String(h).padStart(2, '0') + ':' + m; return [v, { en: (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM'), fil: (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM') }]; }));
 const OB_VEH = [['Scooter', { en: 'Scooter', fil: 'Scooter' }, 'scooter', { en: 'Automatic, e.g. Honda Click, Yamaha Mio', fil: 'Automatic, hal. Honda Click, Yamaha Mio' }],
   ['Motorbike', { en: 'Motorbike', fil: 'Motorsiklo' }, 'scooter', { en: 'With gears, e.g. XRM, Raider', fil: 'May kambyo, hal. XRM, Raider' }], ['Car', { en: 'Car', fil: 'Kotse' }], ['Van', { en: 'Van', fil: 'Van' }],
   ['Tricycle', { en: 'Tricycle', fil: 'Tricycle' }, 'scooter'], ['E-bike', { en: 'E-bike', fil: 'E-bike' }, 'bike'], ['Bicycle', { en: 'Bicycle', fil: 'Bisikleta' }, 'bike']];
@@ -10070,6 +10075,13 @@ OB_CFGS.rental = {
         { key: 'pickupAt', type: 'place', label: { en: 'Pin it on the map', fil: 'I-pin sa mapa' } },
         { key: 'sameReturn', type: 'toggle', label: { en: 'Return at the same place', fil: 'Ibabalik sa parehong lugar' }, prefill: () => true },
         { key: 'ret', type: 'text', required: true, minLen: 3, maxLen: 200, label: { en: 'Return place', fil: 'Lugar ng pagbabalik' }, skip: d => d.sameReturn !== false }] },
+      { id: 'times', type: 'group', title: { en: 'When can renters pick it up and return it?', fil: 'Kailan puwedeng kunin at ibalik?' }, short: { en: 'Times', fil: 'Oras' },
+        help: { en: 'Renters can only choose times in these windows. Leave on "Any time" to allow any time. You can change this later for each vehicle.', fil: 'Sa mga oras lang na ito puwedeng pumili ang uupa. Iwan sa "Kahit anong oras" kung puwede kahit kailan. Mababago mo ito mamaya sa bawat sasakyan.' },
+        fields: [['pickFrom', { en: 'Pick-up from', fil: 'Kuhanan mula' }], ['pickTo', { en: 'Pick-up until', fil: 'Kuhanan hanggang' }], ['retFrom', { en: 'Return from', fil: 'Balik mula' }], ['retTo', { en: 'Return until', fil: 'Balik hanggang' }]].map(([key, label]) => ({ key, type: 'select', label, options: OB_RTIMES })),
+        answer: d => { const f = x => (OB_RTIMES.find(o => o[0] === x) || [, { en: x }])[1].en, w = (k, l) => d[k + 'From'] && d[k + 'To'] ? tx(l) + ' ' + f(d[k + 'From']) + '–' + f(d[k + 'To']) : ''; return [w('pick', { en: 'Pick-up', fil: 'Kuhanan' }), w('ret', { en: 'Return', fil: 'Balik' })].filter(Boolean).join(' · ') || tx({ en: 'Any time', fil: 'Kahit anong oras' }); },
+        validate: (v, d) => { for (const [k, l] of [['pick', { en: 'Pick-up', fil: 'Kuhanan' }], ['ret', { en: 'Return', fil: 'Balik' }]]) { const a = d[k + 'From'] || '', b = d[k + 'To'] || '';
+          if ((a || b) && !(a && b)) return tx(l) + ': ' + tx({ en: 'choose both times, or Any time for both.', fil: 'pumili ng dalawang oras, o Kahit anong oras sa dalawa.' });
+          if (a && b && a >= b) return tx(l) + ': ' + tx({ en: 'the second time must be later than the first.', fil: 'dapat mas huli ang ikalawang oras.' }); } return ''; } },
       { id: 'needs', type: 'multi', key: 'needs', required: true, title: { en: 'What must renters have?', fil: 'Ano ang kailangan ng uupa?' }, short: { en: 'Renter needs', fil: 'Kailangan' }, help: { en: 'Renters upload these when they book. A driver\'s license is required for motor vehicles.', fil: 'Ia-upload ito ng uupa kapag nag-book. Kailangan ang lisensya para sa de-motor.' }, options: OB_NEEDS, prefill: () => ['license', 'id'],
         validate: (v, d) => !obNoEngine(d) && !(v || []).includes('license') ? tx({ en: "A driver's license is required for motor vehicles.", fil: 'Kailangan ang lisensya para sa de-motor na sasakyan.' }) : '' },
       { id: 'review', type: 'review', title: { en: 'Check your vehicle', fil: 'Suriin ang sasakyan mo' }, help: { en: 'Tap any line to change it. We check every new listing before it goes live, usually within 1 business day.', fil: 'I-tap ang kahit anong linya para baguhin. Sinusuri namin ang bawat bagong listing bago ito lumabas, kadalasan sa loob ng 1 araw.' } }

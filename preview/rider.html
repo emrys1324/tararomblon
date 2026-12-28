@@ -2867,7 +2867,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228083237';
+var BUILD_ID = '20261228085216';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4453,7 +4453,8 @@ function createCore(env) {
     var noEng = ['Bicycle', 'E-bike'].indexOf(d.vtype) >= 0, num = function (v, lo, hi, msg, req) { if ((v == null || v === '') && !req) return 0; var x = +v; if (!(x >= lo && x <= hi)) err(msg); return Math.round(x); };
     var incl = (Array.isArray(d.incl) ? d.incl : []).filter(function (k) { return INCL_EN[k]; });
     unitContent(it, { name: d.name, vtype: d.vtype, transmission: noEng ? '' : d.transmission || '', fuel: noEng ? (d.vtype === 'E-bike' ? 'Electric' : 'None') : d.fuel || '', engine: noEng ? '' : d.engine || '', desc: d.desc,
-      includes: incl.map(function (k) { return INCL_EN[k]; }).join(', '), plate: d.vtype === 'Bicycle' ? '' : d.plate || '', seats: d.seats || 1, year: d.year || '', needs: d.needs || [] }, true);
+      includes: incl.map(function (k) { return INCL_EN[k]; }).join(', '), plate: d.vtype === 'Bicycle' ? '' : d.plate || '', seats: d.seats || 1, year: d.year || '', needs: d.needs || [],
+      pickFrom: d.pickFrom || '', pickTo: d.pickTo || '', retFrom: d.retFrom || '', retTo: d.retTo || '' }, true);
     if (!noEng && (!it.transmission || !it.fuel)) err('Choose the transmission and fuel.');
     if (d.vtype !== 'Bicycle' && !it.plate) err('Enter the plate number.');
     if (str(d.desc).length < 20) err('Describe the vehicle in at least 20 characters.');
@@ -7804,7 +7805,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261228083237';
+const APP_BUILD = '20261228085216';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {

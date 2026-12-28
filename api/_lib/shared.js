@@ -1001,7 +1001,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228083237';
+var BUILD_ID = '20261228085216';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2587,7 +2587,8 @@ function createCore(env) {
     var noEng = ['Bicycle', 'E-bike'].indexOf(d.vtype) >= 0, num = function (v, lo, hi, msg, req) { if ((v == null || v === '') && !req) return 0; var x = +v; if (!(x >= lo && x <= hi)) err(msg); return Math.round(x); };
     var incl = (Array.isArray(d.incl) ? d.incl : []).filter(function (k) { return INCL_EN[k]; });
     unitContent(it, { name: d.name, vtype: d.vtype, transmission: noEng ? '' : d.transmission || '', fuel: noEng ? (d.vtype === 'E-bike' ? 'Electric' : 'None') : d.fuel || '', engine: noEng ? '' : d.engine || '', desc: d.desc,
-      includes: incl.map(function (k) { return INCL_EN[k]; }).join(', '), plate: d.vtype === 'Bicycle' ? '' : d.plate || '', seats: d.seats || 1, year: d.year || '', needs: d.needs || [] }, true);
+      includes: incl.map(function (k) { return INCL_EN[k]; }).join(', '), plate: d.vtype === 'Bicycle' ? '' : d.plate || '', seats: d.seats || 1, year: d.year || '', needs: d.needs || [],
+      pickFrom: d.pickFrom || '', pickTo: d.pickTo || '', retFrom: d.retFrom || '', retTo: d.retTo || '' }, true);
     if (!noEng && (!it.transmission || !it.fuel)) err('Choose the transmission and fuel.');
     if (d.vtype !== 'Bicycle' && !it.plate) err('Enter the plate number.');
     if (str(d.desc).length < 20) err('Describe the vehicle in at least 20 characters.');
