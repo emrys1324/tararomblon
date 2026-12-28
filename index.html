@@ -2674,6 +2674,8 @@ var Rules = {
   ID_TYPES: [
     { k: 'philsys', name: 'PhilSys National ID', re: /^\d{16}$/, ex: '1234-5678-9012-3456', exp: false },
     { k: 'dl', name: "Driver's license (LTO)", re: /^[A-Z]\d{2}\d{2}\d{6}$/, ex: 'N01-12-345678', exp: true },
+    { k: 'idp', name: 'International Driving Permit (IDP)', re: /^[A-Z0-9]{5,15}$/, ex: 'AB1234567', exp: true, foreign: true, doc: 'an International Driving Permit (booklet or card) issued outside the Philippines' },
+    { k: 'fdl', name: "Driver's license (other country)", re: /^[A-Z0-9]{5,20}$/, ex: 'D12345678', exp: true, foreign: true, doc: "a driver's license issued outside the Philippines" },
     { k: 'passport', name: 'Philippine passport', re: /^(P\d{7}[A-Z]|[A-Z]{2}\d{7})$/, ex: 'P1234567A', exp: true },
     { k: 'umid', name: 'UMID', re: /^\d{12}$/, ex: '0111-1234567-8', exp: false },
     { k: 'sss', name: 'SSS ID', re: /^\d{10}$/, ex: '34-1234567-8', exp: false },
@@ -2682,7 +2684,7 @@ var Rules = {
     { k: 'philhealth', name: 'PhilHealth ID', re: /^\d{12}$/, ex: '12-345678901-2', exp: false },
     { k: 'postal', name: 'Postal ID', re: /^[A-Z0-9]{12}$/, ex: '100141234567', exp: true },
     { k: 'voter', name: "Voter's ID", re: /^\d{4}[A-Z0-9]{15,20}$/, ex: '1234-5678A-B123ABC45678', exp: false },
-    { k: 'intl', name: 'Passport (other country)', re: /^[A-Z0-9]{6,9}$/, ex: 'X12345678', exp: true }],
+    { k: 'intl', name: 'Passport (other country)', re: /^[A-Z0-9]{6,9}$/, ex: 'X12345678', exp: true, foreign: true, doc: 'a passport' }],
   idType: function (k) { return Rules.ID_TYPES.filter(function (t) { return t.k === k; })[0] || null; },
   idClean: function (n) { return String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); },
   /* null when the number fits the ID type's format, else what is wrong */
@@ -3017,7 +3019,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228094212';
+var BUILD_ID = '20261228100637';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -5354,7 +5356,7 @@ function createCore(env) {
     if (!env.gemini) { out.reasons.push('Photo check not available (Gemini not connected)'); return out; }
     var r;
     try { r = await env.gemini.json('You check photos of identity documents for a booking app. Read the document in the image and report exactly what is printed. Do not guess. If the image is not an identity document, or a field cannot be read, leave it empty and set readable to false.',
-      'Expected document type: ' + t.name + (t.k === 'intl' ? ' (a passport)' : ' (Philippines)') + '. Report the document type, the ID / card / license / passport number, the full name, and the expiry date as YYYY-MM-DD (empty if none printed).',
+      'Expected document type: ' + t.name + (t.doc ? ' (' + t.doc + ')' : ' (Philippines)') + '. Report the document type, the ID / card / license / passport number, the full name, and the expiry date as YYYY-MM-DD (empty if none printed).',
       { type: 'object', properties: { isIdDocument: { type: 'boolean' }, readable: { type: 'boolean' }, documentType: { type: 'string' }, number: { type: 'string' }, fullName: { type: 'string' }, expiry: { type: 'string' } }, required: ['isIdDocument', 'readable', 'number', 'fullName', 'expiry'] }, [dataUrl], { timeoutMs: 15000 }); }
     catch (e) { await geminiFailed(e); out.reasons.push('Photo check failed: ' + String(e.message || e).slice(0, 120)); return out; }
     await geminiOk();
@@ -5373,8 +5375,9 @@ function createCore(env) {
     var t = Rules.idType(p.idType), num = Rules.idClean(p.idNumber), exp = /^\d{4}-\d{2}-\d{2}$/.test(p.idExpiry || '') ? p.idExpiry : '';
     if (!t) err('Choose the type of ID.');
     var fmt = Rules.idFormatError(t.k, num, exp, env.today()); if (fmt) err(fmt);
+    if (t.foreign && str(p.country, 60).length < 2) err('Enter the country that issued your ' + t.name + '.');
     var f = await env.files.save(p.dataUrl, 'verify-' + c.email, true);
-    c.verify = { status: 'pending', idType: t.name, idKey: t.k, idNumber: num, idExpiry: exp, country: t.k === 'intl' ? str(p.country, 60) : 'Philippines', file: f.id, submitted: now() };
+    c.verify = { status: 'pending', idType: t.name, idKey: t.k, idNumber: num, idExpiry: exp, country: t.foreign ? str(p.country, 60) : 'Philippines', file: f.id, submitted: now() };
     c = await custSave(c, ['verify']);   /* saved as pending first: if the photo check is slow or fails, the ID is already in the Super Admin review queue */
     /* tell Super Admin straight away (bell + live refresh of an open Admin page), before the photo check: if the check runs too long and the request is cut off, the ID is still seen */
     await event('verification', (c.name || c.email) + ' uploaded an ID (' + t.name + '). Automatic check running', ['super'], '', '', []);
@@ -7955,7 +7958,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261228094212';
+const APP_BUILD = '20261228100637';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -12077,12 +12080,13 @@ function verifyGate(next) {
     ${uploadField('idUp', 'Photo of your ID', 'required', 'The whole ID, flat and readable. Your name must match your account name.')}
     <p class="hint">IDs that match their official format and photo are approved in seconds. Others are checked by our team.</p><div class="err" id="idErr"></div><button class="btn full mt" id="idGo">Submit for verification</button></div>`);
   wireUpload('idUp');
-  const fmtShow = () => { const t = Rules.idType($('#idType').value), n = $('#idNum').value; $('#idNum').placeholder = 'e.g. ' + t.ex; $('#idExpBox').style.display = t.exp ? '' : 'none'; $('#idCtyBox').style.display = t.k === 'intl' ? '' : 'none';
+  const fmtShow = () => { const t = Rules.idType($('#idType').value), n = $('#idNum').value; $('#idNum').placeholder = 'e.g. ' + t.ex; $('#idExpBox').style.display = t.exp ? '' : 'none'; $('#idCtyBox').style.display = t.foreign ? '' : 'none';
     const e = n.trim() ? Rules.idFormatError(t.k, n, t.exp ? ($('#idExp').value || '2999-01-01') : '', today) : null; $('#idFmt').innerHTML = !n.trim() ? 'Format: ' + esc(t.ex) : e ? `<span class="bad">${esc(e)}</span>` : `<span class="okc">${ic('check', 12)} Format looks right</span>`; };
-  ['idType', 'idNum', 'idExp'].forEach(id => { $('#' + id).addEventListener('input', fmtShow); $('#' + id).addEventListener('change', fmtShow); }); fmtShow();
+  ['idType', 'idNum', 'idExp', 'idCty'].forEach(id => { $('#' + id).addEventListener('input', () => { fmtShow(); $('#idErr').textContent = ''; }); $('#' + id).addEventListener('change', fmtShow); }); fmtShow();
   $('#idGo').onclick = async () => {
     const t = Rules.idType($('#idType').value), e = Rules.idFormatError(t.k, $('#idNum').value, t.exp ? $('#idExp').value : '', today);
     if (e) { $('#idErr').textContent = e; return; }
+    if (t.foreign && $('#idCty').value.trim().length < 2) { $('#idErr').textContent = 'Enter the country that issued your ' + t.name + '.'; return; }
     if (!UP.idUp) { $('#idErr').textContent = 'Add a photo of your ID.'; return; }
     loading(true, 'Checking your ID…');
     try { const r = await api('submitId', { token: session.token, idType: t.k, idNumber: $('#idNum').value, idExpiry: t.exp ? $('#idExp').value : '', country: $('#idCty').value, dataUrl: UP.idUp }); session.profile = r.profile; store('tr4_session', session); loading(false); if (r.auto) toast('Your ID is verified'); verifyGate(next); }
