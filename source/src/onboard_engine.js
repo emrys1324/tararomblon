@@ -31,8 +31,8 @@ const OBE = {
   /* the newer of the phone copy and the server copy wins */
   newer(a, b) { if (!a) return b || null; if (!b) return a; return String(a.updated || '') >= String(b.updated || '') ? a : b; },
   /* answers shown on the review screen */
-  answer(step, d) { const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => { const x = OBE.answer(Object.assign({ type: 'text' }, f), d); return x && f.type === 'stepper' ? x + ' ' + tx(f.label).toLowerCase() : x; }).filter(Boolean).join(' · ');
-    if (OBE.empty(v)) return ''; if (step.type === 'choice' || step.type === 'pills') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
+  answer(step, d) { if (step.answer) return step.answer(d); const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => { const x = OBE.answer(Object.assign({ type: 'text' }, f), d); return x && f.type === 'stepper' ? x + ' ' + tx(f.label).toLowerCase() : x; }).filter(Boolean).join(' · ');
+    if (OBE.empty(v)) return ''; if (step.type === 'choice' || step.type === 'pills' || step.type === 'select') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
     if (step.type === 'multi') return v.map(x => { const o = (step.options || []).find(o => o[0] === x); return o ? tx(o[1]) : x; }).join(', ');
     if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'list') return v.length + ' · ' + v.slice(0, 3).map(r => r[((step.cols || []).find(c => c.type !== 'photo') || {}).key]).filter(Boolean).join(', ') + (v.length > 3 ? '…' : ''); if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
     if (step.type === 'place') return v && (v.name || v.address) ? '📍 ' + (v.name || v.address) : '';
@@ -77,6 +77,7 @@ function obwField(f, d) {
   if (ty === 'textarea') return `<div class="field">${lab}<textarea id="${id}" ${named} data-k="${f.key}" rows="${f.rows || 5}" maxlength="${f.maxLen || 2000}" placeholder="${esc(ph)}">${esc(v || '')}</textarea>${f.maxLen ? `<div class="obcount"><span data-cnt="${f.key}">${String(v || '').length}</span>/${f.maxLen}</div>` : ''}</div>`;
   if (['text', 'phone', 'number', 'money'].includes(ty)) return `<div class="field">${lab}<div class="${ty === 'money' ? 'obmoney' : ''}"><input id="${id}" ${named} data-k="${f.key}" value="${esc(v == null ? '' : v)}" placeholder="${esc(ph)}" ${ty === 'phone' ? 'inputmode="tel" autocomplete="tel"' : ty === 'number' || ty === 'money' ? 'inputmode="decimal"' : ''} maxlength="${f.maxLen || 200}" ${f.auto ? 'autocomplete="' + f.auto + '"' : ''}></div></div>`;
   if (ty === 'choice') return `<div class="obchoices" role="radiogroup" aria-label="${esc(tx(f.label) || t('choose'))}">${(f.options || []).map(o => `<label class="obchoice ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${o[2] ? ic(o[2], 22) : ''}<span><b>${esc(tx(o[1]))}</b>${o[3] ? `<small>${esc(tx(o[3]))}</small>` : ''}</span></label>`).join('')}</div>`;
+  if (ty === 'select') return `<div class="field">${lab}<select id="${id}" ${named} data-k="${f.key}">${(f.options || []).map(o => `<option value="${esc(o[0])}" ${String(v || '') === o[0] ? 'selected' : ''}>${esc(tx(o[1]))}</option>`).join('')}</select></div>`;
   if (ty === 'pills') return `<div class="field">${lab}<div class="obchips" role="radiogroup">${(f.options || []).map(o => `<label class="obchip ${v === o[0] ? 'on' : ''}"><input type="radio" name="${id}" data-k="${f.key}" value="${esc(o[0])}" ${v === o[0] ? 'checked' : ''}>${esc(tx(o[1]))}</label>`).join('')}</div></div>`;
   if (ty === 'place') return `<div class="field">${lab}<div id="obpl_${f.key}" class="obplace"></div><div class="hint">${v && v.lat ? ic('pin', 14) + ' ' + esc(v.name || v.address || '') + ` <a href="${mapsUrl(v.lat, v.lng)}" target="_blank" rel="noopener">${esc(tx({ en: 'Check on map', fil: 'Tingnan sa mapa' }))}</a> · <button class="link" type="button" data-plx="${f.key}">${t('remove')}</button>` : esc(tx(f.hint) || tx({ en: 'Search the place, then pick it from the list.', fil: 'Hanapin ang lugar, tapos piliin sa listahan.' }))}</div></div>`;
   if (ty === 'list') { const L = v || [], cols = f.cols || [];
@@ -116,6 +117,7 @@ function obwDraw(err) {
     ${!s.required && !['info', 'review', 'group'].includes(s.type) ? `<button class="link obwskip" type="button" id="obwS">${t('skip')}</button>` : ''}</div>`;
   obwStatus(OBW.state);
   const set = (k, v) => { OBW.d[k] = v; obwChanged(); };
+  $('#root').querySelectorAll('select[data-k]').forEach(el => el.onchange = () => { set(el.dataset.k, el.value); if (OBW.onSelect) OBW.onSelect(el.dataset.k, el.value); });
   $('#root').querySelectorAll('input[data-k], textarea[data-k]').forEach(el => {
     const k = el.dataset.k;
     if (el.type === 'radio') el.onchange = () => { set(k, el.value); obwDraw(); };
