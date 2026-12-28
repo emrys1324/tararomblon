@@ -145,8 +145,8 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
 
   console.log('Customer');
   await ok('sendOtp', { email: 'Ana@Mail.com' });
-  await fails('verifyOtp', { email: 'ana@mail.com', code: '000000' }, /incorrect/);
-  const cust = (await ok('verifyOtp', { email: 'ana@mail.com', code: lastCode('ana@mail.com') })).token;
+  await fails('verifyOtp', { consent: true, email: 'ana@mail.com', code: '000000' }, /incorrect/);
+  const cust = (await ok('verifyOtp', { consent: true, email: 'ana@mail.com', code: lastCode('ana@mail.com') })).token;
 
   console.log('Google sign-in');
   const gt = (k, o) => { const t = 'g' + k + '.' + 'x'.repeat(120); GTOK[t] = Object.assign({ aud: 'cid-123.apps.googleusercontent.com', iss: 'https://accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), email: 'gina@gmail.com', email_verified: 'true', name: 'Gina Google' }, o || {}); return t; };
@@ -1014,7 +1014,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     kvC().businesses[kvC().businesses.findIndex(z => z.id === 'pahuway')] = keepZ; }
 
   console.log('Customer accounts with passwords');
-  await ok('sendOtp', { email: 'old@mail.com' }); const oldTok = (await ok('verifyOtp', { email: 'old@mail.com', code: lastCode('old@mail.com') })).token;
+  await ok('sendOtp', { email: 'old@mail.com' }); const oldTok = (await ok('verifyOtp', { consent: true, email: 'old@mail.com', code: lastCode('old@mail.com') })).token;
   await ok('saveProfile', { token: oldTok, profile: { name: 'Old Customer', phone: '0917 000 1111', address: 'Poblacion, San Agustin' } });
   await fails('signUp', { email: 'nocon@mail.com', password: 'long-enough-1', name: 'No' }, /allow us to collect/);
   await fails('signUp', { consent: true, email: 'pw@mail.com', password: 'short' }, /at least 8/);
@@ -1056,7 +1056,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('setStatus', { token: pm3, ref: pb.refs[0], status: 'Cancelled', note: 'test' }).catch(() => {});
 
   console.log('Points follow the registered mobile number');
-  await ok('sendOtp', { email: 'ben@mail.com' }); const ben = (await ok('verifyOtp', { email: 'ben@mail.com', code: lastCode('ben@mail.com') })).token;
+  await ok('sendOtp', { email: 'ben@mail.com' }); const ben = (await ok('verifyOtp', { consent: true, email: 'ben@mail.com', code: lastCode('ben@mail.com') })).token;
   await fails('saveProfile', { token: ben, profile: { name: 'Ben', phone: '+63 917 123 4567', address: 'Odiongan' } }, /already registered/);
   await fails('saveProfile', { token: ben, profile: { name: 'Ben', phone: '12345', address: 'Odiongan' } }, /valid PH mobile/);
   await ok('saveProfile', { token: ben, profile: { name: 'Ben', phone: '0918 222 3333', address: 'Odiongan' } });
@@ -1856,19 +1856,19 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(!rsB || !rsB.offer || !(rsB.offer.riders || []).includes('paolo@r.ph'), 'a rider who only delivers in Odiongan is not offered a San Agustin order');
   await ok('rAvailable', { token: rsT, value: false }); await ok('rSaveSettings', { token: rsT, data: { towns: [], maxKm: 0, notify: { emails: true } } });
   // automatic ID check: format + Gemini reads the photo
-  await ok('sendOtp', { email: 'idguy@cust.ph' }); const idT = (await ok('verifyOtp', { email: 'idguy@cust.ph', code: lastCode('idguy@cust.ph') })).token;
+  await ok('sendOtp', { email: 'idguy@cust.ph' }); const idT = (await ok('verifyOtp', { consent: true, email: 'idguy@cust.ph', code: lastCode('idguy@cust.ph') })).token;
   await ok('saveProfile', { token: idT, profile: { name: 'Juan Miguel Dela Cruz', phone: '0918 777 1111', address: 'Romblon, Romblon' } });
   GEM.id = { isIdDocument: true, readable: true, documentType: 'LTO Driver License', number: 'N01-12-345678', fullName: 'DELA CRUZ, JUAN MIGUEL S.', expiry: '2029-05-31' };
   const idOk = await ok('submitId', { token: idT, dataUrl: IMG, idType: 'dl', idNumber: 'N01 12 345678', idExpiry: '2029-05-31' });
   assert(idOk.auto && idOk.profile.verify.status === 'verified' && GEM.lastIdImage && DB.events.some(r => r.data.aud.includes('cust:idguy@cust.ph') && /verified automatically/.test(r.data.text)), 'matching format + photo (number, name, expiry): approved automatically');
   GEM.id = { isIdDocument: true, readable: true, documentType: 'LTO Driver License', number: 'N01-12-999999', fullName: 'PEDRO SANTOS', expiry: '2029-05-31' };
-  await ok('sendOtp', { email: 'idguy2@cust.ph' }); const idT2 = (await ok('verifyOtp', { email: 'idguy2@cust.ph', code: lastCode('idguy2@cust.ph') })).token;
+  await ok('sendOtp', { email: 'idguy2@cust.ph' }); const idT2 = (await ok('verifyOtp', { consent: true, email: 'idguy2@cust.ph', code: lastCode('idguy2@cust.ph') })).token;
   await ok('saveProfile', { token: idT2, profile: { name: 'Juan Miguel Dela Cruz', phone: '0918 777 2222', address: 'Romblon, Romblon' } });
   const idBad = await ok('submitId', { token: idT2, dataUrl: IMG, idType: 'dl', idNumber: 'N01-12-345678', idExpiry: '2029-05-31' });
   const idRec = DB.customers.find(r => r.id === 'idguy2@cust.ph').data.verify;
   assert(!idBad.auto && idBad.profile.verify.status === 'pending' && idRec.check.reasons.length === 2 && /does not match what was typed/.test(idRec.check.reasons.join()) && /name on the ID/.test(idRec.check.reasons.join()), 'a different number or name on the photo goes to Super Admin with the reasons');
   // an ID upload reaches Super Admin even while (or if) the photo check is slow, and other saves meanwhile are never lost
-  await ok('sendOtp', { email: 'jack@cust.ph' }); const jkT = (await ok('verifyOtp', { email: 'jack@cust.ph', code: lastCode('jack@cust.ph') })).token;
+  await ok('sendOtp', { email: 'jack@cust.ph' }); const jkT = (await ok('verifyOtp', { consent: true, email: 'jack@cust.ph', code: lastCode('jack@cust.ph') })).token;
   await ok('saveProfile', { token: jkT, profile: { name: 'Jack Bauer', phone: '0918 777 3333', address: 'Romblon, Romblon' } });
   let jkGo; GEM.idHold = new Promise(r => { jkGo = r; }); const jkM = MAILS.length, jkE = DB.events.length;
   const jkP = api('submitId', { token: jkT, dataUrl: IMG, idType: 'dl', idNumber: 'N01-12-345678', idExpiry: '2029-05-31' });
@@ -1877,7 +1877,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   for (let i = 0; i < 200 && !DB.events.slice(jkE).some(r => /uploaded an ID/.test(r.data.text)); i++) await new Promise(r => setTimeout(r, 5));
   assert(jkRec().verify.status === 'pending' && DB.events.slice(jkE).some(r => r.data.aud.includes('super') && /Jack Bauer uploaded an ID/.test(r.data.text)), 'Super Admin is alerted as soon as the ID is saved, before the photo check finishes');
   assert((await ok('adminData', { token: admin })).customers.some(c => c.email === 'jack@cust.ph' && c.verify.status === 'pending'), 'the pending ID is in the Super Admin queue while the photo check is still running');
-  await ok('sendOtp', { email: 'jack@cust.ph' }); const jkT2 = (await ok('verifyOtp', { email: 'jack@cust.ph', code: lastCode('jack@cust.ph') })).token;
+  await ok('sendOtp', { email: 'jack@cust.ph' }); const jkT2 = (await ok('verifyOtp', { consent: true, email: 'jack@cust.ph', code: lastCode('jack@cust.ph') })).token;
   assert(jkRec().verify.status === 'pending', 'signing in on another device during the upload keeps the ID');
   await ok('saveProfile', { token: jkT2, profile: { name: 'Jack Bauer', phone: '0918 777 3333', address: 'Odiongan, Romblon' } });
   GEM.id = { isIdDocument: true, readable: true, documentType: 'LTO Driver License', number: 'N01-12-000000', fullName: 'JACK BAUER', expiry: '2029-05-31' };
@@ -1909,7 +1909,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const caM = MAILS.length; await ok('setStatus', { token: admin, ref: caO.refs[0], status: 'Cancelled' });
   assert(!MAILS.slice(caM).some(m => m.to[0] === 'ana@mail.com'), 'no emails once the customer turned them off');
   await ok('custPrefs', { token: cust, notify: { emails: true } });
-  await ok('sendOtp', { email: 'gone@cust.ph' }); const gcT = (await ok('verifyOtp', { email: 'gone@cust.ph', code: lastCode('gone@cust.ph') })).token;
+  await ok('sendOtp', { email: 'gone@cust.ph' }); const gcT = (await ok('verifyOtp', { consent: true, email: 'gone@cust.ph', code: lastCode('gone@cust.ph') })).token;
   await ok('saveProfile', { token: gcT, profile: { name: 'Gone Soon', phone: '0919 555 0000', address: 'Somewhere, Romblon' } });
   await fails('deleteAccount', { token: gcT, confirm: 'yes' }, /Type DELETE/);
   await ok('deleteAccount', { token: gcT, confirm: 'delete' });
@@ -2036,7 +2036,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const np = await ok('saveProfile', { token: cust, profile: { name: 'Ana Cruz', phone: '09171234567' } }); assert(np.profile.name === 'Ana Cruz', 'profile saves without an address');
 
   console.log('Super Admin deletes a customer');
-  await ok('sendOtp', { email: 'spam@mail.com' }); const spamTok = (await ok('verifyOtp', { email: 'spam@mail.com', code: lastCode('spam@mail.com') })).token;
+  await ok('sendOtp', { email: 'spam@mail.com' }); const spamTok = (await ok('verifyOtp', { consent: true, email: 'spam@mail.com', code: lastCode('spam@mail.com') })).token;
   await ok('saveProfile', { token: spamTok, profile: { name: 'Spam Account', phone: '0917 999 8888' } });
   await ok('submitId', { token: spamTok, idType: 'passport', idNumber: 'P7654321A', idExpiry: ph(900), dataUrl: IMG }).catch(() => {});
   const spamFile = DB.customers.find(r => r.id === 'spam@mail.com').data.verify.file; assert(spamFile && STORE[spamFile], 'spam account uploaded an ID photo');
@@ -2050,10 +2050,10 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await fails('me', { token: spamTok }, /sign in/i);
   assert(!(await ok('adminData', { token: admin })).customers.some(c => c.email === 'spam@mail.com'), 'removed customer no longer listed in Super Admin');
   await fails('adminDeleteCustomer', { token: admin, email: 'spam@mail.com', confirm: 'spam@mail.com' }, /not found/);
-  await ok('sendOtp', { email: 'spam@mail.com' }); const spamAgain = await ok('verifyOtp', { email: 'spam@mail.com', code: lastCode('spam@mail.com') }); assert(spamAgain.token && !spamAgain.profile.name, 'the email can sign up again as a fresh account');
+  await ok('sendOtp', { email: 'spam@mail.com' }); const spamAgain = await ok('verifyOtp', { consent: true, email: 'spam@mail.com', code: lastCode('spam@mail.com') }); assert(spamAgain.token && !spamAgain.profile.name, 'the email can sign up again as a fresh account');
 
   console.log('ID reaches the review queue even when the photo check fails');
-  await ok('sendOtp', { email: 'idq@mail.com' }); const idqTok = (await ok('verifyOtp', { email: 'idq@mail.com', code: lastCode('idq@mail.com') })).token;
+  await ok('sendOtp', { email: 'idq@mail.com' }); const idqTok = (await ok('verifyOtp', { consent: true, email: 'idq@mail.com', code: lastCode('idq@mail.com') })).token;
   await ok('saveProfile', { token: idqTok, profile: { name: 'Queue Tester', phone: '0917 444 5566' } });
   GEM.fail = true; const idq = await ok('submitId', { token: idqTok, idType: 'passport', idNumber: 'P1112223A', idExpiry: ph(900), dataUrl: IMG }); GEM.fail = false;
   const qd = (await ok('adminData', { token: admin })).customers.find(c => c.email === 'idq@mail.com');

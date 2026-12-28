@@ -42,10 +42,15 @@
     var wasGone = c.deleted; reopen(c); if (!c.name && g.name) c.name = g.name;
     var t = addToken(c); c = await custSave(c, wasGone ? ['tokens', 'name', 'deleted', 'deletedBy', 'reopened'] : ['tokens', 'name']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: created };
   };
+  /* email code sign-in; a new email creates the account (the Data Privacy Act consent is asked first and recorded) */
   A.verifyOtp = async function (p) {
-    var e = low(p.email); await check('cust:' + e, p.code);
-    var c = (await env.db.get(T.cust, e)) || { id: e, email: e, name: '', phone: '', address: '', created: now(), verify: { status: 'unverified' } };
-    reopen(c); var t = addToken(c); c = await custSave(c, ['tokens', 'deleted', 'deletedBy', 'reopened']); await remember(T.cust, c, t); return { token: t, profile: pubCust(c) };
+    var e = low(p.email), c0 = await env.db.get(T.cust, e), fresh = !c0 || custGone(c0);
+    if (fresh && !p.consent) err('CONSENT: Please allow us to collect and use your data (tick the box) to create your account.');
+    await check('cust:' + e, p.code);
+    var c = c0 || { id: e, email: e, name: '', phone: '', address: '', created: now(), verify: { status: 'unverified' }, signup: 'email' };
+    var ch = ['tokens', 'deleted', 'deletedBy', 'reopened'];
+    if (p.consent && !c.consent) { c.consent = { at: now(), v: PRIVACY_V }; ch.push('consent'); }
+    reopen(c); var t = addToken(c); c = await custSave(c, ch); await remember(T.cust, c, t); return { token: t, profile: pubCust(c), created: fresh };
   };
   /* Customers: create an account with email + password, log in, reset a forgotten password */
   A.signUp = async function (p) {

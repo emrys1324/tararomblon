@@ -1061,18 +1061,18 @@ function requireSignIn(next) {
 }
 function signedIn(r, next, pre, msg) { session = { token: r.token, profile: r.profile }; store('tr4_session', session); loading(false); renderBadges(); startCustomerNotif(); if (msg) toast(msg); openProfileSheet(next, pre); }
 /* Log in: email + password (or Google) */
-function openSignIn(next, email) {
+function openPwSignIn(next, email) {
   if (session && session.token) return openProfileSheet(next);
-  openSheet(`<div class="sbody"><h2>Log in</h2><p class="meta" style="margin-top:4px">Welcome back! Log in with your email and password${window.GOOGLE_CLIENT ? ', or continue with Google' : ''}.</p>
+  openSheet(`<div class="sbody"><h2>Log in with a password</h2><p class="meta" style="margin-top:4px">Welcome back! Log in with your email and password${window.GOOGLE_CLIENT ? ', or continue with Google' : ''}.</p>
     ${googleBlock()}
     <div class="field mt"><label>Email</label><input type="email" id="siE" autocomplete="email" placeholder="you@email.com" value="${esc(email || '')}"></div>
     ${pwField('siP', 'Password', 'current-password')}
     <div class="err" id="siErr"></div><button class="btn navy full mt" id="siBtn">Log in</button>
     <button class="link" style="display:block;margin:12px auto 0" id="toForgot">Forgot password?</button>
-    <p class="meta swap">New to Tara Romblon? <button class="link" id="toSignUp">Create an account</button></p>
+    <p class="meta swap">No password? <button class="link" id="toSignUp">Get a code by email instead</button></p>
     <p class="hint" style="text-align:center;margin-top:6px">Rider or business owner? Log in to the <a href="${esc(appLink('rider'))}">Rider app</a> or the <a href="${esc(appLink('merchant'))}">Merchant app</a>.</p></div>`);
   mountGoogle(next, 'signin'); wireEyes();
-  $('#toSignUp').onclick = () => openSignUp(next);
+  $('#toSignUp').onclick = () => openSignIn(next, $('#siE').value.trim().toLowerCase());
   $('#toForgot').onclick = () => openForgot(next, $('#siE').value.trim().toLowerCase());
   const go = async () => {
     $('#siErr').textContent = '';
@@ -1086,40 +1086,60 @@ function openSignIn(next, email) {
   $('#siBtn').onclick = go; $('#siP').onkeydown = ev => { if (ev.key === 'Enter') go(); };
 }
 /* Create account: Google in one tap, or name + mobile + email + password. Address is asked right after. */
-function openSignUp(next) {
+/* Sign up and log in, in a few taps: Continue with Google, or an email code (no password). Step 2 is name and mobile.
+   New accounts tick the Data Privacy Act consent here; it is recorded with the code. */
+function openSignUp(next) { openAuth(next, 'signup'); }
+/* the short form of the Data Privacy Act consent (the Privacy Notice has the full list); recorded as the same consent version */
+const shortConsent = id => `<label class="check mt consent"><input type="checkbox" id="${id}"><span>I allow ${esc(CAT.business.name || 'Tara Romblon')} to collect and use my personal information to provide its services, under the Data Privacy Act of 2012 (<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a>).</span></label>`;
+function openSignIn(next, email) { openAuth(next, 'login', email); }
+function openAuth(next, mode, email) {
   if (session && session.token) return openProfileSheet(next);
-  openSheet(`<div class="sbody"><h2>Create your account</h2><p class="meta" style="margin-top:4px">Book stays, rentals, food and tours across Romblon, and keep your reward points in one place.</p>
-    <div class="jointype" role="tablist" aria-label="Join as"><button type="button" class="on" data-join="cust">${ic('users', 16)} Customer</button><button type="button" data-join="rider">${ic('bike', 16)} Delivery rider</button><button type="button" data-join="biz">${ic('store', 16)} Business owner</button></div>
-    <div id="joinOther" hidden></div><div id="joinCust">
-    ${googleBlock('signup')}
-    <div class="field mt"><label>Full name</label><input id="suN" autocomplete="name" placeholder="Juan dela Cruz"></div>
-    <div class="field mt"><label>Mobile number</label><input id="suP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
-    <div class="field mt"><label>Email</label><input type="email" id="suE" autocomplete="email" placeholder="you@email.com"></div>
-    ${pwField('suW', 'Create a password (at least 8 characters)', 'new-password')}${pwField('suW2', 'Confirm password', 'new-password')}
-    ${consentBox('suCon')}
-    <div class="err" id="suErr"></div><button class="btn navy full mt" id="suBtn">Create account</button></div>
-    <p class="meta swap">Already have an account? <button class="link" id="toSignIn">Log in</button></p></div>`);
-  mountGoogle(next, 'signup'); wireEyes();
-  /* riders and business owners register in their own apps (Rider app / Merchant app), straight to the sign-up form */
-  const JOIN = { rider: ['bike', 'Deliver with ' + CAT.business.name, 'Earn from food deliveries in your town and choose when you work. Apply in the Rider app in a few short steps: your account, motorcycle and driver\'s license, area and payout account. We review it and email you once approved.', 'Create rider account', 'rider'],
-    biz: ['store', 'List your business', 'Stays, rentals, food or tours: create a Merchant Admin account, add your documents, payout account and first listings, then send it for approval. You manage bookings, orders and your team in the Merchant app.', 'Create business account', 'merchant'] };
-  document.querySelectorAll('[data-join]').forEach(b => b.onclick = () => { const k = b.dataset.join; if (k === 'biz') { location.href = appLink('merchant') + '#signup'; return; } document.querySelectorAll('[data-join]').forEach(x => x.classList.toggle('on', x === b));
-    $('#joinCust').hidden = k !== 'cust'; $('#joinOther').hidden = k === 'cust';
-    if (k !== 'cust') { const J = JOIN[k]; $('#joinOther').innerHTML = `<div class="joinbox"><div class="lmark">${ic(J[0], 30)}</div><h3>${esc(J[1])}</h3><p class="meta">${esc(J[2])}</p><a class="btn full mt" href="${esc(appLink(J[4]))}#signup">${esc(J[3])} ${ic('arrow', 16)}</a><p class="hint mt">Opens the ${J[4] === 'rider' ? 'Rider' : 'Merchant'} app. Already registered? <a href="${esc(appLink(J[4]))}">Log in there</a>.</p></div>`; } });
-  $('#toSignIn').onclick = () => openSignIn(next);
-  $('#suBtn').onclick = async () => {
-    $('#suErr').textContent = '';
-    const pre = { name: $('#suN').value.trim(), phone: $('#suP').value.trim() }, e = $('#suE').value.trim().toLowerCase(), pw = $('#suW').value;
-    if (pre.name.length < 2) { $('#suErr').textContent = 'Enter your full name.'; return; }
-    if (!validPhone(pre.phone)) { $('#suErr').textContent = 'Enter a valid PH mobile number (e.g. 0917 123 4567).'; return; }
-    if (!validEmail(e)) { $('#suErr').textContent = 'Enter a valid email address.'; return; }
-    if (pw.length < 8) { $('#suErr').textContent = 'Your password must be at least 8 characters.'; return; }
-    if (pw !== $('#suW2').value) { $('#suErr').textContent = 'The passwords do not match.'; return; }
-    if (!$('#suCon').checked) { $('#suErr').textContent = 'Please tick the box to allow us to collect and use your data, so we can create your account.'; return; }
-    loading(true, 'Creating your account…');
-    try { signedIn(await api('signUp', { email: e, password: pw, name: pre.name, consent: true }), next, pre, 'Welcome to Tara Romblon!'); }
-    catch (x) { loading(false); const m = x.message.replace(/^NO_PASSWORD: /, ''); $('#suErr').innerHTML = esc(m) + (/already/.test(m) ? ` <button class="link" onclick="${/NO_PASSWORD/.test(x.message) ? `openForgot(null,'${esc(e)}')">Set a password` : `openSignIn(null,'${esc(e)}')">Log in`}</button>` : ''); }
+  const up = mode === 'signup';
+  openSheet(`<div class="sbody auth"><p class="authstep">Step 1 of 2</p><h2>${up ? 'Book in a few taps' : 'Log in'}</h2><p class="meta" style="margin-top:4px">${up ? 'Sign up to book stays, rentals, food and things to do in Romblon.' : 'Welcome back. Continue with Google, or get a code by email.'}</p>
+    ${googleBlock(up ? 'signup' : '')}
+    ${window.GOOGLE_CLIENT ? '<div class="orline"><span>or use your email</span></div>' : ''}
+    <div id="auA"><div class="field"><label for="auE">Email</label><input type="email" id="auE" autocomplete="email" inputmode="email" placeholder="you@email.com" value="${esc(email || '')}"></div>
+      <p class="hint">We'll email you a 6-digit code. No password needed.</p>
+      <div id="auConBox"${up ? '' : ' hidden'}>${shortConsent('auCon')}</div>
+      <div class="err" id="auErr" role="alert"></div><button class="btn full mt" id="auSend">Send code</button></div>
+    <div id="auB" hidden><div class="field"><label for="auC">Code sent to <b id="auTo"></b></label><input id="auC" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" class="codein"></div>
+      <div class="err" id="auErr2" role="alert"></div><button class="btn full mt" id="auGo">Continue</button>
+      <p class="meta swap"><button class="link" type="button" id="auRe">Send a new code</button> · <button class="link" type="button" id="auChg">Use another email</button></p></div>
+    <p class="meta swap">${up ? 'Already have an account? <button class="link" type="button" id="auSwap">Log in</button>' : 'New here? <button class="link" type="button" id="auSwap">Create an account</button>'} · <button class="link" type="button" id="auPw">Log in with a password</button></p>
+    <p class="meta swap">Signing up to ride or to list a business? <button class="link" type="button" id="auJoin">Start here</button></p></div>`);
+  mountGoogle(next, up ? 'signup' : 'signin');
+  let mail = '';
+  const send = async () => {
+    const er = $('#auErr'); er.textContent = ''; mail = $('#auE').value.trim().toLowerCase();
+    if (!validEmail(mail)) { er.textContent = 'Enter a valid email address.'; return; }
+    if (!$('#auConBox').hidden && !$('#auCon').checked) { er.textContent = 'Please tick the box to allow us to collect and use your data, so we can create your account.'; return; }
+    loading(true, 'Sending your code…');
+    try { await api('sendOtp', { email: mail }); loading(false); $('#auA').hidden = true; $('#auB').hidden = false; $('#auTo').textContent = mail; $('#auC').value = ''; $('#auC').focus(); }
+    catch (x) { loading(false); er.textContent = x.message; }
   };
+  const verify = async () => {
+    const er = $('#auErr2'), c = $('#auC').value.replace(/\D/g, ''); er.textContent = '';
+    if (c.length !== 6) { er.textContent = 'Enter the 6-digit code from the email.'; return; }
+    if (!$('#auConBox').hidden && !$('#auCon').checked) { er.textContent = 'Please tick the box to allow us to collect and use your data.'; return; }
+    loading(true, 'Checking…');
+    try { const r = await api('verifyOtp', { email: mail, code: c, consent: !$('#auConBox').hidden && $('#auCon').checked }); signedIn(r, next, null, r.created ? 'Welcome to ' + (CAT.business.name || 'Tara Romblon') + '!' : ''); }
+    catch (x) { loading(false);
+      if (/^CONSENT/.test(x.message)) { const bx = $('#auConBox'); bx.hidden = false; $('#auB').insertBefore(bx, er); er.textContent = 'This email is new to us. Tick the box above, then tap Continue.'; return; }
+      er.textContent = x.message; }
+  };
+  $('#auSend').onclick = send; $('#auE').onkeydown = e => { if (e.key === 'Enter') send(); };
+  $('#auGo').onclick = verify; $('#auC').oninput = () => { if ($('#auC').value.replace(/\D/g, '').length === 6) verify(); };
+  $('#auRe').onclick = send; $('#auChg').onclick = () => { $('#auB').hidden = true; $('#auA').hidden = false; $('#auE').focus(); };
+  $('#auSwap').onclick = () => openAuth(next, up ? 'login' : 'signup', $('#auE').value.trim());
+  $('#auPw').onclick = () => openPwSignIn(next, $('#auE').value.trim().toLowerCase());
+  $('#auJoin').onclick = () => openPartnerJoin();
+}
+/* riders and business owners sign up in their own apps (Rider app / Merchant app) */
+function openPartnerJoin() {
+  const app = CAT.business.name || 'Tara Romblon';
+  openSheet(`<div class="sbody"><h2>Ride or list a business</h2><p class="meta" style="margin-top:4px">Riders and business owners have their own apps.</p>
+    <a class="joincard mt" href="${esc(appLink('rider'))}#signup">${ic('bike', 26)}<span><b>Deliver with ${esc(app)}</b><span class="meta">Earn from food deliveries in your town and choose when you work. Apply in the Rider app: your account, motorcycle and driver's license, area and payout account.</span></span>${ic('arrow', 18)}</a>
+    <a class="joincard mt" href="${esc(appLink('merchant'))}#signup">${ic('store', 26)}<span><b>List your business</b><span class="meta">Stays, rentals, food or tours: create a Merchant Admin account, add your documents and first listings, then send it for approval.</span></span>${ic('arrow', 18)}</a></div>`);
 }
 /* Forgot password / set a password for an older account: one-time code by email, then a new password */
 function openForgot(next, email) {
@@ -1295,7 +1315,7 @@ function openProfileSheet(next, pre) {
   if (p.name && p.phone && p.consent && next) { closeSheet(); return next(); }
   /* sign-up form values fill the blanks */
   const shown = Object.assign({}, p, { name: p.name || (pre && pre.name) || '', phone: p.phone || (pre && pre.phone) || '' });
-  openSheet(`<div class="sbody"><h2>${p.name || p.phone ? 'Your details' : 'Almost done'}</h2><p class="meta" style="margin-top:4px">We need these for your bookings and deliveries.</p>${profileFields(shown)}
+  openSheet(`<div class="sbody">${p.name || p.phone ? '' : '<p class="authstep">Step 2 of 2</p>'}<h2>${p.name || p.phone ? 'Your details' : 'Almost done'}</h2><p class="meta" style="margin-top:4px">We need these for your bookings and deliveries.</p>${profileFields(shown)}
     ${p.consent ? '' : consentBox('pfCon')}<div class="err" id="pfErr"></div><button class="btn navy full mt" id="pfBtn">Save and continue</button></div>`, { replace: true });
   $('#pfBtn').onclick = async () => { if (await saveProfileFromFields('#pfErr')) { closeSheet(); toast('Signed in as ' + session.profile.email); if (next) next(); else go('account'); } };
 }
@@ -1327,16 +1347,26 @@ function verifyGate(next, opt) {
   if (!SET().requireIdVerification || v === 'verified') return next();
   if (v === 'pending' && opt.request) return next();   /* requests can be sent while the ID is checked; the host approves once it is verified */
   if (v === 'pending') return openSheet(`<div class="sbody confirm"><div class="ok">${ic('clock', 34)}</div><h2>ID under review</h2><p class="meta" style="max-width:380px;margin:6px auto 0">Thanks for uploading your ID. Our team will verify it shortly, and we'll notify you in the app and by email. Your cart is saved.</p><button class="btn navy mt" onclick="closeSheet()">OK</button></div>`);
-  openSheet(`<div class="sbody"><h2>Verify your account</h2><p class="meta" style="margin-top:4px">Before your first stay or rental booking, please upload a valid government ID. This keeps bookings safe for guests and hosts. It is reviewed by Beyond Tech Solutions and kept private.</p>
+  openSheet(`<div class="sbody"><h2>Verify your ID</h2><p class="meta" style="margin-top:4px">Needed only to book a stay or rental. Most IDs are approved in seconds. It is reviewed by Beyond Tech Solutions and kept private.</p>
     ${v === 'rejected' ? `<div class="warn">Your previous ID could not be verified${session.profile.verify.note ? ': ' + esc(session.profile.verify.note) : ''}. Please upload a clearer photo.</div>` : ''}
-    <div class="field mt"><label>ID type</label><select id="idType">${Rules.ID_TYPES.map(t => `<option value="${t.k}">${esc(t.name)}</option>`).join('')}</select></div>
+    <div class="field mt"><label id="idTl">ID type</label><div class="idchips" role="radiogroup" aria-labelledby="idTl">${[['dl', "Driver's license"], ['philsys', 'PhilSys'], ['passport', 'Passport'], ['umid', 'UMID'], ['other', 'Other']].map(([k, t], i) => `<button type="button" role="radio" aria-checked="${!i}" class="${i ? '' : 'on'}" data-idk="${k}">${esc(t)}</button>`).join('')}</div>
+      <select id="idType" class="mt" hidden aria-label="Other ID type">${Rules.ID_TYPES.map(t => `<option value="${t.k}" ${t.k === 'dl' ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
     <div class="field mt"><label>ID number</label><input id="idNum" autocomplete="off" autocapitalize="characters"><span class="hint" id="idFmt"></span></div>
     <div class="row2"><div class="field mt" id="idExpBox"><label>Expiry date</label><input id="idExp" type="date" min="${today}"></div><div class="field mt" id="idCtyBox" style="display:none"><label>Issuing country</label><input id="idCty" placeholder="e.g. Japan"></div></div>
     ${uploadField('idUp', 'Photo of your ID', 'required', 'The whole ID, flat and readable. Your name must match your account name.')}
-    <p class="hint">IDs that match their official format and photo are approved in seconds. Others are checked by our team.</p><div class="err" id="idErr"></div><button class="btn full mt" id="idGo">Submit for verification</button></div>`);
+    <div class="idtips"><b>Tips for quick approval</b><ul><li>Whole card in frame, flat, no glare</li><li>Name matches your account</li><li>ID not expired</li></ul></div>
+    <div class="err" id="idErr" role="alert"></div><button class="btn full mt" id="idGo">Submit for verification</button>
+    <button class="link idskip" type="button" onclick="closeSheet()">Skip for now</button></div>`);
   wireUpload('idUp');
   const fmtShow = () => { const t = Rules.idType($('#idType').value), n = $('#idNum').value; $('#idNum').placeholder = 'e.g. ' + t.ex; $('#idExpBox').style.display = t.exp ? '' : 'none'; $('#idCtyBox').style.display = t.foreign ? '' : 'none';
     const e = n.trim() ? Rules.idFormatError(t.k, n, t.exp ? ($('#idExp').value || '2999-01-01') : '', today) : null; $('#idFmt').innerHTML = !n.trim() ? 'Format: ' + esc(t.ex) : e ? `<span class="bad">${esc(e)}</span>` : `<span class="okc">${ic('check', 12)} Format looks right</span>`; };
+  /* the four common IDs as chips; Other opens the full list */
+  $('#sheet').querySelectorAll('[data-idk]').forEach(b => b.onclick = () => {
+    $('#sheet').querySelectorAll('[data-idk]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+    const k = b.dataset.idk, sel = $('#idType'); sel.hidden = k !== 'other';
+    if (k !== 'other') sel.value = k; else if (['dl', 'philsys', 'passport', 'umid'].includes(sel.value)) sel.value = Rules.ID_TYPES.find(t => !['dl', 'philsys', 'passport', 'umid'].includes(t.k)).k;
+    sel.dispatchEvent(new Event('change')); if (k === 'other') sel.focus();
+  });
   ['idType', 'idNum', 'idExp', 'idCty'].forEach(id => { $('#' + id).addEventListener('input', () => { fmtShow(); $('#idErr').textContent = ''; }); $('#' + id).addEventListener('change', fmtShow); }); fmtShow();
   $('#idGo').onclick = async () => {
     const t = Rules.idType($('#idType').value), e = Rules.idFormatError(t.k, $('#idNum').value, t.exp ? $('#idExp').value : '', today);
