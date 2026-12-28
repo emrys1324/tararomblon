@@ -36,13 +36,13 @@ const CUST = 'ana.reyes@email.demo', SHOP = 'admin@baybayin.demo', SUPER = 'admi
   console.log('Vehicle window');
   await p.evaluate(() => openRide('nmax')); await p.waitForTimeout(600);
   ok(await p.isVisible('#kAvail .availno'), 'the window opens with "Booked during these times" at the top');
-  ok(!/₱/.test(await p.innerText('#kSum')) && await p.isDisabled('#kAdd'), 'no price and no request button for taken times');
+  ok(!/₱/.test(await p.innerText('#kSum')) && await p.isDisabled('#kNext'), 'no price and no Continue for taken times');
   await p.click('#kAvail .altbtn'); await p.waitForTimeout(400);
-  ok(await p.isVisible('#kAvail .avok') && /₱/.test(await p.innerText('#kSum')) && !(await p.isDisabled('#kAdd')), 'choosing the next free time shows the price and enables the request');
+  ok(await p.isVisible('#kAvail .avok') && /₱/.test(await p.innerText('#kSum')) && !(await p.isDisabled('#kNext')), 'choosing the next free time shows the price and enables the request');
   ok(await p.evaluate(() => !isBusy('rental', 'nmax', $('#kD').value + 'T' + $('#kT').value, $('#kRD').value + 'T' + $('#kRT').value)), 'the suggested time really is free');
-  ok(/Send request/.test(await p.innerText('#kAdd')) && await p.isVisible('#sheet .idnote'), 'ID being checked: the button says "Send request", with a note');
-  await p.click('#kAdd'); await p.waitForTimeout(600);
-  ok(/Request to book/.test(await p.innerText('#sheet h2')), 'ID being checked: the request goes ahead (no "ID under review" dead end)');
+  await p.click('#kNext'); await p.waitForTimeout(500); await p.click('#kNext2'); await p.waitForTimeout(600);
+  ok(/How do you want to pay/.test(await p.innerText('#sheet h2')) && /once your ID check is finished/.test(await p.innerText('#sheet .rbfree')), 'ID being checked: the request goes ahead to Pay (no "ID under review" dead end)');
+  ok(/Send request/.test(await p.innerText('#rqGo')), 'the last button says "Send request"');
   await p.keyboard.press('Escape');
 
   console.log('Stays: availability before price');

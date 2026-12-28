@@ -5,7 +5,7 @@ let cart = store('tr3_cart') || { booking: [], food: [] };
 /* rentals are requested one at a time (license check by the shop), so they no longer sit in the cart */
 if ((cart.booking || []).some(x => x.type === 'rental')) { cart.booking = cart.booking.filter(x => x.type !== 'rental'); store('tr3_cart', cart); window._rentCartMoved = true; }
 if (cart.food.length && !cart.foodBiz) cart.foodBiz = 'pahuway';
-const S = { town: (function () { try { return JSON.parse(localStorage.getItem('tr3_town')) || 'all'; } catch (e) { return 'all'; } })(), sIn: addDays(today, 1), sOut: addDays(today, 3), guests: 2, rD: addDays(today, 1), rT: '09:00', rRD: addDays(today, 3), rRT: '09:00', cat: 'all', store: null, geo: null };
+const S = { town: (function () { try { return JSON.parse(localStorage.getItem('tr3_town')) || 'all'; } catch (e) { return 'all'; } })(), sIn: addDays(today, 1), sOut: addDays(today, 3), guests: 2, rD: addDays(today, 1), rT: '09:00', rRD: addDays(today, 3), rRT: '09:00', rF: 'all', cat: 'all', store: null, geo: null };
 const storeOf = id => Pricing.store(CAT, id);
 const cartStore = () => storeOf(cart.foodBiz) || Pricing.stores(CAT)[0];
 let currentView = 'home';
@@ -326,11 +326,13 @@ function staySearchDates(done) {
 }
 /* Rentals page search: pick-up and return dates on the two-tap calendar (same-day return allowed) */
 function rideSearchDates(done) {
-  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} When do you need a ride?</h2><p class="meta" style="margin-top:4px">Tap your pick-up date, then your return date (tap the same date twice for a same-day return). Choose the times on the Rentals page.</p><div class="rpick" id="rsPick"></div><button class="btn full mt" id="rsDone">Show rentals</button></div>`);
+  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} When do you need it?</h2><p class="meta" style="margin-top:4px">Tap your pick-up date, then your return date (tap the same date twice for a same-day return).</p><div class="rpick" id="rsPick"></div>
+    <div class="row2 mt"><div class="field"><label for="rsT">Pick-up time</label><select id="rsT">${timeOpts(S.rT)}</select></div><div class="field"><label for="rsRT">Return time</label><select id="rsRT">${timeOpts(S.rRT)}</select></div></div>
+    <button class="btn full mt" id="rsDone">Show vehicles</button></div>`);
   let a = S.rD, b = S.rRD;
-  const apply = () => { S.rD = a; S.rRD = b; closeSheet(); done(); renderRides(); };
+  const apply = () => { S.rD = a; S.rRD = b; S.rT = $('#rsT').value; S.rRT = $('#rsRT').value; closeSheet(); done(); renderRides(); };
   rangePicker($('#rsPick'), { from: a, to: b, labels: ['Pick-up', 'Return'], sameDay: true, inclusive: true, busy: () => false, noKey: true,
-    onChange: (x, y) => { a = x; b = y; $('#rsDone').disabled = !(x && y); if (x && y) setTimeout(() => { if (a === x && b === y && $('#rsPick')) apply(); }, 450); } });
+    onChange: (x, y) => { a = x; b = y; $('#rsDone').disabled = !(x && y); } });
   $('#rsDone').onclick = () => { if (a && b) apply(); };
 }
 function openStay(id) {
@@ -445,12 +447,40 @@ function rentGateHtml(compact, kind) {
   if (v === 'pending') return `<div class="rgate wait"><div class="rghead">${ic('clock', 20)}<div><b>ID check in progress</b><span>${tour ? "You can book once it is approved. We'll notify you in the app and by email." : `You can send ${stay ? 'booking requests' : 'requests'} now${stay ? '; instant booking opens once it is approved' : ''}. Nothing is charged until it's approved.`}</span></div></div></div>`;
   return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to ${what}</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that match are approved in seconds.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();${redo}})">${ic('upload', 15)} Upload my ID</button></div></div>`;
 }
+const rideDays = () => { const h = (Date.parse(rEnd()) - Date.parse(rStart())) / 36e5; if (!(h > 0)) return 'choose times'; const d = Math.floor(h / 24), r = Math.round(h - d * 24); return [d ? d + ' day' + (d > 1 ? 's' : '') : '', r ? r + ' hr' + (r > 1 ? 's' : '') : ''].filter(Boolean).join(' '); };
+const dayName = d => new Date(d + 'T12:00').toLocaleDateString('en-PH', { weekday: 'short' });
+const ccOf = u => { const m = /(\d{2,4})/.exec(String(u.engine || '')); return m ? +m[1] : 0; };
+function rideFilters(all) {
+  const F = [{ k: 'all', label: 'All', test: () => true }, { k: 'free', label: 'Available only', test: x => Avail.ride(x.id, rStart(), rEnd()).free }];
+  const types = [...new Set(all.map(u => u.vtype).filter(Boolean))];
+  if (types.length > 1) types.forEach(t => F.push({ k: 'type:' + t, label: t + 's', test: x => x.vtype === t }));
+  const cc = all.map(ccOf).filter(Boolean), small = cc.filter(c => c <= 125).length, big = cc.filter(c => c > 125).length;
+  if (small && big) F.push({ k: 'cc:s', label: 'Up to 125cc', test: x => ccOf(x) && ccOf(x) <= 125 }, { k: 'cc:b', label: 'Over 125cc', test: x => ccOf(x) > 125 });
+  return F;
+}
+/* rentals list: one row per vehicle; status under the photo, price on one line, the total for the chosen times */
+function rideRow(u, showShop) {
+  const free = Avail.ride(u.id, rStart(), rEnd()).free, nx = free ? null : Avail.rideNext(u.id, rStart(), rEnd());
+  const q = Pricing.rental(CAT, { itemId: u.id, start: rStart(), end: rEnd(), helmets: 1, quote: true }), day = Pricing.off(u.dailyRate, Pricing.promo(u));
+  return `<button class="card vrow${free ? '' : ' booked'}" onclick="openRide('${esc(u.id)}')"><div class="vimg">${u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride')}</div><div class="vb">
+    <span class="st ${free ? 'ok' : 'off'}">${free ? ic('check', 12) + ' Available' : 'Booked for these times'}</span>
+    <h3>${esc(u.name)}</h3>${vehSpecs(u) ? `<span class="meta">${esc(vehSpecs(u))}</span>` : ''}${showShop ? `<span class="meta">${bizTag(u.bizId || 'baybayin')} · ${esc(townOf(u))}</span>` : ''}
+    <span class="vp">${free && q.ok ? `<b>${peso(Pricing.off(q.base + q.extra, Pricing.promo(u)))}</b> total<span class="meta">${peso(day)}/day</span>` : `<b>${peso(day)}</b> / day`}</span>
+    ${free ? '' : `<span class="nextfree">${nx ? 'Free from ' + esc(fmtDT(nx.start)) + ' →' : 'Not free in the next few weeks'}</span>`}</div></button>`;
+}
 function renderRides() {
   if (currentView === 'rentals') syncUrl();   /* keep the address in step with the search */
   if (!myGeo()) geoQuiet(() => renderAll());
-  const list = byNearest(CAT.rentals.units.filter(u => u.active && inTown(townOf(u))), rideGeo);
+  const all = byNearest(CAT.rentals.units.filter(u => u.active && inTown(townOf(u))), rideGeo);
   if ($('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
-  $('#ridesGrid').innerHTML = availGroups(list, x => Avail.ride(x.id, rStart(), rEnd()).free, x => rideCard(x), 'Booked for these times') || emptyTown('vehicle rentals');
+  if (window._showRideDates && $('#rSum')) window._showRideDates();
+  /* filter chips come from the vehicles on offer: types, engine sizes, and "available only" */
+  const free = x => Avail.ride(x.id, rStart(), rEnd()).free, F = rideFilters(all); if (!F.some(f => f.k === S.rF)) S.rF = 'all';
+  const list = all.filter(F.find(f => f.k === S.rF).test);
+  if ($('#rFilt')) { $('#rFilt').innerHTML = all.length > 1 ? F.map(f => `<button type="button" class="chip${f.k === S.rF ? ' on' : ''}" aria-pressed="${f.k === S.rF}" data-rf="${esc(f.k)}">${esc(f.label)}</button>`).join('') : ''; $('#rFilt').querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { S.rF = b.dataset.rf; renderRides(); }); }
+  const shops = [...new Set(all.map(u => u.bizId || 'baybayin'))], one = shops.length === 1;
+  if ($('#rShop')) $('#rShop').innerHTML = one && all.length ? `${ic('store', 16)} All from <b>${esc(bizName(shops[0]))}</b>${(sp => sp && sp.pickup ? ' · pick-up at ' + esc(sp.pickup) : '')(Pricing.rentalSpots(CAT, shops[0]))}` : '';
+  $('#ridesGrid').innerHTML = availGroups(list, free, x => rideRow(x, !one), 'Booked for these times') || (all.length ? '<div class="empty" style="grid-column:1/-1">No vehicles match this filter. <button class="link" type="button" onclick="S.rF=\'all\';renderRides()">Show all</button></div>' : emptyTown('vehicle rentals'));
   $('#homeRides').innerHTML = list.map(x => rideCard(x, true)).join('') || emptyTown('vehicle rentals');
   setTxt('#hRides', list.length ? list.length + (list.length === 1 ? ' vehicle' : ' vehicles') + ' · from ' + peso(Math.min(...list.map(u => u.dailyRate))) + '/day' : '');
 }
@@ -458,58 +488,110 @@ function renderRides() {
 function rideTimes(u, k) { const w = Pricing.rentalWin(u)[k]; if (!w) return TIMES; const a = []; for (let h = 0; h < 24; h++) ['00', '30'].forEach(m => { const t = pad(h) + ':' + m; if (t >= w[0] && t <= w[1]) a.push(t); }); return a.length ? a : TIMES; }
 const rideTimeOpts = (u, k, sel) => { const L = rideTimes(u, k), v = L.includes(sel) ? sel : (L.find(t => t >= sel) || L[L.length - 1]); return L.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join(''); };
 const rideWinNote = u => { const W = Pricing.rentalWin(u); return W.pick || W.ret ? `<p class="meta rwin">${ic('clock', 14)} ${[W.pick && 'Pick-up ' + fmtT(W.pick[0]) + '–' + fmtT(W.pick[1]), W.ret && 'Return ' + fmtT(W.ret[0]) + '–' + fmtT(W.ret[1])].filter(Boolean).join(' · ')}</p>` : ''; };
+/* ===== Rental booking in 3 steps: Dates → Details → Pay =====
+   Each step is its own window (phone Back returns to the previous step); RB keeps the choices. */
+let RB = null;
+const rbSteps = n => `<ol class="rbsteps" aria-label="Booking steps">${['Dates', 'Details', 'Pay'].map((t, i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}"${i + 1 === n ? ' aria-current="step"' : ''}><span class="d" aria-hidden="true">${i + 1 < n ? ic('check', 13) : i + 1}</span>${t}</li>`).join('')}</ol>`;
+const rbLine = () => ({ type: 'rental', itemId: RB.id, start: RB.d + 'T' + RB.t, end: RB.rd + 'T' + RB.rt, helmets: RB.h });
+const rbLen = q => q.days + ' day' + (q.days > 1 ? 's' : '') + (q.extraHours ? ' ' + q.extraHours + ' hr' + (q.extraHours > 1 ? 's' : '') : '');
+const rbFoot = (tot, sub, btnId, label) => `<div class="rbfoot"><div class="tot"><b id="${btnId}Tot">${tot}</b><span id="${btnId}Sub">${sub}</span></div><button class="btn" type="button" id="${btnId}">${label}</button></div>`;
 function openRide(id) {
-  const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals, spot = Pricing.rentalSpots(CAT, u.bizId || 'baybayin');
-  openSheet(`<div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride'))}</div><div class="sbody">
+  const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals;
+  RB = { id, d: S.rD, t: S.rT, rd: S.rRD, rt: S.rRT, h: Math.min(Math.max(1, +R.includedHelmets || 1), +R.maxHelmets || 1), msg: '' };
+  if (noHelmet(u)) RB.h = 1;
+  openSheet(`<div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride'))}</div><div class="sbody">${rbSteps(1)}
     <span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${esc(u.name)}</h2><div id="kAvail" class="availbox" role="status" aria-live="polite"></div>${vehSpecs(u) ? `<p class="meta">${esc(vehSpecs(u))}</p>` : ''}<p class="meta">${esc(u.desc)}</p>${u.includes ? `<p class="meta">${ic('check', 14)} Included: ${esc(u.includes)}</p>` : ''}
-    <div class="sum" style="margin-top:10px"><div class="l"><span>Daily rate (per 24 hours)</span><span>${peso(u.dailyRate)}</span></div><div class="l"><span>Each extra hour</span><span>${peso(u.hourlyRate)}</span></div><div class="l"><span>Security deposit (refundable)</span><span>${peso(u.deposit)}</span></div></div>
-    <input type="hidden" id="kD" value="${S.rD}"><input type="hidden" id="kRD" value="${S.rRD}">
+    <p class="meta rbrates">${peso(u.dailyRate)} per 24 hours · ${peso(u.hourlyRate)} each extra hour${u.deposit ? ' · ' + peso(u.deposit) + ' refundable deposit' : ''}</p>
+    <input type="hidden" id="kD" value="${RB.d}"><input type="hidden" id="kRD" value="${RB.rd}">
     <div class="rpick" id="kPick"></div>
-    <div class="row2 mt"><div class="field"><label>Pick-up time</label><select id="kT">${rideTimeOpts(u, 'pick', S.rT)}</select></div><div class="field"><label>Return time</label><select id="kRT">${rideTimeOpts(u, 'ret', S.rRT)}</select></div></div>${rideWinNote(u)}
-    <div class="field mt" ${noHelmet(u) ? 'style="display:none"' : ''}><label>Helmets needed</label><select id="kH">${Array.from({ length: R.maxHelmets }, (_, i) => `<option value="${i + 1}">${i + 1} helmet${i ? 's' : ''}${i + 1 > R.includedHelmets && R.extraHelmetFee ? ' (+' + peso(R.extraHelmetFee * (i + 1 - R.includedHelmets)) + ')' : ''}</option>`).join('')}</select></div>
-    <div class="sum mt rspots"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}${spot.pickupAt ? `<a href="${mapsUrl(spot.pickupAt.lat, spot.pickupAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}${spot.retAt ? `<a href="${mapsUrl(spot.retAt.lat, spot.retAt.lng)}" target="_blank" rel="noopener">View on Google Maps</a>` : ''}</b></div></div>
-    ${(() => { const zb = bizRec(u.bizId || 'baybayin') || {}, g = spot.pickupAt || zb.storeAt; return g ? `<h3 class="loch">${ic('pin', 17)} Pick-up location</h3>` + locMap(g, { addr: spot.pickupAt ? spot.pickup : zb.address || spot.pickup, title: 'Pick-up location' }) : zb.address ? `<p class="locaddr mt">${ic('pin', 15)} <span>Shop: ${esc(zb.address)}</span></p>` : ''; })()}
-    <div class="sum" id="kSum"></div><div id="kPlan"></div><div class="err" id="kErr"></div>
-    ${rentGateHtml(true)}
-    <div class="field mt"><label>Message to the shop (optional)</label><textarea id="kMsg" rows="2" maxlength="500" placeholder="Pick-up time changes, questions"></textarea></div>
-    <button class="btn full mt" id="kAdd">${ic('chat', 16)} ${reqLabel()}</button>${idNote('shop')}
-    <p class="note"><b>No charge until approved.</b> Next you'll upload your driver's license. The shop checks it and answers within 24 hours; you choose to pay part or the full amount online, or cash at the shop (within 1 hour after they approve), and pay only after they approve. The security deposit is paid in the store at pick-up.</p>
-    <p class="note">Charged per 24 hours from pick-up (minimum 1 day). Time beyond each full 24 hours is charged per started hour${R.capExtraHoursAtDailyRate ? ', up to one extra day' : ''}${R.graceMinutes ? `, after a ${R.graceMinutes}-minute grace period` : ''}.</p></div>`);
-  const line = () => ({ itemId: id, start: $('#kD').value + 'T' + $('#kT').value, end: $('#kRD').value + 'T' + $('#kRT').value, helmets: +$('#kH').value });
+    <div class="row2 mt"><div class="field"><label for="kT">Pick-up time</label><select id="kT">${rideTimeOpts(u, 'pick', RB.t)}</select></div><div class="field"><label for="kRT">Return time</label><select id="kRT">${rideTimeOpts(u, 'ret', RB.rt)}</select></div></div>${rideWinNote(u)}
+    <div class="sum mt" id="kSum"></div><div class="err" id="kErr"></div>
+    <p class="note">Charged per 24 hours from pick-up (minimum 1 day). Time beyond each full 24 hours is charged per started hour${R.capExtraHoursAtDailyRate ? ', up to one extra day' : ''}${R.graceMinutes ? `, after a ${R.graceMinutes}-minute grace period` : ''}.</p>
+    ${rbFoot('', '', 'kNext', 'Continue')}</div>`);
+  const read = () => { RB.d = $('#kD').value; RB.rd = $('#kRD').value; RB.t = $('#kT').value; RB.rt = $('#kRT').value; };
   const calc = () => {
-    const l = line(), q = Pricing.rental(CAT, l);
+    read(); const l = rbLine(), q = Pricing.rental(CAT, l);
     const taken = !q.error && !Avail.ride(id, l.start, l.end).free, err = q.error || '';
-    $('#kErr').textContent = err; $('#kAdd').disabled = !!err || taken;
+    $('#kErr').textContent = err; $('#kNext').disabled = !!err || taken;
     /* availability first: taken times show the next free slot, and no price */
     const nx = taken ? Avail.rideNext(id, l.start, l.end) : null;
     $('#kAvail').innerHTML = taken ? `<div class="availno"><b>Booked during these times</b> <span>(${esc(fmtDT(l.start))} → ${esc(fmtDT(l.end))})</span>${nx ? `<p>Next free for the same length:</p><div class="altrow"><button type="button" class="altbtn" data-nx="${nx.start}|${nx.end}">${esc(fmtDT(nx.start))} → ${esc(fmtDT(nx.end))}</button></div>` : '<p>Not free in the next few weeks. Try other dates or another vehicle.</p>'}</div>` : !q.error ? `<span class="avok">${ic('check', 14)} Available for your times</span>` : '';
     const nb = $('#kAvail').querySelector('[data-nx]'); if (nb) nb.onclick = () => { const [x, y] = nb.dataset.nx.split('|'); $('#kD').value = x.slice(0, 10); $('#kRD').value = y.slice(0, 10); pickr(); setT('#kT', x.slice(11)); setT('#kRT', y.slice(11)); calc(); };
-    if (taken) { $('#kSum').innerHTML = '<div class="l">Choose free times to see the price.</div>'; $('#kPlan').innerHTML = ''; return; }
-    if (q.error) { $('#kSum').innerHTML = '<div class="l">Choose pick-up and return</div>'; $('#kPlan').innerHTML = ''; return; }
-    const plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, q.deposit, CAT); if (!plans.some(x => x.id === S.rPlan)) S.rPlan = plans[0].id;
-    $('#kSum').innerHTML = `<div class="l"><span>${fmtDT(q.start)} → ${fmtDT(q.end)}</span></div>
-      <div class="l"><span>${peso(q.dailyRate)} × ${q.days} day${q.days > 1 ? 's' : ''}</span><span>${peso(q.base)}</span></div>
+    if (taken || q.error) { $('#kSum').innerHTML = `<div class="l">${taken ? 'Choose free times to see the price.' : 'Choose pick-up and return'}</div>`; $('#kNextTot').textContent = ''; $('#kNextSub').textContent = taken ? 'Booked for these times' : ''; return; }
+    $('#kSum').innerHTML = `<div class="l"><span>${peso(q.dailyRate)} × ${q.days} day${q.days > 1 ? 's' : ''}</span><span>${peso(q.base)}</span></div>
       ${q.extraHours ? `<div class="l"><span>${q.extraHours} extra hour${q.extraHours > 1 ? 's' : ''} × ${peso(q.hourlyRate)}${q.capped ? ' (capped at 1 day)' : ''}</span><span>${peso(q.extra)}</span></div>` : ''}
-      ${q.helmetFee ? `<div class="l"><span>Extra helmet${q.helmets - R.includedHelmets > 1 ? 's' : ''}</span><span>${peso(q.helmetFee)}</span></div>` : ''}
       ${q.locFee ? `<div class="l"><span>Delivery / pick-up location fee</span><span>${peso(q.locFee)}</span></div>` : ''}
-      <div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div>
-      ${q.deposit ? `<div class="l"><span>Security deposit (refundable when the unit is returned in good condition)</span><span>${peso(q.deposit)}</span></div>` : ''}`;
-    $('#kPlan').innerHTML = `<h3 class="ck">How would you like to pay?</h3><p class="hint" style="margin:-4px 0 6px">You pay after the shop approves your request.</p>
-      ${q.deposit ? `<p class="hint" style="margin:-2px 0 6px">${ic('info', 13)} The ${peso(q.deposit)} security deposit is paid in the store at pick-up and refunded when the unit is returned in good condition.</p>` : ''}
-      <div class="opts one rplans">${plans.map(x => `<label><input type="radio" name="rplan" value="${x.id}" ${x.id === S.rPlan ? 'checked' : ''}><span class="rpl"><b>${esc(x.label)}</b><span>${x.cash ? `Nothing online · pay ${peso(x.later)} cash at the shop within 1 hour after the shop approves, or the request is cancelled automatically` : `Pay ${peso(x.now)} now${x.later ? ` · ${peso(x.later)} at pick-up` : ' · nothing more for the rental at pick-up'}`}</span></span></label>`).join('')}</div>`;
+      <div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div>${q.deposit ? `<div class="l"><span>Refundable deposit, paid at pick-up</span><span>${peso(q.deposit)}</span></div>` : ''}`;
+    $('#kNextTot').textContent = peso(q.total); $('#kNextSub').textContent = rbLen(q) + (q.deposit ? ' · ' + peso(q.deposit) + ' deposit at pick-up' : '');
   };
-  $('#kPlan').addEventListener('change', e => { if (e.target.name === 'rplan') S.rPlan = e.target.value; });
-  $('#sheet').querySelectorAll('input,select').forEach(el => el.addEventListener('change', calc));
+  $('#sheet').querySelectorAll('select').forEach(el => el.addEventListener('change', calc));
   /* a day is "booked" on the calendar only when the vehicle is taken the whole day; partly booked days are checked against the chosen times */
   const fullDay = d => BUSY.some(x => x.type === 'rental' && x.itemId === id && x.start <= d + 'T00:00' && x.end >= addDays(d, 1) + 'T00:00');
   const pickr = () => rangePicker($('#kPick'), { from: $('#kD').value, to: $('#kRD').value, labels: ['Pick-up', 'Return'], sameDay: true, inclusive: true, busy: fullDay,
     onChange: (a, b) => { $('#kD').value = a || ''; $('#kRD').value = b || ''; calc(); } });
   const setT = (sel, t) => { const el = $(sel); if (![...el.options].some(o => o.value === t)) el.insertAdjacentHTML('beforeend', `<option value="${t}">${fmtT(t)}</option>`); el.value = t; };
   pickr(); calc();
-  $('#kAdd').onclick = () => {
-    const l = { type: 'rental', ...line() }, msg = $('#kMsg').value.trim();
-    S.rD = $('#kD').value; S.rT = $('#kT').value; S.rRD = $('#kRD').value; S.rRT = $('#kRT').value;
-    requireSignIn(() => verifyGate(() => requestRental(u, l, msg), { request: true }));
+  $('#kNext').onclick = () => { read(); S.rD = RB.d; S.rT = RB.t; S.rRD = RB.rd; S.rRT = RB.rt; rideDetails(u); };
+}
+/* step 2: helmets, where to pick up and return, a note to the shop */
+function rideDetails(u) {
+  const R = CAT.rentals, spot = Pricing.rentalSpots(CAT, u.bizId || 'baybayin'), zb = bizRec(u.bizId || 'baybayin') || {}, W = Pricing.rentalWin(u);
+  const maxH = Math.max(1, +R.maxHelmets || 1), incH = +R.includedHelmets || 0;
+  openSheet(`<div class="sbody">${rbSteps(2)}<h2>${esc(u.name)}</h2>
+    <button type="button" class="dsum mt" id="kChg">${ic('cal', 20)}<span><b>${esc(fmtDT(rbLine().start))} → ${esc(fmtDT(rbLine().end))}</b><span class="meta" id="kLen"></span></span><span class="link">Change</span></button>
+    ${noHelmet(u) ? '' : `<div class="field mt"><label id="kHl">Helmets</label><div class="rbrow"><div class="stepper" role="group" aria-labelledby="kHl"><button type="button" id="kHm" aria-label="Fewer helmets">${ic('minus', 18)}</button><b id="kHn" aria-live="polite">${RB.h}</b><button type="button" id="kHp" aria-label="More helmets">${ic('plus', 18)}</button></div><span class="meta">${incH ? incH + ' included · ' : ''}up to ${maxH}${R.extraHelmetFee ? ' · extra ' + peso(R.extraHelmetFee) + ' each' : ' · no extra charge'}</span></div></div>`}
+    <div class="field mt"><label>Pick-up and return</label></div>
+    ${(() => { const g = spot.pickupAt || zb.storeAt; return g ? locMap(g, { addr: spot.pickupAt ? spot.pickup : zb.address || spot.pickup, title: 'Pick-up location' }) : ''; })()}
+    <div class="sum rspots"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}${spot.pickupAt ? `<a href="${mapsUrl(spot.pickupAt.lat, spot.pickupAt.lng)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}${spot.retAt ? `<a href="${mapsUrl(spot.retAt.lat, spot.retAt.lng)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}</b></div></div>
+    ${W.pick || W.ret ? rideWinNote(u) : ''}
+    <div class="field mt"><label for="kMsg">Note to the shop <span class="meta">(optional)</span></label><textarea id="kMsg" rows="2" maxlength="500" placeholder="e.g. arriving on the 8 AM boat">${esc(RB.msg)}</textarea></div>
+    ${rbFoot('', '', 'kNext2', 'Continue')}</div>`);
+  const calc = () => {
+    const q = Pricing.rental(CAT, rbLine()); if (q.error) return;
+    $('#kLen').textContent = rbLen(q); $('#kNext2Tot').textContent = peso(q.total);
+    $('#kNext2Sub').textContent = (q.helmetFee ? 'incl. ' + peso(q.helmetFee) + ' helmets · ' : '') + (q.deposit ? peso(q.deposit) + ' deposit at pick-up' : rbLen(q));
+    if ($('#kHn')) { $('#kHn').textContent = RB.h; $('#kHm').disabled = RB.h <= 1; $('#kHp').disabled = RB.h >= maxH; }
+  };
+  if ($('#kHm')) { $('#kHm').onclick = () => { RB.h = Math.max(1, RB.h - 1); calc(); }; $('#kHp').onclick = () => { RB.h = Math.min(maxH, RB.h + 1); calc(); }; }
+  $('#kMsg').addEventListener('input', () => { RB.msg = $('#kMsg').value; });
+  $('#kChg').onclick = () => navBack(() => openRide(u.id));
+  calc();
+  $('#kNext2').onclick = () => { RB.msg = $('#kMsg').value.trim(); requireSignIn(() => verifyGate(() => ridePay(u), { request: true })); };
+}
+/* step 3: how to pay (after approval), driver's license, terms, then send the request */
+function ridePay(u) {
+  const l = rbLine(), q = Pricing.rental(CAT, l), terms = CAT.business.rentalTerms || '', plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, q.deposit, CAT);
+  if (!plans.some(x => x.id === S.rPlan)) S.rPlan = plans[0].id;
+  const amt = x => x.cash ? peso(0) + ' now' : peso(x.now);
+  const sub = x => x.cash ? `Pay ${peso(x.later)} at the shop within 1 hour after they approve` : x.later ? `${peso(x.now)} online, ${peso(x.later)} at pick-up` : 'Nothing more to pay at pick-up';
+  const label = x => x.cash ? 'Cash at pick-up' : x.later ? x.label + ' after approval' : 'Pay in full after approval';
+  openSheet(`<div class="sbody">${rbSteps(3)}<h2>How do you want to pay?</h2>
+    <div class="note ok rbfree">${ic('shield', 18)}<span><b>No charge until approved.</b> ${esc(bizName(u.bizId || 'baybayin'))} confirms within 24 hours${idState() === 'pending' ? ', once your ID check is finished' : ''}. Then you pay.</span></div>
+    <p class="meta mt">${esc(u.name)} · ${esc(fmtDT(q.start))} → ${esc(fmtDT(q.end))} · ${rbLen(q)}${RB.h > 1 ? ' · ' + RB.h + ' helmets' : ''}</p>
+    <div class="rbplans" role="radiogroup" aria-label="Payment plan">${plans.map(x => `<label class="rbplan${x.id === S.rPlan ? ' on' : ''}"><input type="radio" name="rplan" value="${x.id}" ${x.id === S.rPlan ? 'checked' : ''}><span class="rb"><b>${esc(label(x))}</b><span class="meta">${esc(sub(x))}</span></span><b class="amt">${amt(x)}</b></label>`).join('')}</div>
+    <p class="meta mt">Online payments use GCash, QR Ph or ShopeePay.${q.deposit ? ' The ' + peso(q.deposit) + ' refundable deposit is paid at the shop at pick-up.' : ''}</p>
+    <h3 class="ck">Driver's license</h3>
+    ${uploadField('licUp', "Photo of your valid driver's license", 'required', 'The front of the license, flat and readable, with motorcycle restriction for scooters. Only the shop and Tara Romblon can see it.')}
+    ${terms ? `<details class="rbterms mt"><summary>Rental Terms and Conditions</summary><div class="policy termsbox">${esc(terms)}</div></details><label class="check"><input type="checkbox" id="rqTerms"><span>I have read and accept the Rental Terms and Conditions.</span></label>` : ''}
+    <details class="rbterms mt"><summary>Cancellation & refund policy</summary><div class="policy">${esc(CAT.business.refundPolicy)}</div></details>
+    <label class="check"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
+    <h3 class="ck">Renter</h3>${accountLine(session.profile)}
+    <div class="err" id="rqErr" role="alert"></div>
+    ${rbFoot('', '₱0 charged now', 'rqGo', 'Send request')}</div>`);
+  wireUpload('licUp');
+  const foot = () => { const pl = plans.find(x => x.id === S.rPlan) || plans[0]; $('#rqGoTot').textContent = pl.cash ? peso(pl.later) + ' cash at the shop' : peso(pl.now) + ' after approval'; $('#sheet').querySelectorAll('.rbplan').forEach(el => el.classList.toggle('on', el.querySelector('input').checked)); };
+  $('#sheet').querySelector('.rbplans').addEventListener('change', e => { if (e.target.name === 'rplan') { S.rPlan = e.target.value; foot(); } });
+  foot();
+  $('#rqGo').onclick = async () => {
+    const er = $('#rqErr'), pl = plans.find(x => x.id === S.rPlan) || plans[0]; er.textContent = '';
+    if (!UP.licUp) return (er.textContent = "Please add a photo of your driver's license.");
+    if (terms && !$('#rqTerms').checked) return (er.textContent = 'Please accept the Rental Terms and Conditions.');
+    if (!$('#rqAgree').checked) return (er.textContent = 'Please agree to the cancellation & refund policy.');
+    loading(true, 'Sending your request…');
+    try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: RB.msg, agree: true, payMethod: pl.cash ? 'pickup' : 'online', payPlan: pl.id, licensePhoto: UP.licUp, rentalTerms: terms ? { at: new Date().toISOString(), text: terms } : null }); loading(false); refreshAvailability();
+      openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(u.bizId || 'baybayin'))} will check your driver's license and answer within 24 hours${idState() === 'pending' ? ', once your ID check is finished' : ''}. Nothing is charged until they approve. ${pl.cash ? 'Then you have 1 hour to pay ' + peso(pl.later) + ' cash at the shop, or the request is cancelled automatically.' : "Then you'll get a link to pay " + peso(pl.now) + ' with HitPay (GCash, QR Ph or ShopeePay).'} Bring the same license and a valid ID at pick-up.</p>
+        <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
+    catch (x) { loading(false); er.textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
   };
 }
 /* the shop returned a rental request: send a new driver's license photo */
@@ -521,31 +603,6 @@ function resubmitLicense(ref) {
   wireUpload('licUp2');
   $('#rlGo').onclick = async () => { if (!UP.licUp2) return ($('#rlErr').textContent = "Please add a photo of your driver's license.");
     loading(true, 'Sending…'); try { await api('custResubmitLicense', { token: session.token, ref, licensePhoto: UP.licUp2 }); loading(false); closeSheet(); toast('New photo sent to the shop'); renderOrders(); } catch (x) { loading(false); $('#rlErr').textContent = x.message; } };
-}
-/* rentals: the customer uploads their driver's license and sends a request; the shop approves, then the customer pays */
-function requestRental(u, l, msg) {
-  const q = Pricing.rental(CAT, l), terms = CAT.business.rentalTerms || '', plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, q.deposit, CAT), pl = plans.find(x => x.id === S.rPlan) || plans[0];
-  openSheet(`<div class="sbody"><span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${ic('chat', 22)} Request to book</h2><p class="meta" style="margin-top:4px">${esc(u.name)} · ${fmtDT(q.start)} → ${fmtDT(q.end)}</p>
-    <div class="sum"><div class="l t"><span>Rental total</span><span>${peso(q.total)}</span></div>${q.deposit ? `<div class="l"><span>Security deposit (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}${pl.cash ? `<div class="l due"><span>Cash on pickup · pay at the shop within 1 hour after approval</span><span>${peso(pl.later)}</span></div>` : `<div class="l due"><span>You pay after approval · ${esc(pl.label)}</span><span>${peso(pl.now)}</span></div>${pl.later ? `<div class="l"><span>Balance at pick-up</span><span>${peso(pl.later)}</span></div>` : ''}`}${q.deposit ? `<div class="l"><span>Security deposit at pick-up, in store (refundable)</span><span>${peso(q.deposit)}</span></div>` : ''}</div>
-    <h3 class="ck">Customer</h3>${accountLine(session.profile)}
-    ${uploadField('licUp', "Photo of your valid driver's license", 'required', 'The front of the license, flat and readable, with motorcycle restriction for scooters. Only the shop and Tara Romblon can see it.')}
-    ${msg ? `<div class="field mt"><label>Your message</label><div class="policy">${esc(msg)}</div></div>` : ''}
-    ${terms ? `<div class="field mt"><label>Rental Terms and Conditions</label></div><div class="policy termsbox">${esc(terms)}</div><label class="check"><input type="checkbox" id="rqTerms"><span>I have read and accept the Rental Terms and Conditions.</span></label>` : ''}
-    <div class="field mt"><label>Cancellation & refund policy</label></div><div class="policy">${esc(CAT.business.refundPolicy)}</div>
-    <label class="check mt"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
-    <div class="err" id="rqErr"></div><button class="btn full mt" id="rqGo">Send request</button>
-    <p class="note">${pl.cash ? `Nothing is charged now. The shop has 24 hours to answer. Once they approve, you have <b>1 hour</b> to go to the shop and pay ${peso(pl.later)} in cash; if it is not paid by then, the request is cancelled automatically.` : 'Nothing is charged now. The shop has 24 hours to answer; then you have 24 hours to pay with HitPay (GCash, QR Ph or ShopeePay).'} Bring the same license and a valid ID at pick-up.</p></div>`);
-  wireUpload('licUp');
-  $('#rqGo').onclick = async () => { const er = $('#rqErr'); er.textContent = '';
-    if (!UP.licUp) return (er.textContent = "Please add a photo of your driver's license.");
-    if (terms && !$('#rqTerms').checked) return (er.textContent = 'Please accept the Rental Terms and Conditions.');
-    if (!$('#rqAgree').checked) return (er.textContent = 'Please agree to the cancellation & refund policy.');
-    loading(true, 'Sending your request…');
-    try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: msg, agree: true, payMethod: pl.cash ? 'pickup' : 'online', payPlan: pl.id, licensePhoto: UP.licUp, rentalTerms: terms ? { at: new Date().toISOString(), text: terms } : null }); loading(false); refreshAvailability();
-      openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(u.bizId || 'baybayin'))} will check your driver's license and answer within 24 hours. ${pl.cash ? 'If they approve, you have 1 hour to pay ' + peso(pl.later) + ' cash at the shop, or the request is cancelled automatically.' : "If they approve, you'll get a link to pay the downpayment."} We'll notify you in the app and by email.</p>
-        <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
-    catch (x) { loading(false); er.textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
-  };
 }
 
 /* ================= FOOD (several restaurants; menus show only after choosing one) ================= */
@@ -2156,13 +2213,11 @@ function setupSearch() {
   showDates(); window._showStayDates = showDates; sIn.onclick = sOut.onclick = () => staySearchDates(showDates);
   sG.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${i + 1 == S.guests ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('');
   sG.onchange = () => { S.guests = +sG.value; renderStays(); };
-  const rD = $('#rD'), rT = $('#rT'), rRD = $('#rRD'), rRT = $('#rRT');
   if (S.rD < today) { S.rD = today; if (S.rRD < S.rD) S.rRD = addDays(today, 1); }
-  const showR = () => { rD.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.rD)); rRD.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.rRD)); };
-  showR(); window._showRideDates = showR; rT.innerHTML = timeOpts(S.rT); rRT.innerHTML = timeOpts(S.rRT);
-  rD.onclick = rRD.onclick = () => rideSearchDates(showR);
-  const upd = () => { S.rT = rT.value; S.rRT = rRT.value; renderRides(); };
-  [rT, rRT].forEach(x => x.onchange = upd);
+  /* one tappable summary of pick-up and return (dates and times), instead of four boxes */
+  const showR = () => { const n = rideDays(); $('#rSum').innerHTML = `${ic('cal', 20)}<span><b>${esc(fmtDT(rStart()))} → ${esc(fmtDT(rEnd()))}</b><span class="meta">${esc(dayName(S.rD))} → ${esc(dayName(S.rRD))} · ${n}</span></span><span class="link">Edit</span>`; };
+  showR(); window._showRideDates = showR;
+  $('#rSum').onclick = () => rideSearchDates(showR);
 }
 
 /* ================= ROUTER ================= */
@@ -2217,7 +2272,6 @@ function urlApply(v, q) {
     const [a, at] = String(p.get('from') || '').split('T'), [b, bt] = String(p.get('to') || '').split('T');
     if (ok(a) && ok(b) && b >= a) { S.rD = a; S.rRD = b; if (T.test(at)) S.rT = at; if (T.test(bt)) S.rRT = bt; }
     if (window._showRideDates) window._showRideDates();
-    if ($('#rT')) $('#rT').value = S.rT; if ($('#rRT')) $('#rRT').value = S.rRT;
   }
   if (v === 'food') { const st = p.get('store'); if (st && /^[\w-]{1,80}$/.test(st)) { S.store = st; S.cat = 'all'; } }
 }

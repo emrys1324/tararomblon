@@ -14,7 +14,7 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
   console.log('Address keeps the screen and search');
   await p.goto(P + 'index.html#rentals?from=2027-01-10T10:00&to=2027-01-12T09:00'); await p.waitForTimeout(2000);
   ok(await p.evaluate(() => currentView === 'rentals' && S.rD === '2027-01-10' && S.rT === '10:00' && S.rRD === '2027-01-12' && S.rRT === '09:00'), 'a shared rentals link opens Rentals with its dates and times');
-  ok(/Jan 10, 2027/.test(await p.textContent('#rD')), 'the date button shows the date from the link');
+  ok(/Jan 10 10:00 AM/.test(await p.textContent('#rSum')), 'the date summary shows the date and time from the link');
   await p.goto(P + 'index.html#rentals?from=2001-01-01T10:00&to=2001-01-02T09:00'); await p.waitForTimeout(1500);
   ok(await p.evaluate(() => S.rD >= today), 'dates in the past are ignored');
   await p.goto(P + 'index.html#stays?in=2027-02-01&out=2027-02-04&g=3'); await p.waitForTimeout(1500);

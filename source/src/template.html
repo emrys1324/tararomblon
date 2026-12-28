@@ -110,13 +110,10 @@
   <div class="locslot" style="margin-bottom:10px"></div>
   <div class="shead"><div><h2>Vehicle rentals</h2><p>Scooters, cars and more from local rental shops · charged per 24 hours, plus an hourly rate for any extra time.</p></div></div>
   <div id="rentGate"></div>
-  <div class="sbar sbar4">
-    <div class="field"><label>Pick-up date</label><button type="button" class="datebtn" id="rD"></button></div>
-    <div class="field"><label>Pick-up time</label><select id="rT"></select></div>
-    <div class="field"><label>Return date</label><button type="button" class="datebtn" id="rRD"></button></div>
-    <div class="field"><label>Return time</label><select id="rRT"></select></div>
-  </div>
-  <div class="grid" id="ridesGrid"></div>
+  <button type="button" class="dsum" id="rSum" aria-label="Change pick-up and return"></button>
+  <div class="fchips" id="rFilt" role="group" aria-label="Filter vehicles"></div>
+  <p class="shopline" id="rShop"></p>
+  <div class="grid vgrid" id="ridesGrid"></div>
 </div></section></div>
 
 <div class="view" id="v-food"><section><div class="wrap">
