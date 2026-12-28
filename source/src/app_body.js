@@ -1136,7 +1136,7 @@ function verifyGate(next) {
   wireUpload('idUp');
   const fmtShow = () => { const t = Rules.idType($('#idType').value), n = $('#idNum').value; $('#idNum').placeholder = 'e.g. ' + t.ex; $('#idExpBox').style.display = t.exp ? '' : 'none'; $('#idCtyBox').style.display = t.foreign ? '' : 'none';
     const e = n.trim() ? Rules.idFormatError(t.k, n, t.exp ? ($('#idExp').value || '2999-01-01') : '', today) : null; $('#idFmt').innerHTML = !n.trim() ? 'Format: ' + esc(t.ex) : e ? `<span class="bad">${esc(e)}</span>` : `<span class="okc">${ic('check', 12)} Format looks right</span>`; };
-  ['idType', 'idNum', 'idExp'].forEach(id => { $('#' + id).addEventListener('input', fmtShow); $('#' + id).addEventListener('change', fmtShow); }); fmtShow();
+  ['idType', 'idNum', 'idExp', 'idCty'].forEach(id => { $('#' + id).addEventListener('input', () => { fmtShow(); $('#idErr').textContent = ''; }); $('#' + id).addEventListener('change', fmtShow); }); fmtShow();
   $('#idGo').onclick = async () => {
     const t = Rules.idType($('#idType').value), e = Rules.idFormatError(t.k, $('#idNum').value, t.exp ? $('#idExp').value : '', today);
     if (e) { $('#idErr').textContent = e; return; }
