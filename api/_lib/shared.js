@@ -104,12 +104,20 @@ var Pricing = {
   rentalSpots: function (cat, bizId) { var z = (cat.businesses || []).filter(function (b) { return b.id === bizId; })[0] || {}, R = cat.rentals || {}, first = ((R.locations || [])[0] || {}).name || '';
     var pick = String(z.rentalPickup || z.address || first || z.name || 'The rental shop'), pAt = z.rentalPickupAt || null;
     return { pickup: pick, ret: String(z.rentalReturn || pick), pickupAt: pAt, retAt: z.rentalReturn ? z.rentalReturnAt || null : pAt }; },
+  /* per-vehicle pick-up and return windows ("HH:MM"); empty = any time */
+  rentalWin: function (u) { var ok = function (x) { return /^\d{2}:\d{2}$/.test(String(x || '')); };
+    return { pick: ok(u && u.pickFrom) && ok(u.pickTo) ? [u.pickFrom, u.pickTo] : null, ret: ok(u && u.retFrom) && ok(u.retTo) ? [u.retFrom, u.retTo] : null }; },
+  rentalTimeErr: function (u, start, end) { var W = Pricing.rentalWin(u), a = String(start || '').slice(11, 16), b = String(end || '').slice(11, 16), t = Pricing.t12;
+    if (W.pick && a && (a < W.pick[0] || a > W.pick[1])) return 'Pick-up for ' + u.name + ' is from ' + t(W.pick[0]) + ' to ' + t(W.pick[1]) + '.';
+    if (W.ret && b && (b < W.ret[0] || b > W.ret[1])) return 'Return for ' + u.name + ' is from ' + t(W.ret[0]) + ' to ' + t(W.ret[1]) + '.';
+    return ''; },
   /* Rental: daily rate per full 24 hours (minimum 1 day) + hourly rate for each started hour beyond the last full 24 hours */
   rental: function (cat, l) {
     var hz = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
     if (!u || !u.active) return { error: 'This vehicle is not available.' };
     if (!l.start || !l.end) return { error: 'Choose pick-up and return date and time.' };
+    if (!l.existing && !l.quote) { var te = Pricing.rentalTimeErr(u, l.start, l.end); if (te) return { error: te }; }
     var mins = Pricing.minutes(l.end) - Pricing.minutes(l.start);
     if (!(mins > 0)) return { error: 'Return must be after pick-up.' };
     var days = Math.max(1, Math.floor(mins / 1440));
@@ -993,7 +1001,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261227123916';
+var BUILD_ID = '20261228083237';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1577,6 +1585,7 @@ function createCore(env) {
       if (['online', 'transfer', 'pickup'].indexOf(p.payMethod) < 0 || (p.payMethod === 'transfer' && !st.transferEnabled)) err('Choose a payment option.');
       if (!st.staysLive && p.lines.some(function (l) { return l.type === 'stay'; })) err('Stays are coming soon. For now you can rent a scooter or order food.');
       if (!st.toursLive && p.lines.some(function (l) { return l.type === 'tour'; })) err('Things to do are coming soon. For now you can rent a scooter or order food.');
+      (p.lines || []).forEach(function (l) { if (l && typeof l === 'object') { delete l.quote; delete l.existing; } });   /* new bookings: every check applies */
       var all = Pricing.booking(cat, p.lines); if (all.error) err(all.error);
       all.lines.forEach(function (l) { var zb = biz(cat, l.bizId); if (zb && zb.hidden) err((zb.name || 'This business') + ' is not taking bookings right now.');
         var d0 = String(l.start).slice(0, 10), cl = ((zb && zb.closures) || []).filter(function (c) { return c.from <= d0 && d0 <= c.to; })[0];
@@ -4202,7 +4211,8 @@ function createCore(env) {
     var who = await auth(p.token, 'manager'), cat = await catalog(true), it = findListing(cat, p.kind, p.id, who.bizId), f = p.fields || {};
     if (!it || !EDITABLE[p.kind]) err('Listing not found.');
     if (p.kind === 'stay' && f.instantBook != null) it.instantBook = !!f.instantBook;   /* off = guests send a request the host approves first */
-    if (f.plate != null) it.plate = str(f.plate, 20); if (f.includes != null) it.includes = str(f.includes, 300);
+    if (f.plate != null) it.plate = str(f.plate, 20);
+    if (f.includes != null) it.includes = str(f.includes, 300);
     if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
     if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
     EDITABLE[p.kind].forEach(function (k) {
@@ -4249,6 +4259,10 @@ function createCore(env) {
     if (f.desc != null) it.desc = str(f.desc, 300);
     if (f.includes != null) it.includes = str(f.includes, 300);
     if (f.plate != null) it.plate = str(f.plate, 20);
+    [['pick', 'Pick-up'], ['ret', 'Return']].forEach(function (w) { var a = f[w[0] + 'From'], b = f[w[0] + 'To']; if (a == null && b == null) return; a = String(a || ''); b = String(b || '');
+      if (!a && !b) { delete it[w[0] + 'From']; delete it[w[0] + 'To']; return; }
+      if (!/^\d{2}:\d{2}$/.test(a) || !/^\d{2}:\d{2}$/.test(b)) err(w[1] + ' times: choose both the earliest and the latest time.'); if (a >= b) err(w[1] + ' times: the latest time must be after the earliest.');
+      it[w[0] + 'From'] = a; it[w[0] + 'To'] = b; });
     if (f.town != null) it.town = str(f.town, 40);
     if (f.seats != null && f.seats !== '') { var se = Math.floor(+f.seats); if (!(se >= 1 && se <= 30)) err('Seats must be between 1 and 30.'); it.seats = se; }
     if (f.year != null && f.year !== '') { var y = Math.floor(+f.year); if (!(y >= 1980 && y <= 2100)) err('Enter the model year, e.g. 2022.'); it.year = y; }
