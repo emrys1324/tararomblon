@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#13305a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231d3461'/%3E%3Ccircle cx='21' cy='12' r='5' fill='%23f29e4c'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400;1,700&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400;1,700&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap"></noscript>
 <style>
 :root{
   /* Design tokens v1 (Dec 2026 redesign). Sunset fills carry --ink text, never white (white on sunset is 2.97:1). */
@@ -2003,6 +2003,14 @@ footer .soonb{display:none;font-size:11px;font-weight:700;background:var(--sunse
 .idtips{margin-top:14px;background:var(--navy-100);color:var(--navy-700);border-radius:14px;padding:12px 14px}.idtips ul{margin:4px 0 0 18px;font-size:14px}
 .idskip{display:block;margin:12px auto 0;min-height:var(--tap)}
 
+/* ===== Phase 7: loading placeholders (first visit, before listings arrive) ===== */
+.skel{flex:none;width:240px;height:220px;border-radius:var(--r-card);background:linear-gradient(90deg,#EFEAE2 0,#F7F3EC 40%,#EFEAE2 80%);background-size:200% 100%;animation:skel 1.2s ease-in-out infinite}
+.hscroll.stores .skel{width:280px;height:120px}
+@keyframes skel{from{background-position:120% 0}to{background-position:-80% 0}}
+
+/* the footer starts below the first screen, so it does not jump down while the page fills in */
+body:not(.portal) main{min-height:100vh;min-height:100dvh}
+
 </style>
 </head>
 <body>
@@ -2047,15 +2055,15 @@ footer .soonb{display:none;font-size:11px;font-weight:700;background:var(--sunse
   </div>
   <section><div class="wrap">
     <div class="shead"><h2 id="homeFoodT">Where to eat</h2><button class="link" data-go="food">See all →</button></div>
-    <div class="hscroll stores" id="homeFood"></div>
+    <div class="hscroll stores" id="homeFood"><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div></div>
   </div></section>
   <section style="padding-top:0"><div class="wrap">
     <div class="shead"><h2>Ride around Romblon</h2><button class="link" data-go="rentals">See all →</button></div>
-    <div class="hscroll" id="homeRides"></div>
+    <div class="hscroll" id="homeRides"><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div></div>
   </div></section>
   <section style="padding-top:0" id="homeStaysSec"><div class="wrap">
     <div class="shead"><h2>Where to stay</h2><button class="link" data-go="stays">See all →</button></div>
-    <div class="hscroll" id="homeStays"></div>
+    <div class="hscroll" id="homeStays"><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div></div>
   </div></section>
   <section style="padding-top:0" aria-labelledby="whyT"><div class="wrap why">
     <div class="shead"><h2 id="whyT">Why book with Tara Romblon?</h2></div>
@@ -3188,7 +3196,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228155120';
+var BUILD_ID = '20261228162535';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7708,7 +7716,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('s
 function loading(on, txt) { $('#loading').classList.toggle('show', !!on); $('#loadingText').textContent = txt || 'Loading…'; }
 const TIMES = (() => { const a = []; for (let h = 6; h <= 21; h++) { a.push(pad(h) + ':00'); a.push(pad(h) + ':30'); } return a; })();
 const timeOpts = sel => TIMES.map(t => `<option value="${t}" ${t === sel ? 'selected' : ''}>${fmtT(t)}</option>`).join('');
-const photoOr = (url, icon, cls) => url ? `<img src="${esc(url)}" alt="" loading="lazy">` : `<div class="${cls || 'ph'}">${ic(icon || 'box', 34)}</div>`;
+const photoOr = (url, icon, cls) => url ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async">` : `<div class="${cls || 'ph'}">${ic(icon || 'box', 34)}</div>`;
 
 /* GCash number shown masked (0917 ••• 4567) */
 const gcMask = n => { n = String(n || ''); return n.length >= 8 ? n.slice(0, 4) + ' ••• ' + n.slice(-4) : n; };
@@ -8186,7 +8194,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261228155120';
+const APP_BUILD = '20261228162535';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -13051,7 +13059,11 @@ function bookingCard(b) {
     ${activityLog(b)}</div>`;
 }
 /* ===== Things to do: ticket with a QR code (scanned at the meeting point), and the choice after a cancelled departure ===== */
+/* the QR code library loads the first time a ticket is opened (live site); the demo has it built in */
+let _qrP = null;
+function loadQR() { if (typeof qrcode !== 'undefined') return Promise.resolve(); return _qrP || (_qrP = new Promise((ok, no) => { const t = document.createElement('script'); t.src = '/qr.js?v=' + BUILD_ID; t.onload = ok; t.onerror = () => { _qrP = null; no(new Error('Could not load the ticket. Check your connection and try again.')); }; document.head.appendChild(t); })); }
 function tourTicket(ref) {
+  if (typeof qrcode === 'undefined') { loading(true, 'Opening your ticket…'); return loadQR().then(() => { loading(false); tourTicket(ref); }, e => { loading(false); toast(e.message); }); }
   const b = (window._myB || []).find(x => x.ref === ref); if (!b) return; const l = b.lines.find(x => x.type === 'tour') || b.lines[0], t = CAT.tours.find(x => x.id === l.itemId) || {};
   let qr = ''; try { const q = qrcode(0, 'M'); q.addData('TR:' + b.ref); q.make(); qr = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { }
   openSheet(`<div class="sbody tkt"><h2>${esc(t.name || l.label)}</h2><p class="meta">${esc(fmtD(l.start.slice(0, 10)))} · ${esc(fmtT(l.start.slice(11, 16)))} · ${l.pax} ${t.category === 'service' ? 'person' : 'guest'}${l.pax > 1 ? 's' : ''}${l.pkgName ? ' · ' + esc(l.pkgName) : ''}${l.pickup ? ' · pick-up: ' + esc(l.pickup.name) : ''}</p>
