@@ -168,8 +168,35 @@ window.addEventListener('popstate', e => {
   finally { NAV_RESTORING = false; }
   navUi(); if (!changed && d > 0) history.back();   /* skip steps whose screen was already closed */
 });
+/* The window is an accessible dialog: named by its heading, focus moves into it and stays there (Tab wraps),
+   Escape closes it, and focus goes back to the button that opened it. */
+let SHEET_RET = null;
+const SHEET_FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+function sheetA11y(sh) {
+  const h = sh.querySelector('.sbody h2, .sbody h3, h2, h3');
+  if (h) { if (!h.id) h.id = 'sheetTitle'; sh.setAttribute('aria-labelledby', h.id); sh.removeAttribute('aria-label'); }
+  else { sh.removeAttribute('aria-labelledby'); sh.setAttribute('aria-label', 'Window'); }
+  if (!sh.contains(document.activeElement)) try { sh.focus({ preventScroll: true }); } catch (e) { }
+}
+function sheetOpen() { const ov = document.getElementById('ov'); return !!(ov && ov.classList.contains('show')); }
+/* another layer (photo viewer, thank-you screen, install prompt) is on top of the window: leave the keys to it */
+const sheetOnTop = () => sheetOpen() && !document.querySelector('.lbox, .thxov, .instov');
+document.addEventListener('keydown', e => {
+  if (!sheetOnTop()) return;
+  const sh = document.getElementById('sheet');
+  if (e.key === 'Escape') { if (e.defaultPrevented) return; e.preventDefault(); closeSheet(); return; }
+  if (e.key !== 'Tab') return;
+  const f = [...sh.querySelectorAll(SHEET_FOCUSABLE)].filter(x => x.offsetParent !== null || x === document.activeElement);
+  if (!f.length) { e.preventDefault(); sh.focus(); return; }
+  const first = f[0], last = f[f.length - 1], a = document.activeElement;
+  if (!sh.contains(a)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && (a === first || a === sh)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+});
+document.addEventListener('focusin', e => { if (!sheetOnTop()) return; const sh = document.getElementById('sheet'); if (!sh.contains(e.target) && !e.target.closest('.toast, #toast, .pac-container')) try { sh.focus({ preventScroll: true }); } catch (x) { } });
 function openSheet(html, opt) {
   opt = opt || {}; const sh = $('#sheet'), ov = $('#ov'), open = ov.classList.contains('show');
+  if (!open) { const a = document.activeElement; SHEET_RET = a && a !== document.body && !sh.contains(a) ? a : null; }
   let nested = false;
   if (!open) { if (!NAV_RESTORING) navPush({ sheet: true, undo: () => closeSheet(true) }); }
   else if (opt.replace) { const top = NAVS[NAVS.length - 1]; nested = !!(top && top.sheet && top.back); }
@@ -177,7 +204,7 @@ function openSheet(html, opt) {
     navPush({ sheet: true, back: true, undo: () => { sh.innerHTML = ''; sh.appendChild(keep); ov.classList.add('show'); sh.scrollTop = y; } }); }
   sh.innerHTML = `<div class="shbar">${nested ? `<button class="sback" onclick="navBack(closeSheet)" aria-label="Back">${ic('chevL')} Back</button>` : ''}<b class="sbt"></b><button class="sx" onclick="closeSheet()" aria-label="Close">${ic('x')}</button></div>` + html;
   sh.classList.toggle('nested', nested);
-  ov.classList.add('show'); sh.scrollTop = 0; sheetFit(opt.full);
+  ov.classList.add('show'); sh.scrollTop = 0; sheetFit(opt.full); sheetA11y(sh);
   setTimeout(() => sheetFit(opt.full, true), 450);   /* photos may have loaded and made it taller */
   if (typeof hostStatsFill === 'function' && sh.querySelector('.hostcard')) hostStatsFill(sh);
   if (typeof reviewsFill === 'function' && sh.querySelector('.revbox')) reviewsFill(sh);   /* reviews of a stay / activity */   /* "Meet your host": numbers from the server */
@@ -202,7 +229,9 @@ function sheetFit(force, later) {
 }
 window.addEventListener('resize', () => { if ($('#ov') && $('#ov').classList.contains('show')) sheetFit(false, true); });
 function closeSheet(fromBack) {
-  $('#ov').classList.remove('show', 'full'); if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
+  const was = sheetOpen();
+  $('#ov').classList.remove('show', 'full');
+  if (was) { const r = SHEET_RET; SHEET_RET = null; if (r && document.contains(r) && r.offsetParent !== null) try { r.focus({ preventScroll: true }); } catch (e) { } } if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }
   if (!fromBack) { for (let i = NAVS.length - 1; i >= 0 && NAVS[i].sheet; i--) NAVS[i].dead = true; navUi(); }
 }
 document.addEventListener('click', e => { if (e.target.id === 'ov') closeSheet(); });

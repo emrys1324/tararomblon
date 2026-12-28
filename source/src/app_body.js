@@ -230,6 +230,7 @@ function renderSoon() {
   const sh = $('#v-stays .shead'); if (sh) sh.style.display = isLive('stays') ? '' : 'none';
 }
 function renderStays() {
+  if (currentView === 'stays') syncUrl();   /* keep the address in step with the search */
   renderSoon(); if (!myGeo()) geoQuiet(() => renderAll());
   if (!isLive('stays')) { $('#staysGrid').innerHTML = soonBlock('home', 'Stays are coming soon', 'Beach houses, resorts and homestays across Romblon, bookable right here. Meanwhile, order food or rent a vehicle.'); $('#homeStays').innerHTML = ''; setTxt('#hStays', ''); return; }
   if ($('#stayGate')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
@@ -382,6 +383,7 @@ function rentGateHtml(compact, kind) {
   return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to ${what}</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that match are approved in seconds.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();${redo}})">${ic('upload', 15)} Upload my ID</button></div></div>`;
 }
 function renderRides() {
+  if (currentView === 'rentals') syncUrl();   /* keep the address in step with the search */
   if (!myGeo()) geoQuiet(() => renderAll());
   const list = byNearest(CAT.rentals.units.filter(u => u.active && inTown(townOf(u))), rideGeo);
   if ($('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
@@ -504,6 +506,7 @@ function renderAds() {
 }
 function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else { navTrack('page', 'food|' + id, k => { const [pv, ps] = k.split('|'); S.store = ps || null; S.cat = 'all'; go(pv, false); renderFood(); }); renderFood(); } window.scrollTo(0, 0); }
 function renderFood() {
+  if (currentView === 'food') syncUrl();   /* keep the address in step with the search */
   const stores = byNearest(Pricing.stores(CAT)), here = stores.filter(f => inTown(townOf(f)));
   $('#homeFood').innerHTML = here.map(storeCard).join('') || emptyTown('restaurants');
   if (!myGeo() && here.length) geoQuiet(() => renderAll());
@@ -2080,13 +2083,13 @@ function setupSearch() {
   const sIn = $('#sIn'), sOut = $('#sOut'), sG = $('#sGuests');
   const showDates = () => { sIn.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.sIn)); sOut.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.sOut)); };
   if (S.sIn < today) { S.sIn = addDays(today, 1); S.sOut = addDays(today, 3); }
-  showDates(); sIn.onclick = sOut.onclick = () => staySearchDates(showDates);
+  showDates(); window._showStayDates = showDates; sIn.onclick = sOut.onclick = () => staySearchDates(showDates);
   sG.innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${i + 1 == S.guests ? 'selected' : ''}>${i + 1} guest${i ? 's' : ''}</option>`).join('');
   sG.onchange = () => { S.guests = +sG.value; renderStays(); };
   const rD = $('#rD'), rT = $('#rT'), rRD = $('#rRD'), rRT = $('#rRT');
   if (S.rD < today) { S.rD = today; if (S.rRD < S.rD) S.rRD = addDays(today, 1); }
   const showR = () => { rD.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.rD)); rRD.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.rRD)); };
-  showR(); rT.innerHTML = timeOpts(S.rT); rRT.innerHTML = timeOpts(S.rRT);
+  showR(); window._showRideDates = showR; rT.innerHTML = timeOpts(S.rT); rRT.innerHTML = timeOpts(S.rRT);
   rD.onclick = rRD.onclick = () => rideSearchDates(showR);
   const upd = () => { S.rT = rT.value; S.rRT = rRT.value; renderRides(); };
   [rT, rRT].forEach(x => x.onchange = upd);
@@ -2103,7 +2106,9 @@ function go(v, push = true) {
   if (/^review=/.test(v)) { const ref = decodeURIComponent(v.slice(7)); v = 'orders'; (window.catalogReady || Promise.resolve()).then(() => { if (session) reviewSheet(ref); else requireSignIn(() => reviewSheet(ref)); }); }
   if (/^booking=/.test(v)) { const ref = decodeURIComponent(v.slice(8)); v = 'orders'; (window.catalogReady || Promise.resolve()).then(() => { if (session) openStayBooking(ref, 'guide'); else requireSignIn(() => openStayBooking(ref, 'guide')); }); }
   if (v === 'signup') { v = 'account'; (window.catalogReady || Promise.resolve()).then(() => { if (!session) openSignUp(); }); }
+  { const q = String(v).indexOf('?'); if (q > 0) { urlApply(v.slice(0, q), v.slice(q + 1)); v = v.slice(0, q); } }
   if (!VIEWS.includes(v)) v = 'home';
+  if (sheetOpen()) closeSheet(NAV_RESTORING);   /* a window never stays open on another screen */
   navTrack('page', v + '|' + (v === 'food' ? S.store || '' : ''), k => { const [pv, ps] = k.split('|'); S.store = ps || null; if (pv === 'food' || pv === 'home') S.cat = 'all'; go(pv, false); if (pv === 'food') renderFood(); });
   currentView = v;
   document.body.classList.toggle('subview', v !== 'home');
@@ -2113,13 +2118,44 @@ function go(v, push = true) {
   if (v === 'stays' && $('#stayGate') && isLive('stays')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
   if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'business') renderBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();
   renderBadges(); window.scrollTo(0, 0);
-  if (push) { try { history.replaceState(history.state, '', '#' + v); } catch (e) { } }
+  if (push || /\?/.test(location.hash)) syncUrl();
+}
+/* The address keeps the screen and its search, so Back, reload and shared links open the same thing:
+   #stays?in=2026-12-30&out=2027-01-01&g=2 · #rentals?from=2026-12-30T09:00&to=2027-01-01T09:00 · #food?store=<id> */
+function urlQuery(v) {
+  if (v === 'stays') return '?in=' + S.sIn + '&out=' + S.sOut + '&g=' + S.guests;
+  if (v === 'rentals') return '?from=' + S.rD + 'T' + S.rT + '&to=' + S.rRD + 'T' + S.rRT;
+  if (v === 'food' && S.store) return '?store=' + encodeURIComponent(S.store);
+  return '';
+}
+function syncUrl() {
+  if (!VIEWS.includes(currentView)) return;
+  const h = '#' + currentView + urlQuery(currentView);
+  if (location.hash !== h) try { history.replaceState(history.state, '', location.pathname + location.search + h); } catch (e) { }
+}
+function urlApply(v, q) {
+  let p; try { p = new URLSearchParams(q); } catch (e) { return; }
+  const D = /^\d{4}-\d{2}-\d{2}$/, T = /^\d{2}:\d{2}$/, ok = d => D.test(d) && d >= today && d <= addDays(today, 730);
+  if (v === 'stays') {
+    const a = p.get('in'), b = p.get('out'), g = +p.get('g');
+    if (ok(a) && ok(b) && b > a) { S.sIn = a; S.sOut = b; }
+    if (g >= 1 && g <= 12) S.guests = Math.floor(g);
+    if (window._showStayDates) window._showStayDates();
+    const sg = $('#sGuests'); if (sg) sg.value = String(S.guests);
+  }
+  if (v === 'rentals') {
+    const [a, at] = String(p.get('from') || '').split('T'), [b, bt] = String(p.get('to') || '').split('T');
+    if (ok(a) && ok(b) && b >= a) { S.rD = a; S.rRD = b; if (T.test(at)) S.rT = at; if (T.test(bt)) S.rRT = bt; }
+    if (window._showRideDates) window._showRideDates();
+    if ($('#rT')) $('#rT').value = S.rT; if ($('#rRT')) $('#rRT').value = S.rRT;
+  }
+  if (v === 'food') { const st = p.get('store'); if (st && /^[\w-]{1,80}$/.test(st)) { S.store = st; S.cat = 'all'; } }
 }
 /* Back button (top left): from any merchant page or tab straight back to the home screen */
 function goHome() { closeSheet(); S.store = null; S.cat = 'all'; go('home'); renderFood(); }
 /* top-left Back: the previous screen (or home when there is none) */
 function goBack() { if (navLive()) { if ($('#ov').classList.contains('show')) return navBack(closeSheet); return navBack(goHome); } goHome(); }
-window.navHash = () => { const v = location.hash.slice(1); if (v === 'food' || v === 'home') S.store = null; go(v, false); };
+window.navHash = () => { const v = location.hash.slice(1); if (v === 'food' || v === 'home') S.store = null; go(v, false); if (currentView === 'food') renderFood(); if (currentView === 'stays') renderStays(); if (currentView === 'rentals') renderRides(); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); closeSheet(); if (b.dataset.go === 'food' || b.dataset.go === 'home') { S.store = null; S.cat = 'all'; } go(b.dataset.go); } });
 
 /* ===== Install the app: the home-page pop-up is switched off (Dec 2026). Chrome's own install bar stays hidden too (beforeinstallprompt is held). ===== */
