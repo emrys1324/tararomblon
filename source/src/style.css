@@ -1952,3 +1952,28 @@ body:has(#fcBar:not([hidden])) #v-food .menu{padding-bottom:80px}
 .ctabs2 button.on{color:var(--navy-700);border-bottom-color:var(--sunset-500)}
 .ctabnote{margin:0 0 8px}
 .note.cartrefund{display:flex;gap:6px;align-items:flex-start;background:var(--navy-100);color:var(--navy-700);border-radius:10px;padding:8px 10px;margin-top:10px}
+
+/* ===== Phase 5: nav, Home, footer ===== */
+@media(min-width:861px){
+  .nav{margin-left:22px}
+  header .tnav{display:inline-flex!important;align-items:center;min-height:var(--tap);padding:0 12px;font-weight:700;font-size:15px;color:var(--navy-700);border-radius:999px}
+  header .tnav:hover,header .tnav.on{background:var(--navy-100)}
+}
+header .hcart{display:inline-grid!important;place-items:center;position:relative;min-width:var(--tap);min-height:var(--tap)}
+@media(max-width:860px){#loginPill{display:none}}
+.idcard{display:flex;gap:12px;align-items:center;padding:12px 14px;margin:0 0 12px;border-radius:var(--r-card);background:var(--card);border:1px solid var(--line)}
+.idcard .ico{width:40px;height:40px;border-radius:12px;background:var(--sunset-100);color:var(--sunset-text);display:grid;place-items:center;flex:none}
+.idcard>div{flex:1;min-width:0}.idcard b{font-size:15px;color:var(--ink)}.idcard p{font-size:13px;color:var(--muted);margin:2px 0 0}
+.stp{flex:none;display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:999px;font-weight:700;font-size:12px}.stp.pend{background:var(--sunset-100);color:var(--sunset-text)}
+.pband{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:18px 20px;border-radius:var(--r-card);background:var(--navy-100);color:var(--navy-700)}
+.pband>svg{flex:none}.pband>div:not(.pbtns){flex:1 1 240px}.pband b{font:700 19px 'Libre Baskerville',Georgia,serif}.pband p{font-size:15px;margin-top:2px}
+.pband .pbtns{display:flex;gap:8px;flex-wrap:wrap}.pband .btn.ghost{background:var(--card);border-color:var(--navy-700)}
+footer .fdesc{display:block;margin:4px 0 6px;max-width:300px}
+footer .soonb{display:none;font-size:11px;font-weight:700;background:var(--sunset-100);color:var(--sunset-text);border-radius:999px;padding:1px 6px;margin-left:4px}footer .soonb.on{display:inline}
+
+.sfacts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.sfacts span{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 10px;border-radius:999px;background:var(--navy-100);color:var(--navy-700);font-weight:600;font-size:13px}
+.sfacts span.sea{background:#DFF0F0;color:var(--sea-600)}
+.rbfoot .tot b small{font-size:13px;font-weight:600;color:var(--muted)}
+.actmore{display:flex;align-items:center;gap:6px;width:100%;min-height:var(--tap);padding:0 14px;margin:-4px 0 12px;font-size:14px;color:var(--muted);text-align:left}
+#homeId,#homeActive{margin-top:12px}#homeId:empty,#homeActive:empty{display:none}

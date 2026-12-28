@@ -340,6 +340,7 @@ function openStay(id) {
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
     <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>${(st.rating || {}).show ? `<p class="hostline"><button class="link" type="button" onclick="document.getElementById('revBox').scrollIntoView({behavior:'smooth'})">${ic('star', 14)} ${rateFmt(st.rating.avg)} · ${st.rating.count} reviews</button></p>` : ''}
     ${(h => h.name ? `<p class="hostline">${h.photo ? `<img src="${esc(h.photo)}" alt="">` : ''}Hosted by <b>${esc(h.name)}</b></p>` : '')(Listings.hostOf('stay', st, (CAT.businesses || []).find(b => b.id === st.bizId)))}
+    ${stayFacts(st)}
     <div id="bAvail" class="availbox" role="status" aria-live="polite"></div>
     <p class="meta">${peso(st.rate)} per night · up to ${st.maxGuests} guests · check-in ${esc((st.rules || {}).checkinFrom || st.checkInTime)} · check-out ${esc((st.rules || {}).checkout || st.checkOutTime)}</p>
     <p>${polBadge('stay', stayPol(st))}${(st.photosByRoom || []).length ? ` <button class="link" type="button" onclick="photoTour('${esc(st.id)}')">${ic('camera', 14)} Photo tour by room</button>` : ''}</p>
@@ -354,11 +355,12 @@ function openStay(id) {
     <div class="sum" id="bSum"></div><div class="err" id="bErr"></div>
     ${rentGateHtml(true, 'stay')}
     ${st.instantBook === false ? `<div class="field mt"><label>Message to the host (optional)</label><textarea id="bMsg" rows="2" maxlength="500" placeholder="Who is coming, arrival time, any questions"></textarea></div>
-      <button class="btn full mt" id="bReq">${ic('chat', 16)} ${reqLabel()}</button>${idNote('host')}
+${idNote('host')}
       <p class="note"><b>No charge until approved.</b> The host reviews your request within 24 hours. You pay the ${CAT.business.downpaymentPct}% downpayment only after they approve; the dates are held for you meanwhile.</p>`
-    : `<button class="btn full mt" id="bBook">${ic('check', 16)} ${idState() === 'pending' ? 'Book now · after your ID check' : 'Book now'}</button><button class="btn ghost full mt" id="bAdd">Add to cart</button>
+    : `<button class="btn ghost full mt" id="bAdd">Add to cart</button>
       ${idState() === 'pending' ? `<p class="note idnote">${ic('id', 14)} Your ID check is in progress. Instant booking opens once it is verified, usually within minutes. You can add the stay to your cart meanwhile.</p>` : ''}
-      <p class="note">Instant book: pay the ${CAT.business.downpaymentPct}% downpayment and your stay is confirmed. Balance is paid on check-in.</p>`}</div>`);
+      <p class="note">Instant book: pay the ${CAT.business.downpaymentPct}% downpayment and your stay is confirmed. Balance is paid on check-in.</p>`}
+    <div class="rbfoot"><div class="tot"><b id="bFootTot">${peso(Pricing.off(st.rate, Pricing.promo(st)))} <small>/ night</small></b><span id="bFootSub">${st.deposit ? peso(st.deposit) + ' refundable deposit' : ''}</span></div>${st.instantBook === false ? `<button class="btn" type="button" id="bReq">${ic('chat', 16)} ${reqLabel()}</button>` : `<button class="btn" type="button" id="bBook">${idState() === 'pending' ? 'Book after ID check' : 'Book now'}</button>`}</div></div>`);
   const calc = () => {
     const a = $('#bIn').value, b = $('#bOut').value; $('#bOut').min = a ? addDays(a, 1) : today;
     const q = Pricing.stay(CAT, { itemId: id, checkin: a, checkout: b, guests: $('#bG').value });
@@ -370,6 +372,9 @@ function openStay(id) {
     const alts = taken ? Avail.stayAlts(id, a, b, 3) : [];
     $('#bAvail').innerHTML = !taken ? (a && b && !q.error ? `<span class="avok">${ic('check', 14)} Available ${esc(fmtRange(a, b))}</span>` : '') : `<div class="availno"><b>Booked ${esc(fmtRange(a, b))}</b> <span>(your dates)</span>${alts.length ? `<p>Nearest open dates:</p><div class="altrow">${alts.map(x => `<button type="button" class="altbtn" data-alt="${x.in}|${x.out}">${esc(fmtRange(x.in, x.out))}<small>${x.nights} night${x.nights > 1 ? 's' : ''}</small></button>`).join('')}</div>` : '<p>No open dates in the next 6 months.</p>'}</div>`;
     $('#bAvail').querySelectorAll('[data-alt]').forEach(el => el.onclick = () => { const [x, y] = el.dataset.alt.split('|'); setDates(x, y); });
+    const night = `${peso(Pricing.off(st.rate, Pricing.promo(st)))} <small>/ night</small>`, dep = st.deposit ? peso(st.deposit) + ' refundable deposit' : '';
+    if (taken || q.error) { $('#bFootTot').innerHTML = night; $('#bFootSub').textContent = taken ? 'Booked on these dates' : dep; }
+    else { $('#bFootTot').textContent = peso(q.total); $('#bFootSub').textContent = q.nights + ' night' + (q.nights > 1 ? 's' : '') + ' · ' + fmtRange(a, b); }
     if (taken) { $('#bSum').innerHTML = `<div class="l">${alts.length ? 'Choose open dates above to see the price.' : 'Choose other dates to see the price.'}</div>`; return; }
     if (q.error) { $('#bSum').innerHTML = '<div class="l">Choose your dates</div>'; return; }
     const due = Math.round(q.total * CAT.business.downpaymentPct / 100);
@@ -403,6 +408,13 @@ function reqSteps(b) {
   const pay = Rules.cashPickup(b) ? 'Pay ' + peso(Rules.payable(b)) + ' cash at the shop' : 'Pay ' + peso(Rules.paidNow(b)) + ' online';
   const rows = [['done', 'Request sent'], ...(needId ? [[st === 'id_pending' ? 'now' : 'done', st === 'id_pending' ? 'ID check · in progress' : 'ID verified']] : []), [st === 'id_pending' ? 'later' : 'now', who + ' confirms · within 24 hours'], ['later', pay + ' · no charge until then']];
   return `<ul class="reqsteps" aria-label="Request progress">${rows.map(([c, t]) => `<li class="${c}"><span class="c">${c === 'done' ? ic('check', 13) : c === 'now' ? ic('clock', 13) : ''}</span>${esc(t)}</li>`).join('')}</ul>`;
+}
+/* quick facts under the stay's name: guests, rooms, baths, and the beach if it is on the list */
+function stayFacts(st) {
+  const keys = st.amenityKeys || [], am = Listings.AMEN.flatMap(([, L]) => L).filter(x => keys.includes(x[0])).map(x => x[1]);   /* the standard amenity names only */
+  const beach = am.find(x => /beachfront|beach access|sea view/i.test(x));
+  const f = [st.maxGuests && [ic('users', 14), 'Up to ' + st.maxGuests], st.bedrooms != null && [ic('bed', 14), st.bedrooms + ' bedroom' + (st.bedrooms === 1 ? '' : 's') + (st.beds != null ? ' · ' + st.beds + ' bed' + (st.beds === 1 ? '' : 's') : '')], st.baths != null && ['', st.baths + ' bath' + (st.baths === 1 ? '' : 's')], beach && [ic('sun', 14), beach]].filter(Boolean);
+  return f.length ? `<div class="sfacts">${f.map(([i, t], k) => `<span class="${k === 3 ? 'sea' : ''}">${i} ${esc(t)}</span>`).join('')}</div>` : '';
 }
 function requestStay(st, l, msg) {
   const q = Pricing.stay(CAT, l), due = Math.round(q.total * CAT.business.downpaymentPct / 100);
@@ -443,7 +455,7 @@ function rentGateHtml(compact, kind) {
   if (session && session.profile && (!needId || v === 'verified')) return '';
   const steps = `<ol class="gsteps"><li class="${session ? 'done' : ''}"><b>Create an account</b><span>Free, with your email or Google.</span></li>${needId ? `<li class="${v === 'pending' ? 'wait' : ''}"><b>Verify your account</b><span>Upload a valid government ID. IDs that match are approved in seconds.</span></li>` : ''}${tour ? `<li><b>Book your activity</b><span>Choose a date, time and number of people, then pay the downpayment at checkout.</span></li>` : stay ? `<li><b>Book your stay</b><span>Book now and pay the downpayment, or send a request when the host approves bookings first.</span></li>` : `<li><b>Request your vehicle</b><span>Add a photo of your driver's license. You pay only after the shop approves.</span></li>`}</ol>`;
   if (!session) return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Sign up and verify your ID to ${what}</b><span>You need an account with a verified ID before you can ${thing}.</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="openSignUp(()=>{closeSheet();${redo}})">Create account</button><button class="btn ghost sm" type="button" onclick="openSignIn(()=>{closeSheet();${redo}})">Log in</button></div></div>`;
-  if (v === 'pending' && compact && !tour) return '';   /* inside a booking window the note under the button says it */
+  if (v === 'pending' && !tour) return '';   /* shown once, on Home; booking windows carry a short note */   /* inside a booking window the note under the button says it */
   if (v === 'pending') return `<div class="rgate wait"><div class="rghead">${ic('clock', 20)}<div><b>ID check in progress</b><span>${tour ? "You can book once it is approved. We'll notify you in the app and by email." : `You can send ${stay ? 'booking requests' : 'requests'} now${stay ? '; instant booking opens once it is approved' : ''}. Nothing is charged until it's approved.`}</span></div></div></div>`;
   return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to ${what}</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that match are approved in seconds.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();${redo}})">${ic('upload', 15)} Upload my ID</button></div></div>`;
 }
@@ -970,6 +982,7 @@ function openTour(id, pick) {
 /* ================= CART ================= */
 function renderBadges() {
   try { fcBarUpd(); } catch (e) { }
+  try { renderHomeId(); } catch (e) { }
   const n = cart.booking.length + cart.food.reduce((t, l) => t + l.qty, 0);
   $('#cartBadge').textContent = n || ''; $('#cartBadge').dataset.n = n;
   const fn = cart.food.reduce((t, l) => t + l.qty, 0);
@@ -977,7 +990,7 @@ function renderBadges() {
   $('#floatcart').classList.remove('show');   /* replaced by the full-width cart bar (#fcBar) */
   $('#fcText').textContent = fn + ' item' + (fn > 1 ? 's' : '') + (q && q.ok ? ' · ' + peso(q.subtotal) : '');
   $('#acctBtn').classList.toggle('signed', !!session);
-  const b2 = $('#cartBadge2'); b2.textContent = n || ''; b2.dataset.n = n;
+  const b2 = $('#cartBadge2'); if (b2) { b2.textContent = n || ''; b2.dataset.n = n; }   /* the cart moved to the header */
   const first = session && session.profile && session.profile.name ? session.profile.name.split(' ')[0] : '';
   $('#loginPill').textContent = session ? (first ? 'Hi, ' + first : 'Account') : 'Log in';
   $('#bnAcct').textContent = session ? 'Account' : 'Log in';
@@ -1195,6 +1208,15 @@ function gcashCard(edit) {
 /* where the merchant / rider apps live (their own addresses when set in Vercel) */
 const appLink = m => DEMO ? m + '.html' : (window.APPS && APPS[m]) || '/' + m;
 /* first visit: a short welcome on the home page (not a pop-up) until the visitor signs up, signs in or closes it */
+/* the one place the ID check shows on its own: a compact card on Home (booking windows and checkout carry a short note) */
+function renderHomeId() {
+  const el = $('#homeId'); if (!el) return;
+  const st = idState(), v = (session && session.profile && session.profile.verify) || {};
+  if (st === 'guest' || st === 'ok') { el.innerHTML = ''; return; }
+  const bad = v.status === 'rejected';
+  el.innerHTML = st === 'pending' ? `<div class="idcard"><span class="ico">${ic('id', 20)}</span><div><b>ID check in progress</b><p>You can send requests now. Nothing is charged until it's approved.</p></div><span class="stp pend">Pending</span></div>`
+    : `<div class="idcard"><span class="ico">${ic('id', 20)}</span><div><b>${bad ? 'We could not verify your ID' : 'Verify your ID to book stays and rentals'}</b><p>${bad ? 'Upload a clearer photo of a valid government ID.' : 'Once, with a photo of a valid ID. Most are approved in seconds.'}</p></div><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();renderAll()})">${bad ? 'Try again' : 'Verify'}</button></div>`;
+}
 function renderWelcome() {
   const el = $('#welcome'); if (!el) return;
   let seen = false; try { seen = localStorage.getItem('tr_welcomed') === '1'; } catch (e) { }
@@ -1918,17 +1940,18 @@ function activityLog(b) {
 function activeBadges() {
   const n = (window._myB || []).filter(isActiveB).length, el = $('#bnOrd'); if (el) { el.textContent = n; el.style.display = n ? '' : 'none'; }
   const h = $('#homeActive'); if (!h) return;
-  const act = (window._myB || []).filter(isActiveB).slice(0, 3);
+  const all = (window._myB || []).filter(isActiveB), act = all.slice(0, 1);   /* Home shows the latest one; the rest are on Trips */
   h.innerHTML = act.map(b => `<div class="actbar"><span class="aic">${bizIcon(b.bizId, b.kind)}</span><div><b>${esc(bizName(b.bizId))} · ${esc(STEP_LABEL[b.status] || b.status)}</b><div class="minibar"><i style="width:${Math.round(Math.max(0, Rules.flow(b).indexOf(b.status)) / Math.max(1, Rules.flow(b).length - 1) * 100)}%"></i></div><span class="hint">${esc(b.ref)}${b.riderInfo && canTrack(b) ? ' · rider ' + esc(b.riderInfo.name) : ''}</span></div>${canTrack(b) ? `<button class="btn sm" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate', 14)} Track</button>` : `<button class="btn ghost sm" data-go="orders">View</button>`}</div>`).join('');
+  if (all.length > 1) h.insertAdjacentHTML('beforeend', `<button type="button" class="actmore" data-go="orders">${all.length - 1} more in progress · <span class="link">See all on Trips</span></button>`);
 }
 const ORD = { tab: 'active', f: 'all', timer: null, sec: null, drafts: {} };
 /* My Bookings (stays, rentals, things to do) and My Orders (food) are two tabs of the same page */
 function goBookings(sec) { ORD.sec = sec || 'bookings'; ORD.tab = 'active'; ORD.f = 'all'; go('orders'); }
 async function renderOrders(quiet) {
   const el = $('#ordBody'); if (!el) return;
-  if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><h2 style="color:var(--ink)">My Bookings & Orders</h2><p style="margin:8px 0 16px">Log in to see the status of your orders and bookings and track your rider.</p><button class="btn navy" onclick="openSignIn()">Log in</button></div>`; return; }
-  const secTitle = () => ORD.sec === 'orders' ? 'My Orders' : 'My Bookings';
-  if (!quiet) el.innerHTML = `<div class="shead"><div><h2>${ORD.sec ? secTitle() : 'My Bookings'}</h2><p>Status updates automatically</p></div></div><div class="empty">Loading…</div>`;
+  if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><h2 style="color:var(--ink)">Trips</h2><p style="margin:8px 0 16px">Log in to see your bookings and food orders, and track your rider.</p><button class="btn navy" onclick="openSignIn()">Log in</button></div>`; return; }
+  const secTitle = () => 'Trips';
+  if (!quiet) el.innerHTML = `<div class="shead"><div><h2>Trips</h2><p>Status updates automatically</p></div></div><div class="empty">Loading…</div>`;
   let list; try { const [rb, rm] = await Promise.all([api('myBookings', { token: session.token }), api('myMessages', { token: session.token }).catch(() => ({ byRef: {} }))]); list = rb.bookings; window._myB = list; window._myMsg = rm.byRef || {}; activeBadges(); checkThanks(); checkChanges(); checkReturned(); }
   catch (x) { if (!quiet) el.innerHTML = `<div class="err">${esc(x.message)}</div>`; if (/sign in/i.test(x.message)) signOut(); return; }
   if (currentView !== 'orders') return;
@@ -1943,8 +1966,8 @@ async function renderOrders(quiet) {
   const pick = base.filter(b => ORD.f === 'all' || b.kind === ORD.f);
   const empty = ORD.tab === 'history' ? (ORD.sec === 'orders' ? 'No past orders yet. Delivered and cancelled orders appear here.' : 'No past bookings yet. Completed and cancelled stays, rentals and activities appear here.') : `Nothing in progress right now.${hist.length ? ` <button class="link" data-ordtab="history">See your history (${hist.length})</button>` : ''}`;
   el.innerHTML = `<div class="shead"><div><h2>${secTitle()}</h2><p>Status updates automatically</p></div></div>
-    <div class="kpills ssecs ordsec"><button type="button" class="${ORD.sec === 'bookings' ? 'on' : ''}" data-ordsec="bookings">${ic('bed', 15)} My Bookings${nB ? ` <i>${nB}</i>` : ''}</button><button type="button" class="${ORD.sec === 'orders' ? 'on' : ''}" data-ordsec="orders">${ic('cup', 15)} My Orders${nO ? ` <i>${nO}</i>` : ''}</button></div>
-    <div class="seg ordtabs"><button class="${ORD.tab === 'active' ? 'on' : ''}" data-ordtab="active">Active <span>${act.length}</span></button><button class="${ORD.tab === 'history' ? 'on' : ''}" data-ordtab="history">History <span>${hist.length}</span></button></div>
+    <div class="kpills ssecs ordsec"><button type="button" class="${ORD.sec === 'bookings' ? 'on' : ''}" data-ordsec="bookings">${ic('bed', 15)} Bookings${nB ? ` <i>${nB}</i>` : ''}</button><button type="button" class="${ORD.sec === 'orders' ? 'on' : ''}" data-ordsec="orders">${ic('cup', 15)} Food orders${nO ? ` <i>${nO}</i>` : ''}</button></div>
+    <div class="seg ordtabs"><button class="${ORD.tab === 'active' ? 'on' : ''}" data-ordtab="active">Active <span>${act.length}</span></button><button class="${ORD.tab === 'history' ? 'on' : ''}" data-ordtab="history">Past <span>${hist.length}</span></button></div>
     ${F.filter(f => f[0] === 'all' || cnt(f[0])).length > 2 ? `<div class="chips ordf">${F.filter(f => f[0] === 'all' || cnt(f[0])).map(f => `<button class="${ORD.f === f[0] ? 'on' : ''}" data-ordf="${f[0]}">${f[1]} <span>${cnt(f[0])}</span></button>`).join('')}</div>` : ''}
     <div id="myB">${pick.length ? pick.map(b => ORD.tab === 'history' ? histCard(b) : bookingCard(b)).join('') : `<div class="empty">${empty}${list.length ? '' : `<p class="mt"><button class="btn" data-go="food">Order food</button> <button class="btn ghost" data-go="rentals">Rent a vehicle</button></p>`}</div>`}</div>`;
   document.querySelectorAll('[data-ordtab]').forEach(x => x.onclick = () => { ORD.tab = x.dataset.ordtab; ORD.f = 'all'; renderOrders(true); });
@@ -2287,7 +2310,7 @@ function go(v, push = true) {
   currentView = v;
   document.body.classList.toggle('subview', v !== 'home');
   document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + v));
-  document.querySelectorAll('.nav [data-go],.bnav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
+  document.querySelectorAll('.nav [data-go],.bnav [data-go],header .tnav[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   if (v === 'rentals' && $('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
   if (v === 'stays' && $('#stayGate') && isLive('stays')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
   if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'business') renderBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();

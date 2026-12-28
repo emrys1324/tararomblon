@@ -59,7 +59,7 @@ const CUST = 'ana.reyes@email.demo', SHOP = 'admin@baybayin.demo', SUPER = 'admi
   ok(await p.isVisible('#bAvail .avok') && /₱/.test(await p.innerText('#bSum')), 'choosing open dates shows them as available, with the price');
   ok(await p.evaluate(() => !isBusy('stay', 'hiraya', $('#bIn').value, $('#bOut').value)), 'the suggested dates really are open');
   const inst = await p.evaluate(() => !!$('#bBook'));
-  if (inst) ok(await p.isDisabled('#bBook') && /after your ID check/.test(await p.innerText('#bBook')), 'instant book waits for the ID check');
+  if (inst) ok(await p.isDisabled('#bBook') && /after (your )?ID check/.test(await p.innerText("#bBook")), 'instant book waits for the ID check');
   else ok(/Send request/.test(await p.innerText('#bReq')) && !(await p.isDisabled('#bReq')), 'request stays: "Send request" works while the ID is checked');
   await p.keyboard.press('Escape');
 
