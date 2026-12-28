@@ -1839,6 +1839,12 @@ body.ahub .sheet .sbody>h2:first-child,body.ahub .sheet .sbody>h3:first-child{pa
 @media (max-width:640px){body.ahub .ovtools .seg button{min-height:36px}}
 .vtwin{display:flex;align-items:center;gap:8px}.vtwin select{flex:1;min-width:0}.vtwin span{color:var(--mute);font-size:13px}
 .rwin{display:flex;align-items:center;gap:6px;margin-top:6px;color:#1d4a80;font-weight:600}
+/* Store profile: jump links, side column */
+.pfnav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 14px;padding:2px 0}.pfnav::-webkit-scrollbar{display:none}
+.pfnav button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;color:var(--navy);cursor:pointer}.pfnav button:hover{border-color:var(--coral);color:var(--coral-d)}
+@keyframes pfflash{0%,100%{box-shadow:0 2px 8px rgba(10,28,54,.05)}30%,70%{box-shadow:0 0 0 3px rgba(238,122,53,.5)}}.pfflash{animation:pfflash 1.2s ease 1}
+@media(min-width:1500px){.pfgrid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+.pfgrid .rr4 .hshift{display:flex;align-items:center;gap:8px}.pfgrid .rr4 .hshift select{flex:1;min-width:120px}
 
 </style>
 </head>
@@ -3011,7 +3017,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228085914';
+var BUILD_ID = '20261228094212';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7949,7 +7955,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261228085914';
+const APP_BUILD = '20261228094212';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {

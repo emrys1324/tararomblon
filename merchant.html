@@ -1839,6 +1839,12 @@ body.ahub .sheet .sbody>h2:first-child,body.ahub .sheet .sbody>h3:first-child{pa
 @media (max-width:640px){body.ahub .ovtools .seg button{min-height:36px}}
 .vtwin{display:flex;align-items:center;gap:8px}.vtwin select{flex:1;min-width:0}.vtwin span{color:var(--mute);font-size:13px}
 .rwin{display:flex;align-items:center;gap:6px;margin-top:6px;color:#1d4a80;font-weight:600}
+/* Store profile: jump links, side column */
+.pfnav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 14px;padding:2px 0}.pfnav::-webkit-scrollbar{display:none}
+.pfnav button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;color:var(--navy);cursor:pointer}.pfnav button:hover{border-color:var(--coral);color:var(--coral-d)}
+@keyframes pfflash{0%,100%{box-shadow:0 2px 8px rgba(10,28,54,.05)}30%,70%{box-shadow:0 0 0 3px rgba(238,122,53,.5)}}.pfflash{animation:pfflash 1.2s ease 1}
+@media(min-width:1500px){.pfgrid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+.pfgrid .rr4 .hshift{display:flex;align-items:center;gap:8px}.pfgrid .rr4 .hshift select{flex:1;min-width:120px}
 
 </style>
 </head>
@@ -2867,7 +2873,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228085914';
+var BUILD_ID = '20261228094212';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7805,7 +7811,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261228085914';
+const APP_BUILD = '20261228094212';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -11553,7 +11559,7 @@ async function vProfile() {
   const prevCard = () => `<div class="pfprev"><div class="pfcover">${cover ? `<img src="${esc(cover)}" alt="">` : '<span>Cover photo</span>'}</div><div class="pfrow"><span class="pflogo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : esc((P.name || '?').charAt(0))}</span><div><b>${esc(P.name || 'Your store')}</b><span>${esc([P.priceRange ? '₱'.repeat(P.priceRange) : '', ...P.cuisines].filter(Boolean).join(' · ') || 'Add a price range and categories')}</span><span>${esc(subLine().filter(Boolean).join(' · '))}</span></div></div></div>`;
   $('#pbody').innerHTML = `<div class="pfgrid"><div>
     <div class="acard"><h3>Logo &amp; cover photo</h3><div class="pfphotos"><label class="pfdrop logo">${z.logo ? `<img src="${esc(z.logo)}" alt="">` : `<span>${ic('upload', 18)}<b>Logo</b><small>Square, 500 px+</small></span>`}<input type="file" accept="image/*" data-pfup="logo" id="pfUpLogo"></label>
-      <label class="pfdrop cover">${cover ? `<img src="${esc(cover)}" alt="">` : `<span>${ic('upload', 18)}<b>Cover photo</b><small>Your best dish or storefront · landscape 1600 × 900 px, no text on it</small></span>`}<input type="file" accept="image/*" data-pfup="store" id="pfUpCover"></label></div>
+      <label class="pfdrop cover">${cover ? `<img src="${esc(cover)}" alt="">` : `<span>${ic('upload', 18)}<b>Cover photo</b><small>${food ? 'Your best dish or storefront' : typeof rtOnly === 'function' && rtOnly() ? 'Your best tour photo' : 'Your shop, vehicles or rooms'} · landscape 1600 × 900 px, no text on it</small></span>`}<input type="file" accept="image/*" data-pfup="store" id="pfUpCover"></label></div>
       <div class="pfphbtns"><div class="pfphb pflg"><button type="button" class="btn sm" onclick="$('#pfUpLogo').click()">${ic(z.logo ? 'camera' : 'plus', 15)} ${z.logo ? 'Change logo' : 'Add logo'}</button>${z.logo ? `<button type="button" class="btn ghost sm danger" onclick="pfRemove('logo')">Remove</button>` : ''}</div>
         <div class="pfphb pfcv"><button type="button" class="btn sm" onclick="$('#pfUpCover').click()">${ic(cover ? 'camera' : 'plus', 15)} ${cover ? 'Change cover photo' : 'Add cover photo'}</button>${cover ? `<button type="button" class="btn ghost sm danger" onclick="pfRemove('store')">Remove</button>` : ''}</div></div>
       <p class="hint">Photos save right away.</p></div>
@@ -11570,16 +11576,22 @@ async function vProfile() {
         <label class="tog mt"><input type="checkbox" id="pfSame" ${P.same ? 'checked' : ''}> Drop-off at the same place</label>
         <div class="field mt" id="pfRrBox" style="${P.same ? 'display:none' : ''}"><label>Drop-off location</label><div id="pfRrS" class="mapsearch"></div><input id="pfRr" class="mt" maxlength="200" value="${esc(P.ret)}" placeholder="Name customers see, e.g. Romblon Port terminal"><div class="pfgmap" id="pfRrMap"></div></div></div>` : ''}
       <div class="row2 mt" style="${food ? '' : 'display:none'}"><div class="field"><label>Delivery area</label><button class="btn ghost full" type="button" onclick="MP.tab='settings';MP.sset='delivery';render()">Up to ${Math.max(0, ...Pricing.bands(F).map(b => +b.upToKm || 0)) || '–'} km · edit fees</button></div><div class="field"><label>Minimum order (₱)</label><input id="pfM" type="number" min="0" value="${esc(P.minOrder)}" placeholder="No minimum"></div></div></div>
-      </div></div></div>
-    ${!food && typeof rhHoursCards === 'function' && !(typeof rtOnly === 'function' && rtOnly()) ? rhHoursCards(z) : ''}
-    <div><div class="acard"><h3>How customers see you</h3><div id="pfPrev">${prevCard()}</div></div>
+      </div></div>
+</div>
+    <div class="pfside"><div class="acard pfprevc"><h3>How customers see you</h3><div id="pfPrev">${prevCard()}</div><p class="hint">Updates as you type. Tap Preview store page to see the full page.</p></div>
     <div class="acard"><h3>Contact details</h3><div class="field"><label>Store phone (for riders &amp; support)</label><input id="pfP" type="tel" maxlength="30" value="${esc(P.phone)}" placeholder="+63 9XX XXX XXXX"></div>
       <div class="field mt"><label>Business email</label><input id="pfE" type="email" maxlength="120" value="${esc(P.email)}" placeholder="store@example.com"></div>
       <div class="field mt"><label>Facebook or Instagram page (optional)</label><input id="pfFb" maxlength="160" value="${esc(P.facebook)}" placeholder="facebook.com/yourstore"></div></div>
+    ${!food && typeof rhHoursCards === 'function' && !(typeof rtOnly === 'function' && rtOnly()) ? rhHoursCards(z) : ''}
     <div class="acard"><h3>Business documents</h3><p class="hint">Needed to stay listed and receive payouts. Kept private; only Tara Romblon sees them.</p><div id="pfDocs"><p class="meta">Loading…</p></div></div></div></div>
     <div class="err" id="pfErr"></div>`;
   const sync = () => { if ($('#pfPk')) P.pickup = $('#pfPk').value; if ($('#pfRr')) P.ret = $('#pfRr').value; P.name = $('#pfN').value; P.tagline = $('#pfT').value; P.address = $('#pfA').value; P.landmark = $('#pfL').value; P.minOrder = $('#pfM').value; P.phone = $('#pfP').value; P.email = $('#pfE').value; P.facebook = $('#pfFb').value; $('#pfPrev').innerHTML = prevCard(); };
   document.querySelectorAll('#pbody input:not([type=file]):not([data-oh]),#pbody textarea').forEach(i => i.oninput = sync);
+  /* jump links to each card */
+  { const S = [['Basics', 'Basic information'], ['Photos', 'Logo & cover photo'], ['Location', 'Location & pick-up'], ['Hours', 'Office hours & handover times'], ['Closures', 'Office closures'], ['Preview', 'How customers see you'], ['Contact', 'Contact details'], ['Documents', 'Business documents']];
+    const cards = [...document.querySelectorAll('#pbody .acard')], found = S.map(([l, t]) => [l, cards.find(c => ((c.querySelector('h3') || {}).textContent || '').trim() === t)]).filter(x => x[1]).sort((a, b) => a[1].compareDocumentPosition(b[1]) & 4 ? -1 : 1);
+    if (found.length > 2) { const nav = document.createElement('div'); nav.className = 'pfnav'; nav.innerHTML = found.map(([l], i) => `<button type="button" data-pfj="${i}">${l}</button>`).join('');
+      $('#pbody').prepend(nav); nav.querySelectorAll('[data-pfj]').forEach(b => b.onclick = () => { const c = found[+b.dataset.pfj][1], top = c.getBoundingClientRect().top + scrollY - (matchMedia('(max-width: 899px)').matches ? 120 : 90); window.scrollTo({ top, behavior: 'smooth' }); c.classList.remove('pfflash'); void c.offsetWidth; c.classList.add('pfflash'); }); } }
   if (typeof rhHoursWire === 'function') rhHoursWire(() => { sync(); vProfile(); });
   document.querySelectorAll('[data-pfpr]').forEach(b => b.onclick = () => { P.priceRange = P.priceRange === +b.dataset.pfpr ? 0 : +b.dataset.pfpr; document.querySelectorAll('[data-pfpr]').forEach(x => x.classList.toggle('on', +x.dataset.pfpr === P.priceRange)); sync(); });
   document.querySelectorAll('[data-pfc]').forEach(b => b.onclick = () => { const c = b.dataset.pfc; if (P.cuisines.includes(c)) P.cuisines = P.cuisines.filter(x => x !== c); else if (P.cuisines.length >= 3) return toast('Pick up to 3 categories'); else P.cuisines.push(c); b.classList.toggle('on', P.cuisines.includes(c)); sync(); });
