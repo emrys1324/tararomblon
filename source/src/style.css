@@ -1833,3 +1833,12 @@ body.ahub .sheet .sbody>h2:first-child,body.ahub .sheet .sbody>h3:first-child{pa
 @keyframes pfflash{0%,100%{box-shadow:0 2px 8px rgba(10,28,54,.05)}30%,70%{box-shadow:0 0 0 3px rgba(238,122,53,.5)}}.pfflash{animation:pfflash 1.2s ease 1}
 @media(min-width:1500px){.pfgrid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
 .pfgrid .rr4 .hshift{display:flex;align-items:center;gap:8px}.pfgrid .rr4 .hshift select{flex:1;min-width:120px}
+/* ===== customer app polish ===== */
+.actmore{display:flex;align-items:center;gap:6px;width:100%;margin:-4px 0 12px;padding:9px 14px;border:0;border-radius:12px;background:#fff4ec;color:var(--coral-d,#c4561c);font-weight:700;font-size:14px;cursor:pointer;text-align:left}.actmore span{margin-left:auto;text-decoration:underline}
+.menu>.storecards{grid-column:1/-1}
+.titem .tbody b .tref{font-style:normal;font-weight:600;font-size:12px;color:var(--mute);margin-left:6px}
+@media(max-width:640px){body:not(.portal):not([data-view=home]):not([data-view=account]) > footer{display:none}}
+.menu>.storecards{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+@media(max-width:860px){.bnav button{white-space:nowrap;overflow:visible}.bnav button.on{font-weight:700;letter-spacing:-.2px}}
+@media(max-width:860px){.bnav button.on{margin:0 -7px;padding-left:4px;padding-right:4px}}
+@media(max-width:860px){.bnav button.on:first-child{margin-left:0}.bnav button.on:last-child{margin-right:0}}

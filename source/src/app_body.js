@@ -1739,8 +1739,8 @@ function activityLog(b) {
 function activeBadges() {
   const n = (window._myB || []).filter(isActiveB).length, el = $('#bnOrd'); if (el) { el.textContent = n; el.style.display = n ? '' : 'none'; }
   const h = $('#homeActive'); if (!h) return;
-  const act = (window._myB || []).filter(isActiveB).slice(0, 3);
-  h.innerHTML = act.map(b => `<div class="actbar"><span class="aic">${bizIcon(b.bizId, b.kind)}</span><div><b>${esc(bizName(b.bizId))} · ${esc(STEP_LABEL[b.status] || b.status)}</b><div class="minibar"><i style="width:${Math.round(Math.max(0, Rules.flow(b).indexOf(b.status)) / Math.max(1, Rules.flow(b).length - 1) * 100)}%"></i></div><span class="hint">${esc(b.ref)}${b.riderInfo && canTrack(b) ? ' · rider ' + esc(b.riderInfo.name) : ''}</span></div>${canTrack(b) ? `<button class="btn sm" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate', 14)} Track</button>` : `<button class="btn ghost sm" data-go="orders">View</button>`}</div>`).join('');
+  const all = (window._myB || []).filter(isActiveB).sort((a, b) => (canTrack(b) - canTrack(a)) || String(b.updated || b.created).localeCompare(String(a.updated || a.created))), act = all.slice(0, 1), more = all.length - act.length;
+  h.innerHTML = act.map(b => `<div class="actbar"><span class="aic">${bizIcon(b.bizId, b.kind)}</span><div><b>${esc(bizName(b.bizId))} · ${esc(STEP_LABEL[b.status] || b.status)}</b><div class="minibar"><i style="width:${Math.round(Math.max(0, Rules.flow(b).indexOf(b.status)) / Math.max(1, Rules.flow(b).length - 1) * 100)}%"></i></div><span class="hint">${esc(b.ref)}${b.riderInfo && canTrack(b) ? ' · rider ' + esc(b.riderInfo.name) : ''}</span></div>${canTrack(b) ? `<button class="btn sm" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate', 14)} Track</button>` : `<button class="btn ghost sm" data-go="orders">View</button>`}</div>`).join('') + (more > 0 ? `<button class="actmore" data-go="orders">${ic('receipt', 14)} ${more} more in progress <span>See all</span></button>` : '');
 }
 const ORD = { tab: 'active', f: 'all', timer: null, sec: null, drafts: {} };
 /* My Bookings (stays, rentals, things to do) and My Orders (food) are two tabs of the same page */
@@ -1983,7 +1983,7 @@ async function renderMessages() {
     const [t, r] = await Promise.all([api('threads', { token: session.token }), api('myBookings', { token: session.token })]);
     $('#thrList').innerHTML = Chat.list(t.threads, { who: 'customer', empty: 'No conversations yet.' });
     const open = r.bookings.filter(b => !t.threads.some(x => x.ref === b.ref)).slice(0, 10);
-    $('#bkChat').innerHTML = open.length ? open.map(b => `<button class="xrow" onclick="Chat.open({ref:'${esc(b.ref)}'})"><div class="xi">${kindIcon(b.kind)}</div><div><b>${esc(b.ref)} · ${esc(bizName(b.bizId))}</b><span>${esc(b.lines.map(l => l.label || l.name).join(', '))}</span></div>${statusChip(b.status)}</button>`).join('') : '<p class="meta">No other bookings.</p>';
+    $('#bkChat').innerHTML = open.length ? open.map(b => `<button class="xrow" onclick="Chat.open({ref:'${esc(b.ref)}'})"><div class="xi">${kindIcon(b.kind)}</div><div><b>${esc(bizName(b.bizId))}</b><span>${esc(b.lines.map(l => l.label || l.name).join(', '))} · #${esc(String(b.ref).split('-').pop())}</span></div>${statusChip(b.status)}</button>`).join('') : '<p class="meta">No other bookings.</p>';
   } catch (x) { $('#thrList').innerHTML = `<div class="err">${esc(x.message)}</div>`; if (/sign in/i.test(x.message)) signOut(); }
 }
 
@@ -2105,7 +2105,7 @@ function go(v, push = true) {
   if (v === 'signup') { v = 'account'; (window.catalogReady || Promise.resolve()).then(() => { if (!session) openSignUp(); }); }
   if (!VIEWS.includes(v)) v = 'home';
   navTrack('page', v + '|' + (v === 'food' ? S.store || '' : ''), k => { const [pv, ps] = k.split('|'); S.store = ps || null; if (pv === 'food' || pv === 'home') S.cat = 'all'; go(pv, false); if (pv === 'food') renderFood(); });
-  currentView = v;
+  currentView = v; document.body.dataset.view = v;   /* phones show the site footer only on Home and Account */
   document.body.classList.toggle('subview', v !== 'home');
   document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + v));
   document.querySelectorAll('.nav [data-go],.bnav [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
