@@ -9,11 +9,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   const p0 = await ctx.newPage(); await p0.goto(P + 'index.html'); await p0.waitForTimeout(2500);
   await p0.evaluate(async c => { localStorage.removeItem('tr9_demo'); DemoStore.load(); const r = await api('sendOtp', { email: c }), v = await api('verifyOtp', { email: c, code: r.demoCode }); store('tr4_session', { token: v.token, profile: v.profile }); }, 'ana.reyes@email.demo');
   await p0.close(); const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
-  await p.goto(P + 'index.html#rentals?from=2027-01-04T09:00&to=2027-01-06T09:00'); await p.waitForTimeout(2000);
+  /* the demo's sample bookings move with today's date: search inside the NMAX's booking, so one vehicle is taken */
+  await p.goto(P + 'index.html'); await p.waitForTimeout(1800);
+  const W = await p.evaluate(() => { const n = BUSY.find(x => x.type === 'rental' && x.itemId === 'nmax'), d0 = n.start.slice(0, 10), from = addDays(d0, 1) + 'T09:00', to = addDays(d0, 3) + 'T09:00';
+    return { from, to, day: from.slice(0, 10), sum: fmtDT(from) + ' → ' + fmtDT(to), days: dayName(from.slice(0, 10)) + ' → ' + dayName(to.slice(0, 10)) + ' · 2 days', at10: fmtDT(from.slice(0, 10) + 'T10:00') }; });
+  await p.goto(P + 'index.html#rentals?from=' + W.from + '&to=' + W.to); await p.waitForTimeout(2000);
 
   console.log('Rentals list');
   const sum = await p.innerText('#rSum');
-  ok(/Jan 4 9:00 AM → Jan 6 9:00 AM/.test(sum) && /Mon → Wed · 2 days/.test(sum), 'one date summary with times, weekdays and length: ' + sum.replace(/\s+/g, ' '));
+  ok(sum.includes(W.sum) && sum.includes(W.days), 'one date summary with times, weekdays and length: ' + sum.replace(/\s+/g, ' '));
   ok(await p.locator('#v-rentals #rD, #v-rentals #rT').count() === 0, 'the four separate date and time boxes are gone');
   ok(await p.locator('#rFilt .chip').count() >= 2 && await p.locator('#rFilt .chip.on[aria-pressed="true"]').count() === 1, 'filter chips show, one pressed');
   await p.click('#rFilt [data-rf="free"]'); await p.waitForTimeout(300);
@@ -27,10 +31,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   await p.click('#rSum'); await p.waitForTimeout(500);
   ok(await p.isVisible('#rsT') && await p.isVisible('#rsRT'), 'Edit opens one window with the dates and both times');
   await p.selectOption('#rsT', '10:00'); await p.click('#rsDone'); await p.waitForTimeout(400);
-  ok(/Jan 4 10:00 AM/.test(await p.innerText('#rSum')) && /from=2027-01-04T10:00/.test(await p.evaluate(() => location.hash)), 'the new time shows in the summary and the address');
+  ok((await p.innerText('#rSum')).includes(W.at10) && (await p.evaluate(() => location.hash)).includes('from=' + W.day + 'T10:00'), 'the new time shows in the summary and the address');
 
   console.log('Booking: Dates → Details → Pay');
-  await p.evaluate(() => openRide('pcx')); await p.waitForTimeout(700);
+  const FREE = await p.evaluate(() => CAT.rentals.units.find(u => u.active && Avail.ride(u.id, rStart(), rEnd()).free).id);   /* a vehicle that is free for these times */
+  await p.evaluate(id => openRide(id), FREE); await p.waitForTimeout(700);
   ok(await p.locator('#sheet .rbsteps li.on').innerText() === '1Dates' || /Dates/.test(await p.locator('#sheet .rbsteps li.on').innerText()), 'step 1 is Dates');
   ok(/₱/.test(await p.innerText('#kNextTot')) && !(await p.isDisabled('#kNext')), 'the total shows in the bar with Continue');
   await p.click('#kNext'); await p.waitForTimeout(600);
@@ -55,8 +60,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   if (await p.locator('#rqTerms').count()) await p.check('#rqTerms');
   await p.check('#rqAgree'); await p.click('#rqGo'); await p.waitForTimeout(1500);
   ok(/Request sent/.test(await p.innerText('#sheet h2')), 'the request is sent');
-  const bk = await p.evaluate(() => Object.values(DemoStore.d.tables.bookings).sort((a, b) => a.created < b.created ? 1 : -1)[0]);
-  ok(bk.status === 'Requested' && bk.lines[0].itemId === 'pcx' && bk.lines[0].start === '2027-01-04T10:00' && bk.lines[0].helmets === 2 && /8 AM boat/.test(bk.request && bk.request.message || bk.notes || JSON.stringify(bk)), 'the booking has the chosen vehicle, time, 2 helmets and the note');
+  const ref = (await p.innerText('#sheet .ref')).trim(), bk = await p.evaluate(r => Object.values(DemoStore.d.tables.bookings).find(b => b.ref === r), ref);   /* the booking on the confirmation screen */
+  if (!(bk.lines[0].itemId === FREE && bk.lines[0].start === W.day + 'T10:00')) console.log('    newest booking:', JSON.stringify({ status: bk.status, line: bk.lines[0], FREE, day: W.day }).slice(0, 300));
+  ok(bk.status === 'Requested' && bk.lines[0].itemId === FREE && bk.lines[0].start === W.day + 'T10:00' && bk.lines[0].helmets === 2 && /8 AM boat/.test(bk.request && bk.request.message || bk.notes || JSON.stringify(bk)), 'the booking has the chosen vehicle, time, 2 helmets and the note');
 
   await p.setViewportSize({ width: 1280, height: 800 }); await p.evaluate(() => closeSheet()); await p.waitForTimeout(300);
   ok(await p.evaluate(() => getComputedStyle(document.getElementById('ridesGrid')).gridTemplateColumns.split(' ').length) >= 3, 'desktop: vehicles in 3 columns');

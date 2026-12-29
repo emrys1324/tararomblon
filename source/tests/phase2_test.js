@@ -24,11 +24,16 @@ const CUST = 'ana.reyes@email.demo', SHOP = 'admin@baybayin.demo', SUPER = 'admi
   const goTo = async h => { await p.goto(P + 'index.html#' + h); await p.waitForTimeout(1800); };
 
   console.log('Rental list: availability before price');
-  await goTo('rentals?from=2027-01-04T09:00&to=2027-01-06T09:00');   /* NMAX is booked Jan 3 10:00 – Jan 5 13:00 in the demo */
+  /* the demo's sample bookings move with today's date: take the search dates from them */
+  await goTo('home');
+  const W = await p.evaluate(() => { const n = BUSY.find(x => x.type === 'rental' && x.itemId === 'nmax'), h = BUSY.filter(x => x.type === 'stay' && x.itemId === 'hiraya').sort((a, b) => (Pricing.dayNum(b.end) - Pricing.dayNum(b.start)) - (Pricing.dayNum(a.end) - Pricing.dayNum(a.start)))[0], d0 = n.start.slice(0, 10), sIn = addDays(h.start, 1);
+    return { from: addDays(d0, 1) + 'T09:00', to: addDays(d0, 3) + 'T09:00', sIn, sOut: addDays(sIn, 1) }; });
+  await goTo('rentals?from=' + W.from + '&to=' + W.to);   /* inside the NMAX's demo booking */
   const nm = p.locator(`#ridesGrid .card[onclick="openRide('nmax')"]`);
   ok(await nm.evaluate(e => e.classList.contains('booked')), 'a booked vehicle is shown as booked (muted)');
   ok(!/for your dates/.test(await nm.innerText()), 'a booked vehicle shows no price for the chosen dates');
-  ok(/Free from Jan 5/.test(await nm.innerText()), 'a booked vehicle says when it is free next: ' + (await nm.locator('.nextfree').innerText()));
+  const nxt = await p.evaluate(() => { const x = Avail.rideNext('nmax', rStart(), rEnd()); return x ? fmtDT(x.start) : ''; });
+  ok(!!nxt && (await nm.innerText()).includes('Free from ' + nxt), 'a booked vehicle says when it is free next: ' + (await nm.locator('.nextfree').innerText()));
   ok(await p.evaluate(() => { const c = [...document.querySelectorAll('#ridesGrid .card')], i = c.findIndex(e => e.classList.contains('booked')); return i > 0 && c.slice(i).every(e => e.classList.contains('booked')); }), 'available vehicles come first, booked ones are grouped after');
   ok(await p.locator('#ridesGrid .agroup', { hasText: 'Booked for these times' }).count() === 1, 'the booked group has its own heading');
   ok(await p.evaluate(() => !/for your dates|Booked for these times|Available/.test(document.getElementById('homeRides').innerText)), 'Home cards show the daily price only, no "for your dates" or status');
@@ -46,7 +51,7 @@ const CUST = 'ana.reyes@email.demo', SHOP = 'admin@baybayin.demo', SUPER = 'admi
   await p.keyboard.press('Escape');
 
   console.log('Stays: availability before price');
-  await goTo('stays?in=2027-01-04&out=2027-01-05&g=2');   /* Hiraya is booked Jan 3 – 6 */
+  await goTo('stays?in=' + W.sIn + '&out=' + W.sOut + '&g=2');   /* inside Hiraya's demo booking */
   const hr = p.locator(`#staysGrid .card[onclick="openStay('hiraya')"]`);
   ok(await hr.count() === 1 && await hr.evaluate(e => e.classList.contains('booked')) && !/for \d+ nights/.test(await hr.innerText()), 'a booked stay is muted and shows no total');
   ok(/Open Jan/.test(await hr.innerText()), 'a booked stay shows its next open dates: ' + (await hr.locator('.nextfree').innerText()));

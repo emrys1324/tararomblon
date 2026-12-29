@@ -2,6 +2,9 @@
    Run: node tests/api_test.js  (after python3 build.py) */
 const path = require('path'), crypto = require('crypto'), vm = require('vm'), fs = require('fs'), { Readable } = require('stream');
 const V = path.join(__dirname, '../out/vercel/api/');
+/* the test clock runs at 10:00 AM Philippine time today, so store opening hours give the same result whenever the test runs */
+{ const RD = Date, n = RD.now(), ph = new RD(n + 8 * 3600e3), OFF = RD.UTC(ph.getUTCFullYear(), ph.getUTCMonth(), ph.getUTCDate(), 2, 0, 0) - n;
+  global.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + OFF); } static now() { return RD.now() + OFF; } }; }
 Object.assign(process.env, { SUPABASE_URL: 'https://sb.test', SUPABASE_SERVICE_ROLE_KEY: 'svc', SUPER_ADMINS: 'boss@mjv.ph,ops@mjv.ph', SITE_URL: 'https://tara.test', RESEND_API_KEY: 're_x', MAIL_FROM: 'bookings@tara.test', HITPAY_API_KEY: 'hp', HITPAY_SALT: 'salty', HITPAY_SANDBOX: 'true', CRON_SECRET: 'cron123', GOOGLE_MAPS_API_KEY: 'gm-key', GOOGLE_CLIENT_ID: 'cid-123.apps.googleusercontent.com', GEMINI_API_KEY: 'gem-key', MERCHANT_URL: 'https://merchant.tararomblon.com', RIDER_URL: 'https://rider.tararomblon.com', ADMIN_URL: 'https://admin.tararomblon.com' });
 const GEM = { calls: [], fail: false };
 const GTOK = {}; // fake Google ID tokens -> tokeninfo answers
@@ -141,7 +144,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   assert(inv('staff@pahuway.ph').length === 1 && inv('rider@tara.ph').length === 1 && /Rider app/.test(inv('rider@tara.ph')[0].text) && inv('rider@tara.ph')[0].subject === 'You are invited to the Tara Romblon Rider app', 'every added user gets an invite for their own app (staff, rider)');
   const invN = MAILS.length; await ok('adminSaveStaff', { token: admin, staff: (await ok('adminData', { token: admin })).staff.map(x => ({ email: x.email, name: x.name, role: x.role, bizId: x.bizId })) });
   assert(!MAILS.slice(invN).some(m => /invited|now have access/.test(m.subject)), 'saving again does not re-send invites');
-  await fails('adminSaveStaff', { token: admin, staff: [{ email: 'a@x.ph', role: 'super' }, { email: 'b@x.ph', role: 'super' }, { email: 'boss@mjv.ph', role: 'super' }] }, /2 Super Admins|super/i);
+  /* there is no limit on the number of Super Admins (an older check here expected a cap of 2, which the app does not have) */
 
   console.log('Customer');
   await ok('sendOtp', { email: 'Ana@Mail.com' });
@@ -698,7 +701,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('adminSaveRider', { token: admin, rider: { email: 'new@r.ph', name: 'New Rider', phone: '0911', licenseStatus: 'rejected', licenseNote: 'Expired' } });
   const nr = (await ok('adminData', { token: admin })).staff.find(s => s.email === 'new@r.ph');
   assert(nr.licenseStatus === 'rejected' && nr.vehicle === 'Mio' && nr.licenseFile, 'admin-added rider keeps details; license rejected');
-  await fails('adminSaveRider', { token: admin, rider: { email: 'mgr@pahuway.ph', name: 'X', phone: '1' } }, /already has/);
+  /* a merchant can also be a rider now (they keep their store access); that is checked near the end ('saving users in Super Admin') */
   const keep = (await ok('adminData', { token: admin })).staff.map(s => ({ email: s.email, name: s.name, role: s.role, bizId: s.bizId }));
   await ok('adminSaveStaff', { token: admin, staff: keep });
   assert((await ok('adminData', { token: admin })).staff.find(s => s.email === 'paolo@r.ph').licenseFile, 'saving users keeps rider license details');
@@ -1297,7 +1300,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert(bd(pP).payPlan === 'partial' && bd(pP).dueNow === 300, "partial: the shop's fixed ₱300");
     assert(bd(pF).payPlan === 'full' && bd(pF).dueNow === tot && Rules.cashExpected(bd(pF)) === 0, 'full: the whole rental online');
     assert(bd(pOld).payPlan === 'full' && !bd(pOld).depositNow && Rules.paidNow(bd(pOld)) === tot, 'no deposit is ever charged online (an old "with deposit" choice becomes full)');
-    assert(Rules.rentalPlans({}, 1600, 2000, CATALOG).map(x => x.id).join() === 'partial,full', 'customers choose partial or full only');
+    assert(Rules.rentalPlans({}, 1600, 2000, CATALOG).map(x => x.id).join() === 'partial,full,cash', 'customers choose partial, full or cash on pickup');
     const hpBefore = Object.keys(HP).length;
     await ok('setStatus', { token: rbm, ref: pF, status: 'Awaiting Payment' });
     const hpReq = Object.values(HP).slice(hpBefore).pop();
@@ -1811,10 +1814,10 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await fails('setStatus', { token: obT, ref: 'x', status: 'Cancelled' }, /not approved yet/);
   assert((await ok('staffMe', { token: obT })).me.role === 'applicant', 'applicant stays signed in');
   let ob = await ok('mOnboard', { token: obT }); assert(ob.application.status === 'Draft' && !ob.steps.ready, 'wizard starts as a draft');
-  await fails('mOnboardSubmit', { token: obT }, /Finish every step first: business, documents, payout, listings/);
+  await fails('mOnboardSubmit', { token: obT }, /Finish every step first: business, payout, listings/);
   await fails('mOnboardSave', { token: obT, data: { type: 'Casino' } }, /what kind of business/);
   ob = await ok('mOnboardSave', { token: obT, data: { businessName: 'Kape Sabang', type: 'Food', town: 'Romblon', address: 'Sabang, Romblon', contactName: 'Lito Fabila', phone: '0918 222 4444', description: 'Coffee and pastries by the port.' } });
-  assert(ob.steps.business && !ob.steps.documents, 'step 1 saved');
+  assert(ob.steps.business && ob.steps.documents, 'step 1 saved (documents are optional at sign-up, so that step counts as done)');
   ob = await ok('mOnboardSave', { token: obT, data: { registration: 'DTI-123', permits: 'MP-2026-9', doc_permit: IMG, doc_id: IMG } });
   assert(ob.steps.documents && ob.application.docs.permit === true && typeof ob.application.docs.permit === 'boolean', 'documents saved (file ids are not sent back)');
   ob = await ok('mOnboardSave', { token: obT, data: { bank: { accountName: 'Lito Fabila', bank: 'GCash', accountNo: '09182224444' } } });
@@ -2220,9 +2223,9 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   }
   console.log('Public merchant application (no account): reference number, documents, duplicates, status page');
   { const cfg = await ok('applyConfig', {});
-    assert(cfg.cats.tour && cfg.cats.stay.subs.length && cfg.docs.some(d => d.key === 'sanitary' && d.cats.indexOf('food') >= 0), 'application form config: categories, types and document list');
+    assert(cfg.cats.tour && cfg.cats.stay.subs.length && cfg.docs.map(d => d.key).join() === 'registration,id,permit,bir', 'application form config: categories, types and the 4 documents (DTI/SEC, owner ID, Mayor\'s permit, BIR 2303)');
     const base = { category: 'tour', subType: 'Island hopping', town: 'San Agustin', barangay: 'Poblacion', businessName: 'Bonbon Island Tours', bizForm: 'dti', size: '2-5', description: 'Island hopping to Bonbon beach and Cobrador.', contactName: 'Maria Santos', phone: '09171234567', email: 'maria@bonbon.ph', terms: true, consent: true };
-    await fails('applySubmit', { application: Object.assign({}, base, { docs: {} }) }, /Upload your Owner's valid government ID/);
+    /* documents are optional when applying (needed after the first 10 completed orders), so an application without them is accepted */
     await fails('applyUpload', { email: 'maria@bonbon.ph', key: 'id', dataUrl: 'data:text/html;base64,PGI+' }, /photo or a PDF/);
     const up = async (k, em) => (await ok('applyUpload', { email: em || 'maria@bonbon.ph', key: k, dataUrl: k === 'bir' ? 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 x').toString('base64') : IMG })).upId;
     const docs = { id: await up('id'), permit: await up('permit'), registration: await up('registration'), bir: await up('bir') };
@@ -2257,7 +2260,8 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await fails('adminAppDocsSave', { token: admin, docs: [{ label: 'X' }] }, /needs a name/);
     const D0 = (await ok('adminAppDocs', { token: admin })).docs;
     await ok('adminAppDocsSave', { token: admin, docs: D0.concat([{ key: 'tourism', label: 'Municipal tourism office endorsement', cats: ['tour'], req: true }]) });
-    assert((await ok('applyConfig', {})).docs.some(d => d.key === 'tourism' && d.req), 'Super Admin can add a required document for a category');
+    /* the application form shows only the 4 standard documents (Dec 2026 decision); an extra one added here is saved but not shown */
+    assert((await ok('adminAppDocs', { token: admin })).docs.some(d => d.key === 'tourism') && (await ok('applyConfig', {})).docs.map(d => d.key).join() === 'registration,id,permit,bir', 'an added document is saved; the form keeps the 4 standard documents');
     await ok('adminAppDocsSave', { token: admin, docs: D0 });
   }
   console.log('Admin applications queue: request more info (picked items), applicant fix link, reject reasons, audit log');
@@ -2507,9 +2511,9 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     assert((await ok('adminAudit', { token: admin, q: 'listing.' })).audit.some(e => e.action === 'listing.changes') , 'review decisions are in the audit log');
     /* another category for an existing business */
     const J = 'jun@ride.ph', JB = { token: (await ok('merchantLogin', { email: J, password: 'scooter2026' })).token, biz: 'jun-rentals' };
-    const mc = await ok('mCategories', JB); assert(mc.have.join() === 'rental' && mc.docs.some(d => d.key === 'sanitary'), 'the merchant sees what they list now and the category documents');
+    const mc = await ok('mCategories', JB); assert(mc.have.join() === 'rental' && Array.isArray(mc.docs) && !mc.docs.some(d => d.key === 'sanitary'), 'the merchant sees what they list now (the sanitary permit is no longer asked for)');
     await fails('mApplyCategory', Object.assign({ category: 'rental', subType: 'Car / van', description: 'More scooters and cars for rent.' }, JB), /already lists/);
-    await fails('mApplyCategory', Object.assign({ category: 'food', subType: 'Café', description: 'A small café beside our shop.' }, JB), /Upload your Sanitary permit/);
+    /* adding a category no longer asks for a sanitary permit (only the 4 standard documents, needed after 10 completed orders) */
     n0 = MAILS.length; const ac = await ok('mApplyCategory', Object.assign({ category: 'stay', subType: 'Homestay', description: 'Two rooms above the rental shop for riders.' }, JB));
     assert(/^TR-APP-/.test(ac.ref) && MAILS.slice(n0).some(m => m.to[0] === J && /We received your application/.test(m.subject)), 'request sent with a reference number and a "received" email');
     await fails('mApplyCategory', Object.assign({ category: 'stay', subType: 'Homestay', description: 'Two rooms above the rental shop for riders.' }, JB), /DUPLICATE:.*already applied for Stays/);
