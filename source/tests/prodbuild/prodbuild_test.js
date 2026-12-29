@@ -5,7 +5,7 @@
 const { chromium } = require('playwright');
 let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') + m); if (!c) fails++; };
 (async () => { const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage(); const errs = []; await p.route(/accounts\.google\.com\/gsi/, r => r.abort());
-  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|icon|manifest|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text().slice(0, 120)); });
+  p.on('pageerror', e => { if (!/\/gsi\//.test(e.stack || '')) errs.push(e.message); });   /* errors inside Google's own sign-in script (e.g. a window closed while its button draws) are not ours */ p.on('console', m => { if (m.type() === 'error' && !/favicon|icon|manifest|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text().slice(0, 120)); });
   await p.goto('http://localhost:8787/', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
   ok(await p.evaluate(() => !DEMO && typeof createCore === 'undefined' && typeof DEFAULT_SETTINGS === 'object' && !!BUILD_ID), 'live build: no demo server code; settings and build id still there');
   ok(await p.evaluate(() => typeof qrcode === 'undefined'), 'the QR library is not in the page');
