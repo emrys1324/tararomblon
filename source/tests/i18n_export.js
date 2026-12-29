@@ -10,3 +10,11 @@ Object.keys(ctx.OB_CFGS).forEach(c => { const walk = (o, at) => { if (!o || type
 const md = '# Setup wizard: Filipino text for review\n\nGenerated from the app (`node source/tests/i18n_export.js`). Correct the Filipino column and send it back; the English column is what the app shows in English.\n\n'
   + '| Where | Key | English | Filipino |\n|---|---|---|---|\n' + rows.map(r => '| ' + r.map(cell).join(' | ') + ' |').join('\n') + '\n';
 fs.writeFileSync(path.join(__dirname, '../../docs/onboarding-filipino-review.md'), md); console.log(rows.length + ' strings written');
+/* the customer app (strings_customer.js) */
+const cx = { localStorage: { getItem: () => null }, document: { querySelectorAll: () => [], documentElement: {} } }; vm.createContext(cx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/strings_customer.js'), 'utf8') + '\nthis.CS = CS;', cx);
+const cr = Object.keys(cx.CS.en).map(k => [k.split('.')[0], k, cx.CS.en[k], cx.CS.fil[k] || '⚠ missing']);
+const missing = cr.filter(r => r[3] === '⚠ missing').length;
+fs.writeFileSync(path.join(__dirname, '../../docs/customer-filipino-review.md'), '# Customer app: Filipino text for review\n\nGenerated from the app (`node source/tests/i18n_export.js`). Correct the Filipino column and send it back; the English column is what the app shows today. Words in {braces} are filled in by the app (a shop name, an amount, a time).\n\nThe Filipino text is shown only after Super Admin turns on **Offer Filipino in the customer app** (Platform settings, Open to customers), and only to customers who choose it in Account.\n\n'
+  + '| Screen | Key | English | Filipino |\n|---|---|---|---|\n' + cr.map(r => '| ' + r.map(cell).join(' | ') + ' |').join('\n') + '\n');
+console.log(cr.length + ' customer-app strings written' + (missing ? ', ' + missing + ' missing Filipino' : ''));

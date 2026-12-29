@@ -237,6 +237,209 @@ Generated from the app (`node source/tests/i18n_export.js`). Correct the Filipin
 | rental | price.steps.pickup.fields.1.label | Pin it on the map | I-pin sa mapa |
 | rental | price.steps.pickup.fields.2.label | Return at the same place | Ibabalik sa parehong lugar |
 | rental | price.steps.pickup.fields.3.label | Return place | Lugar ng pagbabalik |
+| rental | price.steps.times.title | When can renters pick it up and return it? | Kailan puwedeng kunin at ibalik? |
+| rental | price.steps.times.short | Times | Oras |
+| rental | price.steps.times.help | Renters can only choose times in these windows. Leave on "Any time" to allow any time. You can change this later for each vehicle. | Sa mga oras lang na ito puwedeng pumili ang uupa. Iwan sa "Kahit anong oras" kung puwede kahit kailan. Mababago mo ito mamaya sa bawat sasakyan. |
+| rental | price.steps.times.fields.0.label | Pick-up from | Kuhanan mula |
+| rental | price.steps.times.fields.0.options.0.1 | Any time | Kahit anong oras |
+| rental | price.steps.times.fields.0.options.1.1 | 12:00 AM | 12:00 AM |
+| rental | price.steps.times.fields.0.options.2.1 | 12:30 AM | 12:30 AM |
+| rental | price.steps.times.fields.0.options.3.1 | 1:00 AM | 1:00 AM |
+| rental | price.steps.times.fields.0.options.4.1 | 1:30 AM | 1:30 AM |
+| rental | price.steps.times.fields.0.options.5.1 | 2:00 AM | 2:00 AM |
+| rental | price.steps.times.fields.0.options.6.1 | 2:30 AM | 2:30 AM |
+| rental | price.steps.times.fields.0.options.7.1 | 3:00 AM | 3:00 AM |
+| rental | price.steps.times.fields.0.options.8.1 | 3:30 AM | 3:30 AM |
+| rental | price.steps.times.fields.0.options.9.1 | 4:00 AM | 4:00 AM |
+| rental | price.steps.times.fields.0.options.10.1 | 4:30 AM | 4:30 AM |
+| rental | price.steps.times.fields.0.options.11.1 | 5:00 AM | 5:00 AM |
+| rental | price.steps.times.fields.0.options.12.1 | 5:30 AM | 5:30 AM |
+| rental | price.steps.times.fields.0.options.13.1 | 6:00 AM | 6:00 AM |
+| rental | price.steps.times.fields.0.options.14.1 | 6:30 AM | 6:30 AM |
+| rental | price.steps.times.fields.0.options.15.1 | 7:00 AM | 7:00 AM |
+| rental | price.steps.times.fields.0.options.16.1 | 7:30 AM | 7:30 AM |
+| rental | price.steps.times.fields.0.options.17.1 | 8:00 AM | 8:00 AM |
+| rental | price.steps.times.fields.0.options.18.1 | 8:30 AM | 8:30 AM |
+| rental | price.steps.times.fields.0.options.19.1 | 9:00 AM | 9:00 AM |
+| rental | price.steps.times.fields.0.options.20.1 | 9:30 AM | 9:30 AM |
+| rental | price.steps.times.fields.0.options.21.1 | 10:00 AM | 10:00 AM |
+| rental | price.steps.times.fields.0.options.22.1 | 10:30 AM | 10:30 AM |
+| rental | price.steps.times.fields.0.options.23.1 | 11:00 AM | 11:00 AM |
+| rental | price.steps.times.fields.0.options.24.1 | 11:30 AM | 11:30 AM |
+| rental | price.steps.times.fields.0.options.25.1 | 12:00 PM | 12:00 PM |
+| rental | price.steps.times.fields.0.options.26.1 | 12:30 PM | 12:30 PM |
+| rental | price.steps.times.fields.0.options.27.1 | 1:00 PM | 1:00 PM |
+| rental | price.steps.times.fields.0.options.28.1 | 1:30 PM | 1:30 PM |
+| rental | price.steps.times.fields.0.options.29.1 | 2:00 PM | 2:00 PM |
+| rental | price.steps.times.fields.0.options.30.1 | 2:30 PM | 2:30 PM |
+| rental | price.steps.times.fields.0.options.31.1 | 3:00 PM | 3:00 PM |
+| rental | price.steps.times.fields.0.options.32.1 | 3:30 PM | 3:30 PM |
+| rental | price.steps.times.fields.0.options.33.1 | 4:00 PM | 4:00 PM |
+| rental | price.steps.times.fields.0.options.34.1 | 4:30 PM | 4:30 PM |
+| rental | price.steps.times.fields.0.options.35.1 | 5:00 PM | 5:00 PM |
+| rental | price.steps.times.fields.0.options.36.1 | 5:30 PM | 5:30 PM |
+| rental | price.steps.times.fields.0.options.37.1 | 6:00 PM | 6:00 PM |
+| rental | price.steps.times.fields.0.options.38.1 | 6:30 PM | 6:30 PM |
+| rental | price.steps.times.fields.0.options.39.1 | 7:00 PM | 7:00 PM |
+| rental | price.steps.times.fields.0.options.40.1 | 7:30 PM | 7:30 PM |
+| rental | price.steps.times.fields.0.options.41.1 | 8:00 PM | 8:00 PM |
+| rental | price.steps.times.fields.0.options.42.1 | 8:30 PM | 8:30 PM |
+| rental | price.steps.times.fields.0.options.43.1 | 9:00 PM | 9:00 PM |
+| rental | price.steps.times.fields.0.options.44.1 | 9:30 PM | 9:30 PM |
+| rental | price.steps.times.fields.0.options.45.1 | 10:00 PM | 10:00 PM |
+| rental | price.steps.times.fields.0.options.46.1 | 10:30 PM | 10:30 PM |
+| rental | price.steps.times.fields.0.options.47.1 | 11:00 PM | 11:00 PM |
+| rental | price.steps.times.fields.0.options.48.1 | 11:30 PM | 11:30 PM |
+| rental | price.steps.times.fields.1.label | Pick-up until | Kuhanan hanggang |
+| rental | price.steps.times.fields.1.options.0.1 | Any time | Kahit anong oras |
+| rental | price.steps.times.fields.1.options.1.1 | 12:00 AM | 12:00 AM |
+| rental | price.steps.times.fields.1.options.2.1 | 12:30 AM | 12:30 AM |
+| rental | price.steps.times.fields.1.options.3.1 | 1:00 AM | 1:00 AM |
+| rental | price.steps.times.fields.1.options.4.1 | 1:30 AM | 1:30 AM |
+| rental | price.steps.times.fields.1.options.5.1 | 2:00 AM | 2:00 AM |
+| rental | price.steps.times.fields.1.options.6.1 | 2:30 AM | 2:30 AM |
+| rental | price.steps.times.fields.1.options.7.1 | 3:00 AM | 3:00 AM |
+| rental | price.steps.times.fields.1.options.8.1 | 3:30 AM | 3:30 AM |
+| rental | price.steps.times.fields.1.options.9.1 | 4:00 AM | 4:00 AM |
+| rental | price.steps.times.fields.1.options.10.1 | 4:30 AM | 4:30 AM |
+| rental | price.steps.times.fields.1.options.11.1 | 5:00 AM | 5:00 AM |
+| rental | price.steps.times.fields.1.options.12.1 | 5:30 AM | 5:30 AM |
+| rental | price.steps.times.fields.1.options.13.1 | 6:00 AM | 6:00 AM |
+| rental | price.steps.times.fields.1.options.14.1 | 6:30 AM | 6:30 AM |
+| rental | price.steps.times.fields.1.options.15.1 | 7:00 AM | 7:00 AM |
+| rental | price.steps.times.fields.1.options.16.1 | 7:30 AM | 7:30 AM |
+| rental | price.steps.times.fields.1.options.17.1 | 8:00 AM | 8:00 AM |
+| rental | price.steps.times.fields.1.options.18.1 | 8:30 AM | 8:30 AM |
+| rental | price.steps.times.fields.1.options.19.1 | 9:00 AM | 9:00 AM |
+| rental | price.steps.times.fields.1.options.20.1 | 9:30 AM | 9:30 AM |
+| rental | price.steps.times.fields.1.options.21.1 | 10:00 AM | 10:00 AM |
+| rental | price.steps.times.fields.1.options.22.1 | 10:30 AM | 10:30 AM |
+| rental | price.steps.times.fields.1.options.23.1 | 11:00 AM | 11:00 AM |
+| rental | price.steps.times.fields.1.options.24.1 | 11:30 AM | 11:30 AM |
+| rental | price.steps.times.fields.1.options.25.1 | 12:00 PM | 12:00 PM |
+| rental | price.steps.times.fields.1.options.26.1 | 12:30 PM | 12:30 PM |
+| rental | price.steps.times.fields.1.options.27.1 | 1:00 PM | 1:00 PM |
+| rental | price.steps.times.fields.1.options.28.1 | 1:30 PM | 1:30 PM |
+| rental | price.steps.times.fields.1.options.29.1 | 2:00 PM | 2:00 PM |
+| rental | price.steps.times.fields.1.options.30.1 | 2:30 PM | 2:30 PM |
+| rental | price.steps.times.fields.1.options.31.1 | 3:00 PM | 3:00 PM |
+| rental | price.steps.times.fields.1.options.32.1 | 3:30 PM | 3:30 PM |
+| rental | price.steps.times.fields.1.options.33.1 | 4:00 PM | 4:00 PM |
+| rental | price.steps.times.fields.1.options.34.1 | 4:30 PM | 4:30 PM |
+| rental | price.steps.times.fields.1.options.35.1 | 5:00 PM | 5:00 PM |
+| rental | price.steps.times.fields.1.options.36.1 | 5:30 PM | 5:30 PM |
+| rental | price.steps.times.fields.1.options.37.1 | 6:00 PM | 6:00 PM |
+| rental | price.steps.times.fields.1.options.38.1 | 6:30 PM | 6:30 PM |
+| rental | price.steps.times.fields.1.options.39.1 | 7:00 PM | 7:00 PM |
+| rental | price.steps.times.fields.1.options.40.1 | 7:30 PM | 7:30 PM |
+| rental | price.steps.times.fields.1.options.41.1 | 8:00 PM | 8:00 PM |
+| rental | price.steps.times.fields.1.options.42.1 | 8:30 PM | 8:30 PM |
+| rental | price.steps.times.fields.1.options.43.1 | 9:00 PM | 9:00 PM |
+| rental | price.steps.times.fields.1.options.44.1 | 9:30 PM | 9:30 PM |
+| rental | price.steps.times.fields.1.options.45.1 | 10:00 PM | 10:00 PM |
+| rental | price.steps.times.fields.1.options.46.1 | 10:30 PM | 10:30 PM |
+| rental | price.steps.times.fields.1.options.47.1 | 11:00 PM | 11:00 PM |
+| rental | price.steps.times.fields.1.options.48.1 | 11:30 PM | 11:30 PM |
+| rental | price.steps.times.fields.2.label | Return from | Balik mula |
+| rental | price.steps.times.fields.2.options.0.1 | Any time | Kahit anong oras |
+| rental | price.steps.times.fields.2.options.1.1 | 12:00 AM | 12:00 AM |
+| rental | price.steps.times.fields.2.options.2.1 | 12:30 AM | 12:30 AM |
+| rental | price.steps.times.fields.2.options.3.1 | 1:00 AM | 1:00 AM |
+| rental | price.steps.times.fields.2.options.4.1 | 1:30 AM | 1:30 AM |
+| rental | price.steps.times.fields.2.options.5.1 | 2:00 AM | 2:00 AM |
+| rental | price.steps.times.fields.2.options.6.1 | 2:30 AM | 2:30 AM |
+| rental | price.steps.times.fields.2.options.7.1 | 3:00 AM | 3:00 AM |
+| rental | price.steps.times.fields.2.options.8.1 | 3:30 AM | 3:30 AM |
+| rental | price.steps.times.fields.2.options.9.1 | 4:00 AM | 4:00 AM |
+| rental | price.steps.times.fields.2.options.10.1 | 4:30 AM | 4:30 AM |
+| rental | price.steps.times.fields.2.options.11.1 | 5:00 AM | 5:00 AM |
+| rental | price.steps.times.fields.2.options.12.1 | 5:30 AM | 5:30 AM |
+| rental | price.steps.times.fields.2.options.13.1 | 6:00 AM | 6:00 AM |
+| rental | price.steps.times.fields.2.options.14.1 | 6:30 AM | 6:30 AM |
+| rental | price.steps.times.fields.2.options.15.1 | 7:00 AM | 7:00 AM |
+| rental | price.steps.times.fields.2.options.16.1 | 7:30 AM | 7:30 AM |
+| rental | price.steps.times.fields.2.options.17.1 | 8:00 AM | 8:00 AM |
+| rental | price.steps.times.fields.2.options.18.1 | 8:30 AM | 8:30 AM |
+| rental | price.steps.times.fields.2.options.19.1 | 9:00 AM | 9:00 AM |
+| rental | price.steps.times.fields.2.options.20.1 | 9:30 AM | 9:30 AM |
+| rental | price.steps.times.fields.2.options.21.1 | 10:00 AM | 10:00 AM |
+| rental | price.steps.times.fields.2.options.22.1 | 10:30 AM | 10:30 AM |
+| rental | price.steps.times.fields.2.options.23.1 | 11:00 AM | 11:00 AM |
+| rental | price.steps.times.fields.2.options.24.1 | 11:30 AM | 11:30 AM |
+| rental | price.steps.times.fields.2.options.25.1 | 12:00 PM | 12:00 PM |
+| rental | price.steps.times.fields.2.options.26.1 | 12:30 PM | 12:30 PM |
+| rental | price.steps.times.fields.2.options.27.1 | 1:00 PM | 1:00 PM |
+| rental | price.steps.times.fields.2.options.28.1 | 1:30 PM | 1:30 PM |
+| rental | price.steps.times.fields.2.options.29.1 | 2:00 PM | 2:00 PM |
+| rental | price.steps.times.fields.2.options.30.1 | 2:30 PM | 2:30 PM |
+| rental | price.steps.times.fields.2.options.31.1 | 3:00 PM | 3:00 PM |
+| rental | price.steps.times.fields.2.options.32.1 | 3:30 PM | 3:30 PM |
+| rental | price.steps.times.fields.2.options.33.1 | 4:00 PM | 4:00 PM |
+| rental | price.steps.times.fields.2.options.34.1 | 4:30 PM | 4:30 PM |
+| rental | price.steps.times.fields.2.options.35.1 | 5:00 PM | 5:00 PM |
+| rental | price.steps.times.fields.2.options.36.1 | 5:30 PM | 5:30 PM |
+| rental | price.steps.times.fields.2.options.37.1 | 6:00 PM | 6:00 PM |
+| rental | price.steps.times.fields.2.options.38.1 | 6:30 PM | 6:30 PM |
+| rental | price.steps.times.fields.2.options.39.1 | 7:00 PM | 7:00 PM |
+| rental | price.steps.times.fields.2.options.40.1 | 7:30 PM | 7:30 PM |
+| rental | price.steps.times.fields.2.options.41.1 | 8:00 PM | 8:00 PM |
+| rental | price.steps.times.fields.2.options.42.1 | 8:30 PM | 8:30 PM |
+| rental | price.steps.times.fields.2.options.43.1 | 9:00 PM | 9:00 PM |
+| rental | price.steps.times.fields.2.options.44.1 | 9:30 PM | 9:30 PM |
+| rental | price.steps.times.fields.2.options.45.1 | 10:00 PM | 10:00 PM |
+| rental | price.steps.times.fields.2.options.46.1 | 10:30 PM | 10:30 PM |
+| rental | price.steps.times.fields.2.options.47.1 | 11:00 PM | 11:00 PM |
+| rental | price.steps.times.fields.2.options.48.1 | 11:30 PM | 11:30 PM |
+| rental | price.steps.times.fields.3.label | Return until | Balik hanggang |
+| rental | price.steps.times.fields.3.options.0.1 | Any time | Kahit anong oras |
+| rental | price.steps.times.fields.3.options.1.1 | 12:00 AM | 12:00 AM |
+| rental | price.steps.times.fields.3.options.2.1 | 12:30 AM | 12:30 AM |
+| rental | price.steps.times.fields.3.options.3.1 | 1:00 AM | 1:00 AM |
+| rental | price.steps.times.fields.3.options.4.1 | 1:30 AM | 1:30 AM |
+| rental | price.steps.times.fields.3.options.5.1 | 2:00 AM | 2:00 AM |
+| rental | price.steps.times.fields.3.options.6.1 | 2:30 AM | 2:30 AM |
+| rental | price.steps.times.fields.3.options.7.1 | 3:00 AM | 3:00 AM |
+| rental | price.steps.times.fields.3.options.8.1 | 3:30 AM | 3:30 AM |
+| rental | price.steps.times.fields.3.options.9.1 | 4:00 AM | 4:00 AM |
+| rental | price.steps.times.fields.3.options.10.1 | 4:30 AM | 4:30 AM |
+| rental | price.steps.times.fields.3.options.11.1 | 5:00 AM | 5:00 AM |
+| rental | price.steps.times.fields.3.options.12.1 | 5:30 AM | 5:30 AM |
+| rental | price.steps.times.fields.3.options.13.1 | 6:00 AM | 6:00 AM |
+| rental | price.steps.times.fields.3.options.14.1 | 6:30 AM | 6:30 AM |
+| rental | price.steps.times.fields.3.options.15.1 | 7:00 AM | 7:00 AM |
+| rental | price.steps.times.fields.3.options.16.1 | 7:30 AM | 7:30 AM |
+| rental | price.steps.times.fields.3.options.17.1 | 8:00 AM | 8:00 AM |
+| rental | price.steps.times.fields.3.options.18.1 | 8:30 AM | 8:30 AM |
+| rental | price.steps.times.fields.3.options.19.1 | 9:00 AM | 9:00 AM |
+| rental | price.steps.times.fields.3.options.20.1 | 9:30 AM | 9:30 AM |
+| rental | price.steps.times.fields.3.options.21.1 | 10:00 AM | 10:00 AM |
+| rental | price.steps.times.fields.3.options.22.1 | 10:30 AM | 10:30 AM |
+| rental | price.steps.times.fields.3.options.23.1 | 11:00 AM | 11:00 AM |
+| rental | price.steps.times.fields.3.options.24.1 | 11:30 AM | 11:30 AM |
+| rental | price.steps.times.fields.3.options.25.1 | 12:00 PM | 12:00 PM |
+| rental | price.steps.times.fields.3.options.26.1 | 12:30 PM | 12:30 PM |
+| rental | price.steps.times.fields.3.options.27.1 | 1:00 PM | 1:00 PM |
+| rental | price.steps.times.fields.3.options.28.1 | 1:30 PM | 1:30 PM |
+| rental | price.steps.times.fields.3.options.29.1 | 2:00 PM | 2:00 PM |
+| rental | price.steps.times.fields.3.options.30.1 | 2:30 PM | 2:30 PM |
+| rental | price.steps.times.fields.3.options.31.1 | 3:00 PM | 3:00 PM |
+| rental | price.steps.times.fields.3.options.32.1 | 3:30 PM | 3:30 PM |
+| rental | price.steps.times.fields.3.options.33.1 | 4:00 PM | 4:00 PM |
+| rental | price.steps.times.fields.3.options.34.1 | 4:30 PM | 4:30 PM |
+| rental | price.steps.times.fields.3.options.35.1 | 5:00 PM | 5:00 PM |
+| rental | price.steps.times.fields.3.options.36.1 | 5:30 PM | 5:30 PM |
+| rental | price.steps.times.fields.3.options.37.1 | 6:00 PM | 6:00 PM |
+| rental | price.steps.times.fields.3.options.38.1 | 6:30 PM | 6:30 PM |
+| rental | price.steps.times.fields.3.options.39.1 | 7:00 PM | 7:00 PM |
+| rental | price.steps.times.fields.3.options.40.1 | 7:30 PM | 7:30 PM |
+| rental | price.steps.times.fields.3.options.41.1 | 8:00 PM | 8:00 PM |
+| rental | price.steps.times.fields.3.options.42.1 | 8:30 PM | 8:30 PM |
+| rental | price.steps.times.fields.3.options.43.1 | 9:00 PM | 9:00 PM |
+| rental | price.steps.times.fields.3.options.44.1 | 9:30 PM | 9:30 PM |
+| rental | price.steps.times.fields.3.options.45.1 | 10:00 PM | 10:00 PM |
+| rental | price.steps.times.fields.3.options.46.1 | 10:30 PM | 10:30 PM |
+| rental | price.steps.times.fields.3.options.47.1 | 11:00 PM | 11:00 PM |
+| rental | price.steps.times.fields.3.options.48.1 | 11:30 PM | 11:30 PM |
 | rental | price.steps.needs.title | What must renters have? | Ano ang kailangan ng uupa? |
 | rental | price.steps.needs.short | Renter needs | Kailangan |
 | rental | price.steps.needs.help | Renters upload these when they book. A driver's license is required for motor vehicles. | Ia-upload ito ng uupa kapag nag-book. Kailangan ang lisensya para sa de-motor. |
@@ -376,7 +579,7 @@ Generated from the app (`node source/tests/i18n_export.js`). Correct the Filipin
 | food | order.steps.pay.title | How can customers pay? | Paano magbabayad ang customer? |
 | food | order.steps.pay.short | Payment | Bayad |
 | food | order.steps.pay.options.0.1 | Cash on delivery / pick-up | Cash pagdating / pag-pick-up |
-| food | order.steps.pay.options.1.1 | Online (GCash, Maya, card) | Online (GCash, Maya, card) |
+| food | order.steps.pay.options.1.1 | Online (GCash, QR Ph, ShopeePay) | Online (GCash, QR Ph, ShopeePay) |
 | food | order.steps.prep.title | How long to prepare a usual order? | Gaano katagal ihanda ang karaniwang order? |
 | food | order.steps.prep.short | Preparation | Paghahanda |
 | food | order.steps.prep.help | Used for the delivery time customers see. You can turn on "busy" later to add time. | Ginagamit sa oras ng delivery na nakikita ng customer. Puwedeng i-on ang "busy" mamaya para magdagdag ng oras. |

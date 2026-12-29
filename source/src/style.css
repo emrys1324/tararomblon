@@ -1998,3 +1998,8 @@ footer .soonb{display:none;font-size:11px;font-weight:700;background:var(--sunse
 
 /* the footer starts below the first screen, so it does not jump down while the page fills in */
 body:not(.portal) main{min-height:100vh;min-height:100dvh}
+
+/* ===== Phase 8: analytics question ===== */
+.gabar{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:60;max-width:560px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-float);padding:14px 16px}
+.gabar p{font-size:14px;color:var(--ink);margin:0 0 10px}.gabar .rowbtns{display:flex;gap:8px}
+@media(min-width:861px){.gabar{bottom:24px}}

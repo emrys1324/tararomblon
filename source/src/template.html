@@ -22,20 +22,20 @@
       <span id="brandName">Tara Romblon</span>
     </button>
     <nav class="nav">
-      <button data-go="food">Food</button><button data-go="rentals">Rentals</button><button data-go="stays">Stays</button><button data-go="tours">Things to do</button>
+      <button data-go="food" data-t="nav.food">Food</button><button data-go="rentals" data-t="nav.rentals">Rentals</button><button data-go="stays" data-t="nav.stays">Stays</button><button data-go="tours" data-t="nav.tours">Things to do</button>
     </nav>
     <div class="hright">
-      <button class="tnav deskonly" data-go="orders">Trips</button><button class="tnav deskonly" data-go="messages">Messages</button>
+      <button class="tnav deskonly" data-go="orders" data-t="nav.trips">Trips</button><button class="tnav deskonly" data-go="messages" data-t="nav.messages">Messages</button>
       <span id="bellSlot"></span><button class="loginpill" data-go="account" id="loginPill">Log in</button>
       <button class="iconbtn deskonly" data-go="account" aria-label="Account" id="acctBtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
-      <button class="iconbtn hcart" data-go="cart" aria-label="Cart"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg><span class="badge" id="cartBadge" data-n="0"></span></button>
+      <button class="iconbtn hcart" data-go="cart" aria-label="Cart" data-t-aria="nav.cart"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg><span class="badge" id="cartBadge" data-n="0"></span></button>
     </div>
   </div>
   <div class="demobar" id="demobar">Demo mode — no backend connected. Bookings stay on this device, payments are simulated, and the sign-in code is shown on screen.</div>
 </header>
 
 <main>
-<div class="wrap pageback"><button class="pbk" id="pageBack" type="button" onclick="goBack()" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back</button></div>
+<div class="wrap pageback"><button class="pbk" id="pageBack" type="button" onclick="goBack()" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span data-t="nav.back">Back</span></button></div>
 <div class="view" id="v-home">
   <div class="wrap">
     <div id="welcome"></div>
@@ -89,8 +89,8 @@
   </div></section>
   <section style="padding-top:0"><div class="wrap">
     <div class="pband"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/></svg>
-      <div><b>Run a business or ride in Romblon?</b><p>List your stay, rental, tour or café, or deliver with us.</p></div>
-      <div class="pbtns"><button class="btn ghost" data-go="business">List your business</button><button class="btn ghost" data-go="rider">Deliver with us</button></div></div>
+      <div><b data-t="home.partnerT">Run a business or ride in Romblon?</b><p data-t="home.partnerP">List your stay, rental, tour or café, or deliver with us.</p></div>
+      <div class="pbtns"><button class="btn ghost" data-go="business" data-t="foot.list">List your business</button><button class="btn ghost" data-go="rider" data-t="foot.deliver">Deliver with us</button></div></div>
   </div></section>
 </div>
 
@@ -151,20 +151,20 @@
 <footer>
   <div class="wrap">
     <div class="fg">
-      <div><b id="footBrand">Tara Romblon</b><span class="fdesc">Book local stays, vehicle rentals, food and things to do across Romblon.</span><span id="footContact"></span></div>
-      <div><b>Book</b><button data-go="food">Food</button><button data-go="rentals">Vehicle rentals</button><button data-go="stays">Stays <span class="soonb" data-soonb="stays">Soon</span></button><button data-go="tours">Things to do <span class="soonb" data-soonb="tours">Soon</span></button></div>
-      <div><b>Your account</b><button data-go="orders">Trips &amp; orders</button><button data-go="messages">Messages</button><button data-go="account">Account</button></div>
-      <div><b>For partners</b><button data-go="business">List your business</button><button data-go="rider">Deliver with us</button><a href="merchant.html" id="merchantLink">Merchant login</a></div>
+      <div><b id="footBrand">Tara Romblon</b><span class="fdesc" data-t="foot.desc">Book local stays, vehicle rentals, food and things to do across Romblon.</span><span id="footContact"></span></div>
+      <div><b data-t="foot.book">Book</b><button data-go="food"><span data-t="nav.food">Food</span></button><button data-go="rentals"><span data-t="foot.rentals">Vehicle rentals</span></button><button data-go="stays"><span data-t="nav.stays">Stays</span> <span class="soonb" data-soonb="stays" data-t="soon">Soon</span></button><button data-go="tours"><span data-t="nav.tours">Things to do</span> <span class="soonb" data-soonb="tours" data-t="soon">Soon</span></button></div>
+      <div><b data-t="foot.account">Your account</b><button data-go="orders" data-t="foot.trips">Trips &amp; orders</button><button data-go="messages" data-t="nav.messages">Messages</button><button data-go="account" data-t="nav.account">Account</button></div>
+      <div><b data-t="foot.partners">For partners</b><button data-go="business" data-t="foot.list">List your business</button><button data-go="rider" data-t="foot.deliver">Deliver with us</button><a href="merchant.html" id="merchantLink" data-t="foot.merchant">Merchant login</a></div>
     </div>
     <div class="fown">© <span id="footYear">2026</span> Tara Romblon · Owned by <b>Beyond Tech Solutions</b> · <a href="https://beyondsolutionsopc.com" target="_blank" rel="noopener">beyondsolutionsopc.com</a></div>
   </div>
 </footer>
 
 <nav class="bnav">
-  <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></svg>Home</button>
-  <button data-go="explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Explore</button>
-  <button data-go="orders"><span class="bwrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3"/></svg><span class="badge" id="bnOrd" data-n="1" style="display:none"></span></span>Trips</button>
-  <button data-go="messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Messages</button>
+  <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></svg><span data-t="nav.home">Home</span></button>
+  <button data-go="explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span data-t="nav.explore">Explore</span></button>
+  <button data-go="orders"><span class="bwrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3"/></svg><span class="badge" id="bnOrd" data-n="1" style="display:none"></span></span><span data-t="nav.trips">Trips</span></button>
+  <button data-go="messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span data-t="nav.messages">Messages</span></button>
   <button data-go="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.3-2 3.2-3 5.5-3s4.2 1 5.5 3"/></svg><span id="bnAcct">Log in</span></button>
 </nav>
 

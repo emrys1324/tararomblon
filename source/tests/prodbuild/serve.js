@@ -12,6 +12,7 @@ http.createServer((q, s) => {
       seen[a] = (seen[a] || 0) + 1;
       const LB = (/BUILD_ID ?= ?'(\d{14})'/.exec(fs.readFileSync(ROOT + '/index.html', 'utf8')) || [])[1];
       const r = https.request('https://app.tararomblon.com/api', { method: 'POST', headers: { 'content-type': 'application/json' } }, x => {
+        if (a === 'getCatalog' && process.env.TEST_GA_ID) { let t = ''; x.on('data', d => t += d); x.on('end', () => { let j = {}; try { j = JSON.parse(t); } catch (e) { } if (j.catalog) j.catalog.settings = Object.assign({}, j.catalog.settings, { gaId: process.env.TEST_GA_ID }); s.writeHead(200, { 'content-type': 'application/json' }); s.end(JSON.stringify(j)); }); return; }   /* analytics test: a test measurement ID */
         if (a !== 'ver') { s.writeHead(x.statusCode, { 'content-type': 'application/json' }); x.pipe(s); return; }
         let t = ''; x.on('data', d => t += d); x.on('end', () => { let j = {}; try { j = JSON.parse(t); } catch (e) { } j.build = LB; s.writeHead(200, { 'content-type': 'application/json' }); s.end(JSON.stringify(j)); });   /* the local build is "current" */
       });
@@ -24,4 +25,4 @@ http.createServer((q, s) => {
   const gz = /gzip/.test(q.headers['accept-encoding'] || '') && /\.(html|js|json|webmanifest)$/.test(f);
   s.writeHead(200, Object.assign({ 'content-type': T[ext] || 'application/octet-stream' }, gz ? { 'content-encoding': 'gzip' } : {}));
   gz ? fs.createReadStream(f).pipe(require('zlib').createGzip({ level: 9 })).pipe(s) : fs.createReadStream(f).pipe(s);
-}).listen(8787, () => console.log('serving on 8787'));
+}).listen(+process.env.PORT || 8787, () => console.log('serving on ' + (+process.env.PORT || 8787)));

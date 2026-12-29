@@ -19,7 +19,7 @@ assert APIDEMO in common
 # the staff apps start only after every part of their script has loaded: starting earlier (from a saved copy) hit hub code not loaded yet and stopped before refreshing
 START="\n;initPortal();\n"
 QR=R('vendor_qrcode.js')
-PAGES=[('template.html','/*QR*/\n'+R('app_body.js'),'index.html','',''),
+PAGES=[('template.html','/*QR*/\n'+R('strings_customer.js')+'\n'+R('app_body.js'),'index.html','',''),
        ('portal_template.html',R('admin_catalog.js')+'\n'+R('admin.js')+'\n'+R('admin_hub.js')+'\n'+R('admin_ux.js')+START,'admin.html','Tara Romblon — Super Admin','SUPER ADMIN'),
        ('portal_template.html',R('merchant.js')+'\n'+R('i18n.js')+'\n'+R('onboard_engine.js')+'\n'+R('onboard_stays.js')+'\n'+R('onboard_rentals.js')+'\n'+R('onboard_tours.js')+'\n'+R('onboard_food.js')+'\n'+R('merchant_manage_fil.js')+'\n'+R('merchant_manage.js')+'\n'+R('merchant_apply.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js')+'\n'+R('merchant_hub_tour.js')+START,'merchant.html','Tara Romblon — Merchant','MERCHANT'),
        ('portal_template.html',R('rider.js')+START,'rider.html','Tara Romblon — Rider','RIDER')]

@@ -92,6 +92,38 @@ const prepOf = (type, id) => type === 'stay' ? Math.max(0, Math.min(7, +(((CAT.s
 const isBusy = (type, id, a, b) => BUSY.some(x => { const pn = prepOf(type, id); return x.type === type && x.itemId === id && a < (pn && !x.blocked && !x.ext ? addDays(x.end, pn) : x.end) && b > (pn && !x.blocked && !x.ext ? addDays(x.start, -pn) : x.start); }) ||
   cart.booking.some(x => { if (x.type !== type || x.itemId !== id) return false; const r = cartRange(x); return a < r[1] && b > r[0]; });
 
+/* ===== Google Analytics (Phase 8) =====
+   Off unless Super Admin sets a measurement ID (Platform settings) AND the customer allows analytics cookies.
+   Google's script loads only after a yes. Events carry no personal data: no names, emails, phones, addresses or refs. */
+const GA = {
+  id: () => { const g = String((CAT.settings || {}).gaId || '').trim(); return !DEMO && /^G-[A-Z0-9]{4,15}$/.test(g) ? g : ''; },
+  choice: () => { try { return localStorage.getItem('tr_ga'); } catch (e) { return null; } },
+  on: false,
+  start() {
+    const id = GA.id(); if (!id || GA.on || GA.choice() !== 'yes') return;
+    GA.on = true; window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); };
+    gtag('js', new Date()); gtag('config', id, { send_page_view: false });
+    const t = document.createElement('script'); t.async = true; t.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id); document.head.appendChild(t);
+    GA.page(currentView);
+  },
+  set(v) { try { localStorage.setItem('tr_ga', v); } catch (e) { } const b = $('#gaBar'); if (b) b.remove(); if (v === 'yes') GA.start(); else if (GA.on) location.reload(); },
+  /* the question, once, at the bottom of the screen (no tracking happens before an answer) */
+  ask() {
+    if (!GA.id() || GA.choice() || $('#gaBar')) return;
+    const d = document.createElement('div'); d.id = 'gaBar'; d.className = 'gabar'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Analytics cookies');
+    d.innerHTML = `<p>${ct('ga.ask')} <button class="link" type="button" onclick="openPrivacy()">${ct('auth.notice')}</button></p><div class="rowbtns"><button class="btn sm" type="button" onclick="GA.set('yes')">${ct('ga.allow')}</button><button class="btn ghost sm" type="button" onclick="GA.set('no')">${ct('ga.no')}</button></div>`;
+    document.body.appendChild(d);
+  },
+  ev(name, params) { if (GA.on && window.gtag) try { gtag('event', name, params || {}); } catch (e) { } },
+  page(v) { if (!GA.on) return; GA.ev('page_view', { page_title: v, page_location: location.origin + '/#' + v }); }   /* the screen only: no dates, stores or search text from the address */
+};
+/* Account: the customer's analytics choice, and a way to change it (signed in or not) */
+const gaChoiceHtml = () => (GA.id() ? `<p class="meta mt gachoice">${ct('ga.label')}: <b>${ct(GA.choice() === 'yes' ? 'ga.allowed' : 'ga.off')}</b>. <button class="link" type="button" onclick="GA.set('${GA.choice() === 'yes' ? 'no' : 'yes'}');renderAccount()">${ct(GA.choice() === 'yes' ? 'ga.turnOff' : 'ga.allow')}</button></p>` : '') + langChoiceHtml();
+/* Account: English / Filipino, once Super Admin has turned Filipino on */
+const langChoiceHtml = () => (CAT.settings || {}).customerFil ? `<p class="meta mt langchoice">${ct('lang.label')}: ${['en', 'fil'].map(l => custLang() === l ? `<b>${ct('lang.' + l)}</b>` : `<button class="link" type="button" onclick="setLang('${l}')">${ct('lang.' + l)}</button>`).join(' · ')}</p>` : '';
+function setLang(l) { try { localStorage.setItem('tr_lang', l); } catch (e) { } applyStrings(); renderAll(); renderAccount(); renderBadges(); }
+const gaItem = (kind, id, name, price) => ({ items: [{ item_id: kind + ':' + id, item_name: name, item_category: kind, price: +price || 0 }], currency: 'PHP', value: +price || 0 });
+
 /* ===== One availability check for cards, detail windows and booking =====
    Avail.stay / Avail.ride answer "is it free for these dates?" and, when it isn't, the nearest open dates.
    Nothing shows a bookable price for dates that are taken. */
@@ -267,7 +299,7 @@ function renderSoon() {
 function availGroups(list, isFree, card, bookedLabel) {
   if (!list.length) return '';
   const fr = list.filter(isFree), bk = list.filter(x => !isFree(x));
-  return (fr.length && bk.length ? `<h3 class="agroup">Available · ${fr.length}</h3>` : '') + fr.map(card).join('') + (bk.length ? `<h3 class="agroup">${esc(bookedLabel)} · ${bk.length}</h3>` + bk.map(card).join('') : '');
+  return (fr.length && bk.length ? `<h3 class="agroup">${ct('rent.group')} · ${fr.length}</h3>` : '') + fr.map(card).join('') + (bk.length ? `<h3 class="agroup">${esc(bookedLabel)} · ${bk.length}</h3>` + bk.map(card).join('') : '');
 }
 function renderStays() {
   if (currentView === 'stays') syncUrl();   /* keep the address in step with the search */
@@ -337,6 +369,7 @@ function rideSearchDates(done) {
 }
 function openStay(id) {
   const st = CAT.stays.find(s => s.id === id);
+  GA.ev('view_item', gaItem('stay', id, st.name, st.rate));
   openSheet(`${Pricing.stayPhotos(st).length ? galleryHtml(st) : `<div class="thumb">${sceneArt('beach')}</div>`}<div class="sbody">
     <span class="brandl">${!st.bizId ? '' : bizName(st.bizId) === st.name ? (bizLogo(st.bizId) ? `<img class="bizlogo xs" src="${esc(bizLogo(st.bizId))}" alt="">` : '') : bizTag(st.bizId) + ' · '}${esc(st.location)}</span><h2>${esc(st.name)}</h2>${(st.rating || {}).show ? `<p class="hostline"><button class="link" type="button" onclick="document.getElementById('revBox').scrollIntoView({behavior:'smooth'})">${ic('star', 14)} ${rateFmt(st.rating.avg)} · ${st.rating.count} reviews</button></p>` : ''}
     ${(h => h.name ? `<p class="hostline">${h.photo ? `<img src="${esc(h.photo)}" alt="">` : ''}Hosted by <b>${esc(h.name)}</b></p>` : '')(Listings.hostOf('stay', st, (CAT.businesses || []).find(b => b.id === st.bizId)))}
@@ -391,7 +424,7 @@ ${idNote('host')}
   pickr(); calc();
   const line = () => ({ uid: uid(), type: 'stay', itemId: id, checkin: $('#bIn').value, checkout: $('#bOut').value, guests: +$('#bG').value });
   if ($('#bAdd')) $('#bAdd').onclick = () => {
-    cart.booking.push(line()); S.sIn = $('#bIn').value; S.sOut = $('#bOut').value; saveCart(); closeSheet(); renderStays(); toast('Stay added to cart');
+    cart.booking.push(line()); S.sIn = $('#bIn').value; S.sOut = $('#bOut').value; saveCart(); closeSheet(); renderStays(); toast('Stay added to cart'); GA.ev('add_to_cart', gaItem('stay', id, st.name, st.rate));
   };
   /* instant book: straight to checkout with just this stay (anything else stays in the cart) */
   if ($('#bBook')) $('#bBook').onclick = () => { const l = line(); S.sIn = l.checkin; S.sOut = l.checkout; requireSignIn(() => { window._bookOnly = l; closeSheet(); checkoutBooking(); }); };
@@ -404,9 +437,9 @@ const idNote = who => idState() === 'pending' ? `<p class="note idnote">${ic('id
 /* a request on Trips: where it stands, as a short checklist (request sent → ID check → host confirms → pay) */
 function reqSteps(b) {
   if (!b.request || b.status !== 'Requested') return '';
-  const st = Rules.stage(b, ((session && session.profile && session.profile.verify) || {}).status), who = b.kind === 'rental' ? 'Shop' : 'Host', needId = SET().requireIdVerification;
+  const st = Rules.stage(b, ((session && session.profile && session.profile.verify) || {}).status), who = ct(b.kind === 'rental' ? 'req.shop' : 'req.host'), needId = SET().requireIdVerification;
   const pay = Rules.cashPickup(b) ? 'Pay ' + peso(Rules.payable(b)) + ' cash at the shop' : 'Pay ' + peso(Rules.paidNow(b)) + ' online';
-  const rows = [['done', 'Request sent'], ...(needId ? [[st === 'id_pending' ? 'now' : 'done', st === 'id_pending' ? 'ID check · in progress' : 'ID verified']] : []), [st === 'id_pending' ? 'later' : 'now', who + ' confirms · within 24 hours'], ['later', pay + ' · no charge until then']];
+  const rows = [['done', ct('req.sent')], ...(needId ? [[st === 'id_pending' ? 'now' : 'done', ct(st === 'id_pending' ? 'req.idNow' : 'req.idOk')]] : []), [st === 'id_pending' ? 'later' : 'now', ct('req.confirms', { who })], ['later', ct('req.payNote', { pay })]];
   return `<ul class="reqsteps" aria-label="Request progress">${rows.map(([c, t]) => `<li class="${c}"><span class="c">${c === 'done' ? ic('check', 13) : c === 'now' ? ic('clock', 13) : ''}</span>${esc(t)}</li>`).join('')}</ul>`;
 }
 /* quick facts under the stay's name: guests, rooms, baths, and the beach if it is on the list */
@@ -429,6 +462,7 @@ function requestStay(st, l, msg) {
   $('#rqGo').onclick = async () => { if (!$('#rqAgree').checked) { $('#rqErr').textContent = 'Please agree to the cancellation & refund policy.'; return; }
     loading(true, 'Sending your request…');
     try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: msg, agree: true, payMethod: 'online' }); loading(false); refreshAvailability();
+      GA.ev('generate_lead', { kind: 'stay', currency: 'PHP', value: +q.total || 0 });
       openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(st.bizId))} will answer within 24 hours. We'll notify you and email ${esc(session.profile.email)}. If they approve, you'll pay the ${peso(due)} downpayment to confirm.</p>
         <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
     catch (x) { loading(false); $('#rqErr').textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
@@ -463,7 +497,7 @@ const rideDays = () => { const h = (Date.parse(rEnd()) - Date.parse(rStart())) /
 const dayName = d => new Date(d + 'T12:00').toLocaleDateString('en-PH', { weekday: 'short' });
 const ccOf = u => { const m = /(\d{2,4})/.exec(String(u.engine || '')); return m ? +m[1] : 0; };
 function rideFilters(all) {
-  const F = [{ k: 'all', label: 'All', test: () => true }, { k: 'free', label: 'Available only', test: x => Avail.ride(x.id, rStart(), rEnd()).free }];
+  const F = [{ k: 'all', label: ct('rent.all'), test: () => true }, { k: 'free', label: ct('rent.freeOnly'), test: x => Avail.ride(x.id, rStart(), rEnd()).free }];
   const types = [...new Set(all.map(u => u.vtype).filter(Boolean))];
   if (types.length > 1) types.forEach(t => F.push({ k: 'type:' + t, label: t + 's', test: x => x.vtype === t }));
   const cc = all.map(ccOf).filter(Boolean), small = cc.filter(c => c <= 125).length, big = cc.filter(c => c > 125).length;
@@ -475,10 +509,10 @@ function rideRow(u, showShop) {
   const free = Avail.ride(u.id, rStart(), rEnd()).free, nx = free ? null : Avail.rideNext(u.id, rStart(), rEnd());
   const q = Pricing.rental(CAT, { itemId: u.id, start: rStart(), end: rEnd(), helmets: 1, quote: true }), day = Pricing.off(u.dailyRate, Pricing.promo(u));
   return `<button class="card vrow${free ? '' : ' booked'}" onclick="openRide('${esc(u.id)}')"><div class="vimg">${u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride')}</div><div class="vb">
-    <span class="st ${free ? 'ok' : 'off'}">${free ? ic('check', 12) + ' Available' : 'Booked for these times'}</span>
+    <span class="st ${free ? 'ok' : 'off'}">${free ? ic('check', 12) + ' ' + ct('rent.available') : ct('rent.booked')}</span>
     <h3>${esc(u.name)}</h3>${vehSpecs(u) ? `<span class="meta">${esc(vehSpecs(u))}</span>` : ''}${showShop ? `<span class="meta">${bizTag(u.bizId || 'baybayin')} · ${esc(townOf(u))}</span>` : ''}
-    <span class="vp">${free && q.ok ? `<b>${peso(Pricing.off(q.base + q.extra, Pricing.promo(u)))}</b> total<span class="meta">${peso(day)}/day</span>` : `<b>${peso(day)}</b> / day`}</span>
-    ${free ? '' : `<span class="nextfree">${nx ? 'Free from ' + esc(fmtDT(nx.start)) + ' →' : 'Not free in the next few weeks'}</span>`}</div></button>`;
+    <span class="vp">${free && q.ok ? `<b>${peso(Pricing.off(q.base + q.extra, Pricing.promo(u)))}</b> ${ct('rent.total')}<span class="meta">${peso(day)}${ct('rent.perDay')}</span>` : `<b>${peso(day)}</b> ${ct('rent.perDay')}`}</span>
+    ${free ? '' : `<span class="nextfree">${nx ? ct('rent.freeFrom', { t: esc(fmtDT(nx.start)) }) + ' →' : ct('rent.notFree')}</span>`}</div></button>`;
 }
 function renderRides() {
   if (currentView === 'rentals') syncUrl();   /* keep the address in step with the search */
@@ -491,8 +525,8 @@ function renderRides() {
   const list = all.filter(F.find(f => f.k === S.rF).test);
   if ($('#rFilt')) { $('#rFilt').innerHTML = all.length > 1 ? F.map(f => `<button type="button" class="chip${f.k === S.rF ? ' on' : ''}" aria-pressed="${f.k === S.rF}" data-rf="${esc(f.k)}">${esc(f.label)}</button>`).join('') : ''; $('#rFilt').querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { S.rF = b.dataset.rf; renderRides(); }); }
   const shops = [...new Set(all.map(u => u.bizId || 'baybayin'))], one = shops.length === 1;
-  if ($('#rShop')) $('#rShop').innerHTML = one && all.length ? `${ic('store', 16)} All from <b>${esc(bizName(shops[0]))}</b>${(sp => sp && sp.pickup ? ' · pick-up at ' + esc(sp.pickup) : '')(Pricing.rentalSpots(CAT, shops[0]))}` : '';
-  $('#ridesGrid').innerHTML = availGroups(list, free, x => rideRow(x, !one), 'Booked for these times') || (all.length ? '<div class="empty" style="grid-column:1/-1">No vehicles match this filter. <button class="link" type="button" onclick="S.rF=\'all\';renderRides()">Show all</button></div>' : emptyTown('vehicle rentals'));
+  if ($('#rShop')) $('#rShop').innerHTML = one && all.length ? `${ic('store', 16)} ${ct('rent.allFrom', { shop: '<b>' + esc(bizName(shops[0])) + '</b>' })}${(sp => sp && sp.pickup ? ' · ' + ct('rent.pickAt', { place: esc(sp.pickup) }) : '')(Pricing.rentalSpots(CAT, shops[0]))}` : '';
+  $('#ridesGrid').innerHTML = availGroups(list, free, x => rideRow(x, !one), ct('rent.booked')) || (all.length ? '<div class="empty" style="grid-column:1/-1">No vehicles match this filter. <button class="link" type="button" onclick="S.rF=\'all\';renderRides()">Show all</button></div>' : emptyTown('vehicle rentals'));
   $('#homeRides').innerHTML = list.map(x => rideCard(x, true)).join('') || emptyTown('vehicle rentals');
   setTxt('#hRides', list.length ? list.length + (list.length === 1 ? ' vehicle' : ' vehicles') + ' · from ' + peso(Math.min(...list.map(u => u.dailyRate))) + '/day' : '');
 }
@@ -503,13 +537,14 @@ const rideWinNote = u => { const W = Pricing.rentalWin(u); return W.pick || W.re
 /* ===== Rental booking in 3 steps: Dates → Details → Pay =====
    Each step is its own window (phone Back returns to the previous step); RB keeps the choices. */
 let RB = null;
-const rbSteps = n => `<ol class="rbsteps" aria-label="Booking steps">${['Dates', 'Details', 'Pay'].map((t, i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}"${i + 1 === n ? ' aria-current="step"' : ''}><span class="d" aria-hidden="true">${i + 1 < n ? ic('check', 13) : i + 1}</span>${t}</li>`).join('')}</ol>`;
+const rbSteps = n => `<ol class="rbsteps" aria-label="${ct('step.steps')}">${[ct('step.dates'), ct('step.details'), ct('step.pay')].map((t, i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}"${i + 1 === n ? ' aria-current="step"' : ''}><span class="d" aria-hidden="true">${i + 1 < n ? ic('check', 13) : i + 1}</span>${t}</li>`).join('')}</ol>`;
 const rbLine = () => ({ type: 'rental', itemId: RB.id, start: RB.d + 'T' + RB.t, end: RB.rd + 'T' + RB.rt, helmets: RB.h });
 const rbLen = q => q.days + ' day' + (q.days > 1 ? 's' : '') + (q.extraHours ? ' ' + q.extraHours + ' hr' + (q.extraHours > 1 ? 's' : '') : '');
 const rbFoot = (tot, sub, btnId, label) => `<div class="rbfoot"><div class="tot"><b id="${btnId}Tot">${tot}</b><span id="${btnId}Sub">${sub}</span></div><button class="btn" type="button" id="${btnId}">${label}</button></div>`;
 function openRide(id) {
   const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals;
   RB = { id, d: S.rD, t: S.rT, rd: S.rRD, rt: S.rRT, h: Math.min(Math.max(1, +R.includedHelmets || 1), +R.maxHelmets || 1), msg: '' };
+  GA.ev('view_item', gaItem('rental', id, u.name, u.dailyRate)); GA.ev('booking_step', { kind: 'rental', step: 1, step_name: 'dates' });
   if (noHelmet(u)) RB.h = 1;
   openSheet(`<div class="thumb">${(u.photo ? photoOr(u.photo) : sceneArt(['Car', 'Van'].includes(u.vtype) ? 'car' : 'ride'))}</div><div class="sbody">${rbSteps(1)}
     <span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${esc(u.name)}</h2><div id="kAvail" class="availbox" role="status" aria-live="polite"></div>${vehSpecs(u) ? `<p class="meta">${esc(vehSpecs(u))}</p>` : ''}<p class="meta">${esc(u.desc)}</p>${u.includes ? `<p class="meta">${ic('check', 14)} Included: ${esc(u.includes)}</p>` : ''}
@@ -519,7 +554,7 @@ function openRide(id) {
     <div class="row2 mt"><div class="field"><label for="kT">Pick-up time</label><select id="kT">${rideTimeOpts(u, 'pick', RB.t)}</select></div><div class="field"><label for="kRT">Return time</label><select id="kRT">${rideTimeOpts(u, 'ret', RB.rt)}</select></div></div>${rideWinNote(u)}
     <div class="sum mt" id="kSum"></div><div class="err" id="kErr"></div>
     <p class="note">Charged per 24 hours from pick-up (minimum 1 day). Time beyond each full 24 hours is charged per started hour${R.capExtraHoursAtDailyRate ? ', up to one extra day' : ''}${R.graceMinutes ? `, after a ${R.graceMinutes}-minute grace period` : ''}.</p>
-    ${rbFoot('', '', 'kNext', 'Continue')}</div>`);
+    ${rbFoot('', '', 'kNext', ct('btn.continue'))}</div>`);
   const read = () => { RB.d = $('#kD').value; RB.rd = $('#kRD').value; RB.t = $('#kT').value; RB.rt = $('#kRT').value; };
   const calc = () => {
     read(); const l = rbLine(), q = Pricing.rental(CAT, l);
@@ -547,17 +582,18 @@ function openRide(id) {
 }
 /* step 2: helmets, where to pick up and return, a note to the shop */
 function rideDetails(u) {
+  GA.ev('booking_step', { kind: 'rental', step: 2, step_name: 'details' });
   const R = CAT.rentals, spot = Pricing.rentalSpots(CAT, u.bizId || 'baybayin'), zb = bizRec(u.bizId || 'baybayin') || {}, W = Pricing.rentalWin(u);
   const maxH = Math.max(1, +R.maxHelmets || 1), incH = +R.includedHelmets || 0;
   openSheet(`<div class="sbody">${rbSteps(2)}<h2>${esc(u.name)}</h2>
-    <button type="button" class="dsum mt" id="kChg">${ic('cal', 20)}<span><b>${esc(fmtDT(rbLine().start))} → ${esc(fmtDT(rbLine().end))}</b><span class="meta" id="kLen"></span></span><span class="link">Change</span></button>
+    <button type="button" class="dsum mt" id="kChg">${ic('cal', 20)}<span><b>${esc(fmtDT(rbLine().start))} → ${esc(fmtDT(rbLine().end))}</b><span class="meta" id="kLen"></span></span><span class="link">${ct('btn.change')}</span></button>
     ${noHelmet(u) ? '' : `<div class="field mt"><label id="kHl">Helmets</label><div class="rbrow"><div class="stepper" role="group" aria-labelledby="kHl"><button type="button" id="kHm" aria-label="Fewer helmets">${ic('minus', 18)}</button><b id="kHn" aria-live="polite">${RB.h}</b><button type="button" id="kHp" aria-label="More helmets">${ic('plus', 18)}</button></div><span class="meta">${incH ? incH + ' included · ' : ''}up to ${maxH}${R.extraHelmetFee ? ' · extra ' + peso(R.extraHelmetFee) + ' each' : ' · no extra charge'}</span></div></div>`}
     <div class="field mt"><label>Pick-up and return</label></div>
     ${(() => { const g = spot.pickupAt || zb.storeAt; return g ? locMap(g, { addr: spot.pickupAt ? spot.pickup : zb.address || spot.pickup, title: 'Pick-up location' }) : ''; })()}
     <div class="sum rspots"><div class="l"><span>${ic('pin', 14)} Pick-up at</span><b>${esc(spot.pickup)}${spot.pickupAt ? `<a href="${mapsUrl(spot.pickupAt.lat, spot.pickupAt.lng)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}</b></div><div class="l"><span>${ic('pin', 14)} Return to</span><b>${esc(spot.ret)}${spot.retAt ? `<a href="${mapsUrl(spot.retAt.lat, spot.retAt.lng)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}</b></div></div>
     ${W.pick || W.ret ? rideWinNote(u) : ''}
     <div class="field mt"><label for="kMsg">Note to the shop <span class="meta">(optional)</span></label><textarea id="kMsg" rows="2" maxlength="500" placeholder="e.g. arriving on the 8 AM boat">${esc(RB.msg)}</textarea></div>
-    ${rbFoot('', '', 'kNext2', 'Continue')}</div>`);
+    ${rbFoot('', '', 'kNext2', ct('btn.continue'))}</div>`);
   const calc = () => {
     const q = Pricing.rental(CAT, rbLine()); if (q.error) return;
     $('#kLen').textContent = rbLen(q); $('#kNext2Tot').textContent = peso(q.total);
@@ -572,13 +608,14 @@ function rideDetails(u) {
 }
 /* step 3: how to pay (after approval), driver's license, terms, then send the request */
 function ridePay(u) {
+  GA.ev('booking_step', { kind: 'rental', step: 3, step_name: 'pay' });
   const l = rbLine(), q = Pricing.rental(CAT, l), terms = CAT.business.rentalTerms || '', plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, q.deposit, CAT);
   if (!plans.some(x => x.id === S.rPlan)) S.rPlan = plans[0].id;
   const amt = x => x.cash ? peso(0) + ' now' : peso(x.now);
   const sub = x => x.cash ? `Pay ${peso(x.later)} at the shop within 1 hour after they approve` : x.later ? `${peso(x.now)} online, ${peso(x.later)} at pick-up` : 'Nothing more to pay at pick-up';
   const label = x => x.cash ? 'Cash at pick-up' : x.later ? x.label + ' after approval' : 'Pay in full after approval';
-  openSheet(`<div class="sbody">${rbSteps(3)}<h2>How do you want to pay?</h2>
-    <div class="note ok rbfree">${ic('shield', 18)}<span><b>No charge until approved.</b> ${esc(bizName(u.bizId || 'baybayin'))} confirms within 24 hours${idState() === 'pending' ? ', once your ID check is finished' : ''}. Then you pay.</span></div>
+  openSheet(`<div class="sbody">${rbSteps(3)}<h2>${ct('pay.title')}</h2>
+    <div class="note ok rbfree">${ic('shield', 18)}<span><b>${ct('pay.noCharge')}</b> ${ct('pay.confirms', { shop: esc(bizName(u.bizId || 'baybayin')) })}${idState() === 'pending' ? ct('pay.afterId') : ''}. ${ct('pay.then')}</span></div>
     <p class="meta mt">${esc(u.name)} · ${esc(fmtDT(q.start))} → ${esc(fmtDT(q.end))} · ${rbLen(q)}${RB.h > 1 ? ' · ' + RB.h + ' helmets' : ''}</p>
     <div class="rbplans" role="radiogroup" aria-label="Payment plan">${plans.map(x => `<label class="rbplan${x.id === S.rPlan ? ' on' : ''}"><input type="radio" name="rplan" value="${x.id}" ${x.id === S.rPlan ? 'checked' : ''}><span class="rb"><b>${esc(label(x))}</b><span class="meta">${esc(sub(x))}</span></span><b class="amt">${amt(x)}</b></label>`).join('')}</div>
     <p class="meta mt">Online payments use GCash, QR Ph or ShopeePay.${q.deposit ? ' The ' + peso(q.deposit) + ' refundable deposit is paid at the shop at pick-up.' : ''}</p>
@@ -589,9 +626,9 @@ function ridePay(u) {
     <label class="check"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
     <h3 class="ck">Renter</h3>${accountLine(session.profile)}
     <div class="err" id="rqErr" role="alert"></div>
-    ${rbFoot('', '₱0 charged now', 'rqGo', 'Send request')}</div>`);
+    ${rbFoot('', ct('pay.zero'), 'rqGo', ct('pay.send'))}</div>`);
   wireUpload('licUp');
-  const foot = () => { const pl = plans.find(x => x.id === S.rPlan) || plans[0]; $('#rqGoTot').textContent = pl.cash ? peso(pl.later) + ' cash at the shop' : peso(pl.now) + ' after approval'; $('#sheet').querySelectorAll('.rbplan').forEach(el => el.classList.toggle('on', el.querySelector('input').checked)); };
+  const foot = () => { const pl = plans.find(x => x.id === S.rPlan) || plans[0]; $('#rqGoTot').textContent = pl.cash ? ct('pay.cashShop', { amount: peso(pl.later) }) : ct('pay.afterApproval', { amount: peso(pl.now) }); $('#sheet').querySelectorAll('.rbplan').forEach(el => el.classList.toggle('on', el.querySelector('input').checked)); };
   $('#sheet').querySelector('.rbplans').addEventListener('change', e => { if (e.target.name === 'rplan') { S.rPlan = e.target.value; foot(); } });
   foot();
   $('#rqGo').onclick = async () => {
@@ -601,6 +638,7 @@ function ridePay(u) {
     if (!$('#rqAgree').checked) return (er.textContent = 'Please agree to the cancellation & refund policy.');
     loading(true, 'Sending your request…');
     try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: RB.msg, agree: true, payMethod: pl.cash ? 'pickup' : 'online', payPlan: pl.id, licensePhoto: UP.licUp, rentalTerms: terms ? { at: new Date().toISOString(), text: terms } : null }); loading(false); refreshAvailability();
+      GA.ev('generate_lead', { kind: 'rental', currency: 'PHP', value: +q.total || 0, pay_plan: pl.id });
       openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(u.bizId || 'baybayin'))} will check your driver's license and answer within 24 hours${idState() === 'pending' ? ', once your ID check is finished' : ''}. Nothing is charged until they approve. ${pl.cash ? 'Then you have 1 hour to pay ' + peso(pl.later) + ' cash at the shop, or the request is cancelled automatically.' : "Then you'll get a link to pay " + peso(pl.now) + ' with HitPay (GCash, QR Ph or ShopeePay).'} Bring the same license and a valid ID at pick-up.</p>
         <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
     catch (x) { loading(false); er.textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
@@ -642,7 +680,7 @@ function renderAds() {
   if (ADS.length > 1) { let hold = 0; ['touchstart', 'pointerdown', 'mouseenter'].forEach(ev => tr.addEventListener(ev, () => { hold = Date.now(); }, { passive: true }));
     adTimer = setInterval(() => { if (document.hidden || currentView !== 'home' || Date.now() - hold < 8000) return; const k = (cur() + 1) % ADS.length; tr.scrollTo({ left: k * tr.clientWidth, behavior: 'smooth' }); }, 5000); }
 }
-function openStore(id) { S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else { navTrack('page', 'food|' + id, k => { const [pv, ps] = k.split('|'); S.store = ps || null; S.cat = 'all'; go(pv, false); renderFood(); }); renderFood(); } window.scrollTo(0, 0); }
+function openStore(id) { GA.ev('view_item_list', { item_list_id: 'store:' + id, item_list_name: ((storeOf(id) || {}).storeName || id) }); S.store = id; S.cat = 'all'; if (currentView !== 'food') go('food'); else { navTrack('page', 'food|' + id, k => { const [pv, ps] = k.split('|'); S.store = ps || null; S.cat = 'all'; go(pv, false); renderFood(); }); renderFood(); } window.scrollTo(0, 0); }
 function renderFood() {
   if (currentView === 'food') syncUrl();   /* keep the address in step with the search */
   const stores = byNearest(Pricing.stores(CAT)), here = stores.filter(f => inTown(townOf(f)));
@@ -674,7 +712,7 @@ function renderFood() {
   /* categories as sticky tabs (a dropdown is kept for screen readers' quick jump) */
   $('#mcats').className = 'mtabs';
   $('#mcats').setAttribute('role', 'tablist'); $('#mcats').setAttribute('aria-label', 'Menu categories');
-  $('#mcats').innerHTML = [{ id: 'all', name: 'All' }, ...cats].map(c => `<button type="button" role="tab" aria-selected="${c.id === S.cat}" class="${c.id === S.cat ? 'on' : ''}" data-mcat="${esc(c.id)}">${esc(c.name)}</button>`).join('');
+  $('#mcats').innerHTML = [{ id: 'all', name: ct('menu.all') }, ...cats].map(c => `<button type="button" role="tab" aria-selected="${c.id === S.cat}" class="${c.id === S.cat ? 'on' : ''}" data-mcat="${esc(c.id)}">${esc(c.name)}</button>`).join('');
   $('#mcats').querySelectorAll('[data-mcat]').forEach(b => b.onclick = () => { S.cat = b.dataset.mcat; renderFood(); const m = $('#mcats'); if (m.getBoundingClientRect().top < 0 || scrollY > m.offsetTop) window.scrollTo({ top: m.offsetTop - 70, behavior: 'smooth' }); });
   { const on = $('#mcats .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); }
   /* menu search: typing re-renders only the list, so the search box keeps focus */
@@ -763,15 +801,15 @@ function fulInfo(F) {
   const prep = foodPrep(F), g = myGeo(), km = g && F.lat != null ? Pricing.round(Pricing.km(+F.lat, +F.lng, g.lat, g.lng)) : null;
   let free = 0; for (let k = 0.5; k <= 5; k += 0.5) { const x = Pricing.deliverySplit(CAT, F, k); if (x && +x.fee === 0) free = k; else break; }
   const sp = km != null ? Pricing.deliverySplit(CAT, F, km) : null, ride = km != null ? km / 20 * 60 + 10 : null;
-  const del = !F.deliveryEnabled ? null : km == null ? { eta: r5(prep + 15) + '–' + r5(prep + 30) + ' min', fee: free ? 'free within ' + free + ' km' : 'fee by distance' }
-    : !sp ? { out: true, eta: '', fee: 'outside the delivery area' } : { eta: r5(prep + ride) + '–' + r5(prep + ride + 10) + ' min', fee: +sp.fee ? peso(sp.fee) + ' delivery' : 'free delivery' };
-  return { del, pick: F.pickupEnabled ? { eta: 'ready in about ' + r5(prep) + ' min' } : null };
+  const del = !F.deliveryEnabled ? null : km == null ? { eta: r5(prep + 15) + '–' + r5(prep + 30) + ' min', fee: free ? ct('menu.freeWithin', { km: free }) : ct('menu.byDistance') }
+    : !sp ? { out: true, eta: '', fee: ct('menu.outside') } : { eta: r5(prep + ride) + '–' + r5(prep + ride + 10) + ' min', fee: +sp.fee ? ct('menu.delFee', { fee: peso(sp.fee) }) : ct('menu.freeDel') };
+  return { del, pick: F.pickupEnabled ? { eta: ct('menu.ready', { n: r5(prep) }) } : null };
 }
 function fulToggle(F) {
   const I = fulInfo(F); if (!I.del && !I.pick) return '';
   if (!S.ful || (S.ful === 'delivery' && (!I.del || I.del.out)) || (S.ful === 'pickup' && !I.pick)) S.ful = I.del && !I.del.out ? 'delivery' : 'pickup';
   const b = (k, t, sub) => `<button type="button" role="radio" aria-checked="${S.ful === k}" class="${S.ful === k ? 'on' : ''}" onclick="S.ful='${k}';renderFood()"><b>${t}</b><small>${esc(sub)}</small></button>`;
-  return `<div class="fultog" role="radiogroup" aria-label="Delivery or pick-up">${I.del ? b('delivery', 'Delivery', I.del.out ? I.del.fee : 'About ' + I.del.eta + ' · ' + I.del.fee) : ''}${I.pick ? b('pickup', 'Pick-up', I.pick.eta) : ''}</div>`;
+  return `<div class="fultog" role="radiogroup" aria-label="Delivery or pick-up">${I.del ? b('delivery', ct('menu.delivery'), I.del.out ? I.del.fee : ct('menu.about', { eta: I.del.eta }) + ' · ' + I.del.fee) : ''}${I.pick ? b('pickup', ct('menu.pickup'), I.pick.eta) : ''}</div>`;
 }
 /* floating "View cart" bar on the Food screens whenever the cart has food */
 function fcBarUpd() {
@@ -779,7 +817,7 @@ function fcBarUpd() {
   const on = currentView === 'food' && cart.food.length > 0;
   el.hidden = !on; if (!on) return;
   const q = Pricing.food(CAT, { bizId: cart.foodBiz, lines: cart.food, fulfillment: 'quote' }), n = cart.food.reduce((t, l) => t + (+l.qty || 1), 0);
-  el.innerHTML = `<button type="button" onclick="go('cart')"><span class="n" aria-hidden="true">${n}</span><span>View cart <span class="sr">(${n} item${n > 1 ? 's' : ''})</span></span><b>${q.ok ? peso(q.subtotal) : ''}</b></button>`;
+  el.innerHTML = `<button type="button" onclick="go('cart')"><span class="n" aria-hidden="true">${n}</span><span>${ct('menu.viewCart')} <span class="sr">(${n} item${n > 1 ? 's' : ''})</span></span><b>${q.ok ? peso(q.subtotal) : ''}</b></button>`;
 }
 function menuItem(i, F) {
   const pr = Pricing.promo(i), cl = choiceLine(i), plain = t => String(t || '').replace(/\s+/g, ' ').trim();
@@ -824,7 +862,7 @@ function openItem(id, bizId) {
   $('#iAdd').onclick = () => {
     const chk = Pricing.addonCheck(it, adds()); if (chk.error) { toast(chk.error.replace(it.name + ': ', '')); const g = $('#sheet').querySelector('[data-grp].need'); return; }
     const line = { uid: uid(), itemId: id, qty: +$('#iQ').textContent, addons: adds(), note: $('#iNote').value.trim() }; if (sizes.length) line.size = size();
-    const add = () => { cart.foodBiz = F.bizId; cart.food.push(line); saveCart(); toast(it.name + ' added'); pairSheet(it, F); };
+    const add = () => { cart.foodBiz = F.bizId; cart.food.push(line); saveCart(); toast(it.name + ' added'); GA.ev('add_to_cart', gaItem('food', it.id, it.name, (+it.price || 0) * (+line.qty || 1))); pairSheet(it, F); };
     if (cart.food.length && cart.foodBiz && cart.foodBiz !== F.bizId) {
       const other = storeOf(cart.foodBiz);
       openSheet(`<div class="sbody"><h2>Start a new order?</h2><p class="meta" style="margin-top:6px">Your cart has items from ${esc(other ? other.storeName : 'another restaurant')}. One food order can only be from one restaurant.</p><div class="row2 mt"><button class="btn ghost" onclick="closeSheet()">Keep current order</button><button class="btn" id="newOrd">Start new order</button></div></div>`);
@@ -993,7 +1031,7 @@ function renderBadges() {
   const b2 = $('#cartBadge2'); if (b2) { b2.textContent = n || ''; b2.dataset.n = n; }   /* the cart moved to the header */
   const first = session && session.profile && session.profile.name ? session.profile.name.split(' ')[0] : '';
   $('#loginPill').textContent = session ? (first ? 'Hi, ' + first : 'Account') : 'Log in';
-  $('#bnAcct').textContent = session ? 'Account' : 'Log in';
+  $('#bnAcct').textContent = ct(session ? 'nav.account' : 'nav.login');
 }
 function bookingLineHtml(c) {
   if (c.type === 'tour') {
@@ -1035,7 +1073,7 @@ function renderCart() {
   /* food and bookings check out separately: with both in the cart, tabs show one at a time */
   if (!S.cartTab || (S.cartTab === 'food' && !hasF) || (S.cartTab === 'book' && !hasB)) S.cartTab = hasF ? 'food' : 'book';
   const both = hasB && hasF, nF = cart.food.reduce((t, l) => t + (+l.qty || 1), 0);
-  let h = both ? `<div class="ctabs2" role="tablist" aria-label="Cart">${[['food', ic('cup', 18) + ' Food · ' + nF], ['book', ic('cal', 18) + ' Bookings · ' + cart.booking.length]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${S.cartTab === k}" class="${S.cartTab === k ? 'on' : ''}" onclick="S.cartTab='${k}';renderCart()">${t}</button>`).join('')}</div><p class="hint ctabnote">Food and bookings check out separately.</p>` : '';
+  let h = both ? `<div class="ctabs2" role="tablist" aria-label="Cart">${[['food', ic('cup', 18) + ' ' + ct('cart.food') + ' · ' + nF], ['book', ic('cal', 18) + ' ' + ct('cart.bookings') + ' · ' + cart.booking.length]].map(([k, t]) => `<button type="button" role="tab" aria-selected="${S.cartTab === k}" class="${S.cartTab === k ? 'on' : ''}" onclick="S.cartTab='${k}';renderCart()">${t}</button>`).join('')}</div><p class="hint ctabnote">${ct('cart.separate')}</p>` : '';
   if (hasB && (!both || S.cartTab === 'book')) {
     const q = Pricing.booking(CAT, cart.booking);
     h += `<div class="cgroup"><h3>Stays, rentals & tours</h3>${cart.booking.map(bookingLineHtml).join('')}
@@ -1048,8 +1086,8 @@ function renderCart() {
     h += `<div class="cgroup"><h3>${esc(F0.storeName || 'Food')} order</h3>${cart.food.map(foodLineHtml).join('')}
       ${issues.length ? `<div class="cwarn">${ic('info', 16)}<div><b>${issues.length === 1 ? '1 item needs' : issues.length + ' items need'} your attention</b><span>${(r => r && issues.every(x => x.fix === 'remove') ? 'Sold out or not available right now. Remove ' + (issues.length > 1 ? 'them' : 'it') + ' to continue.' : r ? 'Remove the sold-out items and change the quantity to continue.' : 'Less is left than you picked. Change the quantity to continue.')(issues.some(x => x.fix === 'remove'))}</span>${F0.bizId ? `<button class="link" onclick="openStore('${esc(F0.bizId)}')">Pick something else from ${esc(F0.storeName)} →</button>` : ''}</div></div>` : ''}
       ${issues.length ? '' : q.ok ? `<div class="sum"><div class="l t" style="margin:0;border:0;padding-top:0"><span>Subtotal</span><span>${peso(q.subtotal)}</span></div>${q.packaging ? `<div class="l"><span class="hint">incl. packaging</span><span class="hint">${peso(q.packaging)}</span></div>` : ''}<div class="l"><span>Delivery fee</span><span>calculated at checkout</span></div>${+F0.minOrder > 0 && q.subtotal - (q.packaging || 0) < +F0.minOrder ? `<div class="hint" style="margin-top:4px">${ic('info', 13)} Delivery needs a minimum order of ${peso(F0.minOrder)} (add ${peso(Rules.r2(+F0.minOrder - q.subtotal + (q.packaging || 0)))} more). Pick-up has no minimum.</div>` : ''}${earnText(cart.foodBiz, q.subtotal) ? `<div class="l earn"><span>${ic('star', 14)} Earn ${earnText(cart.foodBiz, q.subtotal)} reward points with this order</span><span></span></div>` : ''}</div>` : `<div class="err">${q.error}</div>`}
-      <p class="note cartrefund">${ic('shield', 15)} Paid online and not delivered? You're refunded automatically to the account you paid with.</p>
-      <button class="btn full mt" onclick="checkoutFood()" ${q.ok && !issues.length ? '' : 'disabled'}>Checkout${q.ok ? ' · ' + peso(q.subtotal) : ''}</button>${F0.bizId ? `<button class="btn ghost full mt" onclick="openStore('${esc(F0.bizId)}')">Add more from ${esc(F0.storeName)}</button>` : ''}</div>`;
+      <p class="note cartrefund">${ic('shield', 15)} ${ct('cart.refund')}</p>
+      <button class="btn full mt" onclick="checkoutFood()" ${q.ok && !issues.length ? '' : 'disabled'}>${ct('cart.checkout')}${q.ok ? ' · ' + peso(q.subtotal) : ''}</button>${F0.bizId ? `<button class="btn ghost full mt" onclick="openStore('${esc(F0.bizId)}')">${ct('cart.addMore', { shop: esc(F0.storeName) })}</button>` : ''}</div>`;
   }
   $('#cartBody').innerHTML = h;
 }
@@ -1090,22 +1128,22 @@ function openPwSignIn(next, email) {
    New accounts tick the Data Privacy Act consent here; it is recorded with the code. */
 function openSignUp(next) { openAuth(next, 'signup'); }
 /* the short form of the Data Privacy Act consent (the Privacy Notice has the full list); recorded as the same consent version */
-const shortConsent = id => `<label class="check mt consent"><input type="checkbox" id="${id}"><span>I allow ${esc(CAT.business.name || 'Tara Romblon')} to collect and use my personal information to provide its services, under the Data Privacy Act of 2012 (<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a>).</span></label>`;
+const shortConsent = id => `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${ct('auth.consent', { app: esc(CAT.business.name || 'Tara Romblon'), notice: '<a href="#" onclick="event.preventDefault();openPrivacy()">' + ct('auth.notice') + '</a>' })}</span></label>`;
 function openSignIn(next, email) { openAuth(next, 'login', email); }
 function openAuth(next, mode, email) {
   if (session && session.token) return openProfileSheet(next);
   const up = mode === 'signup';
-  openSheet(`<div class="sbody auth"><p class="authstep">Step 1 of 2</p><h2>${up ? 'Book in a few taps' : 'Log in'}</h2><p class="meta" style="margin-top:4px">${up ? 'Sign up to book stays, rentals, food and things to do in Romblon.' : 'Welcome back. Continue with Google, or get a code by email.'}</p>
+  openSheet(`<div class="sbody auth"><p class="authstep">${ct('auth.step', { n: 1, m: 2 })}</p><h2>${ct(up ? 'auth.upT' : 'auth.inT')}</h2><p class="meta" style="margin-top:4px">${ct(up ? 'auth.upP' : 'auth.inP')}</p>
     ${googleBlock(up ? 'signup' : '')}
-    <div id="auA"><div class="field"><label for="auE">Email</label><input type="email" id="auE" autocomplete="email" inputmode="email" placeholder="you@email.com" value="${esc(email || '')}"></div>
-      <p class="hint">We'll email you a 6-digit code. No password needed.</p>
+    <div id="auA"><div class="field"><label for="auE">${ct('auth.email')}</label><input type="email" id="auE" autocomplete="email" inputmode="email" placeholder="you@email.com" value="${esc(email || '')}"></div>
+      <p class="hint">${ct('auth.hint')}</p>
       <div id="auConBox"${up ? '' : ' hidden'}>${shortConsent('auCon')}</div>
-      <div class="err" id="auErr" role="alert"></div><button class="btn full mt" id="auSend">Send code</button></div>
-    <div id="auB" hidden><div class="field"><label for="auC">Code sent to <b id="auTo"></b></label><input id="auC" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" class="codein"></div>
-      <div class="err" id="auErr2" role="alert"></div><button class="btn full mt" id="auGo">Continue</button>
-      <p class="meta swap"><button class="link" type="button" id="auRe">Send a new code</button> · <button class="link" type="button" id="auChg">Use another email</button></p></div>
-    <p class="meta swap">${up ? 'Already have an account? <button class="link" type="button" id="auSwap">Log in</button>' : 'New here? <button class="link" type="button" id="auSwap">Create an account</button>'} · <button class="link" type="button" id="auPw">Log in with a password</button></p>
-    <p class="meta swap">Signing up to ride or to list a business? <button class="link" type="button" id="auJoin">Start here</button></p></div>`);
+      <div class="err" id="auErr" role="alert"></div><button class="btn full mt" id="auSend">${ct('auth.send')}</button></div>
+    <div id="auB" hidden><div class="field"><label for="auC">${ct('auth.sentTo')} <b id="auTo"></b></label><input id="auC" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="${ct('auth.code')}" class="codein"></div>
+      <div class="err" id="auErr2" role="alert"></div><button class="btn full mt" id="auGo">${ct('btn.continue')}</button>
+      <p class="meta swap"><button class="link" type="button" id="auRe">${ct('auth.newCode')}</button> · <button class="link" type="button" id="auChg">${ct('auth.otherEmail')}</button></p></div>
+    <p class="meta swap">${up ? ct('auth.have') + ' <button class="link" type="button" id="auSwap">' + ct('auth.login') + '</button>' : ct('auth.new') + ' <button class="link" type="button" id="auSwap">' + ct('auth.create') + '</button>'} · <button class="link" type="button" id="auPw">${ct('auth.pw')}</button></p>
+    <p class="meta swap">${ct('auth.partner')} <button class="link" type="button" id="auJoin">${ct('auth.start')}</button></p></div>`);
   mountGoogle(next, up ? 'signup' : 'signin');
   let mail = '';
   const send = async () => {
@@ -1121,7 +1159,7 @@ function openAuth(next, mode, email) {
     if (c.length !== 6) { er.textContent = 'Enter the 6-digit code from the email.'; return; }
     if (!$('#auConBox').hidden && !$('#auCon').checked) { er.textContent = 'Please tick the box to allow us to collect and use your data.'; return; }
     loading(true, 'Checking…');
-    try { const r = await api('verifyOtp', { email: mail, code: c, consent: !$('#auConBox').hidden && $('#auCon').checked }); signedIn(r, next, null, r.created ? 'Welcome to ' + (CAT.business.name || 'Tara Romblon') + '!' : ''); }
+    try { const r = await api('verifyOtp', { email: mail, code: c, consent: !$('#auConBox').hidden && $('#auCon').checked }); GA.ev(r.created ? 'sign_up' : 'login', { method: 'email' }); signedIn(r, next, null, r.created ? 'Welcome to ' + (CAT.business.name || 'Tara Romblon') + '!' : ''); }
     catch (x) { loading(false);
       if (/^CONSENT/.test(x.message)) { const bx = $('#auConBox'); bx.hidden = false; $('#auB').insertBefore(bx, er); er.textContent = 'This email is new to us. Tick the box above, then tap Continue.'; return; }
       er.textContent = x.message; }
@@ -1177,7 +1215,7 @@ async function mountGoogle(next, mode) {
 }
 async function googleDone(credential, next) {
   loading(true, 'Signing in with Google…');
-  try { const r = await api('googleSignIn', { credential }); session = { token: r.token, profile: r.profile }; store('tr4_session', session); loading(false); renderBadges(); startCustomerNotif(); if (r.created) toast('Welcome to Tara Romblon!'); openProfileSheet(next); }
+  try { const r = await api('googleSignIn', { credential }); GA.ev(r.created ? 'sign_up' : 'login', { method: 'google' }); session = { token: r.token, profile: r.profile }; store('tr4_session', session); loading(false); renderBadges(); startCustomerNotif(); if (r.created) toast('Welcome to Tara Romblon!'); openProfileSheet(next); }
   catch (x) { loading(false); const er = $('#siErr') || $('#suErr'); if (er) er.textContent = x.message; else toast(x.message); }
 }
 function profileFields(p) {
@@ -1233,8 +1271,8 @@ function renderHomeId() {
   const st = idState(), v = (session && session.profile && session.profile.verify) || {};
   if (st === 'guest' || st === 'ok') { el.innerHTML = ''; return; }
   const bad = v.status === 'rejected';
-  el.innerHTML = st === 'pending' ? `<div class="idcard"><span class="ico">${ic('id', 20)}</span><div><b>ID check in progress</b><p>You can send requests now. Nothing is charged until it's approved.</p></div><span class="stp pend">Pending</span></div>`
-    : `<div class="idcard"><span class="ico">${ic('id', 20)}</span><div><b>${bad ? 'We could not verify your ID' : 'Verify your ID to book stays and rentals'}</b><p>${bad ? 'Upload a clearer photo of a valid government ID.' : 'Once, with a photo of a valid ID. Most are approved in seconds.'}</p></div><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();renderAll()})">${bad ? 'Try again' : 'Verify'}</button></div>`;
+  el.innerHTML = st === 'pending' ? `<div class="idcard"><span class="ico">${ic('id', 20)}</span><div><b>${ct('home.idPendT')}</b><p>${ct('home.idPendP')}</p></div><span class="stp pend">${ct('home.pending')}</span></div>`
+    : `<div class="idcard"><span class="ico">${ic('id', 20)}</span><div><b>${ct(bad ? 'home.idBadT' : 'home.idVerT')}</b><p>${ct(bad ? 'home.idBadP' : 'home.idVerP')}</p></div><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();renderAll()})">${ct(bad ? 'home.idBad' : 'home.idVer')}</button></div>`;
 }
 function renderWelcome() {
   const el = $('#welcome'); if (!el) return;
@@ -1314,7 +1352,7 @@ function openProfileSheet(next, pre) {
   if (p.name && p.phone && p.consent && next) { closeSheet(); return next(); }
   /* sign-up form values fill the blanks */
   const shown = Object.assign({}, p, { name: p.name || (pre && pre.name) || '', phone: p.phone || (pre && pre.phone) || '' });
-  openSheet(`<div class="sbody">${p.name || p.phone ? '' : '<p class="authstep">Step 2 of 2</p>'}<h2>${p.name || p.phone ? 'Your details' : 'Almost done'}</h2><p class="meta" style="margin-top:4px">We need these for your bookings and deliveries.</p>${profileFields(shown)}
+  openSheet(`<div class="sbody">${p.name || p.phone ? '' : '<p class="authstep">' + ct('auth.step', { n: 2, m: 2 }) + '</p>'}<h2>${p.name || p.phone ? 'Your details' : 'Almost done'}</h2><p class="meta" style="margin-top:4px">We need these for your bookings and deliveries.</p>${profileFields(shown)}
     ${p.consent ? '' : consentBox('pfCon')}<div class="err" id="pfErr"></div><button class="btn navy full mt" id="pfBtn">Save and continue</button></div>`, { replace: true });
   $('#pfBtn').onclick = async () => { if (await saveProfileFromFields('#pfErr')) { closeSheet(); toast('Signed in as ' + session.profile.email); if (next) next(); else go('account'); } };
 }
@@ -1346,16 +1384,16 @@ function verifyGate(next, opt) {
   if (!SET().requireIdVerification || v === 'verified') return next();
   if (v === 'pending' && opt.request) return next();   /* requests can be sent while the ID is checked; the host approves once it is verified */
   if (v === 'pending') return openSheet(`<div class="sbody confirm"><div class="ok">${ic('clock', 34)}</div><h2>ID under review</h2><p class="meta" style="max-width:380px;margin:6px auto 0">Thanks for uploading your ID. Our team will verify it shortly, and we'll notify you in the app and by email. Your cart is saved.</p><button class="btn navy mt" onclick="closeSheet()">OK</button></div>`);
-  openSheet(`<div class="sbody"><h2>Verify your ID</h2><p class="meta" style="margin-top:4px">Needed only to book a stay or rental. Most IDs are approved in seconds. It is reviewed by Beyond Tech Solutions and kept private.</p>
+  openSheet(`<div class="sbody"><h2>${ct('id.title')}</h2><p class="meta" style="margin-top:4px">${ct('id.why')}</p>
     ${v === 'rejected' ? `<div class="warn">Your previous ID could not be verified${session.profile.verify.note ? ': ' + esc(session.profile.verify.note) : ''}. Please upload a clearer photo.</div>` : ''}
-    <div class="field mt"><label id="idTl">ID type</label><div class="idchips" role="radiogroup" aria-labelledby="idTl">${[['dl', "Driver's license"], ['philsys', 'PhilSys'], ['passport', 'Passport'], ['umid', 'UMID'], ['other', 'Other']].map(([k, t], i) => `<button type="button" role="radio" aria-checked="${!i}" class="${i ? '' : 'on'}" data-idk="${k}">${esc(t)}</button>`).join('')}</div>
+    <div class="field mt"><label id="idTl">${ct('id.type')}</label><div class="idchips" role="radiogroup" aria-labelledby="idTl">${[['dl', ct('id.dl')], ['philsys', 'PhilSys'], ['passport', 'Passport'], ['umid', 'UMID'], ['other', ct('id.other')]].map(([k, t], i) => `<button type="button" role="radio" aria-checked="${!i}" class="${i ? '' : 'on'}" data-idk="${k}">${esc(t)}</button>`).join('')}</div>
       <select id="idType" class="mt" hidden aria-label="Other ID type">${Rules.ID_TYPES.map(t => `<option value="${t.k}" ${t.k === 'dl' ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
     <div class="field mt"><label>ID number</label><input id="idNum" autocomplete="off" autocapitalize="characters"><span class="hint" id="idFmt"></span></div>
     <div class="row2"><div class="field mt" id="idExpBox"><label>Expiry date</label><input id="idExp" type="date" min="${today}"></div><div class="field mt" id="idCtyBox" style="display:none"><label>Issuing country</label><input id="idCty" placeholder="e.g. Japan"></div></div>
     ${uploadField('idUp', 'Photo of your ID', 'required', 'The whole ID, flat and readable. Your name must match your account name.')}
-    <div class="idtips"><b>Tips for quick approval</b><ul><li>Whole card in frame, flat, no glare</li><li>Name matches your account</li><li>ID not expired</li></ul></div>
-    <div class="err" id="idErr" role="alert"></div><button class="btn full mt" id="idGo">Submit for verification</button>
-    <button class="link idskip" type="button" onclick="closeSheet()">Skip for now</button></div>`);
+    <div class="idtips"><b>${ct('id.tips')}</b><ul><li>${ct('id.tip1')}</li><li>${ct('id.tip2')}</li><li>${ct('id.tip3')}</li></ul></div>
+    <div class="err" id="idErr" role="alert"></div><button class="btn full mt" id="idGo">${ct('id.submit')}</button>
+    <button class="link idskip" type="button" onclick="closeSheet()">${ct('id.skip')}</button></div>`);
   wireUpload('idUp');
   const fmtShow = () => { const t = Rules.idType($('#idType').value), n = $('#idNum').value; $('#idNum').placeholder = 'e.g. ' + t.ex; $('#idExpBox').style.display = t.exp ? '' : 'none'; $('#idCtyBox').style.display = t.foreign ? '' : 'none';
     const e = n.trim() ? Rules.idFormatError(t.k, n, t.exp ? ($('#idExp').value || '2999-01-01') : '', today) : null; $('#idFmt').innerHTML = !n.trim() ? 'Format: ' + esc(t.ex) : e ? `<span class="bad">${esc(e)}</span>` : `<span class="okc">${ic('check', 12)} Format looks right</span>`; };
@@ -1373,7 +1411,7 @@ function verifyGate(next, opt) {
     if (t.foreign && $('#idCty').value.trim().length < 2) { $('#idErr').textContent = 'Enter the country that issued your ' + t.name + '.'; return; }
     if (!UP.idUp) { $('#idErr').textContent = 'Add a photo of your ID.'; return; }
     loading(true, 'Checking your ID…');
-    try { const r = await api('submitId', { token: session.token, idType: t.k, idNumber: $('#idNum').value, idExpiry: t.exp ? $('#idExp').value : '', country: $('#idCty').value, dataUrl: UP.idUp }); session.profile = r.profile; store('tr4_session', session); loading(false); if (r.auto) toast('Your ID is verified'); verifyGate(next, opt); }
+    try { const r = await api('submitId', { token: session.token, idType: t.k, idNumber: $('#idNum').value, idExpiry: t.exp ? $('#idExp').value : '', country: $('#idCty').value, dataUrl: UP.idUp }); session.profile = r.profile; store('tr4_session', session); loading(false); GA.ev('id_submitted', { result: r.auto ? 'approved' : 'review' }); if (r.auto) toast('Your ID is verified'); verifyGate(next, opt); }
     catch (x) { loading(false); $('#idErr').textContent = x.message; }
   };
 }
@@ -1447,6 +1485,7 @@ function rentalTermsGate(next) {
   $('#rtGo').onclick = () => { if (!$('#rtOk').checked) return; RENTAL_OK = { at: new Date().toISOString(), text: CAT.business.rentalTerms || '' }; next(); };
 }
 function checkoutBooking() {
+  GA.ev('begin_checkout', { kind: 'booking', currency: 'PHP' });
   requireSignIn(() => verifyGate(() => rentalTermsGate(() => {
     const only = window._bookOnly; window._bookOnly = null; const LINES = only ? [only] : cart.booking;   /* Book now: just this stay */
     const q = Pricing.booking(CAT, LINES); if (q.error) { toast(q.error); return; }
@@ -1585,6 +1624,7 @@ function pickupSlots(F) {
   return out;
 }
 function checkoutFood() {
+  GA.ev('begin_checkout', { kind: 'food', currency: 'PHP', value: (r => r.ok ? r.subtotal : 0)(Pricing.food(CAT, { bizId: cart.foodBiz, lines: cart.food, fulfillment: 'quote' })) });
   requireSignIn(() => {
     const F = cartStore(), p = session.profile;
     const sn = Pricing.storeNow(CAT, F);
@@ -1780,7 +1820,7 @@ async function checkReturnFromPayment() {
   const group = PAY_RETURN.group; if (!group) return;
   history.replaceState(history.state, '', location.pathname + location.hash);
   loading(true, 'Confirming your payment…');
-  try { const v = await api('verifyPayment', { group }); loading(false); store('tr5_pending', null); if (v.change) { const cb = v.bookings[0]; toast(cb.change && cb.change.status === 'applied' ? 'Change confirmed and paid' : 'Payment not received yet. You can try again from your order.'); go('orders'); return; } showConfirm({ group, bookings: v.bookings, dueNow: v.bookings.reduce((t, b) => t + (+b.dueNow || 0), 0) }); }
+  try { const v = await api('verifyPayment', { group }); loading(false); store('tr5_pending', null); if (v.change) { const cb = v.bookings[0]; toast(cb.change && cb.change.status === 'applied' ? 'Change confirmed and paid' : 'Payment not received yet. You can try again from your order.'); go('orders'); return; } GA.ev('purchase', { currency: 'PHP', value: v.bookings.reduce((t, b) => t + (+b.dueNow || 0), 0), kind: v.bookings.some(b => b.kind === 'food') ? 'food' : 'booking' }); showConfirm({ group, bookings: v.bookings, dueNow: v.bookings.reduce((t, b) => t + (+b.dueNow || 0), 0) }); }
   catch (x) { loading(false); toast(x.message); }
 }
 async function refreshAvailability() { try { const r = await api('availability'); BUSY = r.busy || []; renderStays(); renderRides(); } catch (e) { } }
@@ -1796,7 +1836,7 @@ function codProgress(done, need, tail) {
 }
 async function renderAccount() {
   const el = $('#accountBody');
-  if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('users', 40)}</div><h2 style="color:var(--ink)">Sign in to book</h2><p style="margin:8px 0 16px">You can browse and add to cart as a guest. Create a free account${window.GOOGLE_CLIENT ? ' with Google or your email' : ' with your email'} to check out.</p><div class="acbtns"><button class="btn navy" onclick="openSignUp()">Create account</button><button class="btn ghost" onclick="openSignIn()">Sign in</button></div></div>`; return; }
+  if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('users', 40)}</div><h2 style="color:var(--ink)">Sign in to book</h2><p style="margin:8px 0 16px">You can browse and add to cart as a guest. Create a free account${window.GOOGLE_CLIENT ? ' with Google or your email' : ' with your email'} to check out.</p><div class="acbtns"><button class="btn navy" onclick="openSignUp()">Create account</button><button class="btn ghost" onclick="openSignIn()">Sign in</button></div>${gaChoiceHtml()}</div>`; return; }
   const v = (session.profile.verify || {}).status || 'unverified';
   S.asec = S.asec || 'overview';
   el.innerHTML = `<div class="shead"><div><h2>My account</h2><p>${esc(session.profile.email)}</p></div><button class="link" onclick="signOut()">Sign out</button></div>
@@ -1813,7 +1853,7 @@ async function renderAccount() {
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
     <div class="acard" data-sec="overview"><h3><span class="hl">${ic('receipt')} My bookings & orders</span></h3><p class="meta" id="myBsum">Loading…</p><button class="btn sm mt" data-go="orders">View my bookings & orders</button></div>
     ${+SET().codMinCompleted > 0 ? `<div class="acard" data-sec="overview" id="codCard">${codProgress(null, +SET().codMinCompleted)}</div>` : ''}
-    <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Privacy</span></h3><p class="meta">See what we collect, why, who we share it with, and your rights under the Data Privacy Act.${(session && session.profile.consent) ? ' You agreed on ' + esc(new Date(session.profile.consent.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })) + '.' : ''}</p><button class="btn ghost sm mt" type="button" onclick="openPrivacy()">Read the Privacy Notice</button></div>
+    <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Privacy</span></h3><p class="meta">See what we collect, why, who we share it with, and your rights under the Data Privacy Act.${(session && session.profile.consent) ? ' You agreed on ' + esc(new Date(session.profile.consent.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })) + '.' : ''}</p><button class="btn ghost sm mt" type="button" onclick="openPrivacy()">Read the Privacy Notice</button>${gaChoiceHtml()}</div>
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('x')} Delete my account</span></h3><p class="meta">Erases your name, phone, address, saved places and GCash details and signs you out on every device. Past orders stay with the stores for their records. Finish or cancel open orders first.</p>
       <div class="field mt"><label>Type DELETE to confirm</label><input id="delC" autocomplete="off"></div><div class="err" id="delErr"></div><button class="btn ghost sm danger mt" id="delGo">Delete my account</button></div>`;
   const asecShow = () => { document.querySelectorAll('#accountBody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === S.asec && !(c.id === 'myStCard' && !c.dataset.has) ? '' : 'none'; }); document.querySelectorAll('[data-asec]').forEach(b => b.classList.toggle('on', b.dataset.asec === S.asec)); };
@@ -1975,16 +2015,16 @@ function activeBadges() {
   const h = $('#homeActive'); if (!h) return;
   const all = (window._myB || []).filter(isActiveB), act = all.slice(0, 1);   /* Home shows the latest one; the rest are on Trips */
   h.innerHTML = act.map(b => `<div class="actbar"><span class="aic">${bizIcon(b.bizId, b.kind)}</span><div><b>${esc(bizName(b.bizId))} · ${esc(STEP_LABEL[b.status] || b.status)}</b><div class="minibar"><i style="width:${Math.round(Math.max(0, Rules.flow(b).indexOf(b.status)) / Math.max(1, Rules.flow(b).length - 1) * 100)}%"></i></div><span class="hint">${esc(b.ref)}${b.riderInfo && canTrack(b) ? ' · rider ' + esc(b.riderInfo.name) : ''}</span></div>${canTrack(b) ? `<button class="btn sm" onclick="Track.open('${esc(b.ref)}',session.token)">${ic('locate', 14)} Track</button>` : `<button class="btn ghost sm" data-go="orders">View</button>`}</div>`).join('');
-  if (all.length > 1) h.insertAdjacentHTML('beforeend', `<button type="button" class="actmore" data-go="orders">${all.length - 1} more in progress · <span class="link">See all on Trips</span></button>`);
+  if (all.length > 1) h.insertAdjacentHTML('beforeend', `<button type="button" class="actmore" data-go="orders">${ct('home.more', { n: all.length - 1 })} · <span class="link">${ct('home.seeTrips')}</span></button>`);
 }
 const ORD = { tab: 'active', f: 'all', timer: null, sec: null, drafts: {} };
 /* My Bookings (stays, rentals, things to do) and My Orders (food) are two tabs of the same page */
 function goBookings(sec) { ORD.sec = sec || 'bookings'; ORD.tab = 'active'; ORD.f = 'all'; go('orders'); }
 async function renderOrders(quiet) {
   const el = $('#ordBody'); if (!el) return;
-  if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><h2 style="color:var(--ink)">Trips</h2><p style="margin:8px 0 16px">Log in to see your bookings and food orders, and track your rider.</p><button class="btn navy" onclick="openSignIn()">Log in</button></div>`; return; }
+  if (!session) { el.innerHTML = `<div class="empty"><div class="big">${ic('receipt', 40)}</div><h2 style="color:var(--ink)">${ct('trips.title')}</h2><p style="margin:8px 0 16px">Log in to see your bookings and food orders, and track your rider.</p><button class="btn navy" onclick="openSignIn()">Log in</button></div>`; return; }
   const secTitle = () => 'Trips';
-  if (!quiet) el.innerHTML = `<div class="shead"><div><h2>Trips</h2><p>Status updates automatically</p></div></div><div class="empty">Loading…</div>`;
+  if (!quiet) el.innerHTML = `<div class="shead"><div><h2>${ct('trips.title')}</h2><p>${ct('trips.updates')}</p></div></div><div class="empty">Loading…</div>`;
   let list; try { const [rb, rm] = await Promise.all([api('myBookings', { token: session.token }), api('myMessages', { token: session.token }).catch(() => ({ byRef: {} }))]); list = rb.bookings; window._myB = list; window._myMsg = rm.byRef || {}; activeBadges(); checkThanks(); checkChanges(); checkReturned(); }
   catch (x) { if (!quiet) el.innerHTML = `<div class="err">${esc(x.message)}</div>`; if (/sign in/i.test(x.message)) signOut(); return; }
   if (currentView !== 'orders') return;
@@ -1999,8 +2039,8 @@ async function renderOrders(quiet) {
   const pick = base.filter(b => ORD.f === 'all' || b.kind === ORD.f);
   const empty = ORD.tab === 'history' ? (ORD.sec === 'orders' ? 'No past orders yet. Delivered and cancelled orders appear here.' : 'No past bookings yet. Completed and cancelled stays, rentals and activities appear here.') : `Nothing in progress right now.${hist.length ? ` <button class="link" data-ordtab="history">See your history (${hist.length})</button>` : ''}`;
   el.innerHTML = `<div class="shead"><div><h2>${secTitle()}</h2><p>Status updates automatically</p></div></div>
-    <div class="kpills ssecs ordsec"><button type="button" class="${ORD.sec === 'bookings' ? 'on' : ''}" data-ordsec="bookings">${ic('bed', 15)} Bookings${nB ? ` <i>${nB}</i>` : ''}</button><button type="button" class="${ORD.sec === 'orders' ? 'on' : ''}" data-ordsec="orders">${ic('cup', 15)} Food orders${nO ? ` <i>${nO}</i>` : ''}</button></div>
-    <div class="seg ordtabs"><button class="${ORD.tab === 'active' ? 'on' : ''}" data-ordtab="active">Active <span>${act.length}</span></button><button class="${ORD.tab === 'history' ? 'on' : ''}" data-ordtab="history">Past <span>${hist.length}</span></button></div>
+    <div class="kpills ssecs ordsec"><button type="button" class="${ORD.sec === 'bookings' ? 'on' : ''}" data-ordsec="bookings">${ic('bed', 15)} ${ct('trips.bookings')}${nB ? ` <i>${nB}</i>` : ''}</button><button type="button" class="${ORD.sec === 'orders' ? 'on' : ''}" data-ordsec="orders">${ic('cup', 15)} ${ct('trips.food')}${nO ? ` <i>${nO}</i>` : ''}</button></div>
+    <div class="seg ordtabs"><button class="${ORD.tab === 'active' ? 'on' : ''}" data-ordtab="active">${ct('trips.active')} <span>${act.length}</span></button><button class="${ORD.tab === 'history' ? 'on' : ''}" data-ordtab="history">${ct('trips.past')} <span>${hist.length}</span></button></div>
     ${F.filter(f => f[0] === 'all' || cnt(f[0])).length > 2 ? `<div class="chips ordf">${F.filter(f => f[0] === 'all' || cnt(f[0])).map(f => `<button class="${ORD.f === f[0] ? 'on' : ''}" data-ordf="${f[0]}">${f[1]} <span>${cnt(f[0])}</span></button>`).join('')}</div>` : ''}
     <div id="myB">${pick.length ? pick.map(b => ORD.tab === 'history' ? histCard(b) : bookingCard(b)).join('') : `<div class="empty">${empty}${list.length ? '' : `<p class="mt"><button class="btn" data-go="food">Order food</button> <button class="btn ghost" data-go="rentals">Rent a vehicle</button></p>`}</div>`}</div>`;
   document.querySelectorAll('[data-ordtab]').forEach(x => x.onclick = () => { ORD.tab = x.dataset.ordtab; ORD.f = 'all'; renderOrders(true); });
@@ -2309,8 +2349,9 @@ function renderRiderApply() {
 
 /* ================= SEARCH BARS ================= */
 function setupSearch() {
-  $('#homeSearch').addEventListener('submit', e => { e.preventDefault(); $('#exQ').value = $('#homeQ').value; go('explore'); aiAsk(); });
-  $('#exSearch').addEventListener('submit', e => { e.preventDefault(); $('#exQ').blur(); renderExplore(); aiAsk(); });
+  const gaSearch = q => GA.ev('search', { search_term: String(q || '').replace(/\S+@\S+/g, '').replace(/\d{5,}/g, '').trim().slice(0, 60) });
+  $('#homeSearch').addEventListener('submit', e => { e.preventDefault(); $('#exQ').value = $('#homeQ').value; gaSearch($('#homeQ').value); go('explore'); aiAsk(); });
+  $('#exSearch').addEventListener('submit', e => { e.preventDefault(); $('#exQ').blur(); gaSearch($('#exQ').value); renderExplore(); aiAsk(); });
   $('#exQ').addEventListener('input', () => renderExplore());
   const sIn = $('#sIn'), sOut = $('#sOut'), sG = $('#sGuests');
   const showDates = () => { sIn.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.sIn)); sOut.innerHTML = ic('cal', 15) + ' ' + esc(fmtD(S.sOut)); };
@@ -2320,7 +2361,7 @@ function setupSearch() {
   sG.onchange = () => { S.guests = +sG.value; renderStays(); };
   if (S.rD < today) { S.rD = today; if (S.rRD < S.rD) S.rRD = addDays(today, 1); }
   /* one tappable summary of pick-up and return (dates and times), instead of four boxes */
-  const showR = () => { const n = rideDays(); $('#rSum').innerHTML = `${ic('cal', 20)}<span><b>${esc(fmtDT(rStart()))} → ${esc(fmtDT(rEnd()))}</b><span class="meta">${esc(dayName(S.rD))} → ${esc(dayName(S.rRD))} · ${n}</span></span><span class="link">Edit</span>`; };
+  const showR = () => { const n = rideDays(); $('#rSum').innerHTML = `${ic('cal', 20)}<span><b>${esc(fmtDT(rStart()))} → ${esc(fmtDT(rEnd()))}</b><span class="meta">${esc(dayName(S.rD))} → ${esc(dayName(S.rRD))} · ${n}</span></span><span class="link">${ct('rent.edit')}</span>`; };
   showR(); window._showRideDates = showR;
   $('#rSum').onclick = () => rideSearchDates(showR);
 }
@@ -2349,6 +2390,7 @@ function go(v, push = true) {
   if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'business') renderBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();
   renderBadges(); window.scrollTo(0, 0);
   if (push || /\?/.test(location.hash)) syncUrl();
+  GA.page(v);
 }
 /* The address keeps the screen and its search, so Back, reload and shared links open the same thing:
    #stays?in=2026-12-30&out=2027-01-01&g=2 · #rentals?from=2026-12-30T09:00&to=2027-01-01T09:00 · #food?store=<id> */
@@ -2440,6 +2482,7 @@ async function showInstall() {
   const adsP = api('ads').catch(() => ({ ads: [] }));
   go(location.hash.slice(1) || 'home', false);
   await window.catalogReady; renderAll(); if (currentView === 'cart') renderCart();
+  applyStrings(); GA.start(); GA.ask();
   loadAds(adsP); renderWelcome();
   startCustomerNotif();
   checkReturnFromPayment();
