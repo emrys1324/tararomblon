@@ -37,7 +37,7 @@ const CS = {
     'auth.consent': 'I allow {app} to collect and use my personal information to provide its services, under the Data Privacy Act of 2012 ({notice}).', 'auth.notice': 'Privacy Notice',
     'id.title': 'Verify your ID', 'id.why': 'Needed only to book a stay or rental. Most IDs are approved in seconds. It is reviewed by Beyond Tech Solutions and kept private.',
     'id.type': 'ID type', 'id.dl': "Driver's license", 'id.other': 'Other', 'id.tips': 'Tips for quick approval', 'id.tip1': 'Whole card in frame, flat, no glare',
-    'id.tip2': 'Name matches your account', 'id.tip3': 'ID not expired', 'id.submit': 'Submit for verification', 'id.skip': 'Skip for now',
+    'id.tip2': 'Name matches your account', 'id.tip3': 'ID not expired', 'id.submit': 'Submit for verification', 'id.skip': 'Skip for now', 'id.approvedToast': 'Your ID is approved. You can book stays and rentals.',
     'ga.ask': 'Allow analytics cookies? We use Google Analytics to see which screens help people book. No names, emails or phone numbers are sent.',
     'ga.allow': 'Allow', 'ga.no': 'No thanks', 'ga.label': 'Analytics cookies (Google Analytics)', 'ga.allowed': 'allowed', 'ga.off': 'off', 'ga.turnOff': 'Turn off',
     'lang.label': 'Language', 'lang.en': 'English', 'lang.fil': 'Filipino'
@@ -75,7 +75,7 @@ const CS = {
     'auth.consent': 'Pinapayagan ko ang {app} na kolektahin at gamitin ang aking personal na impormasyon para maibigay ang serbisyo nito, ayon sa Data Privacy Act of 2012 ({notice}).', 'auth.notice': 'Privacy Notice',
     'id.title': 'I-verify ang iyong ID', 'id.why': 'Kailangan lang ito para mag-book ng matutuluyan o paupahan. Karamihan ng ID ay naaaprubahan agad. Sinusuri ito ng Beyond Tech Solutions at pinananatiling pribado.',
     'id.type': 'Uri ng ID', 'id.dl': 'Driver\'s license', 'id.other': 'Iba pa', 'id.tips': 'Mga tip para mabilis maaprubahan', 'id.tip1': 'Buong card ang kita, nakalapag, walang silaw',
-    'id.tip2': 'Tugma ang pangalan sa iyong account', 'id.tip3': 'Hindi expired ang ID', 'id.submit': 'Ipadala para ma-verify', 'id.skip': 'Mamaya na lang',
+    'id.tip2': 'Tugma ang pangalan sa iyong account', 'id.tip3': 'Hindi expired ang ID', 'id.submit': 'Ipadala para ma-verify', 'id.skip': 'Mamaya na lang', 'id.approvedToast': 'Naaprubahan na ang iyong ID. Puwede ka nang mag-book ng matutuluyan at paupahan.',
     'ga.ask': 'Payagan ang analytics cookies? Gumagamit kami ng Google Analytics para makita kung aling mga screen ang nakatutulong sa pag-book. Hindi ipinapadala ang pangalan, email o numero ng telepono.',
     'ga.allow': 'Payagan', 'ga.no': 'Huwag na', 'ga.label': 'Analytics cookies (Google Analytics)', 'ga.allowed': 'pinapayagan', 'ga.off': 'naka-off', 'ga.turnOff': 'I-off',
     'lang.label': 'Wika', 'lang.en': 'English', 'lang.fil': 'Filipino'

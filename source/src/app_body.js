@@ -1359,7 +1359,16 @@ function openProfileSheet(next, pre) {
 function startCustomerNotif() {
   Chat.token = () => session && session.token; Chat.me = session && session.profile;
   $('#bellSlot').innerHTML = session ? bellBtn() : ''; if (session) refreshActive();
-  if (session) Notif.start(session.token, 'c_' + session.profile.email, () => { if (currentView === 'messages') renderMessages(); if (currentView === 'account') renderAccount(); if (currentView === 'orders') renderOrders(true); else refreshActive(); refreshAvailability(); }); else Notif.stop();
+  if (session) Notif.start(session.token, 'c_' + session.profile.email, async ev => {
+    /* the ID was approved (or not) while the app is open: take the new status at once, so Home, the booking windows and Trips follow it */
+    if (idState() !== 'ok' && (ev || []).some(e => e.type === 'verification' || e.type === 'request' || e.type === 'status')) await refreshMe();
+    if (currentView === 'messages') renderMessages(); if (currentView === 'account') renderAccount(); if (currentView === 'orders') renderOrders(true); else refreshActive(); refreshAvailability(); }); else Notif.stop();
+}
+/* the customer's profile (ID status) fresh from the server */
+async function refreshMe() {
+  if (!session) return; const was = idState();
+  try { const m = await api('me', { token: session.token }); session.profile = m.profile; store('tr4_session', session); } catch (x) { if (/sign in/i.test(x.message)) return signOut(); return; }
+  if (idState() !== was) { renderBadges(); renderAll(); if (currentView === 'account') renderAccount(); if (idState() === 'ok') toast(ct('id.approvedToast')); }
 }
 function signOut() { session = null; store('tr4_session', null); window._myB = []; activeBadges(); if (currentView === 'orders') renderOrders(); startCustomerNotif(); renderBadges(); if (currentView === 'account') renderAccount(); if (currentView === 'messages') renderMessages(); }
 
@@ -2011,6 +2020,8 @@ function activityLog(b) {
   return `<details class="alog"><summary class="link">Activity (${h.length})</summary><ol>${h.map(x => `<li><b>${esc(x.status)}</b><span class="hint">${new Date(x.at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}${who(x) ? ' · ' + esc(who(x)) : ''}</span>${x.note ? `<span class="hint">${esc(x.note)}</span>` : ''}</li>`).join('')}<li><b>Placed</b><span class="hint">${new Date(b.created).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}</span></li></ol></details>`;
 }
 function activeBadges() {
+  /* a request waiting for the shop or host, or an ID being checked: look for the answer every 5 seconds */
+  try { Notif.setRate((window._myB || []).some(b => b.status === 'Requested') || idState() === 'pending' ? 5000 : 0); } catch (e) { }
   const n = (window._myB || []).filter(isActiveB).length, el = $('#bnOrd'); if (el) { el.textContent = n; el.style.display = n ? '' : 'none'; }
   const h = $('#homeActive'); if (!h) return;
   const all = (window._myB || []).filter(isActiveB), act = all.slice(0, 1);   /* Home shows the latest one; the rest are on Trips */

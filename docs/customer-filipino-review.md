@@ -131,6 +131,7 @@ The Filipino text is shown only after Super Admin turns on **Offer Filipino in t
 | id | id.tip3 | ID not expired | Hindi expired ang ID |
 | id | id.submit | Submit for verification | Ipadala para ma-verify |
 | id | id.skip | Skip for now | Mamaya na lang |
+| id | id.approvedToast | Your ID is approved. You can book stays and rentals. | Naaprubahan na ang iyong ID. Puwede ka nang mag-book ng matutuluyan at paupahan. |
 | ga | ga.ask | Allow analytics cookies? We use Google Analytics to see which screens help people book. No names, emails or phone numbers are sent. | Payagan ang analytics cookies? Gumagamit kami ng Google Analytics para makita kung aling mga screen ang nakatutulong sa pag-book. Hindi ipinapadala ang pangalan, email o numero ng telepono. |
 | ga | ga.allow | Allow | Payagan |
 | ga | ga.no | No thanks | Huwag na |

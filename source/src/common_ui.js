@@ -166,10 +166,15 @@ const Notif = {
     Push.start(() => this.token);
     this.token = token; this.key = 'tr5_notif_' + key; this.onEvents = onEvents;
     const s = store(this.key) || {}; this.items = s.items || []; this.unread = s.unread || 0; this.since = s.since || new Date(Date.now() - 3 * 864e5).toISOString();
-    this.badge(); clearInterval(this.timer); this.poll(); this.timer = setInterval(() => this.poll(), DEMO ? 8000 : 10000);
+    this.badge(); clearInterval(this.timer); this.poll(); this.rate = DEMO ? 8000 : 10000; this.timer = setInterval(() => this.poll(), this.rate);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
+    /* a phone notification just arrived (the service worker tells the open app): check for updates now, not at the next 10-second check */
+    if (!this._swl && 'serviceWorker' in navigator) { this._swl = true; navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'tr-push') { this.poll(); setTimeout(() => this.poll(), 1500); } }); }
   },
   stop() { clearInterval(this.timer); this.token = null; },
+  /* how often to check: faster while the customer is waiting on an answer (set by the app) */
+  rate: 0,
+  setRate(ms) { ms = ms || (DEMO ? 8000 : 10000); if (!this.token || ms === this.rate) return; this.rate = ms; clearInterval(this.timer); this.timer = setInterval(() => this.poll(), ms); },
   async poll() {
     if (!this.token || document.hidden) return;   /* background tabs don't poll (saves server calls); it catches up when shown */
     try {
