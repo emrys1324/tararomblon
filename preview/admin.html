@@ -2011,6 +2011,11 @@ footer .soonb{display:none;font-size:11px;font-weight:700;background:var(--sunse
 /* the footer starts below the first screen, so it does not jump down while the page fills in */
 body:not(.portal) main{min-height:100vh;min-height:100dvh}
 
+/* ===== Phase 8: analytics question ===== */
+.gabar{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:60;max-width:560px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-float);padding:14px 16px}
+.gabar p{font-size:14px;color:var(--ink);margin:0 0 10px}.gabar .rowbtns{display:flex;gap:8px}
+@media(min-width:861px){.gabar{bottom:24px}}
+
 </style>
 </head>
 <body class="portal">
@@ -3054,7 +3059,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261228162535';
+var BUILD_ID = '20261229022912';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3549,7 +3554,9 @@ function createCore(env) {
     if (b.rider && ['Cancelled', 'Rejected'].indexOf(status) >= 0) mailTo.push('rider:' + b.rider);
     if (!mailStatus(status)) mailTo = [];
     if (status === 'Rider Arrived') { await event('status', txt + ' (at the customer)', audFor(b).filter(function (x) { return x.indexOf('cust:') !== 0; }), b.ref, b.bizId, [], '', '', who.email); await event('status', b.ref + ': your order has arrived. ' + (who.name || 'Your rider') + ' is at your location.', ['cust:' + b.email], b.ref, b.bizId, [], 'Your order ' + b.ref + ' has arrived', 'Your rider has arrived with your order ' + b.ref + ' from ' + bn + '. Please meet them at your location.' + (b.payMethod === 'cod' ? ' Please prepare ' + 'P' + Rules.payable(b) + ' in cash.' : ''), who.email); return b; }
-    await event('status', txt, audFor(b), b.ref, b.bizId, mailTo, 'Update on ' + b.ref + ': ' + status, 'Your ' + (b.kind === 'food' ? 'order' : 'booking') + ' ' + b.ref + ' with ' + bn + ' is now: ' + status + (note ? '\nNote: ' + note : '') + '\n\n' + summary(b), who.email);
+    var approvedAny = approvedReq || approvedCash, audS = approvedAny ? audFor(b).filter(function (x) { return x !== 'cust:' + b.email; }) : audFor(b);   /* the customer gets the "approved" message below instead */
+    if (approvedAny) mailTo = mailTo.filter(function (x) { return x !== 'cust:' + b.email; });
+    await event('status', txt, audS, b.ref, b.bizId, mailTo, 'Update on ' + b.ref + ': ' + status, 'Your ' + (b.kind === 'food' ? 'order' : 'booking') + ' ' + b.ref + ' with ' + bn + ' is now: ' + status + (note ? '\nNote: ' + note : '') + '\n\n' + summary(b), who.email);
     if (status === 'Payment Confirmed' && b.kind === 'food' && b.payMethod === 'online' && settings(cat).autoRefundFood !== false) await event('info', b.ref + ': payment of P' + b.dueNow + ' received. If your order is not delivered, the full amount is refunded automatically to the account you paid with.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
     if (status === 'Payment Confirmed' && b.kind === 'stay' && prev !== 'Payment Confirmed') {   /* stays: a confirmation email to the guest and the host once the downpayment is in */
       var z0 = biz(cat0, b.bizId) || {}, l0 = b.lines[0] || {}, s0 = cat0.stays.filter(function (x) { return x.id === l0.itemId; })[0] || {}, bal = Rules.r2(Rules.payable(b) - (+b.dueNow || 0));
@@ -3563,7 +3570,8 @@ function createCore(env) {
     var tc = b.payDeadline ? new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : '';
     if (approvedCash) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay P' + Rules.payable(b) + ' cash at the shop by ' + tc + ' (within 1 hour), or the request is cancelled automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Approved - pay cash at the shop within 1 hour ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nYou chose Cash on pickup. Go to the shop and pay P' + Rules.payable(b) + ' in cash by ' + tc + ' (within 1 hour) to confirm' + ((+b.quote.deposit || 0) ? ', plus the P' + b.quote.deposit + ' refundable security deposit' : '') + '. Bring your driver\'s license and a valid ID.\nIf it is not paid by then, the request is cancelled automatically and the vehicle is released.', '');
-    if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Approved by ' + approver(b) + ': pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your stay.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+    var what0 = b.kind === 'rental' ? 'rental' : b.kind === 'stay' ? 'stay' : b.kind === 'tour' ? 'booking' : 'booking';
+    if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your ' + what0 + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
     if (((b.kind === 'rental' && ['Payment Confirmed', 'Order Picked Up', 'Returned', 'Completed'].concat(Rules.cashPickup(b) ? ['Payment Collected'] : []).indexOf(status) >= 0) || (b.kind === 'stay' && status === 'Payment Confirmed')) && prev !== status) { try { await sweepSched(true); } catch (x) { console.error('rental messages', x.message); } }   /* the shop's confirmation / return / thank-you messages go out right away */
     if (tourOk === 'wait') { var dl = Policy.fmt(b.confirmBy);
@@ -3762,7 +3770,8 @@ function createCore(env) {
       if (b.kind === 'food' && b.cutleryOff == null && p.noCutlery && (Pricing.store(cat, b.bizId) || {}).cutlery) b.noCutlery = true;
       await env.db.put(T.book, b);
       if (b.dispatch) { await event('new', 'New delivery order ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + (b.status === 'Finding Rider' ? 'finding a rider' : b.status) + ')', ['super', 'cust:' + b.email], b.ref, b.bizId, [], '', '', me.email); if (b.status === 'Finding Rider') await startOffer(b, cat); continue; }
-      if (b.request) { await event('request', 'New booking request ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - ' + summaryLine(b) + '. Approve or decline within 24 hours.', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
+      if (b.request) { await event('request', b.ref + ': request sent to ' + bn + ' - ' + summaryLine(b) + '. They answer within 24 hours' + (me.verify && me.verify.status === 'pending' ? ', once your ID check is finished' : '') + '. Nothing is charged until they approve.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', '');
+        await event('request', 'New booking request ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - ' + summaryLine(b) + '. Approve or decline within 24 hours.', ['biz:' + b.bizId, 'super'], b.ref, b.bizId,
         ['biz:' + b.bizId], 'Booking request ' + b.ref + ' - approve within 24 hours', me.name + ' | ' + me.phone + ' | ' + me.email + '\n\n' + summary(b) + (b.request.message ? '\n\nMessage from the guest: ' + b.request.message : '') + (b.licenseFile ? '\n\nThe customer uploaded a photo of their driver\'s license: open the booking in the Merchant app and tap View driver\'s license.' : '') + '\n\nApprove or decline it in the Merchant app within 24 hours. ' + (Rules.cashPickup(b) ? 'The customer chose Cash on pickup: after you approve, they have 1 hour to pay P' + Rules.payable(b) + ' cash at your shop. Tap Cash received in the Merchant app when they pay; unpaid after 1 hour, the request is cancelled automatically.' : 'The ' + (b.kind === 'rental' ? 'customer' : 'guest') + ' pays the downpayment after you approve.')); continue; }
       await event('new', 'New ' + what + ' ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + b.status + ')', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
         ['biz:' + b.bizId, 'super'], 'New ' + what + ' ' + b.ref + ' - ' + bn, me.name + ' | ' + me.phone + ' | ' + me.email + (me.address ? '\n' + me.address : '') + '\n\n' + summary(b) + (b.code ? '\nDiscount code ' + b.code.code + ': -P' + b.code.amount : '') + (b.points ? '\nPoints redeemed: ' + b.points.points + ' (-P' + b.points.amount + ')' : ''), '');
@@ -6965,7 +6974,9 @@ function createCore(env) {
     return { booking: strip(await getB(b.ref), true) };
   };
   /* super admin */
-  A.saveCatalog = async function (p) { await auth(p.token, 'super'); if (!p.catalog || !p.catalog.businesses) err('Catalog is incomplete.'); await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
+  A.saveCatalog = async function (p) { await auth(p.token, 'super'); if (!p.catalog || !p.catalog.businesses) err('Catalog is incomplete.');
+    var st0 = p.catalog.settings || {}; if (st0.gaId != null) { st0.gaId = String(st0.gaId).trim().toUpperCase(); if (st0.gaId && !/^G-[A-Z0-9]{4,15}$/.test(st0.gaId)) err('The Google Analytics measurement ID looks like G-XXXXXXXXXX (Admin > Data streams in Google Analytics).'); }
+    await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
   A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
   /* Super Admin → Settings → Setup: what is connected, what still needs doing, and what is waiting for approval */
   A.adminSetup = async function (p) {
@@ -7590,6 +7601,7 @@ function privacySections() {
     ['What we collect', '• Account details: name, email, mobile number, password (stored encrypted) and, if you add it, your birthday.\n• Identity checks: a photo of your government ID, and for rentals, your driver\'s license. Riders also give their license, vehicle and plate details.\n• Bookings and orders: what you book or order, dates, guests, messages and notes.\n• Location: the delivery pin you choose; for riders, live location only while delivering.\n• Payments: amounts and status. Card and e-wallet details are entered on HitPay\'s secure page; we do not see or store them.\n• Device and usage: notification settings, app errors and basic logs to keep the app working.'],
     ['How we use it', '• To create your account, process bookings, orders, deliveries, payments and refunds.\n• To verify your identity (for stays and rentals) and keep bookings safe.\n• To send updates about your bookings and orders by app notification and email.\n• To answer messages, prevent fraud and fix problems.\nWe do not sell your personal information.'],
     ['Who we share it with', '• The business you book or order from: your name, contact details and booking details; rental shops also see your ID and driver\'s license.\n• Your rider: your name, mobile number and delivery location.\n• Service providers that run the app for us: HitPay (payments), Supabase and Vercel (secure storage and hosting), Resend (emails), Google (maps, sign-in and the automatic ID photo check).\n• Government authorities, only when the law requires it.'],
+    ['Analytics cookies', 'If you allow it, we use Google Analytics (by Google) to count visits and see which screens and booking steps people use, so we can improve the app. It sets cookies on your device. We do not send your name, email, mobile number, address, ID or booking references to Google. You can say no, and change your choice any time in Account.'],
     ['How long we keep it', 'We keep your account while it is active. Booking, order and payment records are kept as long as the law and tax rules require. ID photos are deleted when you delete your account.'],
     ['Your rights', 'Under the Data Privacy Act of 2012 (RA 10173) you can ask to see, correct or delete your personal information, object to its use, and withdraw your consent. You can delete your account any time in Account > Settings. You can also file a complaint with the National Privacy Commission.'],
     ['Changes to this notice', 'If we change how we use your information, we will update this notice and ask for your consent again when needed. Version ' + PRIVACY_VERSION + '.']
@@ -8052,7 +8064,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261228162535';
+const APP_BUILD = '20261229022912';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8305,10 +8317,15 @@ const Notif = {
     Push.start(() => this.token);
     this.token = token; this.key = 'tr5_notif_' + key; this.onEvents = onEvents;
     const s = store(this.key) || {}; this.items = s.items || []; this.unread = s.unread || 0; this.since = s.since || new Date(Date.now() - 3 * 864e5).toISOString();
-    this.badge(); clearInterval(this.timer); this.poll(); this.timer = setInterval(() => this.poll(), DEMO ? 8000 : 10000);
+    this.badge(); clearInterval(this.timer); this.poll(); this.rate = DEMO ? 8000 : 10000; this.timer = setInterval(() => this.poll(), this.rate);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.poll(); });
+    /* a phone notification just arrived (the service worker tells the open app): check for updates now, not at the next 10-second check */
+    if (!this._swl && 'serviceWorker' in navigator) { this._swl = true; navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'tr-push') { this.poll(); setTimeout(() => this.poll(), 1500); } }); }
   },
   stop() { clearInterval(this.timer); this.token = null; },
+  /* how often to check: faster while the customer is waiting on an answer (set by the app) */
+  rate: 0,
+  setRate(ms) { ms = ms || (DEMO ? 8000 : 10000); if (!this.token || ms === this.rate) return; this.rate = ms; clearInterval(this.timer); this.timer = setInterval(() => this.poll(), ms); },
   async poll() {
     if (!this.token || document.hidden) return;   /* background tabs don't poll (saves server calls); it catches up when shown */
     try {
@@ -9565,7 +9582,8 @@ function vSettings() {
           <label class="hint">Background <input type="color" data-icbg="${app}" value="${esc(own.bg || '#13305a')}"></label></div></div></div>`; }).join('')}
       <p class="hint">Tap Save to apply. Phones that already installed an app may keep the old icon until it is reinstalled.</p></div>
     ${logoCard(st)}
-    <div class="acard" data-sec="customers"><h3><span class="hl">${ic('home')} Open to customers</span></h3>${aIn('settings.staysLive', 'Stays are open for booking (off = shown as Coming soon)', 'bool')}${aIn('settings.toursLive', 'Things to do (tours & services) are open for booking (off = shown as Coming soon)', 'bool')}<p class="hint">Food and Rentals are always open. Turn these on when the listings are ready, then Save.</p></div>
+    <div class="acard" data-sec="customers"><h3><span class="hl">${ic('home')} Open to customers</span></h3>${aIn('settings.staysLive', 'Stays are open for booking (off = shown as Coming soon)', 'bool')}${aIn('settings.toursLive', 'Things to do (tours & services) are open for booking (off = shown as Coming soon)', 'bool')}${aIn('settings.customerFil', 'Offer Filipino in the customer app (customers choose it in Account). Turn on once the Filipino text is reviewed.', 'bool')}<p class="hint">Food and Rentals are always open. Turn these on when the listings are ready, then Save.</p></div>
+    <div class="acard" data-sec="customers"><h3><span class="hl">${ic('chart')} Google Analytics</span></h3>${aIn('settings.gaId', 'Measurement ID (looks like G-XXXXXXXXXX)')}<p class="hint">From Google Analytics: Admin, Data streams, your web stream. Leave empty to switch analytics off. Customers are asked first and only counted if they allow it. No names, emails, phone numbers or booking references are sent.</p></div>
     <div class="acard" data-sec="customers"><h3><span class="hl">${ic('id')} Customer verification</span></h3>${aIn('settings.autoIdCheck', 'Approve IDs automatically when the number format and the photo match (photo check uses Google Gemini)', 'bool')}${aIn('settings.requireIdVerification', 'Require an approved ID before a customer\'s first stay or rental booking', 'bool')}<p class="hint">Customers upload an ID once; Super Admins approve it in Customers.</p></div>
     <div class="acard" data-sec="customers"><h3><span class="hl">${ic('upload')} Photo uploads at checkout</span></h3><div class="field mt"><label>Valid ID photo (stays & rentals)</label></div>${three('settings.idUploadAtCheckout', st.idUploadAtCheckout)}
       <div class="field mt"><label>GCash receipt screenshot (manual GCash payments)</label></div>${three('settings.proofUpload', st.proofUpload)}</div>

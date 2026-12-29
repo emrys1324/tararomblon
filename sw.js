@@ -17,6 +17,7 @@ self.addEventListener('fetch', e => {
 const swApp = url => { const h = /^(merchant|rider|admin)\./.exec(self.location.hostname), p = /^\/(merchant|rider|admin)/.exec(new URL(url || '/', self.location.origin).pathname); const a = (h && h[1]) || (p && p[1]); return a ? '?app=' + a : ''; };
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(L => L.forEach(c => c.postMessage({ type: 'tr-push' }))).catch(() => {});   /* open apps check for updates at once */
   e.waitUntil(self.registration.showNotification(d.title || 'Tara Romblon', { body: d.body || '', icon: '/api/icon' + swApp(d.url), badge: '/img/icon-192.png', tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '/' }, vibrate: [120, 60, 120] }));
 });
 self.addEventListener('notificationclick', e => {
