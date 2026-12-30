@@ -3280,7 +3280,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261230082643';
+var BUILD_ID = '20261230084704';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -8318,7 +8318,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261230082643';
+const APP_BUILD = '20261230084704';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -11778,8 +11778,9 @@ function staySearchDates(done) {
 }
 /* Rentals page search: pick-up and return dates on the two-tap calendar (same-day return allowed) */
 function rideSearchDates(done) {
+  rideSearchSnap();
   openSheet(`<div class="sbody"><h2>${ic('cal', 22)} When do you need it?</h2><p class="meta" style="margin-top:4px">Tap your pick-up date, then your return date (tap the same date twice for a same-day return).</p><div class="rpick" id="rsPick"></div>
-    <div class="row2 mt"><div class="field"><label for="rsT">Pick-up time</label><select id="rsT">${timeOpts(S.rT)}</select></div><div class="field"><label for="rsRT">Return time</label><select id="rsRT">${timeOpts(S.rRT)}</select></div></div>
+    <div class="row2 mt"><div class="field"><label for="rsT">Pick-up time</label><select id="rsT">${rideSearchTimes('pick').map(t => `<option value="${t}" ${t === S.rT ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select></div><div class="field"><label for="rsRT">Return time</label><select id="rsRT">${rideSearchTimes('ret').map(t => `<option value="${t}" ${t === S.rRT ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select></div></div>
     <button class="btn full mt" id="rsDone">Show vehicles</button></div>`);
   let a = S.rD, b = S.rRD;
   const apply = () => { S.rD = a; S.rRD = b; S.rT = $('#rsT').value; S.rRT = $('#rsRT').value; closeSheet(); done(); renderRides(); };
@@ -12048,6 +12049,7 @@ function renderRides() {
   if (currentView === 'rentals') syncUrl();   /* keep the address in step with the search */
   if (!myGeo()) geoQuiet(() => renderAll());
   const all = byNearest(CAT.rentals.units.filter(u => u.active && inTown(townOf(u))), rideGeo);
+  rideSearchSnap();
   if ($('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
   if (window._showRideDates && $('#rSum')) window._showRideDates();
   /* filter chips come from the vehicles on offer: types, engine sizes, and "available only" */
@@ -12062,6 +12064,15 @@ function renderRides() {
   setTxt('#hRides', list.length ? list.length + (list.length === 1 ? ' vehicle' : ' vehicles') + ' · from ' + peso(Math.min(...list.map(u => u.dailyRate))) + '/day' : '');
 }
 /* a vehicle's own pick-up / return window narrows the time lists; empty = the usual list */
+/* the Rentals search offers the same pick-up / return times as the vehicles do: every time at least one self-drive vehicle in view allows */
+function rideSearchTimes(k) {
+  const U = CAT.rentals.units.filter(u => u.active && !Pricing.withDriver(u) && inTown(townOf(u))), set = new Set();
+  U.forEach(u => rideTimes(u, k).forEach(t => set.add(t)));
+  return set.size ? [...set].sort() : TIMES;
+}
+const snapTime = (L, t) => L.includes(t) ? t : (L.find(x => x >= t) || L[L.length - 1]);
+/* keep the searched times inside what the vehicles allow (e.g. a 6:00 AM default when shops open at 8:00 AM) */
+function rideSearchSnap() { S.rT = snapTime(rideSearchTimes('pick'), S.rT); S.rRT = snapTime(rideSearchTimes('ret'), S.rRT); }
 function rideTimes(u, k) { const w = Pricing.rentalWin(u)[k]; if (!w) return TIMES; const a = []; for (let h = 0; h < 24; h++) ['00', '30'].forEach(m => { const t = pad(h) + ':' + m; if (t >= w[0] && t <= w[1]) a.push(t); }); return a.length ? a : TIMES; }
 const rideTimeOpts = (u, k, sel) => { const L = rideTimes(u, k), v = L.includes(sel) ? sel : (L.find(t => t >= sel) || L[L.length - 1]); return L.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join(''); };
 const rideWinNote = u => { const W = Pricing.rentalWin(u); return W.pick || W.ret ? `<p class="meta rwin">${ic('clock', 14)} ${[W.pick && 'Pick-up ' + fmtT(W.pick[0]) + '–' + fmtT(W.pick[1]), W.ret && 'Return ' + fmtT(W.ret[0]) + '–' + fmtT(W.ret[1])].filter(Boolean).join(' · ')}</p>` : ''; };
