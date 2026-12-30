@@ -385,13 +385,36 @@ function rhStayEditor() {
 /* ---------- add / edit a vehicle (merchant-owned) ---------- */
 const VE_TYPES = ['Scooter', 'Motorbike', 'Car', 'Van', 'Tricycle', 'E-bike', 'Bicycle'];
 /* ===== Van with driver: the shop's driver drives; customers book trips (town to town, the island tour, day hire) ===== */
-const VAN_PLACES = () => [...new Set([...TOWNS, 'Tablas Airport (Tugdan)', 'Odiongan port', 'San Agustin port', 'Looc port'])];
-function vanRouteRow(r) {
-  r = r || {}; const n = (k, ph, w) => `<input type="number" min="0" data-vr="${k}" value="${esc(r[k] != null && r[k] !== 0 ? r[k] : '')}" placeholder="${ph}" style="width:${w || 90}px">`;
-  return `<tr data-vrow><td><input list="vanPl" data-vr="from" value="${esc(r.from || '')}" placeholder="From"></td><td><input list="vanPl" data-vr="to" value="${esc(r.to || '')}" placeholder="To"></td>
-    <td>${n('km', 'km', 70)}</td><td>${n('mins', 'min', 70)}</td><td>${n('one', '₱', 96)}</td><td>${n('ret', 'auto', 96)}</td><td><button type="button" class="btn ghost sm" data-vrx aria-label="Remove this trip">${ic('x', 14)}</button></td></tr>`;
+/* the van's trips while editing: From / To are picked with the map search; distance and time fill in; price is worked out unless fixed */
+let VR = [];
+const vanUnitNow = () => ({ van: { on: true, calc: { kmpl: ($('#vanCK') || {}).value, fuelPrice: ($('#vanCF') || {}).value, driverHr: ($('#vanCD') || {}).value } } });
+function vanPriceNote(r) {
+  const c = Pricing.vanCost(vanUnitNow(), 2 * (+r.km || 0), 2 * (+r.mins || 0)), u = vanUnitNow().van.calc;
+  if (+r.one > 0) return `<b>Fixed: ${peso(+r.one)} one way</b>${+r.ret > 0 ? ' · ' + peso(+r.ret) + ' return' : ' · return ' + peso(Pricing.vanRetPrice(r))}`;
+  if (!c) return +r.km > 0 ? 'Set the trip costs above to see the price.' : '';
+  return `<b>One way: ${peso(c.total)}</b> · fuel ${c.km} km ÷ ${esc(u.kmpl)} = ${c.liters} L × ${peso(+u.fuelPrice)} = ${peso(c.fuel)} · driver ${c.hrs} h × ${peso(+u.driverHr)} = ${peso(c.driver)}. Return trips add the waiting hours.`;
+}
+function vanPlaceBox(n, k) {
+  const r = VR[n], pl = r[k + 'At'] && r[k + 'At'].lat != null ? r[k + 'At'] : null, name = r[k];
+  return `<div class="field"><label>${k === 'from' ? 'From (pick-up)' : 'To (drop-off)'}</label>${pl || (name && !r['_edit' + k]) ? `<div class="oblpicked">${ic('pin', 14)} <span><b>${esc(name || '')}</b><small>${esc(pl ? pl.address || '' : 'Not on the map yet: search it to fill in the distance')}</small></span><button type="button" class="link" data-vpch="${n}|${k}">Change</button></div>` : `<div id="vps_${n}_${k}" class="obplace"></div>`}</div>`;
+}
+function vanRoutesDraw() {
+  const box = $('#vanRoutes'); if (!box) return;
+  box.innerHTML = VR.map((r, n) => `<div class="vroute" data-vrow="${n}"><div class="row2">${vanPlaceBox(n, 'from')}${vanPlaceBox(n, 'to')}</div>
+    ${r.src ? `<p class="hint">${r.src === 'google' ? ic('route', 13) + ' Road distance and time from Google Maps.' : ic('info', 13) + ' Estimated from the map. Check the distance and time.'}</p>` : ''}
+    <div class="pf4"><div class="field"><label>Distance (km)</label><input type="number" min="0" data-vr="km" value="${esc(r.km || '')}"></div><div class="field"><label>Travel time (min)</label><input type="number" min="5" data-vr="mins" value="${esc(r.mins || '')}"></div>
+      <div class="field"><label>Fixed price, one way <small>(optional)</small></label><input type="number" min="0" data-vr="one" value="${esc(r.one || '')}" placeholder="auto"></div><div class="field"><label>Fixed price, return <small>(optional)</small></label><input type="number" min="0" data-vr="ret" value="${esc(r.ret || '')}" placeholder="auto"></div></div>
+    <div class="vrnote" data-vrn="${n}">${vanPriceNote(r)}</div><button type="button" class="link vrx" data-vrx="${n}">${ic('x', 13)} Remove this trip</button></div>`).join('') || '<p class="hint">No town-to-town trips yet.</p>';
+  box.querySelectorAll('[data-vr]').forEach(el => el.oninput = () => { const n = +el.closest('[data-vrow]').dataset.vrow; VR[n][el.dataset.vr] = el.value; box.querySelector(`[data-vrn="${n}"]`).innerHTML = vanPriceNote(VR[n]); });
+  box.querySelectorAll('[data-vrx]').forEach(b => b.onclick = () => { VR.splice(+b.dataset.vrx, 1); vanRoutesDraw(); });
+  box.querySelectorAll('[data-vpch]').forEach(b => b.onclick = () => { const [n, k] = b.dataset.vpch.split('|'); VR[+n]['_edit' + k] = 1; delete VR[+n][k + 'At']; vanRoutesDraw(); });
+  const z = (CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}, near = z.rentalPickupAt || z.geo || { lat: 12.4, lng: 122.1 };
+  box.querySelectorAll('.obplace[id^="vps_"]').forEach(el => { const [, n, k] = el.id.split('_');
+    placeSearch(el.id, { near, placeholder: 'Search a town, port or landmark', onPick: async v => { const r = VR[+n]; r[k] = placeShort(v); r[k + 'At'] = v; delete r['_edit' + k]; vanRoutesDraw();
+      if (r.fromAt && r.toAt) { const t = await roadTrip(r.fromAt, r.toAt); if (t) { r.km = t.km; r.mins = t.mins; r.src = t.src; vanRoutesDraw(); } } } }); });
 }
 function vanCard(it) {
+  VR = JSON.parse(JSON.stringify((it.van || {}).routes || []));
   const v = it.van || {}, d = v.driver || {}, inc = v.incl || { fuel: true, meals: true }, fe = v.fees || { waitHr: 200, overtimeHr: 400, earlyFee: 300, earlyBefore: '05:00', overnight: 1000 }, to = v.tour || {}, dy = v.day || {};
   const cb = (id, on, l) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span>${l}</span></label>`;
   const num = (id, l, val, ph) => `<div class="field"><label for="${id}">${l}</label><input id="${id}" type="number" min="0" value="${esc(val != null ? val : '')}" placeholder="${ph || ''}"></div>`;
@@ -400,10 +423,11 @@ function vanCard(it) {
     <div id="vanBody" ${v.on ? '' : 'hidden'}>
       <div class="row2 mt"><div class="field"><label for="vanDrvN">Driver's name</label><input id="vanDrvN" maxlength="60" value="${esc(d.name || '')}"></div><div class="field"><label for="vanDrvP">Driver's mobile (shown to the customer on the trip day)</label><input id="vanDrvP" maxlength="20" inputmode="tel" value="${esc(d.phone || '')}"></div></div>
       <div class="field mt"><label>Included in the price</label><div class="vanincl">${cb('vanIF', inc.fuel, 'Fuel')}${cb('vanIM', inc.meals, 'Driver\'s meals on day trips')}${cb('vanIE', inc.entrance, 'Entrance fees at stops')}${cb('vanIP', inc.port, 'Port or terminal fees')}</div></div>
-      <h4 class="mt">Town to town</h4><p class="hint">Whole-van prices. A trip works both ways. Leave Return empty to use 1.6 × one way.</p>
-      <datalist id="vanPl">${VAN_PLACES().map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-      <div class="vantbl"><table><thead><tr><th>From</th><th>To</th><th>Distance</th><th>Travel time</th><th>One way</th><th>Return, same day</th><th></th></tr></thead><tbody id="vanRoutes">${(v.routes && v.routes.length ? v.routes : [{}]).map(vanRouteRow).join('')}</tbody></table></div>
-      <div class="rowbtns"><button type="button" class="btn ghost sm" id="vanAdd">${ic('plus', 14)} Add a trip</button><button type="button" class="btn ghost sm" id="vanSugg">Fill empty prices: ₱800 + ₱40 per km</button></div>
+      <h4 class="mt">Trip costs</h4><p class="hint">Trips without a fixed price are worked out: fuel (the km there and back ÷ km per liter × fuel price) + the driver fee for the hours the van is out.</p>
+      <div class="pf3">${num('vanCK', 'km on 1 liter of fuel', (v.calc || {}).kmpl, 'e.g. 10')}${num('vanCF', 'Diesel or gasoline price per liter (₱)', (v.calc || {}).fuelPrice, 'today&#39;s price')}${num('vanCD', 'Driver fee per hour (₱)', (v.calc || {}).driverHr, '')}</div>
+      <h4 class="mt">Town to town</h4><p class="hint">Search the pick-up and drop-off place on the map; the distance and travel time fill in. A trip works both ways.</p>
+      <div id="vanRoutes" class="vroutes"></div>
+      <div class="rowbtns"><button type="button" class="btn ghost sm" id="vanAdd">${ic('plus', 14)} Add a trip</button></div>
       <h4 class="mt">Round Tablas Island tour</h4>${cb('vanTOn', to.on, 'Offer the island tour')}
       <div class="pf3">${num('vanTP', 'Price (whole van, ₱)', to.price, 'e.g. 5000')}${num('vanTH', 'Hours included', to.hours || 9)}<div class="field"><label for="vanTS">Starts from</label><input id="vanTS" list="vanPl" maxlength="40" value="${esc(to.start || it.town || '')}"></div></div>
       <div class="field"><label for="vanTStops">Stops (one per line)</label><textarea id="vanTStops" rows="4" placeholder="e.g. Fuerza de San Andres">${esc((to.stops || []).join('\n'))}</textarea></div>
@@ -424,22 +448,25 @@ function vanShow() {
 function vanWire() {
   if (!$('#vanCard')) return;
   $('#veType').addEventListener('change', vanShow); $('#vanOn').addEventListener('change', vanShow);
-  $('#vanAdd').onclick = () => { $('#vanRoutes').insertAdjacentHTML('beforeend', vanRouteRow({ from: $('#veTown').value })); };
-  $('#vanRoutes').addEventListener('click', e => { const x = e.target.closest('[data-vrx]'); if (x) { x.closest('tr').remove(); if (!$('#vanRoutes tr')) $('#vanAdd').click(); } });
-  $('#vanSugg').onclick = () => { let n = 0; $('#vanRoutes').querySelectorAll('tr').forEach(tr => { const g = k => tr.querySelector(`[data-vr="${k}"]`), km = +g('km').value; if (km > 0 && !g('one').value) { g('one').value = Math.round((800 + 40 * km) / 50) * 50; n++; } }); toast(n ? n + ' price' + (n > 1 ? 's' : '') + ' filled in. Check them before saving.' : 'Enter the distance (km) of a trip with no price first.'); };
+  $('#vanAdd').onclick = () => { const L = VR[VR.length - 1]; VR.push(L && L.fromAt ? { from: L.from, fromAt: L.fromAt } : {}); vanRoutesDraw(); };
+  ['vanCK', 'vanCF', 'vanCD'].forEach(id => $('#' + id).addEventListener('input', () => VR.forEach((r, n) => { const el = document.querySelector(`[data-vrn="${n}"]`); if (el) el.innerHTML = vanPriceNote(r); })));
+  vanRoutesDraw();
   vanShow();
 }
 function vanCollect() {
   if (!$('#vanOn') || $('#veType').value !== 'Van' || !$('#vanOn').checked) return { on: false };
   const v = id => $('#' + id).value, c = id => $('#' + id).checked;
   return { on: true, driver: { name: v('vanDrvN').trim(), phone: v('vanDrvP').trim() }, incl: { fuel: c('vanIF'), meals: c('vanIM'), entrance: c('vanIE'), port: c('vanIP') },
-    routes: [...$('#vanRoutes').querySelectorAll('tr')].map(tr => { const g = k => tr.querySelector(`[data-vr="${k}"]`).value.trim(); return { from: g('from'), to: g('to'), km: g('km'), mins: g('mins'), one: g('one'), ret: g('ret') }; }).filter(r => r.from || r.to || r.one),
+    calc: { kmpl: v('vanCK'), fuelPrice: v('vanCF'), driverHr: v('vanCD') },
+    routes: VR.filter(r => r.from || r.to || r.one || r.km).map(r => ({ from: (r.from || '').trim(), to: (r.to || '').trim(), fromAt: r.fromAt || null, toAt: r.toAt || null, km: r.km, mins: r.mins, one: r.one, ret: r.ret })),
     tour: { on: c('vanTOn'), price: v('vanTP'), hours: v('vanTH'), start: v('vanTS').trim(), stops: v('vanTStops').split('\n').map(x => x.trim()).filter(Boolean) },
     day: { on: c('vanDOn'), price: v('vanDP'), hours: v('vanDH') },
     fees: { waitHr: v('vanFW') || 0, overtimeHr: v('vanFO') || 0, earlyBefore: v('vanFEB'), earlyFee: v('vanFE') || 0, overnight: v('vanFN') || 0 } };
 }
 function vanCheck(v) {
-  for (const r of v.routes) { if (!r.from || !r.to) return 'Each trip needs a From and a To.'; if (!(+r.mins >= 5)) return r.from + ' to ' + r.to + ': enter the travel time in minutes.'; if (!(+r.one >= 100)) return r.from + ' to ' + r.to + ': enter the one-way price.'; }
+  const calc = Pricing.vanCalc({ van: v }); if ((v.calc.kmpl || v.calc.fuelPrice || v.calc.driverHr) && !calc) return 'Trip costs: enter km per liter, the fuel price and the driver fee (0 if none).';
+  for (const r of v.routes) { if (!r.from || !r.to) return 'Each trip needs a From and a To place.'; if (!(+r.mins >= 5)) return r.from + ' to ' + r.to + ': enter the travel time in minutes.';
+    if (!(+r.one > 0) && !(calc && +r.km > 0)) return r.from + ' to ' + r.to + ': ' + (calc ? 'enter the distance (km), or a fixed price.' : 'set the trip costs above, or a fixed price.'); }
   if (v.tour.on && !(+v.tour.price >= 100)) return 'Enter the island tour price.'; if (v.day.on && !(+v.day.price >= 100)) return 'Enter the day hire price.';
   if (!v.routes.length && !v.tour.on && !v.day.on) return 'Add at least one trip: a town-to-town route, the island tour or day hire.';
   if (!v.driver.name) return "Enter the driver's name.";

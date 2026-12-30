@@ -2448,6 +2448,16 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const vc = JSON.parse(JSON.stringify(DB.kv.find(k => k.key === 'catalog').value)), vu = vc.rentals.units.find(x => x.id === vn.id); vu.active = true; delete vu.state;
     const vq = Pricing.rental(vc, { type: 'rental', itemId: vn.id, start: '2027-02-01T07:00', trip: { kind: 'route', from: 'Odiongan', to: 'San Agustin port', pax: 6 } });
     assert(vq.total === 2300 && vq.deposit === 0, 'once approved, the trip is priced from the wizard\'s prices (either way round): ' + (vq.error || vq.total));
+    /* trips priced from the trip costs: fuel (km ÷ km per liter × price) + driver fee per hour; map places keep their points */
+    const vc2 = Object.assign({}, vd, { kmpl: 10, fuelPrice: 60, driverHr: 150, routes: [{ fromPl: { name: 'San Agustin Pier', address: 'San Agustin, Romblon', lat: 12.5687, lng: 122.1307 }, toPl: { name: 'Odiongan', address: 'Odiongan, Romblon', lat: 12.4012, lng: 121.9889 }, km: 38, mins: 75, one: '' }] });
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, vc2, { kmpl: 0, fuelPrice: '' }) }, B), /one-way price/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, vc2, { fuelPrice: 5 }) }, B), /fuel price per liter/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, vc2, { routes: [Object.assign({}, vc2.routes[0], { km: '' })] }) }, B), /distance \(km\), or a fixed price/);
+    const r4 = await ok('mDraftSubmitListing', Object.assign({ category: 'rental', data: vc2 }, B)), v4 = DB.kv.find(k => k.key === 'catalog').value.rentals.units.find(x => x.id === r4.listing.id);
+    assert(v4.van.calc.kmpl === 10 && v4.van.routes[0].from === 'San Agustin Pier' && v4.van.routes[0].fromAt.lat === 12.5687 && v4.van.routes[0].one === 0 && v4.dailyRate === 910, 'trip costs and map points saved; "from" ₱910 = 76 km ÷ 10 × ₱60 (₱456) + 3 h × ₱150 (₱450), rounded up');
+    const v4c = JSON.parse(JSON.stringify(DB.kv.find(k => k.key === 'catalog').value)), v4u = v4c.rentals.units.find(x => x.id === v4.id); v4u.active = true; delete v4u.state;
+    const q4 = Pricing.rental(v4c, { type: 'rental', itemId: v4.id, start: '2027-02-01T07:00', trip: { kind: 'route', from: 'Odiongan', to: 'San Agustin Pier', ret: true, back: '12:00', pax: 3 } });
+    assert(q4.total === 1510 && q4.trip.cost.hrs === 7 && !q4.trip.waitFee, 'a same-day return counts the driver\'s waiting hours instead of a waiting fee: ' + (q4.error || q4.total));
   }
   console.log('Setup wizard: Things to do → the real experience with tickets, departures and cancellation policy');
   { const E = 'ana@sibuyan.ph', up = async k => (await ok('applyUpload', { email: E, key: k, dataUrl: IMG })).upId, docs = {};

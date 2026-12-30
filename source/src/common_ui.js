@@ -457,6 +457,24 @@ function placeSearch(boxId, opts) {
     });
   }).catch(e => toOsm('google-load', e && e.message));
 }
+/* Road distance and driving time between two picked places, for van trips.
+   Google Routes (Route.computeRoutes) when the Maps key allows it; otherwise an estimate from the straight line
+   (× 1.5 for Romblon's winding coastal roads, at 30 km/h), which the shop checks. → { km, mins, src: 'google' | 'estimate' } */
+let ROUTES_OFF = false;
+function lineKm(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+async function roadTrip(a, b) {
+  if (!a || !b || !isFinite(+a.lat) || !isFinite(+b.lat)) return null;
+  const A = { lat: +a.lat, lng: +a.lng }, B = { lat: +b.lat, lng: +b.lng };
+  if (!ROUTES_OFF && window.MAPCFG && MAPCFG.key && !DEMO) {
+    try { await loadGoogle(); const { Route } = await google.maps.importLibrary('routes');
+      const x = await Route.computeRoutes({ origin: A, destination: B, travelMode: 'DRIVING', fields: ['distanceMeters', 'durationMillis'] }), r0 = x && x.routes && x.routes[0];
+      if (r0 && r0.distanceMeters > 0) return { km: Math.round(r0.distanceMeters / 1000), mins: Math.max(5, Math.round(r0.durationMillis / 60000 / 5) * 5), src: 'google' };
+    } catch (e) { if (/PERMISSION|DENIED|not enabled|not activated/i.test(String(e && e.message))) { ROUTES_OFF = true; mapIssue('google-routes', 'Routes API is not enabled for the Maps key'); } }
+  }
+  const km = Math.max(1, Math.round(lineKm(A, B) * 1.5)); return { km, mins: Math.max(5, Math.round(km / 30 * 60 / 5) * 5), src: 'estimate' };
+}
+/* a short name for a picked place: "San Agustin Pier", "Odiongan" */
+const placeShort = v => !v ? '' : String(v.name || (v.address || '').split(',')[0] || '').trim().slice(0, 40);
 const mapsUrl = (lat, lng) => 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
 const dirUrl = (lat, lng) => 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
 /* A map customers can see on store, stay, rental and activity pages: the exact pin (tap it to open Google Maps, plus a

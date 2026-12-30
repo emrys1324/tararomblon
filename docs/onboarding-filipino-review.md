@@ -467,18 +467,25 @@ Generated from the app (`node source/tests/i18n_export.js`). Correct the Filipin
 | rental | price.steps.vincl.options.1.1 | Driver's meals on day trips | Pagkain ng driver sa day trip |
 | rental | price.steps.vincl.options.2.1 | Entrance fees at stops | Entrance fee sa mga pupuntahan |
 | rental | price.steps.vincl.options.3.1 | Port or terminal fees | Bayad sa pantalan o terminal |
+| rental | price.steps.vcalc.title | Trip costs | Gastos sa biyahe |
+| rental | price.steps.vcalc.short | Trip costs | Gastos |
+| rental | price.steps.vcalc.help | We work out each trip's price: fuel (the km there and back ÷ km per liter × fuel price) plus the driver fee for the hours the van is out. You can still set a fixed price for any trip. | Kami ang kukuwenta ng presyo ng bawat biyahe: krudo (km papunta at pabalik ÷ km bawat litro × presyo ng krudo) dagdag ang bayad sa driver sa oras na nasa labas ang van. Puwede ka pa ring maglagay ng fixed na presyo sa kahit anong biyahe. |
+| rental | price.steps.vcalc.fields.0.label | km on 1 liter of fuel | km sa 1 litro ng krudo |
+| rental | price.steps.vcalc.fields.0.placeholder | e.g. 10 | hal. 10 |
+| rental | price.steps.vcalc.fields.1.label | Diesel or gasoline price per liter (today) | Presyo ng diesel o gasolina bawat litro (ngayon) |
+| rental | price.steps.vcalc.fields.2.label | Driver fee per hour | Bayad sa driver bawat oras |
 | rental | price.steps.routes.title | Town-to-town trips | Biyahe bayan sa bayan |
 | rental | price.steps.routes.short | Trips | Biyahe |
-| rental | price.steps.routes.help | Whole-van price for each trip, e.g. San Agustin port to Odiongan. A trip works both ways. Return (same day) is optional: empty = 1.6 × one way. A guide: ₱800 + ₱40 per km. | Presyo ng buong van bawat biyahe, hal. San Agustin port papuntang Odiongan. Pareho ang presyo pabalik. Opsyonal ang Return (parehong araw): kung blangko = 1.6 × one way. Gabay: ₱800 + ₱40 bawat km. |
+| rental | price.steps.routes.help | Search the pick-up and drop-off place on the map, e.g. San Agustin Pier to Odiongan. We fill in the distance and travel time: check them. The price is worked out from your trip costs; you can set a fixed price instead. A trip works both ways. | Hanapin sa mapa ang sunduan at hatiran, hal. San Agustin Pier papuntang Odiongan. Kami ang maglalagay ng layo at tagal ng biyahe: suriin ito. Kinukuwenta ang presyo mula sa gastos sa biyahe; puwede ka ring maglagay ng fixed na presyo. Pareho ang presyo pabalik. |
 | rental | price.steps.routes.addLabel | Add a trip | Magdagdag ng biyahe |
-| rental | price.steps.routes.cols.0.label | From | Mula |
-| rental | price.steps.routes.cols.1.label | To | Papunta |
-| rental | price.steps.routes.cols.2.label | Travel time (minutes) | Tagal ng biyahe (minuto) |
-| rental | price.steps.routes.cols.2.placeholder | e.g. 75 | hal. 75 |
+| rental | price.steps.routes.cols.0.label | From (pick-up) | Mula (sunduan) |
+| rental | price.steps.routes.cols.1.label | To (drop-off) | Papunta (hatiran) |
 | rental | price.steps.routes.cols.3.label | Distance (km) | Layo (km) |
-| rental | price.steps.routes.cols.3.placeholder | e.g. 38 | hal. 38 |
-| rental | price.steps.routes.cols.4.label | One way (₱) | One way (₱) |
-| rental | price.steps.routes.cols.5.label | Return, same day (₱) | Balikan, parehong araw (₱) |
+| rental | price.steps.routes.cols.3.placeholder | auto | auto |
+| rental | price.steps.routes.cols.4.label | Travel time (minutes) | Tagal ng biyahe (minuto) |
+| rental | price.steps.routes.cols.4.placeholder | auto | auto |
+| rental | price.steps.routes.cols.6.label | Fixed price, one way (₱) | Fixed na presyo, one way (₱) |
+| rental | price.steps.routes.cols.7.label | Fixed price, return (₱) | Fixed na presyo, balikan (₱) |
 | rental | price.steps.vtour.title | Round Tablas Island tour | Round Tablas Island tour |
 | rental | price.steps.vtour.short | Island tour | Island tour |
 | rental | price.steps.vtour.help | A day around Tablas with your driver. Leave on No if you do not offer it. | Isang araw palibot ng Tablas kasama ang driver mo. Iwan sa Hindi kung wala ka nito. |
@@ -500,7 +507,7 @@ Generated from the app (`node source/tests/i18n_export.js`). Correct the Filipin
 | rental | price.steps.vfees.title | Extra charges | Dagdag na singil |
 | rental | price.steps.vfees.short | Extra charges | Dagdag |
 | rental | price.steps.vfees.help | Added to the price automatically. Use 0 for none. | Awtomatikong idinadagdag sa presyo. Ilagay ang 0 kung wala. |
-| rental | price.steps.vfees.fields.0.label | Waiting, per hour after the first free hour | Paghihintay, bawat oras pagkatapos ng unang libreng oras |
+| rental | price.steps.vfees.fields.0.label | Waiting on fixed-price trips, per hour after the first free hour | Paghihintay sa fixed-price na biyahe, bawat oras pagkatapos ng unang libreng oras |
 | rental | price.steps.vfees.fields.1.label | Overtime on tours and day hire, per hour | Overtime sa tour at day hire, bawat oras |
 | rental | price.steps.vfees.fields.2.label | Early pick-up fee for trips before | Dagdag para sa biyaheng bago mag |
 | rental | price.steps.vfees.fields.2.options.0.1 | No early fee | Walang dagdag |

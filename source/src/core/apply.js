@@ -362,7 +362,9 @@
       pickFrom: '', pickTo: '', retFrom: '', retTo: '',
       van: { on: true, driver: { name: d.drvName, phone: d.drvPhone }, incl: { fuel: vi.indexOf('fuel') >= 0, meals: vi.indexOf('meals') >= 0, entrance: vi.indexOf('entrance') >= 0, port: vi.indexOf('port') >= 0 },
         fees: { waitHr: d.waitHr || 0, overtimeHr: d.overtimeHr || 0, earlyBefore: d.earlyBefore || '', earlyFee: d.earlyFee || 0, overnight: d.overnight || 0 },
-        routes: (Array.isArray(d.routes) ? d.routes : []).map(function (r) { return { from: r.from, to: r.to, km: r.km, mins: r.mins, one: r.one, ret: r.ret }; }),
+        calc: { kmpl: d.kmpl, fuelPrice: d.fuelPrice, driverHr: d.driverHr },
+        routes: (Array.isArray(d.routes) ? d.routes : []).map(function (r) { var nm = function (pl, t) { return pl && (pl.name || pl.address) ? String(pl.name || String(pl.address).split(',')[0]).trim().slice(0, 40) : t; };
+          return { from: nm(r.fromPl, r.from), to: nm(r.toPl, r.to), fromAt: r.fromPl, toAt: r.toPl, km: r.km, mins: r.mins, one: r.one, ret: r.ret }; }),
         tour: { on: d.tourOn === 'yes', price: d.tourPrice, hours: d.tourHours, start: '', stops: String(d.tourStops || '').split('\n') },
         day: { on: d.dayOn === 'yes', price: d.dayPrice, hours: d.dayHours } } }, true);
     if (!it.transmission || !it.fuel) err('Choose the transmission and fuel.');
