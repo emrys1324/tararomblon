@@ -2016,6 +2016,30 @@ body:not(.portal) main{min-height:100vh;min-height:100dvh}
 .gabar p{font-size:14px;color:var(--ink);margin:0 0 10px}.gabar .rowbtns{display:flex;gap:8px}
 @media(min-width:861px){.gabar{bottom:24px}}
 
+/* ===== Van with driver ===== */
+.vancard .check{display:flex;gap:8px;align-items:flex-start}
+.vanincl{display:flex;flex-wrap:wrap;gap:6px 18px}
+.vantbl{overflow-x:auto;margin:6px 0}.vantbl table{width:100%;border-collapse:collapse;font-size:14px}.vantbl th{text-align:left;font-weight:700;font-size:12px;color:var(--muted);padding:6px 4px;border-bottom:1px solid var(--line)}
+.vantbl td{padding:4px}.vantbl input{width:100%;min-width:70px;min-height:40px;padding:6px 8px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;background:#fff}
+.vancard h4{font:700 15px 'Source Sans 3',system-ui,sans-serif;color:var(--ink)}
+
+.card.vanrow{display:flex;flex-direction:column;text-align:left;grid-column:1/-1}
+@media(min-width:641px){.card.vanrow{flex-direction:row}.card.vanrow .vthumb{width:300px;flex:none}}
+.card.vanrow .vthumb{height:150px;overflow:hidden}.card.vanrow .vthumb svg,.card.vanrow .vthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.card.vanrow .vb{padding:12px 14px;display:flex;flex-direction:column;gap:4px;flex:1}.card.vanrow h3{font:700 17px 'Source Sans 3',system-ui,sans-serif;color:var(--ink);margin:4px 0 0}
+.vtrips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.vtrips span{display:inline-flex;gap:5px;align-items:center;height:28px;padding:0 10px;border-radius:999px;background:var(--navy-100);color:var(--navy-700);font-weight:600;font-size:13px}
+.card.vanrow .vp{display:flex;align-items:baseline;gap:6px;margin-top:6px;font-size:13px;color:var(--muted)}.card.vanrow .vp b{font-size:17px;color:var(--ink)}.card.vanrow .vp .link{margin-left:auto;font-weight:700;color:var(--sunset-700)}
+.sheet .vthumb{height:170px;overflow:hidden}.sheet .vthumb svg{width:100%;height:100%;display:block}
+.vkinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin-top:12px}.vkinds button{border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:10px 6px;display:flex;flex-direction:column;gap:3px;align-items:center;color:var(--ink);min-height:var(--tap)}
+.vkinds button small{font-size:12px;font-weight:600;color:var(--muted)}.vkinds .on{border-color:var(--navy-700);background:var(--navy-100);color:var(--navy-700)}
+.vanft{border:1.5px solid var(--line);border-radius:14px;background:#fff;margin-top:14px}.vanft .vrow{display:flex;align-items:center;gap:10px;padding:10px 14px}.vanft .vrow+.vrow{border-top:1px solid var(--line)}
+.vanft .vrow>span:not(.dot){display:flex;flex-direction:column;flex:1}.vanft small{font-weight:700;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.vanft select{border:0;background:transparent;font-weight:700;font-size:16px;padding:2px 0;min-height:32px;color:var(--ink)}
+.vanft .dot{width:12px;height:12px;border-radius:999px;border:3px solid var(--navy-700);flex:none}.vanft .dot.to{background:var(--sunset-500);border-color:var(--sunset-500)}
+.vswap{width:var(--tap);height:var(--tap);border-radius:999px;border:1.5px solid var(--line);display:grid;place-items:center;color:var(--navy-700);flex:none}
+.vway{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.vway button{min-height:var(--tap);border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px;color:var(--ink)}.vway .on{border-color:var(--navy-700);background:var(--navy-100);color:var(--navy-700)}
+.tripinfo{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tripinfo:empty{display:none}.tripinfo span{display:inline-flex;gap:5px;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;background:var(--navy-100);color:var(--navy-700);font-weight:600;font-size:13px}
+.vstops{margin:8px 0 0 20px;font-size:14px}.vstops li{padding:2px 0}
+
 </style>
 </head>
 <body>
@@ -2296,6 +2320,7 @@ var Pricing = {
     var hz = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
     if (!u || !u.active) return { error: 'This vehicle is not available.' };
+    if (Pricing.withDriver(u)) return Pricing.vanTrip(cat, u, l);   /* a van with the shop's driver: priced per trip */
     if (!l.start || !l.end) return { error: 'Choose pick-up and return date and time.' };
     if (!l.existing && !l.quote) { var te = Pricing.rentalTimeErr(u, l.start, l.end); if (te) return { error: te }; }
     var mins = Pricing.minutes(l.end) - Pricing.minutes(l.start);
@@ -2315,6 +2340,58 @@ var Pricing = {
     return { ok: true, type: 'rental', bizId: u.bizId || 'baybayin', itemId: u.id, label: u.name, start: l.start, end: l.end, days: days, extraHours: extraHours,
       dailyRate: +u.dailyRate, hourlyRate: +u.hourlyRate, base: base, extra: extra, capped: capped, helmets: helmets, helmetFee: helmetFee,
       pickup: spot.pickup, ret: spot.ret, pickupAt: spot.pickupAt, retAt: spot.retAt, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
+  },
+
+  /* ===== Van with driver =====
+     The shop's driver drives; customers book a trip, not the vehicle: town to town (one way or a same-day return),
+     the round Tablas Island tour, or a day hire. Whole-van prices from the shop's own list (u.van), fuel as the shop says.
+     The van is blocked from pick-up until it is back: one way = the drive there and back; return = until the drop-off. */
+  withDriver: function (u) { return !!(u && u.van && u.van.on); },
+  vanRoute: function (u, from, to) {
+    var r = ((u.van || {}).routes || []).filter(function (x) { return (x.from === from && x.to === to) || (x.from === to && x.to === from); })[0];
+    return r || null;
+  },
+  vanRetPrice: function (r) { return +r.ret > 0 ? +r.ret : Math.round(+r.one * 1.6 / 100) * 100; },
+  vanFrom: function (u) {   /* the lowest trip price, for the list */
+    var v = u.van || {}, a = (v.routes || []).map(function (r) { return +r.one; }); if (v.tour && v.tour.on) a.push(+v.tour.price); if (v.day && v.day.on) a.push(+v.day.price);
+    a = a.filter(function (x) { return x > 0; }); return a.length ? Math.min.apply(null, a) : 0;
+  },
+  vanTrip: function (cat, u, l) {
+    var v = u.van || {}, t = l.trip || {}, fees = v.fees || {}, kind = t.kind;
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(l.start || ''))) return { error: 'Choose the date and pick-up time.' };
+    var pax = Math.floor(+t.pax || 0), seats = +u.seats || 14;
+    if (!(pax >= 1)) return { error: 'How many passengers?' };
+    if (pax > seats) return { error: 'This van takes up to ' + seats + ' passengers.' };
+    var start = Pricing.minutes(l.start), endM, base, label, info = { kind: kind, pax: pax };
+    var addMin = function (m) { return new Date(m * 60000).toISOString().slice(0, 16); };   /* back to YYYY-MM-DDTHH:MM (minutes() counts from 1970, as UTC) */
+    if (kind === 'route') {
+      var r = Pricing.vanRoute(u, t.from, t.to); if (!r) return { error: 'Choose a trip the shop offers.' };
+      var mins = Math.max(5, +r.mins || 60); info.from = t.from; info.to = t.to; info.km = +r.km || 0; info.mins = mins; info.ret = !!t.ret;
+      if (t.ret) {
+        if (!/^\d{2}:\d{2}$/.test(String(t.back || ''))) return { error: 'Choose when to pick you up for the trip back.' };
+        var back = Pricing.minutes(l.start.slice(0, 10) + 'T' + t.back), arrive = start + mins;
+        if (back < arrive) return { error: 'The trip back starts after you arrive (about ' + Math.round(mins) + ' minutes after pick-up).' };
+        var wait = back - arrive, free = 60, waitFee = wait > free ? Math.ceil((wait - free) / 60) * (+fees.waitHr || 0) : 0;
+        base = Pricing.vanRetPrice(r); info.back = t.back; info.wait = wait; info.waitFee = waitFee; endM = back + mins;
+        label = 'Van with driver: ' + t.from + ' ⇄ ' + t.to;
+      } else { base = +r.one; endM = start + 2 * mins; label = 'Van with driver: ' + t.from + ' → ' + t.to; }
+    } else if (kind === 'tour') {
+      if (!(v.tour && v.tour.on)) return { error: 'The shop does not offer the island tour.' };
+      base = +v.tour.price; endM = start + Math.max(1, +v.tour.hours || 9) * 60; info.hours = +v.tour.hours || 9; info.start = v.tour.start || '';
+      label = 'Van with driver: Round Tablas Island tour';
+    } else if (kind === 'day') {
+      if (!(v.day && v.day.on)) return { error: 'The shop does not offer day hire.' };
+      base = +v.day.price; endM = start + Math.max(1, +v.day.hours || 10) * 60; info.hours = +v.day.hours || 10;
+      label = 'Van with driver: day hire';
+    } else return { error: 'Choose a trip.' };
+    if (!(base > 0)) return { error: 'The shop has not set a price for this trip yet.' };
+    var early = fees.earlyBefore && +fees.earlyFee > 0 && l.start.slice(11, 16) < fees.earlyBefore ? +fees.earlyFee : 0;
+    var extra = (info.waitFee || 0) + early; info.early = early;
+    ['pick', 'drop', 'note'].forEach(function (k) { if (t[k] != null) info[k] = String(t[k]).slice(0, 200); });
+    var pr = Pricing.promo(u), total = Pricing.off(base, pr) + extra;
+    return { ok: true, type: 'rental', van: true, trip: info, bizId: u.bizId || 'baybayin', itemId: u.id, label: label, unit: u.name, start: l.start, end: addMin(endM),
+      days: 0, extraHours: 0, dailyRate: 0, hourlyRate: 0, base: base, extra: extra, capped: false, helmets: 0, helmetFee: 0, locFee: 0, promoPct: pr, listTotal: base + extra, total: total, deposit: 0,
+      incl: v.incl || {}, driver: v.driver ? { name: String(v.driver.name || '') } : null };
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */
@@ -2737,6 +2814,8 @@ var Rules = {
   },
   CASH_PICKUP_MIN: 60,
   cashPickup: function (b) { return !!b && b.kind === 'rental' && b.payPlan === 'cash'; },
+  /* a van with the shop's driver: the trip details (route, passengers, pick-up place), or null */
+  vanTrip: function (b) { var l = ((b && b.lines) || []).filter(function (x) { return x && x.van && x.trip; })[0]; return l ? l.trip : null; },
   rentalPlans: function (z, total, deposit, cat) {
     var r = (z && z.rentalDown) || {}, down = Rules.rentalDown(z, total, cat), dep = +deposit || 0, t = +total || 0;
     var lbl = r.type === 'fixed' ? 'Partial payment' : 'Partial payment (' + (r.type === 'percent' && +r.value > 0 ? +r.value : +((cat && cat.business) || {}).downpaymentPct || 50) + '%)';
@@ -3201,7 +3280,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261229022912';
+var BUILD_ID = '20261230082643';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3653,7 +3732,10 @@ function createCore(env) {
         if (hit) err((l.label || 'This listing') + ' is no longer free for ' + (l.type === 'stay' ? String(l.start).slice(0, 10) + ' to ' + String(l.end).slice(0, 10) : String(l.start).replace('T', ' ') + ' to ' + String(l.end).replace('T', ' ')) + (hit.ext ? ': those ' + (l.type === 'stay' ? 'dates were' : 'times were') + ' booked on your other calendar (Airbnb or another site) after this request came in.' : ': you blocked those dates.') + ' Decline the request, or free the dates there first.'); });
     }
     if (prev === 'Requested' && status === 'Awaiting Payment') {   /* the host approved the request: the guest gets 24 hours to pay the downpayment */
-      if (Rules.cashPickup(b)) {   /* cash on pickup: no online payment; the renter has 1 hour to pay cash at the shop */
+      if (Rules.cashPickup(b) && Rules.vanTrip(b)) {   /* a van trip paid in cash: to the driver on the day (no 1-hour deadline) */
+        b.request.approvedAt = now(); delete b.payDeadline;
+        note = note || 'Approved by ' + approver(b) + '. Pay P' + Rules.payable(b) + ' cash to the driver before the trip starts.'; var approvedCash = true, approvedVanCash = true;
+      } else if (Rules.cashPickup(b)) {   /* cash on pickup: no online payment; the renter has 1 hour to pay cash at the shop */
         b.request.approvedAt = now(); b.payDeadline = new Date(Date.parse(now()) + Rules.CASH_PICKUP_MIN * 60e3).toISOString();
         note = note || 'Approved by ' + approver(b) + '. Pay P' + Rules.payable(b) + ' cash at the shop within 1 hour, or the request is cancelled automatically.'; var approvedCash = true;
       } else {
@@ -3710,7 +3792,9 @@ function createCore(env) {
         'A booking is confirmed (downpayment received).\n\nGuest: ' + b.customer.name + ' | ' + b.customer.phone + ' | ' + b.email + '\n\n' + body0 + '\n\nOpen the Merchant app to see the booking and message the guest.', '');
     }
     var tc = b.payDeadline ? new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : '';
-    if (approvedCash) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay P' + Rules.payable(b) + ' cash at the shop by ' + tc + ' (within 1 hour), or the request is cancelled automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+    if (approvedVanCash) { var vt = Rules.vanTrip(b); await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your van trip' + (vt && vt.from ? ' (' + vt.from + ' to ' + vt.to + ')' : '') + '. Pay P' + Rules.payable(b) + ' cash to the driver before the trip starts.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+      'Approved - your van trip ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your van trip.\n\n' + summary(b) + '\n\nYou chose to pay the driver: P' + Rules.payable(b) + ' in cash before the trip starts.', ''); }
+    else if (approvedCash) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay P' + Rules.payable(b) + ' cash at the shop by ' + tc + ' (within 1 hour), or the request is cancelled automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Approved - pay cash at the shop within 1 hour ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nYou chose Cash on pickup. Go to the shop and pay P' + Rules.payable(b) + ' in cash by ' + tc + ' (within 1 hour) to confirm' + ((+b.quote.deposit || 0) ? ', plus the P' + b.quote.deposit + ' refundable security deposit' : '') + '. Bring your driver\'s license and a valid ID.\nIf it is not paid by then, the request is cancelled automatically and the vehicle is released.', '');
     var what0 = b.kind === 'rental' ? 'rental' : b.kind === 'stay' ? 'stay' : b.kind === 'tour' ? 'booking' : 'booking';
     if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your ' + what0 + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
@@ -3805,14 +3889,16 @@ function createCore(env) {
         var d0 = String(l.start).slice(0, 10), cl = ((zb && zb.closures) || []).filter(function (c) { return c.from <= d0 && d0 <= c.to; })[0];
         if (cl) err((zb.name || 'The office') + ' is closed on ' + d0 + (cl.name ? ' (' + cl.name + ')' : '') + ' for pick-ups and check-ins. Please choose another start date.'); });
       var hasRental = all.lines.some(function (l) { return l.type === 'rental'; });
-      if (hasRental && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');
+      var vanTripsOnly = hasRental && all.lines.filter(function (l) { return l.type === 'rental'; }).every(function (l) { return l.van; });
+      if (hasRental && !vanTripsOnly && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');   /* the self-drive terms; van trips have the shop's driver */
       /* stays that need the host's approval, and every rental (the shop checks the driver's license), are sent as a request first (no payment yet) */
       var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; if (l.type === 'tour') return Pricing.tourNeedsOk(cat, l); var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
       var tourReq = all.lines.some(function (l) { return l.type === 'tour' && Pricing.tourNeedsOk(cat, l); });
       if (needAppr && !p.request && tourReq && !hasRental) err('NEEDS_REQUEST: ' + bizName(cat, all.lines.filter(function (l) { return l.type === 'tour'; })[0].bizId) + ' confirms each booking first. Tap "Request to book".');
       if (needAppr && !p.request) err(hasRental ? 'NEEDS_REQUEST: Rentals need the shop\'s approval first. Open the vehicle and tap "Request to book".' : 'NEEDS_REQUEST: This stay needs the host\'s approval first. Tap "Request to book".');
       if (p.request && (!needAppr || p.lines.length !== 1)) err('Only a stay that needs the host\'s approval or a rental can be requested, one at a time.');
-      if (p.request && hasRental && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
+      var vanOnly = all.lines.filter(function (l) { return l.type === 'rental'; }).every(function (l) { return l.van; });   /* the shop's driver drives a van trip: no license from the customer */
+      if (p.request && hasRental && !vanOnly && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
       await syncBeforeBooking(all.lines);
       var bz = await busy();
       all.lines.forEach(function (l) {
@@ -3839,7 +3925,7 @@ function createCore(env) {
         var q2 = Pricing.booking(cat, groups[id]);
         var has = function (t) { return q2.lines.some(function (l) { return l.type === t; }); };
         var dr = { kind: has('stay') ? 'stay' : has('rental') ? 'rental' : 'tour', bizId: id, lines: q2.lines, quote: q2, payMethod: p.payMethod, dueNow: q2.dueNow };
-        if (has('rental') && cat.business.rentalTerms) dr.rentalTerms = { acceptedAt: now(), clientAt: str(p.rentalTerms.at, 40), text: cat.business.rentalTerms };
+        if (has('rental') && cat.business.rentalTerms && p.rentalTerms && p.rentalTerms.at) dr.rentalTerms = { acceptedAt: now(), clientAt: str(p.rentalTerms.at, 40), text: cat.business.rentalTerms };   /* self-drive only (van trips skip the terms) */
         drafts.push(dr);
       });
     }
@@ -6504,6 +6590,30 @@ function createCore(env) {
     if (f.year != null && f.year !== '') { var y = Math.floor(+f.year); if (!(y >= 1980 && y <= 2100)) err('Enter the model year, e.g. 2022.'); it.year = y; }
     if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
     if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
+    if (f.van != null) it.van = vanContent(f.van, it);
+  }
+  /* a van rented with the shop's driver: the trips it offers and their whole-van prices (see Pricing.vanTrip) */
+  function vanContent(v, it) {
+    if (!v || !v.on) return { on: false };
+    if (it.vtype !== 'Van') err('Only a van can be offered with a driver.');
+    var money = function (x, what, min) { var n = Math.round(+x); if (!(n >= (min || 0) && n <= 200000)) err(what + ': enter an amount in pesos.'); return n; };
+    var o = { on: true, driver: { name: str((v.driver || {}).name, 60), phone: str((v.driver || {}).phone, 20) }, incl: {}, fees: {} };
+    ['fuel', 'meals', 'entrance', 'port'].forEach(function (k) { o.incl[k] = !!(v.incl || {})[k]; });
+    var fe = v.fees || {}; o.fees = { waitHr: money(fe.waitHr || 0, 'Waiting fee'), overtimeHr: money(fe.overtimeHr || 0, 'Overtime'), earlyFee: money(fe.earlyFee || 0, 'Early pick-up fee'), overnight: money(fe.overnight || 0, 'Driver overnight') };
+    if (fe.earlyBefore) o.fees.earlyBefore = hhmm(fe.earlyBefore);
+    var seen = {};
+    o.routes = (Array.isArray(v.routes) ? v.routes : []).slice(0, 40).map(function (r) {
+      var a = str(r.from, 40), b = str(r.to, 40); if (!a || !b) err('Each trip needs a From and a To town.'); if (a === b) err('From and To must be different towns (' + a + ').');
+      var k = [a, b].sort().join('|'); if (seen[k]) err('The trip ' + a + ' – ' + b + ' is listed twice.'); seen[k] = 1;
+      var mins = Math.round(+r.mins); if (!(mins >= 5 && mins <= 600)) err(a + ' to ' + b + ': enter the travel time in minutes.');
+      var one = money(r.one, a + ' to ' + b + ' one-way price', 100), ret = r.ret === '' || r.ret == null ? 0 : money(r.ret, a + ' to ' + b + ' return price', 0);
+      var km = r.km === '' || r.km == null ? 0 : Math.max(0, Math.min(500, Math.round(+r.km) || 0));
+      return { from: a, to: b, km: km, mins: mins, one: one, ret: ret };
+    });
+    var to = v.tour || {}; o.tour = { on: !!to.on }; if (to.on) { o.tour.price = money(to.price, 'Island tour price', 100); o.tour.hours = Math.max(1, Math.min(16, Math.round(+to.hours) || 9)); o.tour.start = str(to.start, 40); o.tour.stops = (Array.isArray(to.stops) ? to.stops : []).map(function (x) { return str(x, 80); }).filter(Boolean).slice(0, 12); }
+    var dy = v.day || {}; o.day = { on: !!dy.on }; if (dy.on) { o.day.price = money(dy.price, 'Day hire price', 100); o.day.hours = Math.max(1, Math.min(16, Math.round(+dy.hours) || 10)); }
+    if (!o.routes.length && !o.tour.on && !o.day.on) err('Add at least one trip: a town-to-town route, the island tour or day hire.');
+    return o;
   }
   /* experiences: the stand-alone price and/or packages, plus what customers need to know */
   function hhmm(x) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(x || '').trim()); if (!m || +m[1] > 23 || +m[2] > 59) err('Start times look like 08:00 or 13:30.'); return ('0' + +m[1]).slice(-2) + ':' + m[2]; }
@@ -6565,6 +6675,7 @@ function createCore(env) {
     if (kind === 'stay') stayContent(it, f, true); else if (kind === 'unit') unitContent(it, f, true); else tourContent(it, f, true);
     EDITABLE[kind].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
     if (kind === 'stay' && !(it.rate > 0)) err('Set the price per night.');
+    if (kind === 'unit' && Pricing.withDriver(it)) { it.dailyRate = Pricing.vanFrom(it) || it.dailyRate || 0; it.hourlyRate = 0; it.deposit = 0; }   /* a van with driver is priced per trip */
     if (kind === 'unit' && !(it.dailyRate > 0)) err('Set the daily rate.');
     if (kind === 'tour') tourCheck(it);
     if (it.promoPct > 90) err('Discount can be at most 90%.');
@@ -6580,6 +6691,7 @@ function createCore(env) {
     if (!it || ['stay', 'unit', 'tour'].indexOf(p.kind) < 0) err('Listing not found.');
     if (p.kind === 'stay') stayContent(it, p.fields || {}, false); else if (p.kind === 'unit') unitContent(it, p.fields || {}, false);
     else { tourContent(it, p.fields || {}, false); var f0 = p.fields || {}; if (f0.rate != null && f0.rate !== '') { var r0 = +f0.rate; if (!(r0 >= 0)) err('Prices must be zero or more.'); it.rate = Math.round(r0 * 100) / 100; } tourCheck(it); }
+    if (p.kind === 'unit' && Pricing.withDriver(it)) { it.dailyRate = Pricing.vanFrom(it) || it.dailyRate; it.hourlyRate = 0; it.deposit = 0; }   /* a van with driver is priced per trip */
     it.updated = now();
     await env.db.kvPut('catalog', cat); return { listing: it };
   };
@@ -8206,7 +8318,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261229022912';
+const APP_BUILD = '20261230082643';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8294,6 +8406,7 @@ if (DEMO) { if (document.readyState === 'loading') document.addEventListener('DO
 
 /* ================= ICONS (SVG, no emojis) ================= */
 const ICONS = {
+  route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>', swap: '<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>',
   minus: '<path d="M5 12h14"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -8333,8 +8446,8 @@ function actionLabel(b, s) {
   if (b && b.status === 'Requested' && s === 'Awaiting Payment') return 'Approve request';
   if (b && b.status === 'Requested' && s === 'Rejected') return 'Reject';
   return ({ 'Accepted': 'Accept', 'Payment Confirmed': 'Confirm payment', 'Preparing': 'Start preparing', 'Ready for Pick-up': b.fulfillment === 'delivery' ? 'Ready for rider pick-up' : 'Ready for pick-up', 'Out for Delivery': 'Out for delivery', 'Rider Arrived': 'Arrived at customer',
-    'Delivered': 'Mark delivered', 'Payment Collected': Rules.cashPickup(b) ? 'Cash received · ' + peso(Rules.payable(b)) : b.kind === 'food' ? 'Payment collected' : 'Mark balance paid' + (Rules.balanceDue(b) > 0 ? ' · ' + peso(Rules.balanceDue(b)) : ''), 'Completed': 'Complete', 'Checked In': 'Check in guest', 'Checked Out': 'Check out guest',
-    'Order Picked Up': b.kind === 'rental' ? 'Scooter picked up' : 'Customer picked up', 'Returned': 'Scooter returned', 'Rejected': 'Reject', 'Cancelled': 'Cancel', 'Refunded': 'Refund', 'Expired': 'Expire',
+    'Delivered': 'Mark delivered', 'Payment Collected': Rules.cashPickup(b) ? (Rules.vanTrip(b) ? 'Driver received cash · ' : 'Cash received · ') + peso(Rules.payable(b)) : b.kind === 'food' ? 'Payment collected' : 'Mark balance paid' + (Rules.balanceDue(b) > 0 ? ' · ' + peso(Rules.balanceDue(b)) : ''), 'Completed': 'Complete', 'Checked In': 'Check in guest', 'Checked Out': 'Check out guest',
+    'Order Picked Up': Rules.vanTrip(b) ? 'Trip started' : b.kind === 'rental' ? 'Scooter picked up' : 'Customer picked up', 'Returned': Rules.vanTrip(b) ? 'Trip finished' : 'Scooter returned', 'Rejected': 'Reject', 'Cancelled': 'Cancel', 'Refunded': 'Refund', 'Expired': 'Expire',
     'New': 'Set as New', 'Awaiting Payment': 'Set Awaiting Payment' })[s] || s;
 }
 /* actor = {role, bizId, email}. Renders the next step as one primary button; admins also get an Override panel with every other status. */
@@ -8344,7 +8457,8 @@ function statusActions(b, actor) {
   const side = allowed.filter(s => s !== main && (!isAdmin ? true : s === 'Rejected' && ['New', 'Payment Confirmed', 'Requested'].indexOf(b.status) >= 0));
   const flow = Rules.flow(b), others = isAdmin ? allowed.filter(s => s !== main && side.indexOf(s) < 0) : [];
   let h = `<div class="sact">`;
-  if (Rules.cashPickup(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} ${b.status === 'Requested' ? 'Cash on pickup: after you approve, the renter has 1 hour to pay ' + peso(Rules.payable(b)) + ' cash at your shop.' : 'Cash on pickup: the renter pays ' + peso(Rules.payable(b)) + ' at your shop by ' + new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '. Unpaid after that, the request is cancelled automatically.'}</span>`;
+  if (Rules.cashPickup(b) && Rules.vanTrip(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} Cash to the driver: ${peso(Rules.payable(b))} before the trip starts. Mark it when the driver has it.</span>`;
+  else if (Rules.cashPickup(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} ${b.status === 'Requested' ? 'Cash on pickup: after you approve, the renter has 1 hour to pay ' + peso(Rules.payable(b)) + ' cash at your shop.' : 'Cash on pickup: the renter pays ' + peso(Rules.payable(b)) + ' at your shop by ' + new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '. Unpaid after that, the request is cancelled automatically.'}</span>`;
   if (b.payMethod === 'online' && b.status === 'Awaiting Payment' && actor.role !== 'super' && actor.role !== 'customer') h += `<span class="hint">${ic('clock', 14)} Waiting for HitPay to confirm payment. It updates on its own.</span>`;
   /* request waiting for the customer's ID check: approving (and asking them to pay) waits until it is verified */
   if (main === 'Awaiting Payment' && b.status === 'Requested' && b.idPending && actor.role !== 'customer') h += `<span class="hint idwait">${ic('id', 14)} The customer's ID is being checked by Tara Romblon. You can approve once it is verified; we'll notify you.</span><button class="btn sbtn" type="button" disabled aria-disabled="true">${ic('clock')} Approve after ID check</button>`;
@@ -8388,10 +8502,11 @@ function payFact(b) {
     if (b.payMethod === 'transfer') return paid ? ['ofok', 'Paid by GCash ' + peso(due)] : ['ofw', 'Manual GCash · check the screenshot'];
     return paid ? ['ofok', 'Paid online ' + peso(due)] : ['ofw', 'Waiting for online payment'];
   }
-  const bal = Rules.balanceDue(b), plan = { partial: 'Partial payment', full: 'Full payment', cash: 'Cash on pickup', walkin: 'Booked in person' }[b.payPlan] || '';
+  const bal = Rules.balanceDue(b), van = !!Rules.vanTrip(b), plan = { partial: 'Partial payment', full: 'Full payment', cash: van ? 'Cash to the driver' : 'Cash on pickup', walkin: 'Booked in person' }[b.payPlan] || '';
+  if (van && b.payPlan === 'cash' && b.payStatus !== 'Paid') return ['ofw', 'Cash to the driver · ' + peso(due) + ' before the trip starts'];
   if (b.status === 'Requested') return ['ofw', (plan ? plan + ' · ' : '') + 'pays ' + peso(b.payPlan === 'cash' ? due : Rules.paidNow(b) || due) + (b.payPlan === 'cash' ? ' cash at the shop' : ' after you approve')];
   if (!paid && b.payMethod === 'online') return ['ofw', 'Waiting for payment · ' + peso(Rules.paidNow(b))];
-  return bal > 0.004 ? ['ofw', (paid ? 'Paid ' + peso(Rules.r2(due - bal)) + ' · ' : '') + 'collect ' + peso(bal) + ' at ' + (b.kind === 'stay' ? 'check-in' : 'pick-up')] : ['ofok', 'Paid in full ' + peso(due)];
+  return bal > 0.004 ? ['ofw', (paid ? 'Paid ' + peso(Rules.r2(due - bal)) + ' · ' : '') + (van ? 'the driver collects ' + peso(bal) + ' on the day' : 'collect ' + peso(bal) + ' at ' + (b.kind === 'stay' ? 'check-in' : 'pick-up'))] : ['ofok', 'Paid in full ' + peso(due)];
 }
 function orderFactsHtml(b) {
   const L = b.lines.filter(l => !l.pack), pf = payFact(b), c = b.customer || {};
@@ -8406,6 +8521,13 @@ function bookFactsHtml(b) {
   const l = b.lines[0] || {}, pf = payFact(b), c = b.customer || {}, dep = +(b.quote && b.quote.deposit) || 0;
   const pax = l.type === 'stay' ? (l.guests ? l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') : l.type === 'tour' ? (l.pax || (l.tix ? Object.values(l.tix).reduce((t, n) => t + (+n || 0), 0) : 0)) + ' pax' : (l.helmets ? l.helmets + ' helmet' + (l.helmets > 1 ? 's' : '') : '');
   const docs = [b.licenseFile ? "Driver's license photo" : '', b.idFile ? 'ID photo' : ''].filter(Boolean).join(' · '), msg = (b.request && b.request.message) || b.notes || '';
+  const vt = Rules.vanTrip(b);
+  if (vt) return `<div class="offacts">
+      <div>${ic('users', 14)} <span>${esc(c.name || '')} · ${vt.pax} passenger${vt.pax > 1 ? 's' : ''}</span>${telLink(c.phone)}</div>
+      <div>${ic('route', 14)} <span>${vt.kind === 'route' ? esc(vt.from) + (vt.ret ? ' ⇄ ' : ' → ') + esc(vt.to) + (vt.ret ? ' · back at ' + esc(fmtT(vt.back)) : ' · one way') : vt.kind === 'tour' ? 'Round Tablas Island tour · ' + vt.hours + ' h' : 'Day hire · ' + vt.hours + ' h'}</span></div>
+      ${vt.pick ? `<div>${ic('pin', 14)} <span><b>Pick-up:</b> ${esc(vt.pick)}</span></div>` : ''}${vt.drop ? `<div>${ic('pin', 14)} <span><b>Drop-off:</b> ${esc(vt.drop)}</span></div>` : ''}
+      <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div></div>
+    ${vt.note || msg ? `<div class="ofnote">${ic('chat', 14)} <span><b>Note:</b> ${esc(vt.note || msg)}</span></div>` : ''}`;
   return `<div class="offacts">
       <div>${ic('users', 14)} <span>${esc(c.name || '')}${pax ? ' · ' + esc(pax) : ''}</span>${telLink(c.phone)}</div>
       <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>
@@ -11220,7 +11342,7 @@ const CS = {
     'rent.edit': 'Edit', 'rent.all': 'All', 'rent.freeOnly': 'Available only', 'rent.allFrom': 'All from {shop}', 'rent.pickAt': 'pick-up at {place}',
     'rent.available': 'Available', 'rent.booked': 'Booked for these times', 'rent.freeFrom': 'Free from {t}', 'rent.notFree': 'Not free in the next few weeks',
     'rent.total': 'total', 'rent.perDay': '/day', 'rent.group': 'Available',
-    'step.dates': 'Dates', 'step.details': 'Details', 'step.pay': 'Pay', 'step.steps': 'Booking steps', 'btn.continue': 'Continue', 'btn.change': 'Change',
+    'step.dates': 'Dates', 'step.trip': 'Trip', 'step.details': 'Details', 'step.pay': 'Pay', 'step.steps': 'Booking steps', 'btn.continue': 'Continue', 'btn.change': 'Change',
     'pay.title': 'How do you want to pay?', 'pay.noCharge': 'No charge until approved.', 'pay.confirms': '{shop} confirms within 24 hours', 'pay.afterId': ', once your ID check is finished',
     'pay.then': 'Then you pay.', 'pay.send': 'Send request', 'pay.zero': '₱0 charged now', 'pay.afterApproval': '{amount} after approval', 'pay.cashShop': '{amount} cash at the shop',
     'menu.delivery': 'Delivery', 'menu.pickup': 'Pick-up', 'menu.about': 'About {eta}', 'menu.ready': 'ready in about {n} min', 'menu.freeDel': 'free delivery',
@@ -11258,7 +11380,7 @@ const CS = {
     'rent.edit': 'Baguhin', 'rent.all': 'Lahat', 'rent.freeOnly': 'Bakante lang', 'rent.allFrom': 'Lahat mula sa {shop}', 'rent.pickAt': 'kunin sa {place}',
     'rent.available': 'Bakante', 'rent.booked': 'May booking sa oras na ito', 'rent.freeFrom': 'Bakante mula {t}', 'rent.notFree': 'Walang bakante sa susunod na ilang linggo',
     'rent.total': 'kabuuan', 'rent.perDay': '/araw', 'rent.group': 'Bakante',
-    'step.dates': 'Petsa', 'step.details': 'Detalye', 'step.pay': 'Bayad', 'step.steps': 'Mga hakbang sa pag-book', 'btn.continue': 'Magpatuloy', 'btn.change': 'Baguhin',
+    'step.dates': 'Petsa', 'step.trip': 'Biyahe', 'step.details': 'Detalye', 'step.pay': 'Bayad', 'step.steps': 'Mga hakbang sa pag-book', 'btn.continue': 'Magpatuloy', 'btn.change': 'Baguhin',
     'pay.title': 'Paano mo gustong magbayad?', 'pay.noCharge': 'Walang singil hangga\'t hindi naaaprubahan.', 'pay.confirms': 'Kukumpirmahin ng {shop} sa loob ng 24 oras', 'pay.afterId': ', kapag tapos na ang pagsusuri ng iyong ID',
     'pay.then': 'Saka ka magbabayad.', 'pay.send': 'Ipadala ang request', 'pay.zero': '₱0 ang singil ngayon', 'pay.afterApproval': '{amount} pagkatapos maaprubahan', 'pay.cashShop': '{amount} cash sa shop',
     'menu.delivery': 'Delivery', 'menu.pickup': 'Pick-up', 'menu.about': 'Mga {eta}', 'menu.ready': 'handa sa loob ng mga {n} min', 'menu.freeDel': 'libreng delivery',
@@ -11736,7 +11858,7 @@ const idNote = who => idState() === 'pending' ? `<p class="note idnote">${ic('id
 function reqSteps(b) {
   if (!b.request || b.status !== 'Requested') return '';
   const st = Rules.stage(b, ((session && session.profile && session.profile.verify) || {}).status), who = ct(b.kind === 'rental' ? 'req.shop' : 'req.host'), needId = SET().requireIdVerification;
-  const pay = Rules.cashPickup(b) ? 'Pay ' + peso(Rules.payable(b)) + ' cash at the shop' : 'Pay ' + peso(Rules.paidNow(b)) + ' online';
+  const pay = Rules.cashPickup(b) ? 'Pay ' + peso(Rules.payable(b)) + (Rules.vanTrip(b) ? ' cash to the driver' : ' cash at the shop') : 'Pay ' + peso(Rules.paidNow(b)) + ' online';
   const rows = [['done', ct('req.sent')], ...(needId ? [[st === 'id_pending' ? 'now' : 'done', ct(st === 'id_pending' ? 'req.idNow' : 'req.idOk')]] : []), [st === 'id_pending' ? 'later' : 'now', ct('req.confirms', { who })], ['later', ct('req.payNote', { pay })]];
   return `<ul class="reqsteps" aria-label="Request progress">${rows.map(([c, t]) => `<li class="${c}"><span class="c">${c === 'done' ? ic('check', 13) : c === 'now' ? ic('clock', 13) : ''}</span>${esc(t)}</li>`).join('')}</ul>`;
 }
@@ -11796,11 +11918,121 @@ const dayName = d => new Date(d + 'T12:00').toLocaleDateString('en-PH', { weekda
 const ccOf = u => { const m = /(\d{2,4})/.exec(String(u.engine || '')); return m ? +m[1] : 0; };
 function rideFilters(all) {
   const F = [{ k: 'all', label: ct('rent.all'), test: () => true }, { k: 'free', label: ct('rent.freeOnly'), test: x => Avail.ride(x.id, rStart(), rEnd()).free }];
-  const types = [...new Set(all.map(u => u.vtype).filter(Boolean))];
-  if (types.length > 1) types.forEach(t => F.push({ k: 'type:' + t, label: t + 's', test: x => x.vtype === t }));
+  const vt = u => u.vtype || 'Scooter', types = [...new Set(all.map(vt))];   /* older vehicles saved without a type are scooters */
+  if (types.length > 1) types.forEach(t => F.push({ k: 'type:' + t, label: t === 'Van' && all.filter(u => u.vtype === 'Van').every(u => Pricing.withDriver(u)) ? 'Vans with driver' : t + 's', test: x => vt(x) === t }));
   const cc = all.map(ccOf).filter(Boolean), small = cc.filter(c => c <= 125).length, big = cc.filter(c => c > 125).length;
   if (small && big) F.push({ k: 'cc:s', label: 'Up to 125cc', test: x => ccOf(x) && ccOf(x) <= 125 }, { k: 'cc:b', label: 'Over 125cc', test: x => ccOf(x) > 125 });
   return F;
+}
+/* ===== Van with driver (the shop's driver drives): customers book a trip in 3 steps, Trip → Details → Pay ===== */
+const vanArt = () => `<svg class="art" viewBox="0 0 400 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="230" fill="#E9D9C2"/><circle cx="320" cy="60" r="26" fill="#FBE7C6"/><rect y="176" width="400" height="54" fill="#13305A"/><path d="M70 168V96c0-10 8-18 18-18h170c12 0 22 6 28 16l30 42c6 8 10 16 10 26v6c0 6-4 10-10 10H80c-6 0-10-4-10-10z" fill="#FFFDF9"/><path d="M260 92l26 40h-40V92z" fill="#9EC3D6"/><rect x="96" y="96" width="44" height="34" rx="5" fill="#9EC3D6"/><rect x="150" y="96" width="44" height="34" rx="5" fill="#9EC3D6"/><rect x="204" y="96" width="36" height="34" rx="5" fill="#9EC3D6"/><rect x="70" y="144" width="246" height="8" fill="#E8762D"/><circle cx="120" cy="176" r="20" fill="#1B2433"/><circle cx="120" cy="176" r="8" fill="#FFFDF9"/><circle cx="268" cy="176" r="20" fill="#1B2433"/><circle cx="268" cy="176" r="8" fill="#FFFDF9"/></svg>`;
+const vanKinds = u => { const v = u.van || {}; return [(v.routes || []).length && ['route', 'Town to town', 'one way or return', 'route'], v.tour && v.tour.on && ['tour', 'Round Tablas', 'day tour', 'map'], v.day && v.day.on && ['day', 'Day hire', 'your own plan', 'clock']].filter(Boolean); };
+const vanIncl = u => { const i = (u.van || {}).incl || {}; return [i.fuel && 'fuel', i.meals && "driver's meals", i.entrance && 'entrance fees', i.port && 'port fees'].filter(Boolean); };
+function vanRow(u, showShop) {
+  const K = vanKinds(u), inc = vanIncl(u);
+  return `<button class="card vanrow" onclick="openRide('${esc(u.id)}')"><div class="vthumb">${u.photo ? photoOr(u.photo) : vanArt()}</div><div class="vb">
+    <span class="st ok">${ic('check', 12)} Driver included</span><h3>${esc(u.name)}</h3>
+    <span class="meta">Up to ${+u.seats || 14} passengers${inc.length ? ' · ' + esc(inc.join(', ')) + ' included' : ''}${showShop ? ' · ' + esc(bizName(u.bizId || 'baybayin')) : ''}</span>
+    <span class="vtrips">${K.map(k => `<span>${ic(k[3], 13)} ${esc(k[1])}</span>`).join('')}</span>
+    <span class="vp"><b>from ${peso(Pricing.vanFrom(u))}</b> per trip<span class="link">See trips →</span></span></div></button>`;
+}
+let VB = null;
+const vanLine = () => ({ type: 'rental', itemId: VB.id, start: VB.date + 'T' + VB.time, trip: { kind: VB.kind, from: VB.from, to: VB.to, ret: VB.ret, back: VB.back, pax: VB.pax, pick: VB.pick, drop: VB.drop, note: VB.note } });
+const vanPlaces = u => [...new Set(((u.van || {}).routes || []).flatMap(r => [r.from, r.to]))];
+const vanDests = (u, from) => ((u.van || {}).routes || []).filter(r => r.from === from || r.to === from).map(r => r.from === from ? r.to : r.from);
+function openVan(id) {
+  const u = CAT.rentals.units.find(x => x.id === id), K = vanKinds(u), v = u.van || {};
+  if (!VB || VB.id !== id) { const pl = vanPlaces(u), from = pl.includes(S.town) ? S.town : pl[0] || ''; VB = { id, kind: K[0] ? K[0][0] : 'route', from, to: vanDests(u, from)[0] || '', ret: false, back: '15:00', date: addDays(today, 1), time: '07:00', pax: 2, pick: '', drop: '', note: '' }; }
+  GA.ev('view_item', gaItem('van', id, u.name, Pricing.vanFrom(u))); GA.ev('booking_step', { kind: 'van', step: 1, step_name: 'trip' });
+  const tOpts = (sel, from) => TIMES.filter(t => !from || t >= from).map(t => `<option value="${t}" ${t === sel ? 'selected' : ''}>${fmtT(t)}</option>`).join('');
+  const body = () => {
+    const pl = vanPlaces(u), ds = vanDests(u, VB.from);
+    if (!ds.includes(VB.to)) VB.to = ds[0] || '';
+    const r = Pricing.vanRoute(u, VB.from, VB.to);
+    const trip = VB.kind === 'route' ? `<div class="vanft"><label class="vrow"><span class="dot"></span><span><small>From</small><select id="vnF" aria-label="From">${pl.map(p => `<option ${p === VB.from ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></span><button type="button" class="vswap" id="vnSw" aria-label="Swap From and To">${ic('swap', 18)}</button></label>
+        <label class="vrow"><span class="dot to"></span><span><small>To</small><select id="vnT" aria-label="To">${ds.map(p => `<option ${p === VB.to ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></span></label></div>
+      <div class="vway" role="radiogroup" aria-label="One way or return"><button type="button" role="radio" aria-checked="${!VB.ret}" class="${VB.ret ? '' : 'on'}" data-vret="0">One way</button><button type="button" role="radio" aria-checked="${VB.ret}" class="${VB.ret ? 'on' : ''}" data-vret="1">Return, same day</button></div>`
+      : VB.kind === 'tour' ? `<p class="meta mt">Starts and ends in <b>${esc(v.tour.start || u.town || '')}</b> · ${+v.tour.hours || 9} hours included${(v.fees || {}).overtimeHr ? ' · overtime ' + peso(v.fees.overtimeHr) + '/hour' : ''}</p>${(v.tour.stops || []).length ? `<ol class="vstops">${v.tour.stops.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="hint">Stops set by the shop.</p>` : ''}`
+      : `<p class="meta mt">${+v.day.hours || 10} hours with the van and driver, your own plan${(v.fees || {}).overtimeHr ? ' · overtime ' + peso(v.fees.overtimeHr) + '/hour' : ''}.</p>`;
+    return `<div class="thumb vthumb">${u.photo ? photoOr(u.photo) : vanArt()}</div><div class="sbody">${rbSteps(1, ct('step.trip'))}
+      <span class="brandl">${bizTag(u.bizId || 'baybayin')}</span><h2>${esc(u.name)}</h2><p class="meta">Van with driver · up to ${+u.seats || 14} passengers${vanIncl(u).length ? ' · ' + esc(vanIncl(u).join(', ')) + ' included' : ''}</p>
+      ${K.length > 1 ? `<div class="vkinds" role="radiogroup" aria-label="Trip">${K.map(k => `<button type="button" role="radio" aria-checked="${VB.kind === k[0]}" class="${VB.kind === k[0] ? 'on' : ''}" data-vk="${k[0]}">${ic(k[3], 20)}<b>${esc(k[1])}</b><small>${esc(k[2])}</small></button>`).join('')}</div>` : ''}
+      ${trip}
+      <div class="row2 mt"><div class="field"><label for="vnD">Date</label><input type="date" id="vnD" min="${today}" value="${VB.date}"></div><div class="field"><label for="vnTm">Pick-up time</label><select id="vnTm">${tOpts(VB.time)}</select></div></div>
+      ${VB.kind === 'route' && VB.ret ? `<div class="field mt"><label for="vnBk">Pick-up for the trip back</label><select id="vnBk">${tOpts(VB.back, VB.time)}</select><span class="hint">Waiting: the first hour is free${(v.fees || {}).waitHr ? ', then ' + peso(v.fees.waitHr) + ' per hour' : ''}.</span></div>` : ''}
+      <div class="field mt"><label id="vnPl">Passengers</label><div class="rbrow"><div class="stepper" role="group" aria-labelledby="vnPl"><button type="button" id="vnPm" aria-label="Fewer passengers">${ic('minus', 18)}</button><b id="vnPn" aria-live="polite">${VB.pax}</b><button type="button" id="vnPp" aria-label="More passengers">${ic('plus', 18)}</button></div><span class="meta">up to ${+u.seats || 14}</span></div></div>
+      <div class="tripinfo" id="vnInfo"></div><div id="vnAvail" class="availbox" role="status" aria-live="polite"></div><div class="err" id="vnErr"></div>
+      ${rbFoot('', '', 'vnNext', ct('btn.continue'))}</div>`;
+  };
+  const draw = (keep) => { if (keep) { const sh = $('#sheet'); sh.innerHTML = sh.querySelector('.shbar').outerHTML + body(); } else openSheet(body()); wire(); calc(); };
+  const wire = () => {
+    $('#sheet').querySelectorAll('[data-vk]').forEach(b => b.onclick = () => { VB.kind = b.dataset.vk; draw(true); });
+    $('#sheet').querySelectorAll('[data-vret]').forEach(b => b.onclick = () => { VB.ret = b.dataset.vret === '1'; draw(true); });
+    if ($('#vnF')) { $('#vnF').onchange = () => { VB.from = $('#vnF').value; draw(true); }; $('#vnT').onchange = () => { VB.to = $('#vnT').value; calc(); }; $('#vnSw').onclick = () => { if (vanDests(u, VB.to).includes(VB.from)) { [VB.from, VB.to] = [VB.to, VB.from]; draw(true); } }; }
+    $('#vnD').onchange = () => { VB.date = $('#vnD').value; calc(); }; $('#vnTm').onchange = () => { VB.time = $('#vnTm').value; if (VB.back < VB.time) VB.back = VB.time; draw(true); };
+    if ($('#vnBk')) $('#vnBk').onchange = () => { VB.back = $('#vnBk').value; calc(); };
+    $('#vnPm').onclick = () => { VB.pax = Math.max(1, VB.pax - 1); calc(); }; $('#vnPp').onclick = () => { VB.pax = Math.min(+u.seats || 14, VB.pax + 1); calc(); };
+    $('#vnNext').onclick = () => { if (!$('#vnNext').disabled) vanDetails(u); };
+  };
+  const calc = () => {
+    $('#vnPn').textContent = VB.pax; $('#vnPm').disabled = VB.pax <= 1; $('#vnPp').disabled = VB.pax >= (+u.seats || 14);
+    const q = Pricing.rental(CAT, vanLine()); const taken = !q.error && !Avail.ride(u.id, q.start, q.end).free;
+    $('#vnErr').textContent = q.error || ''; $('#vnNext').disabled = !!q.error || taken;
+    const t = q.trip || {};
+    $('#vnInfo').innerHTML = q.error ? '' : [t.km ? `<span>${ic('route', 14)} ${t.km} km</span>` : '', t.mins ? `<span>${ic('clock', 14)} about ${t.mins >= 60 ? Math.floor(t.mins / 60) + ' h ' + (t.mins % 60 ? t.mins % 60 + ' min' : '') : t.mins + ' min'}</span>` : '', vanIncl(u).includes('fuel') ? `<span>${ic('check', 14)} Fuel included</span>` : '', q.extra ? `<span>${t.waitFee ? 'waiting ' + peso(t.waitFee) : ''}${t.waitFee && t.early ? ' · ' : ''}${t.early ? 'early pick-up ' + peso(t.early) : ''}</span>` : ''].join('');
+    $('#vnAvail').innerHTML = q.error ? '' : taken ? `<div class="availno"><b>The van is booked at that time.</b><p>Try another time or date.</p></div>` : `<span class="avok">${ic('check', 14)} Van and driver free at that time</span>`;
+    $('#vnNextTot').textContent = q.error ? '' : peso(q.total); $('#vnNextSub').textContent = q.error ? '' : 'whole van · ' + (VB.kind === 'route' ? (VB.ret ? 'return, same day' : 'one way') : VB.kind === 'tour' ? 'island tour' : 'day hire');
+  };
+  draw(false);
+}
+/* step 2: where to pick up and drop off, a note to the driver */
+function vanDetails(u) {
+  GA.ev('booking_step', { kind: 'van', step: 2, step_name: 'details' });
+  const q = Pricing.rental(CAT, vanLine()), t = q.trip || {};
+  if (!VB.drop && t.to) VB.drop = t.to;
+  openSheet(`<div class="sbody">${rbSteps(2, ct('step.trip'))}<h2>${esc(q.label.replace('Van with driver: ', ''))}</h2>
+    <button type="button" class="dsum mt" id="vnChg">${ic('cal', 20)}<span><b>${esc(fmtD(VB.date).replace(/, \\d{4}$/, ''))} · ${esc(fmtT(VB.time))}</b><span class="meta">${VB.kind === 'route' ? (VB.ret ? 'Return, back pick-up ' + fmtT(VB.back) : 'One way') : VB.kind === 'tour' ? 'Island tour' : 'Day hire'} · ${VB.pax} passenger${VB.pax > 1 ? 's' : ''}</span></span><span class="link">${ct('btn.change')}</span></button>
+    <div class="field mt"><label for="vnPk">Pick-up place</label><input id="vnPk" maxlength="200" value="${esc(VB.pick)}" placeholder="e.g. San Agustin port, beside the ticket office"><span class="hint">A landmark the driver can find.</span></div>
+    ${VB.kind === 'route' ? `<div class="field mt"><label for="vnDr">Drop-off in ${esc(t.to || '')}</label><input id="vnDr" maxlength="200" value="${esc(VB.drop)}"></div>` : ''}
+    <div class="field mt"><label for="vnNt">Note to the driver <span class="meta">(optional)</span></label><textarea id="vnNt" rows="2" maxlength="200" placeholder="e.g. 3 big bags, a stroller">${esc(VB.note)}</textarea></div>
+    <p class="note idnote">${ic('id', 14)} The shop's driver drives: no driver's license is needed. Your verified account ID is enough.</p>
+    <div class="err" id="vnErr2" role="alert"></div>
+    ${rbFoot(peso(q.total), 'whole van' + ((u.van.fees || {}).waitHr && VB.ret ? ' · waiting after 1 hour ' + peso(u.van.fees.waitHr) + '/h' : ''), 'vnNext2', ct('btn.continue'))}</div>`);
+  const keep = () => { VB.pick = $('#vnPk').value.trim(); VB.drop = $('#vnDr') ? $('#vnDr').value.trim() : ''; VB.note = $('#vnNt').value.trim(); };
+  ['vnPk', 'vnDr', 'vnNt'].forEach(i => { if ($('#' + i)) $('#' + i).addEventListener('input', keep); });
+  $('#vnChg').onclick = () => navBack(() => openVan(u.id));
+  $('#vnNext2').onclick = () => { keep(); if (VB.pick.length < 3) return ($('#vnErr2').textContent = 'Tell the driver where to pick you up.'); requireSignIn(() => verifyGate(() => vanPay(u), { request: true })); };
+}
+/* step 3: how to pay (after the shop approves), the cancellation policy, then send the request */
+function vanPay(u) {
+  GA.ev('booking_step', { kind: 'van', step: 3, step_name: 'pay' });
+  const l = vanLine(), q = Pricing.rental(CAT, l), plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, 0, CAT);
+  if (!plans.some(x => x.id === S.rPlan)) S.rPlan = plans[0].id;
+  const label = x => x.cash ? 'Cash to the driver' : x.later ? x.label.replace(/^Partial payment/, 'Pay') + ' after approval' : 'Pay in full after approval';
+  const sub = x => x.cash ? 'Pay on the day, before the trip starts' : x.later ? `${peso(x.now)} online, ${peso(x.later)} to the driver` : 'Nothing to pay on the day';
+  openSheet(`<div class="sbody">${rbSteps(3, ct('step.trip'))}<h2>${ct('pay.title')}</h2>
+    <div class="note ok rbfree">${ic('shield', 18)}<span><b>${ct('pay.noCharge')}</b> ${esc(bizName(u.bizId || 'baybayin'))} confirms the van and driver within 24 hours${idState() === 'pending' ? ct('pay.afterId') : ''}. ${ct('pay.then')}</span></div>
+    <p class="meta mt">${esc(q.label.replace('Van with driver: ', ''))} · ${esc(fmtD(VB.date).replace(/, \\d{4}$/, ''))}, ${esc(fmtT(VB.time))} · ${VB.pax} passenger${VB.pax > 1 ? 's' : ''}</p>
+    <div class="rbplans" role="radiogroup" aria-label="Payment plan">${plans.map(x => `<label class="rbplan${x.id === S.rPlan ? ' on' : ''}"><input type="radio" name="rplan" value="${x.id}" ${x.id === S.rPlan ? 'checked' : ''}><span class="rb"><b>${esc(label(x))}</b><span class="meta">${esc(sub(x))}</span></span><b class="amt">${x.cash ? peso(0) + ' now' : peso(x.now)}</b></label>`).join('')}</div>
+    <div class="sum mt"><div class="l"><span>${esc(q.label.replace('Van with driver: ', ''))}</span><span>${peso(q.base)}</span></div>${q.trip.waitFee ? `<div class="l"><span>Waiting</span><span>${peso(q.trip.waitFee)}</span></div>` : ''}${q.trip.early ? `<div class="l"><span>Early pick-up</span><span>${peso(q.trip.early)}</span></div>` : ''}
+      ${vanIncl(u).length ? `<div class="l"><span>${esc(vanIncl(u).join(', ').replace(/^./, c => c.toUpperCase()))}</span><span>included</span></div>` : ''}<div class="l"><span>Security deposit</span><span>none</span></div><div class="l t"><span>Total</span><span>${peso(q.total)}</span></div></div>
+    <details class="rbterms mt"><summary>Cancellation & refund policy</summary><div class="policy">${esc(CAT.business.refundPolicy)}</div></details>
+    <label class="check"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
+    <h3 class="ck">Passenger contact</h3>${accountLine(session.profile)}
+    <div class="err" id="rqErr" role="alert"></div>
+    ${rbFoot('', ct('pay.zero'), 'rqGo', ct('pay.send'))}</div>`);
+  const foot = () => { const pl = plans.find(x => x.id === S.rPlan) || plans[0]; $('#rqGoTot').textContent = pl.cash ? peso(pl.later) + ' to the driver' : ct('pay.afterApproval', { amount: peso(pl.now) }); $('#sheet').querySelectorAll('.rbplan').forEach(el => el.classList.toggle('on', el.querySelector('input').checked)); };
+  $('#sheet').querySelector('.rbplans').addEventListener('change', e => { if (e.target.name === 'rplan') { S.rPlan = e.target.value; foot(); } }); foot();
+  $('#rqGo').onclick = async () => {
+    const er = $('#rqErr'), pl = plans.find(x => x.id === S.rPlan) || plans[0]; er.textContent = '';
+    if (!$('#rqAgree').checked) return (er.textContent = 'Please agree to the cancellation & refund policy.');
+    loading(true, 'Sending your request…');
+    try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: VB.note, agree: true, payMethod: pl.cash ? 'pickup' : 'online', payPlan: pl.id }); loading(false); refreshAvailability();
+      GA.ev('generate_lead', { kind: 'van', currency: 'PHP', value: +q.total || 0, pay_plan: pl.id });
+      openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('route', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(u.bizId || 'baybayin'))} will confirm the van and driver within 24 hours${idState() === 'pending' ? ', once your ID check is finished' : ''}. Nothing is charged until they approve. ${pl.cash ? 'Then you pay the driver ' + peso(pl.later) + ' in cash before the trip starts.' : 'Then you get a link to pay ' + peso(pl.now) + ' with HitPay (GCash, QR Ph or ShopeePay).'}</p>
+        <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my trip</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
+    catch (x) { loading(false); er.textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
+  };
 }
 /* rentals list: one row per vehicle; status under the photo, price on one line, the total for the chosen times */
 function rideRow(u, showShop) {
@@ -11819,12 +12051,13 @@ function renderRides() {
   if ($('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
   if (window._showRideDates && $('#rSum')) window._showRideDates();
   /* filter chips come from the vehicles on offer: types, engine sizes, and "available only" */
-  const free = x => Avail.ride(x.id, rStart(), rEnd()).free, F = rideFilters(all); if (!F.some(f => f.k === S.rF)) S.rF = 'all';
-  const list = all.filter(F.find(f => f.k === S.rF).test);
+  const free = x => Pricing.withDriver(x) || Avail.ride(x.id, rStart(), rEnd()).free, F = rideFilters(all); if (!F.some(f => f.k === S.rF)) S.rF = 'all';
+  const shown = all.filter(F.find(f => f.k === S.rF).test), vans = shown.filter(x => Pricing.withDriver(x)), list = shown.filter(x => !Pricing.withDriver(x));
   if ($('#rFilt')) { $('#rFilt').innerHTML = all.length > 1 ? F.map(f => `<button type="button" class="chip${f.k === S.rF ? ' on' : ''}" aria-pressed="${f.k === S.rF}" data-rf="${esc(f.k)}">${esc(f.label)}</button>`).join('') : ''; $('#rFilt').querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { S.rF = b.dataset.rf; renderRides(); }); }
   const shops = [...new Set(all.map(u => u.bizId || 'baybayin'))], one = shops.length === 1;
   if ($('#rShop')) $('#rShop').innerHTML = one && all.length ? `${ic('store', 16)} ${ct('rent.allFrom', { shop: '<b>' + esc(bizName(shops[0])) + '</b>' })}${(sp => sp && sp.pickup ? ' · ' + ct('rent.pickAt', { place: esc(sp.pickup) }) : '')(Pricing.rentalSpots(CAT, shops[0]))}` : '';
-  $('#ridesGrid').innerHTML = availGroups(list, free, x => rideRow(x, !one), ct('rent.booked')) || (all.length ? '<div class="empty" style="grid-column:1/-1">No vehicles match this filter. <button class="link" type="button" onclick="S.rF=\'all\';renderRides()">Show all</button></div>' : emptyTown('vehicle rentals'));
+  const vanHtml = vans.length ? `<h3 class="agroup">Vans with driver · ${vans.length}</h3>` + vans.map(x => vanRow(x, !one)).join('') + (list.length ? `<h3 class="agroup">${list.every(x => !x.vtype || x.vtype === 'Scooter') ? 'Scooters' : 'Vehicles'} · ${list.length}</h3>` : '') : '';
+  $('#ridesGrid').innerHTML = (vanHtml + availGroups(list, free, x => rideRow(x, !one), ct('rent.booked'))) || (all.length ? '<div class="empty" style="grid-column:1/-1">No vehicles match this filter. <button class="link" type="button" onclick="S.rF=\'all\';renderRides()">Show all</button></div>' : emptyTown('vehicle rentals'));
   $('#homeRides').innerHTML = list.map(x => rideCard(x, true)).join('') || emptyTown('vehicle rentals');
   setTxt('#hRides', list.length ? list.length + (list.length === 1 ? ' vehicle' : ' vehicles') + ' · from ' + peso(Math.min(...list.map(u => u.dailyRate))) + '/day' : '');
 }
@@ -11835,12 +12068,13 @@ const rideWinNote = u => { const W = Pricing.rentalWin(u); return W.pick || W.re
 /* ===== Rental booking in 3 steps: Dates → Details → Pay =====
    Each step is its own window (phone Back returns to the previous step); RB keeps the choices. */
 let RB = null;
-const rbSteps = n => `<ol class="rbsteps" aria-label="${ct('step.steps')}">${[ct('step.dates'), ct('step.details'), ct('step.pay')].map((t, i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}"${i + 1 === n ? ' aria-current="step"' : ''}><span class="d" aria-hidden="true">${i + 1 < n ? ic('check', 13) : i + 1}</span>${t}</li>`).join('')}</ol>`;
+const rbSteps = (n, first) => `<ol class="rbsteps" aria-label="${ct('step.steps')}">${[first || ct('step.dates'), ct('step.details'), ct('step.pay')].map((t, i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}"${i + 1 === n ? ' aria-current="step"' : ''}><span class="d" aria-hidden="true">${i + 1 < n ? ic('check', 13) : i + 1}</span>${t}</li>`).join('')}</ol>`;
 const rbLine = () => ({ type: 'rental', itemId: RB.id, start: RB.d + 'T' + RB.t, end: RB.rd + 'T' + RB.rt, helmets: RB.h });
 const rbLen = q => q.days + ' day' + (q.days > 1 ? 's' : '') + (q.extraHours ? ' ' + q.extraHours + ' hr' + (q.extraHours > 1 ? 's' : '') : '');
 const rbFoot = (tot, sub, btnId, label) => `<div class="rbfoot"><div class="tot"><b id="${btnId}Tot">${tot}</b><span id="${btnId}Sub">${sub}</span></div><button class="btn" type="button" id="${btnId}">${label}</button></div>`;
 function openRide(id) {
   const u = CAT.rentals.units.find(x => x.id === id), R = CAT.rentals;
+  if (Pricing.withDriver(u)) return openVan(id);
   RB = { id, d: S.rD, t: S.rT, rd: S.rRD, rt: S.rRT, h: Math.min(Math.max(1, +R.includedHelmets || 1), +R.maxHelmets || 1), msg: '' };
   GA.ev('view_item', gaItem('rental', id, u.name, u.dailyRate)); GA.ev('booking_step', { kind: 'rental', step: 1, step_name: 'dates' });
   if (noHelmet(u)) RB.h = 1;

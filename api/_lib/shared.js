@@ -116,6 +116,7 @@ var Pricing = {
     var hz = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
     if (!u || !u.active) return { error: 'This vehicle is not available.' };
+    if (Pricing.withDriver(u)) return Pricing.vanTrip(cat, u, l);   /* a van with the shop's driver: priced per trip */
     if (!l.start || !l.end) return { error: 'Choose pick-up and return date and time.' };
     if (!l.existing && !l.quote) { var te = Pricing.rentalTimeErr(u, l.start, l.end); if (te) return { error: te }; }
     var mins = Pricing.minutes(l.end) - Pricing.minutes(l.start);
@@ -135,6 +136,58 @@ var Pricing = {
     return { ok: true, type: 'rental', bizId: u.bizId || 'baybayin', itemId: u.id, label: u.name, start: l.start, end: l.end, days: days, extraHours: extraHours,
       dailyRate: +u.dailyRate, hourlyRate: +u.hourlyRate, base: base, extra: extra, capped: capped, helmets: helmets, helmetFee: helmetFee,
       pickup: spot.pickup, ret: spot.ret, pickupAt: spot.pickupAt, retAt: spot.retAt, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
+  },
+
+  /* ===== Van with driver =====
+     The shop's driver drives; customers book a trip, not the vehicle: town to town (one way or a same-day return),
+     the round Tablas Island tour, or a day hire. Whole-van prices from the shop's own list (u.van), fuel as the shop says.
+     The van is blocked from pick-up until it is back: one way = the drive there and back; return = until the drop-off. */
+  withDriver: function (u) { return !!(u && u.van && u.van.on); },
+  vanRoute: function (u, from, to) {
+    var r = ((u.van || {}).routes || []).filter(function (x) { return (x.from === from && x.to === to) || (x.from === to && x.to === from); })[0];
+    return r || null;
+  },
+  vanRetPrice: function (r) { return +r.ret > 0 ? +r.ret : Math.round(+r.one * 1.6 / 100) * 100; },
+  vanFrom: function (u) {   /* the lowest trip price, for the list */
+    var v = u.van || {}, a = (v.routes || []).map(function (r) { return +r.one; }); if (v.tour && v.tour.on) a.push(+v.tour.price); if (v.day && v.day.on) a.push(+v.day.price);
+    a = a.filter(function (x) { return x > 0; }); return a.length ? Math.min.apply(null, a) : 0;
+  },
+  vanTrip: function (cat, u, l) {
+    var v = u.van || {}, t = l.trip || {}, fees = v.fees || {}, kind = t.kind;
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(l.start || ''))) return { error: 'Choose the date and pick-up time.' };
+    var pax = Math.floor(+t.pax || 0), seats = +u.seats || 14;
+    if (!(pax >= 1)) return { error: 'How many passengers?' };
+    if (pax > seats) return { error: 'This van takes up to ' + seats + ' passengers.' };
+    var start = Pricing.minutes(l.start), endM, base, label, info = { kind: kind, pax: pax };
+    var addMin = function (m) { return new Date(m * 60000).toISOString().slice(0, 16); };   /* back to YYYY-MM-DDTHH:MM (minutes() counts from 1970, as UTC) */
+    if (kind === 'route') {
+      var r = Pricing.vanRoute(u, t.from, t.to); if (!r) return { error: 'Choose a trip the shop offers.' };
+      var mins = Math.max(5, +r.mins || 60); info.from = t.from; info.to = t.to; info.km = +r.km || 0; info.mins = mins; info.ret = !!t.ret;
+      if (t.ret) {
+        if (!/^\d{2}:\d{2}$/.test(String(t.back || ''))) return { error: 'Choose when to pick you up for the trip back.' };
+        var back = Pricing.minutes(l.start.slice(0, 10) + 'T' + t.back), arrive = start + mins;
+        if (back < arrive) return { error: 'The trip back starts after you arrive (about ' + Math.round(mins) + ' minutes after pick-up).' };
+        var wait = back - arrive, free = 60, waitFee = wait > free ? Math.ceil((wait - free) / 60) * (+fees.waitHr || 0) : 0;
+        base = Pricing.vanRetPrice(r); info.back = t.back; info.wait = wait; info.waitFee = waitFee; endM = back + mins;
+        label = 'Van with driver: ' + t.from + ' ⇄ ' + t.to;
+      } else { base = +r.one; endM = start + 2 * mins; label = 'Van with driver: ' + t.from + ' → ' + t.to; }
+    } else if (kind === 'tour') {
+      if (!(v.tour && v.tour.on)) return { error: 'The shop does not offer the island tour.' };
+      base = +v.tour.price; endM = start + Math.max(1, +v.tour.hours || 9) * 60; info.hours = +v.tour.hours || 9; info.start = v.tour.start || '';
+      label = 'Van with driver: Round Tablas Island tour';
+    } else if (kind === 'day') {
+      if (!(v.day && v.day.on)) return { error: 'The shop does not offer day hire.' };
+      base = +v.day.price; endM = start + Math.max(1, +v.day.hours || 10) * 60; info.hours = +v.day.hours || 10;
+      label = 'Van with driver: day hire';
+    } else return { error: 'Choose a trip.' };
+    if (!(base > 0)) return { error: 'The shop has not set a price for this trip yet.' };
+    var early = fees.earlyBefore && +fees.earlyFee > 0 && l.start.slice(11, 16) < fees.earlyBefore ? +fees.earlyFee : 0;
+    var extra = (info.waitFee || 0) + early; info.early = early;
+    ['pick', 'drop', 'note'].forEach(function (k) { if (t[k] != null) info[k] = String(t[k]).slice(0, 200); });
+    var pr = Pricing.promo(u), total = Pricing.off(base, pr) + extra;
+    return { ok: true, type: 'rental', van: true, trip: info, bizId: u.bizId || 'baybayin', itemId: u.id, label: label, unit: u.name, start: l.start, end: addMin(endM),
+      days: 0, extraHours: 0, dailyRate: 0, hourlyRate: 0, base: base, extra: extra, capped: false, helmets: 0, helmetFee: 0, locFee: 0, promoPct: pr, listTotal: base + extra, total: total, deposit: 0,
+      incl: v.incl || {}, driver: v.driver ? { name: String(v.driver.name || '') } : null };
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */
@@ -555,6 +608,8 @@ var Rules = {
   },
   CASH_PICKUP_MIN: 60,
   cashPickup: function (b) { return !!b && b.kind === 'rental' && b.payPlan === 'cash'; },
+  /* a van with the shop's driver: the trip details (route, passengers, pick-up place), or null */
+  vanTrip: function (b) { var l = ((b && b.lines) || []).filter(function (x) { return x && x.van && x.trip; })[0]; return l ? l.trip : null; },
   rentalPlans: function (z, total, deposit, cat) {
     var r = (z && z.rentalDown) || {}, down = Rules.rentalDown(z, total, cat), dep = +deposit || 0, t = +total || 0;
     var lbl = r.type === 'fixed' ? 'Partial payment' : 'Partial payment (' + (r.type === 'percent' && +r.value > 0 ? +r.value : +((cat && cat.business) || {}).downpaymentPct || 50) + '%)';
@@ -1017,7 +1072,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261229022912';
+var BUILD_ID = '20261230082643';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1469,7 +1524,10 @@ function createCore(env) {
         if (hit) err((l.label || 'This listing') + ' is no longer free for ' + (l.type === 'stay' ? String(l.start).slice(0, 10) + ' to ' + String(l.end).slice(0, 10) : String(l.start).replace('T', ' ') + ' to ' + String(l.end).replace('T', ' ')) + (hit.ext ? ': those ' + (l.type === 'stay' ? 'dates were' : 'times were') + ' booked on your other calendar (Airbnb or another site) after this request came in.' : ': you blocked those dates.') + ' Decline the request, or free the dates there first.'); });
     }
     if (prev === 'Requested' && status === 'Awaiting Payment') {   /* the host approved the request: the guest gets 24 hours to pay the downpayment */
-      if (Rules.cashPickup(b)) {   /* cash on pickup: no online payment; the renter has 1 hour to pay cash at the shop */
+      if (Rules.cashPickup(b) && Rules.vanTrip(b)) {   /* a van trip paid in cash: to the driver on the day (no 1-hour deadline) */
+        b.request.approvedAt = now(); delete b.payDeadline;
+        note = note || 'Approved by ' + approver(b) + '. Pay P' + Rules.payable(b) + ' cash to the driver before the trip starts.'; var approvedCash = true, approvedVanCash = true;
+      } else if (Rules.cashPickup(b)) {   /* cash on pickup: no online payment; the renter has 1 hour to pay cash at the shop */
         b.request.approvedAt = now(); b.payDeadline = new Date(Date.parse(now()) + Rules.CASH_PICKUP_MIN * 60e3).toISOString();
         note = note || 'Approved by ' + approver(b) + '. Pay P' + Rules.payable(b) + ' cash at the shop within 1 hour, or the request is cancelled automatically.'; var approvedCash = true;
       } else {
@@ -1526,7 +1584,9 @@ function createCore(env) {
         'A booking is confirmed (downpayment received).\n\nGuest: ' + b.customer.name + ' | ' + b.customer.phone + ' | ' + b.email + '\n\n' + body0 + '\n\nOpen the Merchant app to see the booking and message the guest.', '');
     }
     var tc = b.payDeadline ? new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : '';
-    if (approvedCash) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay P' + Rules.payable(b) + ' cash at the shop by ' + tc + ' (within 1 hour), or the request is cancelled automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+    if (approvedVanCash) { var vt = Rules.vanTrip(b); await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your van trip' + (vt && vt.from ? ' (' + vt.from + ' to ' + vt.to + ')' : '') + '. Pay P' + Rules.payable(b) + ' cash to the driver before the trip starts.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+      'Approved - your van trip ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your van trip.\n\n' + summary(b) + '\n\nYou chose to pay the driver: P' + Rules.payable(b) + ' in cash before the trip starts.', ''); }
+    else if (approvedCash) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay P' + Rules.payable(b) + ' cash at the shop by ' + tc + ' (within 1 hour), or the request is cancelled automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Approved - pay cash at the shop within 1 hour ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nYou chose Cash on pickup. Go to the shop and pay P' + Rules.payable(b) + ' in cash by ' + tc + ' (within 1 hour) to confirm' + ((+b.quote.deposit || 0) ? ', plus the P' + b.quote.deposit + ' refundable security deposit' : '') + '. Bring your driver\'s license and a valid ID.\nIf it is not paid by then, the request is cancelled automatically and the vehicle is released.', '');
     var what0 = b.kind === 'rental' ? 'rental' : b.kind === 'stay' ? 'stay' : b.kind === 'tour' ? 'booking' : 'booking';
     if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your ' + what0 + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
@@ -1621,14 +1681,16 @@ function createCore(env) {
         var d0 = String(l.start).slice(0, 10), cl = ((zb && zb.closures) || []).filter(function (c) { return c.from <= d0 && d0 <= c.to; })[0];
         if (cl) err((zb.name || 'The office') + ' is closed on ' + d0 + (cl.name ? ' (' + cl.name + ')' : '') + ' for pick-ups and check-ins. Please choose another start date.'); });
       var hasRental = all.lines.some(function (l) { return l.type === 'rental'; });
-      if (hasRental && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');
+      var vanTripsOnly = hasRental && all.lines.filter(function (l) { return l.type === 'rental'; }).every(function (l) { return l.van; });
+      if (hasRental && !vanTripsOnly && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');   /* the self-drive terms; van trips have the shop's driver */
       /* stays that need the host's approval, and every rental (the shop checks the driver's license), are sent as a request first (no payment yet) */
       var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; if (l.type === 'tour') return Pricing.tourNeedsOk(cat, l); var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
       var tourReq = all.lines.some(function (l) { return l.type === 'tour' && Pricing.tourNeedsOk(cat, l); });
       if (needAppr && !p.request && tourReq && !hasRental) err('NEEDS_REQUEST: ' + bizName(cat, all.lines.filter(function (l) { return l.type === 'tour'; })[0].bizId) + ' confirms each booking first. Tap "Request to book".');
       if (needAppr && !p.request) err(hasRental ? 'NEEDS_REQUEST: Rentals need the shop\'s approval first. Open the vehicle and tap "Request to book".' : 'NEEDS_REQUEST: This stay needs the host\'s approval first. Tap "Request to book".');
       if (p.request && (!needAppr || p.lines.length !== 1)) err('Only a stay that needs the host\'s approval or a rental can be requested, one at a time.');
-      if (p.request && hasRental && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
+      var vanOnly = all.lines.filter(function (l) { return l.type === 'rental'; }).every(function (l) { return l.van; });   /* the shop's driver drives a van trip: no license from the customer */
+      if (p.request && hasRental && !vanOnly && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
       await syncBeforeBooking(all.lines);
       var bz = await busy();
       all.lines.forEach(function (l) {
@@ -1655,7 +1717,7 @@ function createCore(env) {
         var q2 = Pricing.booking(cat, groups[id]);
         var has = function (t) { return q2.lines.some(function (l) { return l.type === t; }); };
         var dr = { kind: has('stay') ? 'stay' : has('rental') ? 'rental' : 'tour', bizId: id, lines: q2.lines, quote: q2, payMethod: p.payMethod, dueNow: q2.dueNow };
-        if (has('rental') && cat.business.rentalTerms) dr.rentalTerms = { acceptedAt: now(), clientAt: str(p.rentalTerms.at, 40), text: cat.business.rentalTerms };
+        if (has('rental') && cat.business.rentalTerms && p.rentalTerms && p.rentalTerms.at) dr.rentalTerms = { acceptedAt: now(), clientAt: str(p.rentalTerms.at, 40), text: cat.business.rentalTerms };   /* self-drive only (van trips skip the terms) */
         drafts.push(dr);
       });
     }
@@ -4320,6 +4382,30 @@ function createCore(env) {
     if (f.year != null && f.year !== '') { var y = Math.floor(+f.year); if (!(y >= 1980 && y <= 2100)) err('Enter the model year, e.g. 2022.'); it.year = y; }
     if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
     if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
+    if (f.van != null) it.van = vanContent(f.van, it);
+  }
+  /* a van rented with the shop's driver: the trips it offers and their whole-van prices (see Pricing.vanTrip) */
+  function vanContent(v, it) {
+    if (!v || !v.on) return { on: false };
+    if (it.vtype !== 'Van') err('Only a van can be offered with a driver.');
+    var money = function (x, what, min) { var n = Math.round(+x); if (!(n >= (min || 0) && n <= 200000)) err(what + ': enter an amount in pesos.'); return n; };
+    var o = { on: true, driver: { name: str((v.driver || {}).name, 60), phone: str((v.driver || {}).phone, 20) }, incl: {}, fees: {} };
+    ['fuel', 'meals', 'entrance', 'port'].forEach(function (k) { o.incl[k] = !!(v.incl || {})[k]; });
+    var fe = v.fees || {}; o.fees = { waitHr: money(fe.waitHr || 0, 'Waiting fee'), overtimeHr: money(fe.overtimeHr || 0, 'Overtime'), earlyFee: money(fe.earlyFee || 0, 'Early pick-up fee'), overnight: money(fe.overnight || 0, 'Driver overnight') };
+    if (fe.earlyBefore) o.fees.earlyBefore = hhmm(fe.earlyBefore);
+    var seen = {};
+    o.routes = (Array.isArray(v.routes) ? v.routes : []).slice(0, 40).map(function (r) {
+      var a = str(r.from, 40), b = str(r.to, 40); if (!a || !b) err('Each trip needs a From and a To town.'); if (a === b) err('From and To must be different towns (' + a + ').');
+      var k = [a, b].sort().join('|'); if (seen[k]) err('The trip ' + a + ' – ' + b + ' is listed twice.'); seen[k] = 1;
+      var mins = Math.round(+r.mins); if (!(mins >= 5 && mins <= 600)) err(a + ' to ' + b + ': enter the travel time in minutes.');
+      var one = money(r.one, a + ' to ' + b + ' one-way price', 100), ret = r.ret === '' || r.ret == null ? 0 : money(r.ret, a + ' to ' + b + ' return price', 0);
+      var km = r.km === '' || r.km == null ? 0 : Math.max(0, Math.min(500, Math.round(+r.km) || 0));
+      return { from: a, to: b, km: km, mins: mins, one: one, ret: ret };
+    });
+    var to = v.tour || {}; o.tour = { on: !!to.on }; if (to.on) { o.tour.price = money(to.price, 'Island tour price', 100); o.tour.hours = Math.max(1, Math.min(16, Math.round(+to.hours) || 9)); o.tour.start = str(to.start, 40); o.tour.stops = (Array.isArray(to.stops) ? to.stops : []).map(function (x) { return str(x, 80); }).filter(Boolean).slice(0, 12); }
+    var dy = v.day || {}; o.day = { on: !!dy.on }; if (dy.on) { o.day.price = money(dy.price, 'Day hire price', 100); o.day.hours = Math.max(1, Math.min(16, Math.round(+dy.hours) || 10)); }
+    if (!o.routes.length && !o.tour.on && !o.day.on) err('Add at least one trip: a town-to-town route, the island tour or day hire.');
+    return o;
   }
   /* experiences: the stand-alone price and/or packages, plus what customers need to know */
   function hhmm(x) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(x || '').trim()); if (!m || +m[1] > 23 || +m[2] > 59) err('Start times look like 08:00 or 13:30.'); return ('0' + +m[1]).slice(-2) + ':' + m[2]; }
@@ -4381,6 +4467,7 @@ function createCore(env) {
     if (kind === 'stay') stayContent(it, f, true); else if (kind === 'unit') unitContent(it, f, true); else tourContent(it, f, true);
     EDITABLE[kind].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
     if (kind === 'stay' && !(it.rate > 0)) err('Set the price per night.');
+    if (kind === 'unit' && Pricing.withDriver(it)) { it.dailyRate = Pricing.vanFrom(it) || it.dailyRate || 0; it.hourlyRate = 0; it.deposit = 0; }   /* a van with driver is priced per trip */
     if (kind === 'unit' && !(it.dailyRate > 0)) err('Set the daily rate.');
     if (kind === 'tour') tourCheck(it);
     if (it.promoPct > 90) err('Discount can be at most 90%.');
@@ -4396,6 +4483,7 @@ function createCore(env) {
     if (!it || ['stay', 'unit', 'tour'].indexOf(p.kind) < 0) err('Listing not found.');
     if (p.kind === 'stay') stayContent(it, p.fields || {}, false); else if (p.kind === 'unit') unitContent(it, p.fields || {}, false);
     else { tourContent(it, p.fields || {}, false); var f0 = p.fields || {}; if (f0.rate != null && f0.rate !== '') { var r0 = +f0.rate; if (!(r0 >= 0)) err('Prices must be zero or more.'); it.rate = Math.round(r0 * 100) / 100; } tourCheck(it); }
+    if (p.kind === 'unit' && Pricing.withDriver(it)) { it.dailyRate = Pricing.vanFrom(it) || it.dailyRate; it.hourlyRate = 0; it.deposit = 0; }   /* a van with driver is priced per trip */
     it.updated = now();
     await env.db.kvPut('catalog', cat); return { listing: it };
   };
