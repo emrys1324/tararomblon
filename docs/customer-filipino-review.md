@@ -54,6 +54,7 @@ The Filipino text is shown only after Super Admin turns on **Offer Filipino in t
 | rent | rent.perDay | /day | /araw |
 | rent | rent.group | Available | Bakante |
 | step | step.dates | Dates | Petsa |
+| step | step.trip | Trip | Biyahe |
 | step | step.details | Details | Detalye |
 | step | step.pay | Pay | Bayad |
 | step | step.steps | Booking steps | Mga hakbang sa pag-book |

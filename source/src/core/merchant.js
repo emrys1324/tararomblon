@@ -561,6 +561,30 @@
     if (f.year != null && f.year !== '') { var y = Math.floor(+f.year); if (!(y >= 1980 && y <= 2100)) err('Enter the model year, e.g. 2022.'); it.year = y; }
     if (f.odometer != null && f.odometer !== '') { var od = Math.floor(+f.odometer); if (!(od >= 0)) err('Odometer must be zero or more.'); it.odometer = od; }
     if (Array.isArray(f.needs)) it.needs = f.needs.filter(function (x, k, a) { return ['license', 'id', 'age18', 'selfie', 'address'].indexOf(x) >= 0 && a.indexOf(x) === k; });
+    if (f.van != null) it.van = vanContent(f.van, it);
+  }
+  /* a van rented with the shop's driver: the trips it offers and their whole-van prices (see Pricing.vanTrip) */
+  function vanContent(v, it) {
+    if (!v || !v.on) return { on: false };
+    if (it.vtype !== 'Van') err('Only a van can be offered with a driver.');
+    var money = function (x, what, min) { var n = Math.round(+x); if (!(n >= (min || 0) && n <= 200000)) err(what + ': enter an amount in pesos.'); return n; };
+    var o = { on: true, driver: { name: str((v.driver || {}).name, 60), phone: str((v.driver || {}).phone, 20) }, incl: {}, fees: {} };
+    ['fuel', 'meals', 'entrance', 'port'].forEach(function (k) { o.incl[k] = !!(v.incl || {})[k]; });
+    var fe = v.fees || {}; o.fees = { waitHr: money(fe.waitHr || 0, 'Waiting fee'), overtimeHr: money(fe.overtimeHr || 0, 'Overtime'), earlyFee: money(fe.earlyFee || 0, 'Early pick-up fee'), overnight: money(fe.overnight || 0, 'Driver overnight') };
+    if (fe.earlyBefore) o.fees.earlyBefore = hhmm(fe.earlyBefore);
+    var seen = {};
+    o.routes = (Array.isArray(v.routes) ? v.routes : []).slice(0, 40).map(function (r) {
+      var a = str(r.from, 40), b = str(r.to, 40); if (!a || !b) err('Each trip needs a From and a To town.'); if (a === b) err('From and To must be different towns (' + a + ').');
+      var k = [a, b].sort().join('|'); if (seen[k]) err('The trip ' + a + ' – ' + b + ' is listed twice.'); seen[k] = 1;
+      var mins = Math.round(+r.mins); if (!(mins >= 5 && mins <= 600)) err(a + ' to ' + b + ': enter the travel time in minutes.');
+      var one = money(r.one, a + ' to ' + b + ' one-way price', 100), ret = r.ret === '' || r.ret == null ? 0 : money(r.ret, a + ' to ' + b + ' return price', 0);
+      var km = r.km === '' || r.km == null ? 0 : Math.max(0, Math.min(500, Math.round(+r.km) || 0));
+      return { from: a, to: b, km: km, mins: mins, one: one, ret: ret };
+    });
+    var to = v.tour || {}; o.tour = { on: !!to.on }; if (to.on) { o.tour.price = money(to.price, 'Island tour price', 100); o.tour.hours = Math.max(1, Math.min(16, Math.round(+to.hours) || 9)); o.tour.start = str(to.start, 40); o.tour.stops = (Array.isArray(to.stops) ? to.stops : []).map(function (x) { return str(x, 80); }).filter(Boolean).slice(0, 12); }
+    var dy = v.day || {}; o.day = { on: !!dy.on }; if (dy.on) { o.day.price = money(dy.price, 'Day hire price', 100); o.day.hours = Math.max(1, Math.min(16, Math.round(+dy.hours) || 10)); }
+    if (!o.routes.length && !o.tour.on && !o.day.on) err('Add at least one trip: a town-to-town route, the island tour or day hire.');
+    return o;
   }
   /* experiences: the stand-alone price and/or packages, plus what customers need to know */
   function hhmm(x) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(x || '').trim()); if (!m || +m[1] > 23 || +m[2] > 59) err('Start times look like 08:00 or 13:30.'); return ('0' + +m[1]).slice(-2) + ':' + m[2]; }
@@ -622,6 +646,7 @@
     if (kind === 'stay') stayContent(it, f, true); else if (kind === 'unit') unitContent(it, f, true); else tourContent(it, f, true);
     EDITABLE[kind].forEach(function (k) { if (f[k] == null || f[k] === '') return; var v = +f[k]; if (!(v >= 0)) err('Prices, discounts and deposits must be zero or more.'); it[k] = Math.round(v * 100) / 100; });
     if (kind === 'stay' && !(it.rate > 0)) err('Set the price per night.');
+    if (kind === 'unit' && Pricing.withDriver(it)) { it.dailyRate = Pricing.vanFrom(it) || it.dailyRate || 0; it.hourlyRate = 0; it.deposit = 0; }   /* a van with driver is priced per trip */
     if (kind === 'unit' && !(it.dailyRate > 0)) err('Set the daily rate.');
     if (kind === 'tour') tourCheck(it);
     if (it.promoPct > 90) err('Discount can be at most 90%.');
@@ -637,6 +662,7 @@
     if (!it || ['stay', 'unit', 'tour'].indexOf(p.kind) < 0) err('Listing not found.');
     if (p.kind === 'stay') stayContent(it, p.fields || {}, false); else if (p.kind === 'unit') unitContent(it, p.fields || {}, false);
     else { tourContent(it, p.fields || {}, false); var f0 = p.fields || {}; if (f0.rate != null && f0.rate !== '') { var r0 = +f0.rate; if (!(r0 >= 0)) err('Prices must be zero or more.'); it.rate = Math.round(r0 * 100) / 100; } tourCheck(it); }
+    if (p.kind === 'unit' && Pricing.withDriver(it)) { it.dailyRate = Pricing.vanFrom(it) || it.dailyRate; it.hourlyRate = 0; it.deposit = 0; }   /* a van with driver is priced per trip */
     it.updated = now();
     await env.db.kvPut('catalog', cat); return { listing: it };
   };

@@ -2003,3 +2003,27 @@ body:not(.portal) main{min-height:100vh;min-height:100dvh}
 .gabar{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:60;max-width:560px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-float);padding:14px 16px}
 .gabar p{font-size:14px;color:var(--ink);margin:0 0 10px}.gabar .rowbtns{display:flex;gap:8px}
 @media(min-width:861px){.gabar{bottom:24px}}
+
+/* ===== Van with driver ===== */
+.vancard .check{display:flex;gap:8px;align-items:flex-start}
+.vanincl{display:flex;flex-wrap:wrap;gap:6px 18px}
+.vantbl{overflow-x:auto;margin:6px 0}.vantbl table{width:100%;border-collapse:collapse;font-size:14px}.vantbl th{text-align:left;font-weight:700;font-size:12px;color:var(--muted);padding:6px 4px;border-bottom:1px solid var(--line)}
+.vantbl td{padding:4px}.vantbl input{width:100%;min-width:70px;min-height:40px;padding:6px 8px;border:1.5px solid var(--line);border-radius:10px;font-size:14px;background:#fff}
+.vancard h4{font:700 15px 'Source Sans 3',system-ui,sans-serif;color:var(--ink)}
+
+.card.vanrow{display:flex;flex-direction:column;text-align:left;grid-column:1/-1}
+@media(min-width:641px){.card.vanrow{flex-direction:row}.card.vanrow .vthumb{width:300px;flex:none}}
+.card.vanrow .vthumb{height:150px;overflow:hidden}.card.vanrow .vthumb svg,.card.vanrow .vthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.card.vanrow .vb{padding:12px 14px;display:flex;flex-direction:column;gap:4px;flex:1}.card.vanrow h3{font:700 17px 'Source Sans 3',system-ui,sans-serif;color:var(--ink);margin:4px 0 0}
+.vtrips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.vtrips span{display:inline-flex;gap:5px;align-items:center;height:28px;padding:0 10px;border-radius:999px;background:var(--navy-100);color:var(--navy-700);font-weight:600;font-size:13px}
+.card.vanrow .vp{display:flex;align-items:baseline;gap:6px;margin-top:6px;font-size:13px;color:var(--muted)}.card.vanrow .vp b{font-size:17px;color:var(--ink)}.card.vanrow .vp .link{margin-left:auto;font-weight:700;color:var(--sunset-700)}
+.sheet .vthumb{height:170px;overflow:hidden}.sheet .vthumb svg{width:100%;height:100%;display:block}
+.vkinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin-top:12px}.vkinds button{border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:10px 6px;display:flex;flex-direction:column;gap:3px;align-items:center;color:var(--ink);min-height:var(--tap)}
+.vkinds button small{font-size:12px;font-weight:600;color:var(--muted)}.vkinds .on{border-color:var(--navy-700);background:var(--navy-100);color:var(--navy-700)}
+.vanft{border:1.5px solid var(--line);border-radius:14px;background:#fff;margin-top:14px}.vanft .vrow{display:flex;align-items:center;gap:10px;padding:10px 14px}.vanft .vrow+.vrow{border-top:1px solid var(--line)}
+.vanft .vrow>span:not(.dot){display:flex;flex-direction:column;flex:1}.vanft small{font-weight:700;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.vanft select{border:0;background:transparent;font-weight:700;font-size:16px;padding:2px 0;min-height:32px;color:var(--ink)}
+.vanft .dot{width:12px;height:12px;border-radius:999px;border:3px solid var(--navy-700);flex:none}.vanft .dot.to{background:var(--sunset-500);border-color:var(--sunset-500)}
+.vswap{width:var(--tap);height:var(--tap);border-radius:999px;border:1.5px solid var(--line);display:grid;place-items:center;color:var(--navy-700);flex:none}
+.vway{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.vway button{min-height:var(--tap);border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px;color:var(--ink)}.vway .on{border-color:var(--navy-700);background:var(--navy-100);color:var(--navy-700)}
+.tripinfo{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tripinfo:empty{display:none}.tripinfo span{display:inline-flex;gap:5px;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;background:var(--navy-100);color:var(--navy-700);font-weight:600;font-size:13px}
+.vstops{margin:8px 0 0 20px;font-size:14px}.vstops li{padding:2px 0}

@@ -443,7 +443,10 @@
         if (hit) err((l.label || 'This listing') + ' is no longer free for ' + (l.type === 'stay' ? String(l.start).slice(0, 10) + ' to ' + String(l.end).slice(0, 10) : String(l.start).replace('T', ' ') + ' to ' + String(l.end).replace('T', ' ')) + (hit.ext ? ': those ' + (l.type === 'stay' ? 'dates were' : 'times were') + ' booked on your other calendar (Airbnb or another site) after this request came in.' : ': you blocked those dates.') + ' Decline the request, or free the dates there first.'); });
     }
     if (prev === 'Requested' && status === 'Awaiting Payment') {   /* the host approved the request: the guest gets 24 hours to pay the downpayment */
-      if (Rules.cashPickup(b)) {   /* cash on pickup: no online payment; the renter has 1 hour to pay cash at the shop */
+      if (Rules.cashPickup(b) && Rules.vanTrip(b)) {   /* a van trip paid in cash: to the driver on the day (no 1-hour deadline) */
+        b.request.approvedAt = now(); delete b.payDeadline;
+        note = note || 'Approved by ' + approver(b) + '. Pay P' + Rules.payable(b) + ' cash to the driver before the trip starts.'; var approvedCash = true, approvedVanCash = true;
+      } else if (Rules.cashPickup(b)) {   /* cash on pickup: no online payment; the renter has 1 hour to pay cash at the shop */
         b.request.approvedAt = now(); b.payDeadline = new Date(Date.parse(now()) + Rules.CASH_PICKUP_MIN * 60e3).toISOString();
         note = note || 'Approved by ' + approver(b) + '. Pay P' + Rules.payable(b) + ' cash at the shop within 1 hour, or the request is cancelled automatically.'; var approvedCash = true;
       } else {
@@ -500,7 +503,9 @@
         'A booking is confirmed (downpayment received).\n\nGuest: ' + b.customer.name + ' | ' + b.customer.phone + ' | ' + b.email + '\n\n' + body0 + '\n\nOpen the Merchant app to see the booking and message the guest.', '');
     }
     var tc = b.payDeadline ? new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : '';
-    if (approvedCash) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay P' + Rules.payable(b) + ' cash at the shop by ' + tc + ' (within 1 hour), or the request is cancelled automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+    if (approvedVanCash) { var vt = Rules.vanTrip(b); await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your van trip' + (vt && vt.from ? ' (' + vt.from + ' to ' + vt.to + ')' : '') + '. Pay P' + Rules.payable(b) + ' cash to the driver before the trip starts.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+      'Approved - your van trip ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your van trip.\n\n' + summary(b) + '\n\nYou chose to pay the driver: P' + Rules.payable(b) + ' in cash before the trip starts.', ''); }
+    else if (approvedCash) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay P' + Rules.payable(b) + ' cash at the shop by ' + tc + ' (within 1 hour), or the request is cancelled automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Approved - pay cash at the shop within 1 hour ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nYou chose Cash on pickup. Go to the shop and pay P' + Rules.payable(b) + ' in cash by ' + tc + ' (within 1 hour) to confirm' + ((+b.quote.deposit || 0) ? ', plus the P' + b.quote.deposit + ' refundable security deposit' : '') + '. Bring your driver\'s license and a valid ID.\nIf it is not paid by then, the request is cancelled automatically and the vehicle is released.', '');
     var what0 = b.kind === 'rental' ? 'rental' : b.kind === 'stay' ? 'stay' : b.kind === 'tour' ? 'booking' : 'booking';
     if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your ' + what0 + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
@@ -595,14 +600,16 @@
         var d0 = String(l.start).slice(0, 10), cl = ((zb && zb.closures) || []).filter(function (c) { return c.from <= d0 && d0 <= c.to; })[0];
         if (cl) err((zb.name || 'The office') + ' is closed on ' + d0 + (cl.name ? ' (' + cl.name + ')' : '') + ' for pick-ups and check-ins. Please choose another start date.'); });
       var hasRental = all.lines.some(function (l) { return l.type === 'rental'; });
-      if (hasRental && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');
+      var vanTripsOnly = hasRental && all.lines.filter(function (l) { return l.type === 'rental'; }).every(function (l) { return l.van; });
+      if (hasRental && !vanTripsOnly && cat.business.rentalTerms && !(p.rentalTerms && p.rentalTerms.at)) err('Please read and accept the Rental Terms and Conditions first.');   /* the self-drive terms; van trips have the shop's driver */
       /* stays that need the host's approval, and every rental (the shop checks the driver's license), are sent as a request first (no payment yet) */
       var needAppr = all.lines.some(function (l) { if (l.type === 'rental') return true; if (l.type === 'tour') return Pricing.tourNeedsOk(cat, l); var s0 = l.type === 'stay' && cat.stays.filter(function (x) { return x.id === l.itemId; })[0]; return s0 && s0.instantBook === false; });
       var tourReq = all.lines.some(function (l) { return l.type === 'tour' && Pricing.tourNeedsOk(cat, l); });
       if (needAppr && !p.request && tourReq && !hasRental) err('NEEDS_REQUEST: ' + bizName(cat, all.lines.filter(function (l) { return l.type === 'tour'; })[0].bizId) + ' confirms each booking first. Tap "Request to book".');
       if (needAppr && !p.request) err(hasRental ? 'NEEDS_REQUEST: Rentals need the shop\'s approval first. Open the vehicle and tap "Request to book".' : 'NEEDS_REQUEST: This stay needs the host\'s approval first. Tap "Request to book".');
       if (p.request && (!needAppr || p.lines.length !== 1)) err('Only a stay that needs the host\'s approval or a rental can be requested, one at a time.');
-      if (p.request && hasRental && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
+      var vanOnly = all.lines.filter(function (l) { return l.type === 'rental'; }).every(function (l) { return l.van; });   /* the shop's driver drives a van trip: no license from the customer */
+      if (p.request && hasRental && !vanOnly && !p.licensePhoto) err('Please upload a photo of your valid driver\'s license.');
       await syncBeforeBooking(all.lines);
       var bz = await busy();
       all.lines.forEach(function (l) {
@@ -629,7 +636,7 @@
         var q2 = Pricing.booking(cat, groups[id]);
         var has = function (t) { return q2.lines.some(function (l) { return l.type === t; }); };
         var dr = { kind: has('stay') ? 'stay' : has('rental') ? 'rental' : 'tour', bizId: id, lines: q2.lines, quote: q2, payMethod: p.payMethod, dueNow: q2.dueNow };
-        if (has('rental') && cat.business.rentalTerms) dr.rentalTerms = { acceptedAt: now(), clientAt: str(p.rentalTerms.at, 40), text: cat.business.rentalTerms };
+        if (has('rental') && cat.business.rentalTerms && p.rentalTerms && p.rentalTerms.at) dr.rentalTerms = { acceptedAt: now(), clientAt: str(p.rentalTerms.at, 40), text: cat.business.rentalTerms };   /* self-drive only (van trips skip the terms) */
         drafts.push(dr);
       });
     }

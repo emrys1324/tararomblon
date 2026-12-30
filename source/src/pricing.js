@@ -115,6 +115,7 @@ var Pricing = {
     var hz = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === l.itemId; })[0]; if (hz && !l.existing && Pricing.held(cat, hz.bizId)) return { error: 'This business is not taking bookings right now. Please try again later.' };
     var R = cat.rentals, u = Pricing.find(R.units, l.itemId);
     if (!u || !u.active) return { error: 'This vehicle is not available.' };
+    if (Pricing.withDriver(u)) return Pricing.vanTrip(cat, u, l);   /* a van with the shop's driver: priced per trip */
     if (!l.start || !l.end) return { error: 'Choose pick-up and return date and time.' };
     if (!l.existing && !l.quote) { var te = Pricing.rentalTimeErr(u, l.start, l.end); if (te) return { error: te }; }
     var mins = Pricing.minutes(l.end) - Pricing.minutes(l.start);
@@ -134,6 +135,58 @@ var Pricing = {
     return { ok: true, type: 'rental', bizId: u.bizId || 'baybayin', itemId: u.id, label: u.name, start: l.start, end: l.end, days: days, extraHours: extraHours,
       dailyRate: +u.dailyRate, hourlyRate: +u.hourlyRate, base: base, extra: extra, capped: capped, helmets: helmets, helmetFee: helmetFee,
       pickup: spot.pickup, ret: spot.ret, pickupAt: spot.pickupAt, retAt: spot.retAt, locFee: locFee, promoPct: pr, listTotal: base + extra + helmetFee + locFee, total: total, deposit: +u.deposit || 0 };
+  },
+
+  /* ===== Van with driver =====
+     The shop's driver drives; customers book a trip, not the vehicle: town to town (one way or a same-day return),
+     the round Tablas Island tour, or a day hire. Whole-van prices from the shop's own list (u.van), fuel as the shop says.
+     The van is blocked from pick-up until it is back: one way = the drive there and back; return = until the drop-off. */
+  withDriver: function (u) { return !!(u && u.van && u.van.on); },
+  vanRoute: function (u, from, to) {
+    var r = ((u.van || {}).routes || []).filter(function (x) { return (x.from === from && x.to === to) || (x.from === to && x.to === from); })[0];
+    return r || null;
+  },
+  vanRetPrice: function (r) { return +r.ret > 0 ? +r.ret : Math.round(+r.one * 1.6 / 100) * 100; },
+  vanFrom: function (u) {   /* the lowest trip price, for the list */
+    var v = u.van || {}, a = (v.routes || []).map(function (r) { return +r.one; }); if (v.tour && v.tour.on) a.push(+v.tour.price); if (v.day && v.day.on) a.push(+v.day.price);
+    a = a.filter(function (x) { return x > 0; }); return a.length ? Math.min.apply(null, a) : 0;
+  },
+  vanTrip: function (cat, u, l) {
+    var v = u.van || {}, t = l.trip || {}, fees = v.fees || {}, kind = t.kind;
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(l.start || ''))) return { error: 'Choose the date and pick-up time.' };
+    var pax = Math.floor(+t.pax || 0), seats = +u.seats || 14;
+    if (!(pax >= 1)) return { error: 'How many passengers?' };
+    if (pax > seats) return { error: 'This van takes up to ' + seats + ' passengers.' };
+    var start = Pricing.minutes(l.start), endM, base, label, info = { kind: kind, pax: pax };
+    var addMin = function (m) { return new Date(m * 60000).toISOString().slice(0, 16); };   /* back to YYYY-MM-DDTHH:MM (minutes() counts from 1970, as UTC) */
+    if (kind === 'route') {
+      var r = Pricing.vanRoute(u, t.from, t.to); if (!r) return { error: 'Choose a trip the shop offers.' };
+      var mins = Math.max(5, +r.mins || 60); info.from = t.from; info.to = t.to; info.km = +r.km || 0; info.mins = mins; info.ret = !!t.ret;
+      if (t.ret) {
+        if (!/^\d{2}:\d{2}$/.test(String(t.back || ''))) return { error: 'Choose when to pick you up for the trip back.' };
+        var back = Pricing.minutes(l.start.slice(0, 10) + 'T' + t.back), arrive = start + mins;
+        if (back < arrive) return { error: 'The trip back starts after you arrive (about ' + Math.round(mins) + ' minutes after pick-up).' };
+        var wait = back - arrive, free = 60, waitFee = wait > free ? Math.ceil((wait - free) / 60) * (+fees.waitHr || 0) : 0;
+        base = Pricing.vanRetPrice(r); info.back = t.back; info.wait = wait; info.waitFee = waitFee; endM = back + mins;
+        label = 'Van with driver: ' + t.from + ' ⇄ ' + t.to;
+      } else { base = +r.one; endM = start + 2 * mins; label = 'Van with driver: ' + t.from + ' → ' + t.to; }
+    } else if (kind === 'tour') {
+      if (!(v.tour && v.tour.on)) return { error: 'The shop does not offer the island tour.' };
+      base = +v.tour.price; endM = start + Math.max(1, +v.tour.hours || 9) * 60; info.hours = +v.tour.hours || 9; info.start = v.tour.start || '';
+      label = 'Van with driver: Round Tablas Island tour';
+    } else if (kind === 'day') {
+      if (!(v.day && v.day.on)) return { error: 'The shop does not offer day hire.' };
+      base = +v.day.price; endM = start + Math.max(1, +v.day.hours || 10) * 60; info.hours = +v.day.hours || 10;
+      label = 'Van with driver: day hire';
+    } else return { error: 'Choose a trip.' };
+    if (!(base > 0)) return { error: 'The shop has not set a price for this trip yet.' };
+    var early = fees.earlyBefore && +fees.earlyFee > 0 && l.start.slice(11, 16) < fees.earlyBefore ? +fees.earlyFee : 0;
+    var extra = (info.waitFee || 0) + early; info.early = early;
+    ['pick', 'drop', 'note'].forEach(function (k) { if (t[k] != null) info[k] = String(t[k]).slice(0, 200); });
+    var pr = Pricing.promo(u), total = Pricing.off(base, pr) + extra;
+    return { ok: true, type: 'rental', van: true, trip: info, bizId: u.bizId || 'baybayin', itemId: u.id, label: label, unit: u.name, start: l.start, end: addMin(endM),
+      days: 0, extraHours: 0, dailyRate: 0, hourlyRate: 0, base: base, extra: extra, capped: false, helmets: 0, helmetFee: 0, locFee: 0, promoPct: pr, listTotal: base + extra, total: total, deposit: 0,
+      incl: v.incl || {}, driver: v.driver ? { name: String(v.driver.name || '') } : null };
   },
 
   /* Tour or other service: rate per person (or per group) for a date and start time; one group per time slot */

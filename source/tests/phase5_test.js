@@ -52,7 +52,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   ok(order, 'the search and categories come first, then the ID card');
 
   console.log('Stay window');
-  await p.goto(P + 'index.html#stays?in=2027-01-04&out=2027-01-05&g=2'); await p.waitForTimeout(2000);
+  /* inside Hiraya's demo booking (the demo's sample bookings move with today's date) */
+  const H = await p.evaluate(() => { const h = BUSY.filter(x => x.type === 'stay' && x.itemId === 'hiraya').sort((a, b) => (Pricing.dayNum(b.end) - Pricing.dayNum(b.start)) - (Pricing.dayNum(a.end) - Pricing.dayNum(a.start)))[0]; const i = addDays(h.start, 1); return { i, o: addDays(i, 1) }; });
+  await p.goto(P + 'index.html#stays?in=' + H.i + '&out=' + H.o + '&g=2'); await p.waitForTimeout(2000);
   await p.evaluate(() => openStay('hiraya')); await p.waitForTimeout(800);
   ok(await p.locator('#sheet .sfacts span').count() >= 1 && /Up to \d+/.test(await p.innerText('#sheet .sfacts')), 'quick facts under the name');
   ok(await p.locator('#sheet .rbfoot #bBook, #sheet .rbfoot #bReq').count() === 1, 'the main button is in the pinned price bar');

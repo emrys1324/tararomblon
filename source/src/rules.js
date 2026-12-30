@@ -149,6 +149,8 @@ var Rules = {
   },
   CASH_PICKUP_MIN: 60,
   cashPickup: function (b) { return !!b && b.kind === 'rental' && b.payPlan === 'cash'; },
+  /* a van with the shop's driver: the trip details (route, passengers, pick-up place), or null */
+  vanTrip: function (b) { var l = ((b && b.lines) || []).filter(function (x) { return x && x.van && x.trip; })[0]; return l ? l.trip : null; },
   rentalPlans: function (z, total, deposit, cat) {
     var r = (z && z.rentalDown) || {}, down = Rules.rentalDown(z, total, cat), dep = +deposit || 0, t = +total || 0;
     var lbl = r.type === 'fixed' ? 'Partial payment' : 'Partial payment (' + (r.type === 'percent' && +r.value > 0 ? +r.value : +((cat && cat.business) || {}).downpaymentPct || 50) + '%)';

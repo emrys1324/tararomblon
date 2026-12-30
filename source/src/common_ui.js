@@ -1,6 +1,7 @@
 
 /* ================= ICONS (SVG, no emojis) ================= */
 const ICONS = {
+  route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>', swap: '<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>',
   minus: '<path d="M5 12h14"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -40,8 +41,8 @@ function actionLabel(b, s) {
   if (b && b.status === 'Requested' && s === 'Awaiting Payment') return 'Approve request';
   if (b && b.status === 'Requested' && s === 'Rejected') return 'Reject';
   return ({ 'Accepted': 'Accept', 'Payment Confirmed': 'Confirm payment', 'Preparing': 'Start preparing', 'Ready for Pick-up': b.fulfillment === 'delivery' ? 'Ready for rider pick-up' : 'Ready for pick-up', 'Out for Delivery': 'Out for delivery', 'Rider Arrived': 'Arrived at customer',
-    'Delivered': 'Mark delivered', 'Payment Collected': Rules.cashPickup(b) ? 'Cash received · ' + peso(Rules.payable(b)) : b.kind === 'food' ? 'Payment collected' : 'Mark balance paid' + (Rules.balanceDue(b) > 0 ? ' · ' + peso(Rules.balanceDue(b)) : ''), 'Completed': 'Complete', 'Checked In': 'Check in guest', 'Checked Out': 'Check out guest',
-    'Order Picked Up': b.kind === 'rental' ? 'Scooter picked up' : 'Customer picked up', 'Returned': 'Scooter returned', 'Rejected': 'Reject', 'Cancelled': 'Cancel', 'Refunded': 'Refund', 'Expired': 'Expire',
+    'Delivered': 'Mark delivered', 'Payment Collected': Rules.cashPickup(b) ? (Rules.vanTrip(b) ? 'Driver received cash · ' : 'Cash received · ') + peso(Rules.payable(b)) : b.kind === 'food' ? 'Payment collected' : 'Mark balance paid' + (Rules.balanceDue(b) > 0 ? ' · ' + peso(Rules.balanceDue(b)) : ''), 'Completed': 'Complete', 'Checked In': 'Check in guest', 'Checked Out': 'Check out guest',
+    'Order Picked Up': Rules.vanTrip(b) ? 'Trip started' : b.kind === 'rental' ? 'Scooter picked up' : 'Customer picked up', 'Returned': Rules.vanTrip(b) ? 'Trip finished' : 'Scooter returned', 'Rejected': 'Reject', 'Cancelled': 'Cancel', 'Refunded': 'Refund', 'Expired': 'Expire',
     'New': 'Set as New', 'Awaiting Payment': 'Set Awaiting Payment' })[s] || s;
 }
 /* actor = {role, bizId, email}. Renders the next step as one primary button; admins also get an Override panel with every other status. */
@@ -51,7 +52,8 @@ function statusActions(b, actor) {
   const side = allowed.filter(s => s !== main && (!isAdmin ? true : s === 'Rejected' && ['New', 'Payment Confirmed', 'Requested'].indexOf(b.status) >= 0));
   const flow = Rules.flow(b), others = isAdmin ? allowed.filter(s => s !== main && side.indexOf(s) < 0) : [];
   let h = `<div class="sact">`;
-  if (Rules.cashPickup(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} ${b.status === 'Requested' ? 'Cash on pickup: after you approve, the renter has 1 hour to pay ' + peso(Rules.payable(b)) + ' cash at your shop.' : 'Cash on pickup: the renter pays ' + peso(Rules.payable(b)) + ' at your shop by ' + new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '. Unpaid after that, the request is cancelled automatically.'}</span>`;
+  if (Rules.cashPickup(b) && Rules.vanTrip(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} Cash to the driver: ${peso(Rules.payable(b))} before the trip starts. Mark it when the driver has it.</span>`;
+  else if (Rules.cashPickup(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} ${b.status === 'Requested' ? 'Cash on pickup: after you approve, the renter has 1 hour to pay ' + peso(Rules.payable(b)) + ' cash at your shop.' : 'Cash on pickup: the renter pays ' + peso(Rules.payable(b)) + ' at your shop by ' + new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '. Unpaid after that, the request is cancelled automatically.'}</span>`;
   if (b.payMethod === 'online' && b.status === 'Awaiting Payment' && actor.role !== 'super' && actor.role !== 'customer') h += `<span class="hint">${ic('clock', 14)} Waiting for HitPay to confirm payment. It updates on its own.</span>`;
   /* request waiting for the customer's ID check: approving (and asking them to pay) waits until it is verified */
   if (main === 'Awaiting Payment' && b.status === 'Requested' && b.idPending && actor.role !== 'customer') h += `<span class="hint idwait">${ic('id', 14)} The customer's ID is being checked by Tara Romblon. You can approve once it is verified; we'll notify you.</span><button class="btn sbtn" type="button" disabled aria-disabled="true">${ic('clock')} Approve after ID check</button>`;
@@ -95,10 +97,11 @@ function payFact(b) {
     if (b.payMethod === 'transfer') return paid ? ['ofok', 'Paid by GCash ' + peso(due)] : ['ofw', 'Manual GCash · check the screenshot'];
     return paid ? ['ofok', 'Paid online ' + peso(due)] : ['ofw', 'Waiting for online payment'];
   }
-  const bal = Rules.balanceDue(b), plan = { partial: 'Partial payment', full: 'Full payment', cash: 'Cash on pickup', walkin: 'Booked in person' }[b.payPlan] || '';
+  const bal = Rules.balanceDue(b), van = !!Rules.vanTrip(b), plan = { partial: 'Partial payment', full: 'Full payment', cash: van ? 'Cash to the driver' : 'Cash on pickup', walkin: 'Booked in person' }[b.payPlan] || '';
+  if (van && b.payPlan === 'cash' && b.payStatus !== 'Paid') return ['ofw', 'Cash to the driver · ' + peso(due) + ' before the trip starts'];
   if (b.status === 'Requested') return ['ofw', (plan ? plan + ' · ' : '') + 'pays ' + peso(b.payPlan === 'cash' ? due : Rules.paidNow(b) || due) + (b.payPlan === 'cash' ? ' cash at the shop' : ' after you approve')];
   if (!paid && b.payMethod === 'online') return ['ofw', 'Waiting for payment · ' + peso(Rules.paidNow(b))];
-  return bal > 0.004 ? ['ofw', (paid ? 'Paid ' + peso(Rules.r2(due - bal)) + ' · ' : '') + 'collect ' + peso(bal) + ' at ' + (b.kind === 'stay' ? 'check-in' : 'pick-up')] : ['ofok', 'Paid in full ' + peso(due)];
+  return bal > 0.004 ? ['ofw', (paid ? 'Paid ' + peso(Rules.r2(due - bal)) + ' · ' : '') + (van ? 'the driver collects ' + peso(bal) + ' on the day' : 'collect ' + peso(bal) + ' at ' + (b.kind === 'stay' ? 'check-in' : 'pick-up'))] : ['ofok', 'Paid in full ' + peso(due)];
 }
 function orderFactsHtml(b) {
   const L = b.lines.filter(l => !l.pack), pf = payFact(b), c = b.customer || {};
@@ -113,6 +116,13 @@ function bookFactsHtml(b) {
   const l = b.lines[0] || {}, pf = payFact(b), c = b.customer || {}, dep = +(b.quote && b.quote.deposit) || 0;
   const pax = l.type === 'stay' ? (l.guests ? l.guests + ' guest' + (l.guests > 1 ? 's' : '') : '') : l.type === 'tour' ? (l.pax || (l.tix ? Object.values(l.tix).reduce((t, n) => t + (+n || 0), 0) : 0)) + ' pax' : (l.helmets ? l.helmets + ' helmet' + (l.helmets > 1 ? 's' : '') : '');
   const docs = [b.licenseFile ? "Driver's license photo" : '', b.idFile ? 'ID photo' : ''].filter(Boolean).join(' · '), msg = (b.request && b.request.message) || b.notes || '';
+  const vt = Rules.vanTrip(b);
+  if (vt) return `<div class="offacts">
+      <div>${ic('users', 14)} <span>${esc(c.name || '')} · ${vt.pax} passenger${vt.pax > 1 ? 's' : ''}</span>${telLink(c.phone)}</div>
+      <div>${ic('route', 14)} <span>${vt.kind === 'route' ? esc(vt.from) + (vt.ret ? ' ⇄ ' : ' → ') + esc(vt.to) + (vt.ret ? ' · back at ' + esc(fmtT(vt.back)) : ' · one way') : vt.kind === 'tour' ? 'Round Tablas Island tour · ' + vt.hours + ' h' : 'Day hire · ' + vt.hours + ' h'}</span></div>
+      ${vt.pick ? `<div>${ic('pin', 14)} <span><b>Pick-up:</b> ${esc(vt.pick)}</span></div>` : ''}${vt.drop ? `<div>${ic('pin', 14)} <span><b>Drop-off:</b> ${esc(vt.drop)}</span></div>` : ''}
+      <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div></div>
+    ${vt.note || msg ? `<div class="ofnote">${ic('chat', 14)} <span><b>Note:</b> ${esc(vt.note || msg)}</span></div>` : ''}`;
   return `<div class="offacts">
       <div>${ic('users', 14)} <span>${esc(c.name || '')}${pax ? ' · ' + esc(pax) : ''}</span>${telLink(c.phone)}</div>
       <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>
