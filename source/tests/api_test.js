@@ -2458,6 +2458,30 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const v4c = JSON.parse(JSON.stringify(DB.kv.find(k => k.key === 'catalog').value)), v4u = v4c.rentals.units.find(x => x.id === v4.id); v4u.active = true; delete v4u.state;
     const q4 = Pricing.rental(v4c, { type: 'rental', itemId: v4.id, start: '2027-02-01T07:00', trip: { kind: 'route', from: 'Odiongan', to: 'San Agustin Pier', ret: true, back: '12:00', pax: 3 } });
     assert(q4.total === 1510 && q4.trip.cost.hrs === 7 && !q4.trip.waitFee, 'a same-day return counts the driver\'s waiting hours instead of a waiting fee: ' + (q4.error || q4.total));
+    /* the customer books between any two addresses: priced from the road distance their app got, checked against the map points; the shop can then set every value */
+    { const cat9 = DB.kv.find(k => k.key === 'catalog').value, u9 = cat9.rentals.units.find(x => x.id === v4.id); u9.active = true; delete u9.state;
+      const day = ph(20), X = { lat: 12.45, lng: 122.05 }, PIER = { lat: 12.5687, lng: 122.1307 };
+      const vl = (trip) => ({ type: 'rental', itemId: v4.id, start: day + 'T07:00', trip: Object.assign({ kind: 'route', pax: 3, pick: 'Beside the chapel' }, trip) });
+      await fails('createBooking', { token: cust, kind: 'booking', agree: true, request: true, payMethod: 'pickup', payPlan: 'cash', lines: [vl({ from: 'Barangay X', to: 'San Agustin Pier', fromAt: X, toAt: PIER, km: 3, mins: 40 })] }, /could not work out the distance/);
+      const vb = await ok('createBooking', { token: cust, kind: 'booking', agree: true, request: true, payMethod: 'pickup', payPlan: 'cash', lines: [vl({ from: 'Barangay X', to: 'San Agustin Pier', fromAt: X, toAt: PIER, fromAddr: 'Barangay X, Calatrava', km: 22, mins: 40, src: 'google' })] });
+      const B9 = DB.bookings.map(x => x.data).find(x => x.ref === vb.refs[0]), t9 = B9.lines[0].trip;
+      assert(B9.status === 'Requested' && t9.fromAt.lat === 12.45 && t9.src === 'google' && t9.cost.km === 44 && B9.quote.total === 570 && !B9.licenseFile, 'any two addresses: 44 km there and back → 4.4 L × ₱60 = ₱264 + 2 h × ₱150 = ₱300 → ₱570; map points kept; no license');
+      const near = await ok('createBooking', { token: cust, kind: 'booking', agree: true, request: true, payMethod: 'pickup', payPlan: 'cash', lines: [Object.assign(vl({ from: 'Odiongan plaza', to: 'Pier', fromAt: { lat: 12.402, lng: 121.99 }, toAt: { lat: 12.569, lng: 122.13 }, km: 5, mins: 10 }), { start: ph(22) + 'T07:00' })] });
+      assert(DB.bookings.map(x => x.data).find(x => x.ref === near.refs[0]).quote.total === 910, 'addresses next to a saved trip use that trip\'s 38 km, not the distance sent: ₱910');
+      const shopTok = B.token;
+      await fails('mVanQuote', { token: cust, ref: B9.ref, km: 44, liters: 4.4, fuelPrice: 60, hrs: 2, driverHr: 150 }, /Not allowed/);
+      await fails('mVanQuote', Object.assign({ ref: B9.ref, km: 44, liters: 4.4, fuelPrice: 900, hrs: 2, driverHr: 150 }, B), /Fuel price/);
+      const n9 = MAILS.length; await ok('mVanQuote', Object.assign({ ref: B9.ref, km: 60, liters: 6, fuelPrice: 62.5, hrs: 3, driverHr: 150, extra: 100 }, B));
+      const E9 = DB.bookings.map(x => x.data).find(x => x.ref === B9.ref);
+      assert(E9.quote.total === 930 && E9.lines[0].trip.cost.edited && E9.lines[0].trip.cost.fuel === 375 && E9.payPlan === 'cash' && E9.dueNow === 0 && E9.fee > 0, 'the shop changes the values: 6 L × ₱62.50 = ₱375 + 3 h × ₱150 = ₱450 → ₱830 + ₱100 extra = ₱930');
+      assert(MAILS.slice(n9).some(m => m.to[0] === 'ana@mail.com' && /New price: P930 \(was P570\)/.test(m.text)), 'the customer is emailed the new price');
+      await ok('mVanQuote', Object.assign({ ref: B9.ref, km: 60, liters: 6, fuelPrice: 62.5, hrs: 3, driverHr: 150, extra: 0, total: 1000 }, B));
+      assert(DB.bookings.map(x => x.data).find(x => x.ref === B9.ref).quote.total === 1000, 'or sets the total itself: ₱1,000');
+      await ok('setStatus', { token: shopTok, ref: B9.ref, status: 'Awaiting Payment' });
+      await fails('mVanQuote', Object.assign({ ref: B9.ref, km: 60, liters: 6, fuelPrice: 62.5, hrs: 3, driverHr: 150 }, B), /before you approve/);
+      for (const r of [B9.ref, near.refs[0]]) { const x = DB.bookings.find(y => y.data.ref === r); if (x) x.data.status = 'Cancelled'; }   /* tidy up: later checks expect this shop to be new, with its van still in review */
+      u9.active = false; u9.state = 'review';
+    }
   }
   console.log('Setup wizard: Things to do → the real experience with tickets, departures and cancellation policy');
   { const E = 'ana@sibuyan.ph', up = async k => (await ok('applyUpload', { email: E, key: k, dataUrl: IMG })).upId, docs = {};

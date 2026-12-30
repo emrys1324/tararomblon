@@ -701,3 +701,29 @@ async function rhBlkStep(uid, bid, step) {
     <button class="btn full mt" id="bpGo">Mark paid</button></div>`);
   $('#bpGo').onclick = () => go({ amount: $('#bpA').value, method: $('#bpM').value });
 }
+
+/* ===== Van with driver: the shop sets the trip price before approving (every value can be changed) ===== */
+function openVanQuote(ref) {
+  const b = MP.bookings.find(x => x.ref === ref); if (!b) return; const l = b.lines[0], t = l.trip || {}, u = (CAT.rentals.units || []).find(x => x.id === l.itemId) || {}, c0 = Pricing.vanCalc(u) || {};
+  const c = t.cost || (() => { const km = 2 * (+t.km || 0), mins = Pricing.minutes(l.end) - Pricing.minutes(l.start); return { km, liters: c0.kmpl ? Math.round(km / c0.kmpl * 10) / 10 : 0, fuelPrice: c0.fuelPrice || 0, hrs: Math.max(1, Math.ceil(mins / 60)), driverHr: c0.driverHr || 0, extra: 0 }; })();
+  const extra0 = t.cost ? +t.cost.extra || 0 : (+l.extra || 0), num = (id, lab, v, step) => `<div class="field"><label for="${id}">${lab}</label><input id="${id}" type="number" min="0" step="${step || 1}" inputmode="decimal" value="${esc(v != null ? v : '')}"></div>`;
+  openSheet(`<div class="sbody"><h2>${ic('route', 22)} Trip price</h2><p class="meta">${esc((l.label || '').replace('Van with driver: ', ''))} · ${t.pax} passenger${t.pax > 1 ? 's' : ''} · #${esc(ref.split('-').pop())}</p>
+    <p class="hint">Change any value; the total follows. Or type the total you want. The customer is told the new price, and nothing is charged until you approve.</p>
+    <h4 class="mt">Fuel</h4><div class="pf3">${num('vqKm', 'Total distance (km, there and back)', c.km)}${num('vqL', 'Fuel used (liters)', c.liters, 0.1)}${num('vqFp', 'Fuel price per liter (₱)', c.fuelPrice, 0.01)}</div>
+    <p class="hint" id="vqKmpl"></p>
+    <h4 class="mt">Driver</h4><div class="row2">${num('vqH', 'Hours', c.hrs, 0.5)}${num('vqDh', 'Driver fee per hour (₱)', c.driverHr)}</div>
+    <h4 class="mt">Other</h4><div class="row2">${num('vqX', 'Extra charges (₱), e.g. early pick-up, tolls', extra0)}${num('vqT', 'Total (₱), leave empty to use the formula', t.cost && t.cost.edited && t.cost.total !== Math.ceil((t.cost.fuel + t.cost.driver) / 10) * 10 + (+t.cost.extra || 0) ? t.cost.total : '')}</div>
+    <div class="sum mt" id="vqSum"></div><div class="err" id="vqErr" role="alert"></div>
+    <div class="rowbtns"><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" id="vqGo">Save price</button></div></div>`);
+  const kmpl = c0.kmpl || (c.liters > 0 ? c.km / c.liters : 0);
+  $('#vqKmpl').textContent = kmpl ? 'Changing the distance updates the liters at ' + (Math.round(kmpl * 10) / 10) + ' km per liter.' : '';
+  const val = id => +$('#' + id).value || 0;
+  const sum = () => { const fuel = Math.round(val('vqL') * val('vqFp')), drv = Math.round(val('vqH') * val('vqDh')), auto = Math.ceil((fuel + drv) / 10) * 10 + val('vqX'), tot = val('vqT') > 0 ? val('vqT') : auto;
+    $('#vqSum').innerHTML = `<div class="l"><span>Fuel: ${val('vqL')} L × ${peso(val('vqFp'))}</span><span>${peso(fuel)}</span></div><div class="l"><span>Driver: ${val('vqH')} h × ${peso(val('vqDh'))}</span><span>${peso(drv)}</span></div>${val('vqX') ? `<div class="l"><span>Extra</span><span>${peso(val('vqX'))}</span></div>` : ''}${val('vqT') > 0 ? `<div class="l"><span>Formula</span><span>${peso(auto)}</span></div>` : ''}<div class="l t"><span>Total${val('vqT') > 0 ? ' (set by you)' : ''}</span><span>${peso(tot)}</span></div><div class="l"><span>Was</span><span>${peso(Rules.payable(b))}</span></div>`; };
+  $('#vqKm').oninput = () => { if (kmpl) $('#vqL').value = Math.round(val('vqKm') / kmpl * 10) / 10; sum(); };
+  ['vqL', 'vqFp', 'vqH', 'vqDh', 'vqX', 'vqT'].forEach(id => $('#' + id).oninput = sum); sum();
+  $('#vqGo').onclick = async () => { $('#vqErr').textContent = ''; loading(true, 'Saving…');
+    try { await api('mVanQuote', { token: MP.token, ref, km: val('vqKm'), liters: val('vqL'), fuelPrice: val('vqFp'), hrs: val('vqH'), driverHr: val('vqDh'), extra: val('vqX'), total: $('#vqT').value }); loading(false); closeSheet(); toast('Trip price saved. The customer has been told.'); if (typeof reload === 'function') await reload(true); render(); }
+    catch (x) { loading(false); $('#vqErr').textContent = x.message; } };
+}
+document.addEventListener('click', e => { const d = e.target.closest && e.target.closest('[data-vq]'); if (!d) return; e.stopPropagation(); openVanQuote(d.dataset.vq); });

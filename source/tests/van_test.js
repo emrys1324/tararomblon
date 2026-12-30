@@ -63,7 +63,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   await shot(c, '10-list');
   await c.locator('#ridesGrid .vanrow').click(); await c.waitForTimeout(900);
   ok(/Trip/.test(await c.locator('#sheet .rbsteps li.on').innerText()) && await c.locator('#sheet [data-vk]').count() === 3, 'step 1 is Trip, with Town to town / Round Tablas / Day hire');
-  await c.selectOption('#vnF', 'San Agustin Pier'); await c.waitForTimeout(200); await c.selectOption('#vnT', 'Odiongan'); await c.waitForTimeout(200);
+  /* From / To are address searches (the map search answers with fixed places on this machine) */
+  await c.evaluate(() => { window.freeSearch = async q => [{ name: 'San Agustin Pier', label: 'San Agustin, Romblon', lat: 12.5687, lng: 122.1307 }, { name: 'Odiongan', label: 'Odiongan, Romblon', lat: 12.4012, lng: 121.9889 }, { name: 'Calatrava', label: 'Calatrava, Romblon', lat: 12.6178, lng: 122.0711 }, { name: 'Looc Plaza', label: 'Looc, Romblon', lat: 12.2601, lng: 121.9925 }].filter(x => x.name.toLowerCase().includes(q.toLowerCase().slice(0, 4))); });
+  const cPlace = async (box, q) => { await c.fill(box + ' input', q); await c.waitForTimeout(700); await c.locator(box + ' [data-osm]').first().click(); await c.waitForTimeout(900); };
+  ok(/San Agustin Pier/.test(await c.innerText('#sheet .vanft')) && await c.locator('#vntoS').count() === 1 && await c.isDisabled('#vnNext'), 'From starts at the shop\'s pick-up point; To is an address search; no price until it is chosen');
+  ok(await c.locator('#sheet [data-vpick]').count() === 2, 'the shop\'s saved trips are quick picks');
+  await cPlace('#vntoS', 'Looc');
+  const lq = await c.evaluate(() => [VB.toPl && VB.toPl.name, VB.km, VB.src]);
+  ok(lq[0] === 'Looc Plaza' && lq[1] > 30 && lq[2] === 'estimate' && /Estimated distance\. The shop confirms the price/.test(await c.innerText('#vnSrc')), 'any address: Looc Plaza, ' + lq[1] + ' km estimated (no Google here); the shop confirms the price');
+  const lt = await c.evaluate(() => Pricing.rental(CAT, vanLine()).total), le = await c.evaluate(km => Pricing.vanCost({ van: { calc: { kmpl: 10, fuelPrice: 60, driverHr: 150 } } }, 2 * km, 2 * VB.mins).total, lq[1]);
+  ok(lt === le && (await c.innerText('#vnNextTot')).includes(lt.toLocaleString('en-PH')), 'its price comes from the formula: ₱' + lt);
+  await shot(c, '11a-trip-address');
+  await c.locator('#sheet [data-vpick="0"]').click(); await c.waitForTimeout(500);
+  ok(/A trip the shop offers/.test(await c.innerText('#vnSrc')), 'a quick pick uses the shop\'s saved trip');
   const d = await c.evaluate(() => addDays(today, 5)); await c.fill('#vnD', d); await c.dispatchEvent('#vnD', 'change'); await c.selectOption('#vnTm', '07:00'); await c.waitForTimeout(300);
   for (let i = 0; i < 6; i++) await c.click('#vnPp'); await c.waitForTimeout(200);
   ok(await c.innerText('#vnPn') === '8' && /₱910/.test(await c.innerText('#vnNextTot')) && /38 km/.test(await c.innerText('#vnInfo')) && /fuel 7.6 L ₱456 \+ driver 3 h ₱450/.test(await c.innerText('#vnInfo')), 'San Agustin Pier → Odiongan, 8 passengers: ₱910 whole van (fuel 7.6 L ₱456 + driver 3 h ₱450)');
@@ -80,7 +92,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   for (let i = 0; i < 6; i++) await c.click('#vnPm'); await c.waitForTimeout(200);
   await c.click('#vnNext'); await c.waitForTimeout(700);
   ok(/Details/.test(await c.locator('#sheet .rbsteps li.on').innerText()) && /no driver's license is needed/.test(await c.innerText('#sheet')), 'step 2: pick-up place; no driver\'s license needed');
-  await c.click('#vnNext2'); await c.waitForTimeout(300); ok(/where to pick you up/.test(await c.innerText('#vnErr2')), 'a pick-up place is required');
+  ok(/San Agustin Pier/.test(await c.inputValue('#vnPk')) && /Odiongan/.test(await c.inputValue('#vnDr')), 'pick-up and drop-off start from the searched places');
+  await c.fill('#vnPk', ''); await c.click('#vnNext2'); await c.waitForTimeout(300); ok(/where to pick you up/.test(await c.innerText('#vnErr2')), 'a pick-up place is required');
   await c.fill('#vnPk', 'San Agustin port, beside the ticket office'); await c.fill('#vnNt', '3 big bags'); await shot(c, '13-details');
   await c.click('#vnNext2'); await c.waitForTimeout(900);
   ok(/How do you want to pay/.test(await c.innerText('#sheet h2')) && /Cash to the driver/.test(await c.innerText('#sheet .rbplans')) && /Security deposit\s*none/.test(await c.innerText('#sheet .sum')), 'step 3: plans include "Cash to the driver"; no deposit');
@@ -89,6 +102,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   ok(/₱910 to the driver/.test(await c.innerText('#rqGoTot')), 'the bar: ₱910 to the driver');
   const sum = await c.innerText('#sheet .sum'); ok(/Fuel: 76 km, about 7.6 L × ₱60\s*₱456/.test(sum) && /Driver: 3 h × ₱150\s*₱450/.test(sum) && /Rounding\s*₱4/.test(sum) && /Total\s*₱910/.test(sum), 'the summary shows fuel, driver and the rounding to ₱910');
   await shot(c, '14-pay');
+  /* the shop and customer tabs share one demo store; sign in again on this tab before sending (as above) */
+  await c.evaluate(async e => { const r = await api('sendOtp', { email: e }), v = await api('verifyOtp', { email: e, code: r.demoCode, consent: true }); session.token = v.token; store('tr4_session', session); }, CUST);
   await c.check('#rqAgree'); await c.click('#rqGo'); await c.waitForTimeout(1500);
   ok(/Request sent/.test(await c.innerText('#sheet h2')), 'request sent' + (await c.locator('#rqErr').count() ? ' — ' + await c.innerText('#rqErr') : ''));
   const ref = (await c.innerText('#sheet .ref')).trim(); await shot(c, '15-sent');
@@ -103,20 +118,32 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   ok(/San Agustin Pier → Odiongan/.test(card) && /8 passengers/.test(card) && /Pick-up: San Agustin port/.test(card) && /3 big bags/.test(card), 'the request shows the route, passengers, pick-up place and note');
   ok(/Cash to the driver/.test(card), 'and that the customer pays the driver');
   await m.evaluate(() => window.scrollTo(0, 0)); await shot(m, '20-shop-request', true);
+  ok(/fuel 7.6 L × ₱60 = ₱456 · driver 3 h × ₱150 = ₱450/.test(card), 'the request shows how the price was worked out');
+  await m.evaluate(r => { const el = [...document.querySelectorAll('.rreq')].find(x => x.innerText.includes(r.split('-').pop())); el.querySelector('[data-vq]').click(); }, ref); await m.waitForTimeout(600);
+  ok(await m.inputValue('#vqKm') === '76' && await m.inputValue('#vqL') === '7.6' && await m.inputValue('#vqH') === '3', 'Edit trip price: every value can be changed (76 km, 7.6 L, 3 h ...)');
+  await m.fill('#vqKm', '90'); await m.dispatchEvent('#vqKm', 'input'); ok(await m.inputValue('#vqL') === '9', 'changing the distance updates the liters (90 km ÷ 10 = 9 L)');
+  await m.fill('#vqH', '4'); await m.dispatchEvent('#vqH', 'input'); await m.waitForTimeout(200);
+  ok(/Total\s*₱1,140/.test(await m.innerText('#vqSum')), 'the total follows: 9 L × ₱60 = ₱540 + 4 h × ₱150 = ₱600 → ₱1,140');
+  await m.fill('#vqT', '1100'); await m.dispatchEvent('#vqT', 'input'); ok(/Total \(set by you\)\s*₱1,100/.test(await m.innerText('#vqSum')), 'or the shop types the total: ₱1,100');
+  await shot(m, '21-shop-edit-price'); await m.click('#vqGo'); await m.waitForTimeout(1500);
+  const eb = await m.evaluate(r => (DemoStore.load(), Object.values(DemoStore.d.tables.bookings).find(b => b.ref === r)), ref);
+  ok(eb.quote.total === 1100 && eb.lines[0].trip.cost.edited && eb.lines[0].trip.cost.km === 90 && eb.lines[0].trip.cost.hrs === 4 && eb.status === 'Requested', 'saved: ₱1,100 with 90 km and 4 h; still a request');
+  const ev0 = await c.evaluate(r => (DemoStore.load(), Object.values(DemoStore.d.tables.events || {}).filter(e => e.ref === r && (e.aud || []).includes('cust:ana.reyes@email.demo')).map(e => e.text)), ref);
+  ok(ev0.some(t => /updated your van trip price to P1100 \(was P910\)/.test(t)), 'the customer is told the new price');
   await m.evaluate(r => { const el = [...document.querySelectorAll('.rreq, .lcard, .ocard')].find(x => x.innerText.includes(r.split('-').pop())); [...el.querySelectorAll('button')].find(x => /Approve request/.test(x.textContent)).click(); }, ref); await m.waitForTimeout(500);
   await m.evaluate(() => { const y = document.getElementById('ssGo'); if (y) y.click(); }); await m.waitForTimeout(1200);
   const ap = await m.evaluate(r => (DemoStore.load(), Object.values(DemoStore.d.tables.bookings).find(b => b.ref === r)), ref);
   ok(ap.status === 'Awaiting Payment' && !ap.payDeadline, 'approved; no 1-hour cash deadline (the driver collects on the day)');
   const ev = await c.evaluate(r => (DemoStore.load(), Object.values(DemoStore.d.tables.events || {}).filter(e => e.ref === r && (e.aud || []).includes('cust:ana.reyes@email.demo')).map(e => e.text)), ref);
-  ok(ev.some(t => /approved your van trip \(San Agustin Pier to Odiongan\)\. Pay P910 cash to the driver before the trip starts\./.test(t)) && !ev.some(t => /within 1 hour/.test(t)), 'the customer is told: approved, pay the driver before the trip starts');
+  ok(ev.some(t => /approved your van trip \(San Agustin Pier to Odiongan\)\. Pay P1100 cash to the driver before the trip starts\./.test(t)) && !ev.some(t => /within 1 hour/.test(t)), 'the customer is told: approved, pay the driver before the trip starts');
   const steps = [];
   for (let i = 0; i < 4; i++) {
     const b0 = await m.evaluate(r => (DemoStore.load(), Object.values(DemoStore.d.tables.bookings).find(b => b.ref === r)), ref);
     const lab = await m.evaluate(b0 => { const h = statusActions(b0, { role: 'manager', bizId: b0.bizId, email: 'x' }); const d = document.createElement('div'); d.innerHTML = h; const x = d.querySelector('.btn.sbtn:not(.ghost)'); return x ? x.textContent.trim() + '|' + x.dataset.st : ''; }, b0);
     if (!lab) break; steps.push(lab.split('|')[0]);
-    await m.evaluate(async ([r, st]) => { const t = JSON.parse(localStorage.getItem('tr5_staff_merchant')).token; await api('setStatus', Object.assign({ token: t, ref: r, status: st }, st === 'Payment Collected' ? { amount: 910 } : {})); }, [ref, lab.split('|')[1]]);   /* the shop enters the cash the driver collected */
+    await m.evaluate(async ([r, st]) => { const t = JSON.parse(localStorage.getItem('tr5_staff_merchant')).token; await api('setStatus', Object.assign({ token: t, ref: r, status: st }, st === 'Payment Collected' ? { amount: 1100 } : {})); }, [ref, lab.split('|')[1]]);   /* the shop enters the cash the driver collected */
   }
-  ok(/Driver received cash · ₱910/.test(steps[0] || '') && /Trip started/.test(steps.join()) && /Trip finished/.test(steps.join()), 'the shop\'s steps: ' + steps.join(' → '));
+  ok(/Driver received cash · ₱1,100/.test(steps[0] || '') && /Trip started/.test(steps.join()) && /Trip finished/.test(steps.join()), 'the shop\'s steps: ' + steps.join(' → '));
   console.log('Self-drive still works');
   const scooter = await c.evaluate(async () => { const s0 = store('tr4_session'); try { await api('createBooking', { token: s0.token, kind: 'booking', lines: [{ type: 'rental', itemId: 'pcx', start: addDays(today, 9) + 'T09:00', end: addDays(today, 10) + 'T09:00', helmets: 1 }], request: true, agree: true, payMethod: 'online', payPlan: 'partial', rentalTerms: { at: new Date().toISOString(), text: 'T' } }); return 'sent'; } catch (e) { return e.message; } });
   ok(/driver's license/.test(scooter), 'a scooter request still needs the driver\'s license');

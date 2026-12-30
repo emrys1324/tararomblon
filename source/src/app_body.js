@@ -518,19 +518,33 @@ function vanRow(u, showShop) {
     <span class="vp"><b>from ${peso(Pricing.vanFrom(u))}</b> per trip<span class="link">See trips →</span></span></div></button>`;
 }
 let VB = null;
-const vanLine = () => ({ type: 'rental', itemId: VB.id, start: VB.date + 'T' + VB.time, trip: { kind: VB.kind, from: VB.from, to: VB.to, ret: VB.ret, back: VB.back, pax: VB.pax, pick: VB.pick, drop: VB.drop, note: VB.note } });
+/* with trip costs set, From and To are any addresses (Google search); the road distance comes from Google Maps */
+const vanAddr = u => !!Pricing.vanCalc(u);
+const vanLine = () => { const base = { kind: VB.kind, ret: VB.ret, back: VB.back, pax: VB.pax, pick: VB.pick, drop: VB.drop, note: VB.note };
+  if (VB.addr && VB.kind === 'route') Object.assign(base, { from: placeShort(VB.fromPl), to: placeShort(VB.toPl), fromAddr: (VB.fromPl || {}).address || '', toAddr: (VB.toPl || {}).address || '', fromAt: VB.fromPl ? { lat: VB.fromPl.lat, lng: VB.fromPl.lng } : null, toAt: VB.toPl ? { lat: VB.toPl.lat, lng: VB.toPl.lng } : null, km: VB.km, mins: VB.mins, src: VB.src });
+  else Object.assign(base, { from: VB.from, to: VB.to });
+  return { type: 'rental', itemId: VB.id, start: VB.date + 'T' + VB.time, trip: base }; };
 const vanPlaces = u => [...new Set(((u.van || {}).routes || []).flatMap(r => [r.from, r.to]))];
 const vanDests = (u, from) => ((u.van || {}).routes || []).filter(r => r.from === from || r.to === from).map(r => r.from === from ? r.to : r.from);
 function openVan(id) {
   const u = CAT.rentals.units.find(x => x.id === id), K = vanKinds(u), v = u.van || {};
-  if (!VB || VB.id !== id) { const pl = vanPlaces(u), from = pl.includes(S.town) ? S.town : pl[0] || ''; VB = { id, kind: K[0] ? K[0][0] : 'route', from, to: vanDests(u, from)[0] || '', ret: false, back: '15:00', date: addDays(today, 1), time: '07:00', pax: 2, pick: '', drop: '', note: '' }; }
+  if (!VB || VB.id !== id) { const pl = vanPlaces(u), from = pl.includes(S.town) ? S.town : pl[0] || '', r0 = (v.routes || []).find(r => r.fromAt);
+    VB = { id, kind: K[0] ? K[0][0] : 'route', from, to: vanDests(u, from)[0] || '', ret: false, back: '15:00', date: addDays(today, 1), time: '07:00', pax: 2, pick: '', drop: '', note: '',
+      addr: vanAddr(u), fromPl: r0 ? Object.assign({ name: r0.from, address: '' }, r0.fromAt) : null, toPl: null, km: 0, mins: 0, src: '' }; }
+  VB.addr = vanAddr(u);
   GA.ev('view_item', gaItem('van', id, u.name, Pricing.vanFrom(u))); GA.ev('booking_step', { kind: 'van', step: 1, step_name: 'trip' });
   const tOpts = (sel, from) => TIMES.filter(t => !from || t >= from).map(t => `<option value="${t}" ${t === sel ? 'selected' : ''}>${fmtT(t)}</option>`).join('');
   const body = () => {
     const pl = vanPlaces(u), ds = vanDests(u, VB.from);
     if (!ds.includes(VB.to)) VB.to = ds[0] || '';
-    const r = Pricing.vanRoute(u, VB.from, VB.to);
-    const trip = VB.kind === 'route' ? `<div class="vanft"><label class="vrow"><span class="dot"></span><span><small>From</small><select id="vnF" aria-label="From">${pl.map(p => `<option ${p === VB.from ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></span><button type="button" class="vswap" id="vnSw" aria-label="Swap From and To">${ic('swap', 18)}</button></label>
+    const r = VB.addr ? (VB.fromPl && VB.toPl ? Pricing.vanNear(u, VB.fromPl, VB.toPl) || { one: 0 } : null) : Pricing.vanRoute(u, VB.from, VB.to);
+    const end = (k, label) => { const pl = VB[k + 'Pl']; return `<div class="vrow"><span class="dot ${k === 'to' ? 'to' : ''}"></span><span class="vaddr"><small>${label}</small>${pl ? `<b>${esc(placeShort(pl))}</b>${pl.address ? `<em>${esc(pl.address)}</em>` : ''}` : `<span id="vn${k}S" class="obplace"></span>`}</span>${pl ? `<button type="button" class="link" data-vch="${k}">${ct('btn.change')}</button>` : ''}${k === 'from' ? `<button type="button" class="vswap" id="vnSw" aria-label="Swap From and To">${ic('swap', 18)}</button>` : ''}</div>`; };
+    const picks = (v.routes || []).filter(r => r.fromAt && r.toAt).slice(0, 6);
+    const trip = VB.kind === 'route' && VB.addr ? `<div class="vanft">${end('from', 'From (pick-up)')}${end('to', 'To (drop-off)')}</div>
+      ${picks.length ? `<div class="vpicks"><span class="meta">Popular:</span>${picks.map((r, i) => `<button type="button" class="chip sm" data-vpick="${i}">${esc(r.from)} → ${esc(r.to)}</button>`).join('')}</div>` : ''}
+      <p class="hint" id="vnSrc">${VB.src === 'google' ? ic('route', 13) + ' Road distance and time from Google Maps.' : VB.src === 'estimate' ? ic('info', 13) + ' Estimated distance. The shop confirms the price when they approve.' : VB.src === 'saved' ? ic('check', 13) + ' A trip the shop offers.' : ''}</p>
+      <div class="vway" role="radiogroup" aria-label="One way or return"><button type="button" role="radio" aria-checked="${!VB.ret}" class="${VB.ret ? '' : 'on'}" data-vret="0">One way</button><button type="button" role="radio" aria-checked="${VB.ret}" class="${VB.ret ? 'on' : ''}" data-vret="1">Return, same day</button></div>`
+      : VB.kind === 'route' ? `<div class="vanft"><label class="vrow"><span class="dot"></span><span><small>From</small><select id="vnF" aria-label="From">${pl.map(p => `<option ${p === VB.from ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></span><button type="button" class="vswap" id="vnSw" aria-label="Swap From and To">${ic('swap', 18)}</button></label>
         <label class="vrow"><span class="dot to"></span><span><small>To</small><select id="vnT" aria-label="To">${ds.map(p => `<option ${p === VB.to ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></span></label></div>
       <div class="vway" role="radiogroup" aria-label="One way or return"><button type="button" role="radio" aria-checked="${!VB.ret}" class="${VB.ret ? '' : 'on'}" data-vret="0">One way</button><button type="button" role="radio" aria-checked="${VB.ret}" class="${VB.ret ? 'on' : ''}" data-vret="1">Return, same day</button></div>`
       : VB.kind === 'tour' ? `<p class="meta mt">Starts and ends in <b>${esc(v.tour.start || u.town || '')}</b> · ${+v.tour.hours || 9} hours included${(v.fees || {}).overtimeHr ? ' · overtime ' + peso(v.fees.overtimeHr) + '/hour' : ''}</p>${(v.tour.stops || []).length ? `<ol class="vstops">${v.tour.stops.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="hint">Stops set by the shop.</p>` : ''}`
@@ -546,9 +560,19 @@ function openVan(id) {
       ${rbFoot('', '', 'vnNext', ct('btn.continue'))}</div>`;
   };
   const draw = (keep) => { if (keep) { const sh = $('#sheet'); sh.innerHTML = sh.querySelector('.shbar').outerHTML + body(); } else openSheet(body()); wire(); calc(); };
+  const picks0 = (v.routes || []).filter(r => r.fromAt && r.toAt).slice(0, 6);
   const wire = () => {
     $('#sheet').querySelectorAll('[data-vk]').forEach(b => b.onclick = () => { VB.kind = b.dataset.vk; draw(true); });
     $('#sheet').querySelectorAll('[data-vret]').forEach(b => b.onclick = () => { VB.ret = b.dataset.vret === '1'; draw(true); });
+    /* address mode: Google search for From / To, the shop's saved trips as quick picks, then the road distance */
+    const both = async () => { if (!(VB.fromPl && VB.toPl)) return calc(); const near = Pricing.vanNear(u, VB.fromPl, VB.toPl); if (near) { VB.km = near.km; VB.mins = near.mins; VB.src = 'saved'; return draw(true); }
+      VB.km = 0; VB.src = ''; $('#vnInfo').innerHTML = `<span>${ic('route', 14)} Working out the distance…</span>`; $('#vnNext').disabled = true;
+      const t = await roadTrip(VB.fromPl, VB.toPl); if (t) { VB.km = t.km; VB.mins = t.mins; VB.src = t.src; } draw(true); };
+    ['from', 'to'].forEach(k => { const box = $('#vn' + k + 'S'); if (!box) return; const z = bizRec(u.bizId) || {};
+      placeSearch(box.id, { placeholder: k === 'from' ? 'Search the pick-up address' : 'Search where to', near: VB.fromPl || z.rentalPickupAt || { lat: 12.45, lng: 122.05 }, onPick: v2 => { VB[k + 'Pl'] = v2; VB.pick = ''; VB.drop = ''; draw(true); both(); } }); });
+    $('#sheet').querySelectorAll('[data-vch]').forEach(b => b.onclick = () => { VB[b.dataset.vch + 'Pl'] = null; VB.km = 0; VB.src = ''; draw(true); });
+    $('#sheet').querySelectorAll('[data-vpick]').forEach(b => b.onclick = () => { const r = picks0[+b.dataset.vpick]; VB.fromPl = Object.assign({ name: r.from, address: '' }, r.fromAt); VB.toPl = Object.assign({ name: r.to, address: '' }, r.toAt); VB.km = r.km; VB.mins = r.mins; VB.src = 'saved'; draw(true); });
+    if (VB.addr && $('#vnSw')) $('#vnSw').onclick = () => { [VB.fromPl, VB.toPl] = [VB.toPl, VB.fromPl]; draw(true); };
     if ($('#vnF')) { $('#vnF').onchange = () => { VB.from = $('#vnF').value; draw(true); }; $('#vnT').onchange = () => { VB.to = $('#vnT').value; calc(); }; $('#vnSw').onclick = () => { if (vanDests(u, VB.to).includes(VB.from)) { [VB.from, VB.to] = [VB.to, VB.from]; draw(true); } }; }
     $('#vnD').onchange = () => { VB.date = $('#vnD').value; calc(); }; $('#vnTm').onchange = () => { VB.time = $('#vnTm').value; if (VB.back < VB.time) VB.back = VB.time; draw(true); };
     if ($('#vnBk')) $('#vnBk').onchange = () => { VB.back = $('#vnBk').value; calc(); };
@@ -557,6 +581,8 @@ function openVan(id) {
   };
   const calc = () => {
     $('#vnPn').textContent = VB.pax; $('#vnPm').disabled = VB.pax <= 1; $('#vnPp').disabled = VB.pax >= (+u.seats || 14);
+    if (VB.addr && VB.kind === 'route' && !(VB.fromPl && VB.toPl && VB.km)) { $('#vnErr').textContent = ''; $('#vnNext').disabled = true; $('#vnAvail').innerHTML = ''; $('#vnNextTot').textContent = ''; $('#vnNextSub').textContent = !VB.fromPl ? 'Search the pick-up address' : 'Search where to';
+      if (!/Working out/.test($('#vnInfo').innerHTML)) $('#vnInfo').innerHTML = ''; return; }
     const q = Pricing.rental(CAT, vanLine()); const taken = !q.error && !Avail.ride(u.id, q.start, q.end).free;
     $('#vnErr').textContent = q.error || ''; $('#vnNext').disabled = !!q.error || taken;
     const t = q.trip || {};
@@ -570,6 +596,7 @@ function openVan(id) {
 function vanDetails(u) {
   GA.ev('booking_step', { kind: 'van', step: 2, step_name: 'details' });
   const q = Pricing.rental(CAT, vanLine()), t = q.trip || {};
+  if (VB.addr && VB.kind === 'route') { if (!VB.pick && VB.fromPl) VB.pick = [placeShort(VB.fromPl), VB.fromPl.address].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', ').slice(0, 200); if (!VB.drop && VB.toPl) VB.drop = [placeShort(VB.toPl), VB.toPl.address].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', ').slice(0, 200); }
   if (!VB.drop && t.to) VB.drop = t.to;
   openSheet(`<div class="sbody">${rbSteps(2, ct('step.trip'))}<h2>${esc(q.label.replace('Van with driver: ', ''))}</h2>
     <button type="button" class="dsum mt" id="vnChg">${ic('cal', 20)}<span><b>${esc(fmtD(VB.date).replace(/, \\d{4}$/, ''))} · ${esc(fmtT(VB.time))}</b><span class="meta">${VB.kind === 'route' ? (VB.ret ? 'Return, back pick-up ' + fmtT(VB.back) : 'One way') : VB.kind === 'tour' ? 'Island tour' : 'Day hire'} · ${VB.pax} passenger${VB.pax > 1 ? 's' : ''}</span></span><span class="link">${ct('btn.change')}</span></button>

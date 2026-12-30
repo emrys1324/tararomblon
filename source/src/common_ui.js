@@ -1,6 +1,7 @@
 
 /* ================= ICONS (SVG, no emojis) ================= */
 const ICONS = {
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   car: '<path d="M5 17h14M5 17v2M19 17v2M3 13l2-6h14l2 6v4H3z"/><circle cx="7.5" cy="14.5" r="1"/><circle cx="16.5" cy="14.5" r="1"/>',
   route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>', swap: '<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>',
   minus: '<path d="M5 12h14"/>',
@@ -122,8 +123,10 @@ function bookFactsHtml(b) {
       <div>${ic('users', 14)} <span>${esc(c.name || '')} · ${vt.pax} passenger${vt.pax > 1 ? 's' : ''}</span>${telLink(c.phone)}</div>
       <div>${ic('route', 14)} <span>${vt.kind === 'route' ? esc(vt.from) + (vt.ret ? ' ⇄ ' : ' → ') + esc(vt.to) + (vt.ret ? ' · back at ' + esc(fmtT(vt.back)) : ' · one way') : vt.kind === 'tour' ? 'Round Tablas Island tour · ' + vt.hours + ' h' : 'Day hire · ' + vt.hours + ' h'}</span></div>
       ${vt.pick ? `<div>${ic('pin', 14)} <span><b>Pick-up:</b> ${esc(vt.pick)}</span></div>` : ''}${vt.drop ? `<div>${ic('pin', 14)} <span><b>Drop-off:</b> ${esc(vt.drop)}</span></div>` : ''}
+      ${vt.cost ? `<div>${ic('route', 14)} <span>${vt.cost.km} km · fuel ${vt.cost.liters} L × ${peso(vt.cost.fuelPrice)} = ${peso(vt.cost.fuel)} · driver ${vt.cost.hrs} h × ${peso(vt.cost.driverHr)} = ${peso(vt.cost.driver)}${vt.cost.extra ? ' · extra ' + peso(vt.cost.extra) : ''}${vt.cost.edited ? ' · <b>set by you</b>' : vt.src === 'estimate' ? ' · <b>estimated distance: check it</b>' : vt.src === 'google' ? ' · Google road distance' : ''}</span></div>` : ''}
       <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div></div>
-    ${vt.note || msg ? `<div class="ofnote">${ic('chat', 14)} <span><b>Note:</b> ${esc(vt.note || msg)}</span></div>` : ''}`;
+    ${vt.note || msg ? `<div class="ofnote">${ic('chat', 14)} <span><b>Note:</b> ${esc(vt.note || msg)}</span></div>` : ''}
+    ${b.status === 'Requested' && typeof openVanQuote === 'function' ? `<button type="button" class="btn ghost full vqbtn" data-vq="${esc(b.ref)}">${ic('edit', 15)} Edit trip price</button>` : ''}`;
   return `<div class="offacts">
       <div>${ic('users', 14)} <span>${esc(c.name || '')}${pax ? ' · ' + esc(pax) : ''}</span>${telLink(c.phone)}</div>
       <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>

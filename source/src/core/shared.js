@@ -1074,6 +1074,27 @@
     var mrch = p.portal === 'merchant' && riderMerchant(s), t = mrch ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: mrch ? pubMerchant(s) : pubStaff(s) };
   };
   A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: isMerchantSess(who.rec, p.token) ? pubMerchant(who.rec) : pubStaff(who.rec) }; };
+  /* van with driver: before approving, the shop can set every number of the trip price (distance, fuel, driver hours, rates, extras) or the total itself */
+  A.mVanQuote = async function (p) {
+    var who = await auth(p.token, 'manager'), b = await getB(p.ref), cat = await catalog();
+    if (!b || b.bizId !== who.bizId || !Rules.vanTrip(b)) err('Booking not found.');
+    if (b.status !== 'Requested') err('The price can only be changed before you approve the request.');
+    var n = function (x, lo, hi, what) { var v = Math.round(+x * 100) / 100; if (!(v >= lo && v <= hi)) err(what); return v; };
+    var km = n(p.km, 0, 2000, 'Distance: enter 0 to 2,000 km.'), liters = n(p.liters, 0, 500, 'Fuel: enter 0 to 500 liters.'), fp = n(p.fuelPrice, 0, 300, 'Fuel price: enter ₱0 to ₱300 per liter.');
+    var hrs = n(p.hrs, 0, 48, 'Driver hours: enter 0 to 48.'), dh = n(p.driverHr, 0, 5000, 'Driver fee: enter ₱0 to ₱5,000 per hour.'), extra = n(p.extra || 0, 0, 100000, 'Extra charges: enter ₱0 to ₱100,000.');
+    var fuel = Math.round(liters * fp), driver = Math.round(hrs * dh), auto = Math.ceil((fuel + driver) / 10) * 10 + extra;
+    var total = p.total !== '' && p.total != null && +p.total > 0 ? n(p.total, 100, 500000, 'Total: enter ₱100 to ₱500,000.') : auto; if (!(total >= 100)) err('The total must be at least ₱100.');
+    var was = Rules.payable(b), set = function (l) { if (!l || !l.trip) return; l.trip.cost = { km: km, liters: liters, fuelPrice: fp, fuel: fuel, hrs: hrs, driverHr: dh, driver: driver, extra: extra, total: total, edited: true, by: who.name || '', at: now() };
+      l.trip.early = 0; l.trip.waitFee = 0; l.base = Rules.r2(total - extra); l.extra = extra; l.listTotal = total; l.total = total; l.promoPct = 0; };
+    set(b.lines[0]); if (b.quote && b.quote.lines) set(b.quote.lines[0]); b.quote.total = total;
+    var z = biz(cat, b.bizId), pl = Rules.rentalPlans(z, Rules.payable(b), 0, cat).filter(function (x) { return x.id === b.payPlan; })[0] || Rules.rentalPlans(z, Rules.payable(b), 0, cat)[0];
+    b.dueNow = pl.now; b.quote.dueNow = pl.now; b.quote.balance = Rules.r2(Rules.payable(b) - pl.now); b.fee = Rules.feeFor(z, Rules.gross(b));
+    (b.history = b.history || []).push({ at: now(), status: b.status, by: who.name || who.email, note: 'Trip price set to P' + Rules.payable(b) + ' (was P' + was + ')' }); b.updated = now();
+    await env.db.put(T.book, b);
+    if (Rules.payable(b) !== was) await event('request', b.ref + ': ' + bizName(cat, b.bizId) + ' updated your van trip price to P' + Rules.payable(b) + ' (was P' + was + '). Nothing is charged until they approve.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+      'Trip price updated - ' + b.ref, bizName(cat, b.bizId) + ' updated the price of your van trip.\n\n' + summary(b) + '\n\nNew price: P' + Rules.payable(b) + ' (was P' + was + '). Nothing is charged until they approve your request.', '');
+    return { booking: strip(b) };
+  };
   A.setStatus = async function (p) {
     var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.');
     /* Things to do: answering a private tour request needs the "approve" permission of the staff member's job */

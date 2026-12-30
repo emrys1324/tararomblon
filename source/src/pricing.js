@@ -146,6 +146,14 @@ var Pricing = {
     var r = ((u.van || {}).routes || []).filter(function (x) { return (x.from === from && x.to === to) || (x.from === to && x.to === from); })[0];
     return r || null;
   },
+  /* straight-line km between two map points */
+  lineKm: function (a, b) { var R = 6371, r = function (x) { return x * Math.PI / 180; }, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), h = Math.pow(Math.sin(dLa / 2), 2) + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.pow(Math.sin(dLo / 2), 2); return 2 * R * Math.asin(Math.sqrt(h)); },
+  geoOk: function (g) { return !!g && isFinite(+g.lat) && isFinite(+g.lng) && +g.lat > 11.5 && +g.lat < 13.2 && +g.lng > 121.6 && +g.lng < 122.9; },
+  /* a saved trip whose ends are within 1.5 km of the two picked places (either way round), else null */
+  vanNear: function (u, a, b) {
+    var near = function (x, y) { return x && y && Pricing.lineKm(x, y) <= 1.5; };
+    return ((u.van || {}).routes || []).filter(function (r) { return (near(r.fromAt, a) && near(r.toAt, b)) || (near(r.fromAt, b) && near(r.toAt, a)); })[0] || null;
+  },
   vanRetPrice: function (r) { return +r.ret > 0 ? +r.ret : Math.round(+r.one * 1.6 / 100) * 100; },
   /* the shop's cost settings: km per liter, fuel price per liter, driver fee per hour (all set → trips are priced from them) */
   vanCalc: function (u) { var c = ((u && u.van) || {}).calc || {}; return +c.kmpl > 0 && +c.fuelPrice > 0 && +c.driverHr >= 0 ? { kmpl: +c.kmpl, fuelPrice: +c.fuelPrice, driverHr: +c.driverHr } : null; },
@@ -170,7 +178,20 @@ var Pricing = {
     var start = Pricing.minutes(l.start), endM, base, label, info = { kind: kind, pax: pax };
     var addMin = function (m) { return new Date(m * 60000).toISOString().slice(0, 16); };   /* back to YYYY-MM-DDTHH:MM (minutes() counts from 1970, as UTC) */
     if (kind === 'route') {
-      var r = Pricing.vanRoute(u, t.from, t.to); if (!r) return { error: 'Choose a trip the shop offers.' };
+      var r, custom = Pricing.geoOk(t.fromAt) && Pricing.geoOk(t.toAt);
+      if (custom) {   /* any two addresses the customer searched: a saved trip close to both ends, else the road distance their app got from Google Maps */
+        r = Pricing.vanNear(u, t.fromAt, t.toAt);
+        if (!r) {
+          if (!Pricing.vanCalc(u)) return { error: 'This van only does the trips the shop lists. Pick one of them.' };
+          var line = Pricing.lineKm(t.fromAt, t.toAt), ck = Math.round(+t.km), cm = Math.round(+t.mins);
+          if (line < 0.3) return { error: 'Pick-up and drop-off are the same place.' };
+          if (!(ck >= line * 0.95 && ck <= line * 4 + 10 && cm >= 5 && cm <= 600)) return { error: 'We could not work out the distance. Pick the places again.' };
+          r = { km: ck, mins: cm, one: 0, ret: 0 }; info.src = t.src === 'google' ? 'google' : 'estimate';
+        }
+        info.fromAt = { lat: +(+t.fromAt.lat).toFixed(6), lng: +(+t.fromAt.lng).toFixed(6) }; info.toAt = { lat: +(+t.toAt.lat).toFixed(6), lng: +(+t.toAt.lng).toFixed(6) };
+        t = Object.assign({}, t, { from: String(t.from || 'Pick-up').slice(0, 60), to: String(t.to || 'Drop-off').slice(0, 60) });
+        ['fromAddr', 'toAddr'].forEach(function (k) { if (t[k]) info[k] = String(t[k]).slice(0, 160); });
+      } else { r = Pricing.vanRoute(u, t.from, t.to); if (!r) return { error: 'Choose a trip the shop offers.' }; }
       var mins = Math.max(5, +r.mins || 60); info.from = t.from; info.to = t.to; info.km = +r.km || 0; info.mins = mins; info.ret = !!t.ret;
       if (t.ret) {
         if (!/^\d{2}:\d{2}$/.test(String(t.back || ''))) return { error: 'Choose when to pick you up for the trip back.' };
