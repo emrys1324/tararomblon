@@ -608,6 +608,18 @@ function queueHtml() { const Q = Object.assign({}, AD.queues || {}, { msgs: unre
   return !AD.queues ? '<p class="meta">Checking…</p>' : it.length ? `<div class="chk">${it.map(x => `<div class="chkrow"><span class="qn">${Q[x[0]]}</span><div><b>${x[1]}</b></div><button class="btn sm" onclick="setTab('${x[2]}')">Review</button></div>`).join('')}</div>` : '<p class="meta">Nothing waiting. All caught up.</p>'; }
 const queueTotal = () => { const Q = Object.assign({}, AD.queues || {}, { msgs: unreadMsgs() }); return QITEMS.reduce((t, x) => t + (+Q[x[0]] || 0), 0); };
 async function loadQueues() { try { const r = await api('adminSetup', { token: ADM.token }); AD.queues = r.queues; AD.checks = r.checks; } catch (x) { } }
+/* Super Admin → Setup: HitPay payment methods (read only) */
+const PM_STATUS = { enabled: ['ok', 'Enabled: customers can pay with it'], pending_approval: ['warn', 'Waiting for HitPay to approve it'], requires_information: ['warn', 'HitPay needs more information from you'], disabled: ['no', 'Turned off in HitPay'], rejected: ['no', 'Rejected by HitPay'], 'not on this account': ['no', 'Not on your HitPay account'], unknown: ['warn', 'Status not given by HitPay'] };
+async function checkPayMethods() {
+  const box = $('#pmList'); if (!box) return; box.innerHTML = '<p class="meta">Asking HitPay…</p>';
+  let r; try { r = await api('adminPayMethods', { token: ADM.token }); } catch (x) { box.innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const row = m => { const st = PM_STATUS[m.status] || ['warn', m.status]; return `<div class="pmrow ${st[0]}"><span class="pmdot"></span><div><b>${esc(m.name)}</b> <small class="meta">${esc(m.code)}</small><div class="meta">${esc(st[1])}${m.asked ? '' : ' · not offered at checkout'}</div></div>${m.asked ? '<span class="pmtag">Offered at checkout</span>' : ''}</div>`; };
+  const asked = r.methods.filter(m => m.asked), off = asked.filter(m => m.status !== 'enabled'), qr = r.methods.find(m => m.code === 'qrph_netbank');
+  box.innerHTML = `${r.sandbox ? `<div class="note warn">${ic('info', 16)} <span><b>Test mode (sandbox).</b> This is HitPay's test account, so payments are test payments and the methods may differ from your live account. To take real payments, set HITPAY_SANDBOX to false in Vercel → Settings → Environment Variables, then redeploy.</span></div>` : `<div class="note ok">${ic('check', 16)} <span><b>Live mode.</b> Real payments.</span></div>`}
+    ${qr && qr.status !== 'enabled' ? `<div class="note warn mt">${ic('info', 16)} <span><b>QR Ph is not available yet:</b> ${esc((PM_STATUS[qr.status] || ['', qr.status])[1])}. Ask HitPay support to enable QR Ph (InstaPay) on your account.</span></div>` : ''}
+    ${off.length ? `<p class="hint mt">${off.length} of ${asked.length} methods offered at checkout cannot take payments now; HitPay leaves them off the payment page.</p>` : `<p class="hint mt">All ${asked.length} methods offered at checkout can take payments.</p>`}
+    <div class="pmlist">${r.methods.map(row).join('')}</div><p class="hint">Checked ${esc(new Date(r.checked).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }))}.</p>`;
+}
 async function loadSetup() {
   let r; try { r = await api('adminSetup', { token: ADM.token }); } catch (x) { if ($('#setupList')) $('#setupList').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
   const go = t => t ? (t.startsWith('settings:') ? `AD.sset='${t.slice(9)}';vSettings()` : `setTab('${t}')`) : '';
@@ -665,6 +677,8 @@ function vSettings() {
   const st = ADM.draft.settings = Object.assign({}, DEFAULT_SETTINGS, ADM.draft.settings || {}); st.email = Object.assign({}, DEFAULT_SETTINGS.email, st.email || {}); st.delivery = Pricing.deliveryRule({ settings: st });
   const three = (path, v) => `<div class="seg">${[['required', 'Required'], ['optional', 'Optional'], ['off', 'Off']].map(o => `<button type="button" class="${v === o[0] ? 'on' : ''}" data-set="${path}" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>`;
   P(`${setSecBar()}<div class="acard" data-sec="setup" id="setupCard"><h3><span class="hl">${ic('check')} Setup checklist</span></h3><div id="setupList" class="meta">Checking…</div></div>
+    <div class="acard" data-sec="setup" id="payMethCard"><h3><span class="hl">${ic('wallet')} HitPay payment methods</span></h3><p class="hint">Asks HitPay which payment methods are enabled on your account, and shows them next to the ones checkout offers (GCash, QR Ph, ShopeePay). Read only: nothing is changed in HitPay.</p>
+      <button class="btn sm" type="button" id="pmGo" onclick="checkPayMethods()">Check payment methods</button><div id="pmList" class="mt"></div></div>
     <div class="acard" data-sec="setup" id="queueCard"><h3><span class="hl">${ic('clock')} Waiting for you</span></h3><div id="queueList" class="meta">Checking…</div></div>
     <div class="acard" data-sec="delivery" id="delCard"><h3><span class="hl">${ic('bike')} Delivery fee</span></h3>
       <p class="hint" style="margin:0 0 8px">Default for stores without their own delivery fees. The customer pays the delivery fee and the rider earns it; stores pay nothing. When the fee is below the minimum (or free), the platform tops the rider up.</p>

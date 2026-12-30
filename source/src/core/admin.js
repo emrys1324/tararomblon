@@ -75,6 +75,16 @@
     await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
   A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
   /* Super Admin → Settings → Setup: what is connected, what still needs doing, and what is waiting for approval */
+  /* Super Admin → Setup: the payment methods HitPay has enabled on the account, next to the ones checkout asks for (read only) */
+  A.adminPayMethods = async function (p) {
+    await auth(p.token, 'super'); if (!env.hitpay || !env.hitpay.methods) err('This check is not available here.');
+    var r = await env.hitpay.methods(), want = env.hitpay.requested ? env.hitpay.requested() : [];
+    var NAMES = { gcash: 'GCash', qrph_netbank: 'QR Ph (InstaPay)', shopee_pay: 'ShopeePay', grabpay_direct: 'GrabPay', card_cybersource: 'Cards', billease: 'BillEase', shopee_pay_later: 'SPayLater', wechat_pay: 'WeChat Pay', upay_online: 'UnionBank Online', upay_instapay: 'InstaPay', upay_pchc: 'PesoNet' };
+    var list = r.list.map(function (x) { return { code: x.code, name: x.name || NAMES[x.code] || x.code, status: x.status || 'unknown', asked: want.indexOf(x.code) >= 0 }; });
+    want.forEach(function (c) { if (!list.some(function (x) { return x.code === c; })) list.push({ code: c, name: NAMES[c] || c, status: 'not on this account', asked: true }); });
+    list.sort(function (a, b) { return (b.asked - a.asked) || a.name.localeCompare(b.name); });
+    return { sandbox: r.sandbox, requested: want, methods: list, checked: now() };
+  };
   A.adminSetup = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), st = settings(cat), S = env.setup || {}, demo = !!env.demo;
     var apps = await env.db.all(T.app), staff = await staffAll(), custs = await env.db.all(T.cust), books = await allBookings(), ads = (await env.db.kvGet('ads')) || [];
@@ -83,7 +93,7 @@
     var checks = [
       chk('hitpay', 'HitPay online payments', demo || S.hitpay, 'Add HITPAY_API_KEY in Vercel → Settings → Environment Variables (from HitPay → Settings → API keys).'),
       chk('webhook', 'HitPay payment confirmations (webhook)', demo || S.hitpayWebhook, 'Add HITPAY_SALT in Vercel and set the webhook in HitPay to https://app.tararomblon.com/api/hitpay-webhook.'),
-      chk('live', 'HitPay is in live mode', demo || !S.hitpaySandbox, 'HITPAY_SANDBOX is on: payments are test payments. Remove it in Vercel to take real payments.'),
+      chk('live', 'HitPay is in live mode', demo || !S.hitpaySandbox, 'Payments go to HitPay\'s test system (sandbox), so they are test payments. To take real payments, set HITPAY_SANDBOX to false in Vercel → Settings → Environment Variables, then redeploy.'),
       chk('email', 'Emails (Resend)', demo || S.email, 'Add RESEND_API_KEY in Vercel so customers and stores get emails.'),
       chk('maps', 'Google Maps (delivery pin)', demo || S.maps, 'Optional: add GOOGLE_MAPS_API_KEY in Vercel. Without it the free OpenStreetMap is used.'),
       chk('google', 'Continue with Google sign-in', demo || S.googleSignIn, 'Optional: add GOOGLE_CLIENT_ID in Vercel.'),

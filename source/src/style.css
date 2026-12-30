@@ -2038,3 +2038,6 @@ body:not(.portal) main{min-height:100vh;min-height:100dvh}
 .vanft .vaddr{display:flex;flex-direction:column;flex:1;min-width:0}.vanft .vaddr b{font-size:16px}.vanft .vaddr em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vanft .vaddr .obplace{margin-top:4px}.vpicks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.vpicks .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:13px;color:var(--navy-700)}
 .vqbtn{margin-top:8px}
+
+.pmlist{display:grid;gap:6px;margin-top:8px}.pmrow{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}.pmrow>div{flex:1;min-width:0}
+.pmdot{width:10px;height:10px;border-radius:999px;flex:none;background:#c98a12}.pmrow.ok .pmdot{background:#2a9d8f}.pmrow.no .pmdot{background:#c0392b}.pmtag{font-size:12px;font-weight:700;color:var(--navy-700);background:var(--navy-100);border-radius:999px;padding:3px 9px;white-space:nowrap}
