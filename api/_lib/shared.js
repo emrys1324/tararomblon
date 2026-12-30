@@ -148,8 +148,18 @@ var Pricing = {
     return r || null;
   },
   vanRetPrice: function (r) { return +r.ret > 0 ? +r.ret : Math.round(+r.one * 1.6 / 100) * 100; },
+  /* the shop's cost settings: km per liter, fuel price per liter, driver fee per hour (all set → trips are priced from them) */
+  vanCalc: function (u) { var c = ((u && u.van) || {}).calc || {}; return +c.kmpl > 0 && +c.fuelPrice > 0 && +c.driverHr >= 0 ? { kmpl: +c.kmpl, fuelPrice: +c.fuelPrice, driverHr: +c.driverHr } : null; },
+  /* total = fuel (km ÷ km per liter × price per liter) + driver fee (hours, rounded up, × fee per hour); rounded up to ₱10 */
+  vanCost: function (u, km, mins) {
+    var c = Pricing.vanCalc(u); if (!c || !(+km > 0)) return null;
+    var liters = Math.round(km / c.kmpl * 10) / 10, fuel = Math.round(km / c.kmpl * c.fuelPrice), hrs = Math.max(1, Math.ceil(Math.round(mins) / 60)), driver = hrs * c.driverHr;
+    return { km: Math.round(km), liters: liters, fuelPrice: c.fuelPrice, fuel: fuel, hrs: hrs, driverHr: c.driverHr, driver: driver, total: Math.ceil((fuel + driver) / 10) * 10 };
+  },
+  /* a route's one-way price: the shop's fixed price, else worked out (the van drives there and back) */
+  vanOne: function (u, r) { if (+r.one > 0) return +r.one; var c = Pricing.vanCost(u, 2 * (+r.km || 0), 2 * Math.max(5, +r.mins || 60)); return c ? c.total : 0; },
   vanFrom: function (u) {   /* the lowest trip price, for the list */
-    var v = u.van || {}, a = (v.routes || []).map(function (r) { return +r.one; }); if (v.tour && v.tour.on) a.push(+v.tour.price); if (v.day && v.day.on) a.push(+v.day.price);
+    var v = u.van || {}, a = (v.routes || []).map(function (r) { return Pricing.vanOne(u, r); }); if (v.tour && v.tour.on) a.push(+v.tour.price); if (v.day && v.day.on) a.push(+v.day.price);
     a = a.filter(function (x) { return x > 0; }); return a.length ? Math.min.apply(null, a) : 0;
   },
   vanTrip: function (cat, u, l) {
@@ -168,9 +178,12 @@ var Pricing = {
         var back = Pricing.minutes(l.start.slice(0, 10) + 'T' + t.back), arrive = start + mins;
         if (back < arrive) return { error: 'The trip back starts after you arrive (about ' + Math.round(mins) + ' minutes after pick-up).' };
         var wait = back - arrive, free = 60, waitFee = wait > free ? Math.ceil((wait - free) / 60) * (+fees.waitHr || 0) : 0;
-        base = Pricing.vanRetPrice(r); info.back = t.back; info.wait = wait; info.waitFee = waitFee; endM = back + mins;
+        endM = back + mins; info.back = t.back; info.wait = wait;
+        if (+r.one > 0) { base = Pricing.vanRetPrice(r); info.waitFee = waitFee; }
+        else { var cr = Pricing.vanCost(u, 2 * info.km, endM - start); base = cr ? cr.total : 0; info.cost = cr; }   /* worked out: the driver's hours include the wait */
         label = 'Van with driver: ' + t.from + ' ⇄ ' + t.to;
-      } else { base = +r.one; endM = start + 2 * mins; label = 'Van with driver: ' + t.from + ' → ' + t.to; }
+      } else { endM = start + 2 * mins; label = 'Van with driver: ' + t.from + ' → ' + t.to;
+        if (+r.one > 0) base = +r.one; else { var co = Pricing.vanCost(u, 2 * info.km, 2 * mins); base = co ? co.total : 0; info.cost = co; } }
     } else if (kind === 'tour') {
       if (!(v.tour && v.tour.on)) return { error: 'The shop does not offer the island tour.' };
       base = +v.tour.price; endM = start + Math.max(1, +v.tour.hours || 9) * 60; info.hours = +v.tour.hours || 9; info.start = v.tour.start || '';
@@ -1072,7 +1085,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261230091620';
+var BUILD_ID = '20261230094834';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2695,7 +2708,9 @@ function createCore(env) {
       pickFrom: '', pickTo: '', retFrom: '', retTo: '',
       van: { on: true, driver: { name: d.drvName, phone: d.drvPhone }, incl: { fuel: vi.indexOf('fuel') >= 0, meals: vi.indexOf('meals') >= 0, entrance: vi.indexOf('entrance') >= 0, port: vi.indexOf('port') >= 0 },
         fees: { waitHr: d.waitHr || 0, overtimeHr: d.overtimeHr || 0, earlyBefore: d.earlyBefore || '', earlyFee: d.earlyFee || 0, overnight: d.overnight || 0 },
-        routes: (Array.isArray(d.routes) ? d.routes : []).map(function (r) { return { from: r.from, to: r.to, km: r.km, mins: r.mins, one: r.one, ret: r.ret }; }),
+        calc: { kmpl: d.kmpl, fuelPrice: d.fuelPrice, driverHr: d.driverHr },
+        routes: (Array.isArray(d.routes) ? d.routes : []).map(function (r) { var nm = function (pl, t) { return pl && (pl.name || pl.address) ? String(pl.name || String(pl.address).split(',')[0]).trim().slice(0, 40) : t; };
+          return { from: nm(r.fromPl, r.from), to: nm(r.toPl, r.to), fromAt: r.fromPl, toAt: r.toPl, km: r.km, mins: r.mins, one: r.one, ret: r.ret }; }),
         tour: { on: d.tourOn === 'yes', price: d.tourPrice, hours: d.tourHours, start: '', stops: String(d.tourStops || '').split('\n') },
         day: { on: d.dayOn === 'yes', price: d.dayPrice, hours: d.dayHours } } }, true);
     if (!it.transmission || !it.fuel) err('Choose the transmission and fuel.');
@@ -4412,14 +4427,23 @@ function createCore(env) {
     ['fuel', 'meals', 'entrance', 'port'].forEach(function (k) { o.incl[k] = !!(v.incl || {})[k]; });
     var fe = v.fees || {}; o.fees = { waitHr: money(fe.waitHr || 0, 'Waiting fee'), overtimeHr: money(fe.overtimeHr || 0, 'Overtime'), earlyFee: money(fe.earlyFee || 0, 'Early pick-up fee'), overnight: money(fe.overnight || 0, 'Driver overnight') };
     if (fe.earlyBefore) o.fees.earlyBefore = hhmm(fe.earlyBefore);
+    /* cost settings: trips without a fixed price are priced from fuel and the driver's hours */
+    var ca = v.calc || {}, hasCalc = ca.kmpl !== '' && ca.kmpl != null && +ca.kmpl > 0;
+    if (hasCalc) { var kmpl = Math.round(+ca.kmpl * 10) / 10, fp = Math.round(+ca.fuelPrice * 100) / 100, dh = Math.round(+ca.driverHr);
+      if (!(kmpl >= 2 && kmpl <= 40)) err('Fuel use: enter how many km the van goes on 1 liter (2 to 40).');
+      if (!(fp >= 20 && fp <= 300)) err('Enter the fuel price per liter (₱20 to ₱300).');
+      if (!(dh >= 0 && dh <= 5000)) err('Driver fee: enter ₱0 to ₱5,000 per hour.');
+      o.calc = { kmpl: kmpl, fuelPrice: fp, driverHr: dh }; }
+    var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && +g.lat > 11.5 && +g.lat < 13.2 && +g.lng > 121.6 && +g.lng < 122.9 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
     var seen = {};
     o.routes = (Array.isArray(v.routes) ? v.routes : []).slice(0, 40).map(function (r) {
       var a = str(r.from, 40), b = str(r.to, 40); if (!a || !b) err('Each trip needs a From and a To town.'); if (a === b) err('From and To must be different towns (' + a + ').');
       var k = [a, b].sort().join('|'); if (seen[k]) err('The trip ' + a + ' – ' + b + ' is listed twice.'); seen[k] = 1;
       var mins = Math.round(+r.mins); if (!(mins >= 5 && mins <= 600)) err(a + ' to ' + b + ': enter the travel time in minutes.');
-      var one = money(r.one, a + ' to ' + b + ' one-way price', 100), ret = r.ret === '' || r.ret == null ? 0 : money(r.ret, a + ' to ' + b + ' return price', 0);
       var km = r.km === '' || r.km == null ? 0 : Math.max(0, Math.min(500, Math.round(+r.km) || 0));
-      return { from: a, to: b, km: km, mins: mins, one: one, ret: ret };
+      var fixed = r.one !== '' && r.one != null && +r.one > 0, one = fixed ? money(r.one, a + ' to ' + b + ' one-way price', 100) : 0, ret = fixed && r.ret !== '' && r.ret != null ? money(r.ret, a + ' to ' + b + ' return price', 0) : 0;
+      if (!fixed && !(o.calc && km > 0)) err(a + ' to ' + b + ': ' + (o.calc ? 'enter the distance (km), or a fixed price.' : 'enter the one-way price.'));
+      var x = { from: a, to: b, km: km, mins: mins, one: one, ret: ret }, ga = geo(r.fromAt), gb = geo(r.toAt); if (ga) x.fromAt = ga; if (gb) x.toAt = gb; return x;
     });
     var to = v.tour || {}; o.tour = { on: !!to.on }; if (to.on) { o.tour.price = money(to.price, 'Island tour price', 100); o.tour.hours = Math.max(1, Math.min(16, Math.round(+to.hours) || 9)); o.tour.start = str(to.start, 40); o.tour.stops = (Array.isArray(to.stops) ? to.stops : []).map(function (x) { return str(x, 80); }).filter(Boolean).slice(0, 12); }
     var dy = v.day || {}; o.day = { on: !!dy.on }; if (dy.on) { o.day.price = money(dy.price, 'Day hire price', 100); o.day.hours = Math.max(1, Math.min(16, Math.round(+dy.hours) || 10)); }

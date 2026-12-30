@@ -2040,6 +2040,13 @@ body:not(.portal) main{min-height:100vh;min-height:100dvh}
 .tripinfo{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tripinfo:empty{display:none}.tripinfo span{display:inline-flex;gap:5px;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;background:var(--navy-100);color:var(--navy-700);font-weight:600;font-size:13px}
 .vstops{margin:8px 0 0 20px;font-size:14px}.vstops li{padding:2px 0}
 
+.oblnote{grid-column:1/-1;font-size:13px;color:var(--muted);line-height:1.45}.oblnote:empty{display:none}.oblnote b{color:var(--ink)}
+.oblplace{grid-column:1/-1}.oblpicked{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}.oblpicked span{display:flex;flex-direction:column;flex:1;min-width:0}.oblpicked small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vroutes{display:grid;gap:10px;margin:8px 0}.vroute{border:1.5px solid var(--line);border-radius:14px;padding:12px;background:#fff;display:grid;gap:6px}
+.vroute .pf4{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.vrnote{font-size:13px;color:var(--muted);line-height:1.45}.vrnote b{color:var(--ink)}.vrx{justify-self:start;font-size:13px}
+
+.oblist .oblrow .field.oblplace,.oblist.nophoto .oblrow .field.oblplace:nth-child(2),.oblist .oblrow .oblnote{grid-column:1/-1}
+
 </style>
 </head>
 <body class="portal">
@@ -2210,8 +2217,18 @@ var Pricing = {
     return r || null;
   },
   vanRetPrice: function (r) { return +r.ret > 0 ? +r.ret : Math.round(+r.one * 1.6 / 100) * 100; },
+  /* the shop's cost settings: km per liter, fuel price per liter, driver fee per hour (all set → trips are priced from them) */
+  vanCalc: function (u) { var c = ((u && u.van) || {}).calc || {}; return +c.kmpl > 0 && +c.fuelPrice > 0 && +c.driverHr >= 0 ? { kmpl: +c.kmpl, fuelPrice: +c.fuelPrice, driverHr: +c.driverHr } : null; },
+  /* total = fuel (km ÷ km per liter × price per liter) + driver fee (hours, rounded up, × fee per hour); rounded up to ₱10 */
+  vanCost: function (u, km, mins) {
+    var c = Pricing.vanCalc(u); if (!c || !(+km > 0)) return null;
+    var liters = Math.round(km / c.kmpl * 10) / 10, fuel = Math.round(km / c.kmpl * c.fuelPrice), hrs = Math.max(1, Math.ceil(Math.round(mins) / 60)), driver = hrs * c.driverHr;
+    return { km: Math.round(km), liters: liters, fuelPrice: c.fuelPrice, fuel: fuel, hrs: hrs, driverHr: c.driverHr, driver: driver, total: Math.ceil((fuel + driver) / 10) * 10 };
+  },
+  /* a route's one-way price: the shop's fixed price, else worked out (the van drives there and back) */
+  vanOne: function (u, r) { if (+r.one > 0) return +r.one; var c = Pricing.vanCost(u, 2 * (+r.km || 0), 2 * Math.max(5, +r.mins || 60)); return c ? c.total : 0; },
   vanFrom: function (u) {   /* the lowest trip price, for the list */
-    var v = u.van || {}, a = (v.routes || []).map(function (r) { return +r.one; }); if (v.tour && v.tour.on) a.push(+v.tour.price); if (v.day && v.day.on) a.push(+v.day.price);
+    var v = u.van || {}, a = (v.routes || []).map(function (r) { return Pricing.vanOne(u, r); }); if (v.tour && v.tour.on) a.push(+v.tour.price); if (v.day && v.day.on) a.push(+v.day.price);
     a = a.filter(function (x) { return x > 0; }); return a.length ? Math.min.apply(null, a) : 0;
   },
   vanTrip: function (cat, u, l) {
@@ -2230,9 +2247,12 @@ var Pricing = {
         var back = Pricing.minutes(l.start.slice(0, 10) + 'T' + t.back), arrive = start + mins;
         if (back < arrive) return { error: 'The trip back starts after you arrive (about ' + Math.round(mins) + ' minutes after pick-up).' };
         var wait = back - arrive, free = 60, waitFee = wait > free ? Math.ceil((wait - free) / 60) * (+fees.waitHr || 0) : 0;
-        base = Pricing.vanRetPrice(r); info.back = t.back; info.wait = wait; info.waitFee = waitFee; endM = back + mins;
+        endM = back + mins; info.back = t.back; info.wait = wait;
+        if (+r.one > 0) { base = Pricing.vanRetPrice(r); info.waitFee = waitFee; }
+        else { var cr = Pricing.vanCost(u, 2 * info.km, endM - start); base = cr ? cr.total : 0; info.cost = cr; }   /* worked out: the driver's hours include the wait */
         label = 'Van with driver: ' + t.from + ' ⇄ ' + t.to;
-      } else { base = +r.one; endM = start + 2 * mins; label = 'Van with driver: ' + t.from + ' → ' + t.to; }
+      } else { endM = start + 2 * mins; label = 'Van with driver: ' + t.from + ' → ' + t.to;
+        if (+r.one > 0) base = +r.one; else { var co = Pricing.vanCost(u, 2 * info.km, 2 * mins); base = co ? co.total : 0; info.cost = co; } }
     } else if (kind === 'tour') {
       if (!(v.tour && v.tour.on)) return { error: 'The shop does not offer the island tour.' };
       base = +v.tour.price; endM = start + Math.max(1, +v.tour.hours || 9) * 60; info.hours = +v.tour.hours || 9; info.start = v.tour.start || '';
@@ -3138,7 +3158,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261230091620';
+var BUILD_ID = '20261230094834';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4761,7 +4781,9 @@ function createCore(env) {
       pickFrom: '', pickTo: '', retFrom: '', retTo: '',
       van: { on: true, driver: { name: d.drvName, phone: d.drvPhone }, incl: { fuel: vi.indexOf('fuel') >= 0, meals: vi.indexOf('meals') >= 0, entrance: vi.indexOf('entrance') >= 0, port: vi.indexOf('port') >= 0 },
         fees: { waitHr: d.waitHr || 0, overtimeHr: d.overtimeHr || 0, earlyBefore: d.earlyBefore || '', earlyFee: d.earlyFee || 0, overnight: d.overnight || 0 },
-        routes: (Array.isArray(d.routes) ? d.routes : []).map(function (r) { return { from: r.from, to: r.to, km: r.km, mins: r.mins, one: r.one, ret: r.ret }; }),
+        calc: { kmpl: d.kmpl, fuelPrice: d.fuelPrice, driverHr: d.driverHr },
+        routes: (Array.isArray(d.routes) ? d.routes : []).map(function (r) { var nm = function (pl, t) { return pl && (pl.name || pl.address) ? String(pl.name || String(pl.address).split(',')[0]).trim().slice(0, 40) : t; };
+          return { from: nm(r.fromPl, r.from), to: nm(r.toPl, r.to), fromAt: r.fromPl, toAt: r.toPl, km: r.km, mins: r.mins, one: r.one, ret: r.ret }; }),
         tour: { on: d.tourOn === 'yes', price: d.tourPrice, hours: d.tourHours, start: '', stops: String(d.tourStops || '').split('\n') },
         day: { on: d.dayOn === 'yes', price: d.dayPrice, hours: d.dayHours } } }, true);
     if (!it.transmission || !it.fuel) err('Choose the transmission and fuel.');
@@ -6478,14 +6500,23 @@ function createCore(env) {
     ['fuel', 'meals', 'entrance', 'port'].forEach(function (k) { o.incl[k] = !!(v.incl || {})[k]; });
     var fe = v.fees || {}; o.fees = { waitHr: money(fe.waitHr || 0, 'Waiting fee'), overtimeHr: money(fe.overtimeHr || 0, 'Overtime'), earlyFee: money(fe.earlyFee || 0, 'Early pick-up fee'), overnight: money(fe.overnight || 0, 'Driver overnight') };
     if (fe.earlyBefore) o.fees.earlyBefore = hhmm(fe.earlyBefore);
+    /* cost settings: trips without a fixed price are priced from fuel and the driver's hours */
+    var ca = v.calc || {}, hasCalc = ca.kmpl !== '' && ca.kmpl != null && +ca.kmpl > 0;
+    if (hasCalc) { var kmpl = Math.round(+ca.kmpl * 10) / 10, fp = Math.round(+ca.fuelPrice * 100) / 100, dh = Math.round(+ca.driverHr);
+      if (!(kmpl >= 2 && kmpl <= 40)) err('Fuel use: enter how many km the van goes on 1 liter (2 to 40).');
+      if (!(fp >= 20 && fp <= 300)) err('Enter the fuel price per liter (₱20 to ₱300).');
+      if (!(dh >= 0 && dh <= 5000)) err('Driver fee: enter ₱0 to ₱5,000 per hour.');
+      o.calc = { kmpl: kmpl, fuelPrice: fp, driverHr: dh }; }
+    var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && +g.lat > 11.5 && +g.lat < 13.2 && +g.lng > 121.6 && +g.lng < 122.9 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
     var seen = {};
     o.routes = (Array.isArray(v.routes) ? v.routes : []).slice(0, 40).map(function (r) {
       var a = str(r.from, 40), b = str(r.to, 40); if (!a || !b) err('Each trip needs a From and a To town.'); if (a === b) err('From and To must be different towns (' + a + ').');
       var k = [a, b].sort().join('|'); if (seen[k]) err('The trip ' + a + ' – ' + b + ' is listed twice.'); seen[k] = 1;
       var mins = Math.round(+r.mins); if (!(mins >= 5 && mins <= 600)) err(a + ' to ' + b + ': enter the travel time in minutes.');
-      var one = money(r.one, a + ' to ' + b + ' one-way price', 100), ret = r.ret === '' || r.ret == null ? 0 : money(r.ret, a + ' to ' + b + ' return price', 0);
       var km = r.km === '' || r.km == null ? 0 : Math.max(0, Math.min(500, Math.round(+r.km) || 0));
-      return { from: a, to: b, km: km, mins: mins, one: one, ret: ret };
+      var fixed = r.one !== '' && r.one != null && +r.one > 0, one = fixed ? money(r.one, a + ' to ' + b + ' one-way price', 100) : 0, ret = fixed && r.ret !== '' && r.ret != null ? money(r.ret, a + ' to ' + b + ' return price', 0) : 0;
+      if (!fixed && !(o.calc && km > 0)) err(a + ' to ' + b + ': ' + (o.calc ? 'enter the distance (km), or a fixed price.' : 'enter the one-way price.'));
+      var x = { from: a, to: b, km: km, mins: mins, one: one, ret: ret }, ga = geo(r.fromAt), gb = geo(r.toAt); if (ga) x.fromAt = ga; if (gb) x.toAt = gb; return x;
     });
     var to = v.tour || {}; o.tour = { on: !!to.on }; if (to.on) { o.tour.price = money(to.price, 'Island tour price', 100); o.tour.hours = Math.max(1, Math.min(16, Math.round(+to.hours) || 9)); o.tour.start = str(to.start, 40); o.tour.stops = (Array.isArray(to.stops) ? to.stops : []).map(function (x) { return str(x, 80); }).filter(Boolean).slice(0, 12); }
     var dy = v.day || {}; o.day = { on: !!dy.on }; if (dy.on) { o.day.price = money(dy.price, 'Day hire price', 100); o.day.hours = Math.max(1, Math.min(16, Math.round(+dy.hours) || 10)); }
@@ -8195,7 +8226,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261230091620';
+const APP_BUILD = '20261230094834';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8739,6 +8770,24 @@ function placeSearch(boxId, opts) {
     });
   }).catch(e => toOsm('google-load', e && e.message));
 }
+/* Road distance and driving time between two picked places, for van trips.
+   Google Routes (Route.computeRoutes) when the Maps key allows it; otherwise an estimate from the straight line
+   (× 1.5 for Romblon's winding coastal roads, at 30 km/h), which the shop checks. → { km, mins, src: 'google' | 'estimate' } */
+let ROUTES_OFF = false;
+function lineKm(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+async function roadTrip(a, b) {
+  if (!a || !b || !isFinite(+a.lat) || !isFinite(+b.lat)) return null;
+  const A = { lat: +a.lat, lng: +a.lng }, B = { lat: +b.lat, lng: +b.lng };
+  if (!ROUTES_OFF && window.MAPCFG && MAPCFG.key && !DEMO) {
+    try { await loadGoogle(); const { Route } = await google.maps.importLibrary('routes');
+      const x = await Route.computeRoutes({ origin: A, destination: B, travelMode: 'DRIVING', fields: ['distanceMeters', 'durationMillis'] }), r0 = x && x.routes && x.routes[0];
+      if (r0 && r0.distanceMeters > 0) return { km: Math.round(r0.distanceMeters / 1000), mins: Math.max(5, Math.round(r0.durationMillis / 60000 / 5) * 5), src: 'google' };
+    } catch (e) { if (/PERMISSION|DENIED|not enabled|not activated/i.test(String(e && e.message))) { ROUTES_OFF = true; mapIssue('google-routes', 'Routes API is not enabled for the Maps key'); } }
+  }
+  const km = Math.max(1, Math.round(lineKm(A, B) * 1.5)); return { km, mins: Math.max(5, Math.round(km / 30 * 60 / 5) * 5), src: 'estimate' };
+}
+/* a short name for a picked place: "San Agustin Pier", "Odiongan" */
+const placeShort = v => !v ? '' : String(v.name || (v.address || '').split(',')[0] || '').trim().slice(0, 40);
 const mapsUrl = (lat, lng) => 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
 const dirUrl = (lat, lng) => 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
 /* A map customers can see on store, stay, rental and activity pages: the exact pin (tap it to open Google Maps, plus a
@@ -10171,7 +10220,7 @@ const OBE = {
   answer(step, d) { if (step.answer) return step.answer(d); const v = d[step.key]; if (step.type === 'group') return (step.fields || []).filter(f => !(f.skip && f.skip(d))).map(f => { const x = OBE.answer(Object.assign({ type: 'text' }, f), d); return x && f.type === 'stepper' ? x + ' ' + tx(f.label).toLowerCase() : x; }).filter(Boolean).join(' · ');
     if (OBE.empty(v)) return ''; if (step.type === 'choice' || step.type === 'pills' || step.type === 'select') { const o = (step.options || []).find(o => o[0] === v); return o ? tx(o[1]) : String(v); }
     if (step.type === 'multi') return v.map(x => { const o = (step.options || []).find(o => o[0] === x); return o ? tx(o[1]) : x; }).join(', ');
-    if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'list') return v.length + ' · ' + v.slice(0, 3).map(r => r[((step.cols || []).find(c => c.type !== 'photo') || {}).key]).filter(Boolean).join(', ') + (v.length > 3 ? '…' : ''); if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
+    if (step.type === 'toggle') return v ? '✓' : '✗'; if (step.type === 'list') return v.length + ' · ' + v.slice(0, 3).map(r => step.rowLabel ? step.rowLabel(r) : r[((step.cols || []).find(c => c.type !== 'photo') || {}).key]).filter(Boolean).join(', ') + (v.length > 3 ? '…' : ''); if (step.type === 'photo') return '📷'; if (step.type === 'photos') return v.length + ' 📷'; if (step.type === 'money') return '₱' + Number(v).toLocaleString('en-PH');
     if (step.type === 'place') return v && (v.name || v.address) ? '📍 ' + (v.name || v.address) : '';
     if (step.mask) return step.mask(v); return String(v).length > 80 ? String(v).slice(0, 80) + '…' : String(v); }
 };
@@ -10220,6 +10269,8 @@ function obwField(f, d) {
   if (ty === 'list') { const L = v || [], cols = f.cols || [];
     return `<div class="oblist ${cols.some(c => c.type === 'photo') ? '' : 'nophoto'} ${f.cls || ''}">${L.map((row, n) => `<div class="oblrow">${cols.map(c => { const cid = `obl_${f.key}_${n}_${c.key}`, val = row[c.key];
         if (c.type === 'photo') return `<div class="oblph">${val ? `<img src="${esc(val)}" alt=""><button type="button" class="obphx" data-lpx="${f.key}|${n}|${c.key}" aria-label="${t('remove')}">${ic('x', 12)}</button>` : `<label class="obphadd sm">${ic('camera', 18)}<input type="file" accept="image/*" data-lph="${f.key}|${n}|${c.key}" hidden></label>`}</div>`;
+        if (c.type === 'place') return `<div class="field oblplace"><label>${esc(tx(c.label))}</label>${val && val.lat != null ? `<div class="oblpicked">${ic('pin', 14)} <span><b>${esc(placeShort(val))}</b><small>${esc(val.address || '')}</small></span><button type="button" class="link" data-lplx="${f.key}|${n}|${c.key}">${esc(tx({ en: 'Change', fil: 'Palitan' }))}</button></div>` : `<div id="${cid}" class="obplace" data-lpl="${f.key}|${n}|${c.key}"></div>`}</div>`;
+        if (c.type === 'note') return `<div class="oblnote" data-lnote="${f.key}|${n}|${c.key}">${c.html ? c.html(row) : ''}</div>`;
         if (c.type === 'pills') return `<div class="field"><label for="${cid}">${esc(tx(c.label))}</label><select id="${cid}" data-lk="${f.key}|${n}|${c.key}">${(typeof c.options === 'function' ? c.options(OBW.d) : c.options || []).map(o => `<option value="${esc(o[0])}" ${val === o[0] ? 'selected' : ''}>${esc(tx(o[1]))}</option>`).join('')}</select></div>`;
         return `<div class="field ${c.type === 'money' ? 'oblm' : ''}"><label for="${cid}">${esc(tx(c.label))}${c.required ? '' : ' <small>(' + t('optional') + ')</small>'}</label><div class="${c.type === 'money' ? 'obmoney' : ''}"><input id="${cid}" data-lk="${f.key}|${n}|${c.key}" value="${esc(val == null ? '' : val)}" ${c.type === 'money' || c.type === 'number' ? 'inputmode="decimal"' : ''} ${c.type === 'date' ? 'type="date"' : ''} maxlength="${c.maxLen || 80}" placeholder="${esc(tx(c.placeholder))}"></div></div>`; }).join('')}
       <button type="button" class="link obldel" data-ldel="${f.key}|${n}">${ic('x', 13)} ${t('remove')}</button></div>`).join('')}
@@ -10271,10 +10322,17 @@ function obwDraw(err) {
         if ((f.type || s.type) === 'photo') OBW.d[k] = url; else OBW.d[k] = (OBW.d[k] || []).concat([url]).slice(0, f.max || 10); }
       loading(false); obwChanged(); obwDraw(); } catch (x) { loading(false); obwDraw(x.message); } });
   $('#root').querySelectorAll('[data-phx]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.phx.split('|'); if (Array.isArray(OBW.d[k])) OBW.d[k].splice(+n, 1); else OBW.d[k] = ''; obwChanged(); obwDraw(); });
+  /* place searches inside list rows (e.g. a van trip's From and To); the step's onPlace(row) fills what follows from them */
+  $('#root').querySelectorAll('[data-lpl]').forEach(el => { const [k, n, ck] = el.dataset.lpl.split('|'), f = s.type === 'group' ? s.fields.find(x => x.key === k) : s; if (typeof placeSearch !== 'function') return;
+    placeSearch(el.id, { placeholder: tx({ en: 'Search a town, port or landmark', fil: 'Maghanap ng bayan, pantalan o lugar' }), near: { lat: +((OBW.ctx.prefill || {}).lat) || 12.4, lng: +((OBW.ctx.prefill || {}).lng) || 122.1 },
+      onPick: async v => { const row = (OBW.d[k] || [])[+n]; if (!row) return; row[ck] = v; obwChanged(); obwDraw(); if (f.onPlace) { try { await f.onPlace(row, ck); } catch (e) { } obwChanged(); obwDraw(); } } }); });
+  $('#root').querySelectorAll('[data-lplx]').forEach(b => b.onclick = () => { const [k, n, ck] = b.dataset.lplx.split('|'), row = (OBW.d[k] || [])[+n]; if (row) { delete row[ck]; obwChanged(); obwDraw(); } });
   (s.type === 'group' ? s.fields : [s]).filter(f => f.type === 'place' && !(f.skip && f.skip(OBW.d))).forEach(f => { if (typeof placeSearch === 'function' && navigator.onLine) placeSearch('obpl_' + f.key, { placeholder: tx(f.placeholder) || tx({ en: 'Search a place or landmark', fil: 'Maghanap ng lugar o palatandaan' }), near: { lat: +((OBW.ctx.prefill || {}).lat) || 12.4, lng: +((OBW.ctx.prefill || {}).lng) || 122.2 }, onPick: v => { OBW.d[f.key] = v; obwChanged(); obwDraw(); } }); });
   /* list rows */
   const lset = (a, n, c, val) => { const L = OBW.d[a] = (OBW.d[a] || []).slice(); L[+n] = Object.assign({}, L[+n], { [c]: val }); };
-  $('#root').querySelectorAll('[data-lk]').forEach(el => { const [a, n, c] = el.dataset.lk.split('|'); el.oninput = el.onchange = () => { lset(a, n, c, el.value); obwChanged(); }; });
+  $('#root').querySelectorAll('[data-lk]').forEach(el => { const [a, n, c] = el.dataset.lk.split('|'); el.oninput = el.onchange = () => { lset(a, n, c, el.value); obwChanged();
+    /* a row's live notes (e.g. a van trip's worked-out price) follow what is typed */
+    const f = s.type === 'group' ? s.fields.find(x => x.key === a) : s; $('#root').querySelectorAll(`[data-lnote^="${a}|${n}|"]`).forEach(nt => { const col = (f.cols || []).find(x => x.key === nt.dataset.lnote.split('|')[2]); if (col && col.html) nt.innerHTML = col.html((OBW.d[a] || [])[+n] || {}); }); }; });
   $('#root').querySelectorAll('[data-ladd]').forEach(b => b.onclick = () => { const k = b.dataset.ladd, f = s.type === 'group' ? s.fields.find(x => x.key === k) : s; OBW.d[k] = (OBW.d[k] || []).concat([Object.assign({}, f.newRow ? f.newRow(OBW.d) : {})]); obwChanged(); obwDraw();
     setTimeout(() => { const L = $('#root').querySelectorAll('.oblrow input[data-lk]'); const last = [...L].filter(x => x.dataset.lk.startsWith(k + '|' + (OBW.d[k].length - 1) + '|'))[0]; if (last) last.focus(); }, 30); });
   $('#root').querySelectorAll('[data-ldel]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.ldel.split('|'); OBW.d[k] = (OBW.d[k] || []).filter((x, i) => i !== +n); obwChanged(); obwDraw(); });
@@ -10455,10 +10513,11 @@ const obNoEngine = d => ['Bicycle', 'E-bike'].includes(d.vtype), obNoPlate = d =
 /* ===== Van with driver: the shop's driver drives; customers book trips at whole-van prices (see Pricing.vanTrip) ===== */
 const obVan = d => d.vtype === 'Van' && d.withDriver === 'yes', obSelf = d => !obVan(d);
 const OB_YN = [['yes', { en: 'Yes', fil: 'Oo' }], ['no', { en: 'No', fil: 'Hindi' }]];
-const OB_VPLACES = () => [...new Set([...TOWNS, 'Tablas Airport (Tugdan)', 'Odiongan port', 'San Agustin port', 'Looc port'])].map(x => [x, { en: x, fil: x }]);
 const OB_VINCL = [['fuel', { en: 'Fuel', fil: 'Krudo / gasolina' }], ['meals', { en: "Driver's meals on day trips", fil: 'Pagkain ng driver sa day trip' }], ['entrance', { en: 'Entrance fees at stops', fil: 'Entrance fee sa mga pupuntahan' }], ['port', { en: 'Port or terminal fees', fil: 'Bayad sa pantalan o terminal' }]];
 const OB_EARLY = [['', { en: 'No early fee', fil: 'Walang dagdag' }], ['04:00', { en: '4:00 AM', fil: '4:00 AM' }], ['04:30', { en: '4:30 AM', fil: '4:30 AM' }], ['05:00', { en: '5:00 AM', fil: '5:00 AM' }], ['05:30', { en: '5:30 AM', fil: '5:30 AM' }], ['06:00', { en: '6:00 AM', fil: '6:00 AM' }]];
-const obVanFrom = d => { const P = (d.routes || []).map(r => +r.one).filter(x => x > 0); if (d.tourOn === 'yes' && +d.tourPrice > 0) P.push(+d.tourPrice); if (d.dayOn === 'yes' && +d.dayPrice > 0) P.push(+d.dayPrice); return P.length ? Math.min(...P) : 0; };
+const obVanUnit = d => ({ van: { on: true, calc: { kmpl: d.kmpl, fuelPrice: d.fuelPrice, driverHr: d.driverHr } } });
+const obVanOne = (d, r) => Pricing.vanOne(obVanUnit(d), { one: +r.one || 0, km: +r.km || 0, mins: +r.mins || 0 });
+const obVanFrom = d => { const P = (d.routes || []).map(r => obVanOne(d, r)).filter(x => x > 0); if (d.tourOn === 'yes' && +d.tourPrice > 0) P.push(+d.tourPrice); if (d.dayOn === 'yes' && +d.dayPrice > 0) P.push(+d.dayPrice); return P.length ? Math.min(...P) : 0; };
 const OB_INCL = [['helmet', { en: 'Helmet', fil: 'Helmet' }], ['helmet2', { en: 'Second helmet', fil: 'Pangalawang helmet' }], ['raincoat', { en: 'Raincoat', fil: 'Kapote' }], ['phone', { en: 'Phone holder', fil: 'Lalagyan ng phone' }],
   ['tank', { en: 'Full tank', fil: 'Puno ang tangke' }], ['insurance', { en: 'Insurance', fil: 'Insurance' }], ['lock', { en: 'Lock', fil: 'Kandado' }], ['childseat', { en: 'Child seat', fil: 'Upuan ng bata' }], ['delivery', { en: 'Free delivery to your stay', fil: 'Libreng hatid sa tinutuluyan' }]];
 const OB_NEEDS = [['license', { en: "Driver's license", fil: 'Lisensya sa pagmamaneho' }], ['id', { en: 'Valid government ID', fil: 'Valid government ID' }], ['age18', { en: '18 years or older', fil: '18 taong gulang pataas' }], ['selfie', { en: 'Selfie with ID', fil: 'Selfie kasama ang ID' }], ['address', { en: 'Local address', fil: 'Lokal na address' }]];
@@ -10510,19 +10569,33 @@ OB_CFGS.rental = {
         { key: 'drvName', type: 'text', required: true, minLen: 2, maxLen: 60, label: { en: "Driver's name", fil: 'Pangalan ng driver' } },
         { key: 'drvPhone', type: 'text', maxLen: 20, label: { en: "Driver's mobile", fil: 'Mobile ng driver' }, placeholder: { en: 'e.g. 0917 123 4567', fil: 'hal. 0917 123 4567' } }] },
       { id: 'vincl', type: 'multi', key: 'vincl', skip: obSelf, title: { en: 'What is included in the price?', fil: 'Ano ang kasama sa presyo?' }, short: { en: 'Included', fil: 'Kasama' }, options: OB_VINCL, prefill: () => ['fuel', 'meals'] },
+      { id: 'vcalc', type: 'group', skip: obSelf, title: { en: 'Trip costs', fil: 'Gastos sa biyahe' }, short: { en: 'Trip costs', fil: 'Gastos' },
+        help: { en: 'We work out each trip\'s price: fuel (the km there and back ÷ km per liter × fuel price) plus the driver fee for the hours the van is out. You can still set a fixed price for any trip.', fil: 'Kami ang kukuwenta ng presyo ng bawat biyahe: krudo (km papunta at pabalik ÷ km bawat litro × presyo ng krudo) dagdag ang bayad sa driver sa oras na nasa labas ang van. Puwede ka pa ring maglagay ng fixed na presyo sa kahit anong biyahe.' }, fields: [
+        { key: 'kmpl', type: 'number', required: true, min: 2, max: 40, label: { en: 'km on 1 liter of fuel', fil: 'km sa 1 litro ng krudo' }, placeholder: { en: 'e.g. 10', fil: 'hal. 10' } },
+        { key: 'fuelPrice', type: 'money', required: true, min: 20, max: 300, label: { en: 'Diesel or gasoline price per liter (today)', fil: 'Presyo ng diesel o gasolina bawat litro (ngayon)' } },
+        { key: 'driverHr', type: 'money', required: true, min: 0, max: 5000, label: { en: 'Driver fee per hour', fil: 'Bayad sa driver bawat oras' } }] },
       { id: 'routes', type: 'list', key: 'routes', max: 40, skip: obSelf, title: { en: 'Town-to-town trips', fil: 'Biyahe bayan sa bayan' }, short: { en: 'Trips', fil: 'Biyahe' },
-        help: { en: 'Whole-van price for each trip, e.g. San Agustin port to Odiongan. A trip works both ways. Return (same day) is optional: empty = 1.6 × one way. A guide: ₱800 + ₱40 per km.', fil: 'Presyo ng buong van bawat biyahe, hal. San Agustin port papuntang Odiongan. Pareho ang presyo pabalik. Opsyonal ang Return (parehong araw): kung blangko = 1.6 × one way. Gabay: ₱800 + ₱40 bawat km.' },
-        addLabel: { en: 'Add a trip', fil: 'Magdagdag ng biyahe' }, newRow: d => ({ from: ((d.routes || []).slice(-1)[0] || {}).from || ((OBW.ctx || {}).prefill || {}).town || '' }),
-        cols: [{ key: 'from', type: 'pills', required: true, label: { en: 'From', fil: 'Mula' }, options: () => [['', { en: 'Choose', fil: 'Pumili' }]].concat(OB_VPLACES()) },
-          { key: 'to', type: 'pills', required: true, label: { en: 'To', fil: 'Papunta' }, options: () => [['', { en: 'Choose', fil: 'Pumili' }]].concat(OB_VPLACES()) },
-          { key: 'mins', type: 'number', required: true, label: { en: 'Travel time (minutes)', fil: 'Tagal ng biyahe (minuto)' }, placeholder: { en: 'e.g. 75', fil: 'hal. 75' } },
-          { key: 'km', type: 'number', label: { en: 'Distance (km)', fil: 'Layo (km)' }, placeholder: { en: 'e.g. 38', fil: 'hal. 38' } },
-          { key: 'one', type: 'money', required: true, label: { en: 'One way (₱)', fil: 'One way (₱)' } },
-          { key: 'ret', type: 'money', label: { en: 'Return, same day (₱)', fil: 'Balikan, parehong araw (₱)' } }],
-        validate: v => { const seen = {}; for (const [i, r] of (v || []).entries()) { if (r.from === r.to) return '#' + (i + 1) + ': ' + tx({ en: 'From and To must be different.', fil: 'Dapat magkaiba ang Mula at Papunta.' });
+        help: { en: 'Search the pick-up and drop-off place on the map, e.g. San Agustin Pier to Odiongan. We fill in the distance and travel time: check them. The price is worked out from your trip costs; you can set a fixed price instead. A trip works both ways.', fil: 'Hanapin sa mapa ang sunduan at hatiran, hal. San Agustin Pier papuntang Odiongan. Kami ang maglalagay ng layo at tagal ng biyahe: suriin ito. Kinukuwenta ang presyo mula sa gastos sa biyahe; puwede ka ring maglagay ng fixed na presyo. Pareho ang presyo pabalik.' },
+        addLabel: { en: 'Add a trip', fil: 'Magdagdag ng biyahe' }, newRow: d => { const L = (d.routes || []).slice(-1)[0]; return L && L.fromPl ? { fromPl: L.fromPl } : {}; },
+        rowLabel: r => [placeShort(r.fromPl) || r.from, placeShort(r.toPl) || r.to].filter(Boolean).join(' – '),
+        cols: [{ key: 'fromPl', type: 'place', required: true, label: { en: 'From (pick-up)', fil: 'Mula (sunduan)' } },
+          { key: 'toPl', type: 'place', required: true, label: { en: 'To (drop-off)', fil: 'Papunta (hatiran)' } },
+          { key: 'how', type: 'note', html: r => r.src === 'google' ? `${ic('route', 13)} ${esc(tx({ en: 'Road distance and time from Google Maps.', fil: 'Layo at tagal mula sa Google Maps.' }))}` : r.src === 'estimate' ? `${ic('info', 13)} ${esc(tx({ en: 'Estimated from the map. Check the distance and time.', fil: 'Tantiya mula sa mapa. Suriin ang layo at tagal.' }))}` : '' },
+          { key: 'km', type: 'number', label: { en: 'Distance (km)', fil: 'Layo (km)' }, placeholder: { en: 'auto', fil: 'auto' } },
+          { key: 'mins', type: 'number', required: true, label: { en: 'Travel time (minutes)', fil: 'Tagal ng biyahe (minuto)' }, placeholder: { en: 'auto', fil: 'auto' } },
+          { key: 'price', type: 'note', html: r => { const c = Pricing.vanCost(obVanUnit(OBW.d), 2 * (+r.km || 0), 2 * (+r.mins || 0)); if (!c) return '';
+            return `<b>${esc(tx({ en: 'One way', fil: 'One way' }))}: ₱${c.total.toLocaleString('en-PH')}</b> · ${esc(tx({ en: 'fuel', fil: 'krudo' }))} ${c.km} km ÷ ${esc(String(OBW.d.kmpl))} = ${c.liters} L × ₱${esc(String(OBW.d.fuelPrice))} = ₱${c.fuel.toLocaleString('en-PH')} · ${esc(tx({ en: 'driver', fil: 'driver' }))} ${c.hrs} h × ₱${esc(String(OBW.d.driverHr))} = ₱${c.driver.toLocaleString('en-PH')}`
+              + (+r.one > 0 ? `<br>${esc(tx({ en: 'Your fixed price is used instead.', fil: 'Ang fixed na presyo mo ang gagamitin.' }))}` : `<br>${esc(tx({ en: 'Return trips add the driver\'s waiting hours.', fil: 'Sa balikan, dagdag ang oras ng paghihintay ng driver.' }))}`); } },
+          { key: 'one', type: 'money', label: { en: 'Fixed price, one way (₱)', fil: 'Fixed na presyo, one way (₱)' } },
+          { key: 'ret', type: 'money', label: { en: 'Fixed price, return (₱)', fil: 'Fixed na presyo, balikan (₱)' } }],
+        /* both ends picked: fill the distance and driving time (Google when available, else an estimate) */
+        onPlace: async row => { if (!(row.fromPl && row.toPl)) return; const t = await roadTrip(row.fromPl, row.toPl); if (t) { row.km = t.km; row.mins = t.mins; row.src = t.src; } },
+        validate: v => { const seen = {}; for (const [i, r] of (v || []).entries()) { const a = placeShort(r.fromPl), b = placeShort(r.toPl);
+          if (a === b || (r.fromPl && r.toPl && lineKm(r.fromPl, r.toPl) < 0.3)) return '#' + (i + 1) + ': ' + tx({ en: 'From and To must be different places.', fil: 'Dapat magkaiba ang Mula at Papunta.' });
           if (!(+r.mins >= 5 && +r.mins <= 600)) return '#' + (i + 1) + ': ' + tx({ en: 'enter the travel time in minutes (5 to 600).', fil: 'ilagay ang tagal sa minuto (5 hanggang 600).' });
-          if (!(+r.one >= 100)) return '#' + (i + 1) + ': ' + tx({ en: 'the one-way price must be at least ₱100.', fil: 'dapat hindi bababa sa ₱100 ang one way.' });
-          const k = [r.from, r.to].sort().join('|'); if (seen[k]) return '#' + (i + 1) + ': ' + tx({ en: 'this trip is listed twice.', fil: 'dalawang beses nakalista ang biyaheng ito.' }); seen[k] = 1; } return ''; } },
+          if (r.one !== '' && r.one != null && !(+r.one >= 100)) return '#' + (i + 1) + ': ' + tx({ en: 'a fixed price must be at least ₱100.', fil: 'dapat hindi bababa sa ₱100 ang fixed na presyo.' });
+          if (!(+r.one > 0) && !(+r.km > 0)) return '#' + (i + 1) + ': ' + tx({ en: 'enter the distance (km), or a fixed price.', fil: 'ilagay ang layo (km), o fixed na presyo.' });
+          const k = [a, b].sort().join('|'); if (seen[k]) return '#' + (i + 1) + ': ' + tx({ en: 'this trip is listed twice.', fil: 'dalawang beses nakalista ang biyaheng ito.' }); seen[k] = 1; } return ''; } },
       { id: 'vtour', type: 'group', skip: obSelf, title: { en: 'Round Tablas Island tour', fil: 'Round Tablas Island tour' }, short: { en: 'Island tour', fil: 'Island tour' }, help: { en: 'A day around Tablas with your driver. Leave on No if you do not offer it.', fil: 'Isang araw palibot ng Tablas kasama ang driver mo. Iwan sa Hindi kung wala ka nito.' }, fields: [
         { key: 'tourOn', type: 'pills', required: true, label: { en: 'Offer the island tour?', fil: 'May island tour ka ba?' }, options: OB_YN, prefill: () => 'no' },
         { key: 'tourPrice', type: 'money', required: true, min: 100, max: 200000, label: { en: 'Price (whole van)', fil: 'Presyo (buong van)' }, skip: d => d.tourOn !== 'yes' },
@@ -10534,7 +10607,7 @@ OB_CFGS.rental = {
         { key: 'dayHours', type: 'number', min: 1, max: 16, label: { en: 'Hours included', fil: 'Oras na kasama' }, prefill: () => 10, skip: d => d.dayOn !== 'yes' }],
         validate: (v, d) => !(d.routes || []).length && d.tourOn !== 'yes' && d.dayOn !== 'yes' ? tx({ en: 'Add at least one trip: a town-to-town trip, the island tour or day hire.', fil: 'Magdagdag ng kahit isang biyahe: bayan sa bayan, island tour o day hire.' }) : '' },
       { id: 'vfees', type: 'group', skip: obSelf, title: { en: 'Extra charges', fil: 'Dagdag na singil' }, short: { en: 'Extra charges', fil: 'Dagdag' }, help: { en: 'Added to the price automatically. Use 0 for none.', fil: 'Awtomatikong idinadagdag sa presyo. Ilagay ang 0 kung wala.' }, fields: [
-        { key: 'waitHr', type: 'money', min: 0, max: 5000, label: { en: 'Waiting, per hour after the first free hour', fil: 'Paghihintay, bawat oras pagkatapos ng unang libreng oras' }, prefill: () => 200 },
+        { key: 'waitHr', type: 'money', min: 0, max: 5000, label: { en: 'Waiting on fixed-price trips, per hour after the first free hour', fil: 'Paghihintay sa fixed-price na biyahe, bawat oras pagkatapos ng unang libreng oras' }, prefill: () => 200 },
         { key: 'overtimeHr', type: 'money', min: 0, max: 5000, label: { en: 'Overtime on tours and day hire, per hour', fil: 'Overtime sa tour at day hire, bawat oras' }, prefill: () => 400 },
         { key: 'earlyBefore', type: 'select', label: { en: 'Early pick-up fee for trips before', fil: 'Dagdag para sa biyaheng bago mag' }, options: OB_EARLY, prefill: () => '05:00' },
         { key: 'earlyFee', type: 'money', min: 0, max: 5000, label: { en: 'Early pick-up fee', fil: 'Dagdag sa maagang sundo' }, prefill: () => 300 },
@@ -10546,7 +10619,7 @@ OB_CFGS.rental = {
     return `<div class="obprev"><div class="obprevgal">${(d.photos || []).slice(0, 3).map(u => `<img src="${esc(u)}" alt="">`).join('') || '<div></div>'}</div><div style="padding:12px 14px"><b style="font-size:17px">${esc(d.name || '')}</b>
       <div class="meta">${esc(ty ? tx(ty[1]) : '')}${d.transmission ? ' · ' + esc(d.transmission) : ''}${d.seats ? ' · ' + d.seats + ' ' + tx({ en: 'seats', fil: 'upuan' }) : ''}</div>
       ${obVan(d) ? `<div style="margin-top:6px"><b>${tx({ en: 'from', fil: 'mula' })} ₱${Number(obVanFrom(d)).toLocaleString('en-PH')}</b> ${tx({ en: 'per trip · driver included', fil: 'bawat biyahe · may driver' })}</div>
-      <p style="margin:8px 0 0">${esc(d.desc || '')}</p><p class="meta" style="margin:6px 0 0">${ic('route', 13)} ${esc([...(d.routes || []).map(r => r.from + ' – ' + r.to), d.tourOn === 'yes' ? 'Round Tablas' : '', d.dayOn === 'yes' ? tx({ en: 'Day hire', fil: 'Day hire' }) : ''].filter(Boolean).join(' · '))}</p></div></div>` : `<div style="margin-top:6px"><b>₱${Number(d.dailyRate || 0).toLocaleString('en-PH')}</b> ${tx({ en: 'per day', fil: 'bawat araw' })}${+d.deposit ? ' · ' + tx({ en: 'deposit', fil: 'deposit' }) + ' ₱' + Number(d.deposit).toLocaleString('en-PH') : ''}</div>
+      <p style="margin:8px 0 0">${esc(d.desc || '')}</p><p class="meta" style="margin:6px 0 0">${ic('route', 13)} ${esc([...(d.routes || []).map(r => (placeShort(r.fromPl) || r.from) + ' – ' + (placeShort(r.toPl) || r.to)), d.tourOn === 'yes' ? 'Round Tablas' : '', d.dayOn === 'yes' ? tx({ en: 'Day hire', fil: 'Day hire' }) : ''].filter(Boolean).join(' · '))}</p></div></div>` : `<div style="margin-top:6px"><b>₱${Number(d.dailyRate || 0).toLocaleString('en-PH')}</b> ${tx({ en: 'per day', fil: 'bawat araw' })}${+d.deposit ? ' · ' + tx({ en: 'deposit', fil: 'deposit' }) + ' ₱' + Number(d.deposit).toLocaleString('en-PH') : ''}</div>
       <p style="margin:8px 0 0">${esc(d.desc || '')}</p><p class="meta" style="margin:6px 0 0">${ic('pin', 13)} ${esc(d.pickup || '')}</p></div></div>`}`; }
 };
 
@@ -12558,13 +12631,36 @@ function rhStayEditor() {
 /* ---------- add / edit a vehicle (merchant-owned) ---------- */
 const VE_TYPES = ['Scooter', 'Motorbike', 'Car', 'Van', 'Tricycle', 'E-bike', 'Bicycle'];
 /* ===== Van with driver: the shop's driver drives; customers book trips (town to town, the island tour, day hire) ===== */
-const VAN_PLACES = () => [...new Set([...TOWNS, 'Tablas Airport (Tugdan)', 'Odiongan port', 'San Agustin port', 'Looc port'])];
-function vanRouteRow(r) {
-  r = r || {}; const n = (k, ph, w) => `<input type="number" min="0" data-vr="${k}" value="${esc(r[k] != null && r[k] !== 0 ? r[k] : '')}" placeholder="${ph}" style="width:${w || 90}px">`;
-  return `<tr data-vrow><td><input list="vanPl" data-vr="from" value="${esc(r.from || '')}" placeholder="From"></td><td><input list="vanPl" data-vr="to" value="${esc(r.to || '')}" placeholder="To"></td>
-    <td>${n('km', 'km', 70)}</td><td>${n('mins', 'min', 70)}</td><td>${n('one', '₱', 96)}</td><td>${n('ret', 'auto', 96)}</td><td><button type="button" class="btn ghost sm" data-vrx aria-label="Remove this trip">${ic('x', 14)}</button></td></tr>`;
+/* the van's trips while editing: From / To are picked with the map search; distance and time fill in; price is worked out unless fixed */
+let VR = [];
+const vanUnitNow = () => ({ van: { on: true, calc: { kmpl: ($('#vanCK') || {}).value, fuelPrice: ($('#vanCF') || {}).value, driverHr: ($('#vanCD') || {}).value } } });
+function vanPriceNote(r) {
+  const c = Pricing.vanCost(vanUnitNow(), 2 * (+r.km || 0), 2 * (+r.mins || 0)), u = vanUnitNow().van.calc;
+  if (+r.one > 0) return `<b>Fixed: ${peso(+r.one)} one way</b>${+r.ret > 0 ? ' · ' + peso(+r.ret) + ' return' : ' · return ' + peso(Pricing.vanRetPrice(r))}`;
+  if (!c) return +r.km > 0 ? 'Set the trip costs above to see the price.' : '';
+  return `<b>One way: ${peso(c.total)}</b> · fuel ${c.km} km ÷ ${esc(u.kmpl)} = ${c.liters} L × ${peso(+u.fuelPrice)} = ${peso(c.fuel)} · driver ${c.hrs} h × ${peso(+u.driverHr)} = ${peso(c.driver)}. Return trips add the waiting hours.`;
+}
+function vanPlaceBox(n, k) {
+  const r = VR[n], pl = r[k + 'At'] && r[k + 'At'].lat != null ? r[k + 'At'] : null, name = r[k];
+  return `<div class="field"><label>${k === 'from' ? 'From (pick-up)' : 'To (drop-off)'}</label>${pl || (name && !r['_edit' + k]) ? `<div class="oblpicked">${ic('pin', 14)} <span><b>${esc(name || '')}</b><small>${esc(pl ? pl.address || '' : 'Not on the map yet: search it to fill in the distance')}</small></span><button type="button" class="link" data-vpch="${n}|${k}">Change</button></div>` : `<div id="vps_${n}_${k}" class="obplace"></div>`}</div>`;
+}
+function vanRoutesDraw() {
+  const box = $('#vanRoutes'); if (!box) return;
+  box.innerHTML = VR.map((r, n) => `<div class="vroute" data-vrow="${n}"><div class="row2">${vanPlaceBox(n, 'from')}${vanPlaceBox(n, 'to')}</div>
+    ${r.src ? `<p class="hint">${r.src === 'google' ? ic('route', 13) + ' Road distance and time from Google Maps.' : ic('info', 13) + ' Estimated from the map. Check the distance and time.'}</p>` : ''}
+    <div class="pf4"><div class="field"><label>Distance (km)</label><input type="number" min="0" data-vr="km" value="${esc(r.km || '')}"></div><div class="field"><label>Travel time (min)</label><input type="number" min="5" data-vr="mins" value="${esc(r.mins || '')}"></div>
+      <div class="field"><label>Fixed price, one way <small>(optional)</small></label><input type="number" min="0" data-vr="one" value="${esc(r.one || '')}" placeholder="auto"></div><div class="field"><label>Fixed price, return <small>(optional)</small></label><input type="number" min="0" data-vr="ret" value="${esc(r.ret || '')}" placeholder="auto"></div></div>
+    <div class="vrnote" data-vrn="${n}">${vanPriceNote(r)}</div><button type="button" class="link vrx" data-vrx="${n}">${ic('x', 13)} Remove this trip</button></div>`).join('') || '<p class="hint">No town-to-town trips yet.</p>';
+  box.querySelectorAll('[data-vr]').forEach(el => el.oninput = () => { const n = +el.closest('[data-vrow]').dataset.vrow; VR[n][el.dataset.vr] = el.value; box.querySelector(`[data-vrn="${n}"]`).innerHTML = vanPriceNote(VR[n]); });
+  box.querySelectorAll('[data-vrx]').forEach(b => b.onclick = () => { VR.splice(+b.dataset.vrx, 1); vanRoutesDraw(); });
+  box.querySelectorAll('[data-vpch]').forEach(b => b.onclick = () => { const [n, k] = b.dataset.vpch.split('|'); VR[+n]['_edit' + k] = 1; delete VR[+n][k + 'At']; vanRoutesDraw(); });
+  const z = (CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}, near = z.rentalPickupAt || z.geo || { lat: 12.4, lng: 122.1 };
+  box.querySelectorAll('.obplace[id^="vps_"]').forEach(el => { const [, n, k] = el.id.split('_');
+    placeSearch(el.id, { near, placeholder: 'Search a town, port or landmark', onPick: async v => { const r = VR[+n]; r[k] = placeShort(v); r[k + 'At'] = v; delete r['_edit' + k]; vanRoutesDraw();
+      if (r.fromAt && r.toAt) { const t = await roadTrip(r.fromAt, r.toAt); if (t) { r.km = t.km; r.mins = t.mins; r.src = t.src; vanRoutesDraw(); } } } }); });
 }
 function vanCard(it) {
+  VR = JSON.parse(JSON.stringify((it.van || {}).routes || []));
   const v = it.van || {}, d = v.driver || {}, inc = v.incl || { fuel: true, meals: true }, fe = v.fees || { waitHr: 200, overtimeHr: 400, earlyFee: 300, earlyBefore: '05:00', overnight: 1000 }, to = v.tour || {}, dy = v.day || {};
   const cb = (id, on, l) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span>${l}</span></label>`;
   const num = (id, l, val, ph) => `<div class="field"><label for="${id}">${l}</label><input id="${id}" type="number" min="0" value="${esc(val != null ? val : '')}" placeholder="${ph || ''}"></div>`;
@@ -12573,10 +12669,11 @@ function vanCard(it) {
     <div id="vanBody" ${v.on ? '' : 'hidden'}>
       <div class="row2 mt"><div class="field"><label for="vanDrvN">Driver's name</label><input id="vanDrvN" maxlength="60" value="${esc(d.name || '')}"></div><div class="field"><label for="vanDrvP">Driver's mobile (shown to the customer on the trip day)</label><input id="vanDrvP" maxlength="20" inputmode="tel" value="${esc(d.phone || '')}"></div></div>
       <div class="field mt"><label>Included in the price</label><div class="vanincl">${cb('vanIF', inc.fuel, 'Fuel')}${cb('vanIM', inc.meals, 'Driver\'s meals on day trips')}${cb('vanIE', inc.entrance, 'Entrance fees at stops')}${cb('vanIP', inc.port, 'Port or terminal fees')}</div></div>
-      <h4 class="mt">Town to town</h4><p class="hint">Whole-van prices. A trip works both ways. Leave Return empty to use 1.6 × one way.</p>
-      <datalist id="vanPl">${VAN_PLACES().map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-      <div class="vantbl"><table><thead><tr><th>From</th><th>To</th><th>Distance</th><th>Travel time</th><th>One way</th><th>Return, same day</th><th></th></tr></thead><tbody id="vanRoutes">${(v.routes && v.routes.length ? v.routes : [{}]).map(vanRouteRow).join('')}</tbody></table></div>
-      <div class="rowbtns"><button type="button" class="btn ghost sm" id="vanAdd">${ic('plus', 14)} Add a trip</button><button type="button" class="btn ghost sm" id="vanSugg">Fill empty prices: ₱800 + ₱40 per km</button></div>
+      <h4 class="mt">Trip costs</h4><p class="hint">Trips without a fixed price are worked out: fuel (the km there and back ÷ km per liter × fuel price) + the driver fee for the hours the van is out.</p>
+      <div class="pf3">${num('vanCK', 'km on 1 liter of fuel', (v.calc || {}).kmpl, 'e.g. 10')}${num('vanCF', 'Diesel or gasoline price per liter (₱)', (v.calc || {}).fuelPrice, 'today&#39;s price')}${num('vanCD', 'Driver fee per hour (₱)', (v.calc || {}).driverHr, '')}</div>
+      <h4 class="mt">Town to town</h4><p class="hint">Search the pick-up and drop-off place on the map; the distance and travel time fill in. A trip works both ways.</p>
+      <div id="vanRoutes" class="vroutes"></div>
+      <div class="rowbtns"><button type="button" class="btn ghost sm" id="vanAdd">${ic('plus', 14)} Add a trip</button></div>
       <h4 class="mt">Round Tablas Island tour</h4>${cb('vanTOn', to.on, 'Offer the island tour')}
       <div class="pf3">${num('vanTP', 'Price (whole van, ₱)', to.price, 'e.g. 5000')}${num('vanTH', 'Hours included', to.hours || 9)}<div class="field"><label for="vanTS">Starts from</label><input id="vanTS" list="vanPl" maxlength="40" value="${esc(to.start || it.town || '')}"></div></div>
       <div class="field"><label for="vanTStops">Stops (one per line)</label><textarea id="vanTStops" rows="4" placeholder="e.g. Fuerza de San Andres">${esc((to.stops || []).join('\n'))}</textarea></div>
@@ -12597,22 +12694,25 @@ function vanShow() {
 function vanWire() {
   if (!$('#vanCard')) return;
   $('#veType').addEventListener('change', vanShow); $('#vanOn').addEventListener('change', vanShow);
-  $('#vanAdd').onclick = () => { $('#vanRoutes').insertAdjacentHTML('beforeend', vanRouteRow({ from: $('#veTown').value })); };
-  $('#vanRoutes').addEventListener('click', e => { const x = e.target.closest('[data-vrx]'); if (x) { x.closest('tr').remove(); if (!$('#vanRoutes tr')) $('#vanAdd').click(); } });
-  $('#vanSugg').onclick = () => { let n = 0; $('#vanRoutes').querySelectorAll('tr').forEach(tr => { const g = k => tr.querySelector(`[data-vr="${k}"]`), km = +g('km').value; if (km > 0 && !g('one').value) { g('one').value = Math.round((800 + 40 * km) / 50) * 50; n++; } }); toast(n ? n + ' price' + (n > 1 ? 's' : '') + ' filled in. Check them before saving.' : 'Enter the distance (km) of a trip with no price first.'); };
+  $('#vanAdd').onclick = () => { const L = VR[VR.length - 1]; VR.push(L && L.fromAt ? { from: L.from, fromAt: L.fromAt } : {}); vanRoutesDraw(); };
+  ['vanCK', 'vanCF', 'vanCD'].forEach(id => $('#' + id).addEventListener('input', () => VR.forEach((r, n) => { const el = document.querySelector(`[data-vrn="${n}"]`); if (el) el.innerHTML = vanPriceNote(r); })));
+  vanRoutesDraw();
   vanShow();
 }
 function vanCollect() {
   if (!$('#vanOn') || $('#veType').value !== 'Van' || !$('#vanOn').checked) return { on: false };
   const v = id => $('#' + id).value, c = id => $('#' + id).checked;
   return { on: true, driver: { name: v('vanDrvN').trim(), phone: v('vanDrvP').trim() }, incl: { fuel: c('vanIF'), meals: c('vanIM'), entrance: c('vanIE'), port: c('vanIP') },
-    routes: [...$('#vanRoutes').querySelectorAll('tr')].map(tr => { const g = k => tr.querySelector(`[data-vr="${k}"]`).value.trim(); return { from: g('from'), to: g('to'), km: g('km'), mins: g('mins'), one: g('one'), ret: g('ret') }; }).filter(r => r.from || r.to || r.one),
+    calc: { kmpl: v('vanCK'), fuelPrice: v('vanCF'), driverHr: v('vanCD') },
+    routes: VR.filter(r => r.from || r.to || r.one || r.km).map(r => ({ from: (r.from || '').trim(), to: (r.to || '').trim(), fromAt: r.fromAt || null, toAt: r.toAt || null, km: r.km, mins: r.mins, one: r.one, ret: r.ret })),
     tour: { on: c('vanTOn'), price: v('vanTP'), hours: v('vanTH'), start: v('vanTS').trim(), stops: v('vanTStops').split('\n').map(x => x.trim()).filter(Boolean) },
     day: { on: c('vanDOn'), price: v('vanDP'), hours: v('vanDH') },
     fees: { waitHr: v('vanFW') || 0, overtimeHr: v('vanFO') || 0, earlyBefore: v('vanFEB'), earlyFee: v('vanFE') || 0, overnight: v('vanFN') || 0 } };
 }
 function vanCheck(v) {
-  for (const r of v.routes) { if (!r.from || !r.to) return 'Each trip needs a From and a To.'; if (!(+r.mins >= 5)) return r.from + ' to ' + r.to + ': enter the travel time in minutes.'; if (!(+r.one >= 100)) return r.from + ' to ' + r.to + ': enter the one-way price.'; }
+  const calc = Pricing.vanCalc({ van: v }); if ((v.calc.kmpl || v.calc.fuelPrice || v.calc.driverHr) && !calc) return 'Trip costs: enter km per liter, the fuel price and the driver fee (0 if none).';
+  for (const r of v.routes) { if (!r.from || !r.to) return 'Each trip needs a From and a To place.'; if (!(+r.mins >= 5)) return r.from + ' to ' + r.to + ': enter the travel time in minutes.';
+    if (!(+r.one > 0) && !(calc && +r.km > 0)) return r.from + ' to ' + r.to + ': ' + (calc ? 'enter the distance (km), or a fixed price.' : 'set the trip costs above, or a fixed price.'); }
   if (v.tour.on && !(+v.tour.price >= 100)) return 'Enter the island tour price.'; if (v.day.on && !(+v.day.price >= 100)) return 'Enter the day hire price.';
   if (!v.routes.length && !v.tour.on && !v.day.on) return 'Add at least one trip: a town-to-town route, the island tour or day hire.';
   if (!v.driver.name) return "Enter the driver's name.";
