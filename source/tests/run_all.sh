@@ -16,6 +16,7 @@ for n in 1 2 3 4 5 6 8; do run "phase$n" node "tests/phase${n}_test.js"; done
 run approval   node tests/approval_test.js
 run van        node tests/van_test.js
 run ridetimes  node tests/ridetimes_test.js
+run vansetup   node tests/vansetup_test.js
 run portals    node tests/portals_test.js
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=${NODE_EXTRA_CA_CERTS:-/root/.ccr/ca-bundle.crt} node tests/prodbuild/serve.js > /tmp/tr_serve.log 2>&1 & SRV=$!; sleep 1.5
 run prodbuild  node tests/prodbuild/prodbuild_test.js

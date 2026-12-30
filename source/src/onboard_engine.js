@@ -105,6 +105,8 @@ function obwBody(s, d) {
 function obwDraw(err) {
   if (OBW.ctx.vars && OBW.ctx.prefill) OBW.ctx.vars.payout = tx(OB_PAYOUT[OBW.ctx.prefill.payoutKey]) || OBW.ctx.prefill.payout || '';   /* follows the language switch */
   const S = OBE.steps(OBW.cfg, OBW.d, OBW.ctx), s = S[OBW.i], P = OBE.progress(OBW.cfg, OBW.d, OBW.i, OBW.ctx), last = OBW.i === S.length - 1, ph = OBW.cfg.phases[s.phase];
+  /* a step that was hidden when the wizard opened (e.g. after choosing "Van with driver") gets its suggested answers the first time it shows */
+  OBW.pf = OBW.pf || {}; if (!OBW.pf[s.id]) { OBW.pf[s.id] = 1; (s.type === 'group' ? s.fields : [s]).forEach(f => { if (f.prefill && OBE.empty(OBW.d[f.key])) { const v = f.prefill(OBW.ctx); if (!OBE.empty(v)) OBW.d[f.key] = v; } }); }
   window.scrollTo(0, 0);
   $('#root').innerHTML = `<div class="obw" lang="${LANG === 'fil' ? 'fil' : 'en'}">
     <div class="obwtop"><button class="link" type="button" id="obwX">${ic('x', 16)} ${t('saveExit')}</button><span class="obwst" id="obwSt" role="status"></span><div class="obwlang" role="group" aria-label="${t('lang')}"><button type="button" class="${LANG === 'en' ? 'on' : ''}" data-lang="en">EN</button><button type="button" class="${LANG === 'fil' ? 'on' : ''}" data-lang="fil">FIL</button></div></div>

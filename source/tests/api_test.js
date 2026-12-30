@@ -2433,6 +2433,21 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const r2 = await ok('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, d, { vtype: 'Bicycle', name: 'Mountain bike', plate: '', transmission: '', fuel: '', needs: ['id'], photos: P, pickupAt: { lat: 14.6, lng: 121 } }) }, B));
     const bk = DB.kv.find(k => k.key === 'catalog').value.rentals.units.find(x => x.id === r2.listing.id);
     assert(bk && bk.fuel === 'None' && !bk.plate && !bk.transmission && !DB.kv.find(k => k.key === 'catalog').value.businesses.find(b => b.id === 'jun-rentals').rentalPickupAt, 'a bicycle needs no plate or licence; a map pin outside Romblon is ignored');
+    /* a van with the shop's driver: trips at whole-van prices; no daily rate, license, deposit or pick-up spot asked */
+    const vd = { vtype: 'Van', withDriver: 'yes', name: 'Toyota Hiace', transmission: 'Manual', fuel: 'Diesel', seats: 14, plate: 'ABC 1234', photos: P, desc: 'Clean 14-seater with aircon, for port transfers and island tours.',
+      drvName: 'Jun', drvPhone: '0918 123 4567', vincl: ['fuel', 'meals'], routes: [{ from: 'San Agustin port', to: 'Odiongan', mins: '75', km: '38', one: '2300', ret: '' }, { from: 'San Agustin', to: 'Calatrava', mins: '30', one: '1200' }],
+      tourOn: 'yes', tourPrice: '5000', tourHours: 9, tourStops: 'Fuerza de San Andres\nBinucot Beach', dayOn: 'no', waitHr: 200, overtimeHr: 400, earlyBefore: '05:00', earlyFee: 300, overnight: 1000 };
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, vd, { drvName: '' }) }, B), /driver's name/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, vd, { routes: [], tourOn: 'no' }) }, B), /at least one trip/);
+    await fails('mDraftSubmitListing', Object.assign({ category: 'rental', data: Object.assign({}, vd, { routes: [{ from: 'Looc', to: 'Looc', mins: 30, one: 900 }] }) }, B), /different towns/);
+    const zb = DB.kv.find(k => k.key === 'catalog').value.businesses.find(b => b.id === 'jun-rentals').rentalPickup;
+    const r3 = await ok('mDraftSubmitListing', Object.assign({ category: 'rental', data: vd }, B)), vn = DB.kv.find(k => k.key === 'catalog').value.rentals.units.find(x => x.id === r3.listing.id);
+    assert(vn && vn.van.on && vn.van.driver.name === 'Jun' && vn.van.routes.length === 2 && vn.van.routes[0].one === 2300 && vn.van.tour.on && vn.van.tour.price === 5000 && vn.van.tour.stops.length === 2 && vn.van.tour.start === 'San Agustin' && !vn.van.day.on, 'the wizard saves a van with driver: driver, 2 trips and the island tour');
+    assert(vn.dailyRate === 1200 && vn.deposit === 0 && vn.hourlyRate === 0 && vn.needs.join() === 'id' && vn.van.incl.fuel && !vn.van.incl.port && vn.van.fees.earlyBefore === '05:00', '"from ₱1,200" per trip; no deposit; no license asked; fees and inclusions saved');
+    assert(DB.kv.find(k => k.key === 'catalog').value.businesses.find(b => b.id === 'jun-rentals').rentalPickup === zb, 'the shop pick-up spot is left as it was');
+    const vc = JSON.parse(JSON.stringify(DB.kv.find(k => k.key === 'catalog').value)), vu = vc.rentals.units.find(x => x.id === vn.id); vu.active = true; delete vu.state;
+    const vq = Pricing.rental(vc, { type: 'rental', itemId: vn.id, start: '2027-02-01T07:00', trip: { kind: 'route', from: 'Odiongan', to: 'San Agustin port', pax: 6 } });
+    assert(vq.total === 2300 && vq.deposit === 0, 'once approved, the trip is priced from the wizard\'s prices (either way round): ' + (vq.error || vq.total));
   }
   console.log('Setup wizard: Things to do → the real experience with tickets, departures and cancellation policy');
   { const E = 'ana@sibuyan.ph', up = async k => (await ok('applyUpload', { email: E, key: k, dataUrl: IMG })).upId, docs = {};

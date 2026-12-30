@@ -355,7 +355,26 @@
   }
   var INCL_EN = { helmet: 'Helmet', helmet2: 'Second helmet', raincoat: 'Raincoat', phone: 'Phone holder', tank: 'Full tank', insurance: 'Insurance', lock: 'Lock', childseat: 'Child seat', delivery: 'Free delivery to your stay' };
   function geoOf(g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && +g.lat > 11.5 && +g.lat < 13.2 && +g.lng > 121.6 && +g.lng < 122.9 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; }
+  /* the setup wizard's "Van with driver": trips at whole-van prices, the shop's driver (see vanContent in merchant.js) */
+  function vanUnitFromDraft(it, d) {
+    var vi = Array.isArray(d.vincl) ? d.vincl : [];
+    unitContent(it, { name: d.name, vtype: 'Van', transmission: d.transmission || '', fuel: d.fuel || '', engine: d.engine || '', desc: d.desc, includes: '', plate: d.plate || '', seats: d.seats || 14, year: d.year || '', needs: ['id'],
+      pickFrom: '', pickTo: '', retFrom: '', retTo: '',
+      van: { on: true, driver: { name: d.drvName, phone: d.drvPhone }, incl: { fuel: vi.indexOf('fuel') >= 0, meals: vi.indexOf('meals') >= 0, entrance: vi.indexOf('entrance') >= 0, port: vi.indexOf('port') >= 0 },
+        fees: { waitHr: d.waitHr || 0, overtimeHr: d.overtimeHr || 0, earlyBefore: d.earlyBefore || '', earlyFee: d.earlyFee || 0, overnight: d.overnight || 0 },
+        routes: (Array.isArray(d.routes) ? d.routes : []).map(function (r) { return { from: r.from, to: r.to, km: r.km, mins: r.mins, one: r.one, ret: r.ret }; }),
+        tour: { on: d.tourOn === 'yes', price: d.tourPrice, hours: d.tourHours, start: '', stops: String(d.tourStops || '').split('\n') },
+        day: { on: d.dayOn === 'yes', price: d.dayPrice, hours: d.dayHours } } }, true);
+    if (!it.transmission || !it.fuel) err('Choose the transmission and fuel.');
+    if (!it.plate) err('Enter the plate number.');
+    if (str(d.desc).length < 20) err('Describe the vehicle in at least 20 characters.');
+    if (!it.van.driver.name) err("Enter the driver's name.");
+    if (it.van.tour.on && !it.van.tour.start) it.van.tour.start = it.town || '';
+    it.dailyRate = Pricing.vanFrom(it); it.hourlyRate = 0; it.deposit = 0;
+    it.inclKeys = []; it.photos = photoList(d.photos, 3, 10); it.photo = it.photos[0];
+  }
   function unitFromDraft(it, d, z) {
+    if (d.vtype === 'Van' && d.withDriver === 'yes') return vanUnitFromDraft(it, d);
     var noEng = ['Bicycle', 'E-bike'].indexOf(d.vtype) >= 0, num = function (v, lo, hi, msg, req) { if ((v == null || v === '') && !req) return 0; var x = +v; if (!(x >= lo && x <= hi)) err(msg); return Math.round(x); };
     var incl = (Array.isArray(d.incl) ? d.incl : []).filter(function (k) { return INCL_EN[k]; });
     unitContent(it, { name: d.name, vtype: d.vtype, transmission: noEng ? '' : d.transmission || '', fuel: noEng ? (d.vtype === 'E-bike' ? 'Electric' : 'None') : d.fuel || '', engine: noEng ? '' : d.engine || '', desc: d.desc,

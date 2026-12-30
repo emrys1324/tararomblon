@@ -186,6 +186,13 @@ Generated from the app (`node source/tests/i18n_export.js`). Correct the Filipin
 | rental | vehicle.steps.vtype.options.4.1 | Tricycle | Tricycle |
 | rental | vehicle.steps.vtype.options.5.1 | E-bike | E-bike |
 | rental | vehicle.steps.vtype.options.6.1 | Bicycle | Bisikleta |
+| rental | vehicle.steps.withDriver.title | How do you rent out the van? | Paano mo pinapaupahan ang van? |
+| rental | vehicle.steps.withDriver.short | Driver | Driver |
+| rental | vehicle.steps.withDriver.help | In Romblon most vans are rented with a driver: Round Tablas, port to town, or town to town. | Sa Romblon, kadalasang may kasamang driver ang van: Round Tablas, pantalan papuntang bayan, o bayan sa bayan. |
+| rental | vehicle.steps.withDriver.options.0.1 | With my driver | May kasamang driver ko |
+| rental | vehicle.steps.withDriver.options.0.3 | Customers book trips at a whole-van price. No license or deposit from them. | Nagbu-book ang customer ng biyahe sa presyo ng buong van. Walang lisensya o deposit. |
+| rental | vehicle.steps.withDriver.options.1.1 | Self-drive | Self-drive |
+| rental | vehicle.steps.withDriver.options.1.3 | The customer drives, with a license and deposit. | Ang customer ang magmamaneho, may lisensya at deposit. |
 | rental | vehicle.steps.name.title | Make and model | Brand at modelo |
 | rental | vehicle.steps.name.short | Model | Modelo |
 | rental | vehicle.steps.name.placeholder | e.g. Honda Click 125 | hal. Honda Click 125 |
@@ -448,6 +455,62 @@ Generated from the app (`node source/tests/i18n_export.js`). Correct the Filipin
 | rental | price.steps.needs.options.2.1 | 18 years or older | 18 taong gulang pataas |
 | rental | price.steps.needs.options.3.1 | Selfie with ID | Selfie kasama ang ID |
 | rental | price.steps.needs.options.4.1 | Local address | Lokal na address |
+| rental | price.steps.driver.title | Who drives the van? | Sino ang driver ng van? |
+| rental | price.steps.driver.short | Driver | Driver |
+| rental | price.steps.driver.help | The customer gets the mobile number on the trip day. You can change the driver later. | Makukuha ng customer ang numero sa araw ng biyahe. Mapapalitan mo ang driver mamaya. |
+| rental | price.steps.driver.fields.0.label | Driver's name | Pangalan ng driver |
+| rental | price.steps.driver.fields.1.label | Driver's mobile | Mobile ng driver |
+| rental | price.steps.driver.fields.1.placeholder | e.g. 0917 123 4567 | hal. 0917 123 4567 |
+| rental | price.steps.vincl.title | What is included in the price? | Ano ang kasama sa presyo? |
+| rental | price.steps.vincl.short | Included | Kasama |
+| rental | price.steps.vincl.options.0.1 | Fuel | Krudo / gasolina |
+| rental | price.steps.vincl.options.1.1 | Driver's meals on day trips | Pagkain ng driver sa day trip |
+| rental | price.steps.vincl.options.2.1 | Entrance fees at stops | Entrance fee sa mga pupuntahan |
+| rental | price.steps.vincl.options.3.1 | Port or terminal fees | Bayad sa pantalan o terminal |
+| rental | price.steps.routes.title | Town-to-town trips | Biyahe bayan sa bayan |
+| rental | price.steps.routes.short | Trips | Biyahe |
+| rental | price.steps.routes.help | Whole-van price for each trip, e.g. San Agustin port to Odiongan. A trip works both ways. Return (same day) is optional: empty = 1.6 × one way. A guide: ₱800 + ₱40 per km. | Presyo ng buong van bawat biyahe, hal. San Agustin port papuntang Odiongan. Pareho ang presyo pabalik. Opsyonal ang Return (parehong araw): kung blangko = 1.6 × one way. Gabay: ₱800 + ₱40 bawat km. |
+| rental | price.steps.routes.addLabel | Add a trip | Magdagdag ng biyahe |
+| rental | price.steps.routes.cols.0.label | From | Mula |
+| rental | price.steps.routes.cols.1.label | To | Papunta |
+| rental | price.steps.routes.cols.2.label | Travel time (minutes) | Tagal ng biyahe (minuto) |
+| rental | price.steps.routes.cols.2.placeholder | e.g. 75 | hal. 75 |
+| rental | price.steps.routes.cols.3.label | Distance (km) | Layo (km) |
+| rental | price.steps.routes.cols.3.placeholder | e.g. 38 | hal. 38 |
+| rental | price.steps.routes.cols.4.label | One way (₱) | One way (₱) |
+| rental | price.steps.routes.cols.5.label | Return, same day (₱) | Balikan, parehong araw (₱) |
+| rental | price.steps.vtour.title | Round Tablas Island tour | Round Tablas Island tour |
+| rental | price.steps.vtour.short | Island tour | Island tour |
+| rental | price.steps.vtour.help | A day around Tablas with your driver. Leave on No if you do not offer it. | Isang araw palibot ng Tablas kasama ang driver mo. Iwan sa Hindi kung wala ka nito. |
+| rental | price.steps.vtour.fields.0.label | Offer the island tour? | May island tour ka ba? |
+| rental | price.steps.vtour.fields.0.options.0.1 | Yes | Oo |
+| rental | price.steps.vtour.fields.0.options.1.1 | No | Hindi |
+| rental | price.steps.vtour.fields.1.label | Price (whole van) | Presyo (buong van) |
+| rental | price.steps.vtour.fields.2.label | Hours included | Oras na kasama |
+| rental | price.steps.vtour.fields.3.label | Stops, one per line | Mga pupuntahan, isa bawat linya |
+| rental | price.steps.vtour.fields.3.placeholder | e.g. Fuerza de San Andres | hal. Fuerza de San Andres |
+| rental | price.steps.vday.title | Day hire | Day hire |
+| rental | price.steps.vday.short | Day hire | Day hire |
+| rental | price.steps.vday.help | The van and driver for a day, on the customer's own plan. | Ang van at driver sa isang araw, sa sariling plano ng customer. |
+| rental | price.steps.vday.fields.0.label | Offer day hire? | May day hire ka ba? |
+| rental | price.steps.vday.fields.0.options.0.1 | Yes | Oo |
+| rental | price.steps.vday.fields.0.options.1.1 | No | Hindi |
+| rental | price.steps.vday.fields.1.label | Day rate (whole van) | Presyo bawat araw (buong van) |
+| rental | price.steps.vday.fields.2.label | Hours included | Oras na kasama |
+| rental | price.steps.vfees.title | Extra charges | Dagdag na singil |
+| rental | price.steps.vfees.short | Extra charges | Dagdag |
+| rental | price.steps.vfees.help | Added to the price automatically. Use 0 for none. | Awtomatikong idinadagdag sa presyo. Ilagay ang 0 kung wala. |
+| rental | price.steps.vfees.fields.0.label | Waiting, per hour after the first free hour | Paghihintay, bawat oras pagkatapos ng unang libreng oras |
+| rental | price.steps.vfees.fields.1.label | Overtime on tours and day hire, per hour | Overtime sa tour at day hire, bawat oras |
+| rental | price.steps.vfees.fields.2.label | Early pick-up fee for trips before | Dagdag para sa biyaheng bago mag |
+| rental | price.steps.vfees.fields.2.options.0.1 | No early fee | Walang dagdag |
+| rental | price.steps.vfees.fields.2.options.1.1 | 4:00 AM | 4:00 AM |
+| rental | price.steps.vfees.fields.2.options.2.1 | 4:30 AM | 4:30 AM |
+| rental | price.steps.vfees.fields.2.options.3.1 | 5:00 AM | 5:00 AM |
+| rental | price.steps.vfees.fields.2.options.4.1 | 5:30 AM | 5:30 AM |
+| rental | price.steps.vfees.fields.2.options.5.1 | 6:00 AM | 6:00 AM |
+| rental | price.steps.vfees.fields.3.label | Early pick-up fee | Dagdag sa maagang sundo |
+| rental | price.steps.vfees.fields.4.label | Driver's overnight (food and lodging), per night | Overnight ng driver (pagkain at tulugan), bawat gabi |
 | rental | price.steps.review.title | Check your vehicle | Suriin ang sasakyan mo |
 | rental | price.steps.review.help | Tap any line to change it. We check every new listing before it goes live, usually within 1 business day. | I-tap ang kahit anong linya para baguhin. Sinusuri namin ang bawat bagong listing bago ito lumabas, kadalasan sa loob ng 1 araw. |
 | tour | submit | Send my experience for review | Ipasa ang experience para masuri |
