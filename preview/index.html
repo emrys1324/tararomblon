@@ -2047,6 +2047,10 @@ body:not(.portal) main{min-height:100vh;min-height:100dvh}
 
 .oblist .oblrow .field.oblplace,.oblist.nophoto .oblrow .field.oblplace:nth-child(2),.oblist .oblrow .oblnote{grid-column:1/-1}
 
+.vanft .vaddr{display:flex;flex-direction:column;flex:1;min-width:0}.vanft .vaddr b{font-size:16px}.vanft .vaddr em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vanft .vaddr .obplace{margin-top:4px}.vpicks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.vpicks .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:13px;color:var(--navy-700)}
+.vqbtn{margin-top:8px}
+
 </style>
 </head>
 <body>
@@ -2358,6 +2362,14 @@ var Pricing = {
     var r = ((u.van || {}).routes || []).filter(function (x) { return (x.from === from && x.to === to) || (x.from === to && x.to === from); })[0];
     return r || null;
   },
+  /* straight-line km between two map points */
+  lineKm: function (a, b) { var R = 6371, r = function (x) { return x * Math.PI / 180; }, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), h = Math.pow(Math.sin(dLa / 2), 2) + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.pow(Math.sin(dLo / 2), 2); return 2 * R * Math.asin(Math.sqrt(h)); },
+  geoOk: function (g) { return !!g && isFinite(+g.lat) && isFinite(+g.lng) && +g.lat > 11.5 && +g.lat < 13.2 && +g.lng > 121.6 && +g.lng < 122.9; },
+  /* a saved trip whose ends are within 1.5 km of the two picked places (either way round), else null */
+  vanNear: function (u, a, b) {
+    var near = function (x, y) { return x && y && Pricing.lineKm(x, y) <= 1.5; };
+    return ((u.van || {}).routes || []).filter(function (r) { return (near(r.fromAt, a) && near(r.toAt, b)) || (near(r.fromAt, b) && near(r.toAt, a)); })[0] || null;
+  },
   vanRetPrice: function (r) { return +r.ret > 0 ? +r.ret : Math.round(+r.one * 1.6 / 100) * 100; },
   /* the shop's cost settings: km per liter, fuel price per liter, driver fee per hour (all set → trips are priced from them) */
   vanCalc: function (u) { var c = ((u && u.van) || {}).calc || {}; return +c.kmpl > 0 && +c.fuelPrice > 0 && +c.driverHr >= 0 ? { kmpl: +c.kmpl, fuelPrice: +c.fuelPrice, driverHr: +c.driverHr } : null; },
@@ -2382,7 +2394,20 @@ var Pricing = {
     var start = Pricing.minutes(l.start), endM, base, label, info = { kind: kind, pax: pax };
     var addMin = function (m) { return new Date(m * 60000).toISOString().slice(0, 16); };   /* back to YYYY-MM-DDTHH:MM (minutes() counts from 1970, as UTC) */
     if (kind === 'route') {
-      var r = Pricing.vanRoute(u, t.from, t.to); if (!r) return { error: 'Choose a trip the shop offers.' };
+      var r, custom = Pricing.geoOk(t.fromAt) && Pricing.geoOk(t.toAt);
+      if (custom) {   /* any two addresses the customer searched: a saved trip close to both ends, else the road distance their app got from Google Maps */
+        r = Pricing.vanNear(u, t.fromAt, t.toAt);
+        if (!r) {
+          if (!Pricing.vanCalc(u)) return { error: 'This van only does the trips the shop lists. Pick one of them.' };
+          var line = Pricing.lineKm(t.fromAt, t.toAt), ck = Math.round(+t.km), cm = Math.round(+t.mins);
+          if (line < 0.3) return { error: 'Pick-up and drop-off are the same place.' };
+          if (!(ck >= line * 0.95 && ck <= line * 4 + 10 && cm >= 5 && cm <= 600)) return { error: 'We could not work out the distance. Pick the places again.' };
+          r = { km: ck, mins: cm, one: 0, ret: 0 }; info.src = t.src === 'google' ? 'google' : 'estimate';
+        }
+        info.fromAt = { lat: +(+t.fromAt.lat).toFixed(6), lng: +(+t.fromAt.lng).toFixed(6) }; info.toAt = { lat: +(+t.toAt.lat).toFixed(6), lng: +(+t.toAt.lng).toFixed(6) };
+        t = Object.assign({}, t, { from: String(t.from || 'Pick-up').slice(0, 60), to: String(t.to || 'Drop-off').slice(0, 60) });
+        ['fromAddr', 'toAddr'].forEach(function (k) { if (t[k]) info[k] = String(t[k]).slice(0, 160); });
+      } else { r = Pricing.vanRoute(u, t.from, t.to); if (!r) return { error: 'Choose a trip the shop offers.' }; }
       var mins = Math.max(5, +r.mins || 60); info.from = t.from; info.to = t.to; info.km = +r.km || 0; info.mins = mins; info.ret = !!t.ret;
       if (t.ret) {
         if (!/^\d{2}:\d{2}$/.test(String(t.back || ''))) return { error: 'Choose when to pick you up for the trip back.' };
@@ -3300,7 +3325,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261230094834';
+var BUILD_ID = '20261230121749';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -4383,6 +4408,27 @@ function createCore(env) {
     var mrch = p.portal === 'merchant' && riderMerchant(s), t = mrch ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: mrch ? pubMerchant(s) : pubStaff(s) };
   };
   A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: isMerchantSess(who.rec, p.token) ? pubMerchant(who.rec) : pubStaff(who.rec) }; };
+  /* van with driver: before approving, the shop can set every number of the trip price (distance, fuel, driver hours, rates, extras) or the total itself */
+  A.mVanQuote = async function (p) {
+    var who = await auth(p.token, 'manager'), b = await getB(p.ref), cat = await catalog();
+    if (!b || b.bizId !== who.bizId || !Rules.vanTrip(b)) err('Booking not found.');
+    if (b.status !== 'Requested') err('The price can only be changed before you approve the request.');
+    var n = function (x, lo, hi, what) { var v = Math.round(+x * 100) / 100; if (!(v >= lo && v <= hi)) err(what); return v; };
+    var km = n(p.km, 0, 2000, 'Distance: enter 0 to 2,000 km.'), liters = n(p.liters, 0, 500, 'Fuel: enter 0 to 500 liters.'), fp = n(p.fuelPrice, 0, 300, 'Fuel price: enter ₱0 to ₱300 per liter.');
+    var hrs = n(p.hrs, 0, 48, 'Driver hours: enter 0 to 48.'), dh = n(p.driverHr, 0, 5000, 'Driver fee: enter ₱0 to ₱5,000 per hour.'), extra = n(p.extra || 0, 0, 100000, 'Extra charges: enter ₱0 to ₱100,000.');
+    var fuel = Math.round(liters * fp), driver = Math.round(hrs * dh), auto = Math.ceil((fuel + driver) / 10) * 10 + extra;
+    var total = p.total !== '' && p.total != null && +p.total > 0 ? n(p.total, 100, 500000, 'Total: enter ₱100 to ₱500,000.') : auto; if (!(total >= 100)) err('The total must be at least ₱100.');
+    var was = Rules.payable(b), set = function (l) { if (!l || !l.trip) return; l.trip.cost = { km: km, liters: liters, fuelPrice: fp, fuel: fuel, hrs: hrs, driverHr: dh, driver: driver, extra: extra, total: total, edited: true, by: who.name || '', at: now() };
+      l.trip.early = 0; l.trip.waitFee = 0; l.base = Rules.r2(total - extra); l.extra = extra; l.listTotal = total; l.total = total; l.promoPct = 0; };
+    set(b.lines[0]); if (b.quote && b.quote.lines) set(b.quote.lines[0]); b.quote.total = total;
+    var z = biz(cat, b.bizId), pl = Rules.rentalPlans(z, Rules.payable(b), 0, cat).filter(function (x) { return x.id === b.payPlan; })[0] || Rules.rentalPlans(z, Rules.payable(b), 0, cat)[0];
+    b.dueNow = pl.now; b.quote.dueNow = pl.now; b.quote.balance = Rules.r2(Rules.payable(b) - pl.now); b.fee = Rules.feeFor(z, Rules.gross(b));
+    (b.history = b.history || []).push({ at: now(), status: b.status, by: who.name || who.email, note: 'Trip price set to P' + Rules.payable(b) + ' (was P' + was + ')' }); b.updated = now();
+    await env.db.put(T.book, b);
+    if (Rules.payable(b) !== was) await event('request', b.ref + ': ' + bizName(cat, b.bizId) + ' updated your van trip price to P' + Rules.payable(b) + ' (was P' + was + '). Nothing is charged until they approve.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+      'Trip price updated - ' + b.ref, bizName(cat, b.bizId) + ' updated the price of your van trip.\n\n' + summary(b) + '\n\nNew price: P' + Rules.payable(b) + ' (was P' + was + '). Nothing is charged until they approve your request.', '');
+    return { booking: strip(b) };
+  };
   A.setStatus = async function (p) {
     var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.');
     /* Things to do: answering a private tour request needs the "approve" permission of the staff member's job */
@@ -8368,7 +8414,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261230094834';
+const APP_BUILD = '20261230121749';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8456,6 +8502,7 @@ if (DEMO) { if (document.readyState === 'loading') document.addEventListener('DO
 
 /* ================= ICONS (SVG, no emojis) ================= */
 const ICONS = {
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   car: '<path d="M5 17h14M5 17v2M19 17v2M3 13l2-6h14l2 6v4H3z"/><circle cx="7.5" cy="14.5" r="1"/><circle cx="16.5" cy="14.5" r="1"/>',
   route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>', swap: '<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/>',
   minus: '<path d="M5 12h14"/>',
@@ -8577,8 +8624,10 @@ function bookFactsHtml(b) {
       <div>${ic('users', 14)} <span>${esc(c.name || '')} · ${vt.pax} passenger${vt.pax > 1 ? 's' : ''}</span>${telLink(c.phone)}</div>
       <div>${ic('route', 14)} <span>${vt.kind === 'route' ? esc(vt.from) + (vt.ret ? ' ⇄ ' : ' → ') + esc(vt.to) + (vt.ret ? ' · back at ' + esc(fmtT(vt.back)) : ' · one way') : vt.kind === 'tour' ? 'Round Tablas Island tour · ' + vt.hours + ' h' : 'Day hire · ' + vt.hours + ' h'}</span></div>
       ${vt.pick ? `<div>${ic('pin', 14)} <span><b>Pick-up:</b> ${esc(vt.pick)}</span></div>` : ''}${vt.drop ? `<div>${ic('pin', 14)} <span><b>Drop-off:</b> ${esc(vt.drop)}</span></div>` : ''}
+      ${vt.cost ? `<div>${ic('route', 14)} <span>${vt.cost.km} km · fuel ${vt.cost.liters} L × ${peso(vt.cost.fuelPrice)} = ${peso(vt.cost.fuel)} · driver ${vt.cost.hrs} h × ${peso(vt.cost.driverHr)} = ${peso(vt.cost.driver)}${vt.cost.extra ? ' · extra ' + peso(vt.cost.extra) : ''}${vt.cost.edited ? ' · <b>set by you</b>' : vt.src === 'estimate' ? ' · <b>estimated distance: check it</b>' : vt.src === 'google' ? ' · Google road distance' : ''}</span></div>` : ''}
       <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div></div>
-    ${vt.note || msg ? `<div class="ofnote">${ic('chat', 14)} <span><b>Note:</b> ${esc(vt.note || msg)}</span></div>` : ''}`;
+    ${vt.note || msg ? `<div class="ofnote">${ic('chat', 14)} <span><b>Note:</b> ${esc(vt.note || msg)}</span></div>` : ''}
+    ${b.status === 'Requested' && typeof openVanQuote === 'function' ? `<button type="button" class="btn ghost full vqbtn" data-vq="${esc(b.ref)}">${ic('edit', 15)} Edit trip price</button>` : ''}`;
   return `<div class="offacts">
       <div>${ic('users', 14)} <span>${esc(c.name || '')}${pax ? ' · ' + esc(pax) : ''}</span>${telLink(c.phone)}</div>
       <div class="${pf[0]}">${ic('wallet', 14)} <span>${esc(pf[1])}</span></div>
@@ -12007,19 +12056,33 @@ function vanRow(u, showShop) {
     <span class="vp"><b>from ${peso(Pricing.vanFrom(u))}</b> per trip<span class="link">See trips →</span></span></div></button>`;
 }
 let VB = null;
-const vanLine = () => ({ type: 'rental', itemId: VB.id, start: VB.date + 'T' + VB.time, trip: { kind: VB.kind, from: VB.from, to: VB.to, ret: VB.ret, back: VB.back, pax: VB.pax, pick: VB.pick, drop: VB.drop, note: VB.note } });
+/* with trip costs set, From and To are any addresses (Google search); the road distance comes from Google Maps */
+const vanAddr = u => !!Pricing.vanCalc(u);
+const vanLine = () => { const base = { kind: VB.kind, ret: VB.ret, back: VB.back, pax: VB.pax, pick: VB.pick, drop: VB.drop, note: VB.note };
+  if (VB.addr && VB.kind === 'route') Object.assign(base, { from: placeShort(VB.fromPl), to: placeShort(VB.toPl), fromAddr: (VB.fromPl || {}).address || '', toAddr: (VB.toPl || {}).address || '', fromAt: VB.fromPl ? { lat: VB.fromPl.lat, lng: VB.fromPl.lng } : null, toAt: VB.toPl ? { lat: VB.toPl.lat, lng: VB.toPl.lng } : null, km: VB.km, mins: VB.mins, src: VB.src });
+  else Object.assign(base, { from: VB.from, to: VB.to });
+  return { type: 'rental', itemId: VB.id, start: VB.date + 'T' + VB.time, trip: base }; };
 const vanPlaces = u => [...new Set(((u.van || {}).routes || []).flatMap(r => [r.from, r.to]))];
 const vanDests = (u, from) => ((u.van || {}).routes || []).filter(r => r.from === from || r.to === from).map(r => r.from === from ? r.to : r.from);
 function openVan(id) {
   const u = CAT.rentals.units.find(x => x.id === id), K = vanKinds(u), v = u.van || {};
-  if (!VB || VB.id !== id) { const pl = vanPlaces(u), from = pl.includes(S.town) ? S.town : pl[0] || ''; VB = { id, kind: K[0] ? K[0][0] : 'route', from, to: vanDests(u, from)[0] || '', ret: false, back: '15:00', date: addDays(today, 1), time: '07:00', pax: 2, pick: '', drop: '', note: '' }; }
+  if (!VB || VB.id !== id) { const pl = vanPlaces(u), from = pl.includes(S.town) ? S.town : pl[0] || '', r0 = (v.routes || []).find(r => r.fromAt);
+    VB = { id, kind: K[0] ? K[0][0] : 'route', from, to: vanDests(u, from)[0] || '', ret: false, back: '15:00', date: addDays(today, 1), time: '07:00', pax: 2, pick: '', drop: '', note: '',
+      addr: vanAddr(u), fromPl: r0 ? Object.assign({ name: r0.from, address: '' }, r0.fromAt) : null, toPl: null, km: 0, mins: 0, src: '' }; }
+  VB.addr = vanAddr(u);
   GA.ev('view_item', gaItem('van', id, u.name, Pricing.vanFrom(u))); GA.ev('booking_step', { kind: 'van', step: 1, step_name: 'trip' });
   const tOpts = (sel, from) => TIMES.filter(t => !from || t >= from).map(t => `<option value="${t}" ${t === sel ? 'selected' : ''}>${fmtT(t)}</option>`).join('');
   const body = () => {
     const pl = vanPlaces(u), ds = vanDests(u, VB.from);
     if (!ds.includes(VB.to)) VB.to = ds[0] || '';
-    const r = Pricing.vanRoute(u, VB.from, VB.to);
-    const trip = VB.kind === 'route' ? `<div class="vanft"><label class="vrow"><span class="dot"></span><span><small>From</small><select id="vnF" aria-label="From">${pl.map(p => `<option ${p === VB.from ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></span><button type="button" class="vswap" id="vnSw" aria-label="Swap From and To">${ic('swap', 18)}</button></label>
+    const r = VB.addr ? (VB.fromPl && VB.toPl ? Pricing.vanNear(u, VB.fromPl, VB.toPl) || { one: 0 } : null) : Pricing.vanRoute(u, VB.from, VB.to);
+    const end = (k, label) => { const pl = VB[k + 'Pl']; return `<div class="vrow"><span class="dot ${k === 'to' ? 'to' : ''}"></span><span class="vaddr"><small>${label}</small>${pl ? `<b>${esc(placeShort(pl))}</b>${pl.address ? `<em>${esc(pl.address)}</em>` : ''}` : `<span id="vn${k}S" class="obplace"></span>`}</span>${pl ? `<button type="button" class="link" data-vch="${k}">${ct('btn.change')}</button>` : ''}${k === 'from' ? `<button type="button" class="vswap" id="vnSw" aria-label="Swap From and To">${ic('swap', 18)}</button>` : ''}</div>`; };
+    const picks = (v.routes || []).filter(r => r.fromAt && r.toAt).slice(0, 6);
+    const trip = VB.kind === 'route' && VB.addr ? `<div class="vanft">${end('from', 'From (pick-up)')}${end('to', 'To (drop-off)')}</div>
+      ${picks.length ? `<div class="vpicks"><span class="meta">Popular:</span>${picks.map((r, i) => `<button type="button" class="chip sm" data-vpick="${i}">${esc(r.from)} → ${esc(r.to)}</button>`).join('')}</div>` : ''}
+      <p class="hint" id="vnSrc">${VB.src === 'google' ? ic('route', 13) + ' Road distance and time from Google Maps.' : VB.src === 'estimate' ? ic('info', 13) + ' Estimated distance. The shop confirms the price when they approve.' : VB.src === 'saved' ? ic('check', 13) + ' A trip the shop offers.' : ''}</p>
+      <div class="vway" role="radiogroup" aria-label="One way or return"><button type="button" role="radio" aria-checked="${!VB.ret}" class="${VB.ret ? '' : 'on'}" data-vret="0">One way</button><button type="button" role="radio" aria-checked="${VB.ret}" class="${VB.ret ? 'on' : ''}" data-vret="1">Return, same day</button></div>`
+      : VB.kind === 'route' ? `<div class="vanft"><label class="vrow"><span class="dot"></span><span><small>From</small><select id="vnF" aria-label="From">${pl.map(p => `<option ${p === VB.from ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></span><button type="button" class="vswap" id="vnSw" aria-label="Swap From and To">${ic('swap', 18)}</button></label>
         <label class="vrow"><span class="dot to"></span><span><small>To</small><select id="vnT" aria-label="To">${ds.map(p => `<option ${p === VB.to ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></span></label></div>
       <div class="vway" role="radiogroup" aria-label="One way or return"><button type="button" role="radio" aria-checked="${!VB.ret}" class="${VB.ret ? '' : 'on'}" data-vret="0">One way</button><button type="button" role="radio" aria-checked="${VB.ret}" class="${VB.ret ? 'on' : ''}" data-vret="1">Return, same day</button></div>`
       : VB.kind === 'tour' ? `<p class="meta mt">Starts and ends in <b>${esc(v.tour.start || u.town || '')}</b> · ${+v.tour.hours || 9} hours included${(v.fees || {}).overtimeHr ? ' · overtime ' + peso(v.fees.overtimeHr) + '/hour' : ''}</p>${(v.tour.stops || []).length ? `<ol class="vstops">${v.tour.stops.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="hint">Stops set by the shop.</p>` : ''}`
@@ -12029,15 +12092,25 @@ function openVan(id) {
       ${K.length > 1 ? `<div class="vkinds" role="radiogroup" aria-label="Trip">${K.map(k => `<button type="button" role="radio" aria-checked="${VB.kind === k[0]}" class="${VB.kind === k[0] ? 'on' : ''}" data-vk="${k[0]}">${ic(k[3], 20)}<b>${esc(k[1])}</b><small>${esc(k[2])}</small></button>`).join('')}</div>` : ''}
       ${trip}
       <div class="row2 mt"><div class="field"><label for="vnD">Date</label><input type="date" id="vnD" min="${today}" value="${VB.date}"></div><div class="field"><label for="vnTm">Pick-up time</label><select id="vnTm">${tOpts(VB.time)}</select></div></div>
-      ${VB.kind === 'route' && VB.ret ? `<div class="field mt"><label for="vnBk">Pick-up for the trip back</label><select id="vnBk">${tOpts(VB.back, VB.time)}</select><span class="hint">Waiting: the first hour is free${(v.fees || {}).waitHr ? ', then ' + peso(v.fees.waitHr) + ' per hour' : ''}.</span></div>` : ''}
+      ${VB.kind === 'route' && VB.ret ? `<div class="field mt"><label for="vnBk">Pick-up for the trip back</label><select id="vnBk">${tOpts(VB.back, VB.time)}</select><span class="hint">${r && !(+r.one > 0) && Pricing.vanCalc(u) ? `The driver's waiting time is paid with the trip: ${peso(Pricing.vanCalc(u).driverHr)} per hour.` : `Waiting: the first hour is free${(v.fees || {}).waitHr ? ', then ' + peso(v.fees.waitHr) + ' per hour' : ''}.`}</span></div>` : ''}
       <div class="field mt"><label id="vnPl">Passengers</label><div class="rbrow"><div class="stepper" role="group" aria-labelledby="vnPl"><button type="button" id="vnPm" aria-label="Fewer passengers">${ic('minus', 18)}</button><b id="vnPn" aria-live="polite">${VB.pax}</b><button type="button" id="vnPp" aria-label="More passengers">${ic('plus', 18)}</button></div><span class="meta">up to ${+u.seats || 14}</span></div></div>
       <div class="tripinfo" id="vnInfo"></div><div id="vnAvail" class="availbox" role="status" aria-live="polite"></div><div class="err" id="vnErr"></div>
       ${rbFoot('', '', 'vnNext', ct('btn.continue'))}</div>`;
   };
   const draw = (keep) => { if (keep) { const sh = $('#sheet'); sh.innerHTML = sh.querySelector('.shbar').outerHTML + body(); } else openSheet(body()); wire(); calc(); };
+  const picks0 = (v.routes || []).filter(r => r.fromAt && r.toAt).slice(0, 6);
   const wire = () => {
     $('#sheet').querySelectorAll('[data-vk]').forEach(b => b.onclick = () => { VB.kind = b.dataset.vk; draw(true); });
     $('#sheet').querySelectorAll('[data-vret]').forEach(b => b.onclick = () => { VB.ret = b.dataset.vret === '1'; draw(true); });
+    /* address mode: Google search for From / To, the shop's saved trips as quick picks, then the road distance */
+    const both = async () => { if (!(VB.fromPl && VB.toPl)) return calc(); const near = Pricing.vanNear(u, VB.fromPl, VB.toPl); if (near) { VB.km = near.km; VB.mins = near.mins; VB.src = 'saved'; return draw(true); }
+      VB.km = 0; VB.src = ''; $('#vnInfo').innerHTML = `<span>${ic('route', 14)} Working out the distance…</span>`; $('#vnNext').disabled = true;
+      const t = await roadTrip(VB.fromPl, VB.toPl); if (t) { VB.km = t.km; VB.mins = t.mins; VB.src = t.src; } draw(true); };
+    ['from', 'to'].forEach(k => { const box = $('#vn' + k + 'S'); if (!box) return; const z = bizRec(u.bizId) || {};
+      placeSearch(box.id, { placeholder: k === 'from' ? 'Search the pick-up address' : 'Search where to', near: VB.fromPl || z.rentalPickupAt || { lat: 12.45, lng: 122.05 }, onPick: v2 => { VB[k + 'Pl'] = v2; VB.pick = ''; VB.drop = ''; draw(true); both(); } }); });
+    $('#sheet').querySelectorAll('[data-vch]').forEach(b => b.onclick = () => { VB[b.dataset.vch + 'Pl'] = null; VB.km = 0; VB.src = ''; draw(true); });
+    $('#sheet').querySelectorAll('[data-vpick]').forEach(b => b.onclick = () => { const r = picks0[+b.dataset.vpick]; VB.fromPl = Object.assign({ name: r.from, address: '' }, r.fromAt); VB.toPl = Object.assign({ name: r.to, address: '' }, r.toAt); VB.km = r.km; VB.mins = r.mins; VB.src = 'saved'; draw(true); });
+    if (VB.addr && $('#vnSw')) $('#vnSw').onclick = () => { [VB.fromPl, VB.toPl] = [VB.toPl, VB.fromPl]; draw(true); };
     if ($('#vnF')) { $('#vnF').onchange = () => { VB.from = $('#vnF').value; draw(true); }; $('#vnT').onchange = () => { VB.to = $('#vnT').value; calc(); }; $('#vnSw').onclick = () => { if (vanDests(u, VB.to).includes(VB.from)) { [VB.from, VB.to] = [VB.to, VB.from]; draw(true); } }; }
     $('#vnD').onchange = () => { VB.date = $('#vnD').value; calc(); }; $('#vnTm').onchange = () => { VB.time = $('#vnTm').value; if (VB.back < VB.time) VB.back = VB.time; draw(true); };
     if ($('#vnBk')) $('#vnBk').onchange = () => { VB.back = $('#vnBk').value; calc(); };
@@ -12046,6 +12119,8 @@ function openVan(id) {
   };
   const calc = () => {
     $('#vnPn').textContent = VB.pax; $('#vnPm').disabled = VB.pax <= 1; $('#vnPp').disabled = VB.pax >= (+u.seats || 14);
+    if (VB.addr && VB.kind === 'route' && !(VB.fromPl && VB.toPl && VB.km)) { $('#vnErr').textContent = ''; $('#vnNext').disabled = true; $('#vnAvail').innerHTML = ''; $('#vnNextTot').textContent = ''; $('#vnNextSub').textContent = !VB.fromPl ? 'Search the pick-up address' : 'Search where to';
+      if (!/Working out/.test($('#vnInfo').innerHTML)) $('#vnInfo').innerHTML = ''; return; }
     const q = Pricing.rental(CAT, vanLine()); const taken = !q.error && !Avail.ride(u.id, q.start, q.end).free;
     $('#vnErr').textContent = q.error || ''; $('#vnNext').disabled = !!q.error || taken;
     const t = q.trip || {};
@@ -12059,6 +12134,7 @@ function openVan(id) {
 function vanDetails(u) {
   GA.ev('booking_step', { kind: 'van', step: 2, step_name: 'details' });
   const q = Pricing.rental(CAT, vanLine()), t = q.trip || {};
+  if (VB.addr && VB.kind === 'route') { if (!VB.pick && VB.fromPl) VB.pick = [placeShort(VB.fromPl), VB.fromPl.address].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', ').slice(0, 200); if (!VB.drop && VB.toPl) VB.drop = [placeShort(VB.toPl), VB.toPl.address].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', ').slice(0, 200); }
   if (!VB.drop && t.to) VB.drop = t.to;
   openSheet(`<div class="sbody">${rbSteps(2, ct('step.trip'))}<h2>${esc(q.label.replace('Van with driver: ', ''))}</h2>
     <button type="button" class="dsum mt" id="vnChg">${ic('cal', 20)}<span><b>${esc(fmtD(VB.date).replace(/, \\d{4}$/, ''))} · ${esc(fmtT(VB.time))}</b><span class="meta">${VB.kind === 'route' ? (VB.ret ? 'Return, back pick-up ' + fmtT(VB.back) : 'One way') : VB.kind === 'tour' ? 'Island tour' : 'Day hire'} · ${VB.pax} passenger${VB.pax > 1 ? 's' : ''}</span></span><span class="link">${ct('btn.change')}</span></button>

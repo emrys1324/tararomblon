@@ -147,6 +147,14 @@ var Pricing = {
     var r = ((u.van || {}).routes || []).filter(function (x) { return (x.from === from && x.to === to) || (x.from === to && x.to === from); })[0];
     return r || null;
   },
+  /* straight-line km between two map points */
+  lineKm: function (a, b) { var R = 6371, r = function (x) { return x * Math.PI / 180; }, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), h = Math.pow(Math.sin(dLa / 2), 2) + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.pow(Math.sin(dLo / 2), 2); return 2 * R * Math.asin(Math.sqrt(h)); },
+  geoOk: function (g) { return !!g && isFinite(+g.lat) && isFinite(+g.lng) && +g.lat > 11.5 && +g.lat < 13.2 && +g.lng > 121.6 && +g.lng < 122.9; },
+  /* a saved trip whose ends are within 1.5 km of the two picked places (either way round), else null */
+  vanNear: function (u, a, b) {
+    var near = function (x, y) { return x && y && Pricing.lineKm(x, y) <= 1.5; };
+    return ((u.van || {}).routes || []).filter(function (r) { return (near(r.fromAt, a) && near(r.toAt, b)) || (near(r.fromAt, b) && near(r.toAt, a)); })[0] || null;
+  },
   vanRetPrice: function (r) { return +r.ret > 0 ? +r.ret : Math.round(+r.one * 1.6 / 100) * 100; },
   /* the shop's cost settings: km per liter, fuel price per liter, driver fee per hour (all set → trips are priced from them) */
   vanCalc: function (u) { var c = ((u && u.van) || {}).calc || {}; return +c.kmpl > 0 && +c.fuelPrice > 0 && +c.driverHr >= 0 ? { kmpl: +c.kmpl, fuelPrice: +c.fuelPrice, driverHr: +c.driverHr } : null; },
@@ -171,7 +179,20 @@ var Pricing = {
     var start = Pricing.minutes(l.start), endM, base, label, info = { kind: kind, pax: pax };
     var addMin = function (m) { return new Date(m * 60000).toISOString().slice(0, 16); };   /* back to YYYY-MM-DDTHH:MM (minutes() counts from 1970, as UTC) */
     if (kind === 'route') {
-      var r = Pricing.vanRoute(u, t.from, t.to); if (!r) return { error: 'Choose a trip the shop offers.' };
+      var r, custom = Pricing.geoOk(t.fromAt) && Pricing.geoOk(t.toAt);
+      if (custom) {   /* any two addresses the customer searched: a saved trip close to both ends, else the road distance their app got from Google Maps */
+        r = Pricing.vanNear(u, t.fromAt, t.toAt);
+        if (!r) {
+          if (!Pricing.vanCalc(u)) return { error: 'This van only does the trips the shop lists. Pick one of them.' };
+          var line = Pricing.lineKm(t.fromAt, t.toAt), ck = Math.round(+t.km), cm = Math.round(+t.mins);
+          if (line < 0.3) return { error: 'Pick-up and drop-off are the same place.' };
+          if (!(ck >= line * 0.95 && ck <= line * 4 + 10 && cm >= 5 && cm <= 600)) return { error: 'We could not work out the distance. Pick the places again.' };
+          r = { km: ck, mins: cm, one: 0, ret: 0 }; info.src = t.src === 'google' ? 'google' : 'estimate';
+        }
+        info.fromAt = { lat: +(+t.fromAt.lat).toFixed(6), lng: +(+t.fromAt.lng).toFixed(6) }; info.toAt = { lat: +(+t.toAt.lat).toFixed(6), lng: +(+t.toAt.lng).toFixed(6) };
+        t = Object.assign({}, t, { from: String(t.from || 'Pick-up').slice(0, 60), to: String(t.to || 'Drop-off').slice(0, 60) });
+        ['fromAddr', 'toAddr'].forEach(function (k) { if (t[k]) info[k] = String(t[k]).slice(0, 160); });
+      } else { r = Pricing.vanRoute(u, t.from, t.to); if (!r) return { error: 'Choose a trip the shop offers.' }; }
       var mins = Math.max(5, +r.mins || 60); info.from = t.from; info.to = t.to; info.km = +r.km || 0; info.mins = mins; info.ret = !!t.ret;
       if (t.ret) {
         if (!/^\d{2}:\d{2}$/.test(String(t.back || ''))) return { error: 'Choose when to pick you up for the trip back.' };
@@ -1085,7 +1106,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261230094834';
+var BUILD_ID = '20261230121749';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -2168,6 +2189,27 @@ function createCore(env) {
     var mrch = p.portal === 'merchant' && riderMerchant(s), t = mrch ? merchantToken(s) : addToken(s); await env.db.put(T.staff, s); await remember(T.staff, s, t); return { token: t, me: mrch ? pubMerchant(s) : pubStaff(s) };
   };
   A.staffMe = async function (p) { var who = await auth(p.token, 'self'); if (!(await env.cache.get('sess:' + p.token))) await remember(T.staff, who.rec, p.token); return { me: isMerchantSess(who.rec, p.token) ? pubMerchant(who.rec) : pubStaff(who.rec) }; };
+  /* van with driver: before approving, the shop can set every number of the trip price (distance, fuel, driver hours, rates, extras) or the total itself */
+  A.mVanQuote = async function (p) {
+    var who = await auth(p.token, 'manager'), b = await getB(p.ref), cat = await catalog();
+    if (!b || b.bizId !== who.bizId || !Rules.vanTrip(b)) err('Booking not found.');
+    if (b.status !== 'Requested') err('The price can only be changed before you approve the request.');
+    var n = function (x, lo, hi, what) { var v = Math.round(+x * 100) / 100; if (!(v >= lo && v <= hi)) err(what); return v; };
+    var km = n(p.km, 0, 2000, 'Distance: enter 0 to 2,000 km.'), liters = n(p.liters, 0, 500, 'Fuel: enter 0 to 500 liters.'), fp = n(p.fuelPrice, 0, 300, 'Fuel price: enter ₱0 to ₱300 per liter.');
+    var hrs = n(p.hrs, 0, 48, 'Driver hours: enter 0 to 48.'), dh = n(p.driverHr, 0, 5000, 'Driver fee: enter ₱0 to ₱5,000 per hour.'), extra = n(p.extra || 0, 0, 100000, 'Extra charges: enter ₱0 to ₱100,000.');
+    var fuel = Math.round(liters * fp), driver = Math.round(hrs * dh), auto = Math.ceil((fuel + driver) / 10) * 10 + extra;
+    var total = p.total !== '' && p.total != null && +p.total > 0 ? n(p.total, 100, 500000, 'Total: enter ₱100 to ₱500,000.') : auto; if (!(total >= 100)) err('The total must be at least ₱100.');
+    var was = Rules.payable(b), set = function (l) { if (!l || !l.trip) return; l.trip.cost = { km: km, liters: liters, fuelPrice: fp, fuel: fuel, hrs: hrs, driverHr: dh, driver: driver, extra: extra, total: total, edited: true, by: who.name || '', at: now() };
+      l.trip.early = 0; l.trip.waitFee = 0; l.base = Rules.r2(total - extra); l.extra = extra; l.listTotal = total; l.total = total; l.promoPct = 0; };
+    set(b.lines[0]); if (b.quote && b.quote.lines) set(b.quote.lines[0]); b.quote.total = total;
+    var z = biz(cat, b.bizId), pl = Rules.rentalPlans(z, Rules.payable(b), 0, cat).filter(function (x) { return x.id === b.payPlan; })[0] || Rules.rentalPlans(z, Rules.payable(b), 0, cat)[0];
+    b.dueNow = pl.now; b.quote.dueNow = pl.now; b.quote.balance = Rules.r2(Rules.payable(b) - pl.now); b.fee = Rules.feeFor(z, Rules.gross(b));
+    (b.history = b.history || []).push({ at: now(), status: b.status, by: who.name || who.email, note: 'Trip price set to P' + Rules.payable(b) + ' (was P' + was + ')' }); b.updated = now();
+    await env.db.put(T.book, b);
+    if (Rules.payable(b) !== was) await event('request', b.ref + ': ' + bizName(cat, b.bizId) + ' updated your van trip price to P' + Rules.payable(b) + ' (was P' + was + '). Nothing is charged until they approve.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+      'Trip price updated - ' + b.ref, bizName(cat, b.bizId) + ' updated the price of your van trip.\n\n' + summary(b) + '\n\nNew price: P' + Rules.payable(b) + ' (was P' + was + '). Nothing is charged until they approve your request.', '');
+    return { booking: strip(b) };
+  };
   A.setStatus = async function (p) {
     var who = await auth(p.token); if (who.kind === 'customer') err('Not allowed.');
     /* Things to do: answering a private tour request needs the "approve" permission of the staff member's job */
