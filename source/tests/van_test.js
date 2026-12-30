@@ -70,6 +70,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   ok(/free at that time/.test(await c.innerText('#vnAvail')), 'checks the van and driver are free');
   await shot(c, '11-trip-route');
   await c.click('[data-vret="1"]'); await c.waitForTimeout(300); await c.selectOption('#vnBk', '12:00'); await c.waitForTimeout(300);
+  ok(/waiting time is paid with the trip: ₱150 per hour/.test(await c.innerText('#sheet')) && !/first hour is free/.test(await c.innerText('#sheet')), 'a worked-out return explains the waiting is paid as driver hours');
   ok(/₱1,510/.test(await c.innerText('#vnNextTot')) && /driver 7 h ₱1,050/.test(await c.innerText('#vnInfo')), 'return same day, back at 12:00: the driver\'s 7 hours include the wait: ₱456 + ₱1,050 = ₱1,510');
   await c.click('[data-vk="tour"]'); await c.waitForTimeout(300);
   ok(/₱5,000/.test(await c.innerText('#vnNextTot')) && await c.locator('#sheet .vstops li').count() === 3, 'island tour: ₱5,000 with the shop\'s stops');
