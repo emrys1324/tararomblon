@@ -10,6 +10,7 @@
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
       /* closed in the last 3 days without payment: a payment may still have gone through (and must be refunded) */
       try { await sweepSched(true); } catch (x) { console.error('sweepSched', x.message); }
+      try { var pk = 'docpurge_' + env.today(); if (!(await env.cache.get(pk))) { await env.cache.put(pk, '1', 86400); await purgeOldDocs(); } } catch (x) { console.error('purgeOldDocs', x.message); }   /* license / ID photos 90 days after a booking ends */
       try { await dailyMails(); } catch (x) { console.error('dailyMails', x.message); }
       try { await hpRefresh(true); } catch (x) { console.error('hitpay transfers', x.message); }
       try { await sweepRequests(true); } catch (x) { console.error('sweepRequests', x.message); }

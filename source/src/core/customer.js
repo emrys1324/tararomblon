@@ -422,6 +422,7 @@
   /* personal details and the ID photo are erased and every session signed out; past orders stay for the stores' records */
   async function eraseCustomer(c, by) {
     var file = c.verify && c.verify.file; if (file && env.files.remove) { try { await env.files.remove(file); } catch (x) { console.error('remove ID photo', x.message); } }
+    try { await purgeBookingDocs((await allBookings()).filter(function (b) { return b.email === c.email; }), file); } catch (x) { console.error('remove booking documents', x.message); }   /* license and ID copies sent with bookings */
     ['name', 'phone', 'address', 'birthday', 'gcash', 'addresses', 'pw', 'push', 'signup', 'google', 'notify'].forEach(function (k) { delete c[k]; });
     (c.tokens || []).forEach(function (t) { try { env.cache.remove('sess:' + t); } catch (x) { } });
     c.verify = { status: 'unverified' }; c.tokens = []; c.sessEpoch = Date.parse(now()); c.deleted = now(); c.deletedBy = by; await env.db.put(T.cust, c);

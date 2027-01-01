@@ -160,7 +160,7 @@ const gcFull = n => { n = String(n || ''); return n.length === 11 ? n.slice(0, 4
 
 /* ===== Privacy notice (shown in every app) ===== */
 const PRIVACY_VERSION = '2026-12';
-const CONSENT_TEXT = 'I have read the Privacy Notice and I allow Tara Romblon to collect and use my personal information (name, contact details, ID and license photos, location for deliveries, bookings, payments and messages) to provide its services, as described in the notice and under the Data Privacy Act of 2012.';
+const CONSENT_TEXT = 'I have read the Privacy Policy, I agree to the Terms and Conditions, and I allow Tara Romblon to collect and use my personal information (name, contact details, ID and license photos, location for deliveries, bookings, payments and messages) to provide its services, as described in the notice and under the Data Privacy Act of 2012.';
 function privacySections() {
   const mail = (typeof CAT !== 'undefined' && CAT.business && CAT.business.email) || 'our support email';
   return [
@@ -174,11 +174,7 @@ function privacySections() {
     ['Changes to this notice', 'If we change how we use your information, we will update this notice and ask for your consent again when needed. Version ' + PRIVACY_VERSION + '.']
   ];
 }
-function openPrivacy() {
-  openSheet(`<div class="sbody"><span class="brandl">Tara Romblon</span><h2>Privacy Notice</h2><p class="meta" style="margin-top:4px">How we collect, use and protect your personal information.</p>
-    ${privacySections().map(s => `<h3 class="mt">${esc(s[0])}</h3><p class="meta" style="white-space:pre-line">${esc(s[1])}</p>`).join('')}
-    <button class="btn full mt" onclick="closeSheet()">Close</button></div>`);
-}
-function consentBox(id) { return `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${esc(CONSENT_TEXT).replace('Privacy Notice', '<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a>')}</span></label>`; }
+function openPrivacy() { if (typeof openLegal === 'function') return openLegal('privacy'); }   /* the full Privacy Policy (legal.js) */
+function consentBox(id) { return `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${esc(CONSENT_TEXT).replace('Privacy Policy', '<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Policy</a>').replace('Terms and Conditions', '<a href="#" onclick="event.preventDefault();openLegal(\'terms\')">Terms and Conditions</a>')}</span></label>`; }
 /* the beta notice was retired: remove it if an older page still shows it */
 function betaBanner() { const b = document.getElementById('betaBar'); if (b) b.remove(); }

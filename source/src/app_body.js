@@ -488,11 +488,11 @@ function rentGateHtml(compact, kind) {
   const stay = kind === 'stay', tour = kind === 'tour', what = stay ? 'book a stay' : tour ? 'book tours and services' : 'rent', thing = stay ? 'book a stay' : tour ? 'book a tour or service' : 'request a vehicle', redo = stay ? 'renderStays()' : tour ? 'renderTours()' : 'renderRides()';
   const needId = SET().requireIdVerification, v = session && session.profile ? ((session.profile.verify || {}).status || 'unverified') : '';
   if (session && session.profile && (!needId || v === 'verified')) return '';
-  const steps = `<ol class="gsteps"><li class="${session ? 'done' : ''}"><b>Create an account</b><span>Free, with your email or Google.</span></li>${needId ? `<li class="${v === 'pending' ? 'wait' : ''}"><b>Verify your account</b><span>Upload a valid government ID. IDs that match are approved in seconds.</span></li>` : ''}${tour ? `<li><b>Book your activity</b><span>Choose a date, time and number of people, then pay the downpayment at checkout.</span></li>` : stay ? `<li><b>Book your stay</b><span>Book now and pay the downpayment, or send a request when the host approves bookings first.</span></li>` : `<li><b>Request your vehicle</b><span>Add a photo of your driver's license. You pay only after the shop approves.</span></li>`}</ol>`;
+  const steps = `<ol class="gsteps"><li class="${session ? 'done' : ''}"><b>Create an account</b><span>Free, with your email or Google.</span></li>${needId ? `<li class="${v === 'pending' ? 'wait' : ''}"><b>Verify your account</b><span>Upload a valid government ID. IDs that pass the automatic check are approved right away; others are checked by our team.</span></li>` : ''}${tour ? `<li><b>Book your activity</b><span>Choose a date, time and number of people, then pay the downpayment at checkout.</span></li>` : stay ? `<li><b>Book your stay</b><span>Book now and pay the downpayment, or send a request when the host approves bookings first.</span></li>` : `<li><b>Request your vehicle</b><span>Add a photo of your driver's license. You pay only after the shop approves.</span></li>`}</ol>`;
   if (!session) return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Sign up and verify your ID to ${what}</b><span>You need an account with a verified ID before you can ${thing}.</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="openSignUp(()=>{closeSheet();${redo}})">Create account</button><button class="btn ghost sm" type="button" onclick="openSignIn(()=>{closeSheet();${redo}})">Log in</button></div></div>`;
   if (v === 'pending' && !tour) return '';   /* shown once, on Home; booking windows carry a short note */   /* inside a booking window the note under the button says it */
   if (v === 'pending') return `<div class="rgate wait"><div class="rghead">${ic('clock', 20)}<div><b>ID check in progress</b><span>${tour ? "You can book once it is approved. We'll notify you in the app and by email." : `You can send ${stay ? 'booking requests' : 'requests'} now${stay ? '; instant booking opens once it is approved' : ''}. Nothing is charged until it's approved.`}</span></div></div></div>`;
-  return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to ${what}</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that match are approved in seconds.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();${redo}})">${ic('upload', 15)} Upload my ID</button></div></div>`;
+  return `<div class="rgate"><div class="rghead">${ic('id', 20)}<div><b>Verify your account to ${what}</b><span>${v === 'rejected' ? 'Your previous ID could not be verified. Please upload a clearer photo of a valid government ID.' : 'Upload a valid government ID once. IDs that pass the automatic check are approved right away; others are checked by our team.'}</span></div></div>${compact ? '' : steps}<div class="rowbtns"><button class="btn sm" type="button" onclick="verifyGate(()=>{closeSheet();${redo}})">${ic('upload', 15)} Upload my ID</button></div></div>`;
 }
 const rideDays = () => { const h = (Date.parse(rEnd()) - Date.parse(rStart())) / 36e5; if (!(h > 0)) return 'choose times'; const d = Math.floor(h / 24), r = Math.round(h - d * 24); return [d ? d + ' day' + (d > 1 ? 's' : '') : '', r ? r + ' hr' + (r > 1 ? 's' : '') : ''].filter(Boolean).join(' '); };
 const dayName = d => new Date(d + 'T12:00').toLocaleDateString('en-PH', { weekday: 'short' });
@@ -1289,8 +1289,8 @@ function openPwSignIn(next, email) {
 /* Sign up and log in, in a few taps: Continue with Google, or an email code (no password). Step 2 is name and mobile.
    New accounts tick the Data Privacy Act consent here; it is recorded with the code. */
 function openSignUp(next) { openAuth(next, 'signup'); }
-/* the short form of the Data Privacy Act consent (the Privacy Notice has the full list); recorded as the same consent version */
-const shortConsent = id => `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${ct('auth.consent', { app: esc(CAT.business.name || 'Tara Romblon'), notice: '<a href="#" onclick="event.preventDefault();openPrivacy()">' + ct('auth.notice') + '</a>' })}</span></label>`;
+/* the short form of the Data Privacy Act consent (the Privacy Policy has the full list); recorded as the same consent version */
+const shortConsent = id => `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${ct('auth.consent', { app: esc(CAT.business.name || 'Tara Romblon'), notice: '<a href="#" onclick="event.preventDefault();openPrivacy()">' + ct('auth.notice') + '</a>', terms: '<a href="#" onclick="event.preventDefault();openLegal(\'terms\')">' + ct('auth.terms') + '</a>' })}</span></label>`;
 function openSignIn(next, email) { openAuth(next, 'login', email); }
 function openAuth(next, mode, email) {
   if (session && session.token) return openProfileSheet(next);
@@ -1486,8 +1486,8 @@ const HP_NOTE = 'GCash, QR Ph and ShopeePay may ask for a mobile number on the p
 const hpNote = () => `<div class="warn hpnote" data-hpnote style="display:flex;gap:8px;align-items:flex-start;text-align:left">${ic('phone', 15)}<span>${HP_NOTE}</span></div>`;
 function goHitPay(url, pendKey, pendVal, laterGo) {
   openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>Before you pay</h2>${hpNote()}
-    <button class="btn full mt" id="hpGo">Continue to secure payment</button><button class="btn ghost full mt" id="hpLater">Not now</button></div>`, { replace: true });
-  $('#hpGo').onclick = () => { if (pendKey) store(pendKey, pendVal); loading(true, 'Opening secure payment\u2026'); location.href = url; };
+    <button class="btn full mt" id="hpGo">Continue to payment (HitPay)</button><button class="btn ghost full mt" id="hpLater">Not now</button></div>`, { replace: true });
+  $('#hpGo').onclick = () => { if (pendKey) store(pendKey, pendVal); loading(true, 'Opening HitPay\u2026'); location.href = url; };
   $('#hpLater').onclick = () => { closeSheet(); if (laterGo) go(laterGo); };
 }
 function gcashNote(pay, food) {
@@ -1721,12 +1721,13 @@ function osmSearch(F, setPin, initial) {
   const box = $('#mapSearch'); if (!box) return;
   box.innerHTML = `<div class="osmsearch"><input id="osmQ" type="search" placeholder="Search your address or a landmark" autocomplete="off" aria-label="Search address"><div class="osmlist" id="osmList" role="listbox"></div></div>`;
   const q = $('#osmQ'), list = $('#osmList'); let t = null, seq = 0;
+  q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); q._ex = true; q.oninput(); } };
   q.oninput = () => { clearTimeout(t); const v = q.value.trim(); if (v.length < 3) { list.innerHTML = ''; return; }
-    t = setTimeout(async () => { const my = ++seq;
-      try { const it = await freeSearch(v, F); if (my !== seq) return;
+    t = setTimeout(async () => { const my = ++seq, ex = !!q._ex; q._ex = false;
+      try { const it = await freeSearch(v, F, ex); if (my !== seq) return;
         list.innerHTML = it.length ? it.map((f, i) => `<button type="button" role="option" data-osm="${i}">${ic('pin', 14)} <span><b>${esc(f.name)}</b><small>${esc(f.label)}</small></span></button>`).join('') : '<div class="hint" style="padding:8px">No matches. Try a barangay, landmark or street, or tap the map.</div>';
         list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; setPin(f.lat, f.lng, true); list.innerHTML = ''; q.value = f.name; setPinAddr(f.label || f.name); fitAfterSearch(); });
-      } catch (e) { if (my === seq) list.innerHTML = '<div class="hint" style="padding:8px">Address search is unavailable right now. Tap the map or use your current location.</div>'; } }, 350); };
+      } catch (e) { if (my === seq) list.innerHTML = e.message === 'enter' ? '<div class="hint" style="padding:8px">Press Enter to search.</div>' : '<div class="hint" style="padding:8px">Address search is unavailable right now. Tap the map or use your current location.</div>'; } }, q._ex ? 0 : 350); };
   if (initial) { q.value = initial; q.oninput(); q.focus(); }
 }
 /* Google Maps location picker for delivery: address search (Places), tap or drag the pin, store marker, address of the pin */
@@ -2024,7 +2025,7 @@ async function renderAccount() {
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Password</span></h3>${session.profile.hasPassword ? pwField('cpOld', 'Current password', 'current-password') : `<p class="meta">${session.profile.google ? 'You sign in with Google. You can also add a password to log in with your email.' : 'Add a password so you can log in with your email.'}</p>`}${pwField('cpNew', 'New password (at least 8 characters)', 'new-password')}<div class="err" id="cpErr"></div><button class="btn ghost mt" id="cpBtn">${session.profile.hasPassword ? 'Change password' : 'Save password'}</button></div>
     <div class="acard" data-sec="overview"><h3><span class="hl">${ic('receipt')} My bookings & orders</span></h3><p class="meta" id="myBsum">Loading…</p><button class="btn sm mt" data-go="orders">View my bookings & orders</button></div>
     ${+SET().codMinCompleted > 0 ? `<div class="acard" data-sec="overview" id="codCard">${codProgress(null, +SET().codMinCompleted)}</div>` : ''}
-    <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Privacy</span></h3><p class="meta">See what we collect, why, who we share it with, and your rights under the Data Privacy Act.${(session && session.profile.consent) ? ' You agreed on ' + esc(new Date(session.profile.consent.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })) + '.' : ''}</p><button class="btn ghost sm mt" type="button" onclick="openPrivacy()">Read the Privacy Notice</button>${gaChoiceHtml()}</div>
+    <div class="acard" data-sec="security"><h3><span class="hl">${ic('shield')} Privacy</span></h3><p class="meta">See what we collect, why, who we share it with, and your rights under the Data Privacy Act.${(session && session.profile.consent) ? ' You agreed on ' + esc(new Date(session.profile.consent.at).toLocaleDateString('en-PH', { dateStyle: 'medium' })) + '.' : ''}</p><div class="legalbtns mt">${LEGAL_PAGES.filter(x => x[0] !== 'partners').map(([k, t]) => `<a class="btn ghost sm" href="#${k}">${esc(t)}</a>`).join('')}</div>${gaChoiceHtml()}</div>
     <div class="acard" data-sec="security"><h3><span class="hl">${ic('x')} Delete my account</span></h3><p class="meta">Erases your name, phone, address, saved places and GCash details and signs you out on every device. Past orders stay with the stores for their records. Finish or cancel open orders first.</p>
       <div class="field mt"><label>Type DELETE to confirm</label><input id="delC" autocomplete="off"></div><div class="err" id="delErr"></div><button class="btn ghost sm danger mt" id="delGo">Delete my account</button></div>`;
   const asecShow = () => { document.querySelectorAll('#accountBody [data-sec]').forEach(c => { c.style.display = c.dataset.sec === S.asec && !(c.id === 'myStCard' && !c.dataset.has) ? '' : 'none'; }); document.querySelectorAll('[data-asec]').forEach(b => b.classList.toggle('on', b.dataset.asec === S.asec)); };
@@ -2293,7 +2294,7 @@ function changePopup(ref) {
     <div class="err" id="chgErr"></div>
     <button class="btn full mt" id="chgYes">${c.pay ? 'Confirm and pay ' + peso(c.diff) : 'Confirm change'}</button><button class="btn ghost full mt" id="chgNo">Keep my original order</button></div>`);
   $('#chgYes').onclick = async () => {
-    loading(true, c.pay ? 'Opening secure payment…' : 'Confirming…');
+    loading(true, c.pay ? 'Opening HitPay…' : 'Confirming…');
     try { const r = await api('custChange', { token: session.token, ref, accept: true });
       if (r.payUrl === 'demo') { loading(false); return demoChangePay(r, c.diff); }
       if (r.payUrl) { loading(false); return goHitPay(r.payUrl, 'tr5_pending', r.payRef); }
@@ -2461,18 +2462,18 @@ function renderBusiness() {
   const steps = [['Apply in about 5 minutes', 'Tell us your business name, town and what you offer. Free, and nothing to pay to apply.'],
     ['Get approved', 'We review your application within 1-2 business days. Documents are optional at first: add your DTI / SEC / CDA registration and a valid ID to be approved faster.'],
     ['Set up your listings', 'A guided setup walks you through photos, prices, availability and your cancellation policy. Save and continue any time.'],
-    ['Welcome guests, get paid', 'Bookings and orders arrive in the Merchant app. Your payout is sent the next day after the guest checks in, the activity starts or the vehicle is picked up.']];
+    ['Welcome guests, get paid', 'Bookings and orders arrive in the Merchant app. Payouts are scheduled for the day after the guest checks in, the activity starts or the vehicle is picked up.']];
   const tools = [['cal', 'One calendar for everything', 'Bookings, blocked dates and departures in one place. Sync with Airbnb or other sites so nothing gets booked twice.'],
     ['card', 'Paid before they arrive', 'Guests pay a downpayment online with GCash, QR Ph or ShopeePay. The rest is paid to you on the day.'],
     ['mail', 'Guests arrive prepared', 'Directions from the port, check-in details and Wi-Fi go out automatically at the right time.'],
     ['shield', 'Your rules, island-ready', 'Choose your cancellation policy. When PAGASA or the Coast Guard stops travel, guests move dates or get a refund: no arguments.'],
     ['star', 'Reviews that build trust', 'Real reviews from guests who stayed, your host profile and a public reply to every review.'],
     ['users', 'Run it with your team', 'Staff accounts with their own permissions, promotions, sales reports and earnings in one app.']];
-  const faqs = [['How much does it cost?', 'Applying and listing are free and there is no monthly fee. Tara Romblon takes a commission only on completed bookings and orders. The rate is agreed with you before you go live and shown in your Merchant app. Ads and boosts are optional.'],
+  const faqs = [['How much does it cost?', 'Applying and listing are free and there is no monthly fee. Tara Romblon takes a commission on bookings and orders made through the app. The rate is agreed with you before you go live and shown in your Merchant app. Ads and boosts are optional.'],
     ['When do I get paid?', 'The next day after the guest checks in, the activity starts or the vehicle is picked up. Online payments, minus the commission, go to your GCash, Maya or bank account. Food orders are paid the day after they are completed. Money paid to you on the day (the balance, cash on delivery) is already yours.'],
     ['I am not registered with DTI yet. Can I still apply?', 'Yes. You can apply and start selling first. We recommend adding your DTI, SEC or CDA registration and a valid ID; your business permit and BIR 2303 are optional. You can upload them anytime in the Merchant app.'],
     ['Can I keep my Facebook page and Airbnb listing?', 'Yes. Keep your other channels. Connect your Airbnb or other calendar so the dates stay in sync.'],
-    ['What if bad weather cancels a trip?', 'Guests choose a free move to another date or a full refund, and you are notified right away. You can also cancel one date of a listing for bad weather from the Merchant app.'],
+    ['What if bad weather cancels a trip?', 'Guests who paid can choose a full refund (activities can also be moved to another date for free), and you are notified right away. You can also cancel one date of a listing for bad weather from the Merchant app.'],
     ['Can I list more than one place or activity?', 'Yes. Add as many stays, vehicles, packages or menu items as you run. Each one is checked before it goes live.'],
     ['Which towns can join?', 'All 17 towns of Romblon: Tablas, Romblon, Sibuyan and the smaller islands.'],
     ['Who do I talk to if I need help?', 'Message us in the Merchant app' + (mail ? ' or email ' + mail : '') + '. We help you with your first listing.']];
@@ -2540,8 +2541,8 @@ function setupSearch() {
 }
 
 /* ================= ROUTER ================= */
-const VIEWS = ['home', 'explore', 'stays', 'rentals', 'food', 'tours', 'cart', 'orders', 'messages', 'account', 'list', 'rider', 'business'];
-function renderAll() { renderWelcome(); renderTours(); renderLocSlots(); renderStays(); renderRides(); renderFood(); renderBadges(); if (currentView === 'explore') renderExplore(); }
+const VIEWS = ['home', 'explore', 'stays', 'rentals', 'food', 'tours', 'cart', 'orders', 'messages', 'account', 'list', 'rider', 'business', 'privacy', 'terms', 'cookies', 'refunds', 'partners'];
+function renderAll() { try { footLegal(); } catch (e) { } renderWelcome(); renderTours(); renderLocSlots(); renderStays(); renderRides(); renderFood(); renderBadges(); if (currentView === 'explore') renderExplore(); }
 function go(v, push = true) {
   /* /#signup opens the Create account screen (shareable link) */
   /* "List your business" / "Apply as a merchant": straight to the Create a business account page in the Merchant app */
@@ -2560,6 +2561,8 @@ function go(v, push = true) {
   document.querySelectorAll('.nav [data-go],.bnav [data-go],header .tnav[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === v));
   if (v === 'rentals' && $('#rentGate')) $('#rentGate').innerHTML = rentGateHtml();
   if (v === 'stays' && $('#stayGate') && isLive('stays')) $('#stayGate').innerHTML = rentGateHtml(false, 'stay');
+  if (LEGAL_PAGES.some(x => x[0] === v) && $('#legal_' + v)) $('#legal_' + v).innerHTML = legalHtml(v);
+  try { footLegal(); } catch (e) { }   /* the operator's details, once the catalog has loaded */
   if (v === 'cart') renderCart(); if (v === 'orders') renderOrders(); if (v === 'account') renderAccount(); if (v === 'list') renderListBusiness(); if (v === 'business') renderBusiness(); if (v === 'rider') renderRiderApply(); if (v === 'tours') renderTours(); if (v === 'food') renderFood(); if (v === 'explore') renderExplore(); if (v === 'messages') renderMessages();
   renderBadges(); window.scrollTo(0, 0);
   if (push || /\?/.test(location.hash)) syncUrl();
@@ -2661,3 +2664,18 @@ async function showInstall() {
   checkReturnFromPayment();
   refreshActive(); setInterval(() => { if (currentView === 'home' && document.visibilityState === 'visible') refreshActive(); }, 30000);
 })();
+
+/* footer: the operator's registered details (Super Admin → Settings → Setup → Business & legal details) */
+function footLegal() {
+  const I = legalInfo(), e = $('#footEntity'), x = $('#footLegal'), w = $('#footSite'); if (!e) return;
+  e.textContent = I.entity + (I.form ? ' (' + I.form + ')' : '');
+  if (x) x.textContent = [I.regNo ? ' · Reg. no. ' + I.regNo : '', I.address ? ' · ' + I.address : '', I.email ? ' · ' + I.email : ''].join('');
+  if (w && I.site) { w.href = /^https?:/.test(I.site) ? I.site : 'https://' + I.site; w.textContent = I.site.replace(/^https?:\/\//, ''); }
+}
+/* "Cookie settings" in the footer: change the analytics choice at any time */
+function openCookieSettings() {
+  const on = !!(typeof GA !== 'undefined' && GA.id());
+  openSheet(`<div class="sbody"><h2>Cookie settings</h2><p class="meta">The app always saves what it needs to work on this device (sign-in, cart, your town and language). These are not used for advertising or to follow you on other sites.</p>
+    <h3 class="mt">Analytics</h3>${on ? gaChoiceHtml() : '<p class="meta">Analytics is switched off, so there is nothing to choose.</p>'}
+    <p class="hint mt"><a href="#cookies" onclick="closeSheet()">Read the Cookie Policy</a></p><button class="btn full mt" onclick="closeSheet()">Done</button></div>`);
+}

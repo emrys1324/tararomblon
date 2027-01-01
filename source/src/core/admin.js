@@ -71,7 +71,8 @@
   };
   /* super admin */
   A.saveCatalog = async function (p) { await auth(p.token, 'super'); if (!p.catalog || !p.catalog.businesses) err('Catalog is incomplete.');
-    var st0 = p.catalog.settings || {}; if (st0.gaId != null) { st0.gaId = String(st0.gaId).trim().toUpperCase(); if (st0.gaId && !/^G-[A-Z0-9]{4,15}$/.test(st0.gaId)) err('The Google Analytics measurement ID looks like G-XXXXXXXXXX (Admin > Data streams in Google Analytics).'); }
+    var st0 = p.catalog.settings || {}; if (st0.legal && typeof st0.legal === 'object') { var L0 = {}; ['entity', 'form', 'regNo', 'tin', 'address', 'email', 'phone', 'site', 'venue', 'dpoName', 'dpoEmail', 'npcReg'].forEach(function (k) { var v = String(st0.legal[k] == null ? '' : st0.legal[k]).trim().slice(0, k === 'address' ? 240 : 120); if (v) L0[k] = v; }); st0.legal = L0; }
+    if (st0.gaId != null) { st0.gaId = String(st0.gaId).trim().toUpperCase(); if (st0.gaId && !/^G-[A-Z0-9]{4,15}$/.test(st0.gaId)) err('The Google Analytics measurement ID looks like G-XXXXXXXXXX (Admin > Data streams in Google Analytics).'); }
     await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
   A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
   /* Super Admin → Settings → Setup: what is connected, what still needs doing, and what is waiting for approval */
@@ -94,6 +95,7 @@
       chk('hitpay', 'HitPay online payments', demo || S.hitpay, 'Add HITPAY_API_KEY in Vercel → Settings → Environment Variables (from HitPay → Settings → API keys).'),
       chk('webhook', 'HitPay payment confirmations (webhook)', demo || S.hitpayWebhook, 'Add HITPAY_SALT in Vercel and set the webhook in HitPay to https://app.tararomblon.com/api/hitpay-webhook.'),
       chk('live', 'HitPay is in live mode', demo || !S.hitpaySandbox, 'Payments go to HitPay\'s test system (sandbox), so they are test payments. To take real payments, set HITPAY_SANDBOX to false in Vercel → Settings → Environment Variables, then redeploy.'),
+      chk('legal', 'Business & legal details (footer and legal pages)', (function (L) { return !!(L.entity && L.regNo && L.address && (L.dpoName || L.dpoEmail)); })(st.legal || {}), 'Fill in the registered business name, registration number, address and Data Protection Officer in Settings → Setup → Business & legal details.', 'settings:setup'),
       chk('email', 'Emails (Resend)', demo || S.email, 'Add RESEND_API_KEY in Vercel so customers and stores get emails.'),
       chk('maps', 'Google Maps (delivery pin)', demo || S.maps, 'Optional: add GOOGLE_MAPS_API_KEY in Vercel. Without it the free OpenStreetMap is used.'),
       chk('google', 'Continue with Google sign-in', demo || S.googleSignIn, 'Optional: add GOOGLE_CLIENT_ID in Vercel.'),

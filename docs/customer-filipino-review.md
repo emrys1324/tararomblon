@@ -34,7 +34,7 @@ The Filipino text is shown only after Super Admin turns on **Offer Filipino in t
 | home | home.idPendP | You can send requests now. Nothing is charged until it's approved. | Puwede ka nang magpadala ng request. Walang singil hangga't hindi ito naaaprubahan. |
 | home | home.pending | Pending | Hinihintay |
 | home | home.idVerT | Verify your ID to book stays and rentals | I-verify ang iyong ID para makapag-book ng matutuluyan at paupahan |
-| home | home.idVerP | Once, with a photo of a valid ID. Most are approved in seconds. | Isang beses lang, gamit ang litrato ng valid ID. Karamihan ay naaaprubahan agad. |
+| home | home.idVerP | Once, with a photo of a valid ID. IDs that pass the automatic check are approved right away; others are checked by our team. | Isang beses lang, gamit ang litrato ng valid ID. Agad na naaaprubahan ang ID na pumasa sa awtomatikong pagsusuri; ang iba ay sinusuri ng aming team. |
 | home | home.idVer | Verify | I-verify |
 | home | home.idBadT | We could not verify your ID | Hindi namin ma-verify ang iyong ID |
 | home | home.idBadP | Upload a clearer photo of a valid government ID. | Mag-upload ng mas malinaw na litrato ng valid na government ID. |
@@ -119,10 +119,11 @@ The Filipino text is shown only after Super Admin turns on **Offer Filipino in t
 | auth | auth.pw | Log in with a password | Mag-log in gamit ang password |
 | auth | auth.partner | Signing up to ride or to list a business? | Mag-sign up bilang rider o maglista ng negosyo? |
 | auth | auth.start | Start here | Simulan dito |
-| auth | auth.consent | I allow {app} to collect and use my personal information to provide its services, under the Data Privacy Act of 2012 ({notice}). | Pinapayagan ko ang {app} na kolektahin at gamitin ang aking personal na impormasyon para maibigay ang serbisyo nito, ayon sa Data Privacy Act of 2012 ({notice}). |
-| auth | auth.notice | Privacy Notice | Privacy Notice |
+| auth | auth.consent | I agree to the {terms} and allow {app} to collect and use my personal information to provide its services, under the Data Privacy Act of 2012 ({notice}). | Sumasang-ayon ako sa {terms} at pinapayagan ko ang {app} na kolektahin at gamitin ang aking personal na impormasyon para maibigay ang serbisyo nito, ayon sa Data Privacy Act of 2012 ({notice}). |
+| auth | auth.terms | Terms and Conditions | Terms and Conditions |
+| auth | auth.notice | Privacy Policy | Privacy Policy |
 | id | id.title | Verify your ID | I-verify ang iyong ID |
-| id | id.why | Needed only to book a stay or rental. Most IDs are approved in seconds. It is reviewed by Beyond Tech Solutions and kept private. | Kailangan lang ito para mag-book ng matutuluyan o paupahan. Karamihan ng ID ay naaaprubahan agad. Sinusuri ito ng Beyond Tech Solutions at pinananatiling pribado. |
+| id | id.why | Needed only to book a stay or rental. IDs that pass the automatic check are approved right away; others are checked by our team. It is kept private and deleted when you delete your account. | Kailangan lang ito para mag-book ng matutuluyan o paupahan. Agad na naaaprubahan ang ID na pumasa sa awtomatikong pagsusuri; ang iba ay sinusuri ng aming team. Pinananatili itong pribado at binubura kapag binura mo ang iyong account. |
 | id | id.type | ID type | Uri ng ID |
 | id | id.dl | Driver's license | Driver's license |
 | id | id.other | Other | Iba pa |

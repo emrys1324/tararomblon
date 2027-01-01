@@ -266,7 +266,7 @@ function loadGsi() {
 function riderLogin(onDone, email) {
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => s.role === 'rider'); }
   root.innerHTML = `<div class="acard login"><div class="lmark">${ic('bike', 34)}</div><h2>Rider app</h2><p class="meta">Sign in with your email and password. You stay signed in on this phone until you sign out.</p>
-    <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
+    <div class="field mt"><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Sign in</button>
     <button class="link" style="display:block;margin:12px auto 0" id="lgForgot">Forgot password? / Set my password</button>
     <div class="lgnew"><span>New rider?</span><button class="btn ghost full" type="button" onclick="riderSignup()">${ic('bike', 16)} Create rider account</button></div>
@@ -312,7 +312,7 @@ function merchantLogin(onDone, email) {
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => ['manager', 'staff'].includes(s.role)); }
   root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant sign-in</h2><p class="meta">For business owners and staff. You stay signed in on this device until you sign out.</p>
     <div class="gwrap mt" id="mgWrap" style="display:none"><div id="mgBtn" class="gsibtn"></div></div><div class="ordiv" id="mgOr" style="display:none"><span>or use your email</span></div>
-    <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
+    <div class="field mt"><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Log in</button>
     <div class="lglinks"><button class="link" type="button" id="lgForgot">Forgot password? / Set my password</button><button class="link" type="button" id="lgCode">Email me a code instead</button></div>
     <div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button>${typeof merchantApplyStatus === 'function' ? '<button class="link" type="button" id="lgStat" style="display:block;margin:8px auto 0">Already applied? Check your application status</button>' : ''}</div>
@@ -348,7 +348,7 @@ function merchantSignup(onDone) {
     <div class="field mt"><label>Mobile number</label><input id="suP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
     <div class="field mt"><label>Email (you'll log in with this)</label><input id="suE" type="email" autocomplete="email" placeholder="you@business.com"></div>
     ${pwField('suW', 'Password (at least 8 characters)', 'new-password')}${pwField('suW2', 'Confirm password', 'new-password')}
-    <label class="check mt"><input type="checkbox" id="suAg"><span>I agree to the Tara Romblon merchant terms.</span></label>${consentBox('suCon')}
+    <label class="check mt"><input type="checkbox" id="suAg"><span>I agree to the Tara Romblon <a href="#" onclick="event.preventDefault();openLegal('partners')">Partner Terms</a>, <a href="#" onclick="event.preventDefault();openLegal('terms')">Terms and Conditions</a> and <a href="#" onclick="event.preventDefault();openLegal('privacy')">Privacy Policy</a>.</span></label>${consentBox('suCon')}
     <div class="err" id="suErr"></div><button class="btn navy full mt" id="suGo">Create account</button>
     <p class="meta swap">Already have an account? <button class="link" type="button" id="suIn">Log in</button></p></div>`;
   wireEyes();
@@ -397,7 +397,7 @@ function staffLogin(portal, onDone, codeMode) {
   const root = $('#root'), title = { admin: 'Super Admin', merchant: 'Merchant app', rider: 'Rider app' }[portal], roles = { admin: ['super'], merchant: ['manager', 'staff'], rider: ['rider'] }[portal];
   let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => roles.indexOf(s.role) >= 0); }
   root.innerHTML = `<div class="acard login"><div class="lmark">${ic(portal === 'admin' ? 'shield' : portal === 'rider' ? 'bike' : 'store', 34)}</div><h2>${title}</h2><p class="meta">Sign in with your registered email. We'll send a 6-digit code.</p>
-    <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email"></div><div class="err" id="lgErr"></div>
+    <div class="field mt"><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="email"></div><div class="err" id="lgErr"></div>
     <button class="btn navy full mt" id="lgBtn">Send code</button>${portal === 'merchant' ? `<button class="link" style="display:block;margin:12px auto 0" type="button" onclick="merchantLogin(window._mOnDone)">Log in with a password instead</button>` : ''}
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill)<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
   let signup = false;

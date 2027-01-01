@@ -363,7 +363,7 @@ function rhStayEditor() {
       <div class="field"><label>House rules</label><textarea id="seRules" rows="3" maxlength="1000" placeholder="e.g. Quiet hours 10 PM – 7 AM · No smoking inside · No parties">${esc(it.houseRules || '')}</textarea></div></div>
     <div class="acard"><h3>Price &amp; booking</h3><div class="pf3"><div class="field"><label>Price per night (₱)</label><input id="seRate" type="number" min="1" value="${esc(it.rate || '')}" placeholder="e.g. 2500"></div><div class="field"><label>Security deposit (₱)</label><input id="seDep" type="number" min="0" value="${esc(it.deposit || '')}" placeholder="None"></div><div class="field"><label>Discount (%)</label><input id="sePromo" type="number" min="0" max="90" value="${esc(it.promoPct || '')}" placeholder="None"></div></div>
       <label class="tog mt"><input type="checkbox" id="seIb" ${it.instantBook !== false ? 'checked' : ''}> Instant book (off: guests send a request you approve first)</label></div>
-    ${isNew ? '<p class="hint">You add photos right after saving. Listings with photos get far more bookings.</p>' : ''}
+    ${isNew ? '<p class="hint">You add photos right after saving. Clear photos help customers decide.</p>' : ''}
     <div class="err" id="seErr"></div>
     <div class="rowbtns sebar">${isNew ? `<button class="btn ghost" id="seDraft">Save as draft</button><button class="btn" id="seGo">${est ? 'Publish listing' : 'Send for approval'}</button>` : '<button class="btn" id="seSave">Save changes</button>'}</div></div>`;
   document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => b.classList.toggle('on'));
@@ -497,7 +497,7 @@ function rhVehicleEditor() {
       ${[['pick', 'Pick-up between'], ['ret', 'Return between']].map(([k, l]) => { const a = it[k + 'From'] || '', b = it[k + 'To'] || '', o = (id, v, any) => `<select id="${id}" data-vtw="${k}"><option value="">${any}</option>${HALF.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select>`;
         return `<div class="field"><label>${l}</label><div class="hshift vtwin">${o('ve' + k + 'F', a, 'Any time')}<span>and</span>${o('ve' + k + 'T', b, 'Any time')}</div></div>`; }).join('')}
       <div class="rowbtns" style="margin-top:6px"><button type="button" class="btn ghost sm" id="veTwOffice">Use office hours for both</button><button type="button" class="btn ghost sm" id="veTwAny">Any time</button></div></div>
-    ${isNew ? '<p class="hint">You add a photo right after saving. Vehicles with photos get far more bookings.</p>' : ''}
+    ${isNew ? '<p class="hint">You add a photo right after saving. Clear photos help customers decide.</p>' : ''}
     <div class="err" id="veErr"></div>
     <div class="rowbtns sebar">${isNew ? `<button class="btn ghost" id="veDraft">Save as draft</button><button class="btn" id="veGo">${est ? 'Publish vehicle' : 'Send for approval'}</button>` : '<button class="btn" id="veSave">Save changes</button>'}</div></div>`;
   document.querySelectorAll('[data-ven]').forEach(b => b.onclick = () => b.classList.toggle('on'));

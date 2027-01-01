@@ -1296,7 +1296,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await rCron(); assert(rMsgs('ret').length === 1, 'reminder sent only once');
     await ok('setStatus', { token: rbm, ref: rb.refs[0], status: 'Returned' });
     assert(rMsgs('after').length === 1 && /Thank you for riding with/.test(rMsgs('after')[0].text), 'thank-you message after the return');
-    const rbk2 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ ...rl, start: ph(70) + 'T09:00', end: ph(71) + 'T09:00' }] });
+    const rbk2 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ ...rl, start: ph(200) + 'T09:00', end: ph(201) + 'T09:00' }] });
     await ok('mReturnRequest', { token: rbm, ref: rbk2.refs[0], reason: 'Wrong dates? We are closed that day.' });
     assert(DB.events.some(r => r.data.ref === rbk2.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /returned your request/.test(r.data.text)), 'customer is notified that the request was returned');
     await ok('custCancel', { token: cust, ref: rbk2.refs[0] });
@@ -1934,6 +1934,24 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('deleteAccount', { token: gcT, confirm: 'delete' });
   await fails('me', { token: gcT }, /sign in again/i);
   assert(!DB.customers.find(r => r.id === 'gone@cust.ph').data.name && DB.customers.find(r => r.id === 'gone@cust.ph').data.deleted, 'deleting an account erases personal details and signs out');
+  console.log('Data minimization: license / ID photos sent with bookings are deleted with the account, and 90 days after a booking ends');
+  { await ok('sendOtp', { email: 'docs@cust.ph' }); const dT = (await ok('verifyOtp', { consent: true, email: 'docs@cust.ph', code: lastCode('docs@cust.ph') })).token;
+    await ok('saveProfile', { token: dT, profile: { name: 'Doc Tester', phone: '0919 555 0101', address: 'San Agustin, Romblon' } });
+    Object.assign(DB.customers.find(r => r.id === 'docs@cust.ph').data, { verify: { status: 'verified', at: new Date().toISOString() } });   /* ID already checked */
+    const rq = await ok('createBooking', { token: dT, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ type: 'rental', itemId: 'pcx', start: ph(200) + 'T09:00', end: ph(201) + 'T09:00', helmets: 1, pickup: 'office', ret: 'office' }] });
+    const bk = () => DB.bookings.find(r => r.id === rq.refs[0]).data, lic = bk().licenseFile;
+    assert(lic && STORE[lic], 'the rental request keeps the license photo while it is needed');
+    await ok('setStatus', { token: admin, ref: rq.refs[0], status: 'Cancelled' }); await ok('deleteAccount', { token: dT, confirm: 'delete' });
+    assert(!bk().licenseFile && !STORE[lic] && bk().docsPurged && bk().ref, 'deleting the account deletes the license photo on its bookings (the booking record stays)');
+    const rq2 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [{ type: 'rental', itemId: 'pcx', start: ph(204) + 'T09:00', end: ph(205) + 'T09:00', helmets: 1, pickup: 'office', ret: 'office' }] });
+    const b2 = () => DB.bookings.find(r => r.id === rq2.refs[0]).data, lic2 = b2().licenseFile, anaId = DB.customers.find(r => r.id === 'ana@mail.com').data.verify.file;
+    await ok('setStatus', { token: admin, ref: rq2.refs[0], status: 'Cancelled' });
+    const { createCore: cc0 } = require(V + '_lib/shared.js'), { createEnv: ce0 } = require(V + '_lib/env.js');
+    await cc0(ce0()).reconcile(); assert(b2().licenseFile === lic2 && STORE[lic2], 'a booking that ended recently keeps its license photo');
+    b2().updated = new Date(Date.now() - 91 * 864e5).toISOString(); DB.kv = DB.kv.filter(k => !/^docpurge_/.test(k.key)); (DB.cache || []).splice && (DB.cache = (DB.cache || []).filter(k => !/docpurge_/.test(JSON.stringify(k))));
+    await cc0(ce0()).reconcile();
+    assert(!b2().licenseFile && !STORE[lic2] && b2().docsPurged, '90 days after it ended, the license photo is deleted by the nightly check');
+    assert(!anaId || STORE[anaId], 'the customer\'s own current ID photo is kept'); }
   // a deleted account's email used again (sign up, Google, password reset) is a live account Super Admin can see
   const goneRec = () => DB.customers.find(r => r.id === 'gone@cust.ph').data, adminSees = async e => (await ok('adminData', { token: admin })).customers.some(c => c.email === e);
   assert(!(await adminSees('gone@cust.ph')), 'a deleted account is hidden from Super Admin');

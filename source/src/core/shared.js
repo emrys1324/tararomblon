@@ -406,6 +406,21 @@
     await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
     return b;
   }
+  /* data minimization: driver's license and ID photos sent with bookings are deleted when no longer needed (account deleted, or 90 days after the booking ends).
+     The booking record stays (tax rules); the customer's own current ID photo on their profile is never deleted here (keep = that file). */
+  var DOCS_KEEP_DAYS = 90;
+  async function purgeBookingDocs(list, keep) {
+    var n = 0;
+    for (var i = 0; i < list.length; i++) { var b = list[i]; if (!b.licenseFile && !b.idFile) continue;
+      var cu = keep !== undefined ? null : await env.db.get(T.cust, b.email), own = keep !== undefined ? keep : (cu && cu.verify && cu.verify.file);
+      for (var k of ['licenseFile', 'idFile']) { var f = b[k]; if (!f) continue; if (f !== own && env.files.remove) { try { await env.files.remove(f); } catch (x) { console.error('purge', b.ref, x.message); } } delete b[k]; }
+      b.docsPurged = now(); await env.db.put(T.book, b); n++; }
+    return n;
+  }
+  async function purgeOldDocs() {
+    var cut = Date.parse(now()) - DOCS_KEEP_DAYS * 864e5;
+    return await purgeBookingDocs((await allBookings()).filter(function (b) { return (b.licenseFile || b.idFile) && Rules.CLOSED.indexOf(b.status) >= 0 && Date.parse(b.updated || b.created) < cut; }));
+  }
   /* vehicle bookings set to "Auto-accept": the request is approved at once (calendar and ID checks still apply; if the ID is still being checked it is approved once verified) */
   async function autoApproveRental(b) {
     if (!b || b.kind !== 'rental' || b.status !== 'Requested' || !(b.request && b.request.auto)) return null;

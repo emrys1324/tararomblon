@@ -283,7 +283,7 @@ footer span{display:block;white-space:pre-line}
 .lbstrip b{color:var(--navy);font-size:15px}.lbstrip>span:first-child{font-size:26px}.lbstrip .arr{margin-left:auto;color:var(--sunset-700);font-weight:800;font-size:20px}
 .lbcta{background:radial-gradient(90% 120% at 100% 0%,rgba(246,164,87,.5),rgba(19,48,90,0) 55%),linear-gradient(160deg,#1b3f73,#0a1c36);color:var(--marble);border-radius:26px;padding:24px;display:grid;gap:16px}
 .lbcta h2{font-family:'Libre Baskerville',Baskerville,Georgia,serif;font-weight:700;font-size:24px;letter-spacing:-.01em;margin-top:6px}.lbcta p{opacity:.88;font-size:14.5px;margin-top:6px}
-.eyebrow2{display:inline-block;background:var(--sun-l);color:var(--sunset-700);font-weight:800;font-size:12px;padding:4px 10px;border-radius:999px;letter-spacing:.03em;text-transform:uppercase}
+.eyebrow2{display:inline-block;background:var(--sun-l);color:var(--sunset-text);font-weight:800;font-size:12px;padding:4px 10px;border-radius:999px;letter-spacing:.03em;text-transform:uppercase}
 .lbsteps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:13px}
 .lbsteps div{background:rgba(246,243,238,.1);border:1px solid rgba(246,243,238,.2);border-radius:14px;padding:10px}
 .lbsteps b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--sun);color:var(--navy-d);margin-bottom:6px}
@@ -2077,3 +2077,15 @@ body.ux-staged>main{transform:scale(.985);transform-origin:50% 0;filter:saturate
 .ux-busy{position:relative;pointer-events:none;opacity:.85}
 .ux-busy::before{content:'';position:absolute;right:12px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:uxSpin .7s linear infinite}
 @media (prefers-reduced-motion: reduce){.ux-pulse,.ux-pulse2{animation:none}.ux-reveal{-webkit-mask-image:none;mask-image:none}body.ux-staged>main{transform:none;filter:none}.btn:active,.chip:active,.card:active{transform:none}.ux-busy::before{animation:none}}
+/* keyboard: custom choices built on hidden radios / checkboxes show where the focus is */
+.bhseg label:has(input:focus-visible),.rbplan:has(input:focus-visible),.obchip:has(input:focus-visible),.obchoice:has(input:focus-visible),.chips label:has(input:focus-visible),.pchips button:focus-visible,label.check:has(input:focus-visible){outline:3px solid var(--navy-700);outline-offset:2px}
+
+/* ===== Legal pages ===== */
+.legal{max-width:760px}.legal h1{font:700 30px 'Libre Baskerville',Georgia,serif;margin:6px 0 8px;color:var(--ink)}
+.legal section{margin-top:22px}.legal h2{font:700 19px 'Source Sans 3',system-ui,sans-serif;color:var(--ink);margin:0 0 6px}.legal p{line-height:1.6;color:var(--ink);margin:0}
+.legalnav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}.legalnav a{min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);font-weight:700;font-size:14px;color:var(--navy-700);text-decoration:none;background:#fff}.legalnav a.on{background:var(--navy-700);border-color:var(--navy-700);color:#fff}
+.flegal{display:flex;flex-wrap:wrap;gap:6px 16px;margin:18px 0 6px;font-size:14px}.flegal a,.flegal button{color:inherit;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:6px 0;font:inherit;cursor:pointer;min-height:32px}
+.legallinks{text-align:center;font-size:13px;margin:16px 0 0;color:var(--muted)}.legallinks a{color:var(--navy-700)}
+.legalbtns{display:flex;flex-wrap:wrap;gap:6px}
+.sheet .legal h1{font-size:24px}
+.legalwho{border-top:1.5px solid var(--line);padding-top:16px}

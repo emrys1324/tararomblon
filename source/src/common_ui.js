@@ -416,10 +416,12 @@ const _mapLogged = {};
 function mapIssue(kind, msg) { if (_mapLogged[kind]) return; _mapLogged[kind] = 1; try { api('logIssue', { kind, msg: String(msg || '').slice(0, 200), page: (typeof currentView !== 'undefined' && currentView) || (window.MP && MP.tab) || '' }).catch(() => {}); } catch (e) { } }
 /* free address search: Photon first, then OpenStreetMap Nominatim; results as { name, label, lat, lng } */
 const _osmLabel = p => [p.name, p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.district || p.locality, p.city || p.county, p.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
-async function freeSearch(v, F) {
+/* Photon allows search-as-you-type; Nominatim (OpenStreetMap's own service) is used only when the person presses Enter, as its usage policy requires */
+async function freeSearch(v, F, explicit) {
   try { const r = await fetch('https://photon.komoot.io/api/?' + new URLSearchParams({ q: v, lat: F.lat, lon: F.lng, limit: 6, lang: 'en', bbox: '116.9,4.5,126.7,21.2' })); if (!r.ok) throw new Error('Photon ' + r.status); const j = await r.json();
     return (j.features || []).filter(f => f.properties && f.properties.countrycode === 'PH').map(f => ({ name: f.properties.name || _osmLabel(f.properties), label: _osmLabel(f.properties), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] })); }
   catch (e) { mapIssue('photon-search', e.message); }
+  if (!explicit) throw new Error('enter');
   const r2 = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: v, format: 'jsonv2', countrycodes: 'ph', limit: 6, viewbox: (F.lng - 0.6) + ',' + (F.lat + 0.6) + ',' + (+F.lng + 0.6) + ',' + (F.lat - 0.6), 'accept-language': 'en' }));
   if (!r2.ok) { mapIssue('nominatim-search', 'Nominatim ' + r2.status); throw new Error('search unavailable'); }
   return (await r2.json()).map(x => ({ name: x.name || String(x.display_name).split(',')[0], label: x.display_name, lat: +x.lat, lng: +x.lon }));
@@ -432,12 +434,13 @@ function placeSearch(boxId, opts) {
   const pick = f => { opts.onPick({ name: f.name || '', address: f.address || f.name || '', lat: +(+f.lat).toFixed(6), lng: +(+f.lng).toFixed(6) }); };
   const osm = initial => { box.innerHTML = `<div class="osmsearch"><input type="search" placeholder="${esc(ph)}" autocomplete="off" aria-label="Search a place"><div class="osmlist" role="listbox"></div></div>`;
     const q = box.querySelector('input'), list = box.querySelector('.osmlist'); let t = null, seq = 0;
+    q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); q._ex = true; q.oninput(); } };
     q.oninput = () => { clearTimeout(t); const v = q.value.trim(); if (v.length < 3) { list.innerHTML = ''; return; }
-      t = setTimeout(async () => { const my = ++seq;
-        try { const it = await freeSearch(v, near); if (my !== seq) return;
+      t = setTimeout(async () => { const my = ++seq, ex = !!q._ex; q._ex = false;
+        try { const it = await freeSearch(v, near, ex); if (my !== seq) return;
           list.innerHTML = it.length ? it.map((f, i) => `<button type="button" role="option" data-osm="${i}">${ic('pin', 14)} <span><b>${esc(f.name)}</b><small>${esc(f.label)}</small></span></button>`).join('') : '<div class="hint" style="padding:8px">No matches. Try a landmark or barangay.</div>';
           list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; list.innerHTML = ''; q.value = f.name; pick({ name: f.name, address: f.label, lat: f.lat, lng: f.lng }); });
-        } catch (e) { if (my === seq) list.innerHTML = '<div class="hint" style="padding:8px">Address search is unavailable right now. Type the location in the box below instead.</div>'; } }, 350); };
+        } catch (e) { if (my === seq) list.innerHTML = e.message === 'enter' ? '<div class="hint" style="padding:8px">Press Enter to search.</div>' : '<div class="hint" style="padding:8px">Address search is unavailable right now. Type the location in the box below instead.</div>'; } }, q._ex ? 0 : 350); };
     if (initial) { q.value = initial; q.oninput(); } };
   if (!(window.MAPCFG && MAPCFG.key)) {   /* Google settings not loaded yet (they come with the catalog): use the free search now, switch to Google when they arrive */
     osm(); let n = 0; const w = setInterval(() => { const q = box.querySelector('.osmsearch input');

@@ -4,7 +4,8 @@ B=os.path.dirname(os.path.abspath(__file__))+'/'
 d=B+'src/'; srv=B+'server/'; o=B+'out/'
 for x in ('preview','vercel','supabase'): shutil.rmtree(o+x, ignore_errors=True)
 R=lambda f:open(d+f).read()
-css=R('style.css');pricing=R('pricing.js');rules=R('rules.js')+'\n'+R('policy.js')+'\n'+R('listings.js')
+css=R('fonts/fonts.css')+R('style.css');   # self-hosted fonts first
+pricing=R('pricing.js');rules=R('rules.js')+'\n'+R('policy.js')+'\n'+R('listings.js')
 # server logic: one createCore() assembled from per-module files (src/core/): shared helpers, then each module's actions
 CORE_PARTS=['_head.js','shared.js','email.js','apply.js','settings.js','guide.js','weather.js','reviews.js','customer.js','merchant.js','rider.js','admin.js','_tail.js']
 core=''.join(R('core/'+f) for f in CORE_PARTS)
@@ -12,7 +13,7 @@ core=''.join(R('core/'+f) for f in CORE_PARTS)
 import time
 BUILD=time.strftime('%Y%m%d%H%M%S')
 core=core.replace("'/*BUILD*/'", repr(BUILD))
-common=R('common_head.js')+'\n'+R('common_api.js')+'\n'+R('common_ui.js')+'\n'+R('ux.js')
+common=R('common_head.js')+'\n'+R('common_api.js')+'\n'+R('common_ui.js')+'\n'+R('ux.js')+'\n'+R('legal.js')
 common=common.replace("'/*BUILD*/'", repr(BUILD))
 APIDEMO="  apiUrl: '',"; APILIVE="  apiUrl: '/api',"
 assert APIDEMO in common
@@ -55,6 +56,7 @@ for folder,live in (('preview',False),('vercel',True)):
 # Vercel project: static pages + api functions + config
 V=o+'vercel/'
 shutil.copytree(srv+'api',V+'api')
+for dd in (V, o+'preview/'): shutil.copytree(d+'fonts', dd+'fonts', ignore=shutil.ignore_patterns('*.css'))   # self-hosted font files (SIL OFL)
 for f in ('vercel.json','package.json','.env.example'): shutil.copy(srv+f,V+f)
 for f in os.listdir(srv+'static'): shutil.copy(srv+'static/'+f,V+f)
 open(V+'qr.js','w').write(M(QR))   # loaded on demand by tourTicket()
