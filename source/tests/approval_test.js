@@ -41,7 +41,7 @@ const until = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < 
   ok(tn >= 0, 'the customer gets the approval while the app is open (' + (tn / 1000).toFixed(1) + ' s)');
   const mine = await c.evaluate(r => (Notif.items || []).filter(e => e.ref === r).map(e => e.text), ref);
   ok(mine.filter(t => /approved your request|Awaiting Payment/.test(t)).length === 1, 'one notification for the approval (no "Requested to Awaiting Payment" as well)');
-  ok(mine.some(t => /approved your request\. Pay the P[\d.]+ downpayment within 24 hours to confirm your rental\./.test(t)), 'it says what to pay and "your rental" (not "your stay")');
+  ok(mine.some(t => /approved your request\. Pay the P[\d.]+ downpayment within 1 hour to confirm your rental\./.test(t)), 'it says what to pay and "your rental" (not "your stay")');
   ok(/approved your request/.test(await c.evaluate(() => document.getElementById('toast').innerText)), 'it pops up on screen');
   const toCust = await m.evaluate(([n, e]) => (DemoStore.load(), (DemoStore.d.inbox || []).slice(0, (DemoStore.d.inbox || []).length - n).filter(x => JSON.stringify(x).includes(e)).map(x => x.subject || '')), [mails0, CUST]);
   ok(toCust.length === 1 && /approved/.test(toCust[0]), 'one email to the customer: "' + toCust.join('" | "') + '"');

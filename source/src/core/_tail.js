@@ -20,7 +20,7 @@
       for (var i = 0; i < list.length; i++) {
         var b = list[i]; if (seen[b.group]) continue; seen[b.group] = 1;
         var paid = b.hitpayId ? await checkHitpay(b.group) : false;
-        if (!paid && b.hitpayId && !b.payDeadline && (Date.parse(now()) - Date.parse(b.created)) / 6e4 > 60) {
+        if (!paid && b.hitpayId && !b.payDeadline && (Date.parse(now()) - Date.parse(b.created)) / 6e4 > Rules.ONLINE_PAY_MIN) {
           var grp = (await allBookings()).filter(function (x) { return x.group === b.group && x.status === 'Awaiting Payment'; });
           for (var j = 0; j < grp.length; j++) await setStatus({ role: 'system', name: 'System', email: '' }, grp[j].ref, 'Expired', 'Unpaid after 60 minutes');
         }

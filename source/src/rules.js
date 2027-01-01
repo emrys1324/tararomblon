@@ -148,6 +148,7 @@ var Rules = {
     return Math.max(0, Math.min(t, Math.round(v * 100) / 100));
   },
   CASH_PICKUP_MIN: 60,
+  ONLINE_PAY_MIN: 60,   /* every online payment: the customer has this many minutes to pay the link (checkout, and approved requests) */
   cashPickup: function (b) { return !!b && b.kind === 'rental' && b.payPlan === 'cash'; },
   /* a van with the shop's driver: the trip details (route, passengers, pick-up place), or null */
   vanTrip: function (b) { var l = ((b && b.lines) || []).filter(function (x) { return x && x.van && x.trip; })[0]; return l ? l.trip : null; },

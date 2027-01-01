@@ -459,7 +459,7 @@ function requestStay(st, l, msg) {
     <div class="field mt"><label>Cancellation policy</label></div>${stayPolicyHtml(st, l.checkin)}
     <label class="check mt"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
     <div class="err" id="rqErr"></div><button class="btn full mt" id="rqGo">Send request</button>
-    <p class="note">Nothing is charged now. The host has 24 hours to answer; then you have 24 hours to pay with HitPay (GCash, QR Ph or ShopeePay).</p></div>`);
+    <p class="note">Nothing is charged now. The host has 24 hours to answer; then you have 1 hour to pay with HitPay (GCash, QR Ph or ShopeePay).</p></div>`);
   $('#rqGo').onclick = async () => { if (!$('#rqAgree').checked) { $('#rqErr').textContent = 'Please agree to the cancellation & refund policy.'; return; }
     loading(true, 'Sending your request…');
     try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: msg, agree: true, payMethod: 'online' }); loading(false); refreshAvailability();
@@ -803,7 +803,7 @@ function autoBookedSheet(r, u, what) {
   const shop = esc(bizName(u.bizId || 'baybayin'));
   if (!r.autoApproved) return `<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('clock', 34)}</div><h2>Almost done</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${shop} accepts bookings automatically. Yours is approved as soon as your ID check is finished; then you pay. Nothing is charged until then.</p>
     <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`;
-  return `<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('check', 34)}</div><h2>Booked</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${shop} accepted your ${what} right away. ${r.cash ? `Pay ${peso(Rules.payable(r.bookings[0]))} in cash ${Rules.vanTrip(r.bookings[0]) ? 'to the driver before the trip starts' : 'at the shop when you pick it up. Bring your driver\'s license'}.` : `Pay ${peso(r.dueNow)} within 24 hours to confirm it (GCash, QR Ph or ShopeePay).`}</p>
+  return `<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('check', 34)}</div><h2>Booked</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${shop} accepted your ${what} right away. ${r.cash ? `Pay ${peso(Rules.payable(r.bookings[0]))} in cash ${Rules.vanTrip(r.bookings[0]) ? 'to the driver before the trip starts' : 'at the shop when you pick it up. Bring your driver\'s license'}.` : `Pay ${peso(r.dueNow)} within 1 hour to confirm it (GCash, QR Ph or ShopeePay).`}</p>
     <div style="display:grid;gap:8px;margin-top:18px">${!r.cash && r.payUrl ? `<button class="btn full" onclick="closeSheet();afterCreate(window._autoPay)">Pay ${peso(r.dueNow)} now</button>` : ''}<button class="btn ${!r.cash && r.payUrl ? 'ghost' : 'navy'} full" onclick="closeSheet();goBookings('bookings')">View my booking</button>${r.cash || !r.payUrl ? '<button class="btn ghost full" onclick="closeSheet()">Keep browsing</button>' : ''}</div></div>`;
 }
 /* the shop returned a rental request: send a new driver's license photo */
