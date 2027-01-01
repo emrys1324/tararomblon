@@ -2049,3 +2049,31 @@ body:not(.portal) main{min-height:100vh;min-height:100dvh}
 
 .setrow .bhseg{display:inline-flex;flex-direction:row}.setrow .bhseg label{flex:1 1 0;display:flex}
 @media(max-width:640px){.setrow .bhseg{display:flex;width:100%}}
+
+/* ===== Interaction layer (ux.js) ===== */
+/* 1 Pulse to confirm */
+@keyframes uxPulse{0%{transform:scale(1)}35%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes uxRing{0%{box-shadow:0 0 0 0 rgba(232,118,45,.45)}100%{box-shadow:0 0 0 14px rgba(232,118,45,0)}}
+.ux-pulse{animation:uxPulse .42s cubic-bezier(.2,.8,.2,1),uxRing .6s ease-out}
+.ux-pulse2{animation:uxPulse .5s cubic-bezier(.2,.9,.3,1.3),uxRing .65s ease-out}
+/* 5 Reveal with masks */
+.ux-reveal{-webkit-mask-image:linear-gradient(180deg,#000 45%,transparent 55%);mask-image:linear-gradient(180deg,#000 45%,transparent 55%);-webkit-mask-size:100% 220%;mask-size:100% 220%;-webkit-mask-position:0 100%;mask-position:0 100%;transition:-webkit-mask-position .7s cubic-bezier(.2,.8,.2,1),mask-position .7s cubic-bezier(.2,.8,.2,1)}
+.ux-reveal.in{-webkit-mask-position:0 0;mask-position:0 0}
+/* 6 Stage the focus: the page steps back behind an open window */
+body>main,body>header{transition:transform .3s cubic-bezier(.2,.8,.2,1),filter .3s}
+body.ux-staged>main{transform:scale(.985);transform-origin:50% 0;filter:saturate(.85)}
+/* 3 the active tab's icon fills in */
+.bnav button.on svg,#pbnav button.on svg{fill:currentColor;fill-opacity:.18}
+/* 8 Fitts's law: small controls get a 44 px touch area; the press answers at once */
+.sx,.sback,.iconbtn,.vswap,.lbx,.obphx,.link.vrx,[data-vch],[data-lplx],[data-vpch]{position:relative}
+.sx::after,.sback::after,.iconbtn::after,.obphx::after,[data-vch]::after,[data-lplx]::after,[data-vpch]::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+.btn,.chip,.stepper button,.obstepper button,.bhseg label,.rbplan,.vkinds button,.vway button{touch-action:manipulation}
+.btn:active,.chip:active,.card:active,.vkinds button:active,.vway button:active,.stepper button:active,.bnav button:active{transform:scale(.97);transition:transform 60ms}
+.stepper button,.obstepper button{min-width:44px;min-height:44px}
+/* 9 Hick's law: the "More" chip */
+.fchips .chip.uxmore{border-style:dashed;color:var(--muted)}
+/* 10 Doherty threshold: the tapped button shows it is working at once */
+@keyframes uxSpin{to{transform:rotate(360deg)}}
+.ux-busy{position:relative;pointer-events:none;opacity:.85}
+.ux-busy::before{content:'';position:absolute;right:12px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:uxSpin .7s linear infinite}
+@media (prefers-reduced-motion: reduce){.ux-pulse,.ux-pulse2{animation:none}.ux-reveal{-webkit-mask-image:none;mask-image:none}body.ux-staged>main{transform:none;filter:none}.btn:active,.chip:active,.card:active{transform:none}.ux-busy::before{animation:none}}

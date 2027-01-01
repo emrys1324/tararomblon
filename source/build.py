@@ -12,7 +12,7 @@ core=''.join(R('core/'+f) for f in CORE_PARTS)
 import time
 BUILD=time.strftime('%Y%m%d%H%M%S')
 core=core.replace("'/*BUILD*/'", repr(BUILD))
-common=R('common_head.js')+'\n'+R('common_api.js')+'\n'+R('common_ui.js')
+common=R('common_head.js')+'\n'+R('common_api.js')+'\n'+R('common_ui.js')+'\n'+R('ux.js')
 common=common.replace("'/*BUILD*/'", repr(BUILD))
 APIDEMO="  apiUrl: '',"; APILIVE="  apiUrl: '/api',"
 assert APIDEMO in common
