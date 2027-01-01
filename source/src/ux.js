@@ -137,7 +137,7 @@ UX.scan = function () {
 (function () {
   let q = 0; const run = () => { q = 0; try { UX.scan(); } catch (e) { } };
   const kick = () => { if (!q) q = requestAnimationFrame(run); };
-  const start = () => { ['cartBadge', 'cartBadge2'].forEach(UX.watchCount); kick(); if (window.MutationObserver) new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); };
+  const start = () => { ['cartBadge', 'cartBadge2'].forEach(UX.watchCount); run();   /* apply at once on load; later changes are batched per frame */ if (window.MutationObserver) new MutationObserver(kick).observe(document.body, { childList: true, subtree: true }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 

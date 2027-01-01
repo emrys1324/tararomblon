@@ -14,8 +14,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
 
   console.log('7 Frequency of use');
   for (let i = 0; i < 3; i++) { await p.evaluate(() => { location.hash = '#home'; }); await p.waitForTimeout(300); await p.locator('.kpills:not(.ssecs) button[data-go="stays"]').first().dispatchEvent('pointerdown'); }
-  await p.reload(); await p.waitForTimeout(1800);
-  ok(await p.evaluate(() => document.querySelector('#v-home .kpills button').dataset.go) === 'stays', 'Stays, opened most, is first in the category row after a visit');
+  await p.reload(); await p.waitForTimeout(800);
+  const first = await p.waitForFunction(() => { const b = document.querySelector('#v-home .kpills button'); return b && b.dataset.go === 'stays' && b.dataset.go; }, null, { timeout: 5000 }).then(h => h.jsonValue()).catch(async () => p.evaluate(() => document.querySelector('#v-home .kpills button').dataset.go));
+  ok(first === 'stays', 'Stays, opened most, is first in the category row after a visit (first: ' + first + ')');
 
   console.log('4 Rubber-band past the edge');
   const row = await p.locator('#v-home .kpills').first().boundingBox();
