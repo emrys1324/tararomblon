@@ -7,9 +7,12 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#13305a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2313305a'/%3E%3Ccircle cx='21' cy='12' r='5' fill='%23f6a457'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400;1,700&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400;1,700&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap"></noscript>
+<link rel="preload" as="font" type="font/woff2" href="fonts/SourceSans3-normal-400.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="fonts/LibreBaskerville-normal-400.woff2" crossorigin>
 <style>
+/* Self-hosted fonts (SIL Open Font License 1.1): Libre Baskerville, Source Sans 3 - so no visitor data goes to Google Fonts */
+@font-face{font-family:'Libre Baskerville';font-style:italic;font-weight:400 700;font-display:swap;src:url(fonts/LibreBaskerville-italic-400.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Libre Baskerville';font-style:normal;font-weight:400 700;font-display:swap;src:url(fonts/LibreBaskerville-normal-400.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:400 700;font-display:swap;src:url(fonts/SourceSans3-normal-400.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 :root{
   /* Design tokens v1 (Dec 2026 redesign). Sunset fills carry --ink text, never white (white on sunset is 2.97:1). */
   --navy-900:#0C1F3D;--navy-700:#13305A;--navy-100:#EEF1F6;
@@ -295,7 +298,7 @@ footer span{display:block;white-space:pre-line}
 .lbstrip b{color:var(--navy);font-size:15px}.lbstrip>span:first-child{font-size:26px}.lbstrip .arr{margin-left:auto;color:var(--sunset-700);font-weight:800;font-size:20px}
 .lbcta{background:radial-gradient(90% 120% at 100% 0%,rgba(246,164,87,.5),rgba(19,48,90,0) 55%),linear-gradient(160deg,#1b3f73,#0a1c36);color:var(--marble);border-radius:26px;padding:24px;display:grid;gap:16px}
 .lbcta h2{font-family:'Libre Baskerville',Baskerville,Georgia,serif;font-weight:700;font-size:24px;letter-spacing:-.01em;margin-top:6px}.lbcta p{opacity:.88;font-size:14.5px;margin-top:6px}
-.eyebrow2{display:inline-block;background:var(--sun-l);color:var(--sunset-700);font-weight:800;font-size:12px;padding:4px 10px;border-radius:999px;letter-spacing:.03em;text-transform:uppercase}
+.eyebrow2{display:inline-block;background:var(--sun-l);color:var(--sunset-text);font-weight:800;font-size:12px;padding:4px 10px;border-radius:999px;letter-spacing:.03em;text-transform:uppercase}
 .lbsteps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:13px}
 .lbsteps div{background:rgba(246,243,238,.1);border:1px solid rgba(246,243,238,.2);border-radius:14px;padding:10px}
 .lbsteps b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--sun);color:var(--navy-d);margin-bottom:6px}
@@ -2089,6 +2092,18 @@ body.ux-staged>main{transform:scale(.985);transform-origin:50% 0;filter:saturate
 .ux-busy{position:relative;pointer-events:none;opacity:.85}
 .ux-busy::before{content:'';position:absolute;right:12px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:uxSpin .7s linear infinite}
 @media (prefers-reduced-motion: reduce){.ux-pulse,.ux-pulse2{animation:none}.ux-reveal{-webkit-mask-image:none;mask-image:none}body.ux-staged>main{transform:none;filter:none}.btn:active,.chip:active,.card:active{transform:none}.ux-busy::before{animation:none}}
+/* keyboard: custom choices built on hidden radios / checkboxes show where the focus is */
+.bhseg label:has(input:focus-visible),.rbplan:has(input:focus-visible),.obchip:has(input:focus-visible),.obchoice:has(input:focus-visible),.chips label:has(input:focus-visible),.pchips button:focus-visible,label.check:has(input:focus-visible){outline:3px solid var(--navy-700);outline-offset:2px}
+
+/* ===== Legal pages ===== */
+.legal{max-width:760px}.legal h1{font:700 30px 'Libre Baskerville',Georgia,serif;margin:6px 0 8px;color:var(--ink)}
+.legal section{margin-top:22px}.legal h2{font:700 19px 'Source Sans 3',system-ui,sans-serif;color:var(--ink);margin:0 0 6px}.legal p{line-height:1.6;color:var(--ink);margin:0}
+.legalnav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}.legalnav a{min-height:40px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);font-weight:700;font-size:14px;color:var(--navy-700);text-decoration:none;background:#fff}.legalnav a.on{background:var(--navy-700);border-color:var(--navy-700);color:#fff}
+.flegal{display:flex;flex-wrap:wrap;gap:6px 16px;margin:18px 0 6px;font-size:14px}.flegal a,.flegal button{color:inherit;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:6px 0;font:inherit;cursor:pointer;min-height:32px}
+.legallinks{text-align:center;font-size:13px;margin:16px 0 0;color:var(--muted)}.legallinks a{color:var(--navy-700)}
+.legalbtns{display:flex;flex-wrap:wrap;gap:6px}
+.sheet .legal h1{font-size:24px}
+.legalwho{border-top:1.5px solid var(--line);padding-top:16px}
 
 </style>
 </head>
@@ -3223,7 +3238,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270101035423';
+var BUILD_ID = '20270101044941';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3637,6 +3652,21 @@ function createCore(env) {
       return rb; }
     await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
     return b;
+  }
+  /* data minimization: driver's license and ID photos sent with bookings are deleted when no longer needed (account deleted, or 90 days after the booking ends).
+     The booking record stays (tax rules); the customer's own current ID photo on their profile is never deleted here (keep = that file). */
+  var DOCS_KEEP_DAYS = 90;
+  async function purgeBookingDocs(list, keep) {
+    var n = 0;
+    for (var i = 0; i < list.length; i++) { var b = list[i]; if (!b.licenseFile && !b.idFile) continue;
+      var cu = keep !== undefined ? null : await env.db.get(T.cust, b.email), own = keep !== undefined ? keep : (cu && cu.verify && cu.verify.file);
+      for (var k of ['licenseFile', 'idFile']) { var f = b[k]; if (!f) continue; if (f !== own && env.files.remove) { try { await env.files.remove(f); } catch (x) { console.error('purge', b.ref, x.message); } } delete b[k]; }
+      b.docsPurged = now(); await env.db.put(T.book, b); n++; }
+    return n;
+  }
+  async function purgeOldDocs() {
+    var cut = Date.parse(now()) - DOCS_KEEP_DAYS * 864e5;
+    return await purgeBookingDocs((await allBookings()).filter(function (b) { return (b.licenseFile || b.idFile) && Rules.CLOSED.indexOf(b.status) >= 0 && Date.parse(b.updated || b.created) < cut; }));
   }
   /* vehicle bookings set to "Auto-accept": the request is approved at once (calendar and ID checks still apply; if the ID is still being checked it is approved once verified) */
   async function autoApproveRental(b) {
@@ -5963,6 +5993,7 @@ function createCore(env) {
   /* personal details and the ID photo are erased and every session signed out; past orders stay for the stores' records */
   async function eraseCustomer(c, by) {
     var file = c.verify && c.verify.file; if (file && env.files.remove) { try { await env.files.remove(file); } catch (x) { console.error('remove ID photo', x.message); } }
+    try { await purgeBookingDocs((await allBookings()).filter(function (b) { return b.email === c.email; }), file); } catch (x) { console.error('remove booking documents', x.message); }   /* license and ID copies sent with bookings */
     ['name', 'phone', 'address', 'birthday', 'gcash', 'addresses', 'pw', 'push', 'signup', 'google', 'notify'].forEach(function (k) { delete c[k]; });
     (c.tokens || []).forEach(function (t) { try { env.cache.remove('sess:' + t); } catch (x) { } });
     c.verify = { status: 'unverified' }; c.tokens = []; c.sessEpoch = Date.parse(now()); c.deleted = now(); c.deletedBy = by; await env.db.put(T.cust, c);
@@ -7231,7 +7262,8 @@ function createCore(env) {
   };
   /* super admin */
   A.saveCatalog = async function (p) { await auth(p.token, 'super'); if (!p.catalog || !p.catalog.businesses) err('Catalog is incomplete.');
-    var st0 = p.catalog.settings || {}; if (st0.gaId != null) { st0.gaId = String(st0.gaId).trim().toUpperCase(); if (st0.gaId && !/^G-[A-Z0-9]{4,15}$/.test(st0.gaId)) err('The Google Analytics measurement ID looks like G-XXXXXXXXXX (Admin > Data streams in Google Analytics).'); }
+    var st0 = p.catalog.settings || {}; if (st0.legal && typeof st0.legal === 'object') { var L0 = {}; ['entity', 'form', 'regNo', 'tin', 'address', 'email', 'phone', 'site', 'venue', 'dpoName', 'dpoEmail', 'npcReg'].forEach(function (k) { var v = String(st0.legal[k] == null ? '' : st0.legal[k]).trim().slice(0, k === 'address' ? 240 : 120); if (v) L0[k] = v; }); st0.legal = L0; }
+    if (st0.gaId != null) { st0.gaId = String(st0.gaId).trim().toUpperCase(); if (st0.gaId && !/^G-[A-Z0-9]{4,15}$/.test(st0.gaId)) err('The Google Analytics measurement ID looks like G-XXXXXXXXXX (Admin > Data streams in Google Analytics).'); }
     await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
   A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
   /* Super Admin → Settings → Setup: what is connected, what still needs doing, and what is waiting for approval */
@@ -7254,6 +7286,7 @@ function createCore(env) {
       chk('hitpay', 'HitPay online payments', demo || S.hitpay, 'Add HITPAY_API_KEY in Vercel → Settings → Environment Variables (from HitPay → Settings → API keys).'),
       chk('webhook', 'HitPay payment confirmations (webhook)', demo || S.hitpayWebhook, 'Add HITPAY_SALT in Vercel and set the webhook in HitPay to https://app.tararomblon.com/api/hitpay-webhook.'),
       chk('live', 'HitPay is in live mode', demo || !S.hitpaySandbox, 'Payments go to HitPay\'s test system (sandbox), so they are test payments. To take real payments, set HITPAY_SANDBOX to false in Vercel → Settings → Environment Variables, then redeploy.'),
+      chk('legal', 'Business & legal details (footer and legal pages)', (function (L) { return !!(L.entity && L.regNo && L.address && (L.dpoName || L.dpoEmail)); })(st.legal || {}), 'Fill in the registered business name, registration number, address and Data Protection Officer in Settings → Setup → Business & legal details.', 'settings:setup'),
       chk('email', 'Emails (Resend)', demo || S.email, 'Add RESEND_API_KEY in Vercel so customers and stores get emails.'),
       chk('maps', 'Google Maps (delivery pin)', demo || S.maps, 'Optional: add GOOGLE_MAPS_API_KEY in Vercel. Without it the free OpenStreetMap is used.'),
       chk('google', 'Continue with Google sign-in', demo || S.googleSignIn, 'Optional: add GOOGLE_CLIENT_ID in Vercel.'),
@@ -7671,6 +7704,7 @@ function createCore(env) {
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
       /* closed in the last 3 days without payment: a payment may still have gone through (and must be refunded) */
       try { await sweepSched(true); } catch (x) { console.error('sweepSched', x.message); }
+      try { var pk = 'docpurge_' + env.today(); if (!(await env.cache.get(pk))) { await env.cache.put(pk, '1', 86400); await purgeOldDocs(); } } catch (x) { console.error('purgeOldDocs', x.message); }   /* license / ID photos 90 days after a booking ends */
       try { await dailyMails(); } catch (x) { console.error('dailyMails', x.message); }
       try { await hpRefresh(true); } catch (x) { console.error('hitpay transfers', x.message); }
       try { await sweepRequests(true); } catch (x) { console.error('sweepRequests', x.message); }
@@ -7859,7 +7893,7 @@ const gcFull = n => { n = String(n || ''); return n.length === 11 ? n.slice(0, 4
 
 /* ===== Privacy notice (shown in every app) ===== */
 const PRIVACY_VERSION = '2026-12';
-const CONSENT_TEXT = 'I have read the Privacy Notice and I allow Tara Romblon to collect and use my personal information (name, contact details, ID and license photos, location for deliveries, bookings, payments and messages) to provide its services, as described in the notice and under the Data Privacy Act of 2012.';
+const CONSENT_TEXT = 'I have read the Privacy Policy, I agree to the Terms and Conditions, and I allow Tara Romblon to collect and use my personal information (name, contact details, ID and license photos, location for deliveries, bookings, payments and messages) to provide its services, as described in the notice and under the Data Privacy Act of 2012.';
 function privacySections() {
   const mail = (typeof CAT !== 'undefined' && CAT.business && CAT.business.email) || 'our support email';
   return [
@@ -7873,12 +7907,8 @@ function privacySections() {
     ['Changes to this notice', 'If we change how we use your information, we will update this notice and ask for your consent again when needed. Version ' + PRIVACY_VERSION + '.']
   ];
 }
-function openPrivacy() {
-  openSheet(`<div class="sbody"><span class="brandl">Tara Romblon</span><h2>Privacy Notice</h2><p class="meta" style="margin-top:4px">How we collect, use and protect your personal information.</p>
-    ${privacySections().map(s => `<h3 class="mt">${esc(s[0])}</h3><p class="meta" style="white-space:pre-line">${esc(s[1])}</p>`).join('')}
-    <button class="btn full mt" onclick="closeSheet()">Close</button></div>`);
-}
-function consentBox(id) { return `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${esc(CONSENT_TEXT).replace('Privacy Notice', '<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Notice</a>')}</span></label>`; }
+function openPrivacy() { if (typeof openLegal === 'function') return openLegal('privacy'); }   /* the full Privacy Policy (legal.js) */
+function consentBox(id) { return `<label class="check mt consent"><input type="checkbox" id="${id}"><span>${esc(CONSENT_TEXT).replace('Privacy Policy', '<a href="#" onclick="event.preventDefault();openPrivacy()">Privacy Policy</a>').replace('Terms and Conditions', '<a href="#" onclick="event.preventDefault();openLegal(\'terms\')">Terms and Conditions</a>')}</span></label>`; }
 /* the beta notice was retired: remove it if an older page still shows it */
 function betaBanner() { const b = document.getElementById('betaBar'); if (b) b.remove(); }
 
@@ -8150,7 +8180,7 @@ function loadGsi() {
 function riderLogin(onDone, email) {
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => s.role === 'rider'); }
   root.innerHTML = `<div class="acard login"><div class="lmark">${ic('bike', 34)}</div><h2>Rider app</h2><p class="meta">Sign in with your email and password. You stay signed in on this phone until you sign out.</p>
-    <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
+    <div class="field mt"><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Sign in</button>
     <button class="link" style="display:block;margin:12px auto 0" id="lgForgot">Forgot password? / Set my password</button>
     <div class="lgnew"><span>New rider?</span><button class="btn ghost full" type="button" onclick="riderSignup()">${ic('bike', 16)} Create rider account</button></div>
@@ -8196,7 +8226,7 @@ function merchantLogin(onDone, email) {
   const root = $('#root'); let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => ['manager', 'staff'].includes(s.role)); }
   root.innerHTML = `<div class="acard login"><div class="lmark">${ic('store', 34)}</div><h2>Merchant sign-in</h2><p class="meta">For business owners and staff. You stay signed in on this device until you sign out.</p>
     <div class="gwrap mt" id="mgWrap" style="display:none"><div id="mgBtn" class="gsibtn"></div></div><div class="ordiv" id="mgOr" style="display:none"><span>or use your email</span></div>
-    <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
+    <div class="field mt"><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="email" value="${esc(email || '')}"></div>${pwField('lgP', 'Password', 'current-password')}
     <div class="err" id="lgErr"></div><button class="btn navy full mt" id="lgBtn">Log in</button>
     <div class="lglinks"><button class="link" type="button" id="lgForgot">Forgot password? / Set my password</button><button class="link" type="button" id="lgCode">Email me a code instead</button></div>
     <div class="lgnew"><span>New business in Romblon?</span><button class="btn ghost full" id="lgNew" type="button">${ic('store', 16)} Create a business account</button>${typeof merchantApplyStatus === 'function' ? '<button class="link" type="button" id="lgStat" style="display:block;margin:8px auto 0">Already applied? Check your application status</button>' : ''}</div>
@@ -8232,7 +8262,7 @@ function merchantSignup(onDone) {
     <div class="field mt"><label>Mobile number</label><input id="suP" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX"></div>
     <div class="field mt"><label>Email (you'll log in with this)</label><input id="suE" type="email" autocomplete="email" placeholder="you@business.com"></div>
     ${pwField('suW', 'Password (at least 8 characters)', 'new-password')}${pwField('suW2', 'Confirm password', 'new-password')}
-    <label class="check mt"><input type="checkbox" id="suAg"><span>I agree to the Tara Romblon merchant terms.</span></label>${consentBox('suCon')}
+    <label class="check mt"><input type="checkbox" id="suAg"><span>I agree to the Tara Romblon <a href="#" onclick="event.preventDefault();openLegal('partners')">Partner Terms</a>, <a href="#" onclick="event.preventDefault();openLegal('terms')">Terms and Conditions</a> and <a href="#" onclick="event.preventDefault();openLegal('privacy')">Privacy Policy</a>.</span></label>${consentBox('suCon')}
     <div class="err" id="suErr"></div><button class="btn navy full mt" id="suGo">Create account</button>
     <p class="meta swap">Already have an account? <button class="link" type="button" id="suIn">Log in</button></p></div>`;
   wireEyes();
@@ -8281,7 +8311,7 @@ function staffLogin(portal, onDone, codeMode) {
   const root = $('#root'), title = { admin: 'Super Admin', merchant: 'Merchant app', rider: 'Rider app' }[portal], roles = { admin: ['super'], merchant: ['manager', 'staff'], rider: ['rider'] }[portal];
   let demoList = []; if (DEMO) { DemoStore.load(); demoList = Object.values(DemoStore.d.tables.staff || {}).filter(s => roles.indexOf(s.role) >= 0); }
   root.innerHTML = `<div class="acard login"><div class="lmark">${ic(portal === 'admin' ? 'shield' : portal === 'rider' ? 'bike' : 'store', 34)}</div><h2>${title}</h2><p class="meta">Sign in with your registered email. We'll send a 6-digit code.</p>
-    <div class="field mt"><label>Email</label><input id="lgE" type="email" autocomplete="email"></div><div class="err" id="lgErr"></div>
+    <div class="field mt"><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="email"></div><div class="err" id="lgErr"></div>
     <button class="btn navy full mt" id="lgBtn">Send code</button>${portal === 'merchant' ? `<button class="link" style="display:block;margin:12px auto 0" type="button" onclick="merchantLogin(window._mOnDone)">Log in with a password instead</button>` : ''}
     ${DEMO ? `<div class="warn mt"><b>Demo accounts</b> (tap to fill)<div class="demoacc">${demoList.map(s => `<button onclick="$('#lgE').value='${s.email}'">${s.email}<small>${Rules.ROLE_LABEL[s.role]}${s.bizId ? ' · ' + esc(bizName(s.bizId)) : ''}</small></button>`).join('')}</div></div>` : ''}</div>`;
   let signup = false;
@@ -8331,7 +8361,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270101035423';
+const APP_BUILD = '20270101044941';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8834,10 +8864,12 @@ const _mapLogged = {};
 function mapIssue(kind, msg) { if (_mapLogged[kind]) return; _mapLogged[kind] = 1; try { api('logIssue', { kind, msg: String(msg || '').slice(0, 200), page: (typeof currentView !== 'undefined' && currentView) || (window.MP && MP.tab) || '' }).catch(() => {}); } catch (e) { } }
 /* free address search: Photon first, then OpenStreetMap Nominatim; results as { name, label, lat, lng } */
 const _osmLabel = p => [p.name, p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.district || p.locality, p.city || p.county, p.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
-async function freeSearch(v, F) {
+/* Photon allows search-as-you-type; Nominatim (OpenStreetMap's own service) is used only when the person presses Enter, as its usage policy requires */
+async function freeSearch(v, F, explicit) {
   try { const r = await fetch('https://photon.komoot.io/api/?' + new URLSearchParams({ q: v, lat: F.lat, lon: F.lng, limit: 6, lang: 'en', bbox: '116.9,4.5,126.7,21.2' })); if (!r.ok) throw new Error('Photon ' + r.status); const j = await r.json();
     return (j.features || []).filter(f => f.properties && f.properties.countrycode === 'PH').map(f => ({ name: f.properties.name || _osmLabel(f.properties), label: _osmLabel(f.properties), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] })); }
   catch (e) { mapIssue('photon-search', e.message); }
+  if (!explicit) throw new Error('enter');
   const r2 = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: v, format: 'jsonv2', countrycodes: 'ph', limit: 6, viewbox: (F.lng - 0.6) + ',' + (F.lat + 0.6) + ',' + (+F.lng + 0.6) + ',' + (F.lat - 0.6), 'accept-language': 'en' }));
   if (!r2.ok) { mapIssue('nominatim-search', 'Nominatim ' + r2.status); throw new Error('search unavailable'); }
   return (await r2.json()).map(x => ({ name: x.name || String(x.display_name).split(',')[0], label: x.display_name, lat: +x.lat, lng: +x.lon }));
@@ -8850,12 +8882,13 @@ function placeSearch(boxId, opts) {
   const pick = f => { opts.onPick({ name: f.name || '', address: f.address || f.name || '', lat: +(+f.lat).toFixed(6), lng: +(+f.lng).toFixed(6) }); };
   const osm = initial => { box.innerHTML = `<div class="osmsearch"><input type="search" placeholder="${esc(ph)}" autocomplete="off" aria-label="Search a place"><div class="osmlist" role="listbox"></div></div>`;
     const q = box.querySelector('input'), list = box.querySelector('.osmlist'); let t = null, seq = 0;
+    q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); q._ex = true; q.oninput(); } };
     q.oninput = () => { clearTimeout(t); const v = q.value.trim(); if (v.length < 3) { list.innerHTML = ''; return; }
-      t = setTimeout(async () => { const my = ++seq;
-        try { const it = await freeSearch(v, near); if (my !== seq) return;
+      t = setTimeout(async () => { const my = ++seq, ex = !!q._ex; q._ex = false;
+        try { const it = await freeSearch(v, near, ex); if (my !== seq) return;
           list.innerHTML = it.length ? it.map((f, i) => `<button type="button" role="option" data-osm="${i}">${ic('pin', 14)} <span><b>${esc(f.name)}</b><small>${esc(f.label)}</small></span></button>`).join('') : '<div class="hint" style="padding:8px">No matches. Try a landmark or barangay.</div>';
           list.querySelectorAll('[data-osm]').forEach(b => b.onclick = () => { const f = it[+b.dataset.osm]; list.innerHTML = ''; q.value = f.name; pick({ name: f.name, address: f.label, lat: f.lat, lng: f.lng }); });
-        } catch (e) { if (my === seq) list.innerHTML = '<div class="hint" style="padding:8px">Address search is unavailable right now. Type the location in the box below instead.</div>'; } }, 350); };
+        } catch (e) { if (my === seq) list.innerHTML = e.message === 'enter' ? '<div class="hint" style="padding:8px">Press Enter to search.</div>' : '<div class="hint" style="padding:8px">Address search is unavailable right now. Type the location in the box below instead.</div>'; } }, q._ex ? 0 : 350); };
     if (initial) { q.value = initial; q.oninput(); } };
   if (!(window.MAPCFG && MAPCFG.key)) {   /* Google settings not loaded yet (they come with the catalog): use the free search now, switch to Google when they arrive */
     osm(); let n = 0; const w = setInterval(() => { const q = box.querySelector('.osmsearch input');
@@ -9220,6 +9253,99 @@ document.addEventListener('click', e => {
   if (!(e.target.closest && e.target.closest('.vswap, #vnSw'))) return;
   setTimeout(() => document.querySelectorAll('#sheet .vanft .vaddr').forEach(v => { if (v.animate && !UX.rm()) v.animate([{ opacity: 0, filter: 'blur(6px)', transform: 'translateY(6px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }); }), 0);
 }, true);
+
+/* ================= Legal pages: Privacy Policy, Terms and Conditions, Cookie Policy, Refund Policy =================
+   Written from what the app actually does. Business details come from Super Admin → Settings → Setup → Business & legal
+   details (settings.legal); a detail that is not filled in is left out, never guessed.
+   DRAFT FOR LEGAL REVIEW: have a Philippine lawyer review these texts before relying on them. */
+const LEGAL_VERSION = '2027-01';
+const LEGAL_PAGES = [['privacy', 'Privacy Policy'], ['terms', 'Terms and Conditions'], ['cookies', 'Cookie Policy'], ['refunds', 'Refund and Cancellation Policy'], ['partners', 'Partner Terms']];
+function legalInfo() {
+  const c = (typeof CAT !== 'undefined' && CAT) || {}, b = c.business || {}, L = ((c.settings || {}).legal) || {};
+  const t = v => String(v == null ? '' : v).trim();
+  return { brand: t(b.name) || 'Tara Romblon', entity: t(L.entity) || 'Beyond Tech Solutions', form: t(L.form), regNo: t(L.regNo), tin: t(L.tin), address: t(L.address),
+    email: t(L.email) || t(b.email), phone: t(L.phone) || t(b.phone), dpoName: t(L.dpoName), dpoEmail: t(L.dpoEmail) || t(L.email) || t(b.email), npcReg: t(L.npcReg), venue: t(L.venue), site: t(L.site) };
+}
+/* the operator block shown on every legal page and in the footer */
+function legalWho(I) {
+  I = I || legalInfo();
+  return [I.entity + (I.form ? ' (' + I.form + ')' : ''), I.regNo ? 'Registration no. ' + I.regNo : '', I.tin ? 'TIN ' + I.tin : '', I.address, I.email ? 'Email: ' + I.email : '', I.phone ? 'Phone: ' + I.phone : ''].filter(Boolean);
+}
+function legalDocs() {
+  const I = legalInfo(), who = legalWho(I).join('\n'), B = I.brand, E = I.email || 'our support email';
+  const dpo = I.dpoName ? I.dpoName + (I.dpoEmail ? ' (' + I.dpoEmail + ')' : '') : (I.dpoEmail ? 'our Data Protection Officer at ' + I.dpoEmail : 'our Data Protection Officer at ' + E);
+  return {
+    privacy: { title: 'Privacy Policy', intro: 'How ' + B + ' collects, uses, shares and protects your personal information, and your rights under the Data Privacy Act of 2012 (Republic Act No. 10173).', sections: [
+      ['Who we are', B + ' is an online marketplace for Romblon. It connects customers with independent local businesses (stays, vehicle rentals, food stores, things to do) and delivery riders. ' + B + ' is operated by:\n' + who + '\n\nFor this Policy, the operator is the personal information controller for the data it processes to run the app. Each business you book or order from also receives the details it needs for your booking, and is responsible for how it uses them.'],
+      ['Data Protection Officer', 'Questions, requests and complaints about your personal information: ' + dpo + '.' + (I.npcReg ? ' NPC registration: ' + I.npcReg + '.' : '')],
+      ['What we collect', '• Account details: name, email, mobile number, password (stored encrypted) and, only if you add them, your birthday, saved places and GCash number.\n• Identity checks (only when needed): a photo of your government-issued ID; for vehicle rentals, a photo of your driver\'s license. Riders give their license, vehicle and plate details. Business applicants give business documents. Government-issued ID numbers and photos are sensitive personal information under the law; we collect them only with your consent and only for identity checks.\n• Bookings and orders: what you book or order, dates, times, number of guests or passengers, pick-up and drop-off places, messages and notes.\n• Location: the delivery pin or addresses you choose. Riders share their live location only while they have an active delivery. If you allow it, your phone\'s approximate location is used to sort places near you; it stays on your device.\n• Payments: amounts, payment status and references. Card and e-wallet details are entered on HitPay\'s page; we do not see or store them.\n• Reviews and messages you send through the app.\n• Technical data: app settings saved on your device (see the Cookie Policy) and, only if you allow it, analytics about which screens are used.'],
+      ['Why we use it (and the legal basis)', '• To create and run your account, and to process bookings, orders, deliveries, payments and refunds (to perform our contract with you).\n• To check your identity for stays and rentals, prevent fraud and keep bookings safe (your consent for ID photos; our legitimate interest in preventing fraud).\n• To send updates about your bookings and orders by app notification and email (contract).\n• To answer messages and handle disputes (contract and legitimate interest).\n• To keep records required by tax and other laws (legal obligation).\n• To understand how the app is used, only if you allow analytics (consent).\nWe do not sell your personal information and we do not use it for advertising.'],
+      ['Automatic ID photo check', 'When the automatic check is on, the photo of your ID may be checked by Google Gemini (an AI service) to see whether the ID number format and photo match, so it can be approved faster. If it cannot decide, our team checks it. You can ask for a person to review any decision.'],
+      ['Who we share it with', '• The business you book or order from: your name, contact details and booking details; rental shops also see your ID and driver\'s license photos for that booking.\n• Your rider: your name, mobile number and delivery location, for that delivery only.\n• Service providers that run the app for us, under agreements to protect your data: HitPay (payments), Supabase and Vercel (database, file storage and hosting), Resend (emails), Google (maps, sign-in with Google, the automatic ID photo check and, only if you allow it, analytics), OpenStreetMap services (maps and address search when Google is not used).\n• Government authorities, only when the law requires it.\nSome of these providers store or process data outside the Philippines. We share only what each needs, and we require them to protect it.'],
+      ['How long we keep it', '• Your account: while it is active. When you delete it, your name, contact details, saved places, GCash number and ID photo are deleted.\n• ID and driver\'s license photos sent with a booking: deleted when you delete your account, and automatically 90 days after the booking ends.\n• Booking, order and payment records: kept for the period required by Philippine tax and accounting rules, then deleted.\n• Messages and reviews: kept with the booking they belong to.'],
+      ['How we protect it', 'Data is sent over encrypted connections (HTTPS), passwords are stored encrypted, ID photos are stored privately and shown only to the people who need them, and staff access is limited by role. If a personal data breach happens that is likely to harm you, we will notify the National Privacy Commission and the affected people as the law requires.'],
+      ['Your rights', 'Under the Data Privacy Act you can: be informed; access your personal information; object to its processing; ask us to correct or delete it; ask for a copy in a common format (data portability); withdraw your consent; and claim damages. You can delete your account any time in Account > Settings, or email ' + (I.dpoEmail || E) + '. You can also file a complaint with the National Privacy Commission (privacy.gov.ph).'],
+      ['Children', B + ' is for people 18 years or older. Younger people may use it only with a parent or guardian who makes the booking. We do not knowingly collect information from children.'],
+      ['Changes to this Policy', 'If we change how we use your information, we will update this Policy and, when the law requires it, ask for your consent again. Version ' + LEGAL_VERSION + '.']] },
+    terms: { title: 'Terms and Conditions', intro: 'The rules for using ' + B + '. By creating an account or making a booking or order, you agree to these Terms.', sections: [
+      ['About ' + B, B + ' is an online marketplace operated by:\n' + who + '\n\n' + B + ' lists stays, vehicle rentals (including vans with a driver), food stores and things to do offered by independent local businesses, and connects customers with delivery riders. Unless a listing says otherwise, the business that offers a service is the one that provides it and is responsible for it; ' + B + ' provides the app, takes bookings and payments on the business\'s behalf, and helps resolve problems.'],
+      ['Your account', '• You must be 18 or older, or have a parent or guardian make the booking.\n• Give true, current details and keep your password private. You are responsible for what is done with your account.\n• Some bookings need an identity check (a valid government ID) and, for self-drive rentals, a valid driver\'s license.\n• You can delete your account at any time in Account > Settings.'],
+      ['Bookings and orders', '• Prices, fees and the total you pay are shown before you confirm.\n• Some bookings are confirmed at once; others are requests that the business approves first. A request is not confirmed until it is approved and, where needed, paid.\n• When an online payment is due, you have 1 hour to pay the payment link; otherwise the booking is released.\n• Each listing shows its cancellation policy before you book. The Refund and Cancellation Policy explains how refunds work.\n• Businesses must honour confirmed bookings. If a business cancels, you get a full refund of what you paid.'],
+      ['Payments', 'Online payments are processed by HitPay (GCash, QR Ph and ShopeePay where available). Some bookings can be paid in cash to the business or driver, as shown at checkout. Security deposits, where a listing has one, are paid at the business and returned as the listing says.'],
+      ['Vehicle rentals and vans with a driver', '• Self-drive: present a valid driver\'s license and ID at pick-up, follow traffic laws, and return the vehicle on time and in the same condition. The renter is responsible for fines, damage and loss during the rental, as set out in the shop\'s rental terms shown before booking.\n• Vans with a driver: the shop\'s driver drives. Trip prices are worked out from distance, time and the shop\'s rates, or are fixed by the shop; the shop may adjust a request\'s price before approving it, and you are told before you pay.'],
+      ['Reviews and messages', 'Reviews must be honest and about your own booking. Do not post anything unlawful, abusive, or that shares someone else\'s personal information. We may remove content that breaks these Terms. Keep payments and messages inside the app, so we can help if something goes wrong.'],
+      ['Rules for everyone', 'Do not misuse the app: no fraud, fake bookings or reviews, harassment, attempts to get around payments or fees, copying or scraping content, or interfering with the app\'s security.'],
+      ['Businesses and riders', 'Businesses and riders agree to separate partner terms when they apply. Businesses must keep their listings accurate (photos, prices, rules and availability), hold the permits, licenses and registrations their services legally require, only upload photos they own or may use, and use customers\' personal information only for the booking or order.'],
+      ['Photos and content', 'The app, its design and text belong to the operator. Listing photos and descriptions belong to the businesses that provide them, who confirm they have the right to use them. To report content that infringes your rights, email ' + E + ' and we will review and remove it where appropriate.'],
+      ['Liability', 'We work to keep the app accurate and available, but it may sometimes be unavailable or contain errors. To the extent the law allows, the operator is not liable for indirect losses, or for the acts of independent businesses and riders beyond our role as the marketplace. Nothing in these Terms limits your rights under the Consumer Act of the Philippines (Republic Act No. 7394) or other laws that cannot be waived.'],
+      ['Changes, suspension and contact', 'We may update these Terms and will show the new version here; important changes will be announced in the app. We may suspend accounts that break these Terms. Questions: ' + E + '.'],
+      ['Governing law', 'These Terms are governed by the laws of the Republic of the Philippines.' + (I.venue ? ' Disputes will be brought before the proper courts of ' + I.venue + ', without prejudice to your right to file complaints with the Department of Trade and Industry or other government agencies.' : ' You may file complaints with the Department of Trade and Industry or other government agencies.') + ' Version ' + LEGAL_VERSION + '.']] },
+    cookies: { title: 'Cookie Policy', intro: 'What ' + B + ' saves on your device, and the outside services the app uses.', sections: [
+      ['Our approach', B + ' does not use advertising cookies. It saves only what it needs to work on your device. Analytics is off unless you allow it.'],
+      ['Needed for the app to work (always on)', '• Sign-in: keeps you signed in on this device (customer and staff apps).\n• Cart and checkout: your cart, and the booking you are paying for while you are on HitPay\'s page.\n• Saved drafts: a business or rider application you have not sent yet.\n• Offline copy: a copy of the listings so the app opens quickly and works with a weak signal.\nThese are saved in your browser\'s local storage, not as tracking cookies, and are not used to follow you on other sites.'],
+      ['Preferences (always on, stay on your device)', '• Your chosen town, language, and that you have seen the welcome screen.\n• Which categories you open most, so they come first (counted on your device only).\n• If you allow location, your approximate position, to sort places near you.\n• Whether you installed the app, and similar display choices.'],
+      ['Analytics (only if you allow it)', 'If you tap Allow, Google Analytics sets cookies to count visits and see which screens and booking steps are used. We do not send your name, email, mobile number, address, ID or booking references. You can change your choice any time with "Cookie settings" at the bottom of the page or in Account.'],
+      ['Outside services', '• Google Maps and Google address search (maps and delivery pins), Sign in with Google (only if you use it).\n• OpenStreetMap (map views and address search when Google is not used).\n• HitPay (the payment page you go to when paying online).\n• Photos are served from our storage provider (Supabase).\nThese services may receive your device\'s internet address when they load, and have their own privacy policies. Fonts are served from our own site.'],
+      ['Managing storage', 'You can clear the app\'s saved data in your browser settings; you will be signed out and your cart emptied. Version ' + LEGAL_VERSION + '.']] },
+    partners: { title: 'Partner Terms', intro: 'The terms for businesses that list on ' + B + ' and for delivery riders. They apply together with the Terms and Conditions and the Privacy Policy.', sections: [
+      ['Who you agree with', 'These terms are between you and:\n' + who],
+      ['Joining', 'You apply with true and complete details. We review each application and may approve, ask for more information, or decline it. Recommended documents (DTI, SEC or CDA registration and the owner\'s valid ID) help us approve you faster; you must still hold every permit, license, registration and accreditation your business or vehicle legally needs, and show them to us when asked.'],
+      ['Your listings (businesses)', '• Keep listings accurate and up to date: photos, descriptions, prices, fees, rules, availability and your cancellation policy.\n• Only upload photos and text you own or have permission to use.\n• Honour confirmed bookings and orders at the price shown. Answer requests within the time shown in the app.\n• You are responsible for the services you provide, including safety, quality, food handling, the condition and insurance of vehicles, and the conduct of your staff and drivers.'],
+      ['Fees and payouts', '• The commission or fee agreed when you were approved (shown in the Merchant app under Earnings & payouts) applies to bookings and orders made through ' + B + '. We tell you before any change takes effect.\n• Online payments are collected through HitPay on your behalf and paid out to the account you gave us, less the agreed fee, on the payout schedule shown in the app.\n• Cash you collect directly is yours; any fee due on cash bookings is settled as shown in Earnings & payouts.\n• You are responsible for your own taxes, receipts or invoices to customers, and registrations with the BIR and other agencies.'],
+      ['Cancellations and refunds', 'Refunds to customers follow your listing\'s cancellation policy and the Refund and Cancellation Policy. If you cancel a confirmed booking or cannot provide it, the customer gets a full refund, and the amount is not paid out to you.'],
+      ['Riders', '• Keep a valid driver\'s license, vehicle registration and any required insurance, and follow traffic laws.\n• You choose when to be available and which deliveries to accept. Earnings for each delivery are shown before you accept it.\n• Handle orders with care and hand them only to the customer or the person they name.'],
+      ['Customer information', 'You receive customers\' personal information only to fulfil their booking, order or delivery. Keep it confidential, protect it, do not use it for anything else (including marketing) without the customer\'s consent, and delete it when it is no longer needed, as the Data Privacy Act requires. Tell us at once if it is lost or misused.'],
+      ['Content you give us', 'You allow ' + B + ' to show your business name, logo, photos and descriptions in the app and in its promotions of your listings, for as long as you list with us.'],
+      ['Suspension and ending', 'You can stop listing or delivering at any time by contacting us; open bookings must still be honoured or properly cancelled. We may pause or remove listings, or suspend partners, for inaccurate listings, repeated cancellations, complaints, unsafe conduct, missing legal permits, or breaking these terms.'],
+      ['Liability and law', 'Each party is responsible for its own acts and obligations. These terms are governed by the laws of the Republic of the Philippines. Version ' + LEGAL_VERSION + '.']] },
+    refunds: { title: 'Refund and Cancellation Policy', intro: 'How cancellations and refunds work on ' + B + '. The exact rules for a booking are the cancellation policy shown on its listing and at checkout, which you accept when you book.', sections: [
+      ['Before you pay', 'Requests can be cancelled at no cost before they are approved and paid. Unpaid bookings are released automatically when the 1-hour payment window ends; nothing is charged.'],
+      ['Stays and things to do', 'Each listing has its cancellation policy (for example Flexible, Moderate or Strict), with the refund shown for each point in time before check-in or the start. When you cancel in the app, the refund is worked out from that policy and shown to you before you confirm.'],
+      ['Vehicle rentals and vans with a driver', 'Refunds follow the rental shop\'s cancellation & refund policy shown at checkout. To cancel a paid rental, message the shop in the app or contact us.'],
+      ['Food orders', 'You can cancel an order until the store accepts it. If the store cannot complete your order, or an item runs out and is removed, the amount for it is refunded.'],
+      ['Bad weather', 'When PAGASA or the Coast Guard stops travel, the business or ' + B + ' can cancel affected stays and things to do for that day. If you already paid, you can choose a full refund (things to do can also be moved to another date for free). Unpaid bookings are simply cancelled.'],
+      ['If the business cancels', 'If a business cancels a confirmed booking, or cannot provide what was booked, you get a full refund of what you paid.'],
+      ['How refunds are paid', 'Approved refunds go back to the original payment method (through HitPay for online payments). Online refunds are usually started automatically; if that is not possible, our team sends them. Cash payments are refunded by the business or our team. The time for the money to reach you depends on your e-wallet or bank.'],
+      ['Problems and disputes', 'If something is wrong with a booking or order, message the business in the app or contact ' + E + ' within 7 days. We will help resolve it with the business. This policy does not limit your rights under the Consumer Act of the Philippines. Version ' + LEGAL_VERSION + '.']] }
+  };
+}
+function legalHtml(k) {
+  const d = legalDocs()[k]; if (!d) return '';
+  return `<article class="legal"><span class="brandl">${esc(legalInfo().brand)}</span><h1>${esc(d.title)}</h1><p class="meta">${esc(d.intro)}</p>
+    <nav class="legalnav" aria-label="Legal pages">${LEGAL_PAGES.map(([id, t]) => `<a href="#${id}" class="${id === k ? 'on' : ''}" ${id === k ? 'aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>
+    ${d.sections.map(s => `<section><h2>${esc(s[0])}</h2><p>${esc(s[1]).replace(/\n/g, '<br>')}</p></section>`).join('')}
+    <section class="legalwho"><h2>Who we are and how to contact us</h2><p>${legalWho().map(esc).join('<br>')}</p></section>
+    <p class="hint">Last updated ${esc(LEGAL_VERSION)}.</p></article>`;
+}
+/* staff apps and windows: open a legal page in a window */
+function openLegal(k) { if (typeof openSheet === 'function') openSheet(`<div class="sbody">${legalHtml(k)}<button class="btn full mt" onclick="closeSheet()">Close</button></div>`); }
+/* staff sign-in cards (merchant, rider, admin): the legal links under the form */
+const legalLinks = (pages) => `<p class="legallinks">${(pages || ['terms', 'privacy', 'partners']).map(k => `<a href="#" onclick="event.preventDefault();openLegal('${k}')">${esc((LEGAL_PAGES.find(x => x[0] === k) || [k, k])[1])}</a>`).join(' · ')}</p>`;
+(function () {
+  const add = () => document.querySelectorAll('.acard.login:not([data-legal])').forEach(c => { c.dataset.legal = '1'; c.insertAdjacentHTML('beforeend', legalLinks()); });
+  const go = () => { add(); if (window.MutationObserver) new MutationObserver(add).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();
 
 /* ================= MERCHANT APP — Merchant Admin & Merchant Staff ================= */
 window.APP_ID = 'merchant';   /* which app icon to use */ bootAppLogo();
@@ -11735,7 +11861,7 @@ function apDraw(err) {
     ${sec(1, Lx('Location'), [[Lx('Town'), d.town], [Lx('Barangay'), d.barangay], [Lx('Street'), d.address], [Lx('Landmark'), d.landmark], [Lx("Map pin"), d.lat ? (d.pinName || Lx("Pinned")) : '']])}
     ${sec(2, Lx('Business'), [[Lx('Name'), d.businessName], [Lx("Registered as"), Lx((AP.cfg.forms.find(f => f[0] === d.bizForm) || [])[1] || '')], [Lx("Registration no."), d.registration], [Lx("Permit no."), d.permits], [Lx('People'), Lx((AP.cfg.sizes.find(f => f[0] === d.size) || [])[1] || '')], [Lx('Contact'), d.contactName + (d.position ? ' (' + d.position + ')' : '')], [Lx('Mobile'), d.phone], [Lx('Email'), d.email]])}
     ${sec(3, Lx('Documents'), L.map(x => [Lx(x.label), AP.ups[x.key] ? Lx(Lx("✓ Uploaded")) : (x.req ? Lx('Missing') : Lx(Lx("Not added")))]))}
-    <label class="check mt"><input type="checkbox" id="apT"><span>${Lx("I agree to the Tara Romblon merchant terms, and the details I gave are true.")}</span></label>${consentBox('apCon')}`; }
+    <label class="check mt"><input type="checkbox" id="apT"><span>${Lx("I agree to the Tara Romblon merchant terms, and the details I gave are true.").replace(/merchant terms|merchant terms/, m => '<a href="#" onclick="event.preventDefault();openLegal(\'partners\')">' + m + '</a>')}</span></label>${consentBox('apCon')}`; }
   root.innerHTML = `<div class="login apply"><div class="aptop"><button class="link" type="button" id="apBack0">${ic('arrow', 14)} ${Lx("Back to log in")}</button>${apLang()}</div>${steps}${body}<div class="err" id="apErr" role="alert">${esc(err || '')}</div>
     <div class="obnav">${AP.step ? '<button class="btn ghost" type="button" id="apPrev">' + Lx('Back') + '</button>' : '<span></span>'}<button class="btn navy" type="button" id="apNext">${s === 'review' ? Lx("Send application") : Lx("Continue")}</button></div>
     <p class="meta" style="text-align:center">${Lx("Already applied?")} <button class="link" type="button" id="apSt">${Lx("Check your application status")}</button></p></div>`;
@@ -12895,7 +13021,7 @@ function rhStayEditor() {
       <div class="field"><label>House rules</label><textarea id="seRules" rows="3" maxlength="1000" placeholder="e.g. Quiet hours 10 PM – 7 AM · No smoking inside · No parties">${esc(it.houseRules || '')}</textarea></div></div>
     <div class="acard"><h3>Price &amp; booking</h3><div class="pf3"><div class="field"><label>Price per night (₱)</label><input id="seRate" type="number" min="1" value="${esc(it.rate || '')}" placeholder="e.g. 2500"></div><div class="field"><label>Security deposit (₱)</label><input id="seDep" type="number" min="0" value="${esc(it.deposit || '')}" placeholder="None"></div><div class="field"><label>Discount (%)</label><input id="sePromo" type="number" min="0" max="90" value="${esc(it.promoPct || '')}" placeholder="None"></div></div>
       <label class="tog mt"><input type="checkbox" id="seIb" ${it.instantBook !== false ? 'checked' : ''}> Instant book (off: guests send a request you approve first)</label></div>
-    ${isNew ? '<p class="hint">You add photos right after saving. Listings with photos get far more bookings.</p>' : ''}
+    ${isNew ? '<p class="hint">You add photos right after saving. Clear photos help customers decide.</p>' : ''}
     <div class="err" id="seErr"></div>
     <div class="rowbtns sebar">${isNew ? `<button class="btn ghost" id="seDraft">Save as draft</button><button class="btn" id="seGo">${est ? 'Publish listing' : 'Send for approval'}</button>` : '<button class="btn" id="seSave">Save changes</button>'}</div></div>`;
   document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => b.classList.toggle('on'));
@@ -13029,7 +13155,7 @@ function rhVehicleEditor() {
       ${[['pick', 'Pick-up between'], ['ret', 'Return between']].map(([k, l]) => { const a = it[k + 'From'] || '', b = it[k + 'To'] || '', o = (id, v, any) => `<select id="${id}" data-vtw="${k}"><option value="">${any}</option>${HALF.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${fmtT(t)}</option>`).join('')}</select>`;
         return `<div class="field"><label>${l}</label><div class="hshift vtwin">${o('ve' + k + 'F', a, 'Any time')}<span>and</span>${o('ve' + k + 'T', b, 'Any time')}</div></div>`; }).join('')}
       <div class="rowbtns" style="margin-top:6px"><button type="button" class="btn ghost sm" id="veTwOffice">Use office hours for both</button><button type="button" class="btn ghost sm" id="veTwAny">Any time</button></div></div>
-    ${isNew ? '<p class="hint">You add a photo right after saving. Vehicles with photos get far more bookings.</p>' : ''}
+    ${isNew ? '<p class="hint">You add a photo right after saving. Clear photos help customers decide.</p>' : ''}
     <div class="err" id="veErr"></div>
     <div class="rowbtns sebar">${isNew ? `<button class="btn ghost" id="veDraft">Save as draft</button><button class="btn" id="veGo">${est ? 'Publish vehicle' : 'Send for approval'}</button>` : '<button class="btn" id="veSave">Save changes</button>'}</div></div>`;
   document.querySelectorAll('[data-ven]').forEach(b => b.onclick = () => b.classList.toggle('on'));

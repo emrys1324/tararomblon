@@ -1107,7 +1107,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270101035423';
+var BUILD_ID = '20270101044941';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1521,6 +1521,21 @@ function createCore(env) {
       return rb; }
     await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
     return b;
+  }
+  /* data minimization: driver's license and ID photos sent with bookings are deleted when no longer needed (account deleted, or 90 days after the booking ends).
+     The booking record stays (tax rules); the customer's own current ID photo on their profile is never deleted here (keep = that file). */
+  var DOCS_KEEP_DAYS = 90;
+  async function purgeBookingDocs(list, keep) {
+    var n = 0;
+    for (var i = 0; i < list.length; i++) { var b = list[i]; if (!b.licenseFile && !b.idFile) continue;
+      var cu = keep !== undefined ? null : await env.db.get(T.cust, b.email), own = keep !== undefined ? keep : (cu && cu.verify && cu.verify.file);
+      for (var k of ['licenseFile', 'idFile']) { var f = b[k]; if (!f) continue; if (f !== own && env.files.remove) { try { await env.files.remove(f); } catch (x) { console.error('purge', b.ref, x.message); } } delete b[k]; }
+      b.docsPurged = now(); await env.db.put(T.book, b); n++; }
+    return n;
+  }
+  async function purgeOldDocs() {
+    var cut = Date.parse(now()) - DOCS_KEEP_DAYS * 864e5;
+    return await purgeBookingDocs((await allBookings()).filter(function (b) { return (b.licenseFile || b.idFile) && Rules.CLOSED.indexOf(b.status) >= 0 && Date.parse(b.updated || b.created) < cut; }));
   }
   /* vehicle bookings set to "Auto-accept": the request is approved at once (calendar and ID checks still apply; if the ID is still being checked it is approved once verified) */
   async function autoApproveRental(b) {
@@ -3847,6 +3862,7 @@ function createCore(env) {
   /* personal details and the ID photo are erased and every session signed out; past orders stay for the stores' records */
   async function eraseCustomer(c, by) {
     var file = c.verify && c.verify.file; if (file && env.files.remove) { try { await env.files.remove(file); } catch (x) { console.error('remove ID photo', x.message); } }
+    try { await purgeBookingDocs((await allBookings()).filter(function (b) { return b.email === c.email; }), file); } catch (x) { console.error('remove booking documents', x.message); }   /* license and ID copies sent with bookings */
     ['name', 'phone', 'address', 'birthday', 'gcash', 'addresses', 'pw', 'push', 'signup', 'google', 'notify'].forEach(function (k) { delete c[k]; });
     (c.tokens || []).forEach(function (t) { try { env.cache.remove('sess:' + t); } catch (x) { } });
     c.verify = { status: 'unverified' }; c.tokens = []; c.sessEpoch = Date.parse(now()); c.deleted = now(); c.deletedBy = by; await env.db.put(T.cust, c);
@@ -5115,7 +5131,8 @@ function createCore(env) {
   };
   /* super admin */
   A.saveCatalog = async function (p) { await auth(p.token, 'super'); if (!p.catalog || !p.catalog.businesses) err('Catalog is incomplete.');
-    var st0 = p.catalog.settings || {}; if (st0.gaId != null) { st0.gaId = String(st0.gaId).trim().toUpperCase(); if (st0.gaId && !/^G-[A-Z0-9]{4,15}$/.test(st0.gaId)) err('The Google Analytics measurement ID looks like G-XXXXXXXXXX (Admin > Data streams in Google Analytics).'); }
+    var st0 = p.catalog.settings || {}; if (st0.legal && typeof st0.legal === 'object') { var L0 = {}; ['entity', 'form', 'regNo', 'tin', 'address', 'email', 'phone', 'site', 'venue', 'dpoName', 'dpoEmail', 'npcReg'].forEach(function (k) { var v = String(st0.legal[k] == null ? '' : st0.legal[k]).trim().slice(0, k === 'address' ? 240 : 120); if (v) L0[k] = v; }); st0.legal = L0; }
+    if (st0.gaId != null) { st0.gaId = String(st0.gaId).trim().toUpperCase(); if (st0.gaId && !/^G-[A-Z0-9]{4,15}$/.test(st0.gaId)) err('The Google Analytics measurement ID looks like G-XXXXXXXXXX (Admin > Data streams in Google Analytics).'); }
     await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
   A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
   /* Super Admin → Settings → Setup: what is connected, what still needs doing, and what is waiting for approval */
@@ -5138,6 +5155,7 @@ function createCore(env) {
       chk('hitpay', 'HitPay online payments', demo || S.hitpay, 'Add HITPAY_API_KEY in Vercel → Settings → Environment Variables (from HitPay → Settings → API keys).'),
       chk('webhook', 'HitPay payment confirmations (webhook)', demo || S.hitpayWebhook, 'Add HITPAY_SALT in Vercel and set the webhook in HitPay to https://app.tararomblon.com/api/hitpay-webhook.'),
       chk('live', 'HitPay is in live mode', demo || !S.hitpaySandbox, 'Payments go to HitPay\'s test system (sandbox), so they are test payments. To take real payments, set HITPAY_SANDBOX to false in Vercel → Settings → Environment Variables, then redeploy.'),
+      chk('legal', 'Business & legal details (footer and legal pages)', (function (L) { return !!(L.entity && L.regNo && L.address && (L.dpoName || L.dpoEmail)); })(st.legal || {}), 'Fill in the registered business name, registration number, address and Data Protection Officer in Settings → Setup → Business & legal details.', 'settings:setup'),
       chk('email', 'Emails (Resend)', demo || S.email, 'Add RESEND_API_KEY in Vercel so customers and stores get emails.'),
       chk('maps', 'Google Maps (delivery pin)', demo || S.maps, 'Optional: add GOOGLE_MAPS_API_KEY in Vercel. Without it the free OpenStreetMap is used.'),
       chk('google', 'Continue with Google sign-in', demo || S.googleSignIn, 'Optional: add GOOGLE_CLIENT_ID in Vercel.'),
@@ -5555,6 +5573,7 @@ function createCore(env) {
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
       /* closed in the last 3 days without payment: a payment may still have gone through (and must be refunded) */
       try { await sweepSched(true); } catch (x) { console.error('sweepSched', x.message); }
+      try { var pk = 'docpurge_' + env.today(); if (!(await env.cache.get(pk))) { await env.cache.put(pk, '1', 86400); await purgeOldDocs(); } } catch (x) { console.error('purgeOldDocs', x.message); }   /* license / ID photos 90 days after a booking ends */
       try { await dailyMails(); } catch (x) { console.error('dailyMails', x.message); }
       try { await hpRefresh(true); } catch (x) { console.error('hitpay transfers', x.message); }
       try { await sweepRequests(true); } catch (x) { console.error('sweepRequests', x.message); }
