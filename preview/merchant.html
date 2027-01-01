@@ -2727,6 +2727,7 @@ var Rules = {
     return Math.max(0, Math.min(t, Math.round(v * 100) / 100));
   },
   CASH_PICKUP_MIN: 60,
+  ONLINE_PAY_MIN: 60,   /* every online payment: the customer has this many minutes to pay the link (checkout, and approved requests) */
   cashPickup: function (b) { return !!b && b.kind === 'rental' && b.payPlan === 'cash'; },
   /* a van with the shop's driver: the trip details (route, passengers, pick-up place), or null */
   vanTrip: function (b) { var l = ((b && b.lines) || []).filter(function (x) { return x && x.van && x.trip; })[0]; return l ? l.trip : null; },
@@ -3194,7 +3195,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270101013222';
+var BUILD_ID = '20270101031412';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3650,7 +3651,7 @@ function createCore(env) {
       b.lines.forEach(function (l) { var hit = bz2.filter(function (x) { return (x.ext || x.blocked) && x.type === l.type && x.itemId === l.itemId && l.start < x.end && l.end > x.start; })[0];
         if (hit) err((l.label || 'This listing') + ' is no longer free for ' + (l.type === 'stay' ? String(l.start).slice(0, 10) + ' to ' + String(l.end).slice(0, 10) : String(l.start).replace('T', ' ') + ' to ' + String(l.end).replace('T', ' ')) + (hit.ext ? ': those ' + (l.type === 'stay' ? 'dates were' : 'times were') + ' booked on your other calendar (Airbnb or another site) after this request came in.' : ': you blocked those dates.') + ' Decline the request, or free the dates there first.'); });
     }
-    if (prev === 'Requested' && status === 'Awaiting Payment') {   /* the host approved the request: the guest gets 24 hours to pay the downpayment */
+    if (prev === 'Requested' && status === 'Awaiting Payment') {   /* the host approved the request: the guest gets Rules.ONLINE_PAY_MIN (1 hour) to pay online */
       if (Rules.cashPickup(b) && Rules.vanTrip(b)) {   /* a van trip paid in cash: to the driver on the day (no 1-hour deadline) */
         b.request.approvedAt = now(); delete b.payDeadline;
         note = note || 'Approved by ' + approver(b) + '. Pay P' + Rules.payable(b) + ' cash to the driver before the trip starts.'; var approvedCash = true, approvedVanCash = true;
@@ -3664,8 +3665,8 @@ function createCore(env) {
       var cu = await env.db.get(T.cust, b.email) || {}, hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, b.email + '|' + b.group, 24 * 3600);
       var hp = await env.hitpay.create({ handoff: hand, amount: Rules.paidNow(b), ref: b.group, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Downpayment ' + b.group + ' - ' + bizName(cat0, b.bizId) });
       if (hp) { b.hitpayId = hp.id; b.payUrl = hp.url; }
-      b.request.approvedAt = now(); b.payDeadline = new Date(Date.parse(now()) + 24 * 3600e3).toISOString();
-      note = note || (who.role === 'system' && b.request.auto ? 'Approved automatically.' : 'Approved by ' + approver(b) + '.') + ' Pay the downpayment within 24 hours to confirm.'; var approvedReq = true;
+      b.request.approvedAt = now(); b.payDeadline = new Date(Date.parse(now()) + Rules.ONLINE_PAY_MIN * 60e3).toISOString();
+      note = note || (who.role === 'system' && b.request.auto ? 'Approved automatically.' : 'Approved by ' + approver(b) + '.') + ' Pay the downpayment within 1 hour to confirm.'; var approvedReq = true;
       }
     }
     if (status === 'Payment Collected' && Rules.cashPickup(b) && (prev === 'Expired' || (prev === 'Awaiting Payment' && b.payDeadline && Date.parse(b.payDeadline) < Date.parse(now()))) && who.role !== 'super') err('The 1-hour cash window for ' + b.ref + ' has ended, so the request was cancelled. Ask the renter to send a new request.');
@@ -3723,8 +3724,8 @@ function createCore(env) {
     else if (approvedCash) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay P' + Rules.payable(b) + ' cash at the shop by ' + tc + ' (within 1 hour), or the request is cancelled automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Approved - pay cash at the shop within 1 hour ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nYou chose Cash on pickup. Go to the shop and pay P' + Rules.payable(b) + ' in cash by ' + tc + ' (within 1 hour) to confirm' + ((+b.quote.deposit || 0) ? ', plus the P' + b.quote.deposit + ' refundable security deposit' : '') + '. Bring your driver\'s license and a valid ID.\nIf it is not paid by then, the request is cancelled automatically and the vehicle is released.', '');
     var what0 = b.kind === 'rental' ? 'rental' : b.kind === 'stay' ? 'stay' : b.kind === 'tour' ? 'booking' : 'booking';
-    if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your ' + what0 + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
-      'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
+    if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay the P' + Rules.paidNow(b) + ' downpayment within 1 hour to confirm your ' + what0 + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+      'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + Rules.paidNow(b) + ' downpayment within 1 hour (by ' + tc + ') to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
     if (approvedReq && who.role === 'system' && b.request && b.request.auto) await event('request', b.ref + ': booking from ' + ((b.customer || {}).name || 'a customer') + ' approved automatically. Waiting for the P' + Rules.paidNow(b) + ' payment (24 hours).', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', '');
     if (((b.kind === 'rental' && ['Payment Confirmed', 'Order Picked Up', 'Returned', 'Completed'].concat(Rules.cashPickup(b) ? ['Payment Collected'] : []).indexOf(status) >= 0) || (b.kind === 'stay' && status === 'Payment Confirmed')) && prev !== status) { try { await sweepSched(true); } catch (x) { console.error('rental messages', x.message); } }   /* the shop's confirmation / return / thank-you messages go out right away */
     if (tourOk === 'wait') { var dl = Policy.fmt(b.confirmBy);
@@ -3937,7 +3938,7 @@ function createCore(env) {
       if (aok) { var cashA = Rules.cashPickup(aok);
         return { group: group, refs: [aok.ref], dueNow: cashA ? 0 : Rules.paidNow(aok), payUrl: aok.payUrl || null, request: true, autoApproved: true, cash: cashA, payMethod: aok.payMethod, bookings: [strip(aok)] }; }
     }
-    if (p.request) { try { await env.mail(me.email, 'Booking request sent - ' + out[0].ref, 'Hi ' + me.name + ',\n\nWe sent your request to ' + bizName(cat, out[0].bizId) + '.\n\n' + summary(out[0]) + '\n\n' + (out[0].kind === 'rental' ? 'The shop checks your driver\'s license and answers' : 'The host answers') + ' within 24 hours. If they approve, you will get a link to pay the ' + (+cat.business.downpaymentPct || 50) + '% downpayment (P' + out[0].dueNow + '). Nothing is charged until then.'); } catch (x) { }
+    if (p.request) { try { await env.mail(me.email, 'Booking request sent - ' + out[0].ref, 'Hi ' + me.name + ',\n\nWe sent your request to ' + bizName(cat, out[0].bizId) + '.\n\n' + summary(out[0]) + '\n\n' + (out[0].kind === 'rental' ? 'The shop checks your driver\'s license and answers' : 'The host answers') + ' within 24 hours. If they approve, you will get a link to pay the ' + (+cat.business.downpaymentPct || 50) + '% downpayment (P' + out[0].dueNow + ') within 1 hour. Nothing is charged until then.'); } catch (x) { }
       return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: 0, payUrl: null, request: true, payMethod: 'online', bookings: out.map(function (b) { return strip(b); }) }; }
     for (var ai = 0; ai < out.length; ai++) if (out[ai].kind === 'food' && out[ai].status === 'New') { var ab = await autoAccept(out[ai]); if (ab) Object.assign(out[ai], ab); }
     try { await env.mail(me.email, 'We received your ' + (out[0].kind === 'food' ? 'order' : 'booking') + ' ' + group, 'Hi ' + me.name + ',\n\n' + out.map(function (b) { return b.ref + ' - ' + bizName(cat, b.bizId) + '\n' + summary(b); }).join('\n\n') +
@@ -7652,7 +7653,7 @@ function createCore(env) {
       for (var i = 0; i < list.length; i++) {
         var b = list[i]; if (seen[b.group]) continue; seen[b.group] = 1;
         var paid = b.hitpayId ? await checkHitpay(b.group) : false;
-        if (!paid && b.hitpayId && !b.payDeadline && (Date.parse(now()) - Date.parse(b.created)) / 6e4 > 60) {
+        if (!paid && b.hitpayId && !b.payDeadline && (Date.parse(now()) - Date.parse(b.created)) / 6e4 > Rules.ONLINE_PAY_MIN) {
           var grp = (await allBookings()).filter(function (x) { return x.group === b.group && x.status === 'Awaiting Payment'; });
           for (var j = 0; j < grp.length; j++) await setStatus({ role: 'system', name: 'System', email: '' }, grp[j].ref, 'Expired', 'Unpaid after 60 minutes');
         }
@@ -8302,7 +8303,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270101013222';
+const APP_BUILD = '20270101031412';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -12248,7 +12249,7 @@ async function vHubSettings(rent) {
   if (k === 'order' && rent) { const S = CAT.stays.filter(s => s.bizId === z.id), ibOn = S.filter(s => s.instantBook !== false).length, tr = Rules.tourRules(z);
     /* each kind the business offers: Auto-accept (confirmed at once) or With approval (the business approves each request first) */
     const rows = [];
-    if (rhHas('rental')) rows.push(['rental', 'Vehicle bookings', z.rentalAuto === true, 'Requests are approved at once, after the customer\'s ID is verified. The customer then pays (or pays cash at pick-up). You still check the driver\'s license at pick-up.', 'You check the driver\'s license and approve each request within 24 hours. The customer pays after you approve.', '']);
+    if (rhHas('rental')) rows.push(['rental', 'Vehicle bookings', z.rentalAuto === true, 'Requests are approved at once, after the customer\'s ID is verified. The customer then pays (or pays cash at pick-up). You still check the driver\'s license at pick-up.', 'You check the driver\'s license and approve each request within 24 hours. The customer then has 1 hour to pay online.', '']);
     if (S.length) rows.push(['stay', 'Stay bookings', ibOn === S.length, 'Guests book and pay straight away when the dates are free (instant book).', 'Guests send a request; you approve it within 24 hours, then they pay.', ibOn && ibOn < S.length ? ibOn + ' of ' + S.length + ' rooms are on Auto-accept now. Saving sets all of them; you can still set each room in ' + rhNoun() + '.' : '']);
     if (rhHas('tour')) rows.push(['tour', 'Things to do bookings', tr.instant !== false, 'Customers book and pay straight away when there is space.', 'Customers send a request; you confirm it, then they pay.', '']);
     const seg = r => `<div class="setrow bhrow"><div><b>${r[1]}</b><span id="bh_${r[0]}_h">${esc(r[2] ? r[3] : r[4])}</span>${r[5] ? `<span class="hint">${esc(r[5])}</span>` : ''}</div>
