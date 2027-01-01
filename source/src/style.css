@@ -2089,3 +2089,15 @@ body.ux-staged>main{transform:scale(.985);transform-origin:50% 0;filter:saturate
 .legalbtns{display:flex;flex-wrap:wrap;gap:6px}
 .sheet .legal h1{font-size:24px}
 .legalwho{border-top:1.5px solid var(--line);padding-top:16px}
+
+/* ===== Finance (ledger) screens ===== */
+.fingrid{display:grid;gap:14px}.finamt,.fintable .num,.finbig{font-variant-numeric:tabular-nums}
+.finhero .fineyebrow{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.finhero .finbig{display:block;font:700 34px 'Source Sans 3',system-ui,sans-serif;color:var(--ink);margin:2px 0 4px}
+.finhero p{margin:0;color:var(--ink)}.finstat{display:flex;gap:10px;align-items:center;margin-top:10px}
+.finchip{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:700;background:#E8EEF6;color:#13305A}.finchip.ok{background:#E4F1EA;color:#1F6B45}.finchip.bad{background:#FBE9E7;color:#B42318}.finchip.sched{background:#E8EEF6;color:#13305A}
+.finwf{display:grid;border-top:1px solid var(--line)}.finwfl{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--line);color:var(--ink)}
+.finwfl .finamt{font-weight:600;color:var(--ink);background:none;border:0;padding:8px 0;min-height:44px;font-size:15px}.finwfl button.finamt{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;cursor:pointer}
+.finwfl.tot{border-top:2px solid var(--ink);border-bottom:0}.finwfl.tot b{font-size:17px}.finwfl.info{color:var(--muted);font-size:14px;border-bottom:0}
+.finline{margin:0;color:var(--muted)}
+.finrows{display:grid;gap:8px;margin-top:10px}.finrow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#FFFDF9}.finrh{display:flex;justify-content:space-between;gap:8px}.finmini{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted);margin-top:4px}
+.fintot{display:flex;justify-content:space-between;border-top:2px solid var(--ink);margin-top:10px;padding-top:10px;font-size:17px}

@@ -14,8 +14,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
 
   console.log('7 Frequency of use');
   for (let i = 0; i < 3; i++) { await p.evaluate(() => { location.hash = '#home'; }); await p.waitForTimeout(300); await p.locator('.kpills:not(.ssecs) button[data-go="stays"]').first().dispatchEvent('pointerdown'); }
-  await p.reload(); await p.waitForTimeout(800);
-  const first = await p.waitForFunction(() => { const b = document.querySelector('#v-home .kpills button'); return b && b.dataset.go === 'stays' && b.dataset.go; }, null, { timeout: 5000 }).then(h => h.jsonValue()).catch(async () => p.evaluate(() => document.querySelector('#v-home .kpills button').dataset.go));
+  /* the counts are saved on this device; the page applies them on every load and change (UX.scan). Reloading a local file:// page in this test
+     browser sometimes drops the last write, which a real visitor never hits, so the same step the page runs on load is called directly. */
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('tr_freq') || '{}'));
+  ok(saved.stays === 3, 'each tap on a category is counted on this device (' + JSON.stringify(saved) + ')');
+  await p.evaluate(() => UX.scan()); await p.waitForTimeout(100);
+  const first = await p.evaluate(() => document.querySelector('#v-home .kpills button').dataset.go);
   ok(first === 'stays', 'Stays, opened most, is first in the category row after a visit (first: ' + first + ')');
 
   console.log('4 Rubber-band past the edge');

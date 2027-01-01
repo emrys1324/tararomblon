@@ -504,6 +504,7 @@
     if (Rules.FREE.indexOf(status) >= 0) { await refundPoints(b, cat0); await returnStamps(b); }
     if (['Cancelled', 'Rejected', 'Expired'].indexOf(status) >= 0 && b.stockTaken && !b.stockBack) { await invMove(b.bizId, negate(b.stockTaken)); b.stockBack = now(); }   /* the items go back on the shelf */
     b.history = (b.history || []).concat([{ at: now(), status: status, by: who.name || who.email || 'System', role: who.role, note: note || '' }]);
+    if (Ledger.CANCELLED.indexOf(status) >= 0 && Ledger.CANCELLED.indexOf(prev) < 0) b.cancel = { at: now(), status: status, by: who.role === 'customer' ? 'customer' : who.role === 'system' ? 'system' : who.role === 'super' ? 'Tara Romblon' : 'business', who: who.name || who.email || 'System', reason: String(note || '').slice(0, 300), paid: b.payStatus === 'Paid' || +b.dueNow > 0 && b.payStatus === 'Paid' };   /* reports: cancellations with who and why */
     b.updated = now(); await env.db.put(T.book, b);
     var cat = await catalog(), bn = bizName(cat, b.bizId), txt = b.ref + ' (' + bn + '): ' + prev + ' to ' + status;
     if (lapsed) await event('change', b.ref + ': ' + bn + ' went ahead with your original order (the change you had not confirmed was dropped). Nothing more to pay.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', who.email);
@@ -712,7 +713,7 @@
     drafts.forEach(function (d) {
       var b = Object.assign(d, { id: '', ref: newRef('TR'), group: group, created: created, updated: created, email: me.email, customer: Object.assign({ name: me.name, phone: me.phone, address: me.address }, me.gcash ? { gcash: { name: me.gcash.name, number: me.gcash.number } } : {}), notes: String(p.notes || '').slice(0, 500),
         status: Rules.CASH.indexOf(d.payMethod) >= 0 ? 'New' : 'Awaiting Payment', payStatus: Rules.CASH.indexOf(d.payMethod) >= 0 ? 'Unpaid' : 'Pending',
-        fee: Rules.feeFor(biz(cat, d.bizId), Rules.gross(d)), discount: 0, idFile: idFile, proofFile: proofFile, rider: '', riderAccepted: false, history: [] });
+        fee: Rules.feeFor(biz(cat, d.bizId), Rules.gross(d)), feeRule: JSON.parse(JSON.stringify((biz(cat, d.bizId) || {}).platformFee || { type: 'percent', value: 0 })), discount: 0, idFile: idFile, proofFile: proofFile, rider: '', riderAccepted: false, history: [] });
       if (b.kind === 'food' && b.fulfillment === 'delivery' && st.riderDispatch !== false) { b.dispatch = true; if (b.status === 'New') b.status = 'Finding Rider'; }
       if (b.kind === 'food' && b.fulfillment === 'delivery' && st.codCashTo === 'merchant') b.platformPaysRider = true;   /* riders hand all COD cash to the store; the platform pays their earnings */
       if (b.kind === 'food' && b.fulfillment === 'delivery' && b.payMethod === 'cod' && st.codCashTo === 'tara') b.codToRider = true;
@@ -1204,9 +1205,10 @@
   async function merchantsDue() {
     var cat = await catalog(), st = settings(cat), td = env.today(), pay = await payees(), all = await allBookings(), out = [];
     var doneDay = Rules.bizPayDay;   /* check-in / activity start / pick-up day (food: the day it was completed) */
-    cat.businesses.forEach(function (z) {
-      var l = all.filter(function (b) { return b.bizId === z.id && Rules.bizPayable(b, td) && doneDay(b) < td; }); if (!l.length) return;
-      var net = Rules.r2(l.reduce(function (s, b) { return s + Rules.ledger(b, st).bizNet; }, 0)); if (!net) return;
+    cat.businesses.forEach(function (z) {   /* the ledger's "due now" rows: the same figure the merchant and the admin see */
+      if (Ledger.isTest(z)) return;
+      var rows = Ledger.rows(all.filter(function (b) { return b.bizId === z.id; }), cat, { bizId: z.id, today: td }).filter(function (r) { return r.due; }), l = all.filter(function (b) { return rows.some(function (r) { return r.ref === b.ref; }); }); if (!l.length) return;
+      var net = Rules.r2(rows.reduce(function (s, r) { return s + r.payout; }, 0)); if (!net) return;
       var bk = pay['biz:' + z.id] || {};
       out.push({ bizId: z.id, name: z.name, net: net, n: l.length, refs: l.map(function (b) { return b.ref; }), from: l.map(doneDay).sort()[0], to: l.map(doneDay).sort().pop(), bank: { accountName: bk.accountName || '', bank: bk.bank || '', accountNo: bk.accountNo || '' } });
     });

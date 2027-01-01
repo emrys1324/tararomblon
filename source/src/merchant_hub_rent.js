@@ -62,7 +62,7 @@ function rhHome() {
   const tonight = id => live.concat(MP.bookings.filter(b => b.kind === 'stay' && ['Payment Confirmed', 'Checked In'].includes(b.status))).some(b => b.kind === 'stay' && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(l => l.itemId === id && rbDay(l.start) <= td && td < rbDay(l.end)));
   const vOut = veh.filter(u => inUse(u.it.id)).length, rOn = rooms.filter(u => tonight(u.it.id)).length;
   const wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString()), lw0 = Pricing.phDate(new Date(Date.parse(wk0 + 'T00:00:00+08:00') - 7 * 864e5).toISOString());
-  const rev = (a, b2) => Rules.r2(MP.bookings.filter(b => b.kind !== 'food' && Rules.confirmed(b) && rbDay(Pricing.phDate(b.created)) >= a && Pricing.phDate(b.created) < b2).reduce((t, b) => t + Rules.gross(b), 0));
+  const rev = (a, b2) => Ledger.sum(Ledger.rows(MP.bookings.filter(b => b.kind !== 'food'), CAT, { bizId: MP.me.bizId, from: a, to: b2 === '9999' ? '' : Pricing.phDate(new Date(Date.parse(b2 + 'T12:00:00+08:00') - 864e5).toISOString()), includeTest: true })).gross;   /* the ledger: same gross as Reports for the same dates */
   const rw = rev(wk0, '9999'), rl = rev(lw0, wk0), chg = rl ? Math.round((rw - rl) / rl * 100) : null, deps = live.filter(b => R_IN.includes(b.status)).reduce((t, b) => t + (+(b.quote && b.quote.deposit) || 0), 0);
   const reqs = live.filter(b => b.status === 'Requested'), pick = startToday.length, rets = outToday.length;
   const hr = +Pricing.phClock().hm.slice(0, 2), oh = (z.hours || {})[Pricing.phClock().day];

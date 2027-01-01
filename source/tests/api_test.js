@@ -117,7 +117,7 @@ async function staffLogin(email, portal) { await ok('staffSendOtp', { email, por
 const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  ok -', m); };
 
 /* catalog from the app source */
-const { Rules, Pricing, Policy, Listings } = require(V + '_lib/shared.js');
+const { Rules, Pricing, Policy, Listings, Ledger } = require(V + '_lib/shared.js');
 const ctx = { document: {}, localStorage: {}, window: {}, ic: () => '' }; vm.createContext(ctx);
 vm.runInContext(['_head.js', 'shared.js', 'email.js', 'apply.js', 'settings.js', 'guide.js', 'customer.js', 'merchant.js', 'rider.js', 'admin.js', '_tail.js'].map(f => fs.readFileSync(path.join(__dirname, '../src/core/' + f), 'utf8')).join('') + ';' + fs.readFileSync(path.join(__dirname, '../src/common_head.js'), 'utf8') + ';this.CAT=DEFAULT_CATALOG;', ctx);
 const CATALOG = JSON.parse(JSON.stringify(ctx.CAT));
@@ -762,6 +762,8 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   const s2 = all.find(b => b.ref === stayB.ref), m2 = Rules.ledger(Object.assign({}, s2, { status: 'Completed' }), {});
   assert(po1.payout.net === Rules.r2(m2.bizNet - 50) && po1.payout.cash === m2.cashBiz, 'stay payout = downpayment - fee - discount... net ' + po1.payout.net);
   await fails('adminPayout', { token: admin, party: 'biz:hiraya', refs: [stayB.ref] }, /not ready/);
+  await fails('adminPayout', { token: admin, party: 'biz:pahuway', refs: [fref] }, /not ready/);   /* food: due the day after it was completed, like the merchant's Earnings screen */
+  DB.bookings.find(r => r.id === fref).data.history.filter(h => h.status === 'Completed').forEach(h => { h.at = new Date(Date.now() - 36 * 3600e3).toISOString(); });
   const po2 = await ok('adminPayout', { token: admin, party: 'biz:pahuway', refs: [fref] }); assert(po2.payout.net === L.bizNet, 'merchant settlement matches (P' + po2.payout.net + ')');
   const po3 = await ok('adminPayout', { token: admin, party: 'rider:rider@tara.ph', refs: [fref] }); assert(po3.payout.net === L.riderNet, 'rider settlement matches (P' + po3.payout.net + ')');
   const ad4 = await ok('adminData', { token: admin }); assert(ad4.payouts.length === 3 && ad4.bookings.find(b => b.ref === fref).riderPaidAt && ad4.bookings.find(b => b.ref === fref).bizPaidAt, 'payouts recorded and bookings settled');
@@ -2175,7 +2177,7 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('mUnblock', { token: bm5, itemId: vU.id, id: vb.block.id }); assert(!(await ok('availability')).busy.some(x => x.itemId === vU.id && x.start === ph(500) + 'T00:00'), 'unblocked days are free again');
 
   console.log('Super Admin pays a merchant with a HitPay transfer');
-  const stP = (await ok('adminData', { token: admin })).settings || {}, bk6 = DB.bookings.map(r => r.data).filter(b => !b.bizPaidAt && Rules.bizPayable(b)), byBiz = {};
+  const stP = (await ok('adminData', { token: admin })).settings || {}, bk6 = DB.bookings.map(r => r.data).filter(b => !b.bizPaidAt && Ledger.row(b, CATALOG.businesses.find(z => z.id === b.bizId), {}).due), byBiz = {};
   bk6.forEach(b => { const n = Rules.ledger(b, Object.assign({}, CATALOG.settings || {}, stP)).bizNet; (byBiz[b.bizId] = byBiz[b.bizId] || { refs: [], net: 0 }); byBiz[b.bizId].refs.push(b.ref); byBiz[b.bizId].net += n; });
   const hpBiz = Object.keys(byBiz).filter(k => byBiz[k].net >= 1);
   const banks = await ok('adminHitpayBanks', { token: admin }); assert(banks.banks.some(b => b.id === 'bdo' && b.name === 'BDO Unibank'), 'HitPay\'s bank list loads for the payout form');
@@ -2971,5 +2973,20 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await ok('hostStats', { bizId: 'hiraya' }); const z = DB.kv.find(k => k.key === 'catalog').value.businesses.find(x => x.id === 'hiraya');
     assert(z.payoutSchedule === 'daily' && z.payoutPrev === 'monthly' && z.payoutSwitchedAt && DB.kv.find(k => k.key === 'mig_payout_daily').value.moved.includes('hiraya'), 'a business on a monthly schedule is now daily, the old one kept');
     const zz = DB.kv.find(k => k.key === 'catalog').value.businesses[0]; zz.payoutSchedule = 'weekly'; await ok('hostStats', { bizId: zz.id }); assert(DB.kv.find(k => k.key === 'catalog').value.businesses[0].payoutSchedule === 'weekly', 'a schedule set later is never changed again'); }
+  console.log('Reconciliation: the merchant\'s "due now" (Earnings) is exactly what the admin pays out');
+  { const shops = [...new Set(DB.bookings.map(r => r.data.bizId).filter(Boolean))]; let checked = 0;
+    for (const bz of shops) {
+      const mgr = DB.staff.map(x => x.data).find(x => x.role === 'manager' && x.bizId === bz && x.active !== false); if (!mgr) continue;
+      const tokM = await staffLogin(mgr.email, 'merchant').catch(() => null); if (!tokM) continue;
+      const L = await ok('mLedger', { token: tokM }); if (!L.due.rows.length) continue;
+      assert(L.due.waterfall.ok, bz + ': the breakdown adds up (' + L.due.waterfall.lines.map(l => l.amount).join(' + ') + ' = ' + L.due.waterfall.total + ')');
+      const adminRows = Ledger.rows((await ok('adminData', { token: admin })).bookings, JSON.parse(JSON.stringify(DB.kv.find(k => k.key === 'catalog').value)), { bizId: bz, includeTest: true }).filter(r => r.due);
+      assert(adminRows.length === L.due.rows.length && Math.abs(adminRows.reduce((t, r) => t + r.payout, 0) - L.due.waterfall.total) < 0.01, bz + ': the admin sees the same ' + L.due.rows.length + ' transactions and amount');
+      const po = await ok('adminPayout', { token: admin, party: 'biz:' + bz, refs: L.due.rows.map(r => r.ref), method: 'GCash', reference: 'TEST-REF-' + bz });
+      assert(Math.abs(po.payout.net - L.due.waterfall.total) < 0.01, bz + ': the payout recorded (₱' + po.payout.net + ') equals the merchant\'s "Next payout" (₱' + L.due.waterfall.total + ')');
+      const L2 = await ok('mLedger', { token: tokM });
+      assert(!L2.due.rows.length && L2.payouts.some(p => p.id === po.payout.id && p.reference === 'TEST-REF-' + bz && Math.abs(p.net - po.payout.net) < 0.01), bz + ': once paid it leaves "due now" and shows in payout history with its reference');
+      checked++; }
+    assert(checked > 0, 'reconciled ' + checked + ' business' + (checked === 1 ? '' : 'es') + ' with money due'); }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

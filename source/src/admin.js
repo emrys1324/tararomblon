@@ -92,7 +92,7 @@ function vDash() {
     <div class="kpi"><span>Gross value</span><b>${peso(S('gross'))}</b><small>stays, rentals & food</small></div>
     <div class="kpi warnk"><span>Platform fees earned</span><b>${peso(S('fee'))}</b><small>from confirmed transactions</small></div>
     <div class="kpi"><span>Received online</span><b>${peso(S('collectedOnline'))}</b><small>HitPay & transfers</small></div>
-    <div class="kpi"><span>Remittance due to merchants</span><b>${peso(S('remit'))}</b><small>after fees & discounts</small></div>
+    <div class="kpi"><span>Payouts due to merchants now</span><b>${peso(Rules.r2(admLedger({}).filter(x => x.due).reduce((t, x) => t + x.payout, 0)))}</b><small>same as Payouts · due up to yesterday</small></div>
     <div class="kpi"><span>To review</span><b>${pendingIds() + newApps() + newRiderApps() + pendingLic() + B.filter(b => b.status === 'Awaiting Payment' && b.proofFile).length}</b><small>IDs, applications, licenses, transfer proofs</small></div></div>
     <div class="acard"><h3>Gross value and platform fees by business</h3>${per.map(p => `<div class="bar"><span>${esc(p.z.name)}</span><div><i style="width:${Math.round(p.g / max * 100)}%"></i></div><b>${peso(p.g)}</b><small>fee ${peso(p.f)}</small></div>`).join('')}</div>
     <div class="acard"><h3>Latest activity</h3><div class="nlist">${AD.data.events.slice().reverse().slice(0, 10).map(e => `<div class="nitem">${ic('bell')}<div>${esc(e.text)}<small>${dt(e.at)}</small></div></div>`).join('') || '<div class="empty">No activity yet.</div>'}</div></div>`);
@@ -465,8 +465,8 @@ function vListings() {
 /* ---- Payouts: bank details per business / rider, net of cash they already hold ---- */
 function partyName(party) { const id = party.slice(party.indexOf(':') + 1); return party.startsWith('biz:') ? bizName(id) : ((riderList().find(r => r.email === id) || {}).name || id); }
 function payable(party) {
-  const id = party.slice(party.indexOf(':') + 1), st = ST();
-  return AD.data.bookings.filter(b => party.startsWith('biz:') ? b.bizId === id && Rules.bizPayable(b) : b.rider === id && Rules.riderPayable(b))
+  const id = party.slice(party.indexOf(':') + 1), st = ST(), dueRefs = party.startsWith('biz:') ? new Set(Ledger.rows(AD.data.bookings, CAT, { bizId: id, includeTest: true }).filter(r => r.due).map(r => r.ref)) : null;   /* businesses: the ledger's "due now", as the merchant sees it */
+  return AD.data.bookings.filter(b => party.startsWith('biz:') ? b.bizId === id && dueRefs.has(b.ref) : b.rider === id && Rules.riderPayable(b))
     .sort((a, b) => a.ref.localeCompare(b.ref)).map(b => ({ b, L: Rules.ledger(b, st) }));
 }
 function outstanding() {
@@ -726,12 +726,18 @@ function vSettings() {
   showSec(); if (AD.sset === 'setup') loadSetup();
 }
 
+/* ---- one ledger for the admin (same module as the merchant app and the server) ---- */
+const admLedger = o => Ledger.rows(AD.data.bookings, CAT, o || {});
+const admDue = bizId => admLedger({ bizId, includeTest: false }).filter(r => r.due);
 /* ---- Reports: sales, platform fees, remittance, riders ---- */
 function vReports() {
   const r = AD.r, B = AD.data.bookings.filter(b => inRange(b, r.from, r.to) && (!r.biz || b.bizId === r.biz));
   const conf = B.filter(Rules.confirmed), biz = r.biz ? CAT.businesses.filter(z => z.id === r.biz) : CAT.businesses;
-  const rows = biz.map(z => { const mine = B.filter(b => b.bizId === z.id), M = mine.filter(Rules.confirmed).map(Rules.money), s = k => M.reduce((t, m) => t + m[k], 0);
-    return { z, n: M.length, gross: s('gross'), disc: s('discount'), fee: s('fee'), net: s('net'), del: s('delivery'), online: s('collectedOnline'), remit: s('remit'), canc: mine.filter(b => ['Cancelled', 'Rejected', 'Refunded'].includes(b.status)).length }; });
+  const LR = admLedger({ from: r.from, to: r.to, bizId: r.biz || '', includeTest: !!AD.showTest }), DUE = admLedger({ includeTest: !!AD.showTest }).filter(x => x.due);
+  const rows = biz.filter(z => AD.showTest || !Ledger.isTest(z)).map(z => { const mine = LR.filter(x => x.bizId === z.id), S2 = Ledger.sum(mine), dz = DUE.filter(x => x.bizId === z.id);
+    return { z, n: S2.n, gross: S2.gross, disc: S2.discountMerchant, fee: S2.fee, feeCash: S2.feeOnCash, net: S2.merchantNet, del: S2.deliveryFee, online: S2.paidOnline, paid: S2.paidOut.payout, due: Rules.r2(dz.reduce((t, x) => t + x.payout, 0)), dueN: dz.length,
+      canc: S2.cancelled.n, cancRate: S2.cancelRate, rule: Ledger.feeLabel(mine, z).text, rowsL: mine, active: z.active !== false }; }).filter(x => AD.showInactive || x.active || x.n || x.canc || x.due);
+  window._finAdm = { rows: LR, title: 'Transactions', biz: true };
   const T = k => rows.reduce((t, x) => t + x[k], 0);
   const rem = conf.filter(b => Rules.NONCASH.includes(b.payMethod) && Rules.money(b).collectedOnline);
   const months = {}; conf.forEach(b => { const m = b.created.slice(0, 7), x = Rules.money(b); months[m] = months[m] || { n: 0, g: 0, f: 0 }; months[m].n++; months[m].g += x.gross; months[m].f += x.fee; });
@@ -746,11 +752,13 @@ function vReports() {
     <select id="rbiz"><option value="">All businesses</option>${CAT.businesses.map(z => `<option value="${z.id}" ${r.biz === z.id ? 'selected' : ''}>${esc(z.name)}</option>`).join('')}</select></div>
     <div class="rowbtns noprint"><button class="btn sm" onclick="downloadReport()">Download report CSV</button><button class="btn ghost sm" onclick="downloadRemit()">Remittance CSV</button><button class="btn ghost sm" onclick="window.print()">Print / save PDF</button><button class="btn ghost sm" onclick="exportBookings(AD.data.bookings)">All transactions CSV</button></div>
     <div class="report"><h2>Report ${r.from || r.to ? '· ' + (r.from ? dOnly(r.from) : 'start') + ' to ' + (r.to ? dOnly(r.to) : 'today') : '· all time'}</h2><p class="meta">Beyond Tech Solutions · generated ${dt(new Date().toISOString())}</p>
-    <div class="acard"><h3>Sales and platform fees by business</h3><div class="tscroll"><table class="btable"><tr><th>Business</th><th>Platform fee</th><th>Confirmed</th><th>Gross</th><th>Discounts</th><th>Platform fees to collect</th><th>Net to merchant</th><th>Cancelled</th></tr>
-      ${rows.map(x => `<tr><td>${esc(x.z.name)}</td><td>${esc(feeText(x.z.platformFee))}</td><td>${x.n}</td><td>${peso(x.gross)}</td><td>${peso(x.disc)}</td><td><b>${peso(x.fee)}</b></td><td>${peso(x.net)}</td><td>${x.canc}</td></tr>`).join('')}
-      <tr class="tot"><td>Total</td><td></td><td>${T('n')}</td><td>${peso(T('gross'))}</td><td>${peso(T('disc'))}</td><td>${peso(T('fee'))}</td><td>${peso(T('net'))}</td><td>${T('canc')}</td></tr></table></div>
+    <div class="acard"><h3>Sales and platform fees by business</h3><div class="rowbtns noprint"><label class="tog"><input type="checkbox" ${AD.showTest ? 'checked' : ''} onchange="AD.showTest=this.checked;vReports()"> Show test merchants</label><label class="tog"><input type="checkbox" ${AD.showInactive ? 'checked' : ''} onchange="AD.showInactive=this.checked;vReports()"> Show inactive</label></div>
+      <div class="tscroll"><table class="btable"><tr><th>Business</th><th>Fee rule (as applied)</th><th class="num">Confirmed</th><th class="num">Cancelled</th><th class="num">Gross</th><th class="num">Discounts</th><th class="num">Fees</th><th class="num">Net to merchant</th><th class="num">Paid out</th><th class="num">Balance due now</th></tr>
+      ${rows.map(x => `<tr><td>${esc(x.z.name)}</td><td>${esc(x.rule)}</td><td class="num">${x.n}</td><td class="num${x.cancRate > 20 ? ' flagc' : ''}">${x.canc}${x.canc ? ' (' + x.cancRate + '%)' : ''}</td><td class="num"><button class="link finamt" onclick="FIN.openRows(window._report.rows.find(y=>y.z.id==='${esc(x.z.id)}').rowsL.filter(r=>r.state==='confirmed'),'${esc(x.z.name).replace(/'/g, '')} · gross','gross')">${peso(x.gross)}</button></td><td class="num">${esc(FIN.m(-x.disc))}</td><td class="num">${esc(FIN.m(-x.fee))}</td><td class="num">${peso(x.net)}</td><td class="num">${peso(x.paid)}</td><td class="num"><button class="link finamt" onclick="FIN.openRows(admDue('${esc(x.z.id)}'),'${esc(x.z.name).replace(/'/g, '')} · due now','payout')">${esc(FIN.m(x.due))}</button></td></tr>`).join('')}
+      <tr class="tot"><td>Total</td><td></td><td class="num">${T('n')}</td><td class="num">${T('canc')}</td><td class="num">${peso(T('gross'))}</td><td class="num">${esc(FIN.m(-T('disc')))}</td><td class="num">${esc(FIN.m(-T('fee')))}</td><td class="num">${peso(T('net'))}</td><td class="num">${peso(T('paid'))}</td><td class="num">${esc(FIN.m(T('due')))}</td></tr></table></div>
       <p class="hint mt">Platform fees from cash transactions (COD, pay on pick-up, balances paid at the venue) are collected from the merchant; fees on online payments are deducted from the remittance.</p></div>
-    <div class="acard"><h3>Remittance per business — HitPay and other non-cash payments</h3><div class="tscroll"><table class="btable"><tr><th>Business</th><th>Transactions</th><th>Received online (gross)</th><th>Delivery fees</th><th>Discounts</th><th>Platform fees</th><th>Net remittance</th></tr>
+    <div class="acard"><h3>Due to merchants now</h3><p class="hint">The same figures as Payouts and the merchant's Earnings: eligible, unpaid, non-cancelled transactions up to yesterday, with fees on cash bookings netted.</p><div class="tscroll"><table class="btable"><tr><th>Business</th><th class="num">Transactions</th><th class="num">Due now</th></tr>${rows.filter(x => x.dueN).map(x => `<tr><td>${esc(x.z.name)}</td><td class="num">${x.dueN}</td><td class="num"><button class="link finamt" onclick="FIN.openRows(admDue('${esc(x.z.id)}'),'${esc(x.z.name).replace(/'/g, '')} · due now','payout')"><b>${esc(FIN.m(x.due))}</b></button></td></tr>`).join('') || '<tr><td colspan="3">Nothing is due now.</td></tr>'}</table></div></div>
+    <div class="acard"><h3>Paid online by customers — HitPay and other non-cash payments (for reference)</h3><div class="tscroll"><table class="btable"><tr><th>Business</th><th>Transactions</th><th>Received online (gross)</th><th>Delivery fees</th><th>Discounts</th><th>Platform fees</th><th>Net remittance</th></tr>
       ${biz.map(z => { const l = rem.filter(b => b.bizId === z.id).map(Rules.money), s = k => l.reduce((t, m) => t + m[k], 0); return `<tr><td>${esc(z.name)}</td><td>${l.length}</td><td>${peso(s('collectedOnline'))}</td><td>${peso(l.reduce((t, m, i) => t + (rem.filter(b => b.bizId === z.id)[i].kind === 'food' ? m.delivery : 0), 0))}</td><td>${peso(s('discount'))}</td><td>${peso(s('fee'))}</td><td><b>${peso(s('remit'))}</b></td></tr>`; }).join('')}</table></div>
       <details class="mt"><summary class="link">Show each transaction</summary><div class="tscroll"><table class="btable"><tr><th>Ref</th><th>Date</th><th>Business</th><th>Payment</th><th>Gross</th><th>Discount</th><th>Fee</th><th>Net</th><th>Received</th><th>Remit</th></tr>
         ${rem.map(b => { const m = Rules.money(b); return `<tr><td>${esc(b.ref)}</td><td>${dOnly(b.created)}</td><td>${esc(bizName(b.bizId))}</td><td>${esc(Rules.PAY_LABEL[b.payMethod])}</td><td>${peso(m.gross)}</td><td>${peso(m.discount)}</td><td>${peso(m.fee)}</td><td>${peso(m.net)}</td><td>${peso(m.collectedOnline)}</td><td>${peso(m.remit)}</td></tr>`; }).join('') || '<tr><td colspan="10">None</td></tr>'}</table></div></details>
@@ -769,14 +777,12 @@ function vReports() {
 }
 function downloadReport() {
   const R = window._report;
-  downloadCSV('report-' + today + '.csv', [['Report', AD.r.from || 'start', AD.r.to || today], [], ['Business', 'Platform fee', 'Confirmed', 'Gross', 'Discounts', 'Platform fees', 'Net', 'Received online', 'Net remittance', 'Cancelled'],
-    ...R.rows.map(x => [x.z.name, feeText(x.z.platformFee), x.n, x.gross, x.disc, x.fee, x.net, x.online, x.remit, x.canc]), [], ['Month', 'Transactions', 'Gross', 'Platform fees'], ...Object.keys(R.months).sort().map(m => [m, R.months[m].n, R.months[m].g, R.months[m].f]),
+  downloadCSV('report-' + today + '.csv', [['Report', AD.r.from || 'start', AD.r.to || today], [], ['Business', 'Fee rule (as applied)', 'Confirmed', 'Cancelled', 'Gross', 'Discounts', 'Platform fees', 'Fees on cash (to collect)', 'Net to merchant', 'Paid out', 'Balance due now'],
+    ...R.rows.map(x => [x.z.name, x.rule, x.n, x.canc, x.gross, x.disc, x.fee, x.feeCash, x.net, x.paid, x.due]), [], ['Month', 'Transactions', 'Gross', 'Platform fees'], ...Object.keys(R.months).sort().map(m => [m, R.months[m].n, R.months[m].g, R.months[m].f]),
     [], ['Business', 'Cash collected by merchant', 'Platform fees on cash sales (to remit)', 'Non-cash held by Tara', 'Platform fees on non-cash', 'Net (positive = Tara pays, negative = merchant remits)'], ...R.cashRows.map(x => [x.z.name, x.cash, x.feeCash, x.tara, x.feeNon, x.net]),
     [], ['Rider', 'Email', 'Completed deliveries', 'Earned', 'COD cash kept', 'Unsettled net'], ...R.riders.map(x => [x.rd.name, x.rd.email, x.n, x.earned, x.cash, x.due])]);
 }
-function downloadRemit() {
-  const R = window._report;
-  downloadCSV('remittance-' + today + '.csv', [['Ref', 'Date', 'Business', 'Payment', 'Payment status', 'Gross', 'Discount', 'Platform fee', 'Net', 'Delivery fee', 'Received online', 'Net remittance'],
-    ...R.rem.map(b => { const m = Rules.money(b); return [b.ref, b.created, bizName(b.bizId), Rules.PAY_LABEL[b.payMethod], b.payStatus, m.gross, m.discount, m.fee, m.net, b.kind === 'food' ? m.delivery : 0, m.collectedOnline, m.remit]; })]);
+function downloadRemit() {   /* remittance = what is due now (ledger), the same as Payouts */
+  downloadCSV('remittance-due-' + today + '.csv', [Ledger.CSV_HEAD, ...admLedger({}).filter(x => x.due).map(x => Ledger.csvRow(x, bizName(x.bizId)))]);
 }
 /* started by build.py at the very end of the page script, once every part (e.g. the hub pages) is loaded */

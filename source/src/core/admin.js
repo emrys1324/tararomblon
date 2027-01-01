@@ -412,7 +412,7 @@
     var lines = [], gross = 0, fees = 0, nonCash = 0, cash = 0, earned = 0, net = 0;
     list.forEach(function (b) {
       var L = Rules.ledger(b, st);
-      if (isBiz) { if (b.bizId !== id || !Rules.bizPayable(b)) err(b.ref + ' is not ready for payout.'); gross += L.gross - L.discount; fees += L.fee; nonCash += L.taraBiz; cash += L.cashBiz; net += L.bizNet; lines.push({ ref: b.ref, net: L.bizNet }); }
+      if (isBiz) { if (b.bizId !== id || !Ledger.row(b, biz(cat, id), st).due) err(b.ref + ' is not ready for payout (it becomes due the day after check-in, pick-up or completion).'); gross += L.gross - L.discount; fees += L.fee; nonCash += L.taraBiz; cash += L.cashBiz; net += L.bizNet; lines.push({ ref: b.ref, net: L.bizNet }); }
       else { if (b.rider !== id || !Rules.riderPayable(b)) err(b.ref + ' is not ready for payout.'); earned += L.riderShare; cash += L.riderCash; net += L.riderNet; lines.push({ ref: b.ref, net: L.riderNet }); }
     });
     var adj = Math.round((+p.adjustment || 0) * 100) / 100; net = Math.round((net + adj) * 100) / 100;
@@ -462,7 +462,7 @@
     if (!list.length) err('Choose at least one transaction.');
     var rdr = isBiz ? null : (await staffAll()).find(function (r) { return r.role === 'rider' && r.email === id; }); if (!isBiz && !rdr) err('Rider not found.');
     var pname = isBiz ? bizName(cat, id) : (rdr.name || id), pemail = isBiz ? (biz(cat, id) || {}).email : id;
-    list.forEach(function (b) { if (isBiz ? (b.bizId !== id || !Rules.bizPayable(b)) : (b.rider !== id || !Rules.riderPayable(b))) err(b.ref + ' is not ready for payout.'); var L = Rules.ledger(b, st); net += isBiz ? L.bizNet : L.riderNet; });
+    list.forEach(function (b) { if (isBiz ? (b.bizId !== id || !Ledger.row(b, biz(cat, id), st).due) : (b.rider !== id || !Rules.riderPayable(b))) err(b.ref + ' is not ready for payout.'); var L = Rules.ledger(b, st); net += isBiz ? L.bizNet : L.riderNet; });
     net = Rules.r2(net + (Math.round((+p.adjustment || 0) * 100) / 100)); if (!(net >= 1)) err('The amount to send must be at least P1. Use Record payout for collections or zero amounts.');
     var bankId = str(p.bankId, 60), holder = str(p.accountName, 255), acct = str(p.accountNo, 60).replace(/\s+/g, ''), ad = p.address || {};
     if (!bankId || !holder || !acct) err('Choose the bank and enter the account name and number.');

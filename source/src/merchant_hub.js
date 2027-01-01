@@ -288,23 +288,27 @@ function vReviews() {
 
 /* ---------- Earnings & payouts ---------- */
 async function vEarnings() {
-  /* earned = ready for payout or already paid out: stays, things to do and rentals from the day after check-in / start / pick-up, food once completed */
-  const st = (CAT && CAT.settings) || {}, conf = MP.bookings.filter(b => Rules.confirmed(b) && (b.bizPaidAt || Rules.bizPayable(b))), led = b => Rules.ledger(b, st);
-  const due = conf.filter(b => !b.bizPaidAt), wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString());
-  const week = conf.filter(b => Pricing.phDate(b.created) >= wk0), S = (L, k) => Rules.r2(L.reduce((t, b) => t + (+led(b)[k] || 0), 0));
-  const paid = {}; conf.filter(b => b.bizPayout).forEach(b => { const p = paid[b.bizPayout] = paid[b.bizPayout] || { id: b.bizPayout, at: b.bizPaidAt, n: 0, net: 0, from: '9', to: '0' }; p.n++; p.net += led(b).bizNet; const d = Pricing.phDate(b.created); if (d < p.from) p.from = d; if (d > p.to) p.to = d; });
-  const hist = Object.values(paid).sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  const dueNet = S(due, 'bizNet'), cash = S(due, 'cashBiz'), store = S(due, 'storeDelivery');
-  $('#hubAct').innerHTML = `<button class="btn ghost sm" id="eCsv">Export CSV</button>`;
-  $('#pbody').innerHTML = `<div class="egrid"><div class="ecard hero"><span>Next payout · when Tara Romblon pays out</span><b>${peso(dueNet)}</b><small>${due.length} booking${due.length === 1 ? '' : 's'} and order${due.length === 1 ? '' : 's'} not paid out yet</small></div>
-      <div class="ecard"><span>Earned so far this week</span><b>${peso(S(week, 'bizNet'))}</b><small>Since ${esc(fmtD(wk0))} · ${week.length} completed orders</small></div>
-      <div class="ecard" id="eAcct"><span>Payout account</span><b>Loading…</b></div></div>
-    <div class="egrid2"><div class="acard"><h3>How your next payout is calculated</h3><p class="hint">${due.length} not paid out yet · stays, activities and rentals count from the day after check-in, start or pick-up</p>
-      ${[['Gross sales', 'Menu prices customers paid, before discounts you fund', S(due, 'gross')], ['Platform fee', 'Tara Romblon commission', -S(due, 'fee')], ['Discounts & rewards you funded', 'Item promos, your rewards and stamp cards', -S(due, 'discount')], ['Cash you already collected', 'Cash on delivery / pay on pick-up orders the store kept', -cash], ['Your share of delivery fees', 'Delivery subsidy you offer customers', -store]].map(([l, s, v]) => `<div class="erow"><div><b>${l}</b><span class="hint">${s}</span></div><b class="${v < 0 ? 'neg' : ''}">${v < 0 ? '−' + peso(-v) : peso(v)}</b></div>`).join('')}
-      <div class="erow tot"><b>Net payout</b><b>${peso(dueNet)}</b></div><p class="hint">A negative amount means you owe Tara Romblon (for example platform fees on cash orders). It is settled at the next payout.</p></div>
-      <div class="acard"><h3>Payout history</h3><div class="tscroll"><table class="btable"><tr><th>Paid on</th><th>Sales period</th><th>Orders</th><th>Net amount</th><th>Status</th></tr>${hist.map(p => `<tr><td>${esc(fmtD(Pricing.phDate(p.at)))}</td><td>${esc(fmtD(p.from))} – ${esc(fmtD(p.to))}</td><td>${p.n}</td><td><b>${peso(Rules.r2(p.net))}</b></td><td><span class="hbadge ok">Paid</span></td></tr>`).join('') || '<tr><td colspan="5" class="meta">No payouts yet.</td></tr>'}</table></div></div></div>`;
-  $('#eCsv').onclick = () => downloadCSV(MP.me.bizId + '-earnings-' + Pricing.phDate() + '.csv', [['Ref', 'Date', 'Payment', 'Gross', 'Platform fee', 'Discounts you funded', 'Cash you collected', 'Net to you', 'Paid out on', 'Payout'], ...conf.map(b => { const l = led(b); return [b.ref, b.created, Rules.PAY_LABEL[b.payMethod], l.gross, l.fee, l.discount, l.cashBiz, l.bizNet, b.bizPaidAt || '', b.bizPayout || '']; })]);
-  try { const r = await api('mStore', { token: MP.token }), bk = r.bank || {}; const el = $('#eAcct'); if (el) el.innerHTML = `<span>Payout account</span><b>${bk.accountNo ? esc((bk.bank || 'Account') + ' •••• ' + String(bk.accountNo).slice(-4)) : 'Not set up yet'}</b><small>${bk.accountName ? esc(bk.accountName) : 'Add it so Tara Romblon can pay you'}</small><button class="link" onclick="MP.tab='settings';MP.sset='payments';render()">Change account</button>`; } catch (e) { }
+  /* one ledger (server, the same one the admin pays from): what is due now, how it adds up, this week, history */
+  $('#hubAct').innerHTML = '';
+  $('#pbody').innerHTML = '<div class="acard finhero"><p class="meta">Loading your payout…</p></div>';
+  const wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString());
+  let L; try { L = await api('mLedger', { token: MP.token, from: wk0 }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  window._finDue = { rows: L.due.rows, title: 'Due in your next payout' };
+  const due = L.due.sum, wf = L.due.waterfall, acc = L.account, accTxt = acc.masked ? `${esc(acc.method || 'Account')} ${esc(acc.masked)}${acc.name ? ' (' + esc(acc.name) + ')' : ''}` : '';
+  const runDay = FIN.day(L.today), week = Ledger.sum(L.rows), weekDue = L.rows.filter(r => r.due).length, weekN = week.n;
+  const hero = due.n ? `<span class="fineyebrow">Next payout</span><b class="finbig">${esc(FIN.m(wf.total))}</b>
+      <p>${wf.total >= 0 ? `Scheduled in the payout run on <b>${esc(runDay)}</b>${accTxt ? ' to ' + accTxt : ''}` : `You owe ${esc(peso(-wf.total))} in fees on cash bookings. It is taken from your next payout.`}</p>
+      <div class="finstat"><span class="finchip sched">Scheduled</span><button class="link" type="button" data-finkey="payout">${due.n} transaction${due.n === 1 ? '' : 's'}</button></div>`
+    : `<span class="fineyebrow">Next payout</span><b class="finbig">${esc(peso(0))}</b><p>${L.nextEligible ? `Nothing is due yet. Your next bookings become due on <b>${esc(FIN.day(L.nextEligible))}</b>, the day after check-in, pick-up or completion.` : 'Nothing is due yet. Payouts start the day after a check-in, pick-up or completed order.'}</p>`;
+  const rule = L.feeLabel, ruleTxt = rule.parts && rule.parts.length > 1 ? rule.parts.map(p => `${esc(p.text)} (${p.n})`).join(' · ') : esc(rule.text || L.feeCurrent);
+  $('#pbody').innerHTML = `<div class="fingrid">
+    <section class="acard finhero" aria-labelledby="finH">${hero}</section>
+    <section class="acard" aria-labelledby="finAdd"><h3 id="finAdd">How it adds up</h3><p class="hint">Platform fee: ${ruleTxt}${rule.parts && rule.parts.some(p => p.text !== L.feeCurrent) ? ` · current rule: ${esc(L.feeCurrent)}` : ''}</p>${due.n ? FIN.waterfall(wf) : '<p class="meta">Nothing is due yet.</p>'}</section>
+    <p class="finline">${esc(peso(week.merchantNet))} earned since ${esc(FIN.day(wk0))} · ${weekN} ${weekN === 1 ? 'booking or order' : 'bookings and orders'}${weekN ? ` · ${weekDue === weekN ? 'all in the next payout' : weekDue ? weekDue + ' in the next payout, the rest once they are due' : 'in a later payout, once they are due'}` : ''}</p>
+    <section class="acard"><h3>Payout history</h3>${L.payouts.length ? `<div class="tscroll"><table class="btable fintable"><thead><tr><th>Date</th><th>Period</th><th>Transactions</th><th class="num">Gross</th><th class="num">Fees</th><th class="num">Net</th><th>Reference</th><th>Status</th></tr></thead><tbody>${L.payouts.map(p => `<tr><td>${esc(FIN.day(Pricing.phDate(p.at)))}</td><td>${esc(FIN.range(p.from, p.to))}</td><td>${p.n}</td><td class="num">${esc(peso(p.gross))}</td><td class="num">${esc(FIN.m(-p.fees))}</td><td class="num"><b>${esc(FIN.m(p.net))}</b></td><td>${esc(p.reference || p.method || '—')}</td><td><span class="finchip ${p.status === 'Failed' ? 'bad' : 'ok'}">${esc(p.status)}</span></td></tr>`).join('')}</tbody></table></div>`
+      : `<p class="meta">No payouts yet.${due.n && wf.total > 0 ? ` Your first payout of ${esc(peso(wf.total))} is scheduled for ${esc(runDay)}${accTxt ? ' to ' + accTxt : ''}.` : ''}</p>`}</section>
+    <section class="acard"><h3>Payout account</h3>${acc.masked ? `<p><b>${accTxt}</b>${acc.verified ? ' <span class="finchip ok">Verified</span>' : ''}</p>` : '<p class="meta">Not set up yet. Add it so Tara Romblon can pay you.</p>'}<button class="btn ghost sm" onclick="MP.tab='settings';MP.sset='payments';render()">Change account</button></section>
+  </div>`;
 }
 
 /* ---------- Staff & roles ---------- */

@@ -38,10 +38,12 @@ const UX = {
   FREQ_KEY: 'tr_freq',
   freq() { try { return JSON.parse(localStorage.getItem(UX.FREQ_KEY) || '{}') || {}; } catch (e) { return {}; } },
   count(k) { const f = UX.freq(); f[k] = (f[k] || 0) + 1; try { localStorage.setItem(UX.FREQ_KEY, JSON.stringify(f)); } catch (e) { } },
-  orderByUse(row) {
-    if (!row || row.dataset.uxOrdered) return; const f = UX.freq(), btns = [...row.querySelectorAll(':scope > button[data-go]')];
-    if (btns.length < 2 || !btns.some(b => f[b.dataset.go])) return; row.dataset.uxOrdered = '1';
-    btns.map((b, i) => ({ b, i, n: f[b.dataset.go] || 0 })).sort((x, y) => (y.n - x.n) || (x.i - y.i)).forEach(x => row.appendChild(x.b));
+  orderByUse(row) {   /* idempotent: re-checked whenever the page changes, so a redraw never undoes it; no change when already in order */
+    if (!row) return; const f = UX.freq(), btns = [...row.querySelectorAll(':scope > button[data-go]')];
+    if (btns.length < 2 || !btns.some(b => f[b.dataset.go])) return;
+    if (!row.dataset.uxBase) row.dataset.uxBase = btns.map(b => b.dataset.go).join(',');   /* the row's own order, for ties */
+    const base = row.dataset.uxBase.split(','), want = btns.slice().sort((x, y) => ((f[y.dataset.go] || 0) - (f[x.dataset.go] || 0)) || (base.indexOf(x.dataset.go) - base.indexOf(y.dataset.go)));
+    if (want.every((b, i) => b === btns[i])) return; row.dataset.uxOrdered = '1'; want.forEach(b => row.appendChild(b));
   },
   /* 9. Hick's law: long filter rows show the first few choices and a "More" chip for the rest */
   HICK: 5,

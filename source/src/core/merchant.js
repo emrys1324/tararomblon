@@ -238,6 +238,21 @@
   };
   A.riders = async function (p) { var who = await auth(p.token); if (['super', 'manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); return { riders: (await staffAll()).filter(function (s) { return s.role === 'rider' && (!s.bizId || s.bizId === who.bizId || who.role === 'super'); }).map(pubStaff) }; };
   /* merchant */
+  /* the business's transactions ledger (same module as the admin's payout run): period rows, what is due now and how it adds up,
+     the fee rule actually applied, payout history and the payout account (masked) */
+  A.mLedger = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(), z = biz(cat, who.bizId) || {}, td = env.today(), day = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? x : ''; };
+    var mine = (await allBookings()).filter(function (b) { return b.bizId === who.bizId; });
+    var all = Ledger.rows(mine, cat, { bizId: who.bizId, today: td, includeTest: true }), rows = Ledger.rows(mine, cat, { bizId: who.bizId, today: td, includeTest: true, from: day(p.from), to: day(p.to) });
+    var due = all.filter(function (r) { return r.due; }), next = all.filter(function (r) { return r.state === 'confirmed' && !r.paid && !r.due && r.eligibleDate; }).map(function (r) { return r.eligibleDate; }).sort()[0] || '';
+    var bank = (await payees())['biz:' + who.bizId] || {}, no = String(bank.accountNo || '').replace(/\s/g, '');
+    var pays = (await env.db.all(T.pay)).filter(function (x) { return x.party === 'biz:' + who.bizId; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }).map(function (x) {
+      var rs = all.filter(function (r) { return r.payoutId === x.id; }), ds = rs.map(function (r) { return r.eligibleDate; }).filter(Boolean).sort();
+      return { id: x.id, at: x.at, n: (x.refs || []).length, from: ds[0] || '', to: ds[ds.length - 1] || '', gross: x.gross, fees: x.fees, cash: x.cash, adjustment: x.adjustment || 0, net: x.net, method: x.method || (x.bank && x.bank.bank) || '', reference: x.reference || '', status: x.failed ? 'Failed' : 'Sent', refs: x.refs || [] }; });
+    return { today: td, from: day(p.from), to: day(p.to), rows: rows, sum: Ledger.sum(rows), due: { rows: due, sum: Ledger.sum(due), waterfall: Ledger.waterfall(due) }, nextEligible: next,
+      feeLabel: Ledger.feeLabel(all, z), feeCurrent: Ledger.ruleText(z.platformFee), payouts: pays,
+      account: { method: bank.bank || '', masked: no ? '••' + no.slice(-4) : '', name: bank.accountName || '', verified: !!(bank.verified || bank.verifiedAt) } };
+  };
   A.mBookings = async function (p) {
     var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers(); await sweepRequests(); try { await sweepSched(); } catch (x) { }
     var list = (await allBookings()).filter(function (b) { return b.bizId === who.bizId && !(b.dispatch && ((b.status === 'Finding Rider' && !bizCanAssign(b)) || (b.status === 'Awaiting Payment' && b.payMethod === 'online') || (b.status === 'Cancelled' && !b.rider && (b.history || []).every(function (h) { return h.status !== 'New' && h.status !== 'Accepted'; })))); });
