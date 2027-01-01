@@ -355,7 +355,7 @@ var Pricing = {
     return '';
   },
   /* the store takes orders only when "Accepting orders" is on AND it is within its opening hours (unless the merchant chose to ignore the hours) */
-  /* new orders and bookings paused until the business uploads its documents (after its first completed orders) */
+  /* a pause on new orders and bookings (only set under the old documents rule, which was removed; lifted when the business is next checked) */
   held: function (cat, bizId) { var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === bizId; })[0]; return !!(z && z.docHold); },
   storeNow: function (cat, F, iso) {
     if (!F) return { open: false, msg: 'This store is not available.' };
@@ -1106,7 +1106,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270101004120';
+var BUILD_ID = '20270101010808';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1176,7 +1176,7 @@ function createCore(env) {
   async function staffAll() { return await env.db.all(T.staff); }
   function newRef(prefix) { return (prefix || 'TR') + '-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase(); }
   /* Merchant users can work for several businesses: access = [{ bizId, role }]. role/bizId hold the first one (older records have only those). */
-  var DOCS_AFTER = 10;   /* completed orders / bookings before the needed business documents must be uploaded */
+  var DOCS_AFTER = 0;   /* no longer used: business documents are recommended or optional, and never pause orders (the old "after 10 completed orders" rule was removed) */
   function isMerchantRole(r) { return r === 'manager' || r === 'staff'; }
   function accessOf(s) { return s && isMerchantRole(s.role) ? (s.access && s.access.length ? s.access : [{ bizId: s.bizId || '', role: s.role }]).filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : s && s.role === 'rider' && s.access ? s.access.filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : []; }
   /* a rider can also be Merchant Admin / Staff of a business: their Merchant app sessions use separate tokens (mtok), the Rider app keeps the rider role */
@@ -2415,12 +2415,12 @@ function createCore(env) {
   function statusUrl(ref) { return modUrl('merchant') + '#status=' + encodeURIComponent(ref); }
 
   /* what the form needs: categories, business types, sizes, the document list, towns are on the page already */
-  /* documents at sign-up: none required. DTI / SEC / CDA registration is recommended; the others that used to be required are needed
-     after the business's first DOCS_AFTER completed orders or bookings (uploaded in the Merchant app, Store profile → Business documents) */
-  /* the four business documents: DTI / SEC and the owner's ID are recommended at sign-up; all four are needed after DOCS_AFTER completed orders */
+  /* documents at sign-up: none required. DTI / SEC / CDA registration is recommended; the others are optional and can be added
+     anytime later (uploaded in the Merchant app, Store profile → Business documents); documents never pause orders */
+  /* the four business documents: DTI / SEC and the owner's ID are recommended at sign-up; the permit and BIR 2303 are optional */
   var DOC_KEYS = ['registration', 'id', 'permit', 'bir'], REC_DOCS = ['registration', 'id'];
   function signupDocs(list) { var o = function (d) { return DOC_KEYS.indexOf(d.key); }; return list.filter(function (d) { return o(d) >= 0; }).sort(function (a, b) { return o(a) - o(b); }).map(function (d) { return Object.assign({}, d, { cats: 'all', req: false, rec: REC_DOCS.indexOf(d.key) >= 0, later: true, after: DOCS_AFTER }); }); }
-  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: signupDocs(await appDocs()), docsAfter: DOCS_AFTER, toursLive: !!st.toursLive }; };
+  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: signupDocs(await appDocs()), toursLive: !!st.toursLive }; };
 
   A.applySubmit = async function (p) {
     var f = p.application || {}, c = String(f.category || ''), C = APPLY_CATS[c];
@@ -4219,8 +4219,8 @@ function createCore(env) {
     return { item: it };
   };
   /* business documents: kept privately; Tara Romblon checks them */
-  /* [key, name, has an expiry date, only for this kind of business, 'later' = needed after DOCS_AFTER completed orders / 'rec' = recommended] */
-  var BDOCS = [['registration', 'DTI or SEC registration', false, '', 'rec'], ['id', "Owner's valid government ID", true, '', 'rec'], ['permit', 'Mayor\'s / business permit', true, '', 'later'], ['bir', 'BIR Certificate of Registration (2303)', false, '', 'later']];
+  /* [key, name, has an expiry date, only for this kind of business, 'rec' = recommended, '' = optional] */
+  var BDOCS = [['registration', 'DTI or SEC registration', false, '', 'rec'], ['id', "Owner's valid government ID", true, '', 'rec'], ['permit', 'Mayor\'s / business permit', true, '', ''], ['bir', 'BIR Certificate of Registration (2303)', false, '', '']];
   async function bizDocList(cat, z) {
     var d = z.docs || {}, app = (await env.db.all(T.app)).filter(function (a) { return a.appType === 'business' && (a.bizId === z.id || a.businessName === z.name) && a.docs; })[0], ad = (app && app.docs) || {}, rv = (app && app.docReview) || {};
     var kinds = { food: !!Pricing.store(cat, z.id), rental: ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }), stay: cat.stays.some(function (x) { return x.bizId === z.id; }) }, td = env.today();
@@ -4228,31 +4228,19 @@ function createCore(env) {
       var st = r ? r.status || 'checking' : 'missing', expired = !!(r && r.exp && r.exp < td);
       return { key: x[0], name: x[1], expires: !!x[2], need: x[4] || '', status: expired ? 'expired' : st, note: r && r.status === 'rejected' ? r.note || '' : '', at: r ? r.at : '', exp: r ? r.exp || '' : '' }; });
   }
-  /* after DOCS_AFTER completed orders / bookings, a business missing a needed document stops receiving new orders until it uploads it
-     (an uploaded document waiting to be checked counts) */
+  /* business documents never pause orders (the old "after 10 completed orders" rule was removed): recommended ones still show as to-do in the Merchant app */
   async function docGate(cat, z) {
     var list = await bizDocList(cat, z), done = (await allBookings()).filter(function (b) { return b.bizId === z.id && b.status === 'Completed'; }).length;
     var need = list.filter(function (x) { return !!x.need && ['missing', 'rejected', 'expired'].indexOf(x.status) >= 0; }).map(function (x) { return { key: x.key, name: x.name, status: x.status, note: x.note || '' }; });
-    return { done: done, after: DOCS_AFTER, need: need, hold: done >= DOCS_AFTER && need.length > 0, soon: done < DOCS_AFTER && done >= DOCS_AFTER - 3 && need.length > 0 };
+    return { done: done, after: 0, need: need, hold: false, soon: false };
   }
   function docLines(need) { return need.map(function (x) { return '- ' + x.name + (x.status === 'rejected' ? ' (upload it again' + (x.note ? ': ' + x.note : '') + ')' : x.status === 'expired' ? ' (expired, please upload the current one)' : ''); }).join('\n'); }
+  /* a pause set under the old rule is lifted the next time the business is checked; no new pauses or reminders */
   async function refreshDocHold(bizId) {
-    var cat = await catalog(true), z = biz(cat, bizId); if (!z) return null; var g = await docGate(cat, z), nl = g.need.map(function (x) { return x.name; }), names = nl.length > 1 ? nl.slice(0, -1).join(', ') + ' and ' + nl[nl.length - 1] : (nl[0] || ''), changed = false;
-    var where = 'Upload them in the Merchant app: Store profile, then Business documents. Only the Tara Romblon team sees your documents.';
-    if (g.soon && !z.docWarned) { z.docWarned = now(); changed = true;
-      await event('admin', z.name + ' has ' + g.done + ' of ' + g.after + ' completed orders. Upload your business documents to keep receiving orders after the ' + g.after + 'th: ' + names + '.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id],
-        'Reminder: your business documents for Tara Romblon',
-        'Hi ' + z.name + ',\n\nCongratulations, you now have ' + g.done + ' completed orders and bookings on Tara Romblon!\n\nAfter your first ' + g.after + ', we need the following documents to keep your listing active:\n\n' + docLines(g.need) + '\n\n' + where + '\n\nIf they are not uploaded by your ' + g.after + 'th completed order, new orders and bookings will pause until they are. Orders and bookings you already have are not affected.\n\nThank you,\nTara Romblon', ''); }
-    if (!!z.docHold !== g.hold) { changed = true;
-      if (g.hold) { z.docHold = { since: now(), need: g.need.map(function (x) { return x.key; }) };
-        await event('admin', z.name + ': new orders and bookings are paused until these documents are uploaded: ' + names + '.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id],
-          'Action needed: upload your documents to receive new orders',
-          'Hi ' + z.name + ',\n\nYou have reached ' + g.done + ' completed orders and bookings on Tara Romblon. To keep receiving new ones, we need these documents:\n\n' + docLines(g.need) + '\n\n' + where + '\n\nUntil then, customers see your listing as not taking orders right now. Orders and bookings you already have are not affected, and new ones start again as soon as the documents are uploaded. You do not need to wait for us to check them.\n\nThank you,\nTara Romblon', ''); }
-      else { delete z.docHold;
-        await event('admin', z.name + ': documents received. New orders and bookings are open again.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id],
-          'You are receiving orders again',
-          'Hi ' + z.name + ',\n\nThank you for uploading your documents. Your listing is open again and customers can place new orders and bookings.\n\nThe Tara Romblon team will check the documents and let you know if anything needs to be uploaded again.\n\nThank you,\nTara Romblon', ''); } }
-    if (changed) await env.db.kvPut('catalog', cat);
+    var cat = await catalog(true), z = biz(cat, bizId); if (!z) return null; var g = await docGate(cat, z);
+    if (z.docHold || z.docWarned) { var was = !!z.docHold; delete z.docHold; delete z.docWarned; await env.db.kvPut('catalog', cat);
+      if (was) await event('admin', z.name + ': new orders and bookings are open again.', ['super', 'biz:' + z.id], '', z.id, ['biz:' + z.id], 'You are receiving orders again',
+        'Hi ' + z.name + ',\n\nYour listing is open again and customers can place new orders and bookings. Business documents no longer pause orders.\n\nThank you,\nTara Romblon', ''); }
     return g;
   }
   A.mDocs = async function (p) {
@@ -4691,7 +4679,7 @@ function createCore(env) {
   }
   function obPublic(a) { var c = clone(a); delete c.adminNotes; c.docs = Object.keys(a.docs || {}).reduce(function (o, k) { o[k] = !!a.docs[k]; return o; }, {}); return c; }
   function obSteps(a) {
-    var biz = !!(a.businessName && a.type && a.town && a.contactName && a.phone && a.description), docs = true,   /* documents are optional at sign-up: DTI / SEC and the owner's ID recommended; all four needed after the first 10 completed orders */
+    var biz = !!(a.businessName && a.type && a.town && a.contactName && a.phone && a.description), docs = true,   /* documents are optional: DTI / SEC and the owner's ID recommended; the permit and BIR 2303 optional; they never pause orders (was: all four needed after the first 10 completed orders */
       bank = !!(a.bank && a.bank.accountName && a.bank.bank && a.bank.accountNo), list = (a.starter || []).length > 0;
     return { business: biz, documents: docs, payout: bank, listings: list, ready: biz && docs && bank && list };
   }
@@ -4720,7 +4708,7 @@ function createCore(env) {
     a.status = 'New'; a.submitted = now(); a.selfServe = true; a.phone = Rules.mobile(a.phone) || a.phone; await env.db.put(T.app, a);
     await event('application', 'New business sign-up: ' + a.businessName + ' (' + a.type + ', ' + a.town + ') is ready for review', ['super'], '', '', ['super'], 'New business sign-up: ' + a.businessName,
       a.businessName + ' - ' + a.type + ' - ' + a.town + '\n' + a.contactName + ' ' + a.phone + ' ' + a.email + '\n' + (a.starter || []).length + ' starter listings\n\nReview it in Super Admin → Business applications.');
-    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your application within 1-2 business days and email you once your store is approved. Documents are optional for now: your DTI / SEC registration and the owner\'s valid ID are recommended, and your Mayor\'s permit and BIR 2303 are needed after your first 10 completed orders or bookings. You can upload them anytime in the Merchant app (Store profile).\n\nBeyond Tech Solutions'); } catch (x) { }
+    try { await env.mail(a.email, 'We received your application - ' + a.businessName, 'Hi ' + a.contactName + ',\n\nThanks for signing up ' + a.businessName + '. We will review your application within 1-2 business days and email you once your store is approved. Documents are optional: your DTI / SEC registration and the owner\'s valid ID are recommended, and you can add your Mayor\'s permit and BIR 2303 too. You can upload them anytime in the Merchant app (Store profile).\n\nBeyond Tech Solutions'); } catch (x) { }
     return { application: obPublic(a), steps: obSteps(a) };
   };
   /* ---------- Arrival guide (stays): the host writes it per stay; guests see it from their booking ---------- */
