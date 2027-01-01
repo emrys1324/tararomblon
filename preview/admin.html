@@ -2051,6 +2051,9 @@ body:not(.portal) main{min-height:100vh;min-height:100dvh}
 .vanft .vaddr .obplace{margin-top:4px}.vpicks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.vpicks .chip{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:13px;color:var(--navy-700)}
 .vqbtn{margin-top:8px}
 
+.pmlist{display:grid;gap:6px;margin-top:8px}.pmrow{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}.pmrow>div{flex:1;min-width:0}
+.pmdot{width:10px;height:10px;border-radius:999px;flex:none;background:#c98a12}.pmrow.ok .pmdot{background:#2a9d8f}.pmrow.no .pmdot{background:#c0392b}.pmtag{font-size:12px;font-weight:700;color:var(--navy-700);background:var(--navy-100);border-radius:999px;padding:3px 9px;white-space:nowrap}
+
 </style>
 </head>
 <body class="portal">
@@ -3183,7 +3186,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20261230121749';
+var BUILD_ID = '20270101004120';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -7187,6 +7190,16 @@ function createCore(env) {
     await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
   A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
   /* Super Admin → Settings → Setup: what is connected, what still needs doing, and what is waiting for approval */
+  /* Super Admin → Setup: the payment methods HitPay has enabled on the account, next to the ones checkout asks for (read only) */
+  A.adminPayMethods = async function (p) {
+    await auth(p.token, 'super'); if (!env.hitpay || !env.hitpay.methods) err('This check is not available here.');
+    var r = await env.hitpay.methods(), want = env.hitpay.requested ? env.hitpay.requested() : [];
+    var NAMES = { gcash: 'GCash', qrph_netbank: 'QR Ph (InstaPay)', shopee_pay: 'ShopeePay', grabpay_direct: 'GrabPay', card_cybersource: 'Cards', billease: 'BillEase', shopee_pay_later: 'SPayLater', wechat_pay: 'WeChat Pay', upay_online: 'UnionBank Online', upay_instapay: 'InstaPay', upay_pchc: 'PesoNet' };
+    var list = r.list.map(function (x) { return { code: x.code, name: x.name || NAMES[x.code] || x.code, status: x.status || 'unknown', asked: want.indexOf(x.code) >= 0 }; });
+    want.forEach(function (c) { if (!list.some(function (x) { return x.code === c; })) list.push({ code: c, name: NAMES[c] || c, status: 'not on this account', asked: true }); });
+    list.sort(function (a, b) { return (b.asked - a.asked) || a.name.localeCompare(b.name); });
+    return { sandbox: r.sandbox, requested: want, methods: list, checked: now() };
+  };
   A.adminSetup = async function (p) {
     await auth(p.token, 'super'); var cat = await catalog(), st = settings(cat), S = env.setup || {}, demo = !!env.demo;
     var apps = await env.db.all(T.app), staff = await staffAll(), custs = await env.db.all(T.cust), books = await allBookings(), ads = (await env.db.kvGet('ads')) || [];
@@ -7195,7 +7208,7 @@ function createCore(env) {
     var checks = [
       chk('hitpay', 'HitPay online payments', demo || S.hitpay, 'Add HITPAY_API_KEY in Vercel → Settings → Environment Variables (from HitPay → Settings → API keys).'),
       chk('webhook', 'HitPay payment confirmations (webhook)', demo || S.hitpayWebhook, 'Add HITPAY_SALT in Vercel and set the webhook in HitPay to https://app.tararomblon.com/api/hitpay-webhook.'),
-      chk('live', 'HitPay is in live mode', demo || !S.hitpaySandbox, 'HITPAY_SANDBOX is on: payments are test payments. Remove it in Vercel to take real payments.'),
+      chk('live', 'HitPay is in live mode', demo || !S.hitpaySandbox, 'Payments go to HitPay\'s test system (sandbox), so they are test payments. To take real payments, set HITPAY_SANDBOX to false in Vercel → Settings → Environment Variables, then redeploy.'),
       chk('email', 'Emails (Resend)', demo || S.email, 'Add RESEND_API_KEY in Vercel so customers and stores get emails.'),
       chk('maps', 'Google Maps (delivery pin)', demo || S.maps, 'Optional: add GOOGLE_MAPS_API_KEY in Vercel. Without it the free OpenStreetMap is used.'),
       chk('google', 'Continue with Google sign-in', demo || S.googleSignIn, 'Optional: add GOOGLE_CLIENT_ID in Vercel.'),
@@ -7856,7 +7869,8 @@ function demoEnv() {
     },
     cache: { get: k => { const c = D().cache[k]; return c && c.exp > Date.now() ? c.v : null; }, put: (k, v, sec) => { D().cache[k] = { v, exp: Date.now() + sec * 1000 }; }, remove: k => { delete D().cache[k]; } },
     files: { save: (dataUrl, name, priv) => { const id = 'file-' + uid() + uid(); D().files[id] = dataUrl; return { id, url: dataUrl }; }, read: id => D().files[id] || '', remove: id => { delete D().files[id]; return true; } },
-    hitpay: { create: o => ({ id: 'demo-' + o.ref, url: 'demo' }), status: () => 'pending', refund: (id, amount) => ({ id: 'demo-rf-' + Date.now(), status: 'succeeded', amount }),
+    hitpay: { create: o => ({ id: 'demo-' + o.ref, url: 'demo' }), requested: () => ['gcash', 'qrph_netbank', 'shopee_pay'],
+      methods: () => ({ sandbox: true, list: [{ code: 'gcash', name: 'GCash', status: 'enabled' }, { code: 'qrph_netbank', name: 'QRPH / InstaPay', status: 'pending_approval' }, { code: 'shopee_pay', name: 'ShopeePay', status: 'enabled' }, { code: 'card_cybersource', name: 'Cards', status: 'disabled' }] }), status: () => 'pending', refund: (id, amount) => ({ id: 'demo-rf-' + Date.now(), status: 'succeeded', amount }),
       payoutSchema: () => ({ data: [{ key: 'bank_id', options: [['bdo', 'BDO Unibank'], ['bpi', 'BPI'], ['lbp', 'Landbank'], ['mbtc', 'Metrobank'], ['ubp', 'UnionBank'], ['gcash', 'GCash (G-Xchange)'], ['maya', 'Maya Bank']].map(x => ({ value: x[0], label: x[1] })) }] }),
       createBeneficiary: o => ({ id: 'demo-bn-' + Date.now(), status: 'approved', bank_name: o.bank_id, account_number: o.account_number }),
       createTransfer: o => ({ id: 'demo-tr-' + Date.now(), status: 'paid', source_amount: o.source_amount, fee: { amount: 0, currency: 'php' } }), getTransfer: id => ({ id, status: 'paid' }) },
@@ -8272,7 +8286,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20261230121749';
+const APP_BUILD = '20270101004120';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -9750,6 +9764,18 @@ function queueHtml() { const Q = Object.assign({}, AD.queues || {}, { msgs: unre
   return !AD.queues ? '<p class="meta">Checking…</p>' : it.length ? `<div class="chk">${it.map(x => `<div class="chkrow"><span class="qn">${Q[x[0]]}</span><div><b>${x[1]}</b></div><button class="btn sm" onclick="setTab('${x[2]}')">Review</button></div>`).join('')}</div>` : '<p class="meta">Nothing waiting. All caught up.</p>'; }
 const queueTotal = () => { const Q = Object.assign({}, AD.queues || {}, { msgs: unreadMsgs() }); return QITEMS.reduce((t, x) => t + (+Q[x[0]] || 0), 0); };
 async function loadQueues() { try { const r = await api('adminSetup', { token: ADM.token }); AD.queues = r.queues; AD.checks = r.checks; } catch (x) { } }
+/* Super Admin → Setup: HitPay payment methods (read only) */
+const PM_STATUS = { enabled: ['ok', 'Enabled: customers can pay with it'], pending_approval: ['warn', 'Waiting for HitPay to approve it'], requires_information: ['warn', 'HitPay needs more information from you'], disabled: ['no', 'Turned off in HitPay'], rejected: ['no', 'Rejected by HitPay'], 'not on this account': ['no', 'Not on your HitPay account'], unknown: ['warn', 'Status not given by HitPay'] };
+async function checkPayMethods() {
+  const box = $('#pmList'); if (!box) return; box.innerHTML = '<p class="meta">Asking HitPay…</p>';
+  let r; try { r = await api('adminPayMethods', { token: ADM.token }); } catch (x) { box.innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const row = m => { const st = PM_STATUS[m.status] || ['warn', m.status]; return `<div class="pmrow ${st[0]}"><span class="pmdot"></span><div><b>${esc(m.name)}</b> <small class="meta">${esc(m.code)}</small><div class="meta">${esc(st[1])}${m.asked ? '' : ' · not offered at checkout'}</div></div>${m.asked ? '<span class="pmtag">Offered at checkout</span>' : ''}</div>`; };
+  const asked = r.methods.filter(m => m.asked), off = asked.filter(m => m.status !== 'enabled'), qr = r.methods.find(m => m.code === 'qrph_netbank');
+  box.innerHTML = `${r.sandbox ? `<div class="note warn">${ic('info', 16)} <span><b>Test mode (sandbox).</b> This is HitPay's test account, so payments are test payments and the methods may differ from your live account. To take real payments, set HITPAY_SANDBOX to false in Vercel → Settings → Environment Variables, then redeploy.</span></div>` : `<div class="note ok">${ic('check', 16)} <span><b>Live mode.</b> Real payments.</span></div>`}
+    ${qr && qr.status !== 'enabled' ? `<div class="note warn mt">${ic('info', 16)} <span><b>QR Ph is not available yet:</b> ${esc((PM_STATUS[qr.status] || ['', qr.status])[1])}. Ask HitPay support to enable QR Ph (InstaPay) on your account.</span></div>` : ''}
+    ${off.length ? `<p class="hint mt">${off.length} of ${asked.length} methods offered at checkout cannot take payments now; HitPay leaves them off the payment page.</p>` : `<p class="hint mt">All ${asked.length} methods offered at checkout can take payments.</p>`}
+    <div class="pmlist">${r.methods.map(row).join('')}</div><p class="hint">Checked ${esc(new Date(r.checked).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }))}.</p>`;
+}
 async function loadSetup() {
   let r; try { r = await api('adminSetup', { token: ADM.token }); } catch (x) { if ($('#setupList')) $('#setupList').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
   const go = t => t ? (t.startsWith('settings:') ? `AD.sset='${t.slice(9)}';vSettings()` : `setTab('${t}')`) : '';
@@ -9807,6 +9833,8 @@ function vSettings() {
   const st = ADM.draft.settings = Object.assign({}, DEFAULT_SETTINGS, ADM.draft.settings || {}); st.email = Object.assign({}, DEFAULT_SETTINGS.email, st.email || {}); st.delivery = Pricing.deliveryRule({ settings: st });
   const three = (path, v) => `<div class="seg">${[['required', 'Required'], ['optional', 'Optional'], ['off', 'Off']].map(o => `<button type="button" class="${v === o[0] ? 'on' : ''}" data-set="${path}" data-val="${o[0]}">${o[1]}</button>`).join('')}</div>`;
   P(`${setSecBar()}<div class="acard" data-sec="setup" id="setupCard"><h3><span class="hl">${ic('check')} Setup checklist</span></h3><div id="setupList" class="meta">Checking…</div></div>
+    <div class="acard" data-sec="setup" id="payMethCard"><h3><span class="hl">${ic('wallet')} HitPay payment methods</span></h3><p class="hint">Asks HitPay which payment methods are enabled on your account, and shows them next to the ones checkout offers (GCash, QR Ph, ShopeePay). Read only: nothing is changed in HitPay.</p>
+      <button class="btn sm" type="button" id="pmGo" onclick="checkPayMethods()">Check payment methods</button><div id="pmList" class="mt"></div></div>
     <div class="acard" data-sec="setup" id="queueCard"><h3><span class="hl">${ic('clock')} Waiting for you</span></h3><div id="queueList" class="meta">Checking…</div></div>
     <div class="acard" data-sec="delivery" id="delCard"><h3><span class="hl">${ic('bike')} Delivery fee</span></h3>
       <p class="hint" style="margin:0 0 8px">Default for stores without their own delivery fees. The customer pays the delivery fee and the rider earns it; stores pay nothing. When the fee is below the minimum (or free), the platform tops the rider up.</p>

@@ -129,11 +129,23 @@ function createEnv() {
     /* where HitPay sends the customer back after paying: always the app's own domain, never the *.vercel.app address (override with HITPAY_RETURN_URL) */
     returnBase: () => E('HITPAY_RETURN_URL') ? fixHost(E('HITPAY_RETURN_URL')) : appUrl(),
     base: () => (E('HITPAY_SANDBOX', 'true') === 'true' ? 'https://api.sandbox.hit-pay.com/v1/' : 'https://api.hit-pay.com/v1/'),
+    /* the methods checkout asks HitPay to show: GCash, QR Ph and ShopeePay unless HITPAY_METHODS says otherwise */
+    requested: () => String(E('HITPAY_METHODS') || 'gcash,qrph_netbank,shopee_pay').split(',').map(x => x.trim()).filter(Boolean),
+    /* Super Admin → Setup: which payment methods HitPay has enabled on this account (GET /v1/payment-methods; read only) */
+    async methods() {
+      const key = E('HITPAY_API_KEY'); if (!key) throw new Error('HitPay is not connected (add HITPAY_API_KEY in Vercel).');
+      const r = await fetch(hitpay.base() + 'payment-methods?currency=PHP', { headers: { 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest' } });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error('HitPay did not answer the payment-methods check (' + r.status + (j && j.message ? ': ' + j.message : '') + ').');
+      const L = Array.isArray(j) ? j : (j && (j.data || j.payment_methods || j.methods)) || [];
+      return { sandbox: hitpay.base().includes('sandbox'), list: (Array.isArray(L) ? L : Object.keys(L).map(k => Object.assign({ code: k }, typeof L[k] === 'object' ? L[k] : { status: L[k] }))).map(x => ({
+        code: String(x.code || x.payment_method || x.method || x.id || ''), name: String(x.name || x.display_name || x.label || ''), status: String(x.status || (x.enabled === true ? 'enabled' : x.enabled === false ? 'disabled' : '')) })).filter(x => x.code) };
+    },
     async create(o) {
       const key = E('HITPAY_API_KEY'); if (!key) return null;
       const form = new URLSearchParams({ amount: Number(o.amount).toFixed(2), currency: 'PHP', email: o.email || '', name: o.name || '', phone: o.phone || '', purpose: String(o.purpose || '').slice(0, 250), reference_number: o.ref, redirect_url: hitpay.returnBase() + '/?paid=' + enc(o.ref) + (o.handoff ? '&h=' + enc(o.handoff) : '') });
       /* offer only GCash, QR Ph and ShopeePay (HITPAY_METHODS overrides); if HitPay rejects the list, retry once without it so checkout never breaks */
-      const methods = String(E('HITPAY_METHODS') || 'gcash,qrph_netbank,shopee_pay').split(',').map(x => x.trim()).filter(Boolean);
+      const methods = hitpay.requested();
       const post = body => fetch(hitpay.base() + 'payment-requests', { method: 'POST', headers: { 'X-BUSINESS-API-KEY': key, 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' }, body });
       const withM = new URLSearchParams(form); methods.forEach(m => withM.append('payment_methods[]', m));
       let r = await post(withM), j = await r.json().catch(() => ({}));
@@ -307,7 +319,7 @@ function createEnv() {
     db, cache, files, hitpay, mail, sha256, loyverse, gemini, loyverseToken: E('LOYVERSE_TOKEN'),
     urls: { merchant: E('MERCHANT_URL'), rider: E('RIDER_URL'), admin: E('ADMIN_URL') },
     /* which services have their keys (for Super Admin's setup checklist; never the values) */
-    setup: { hitpay: !!E('HITPAY_API_KEY'), hitpayWebhook: !!E('HITPAY_SALT'), hitpaySandbox: /^(1|true|yes)$/i.test(E('HITPAY_SANDBOX')), email: !!E('RESEND_API_KEY'), maps: !!E('GOOGLE_MAPS_API_KEY'), mapId: !!E('GOOGLE_MAPS_MAP_ID'), googleSignIn: !!E('GOOGLE_CLIENT_ID'), gemini: !!E('GEMINI_API_KEY'), cron: !!E('CRON_SECRET'), superAdmins: E('SUPER_ADMINS').split(',').filter(Boolean).length },
+    setup: { hitpay: !!E('HITPAY_API_KEY'), hitpayWebhook: !!E('HITPAY_SALT'), hitpaySandbox: hitpay.base().includes('sandbox'), email: !!E('RESEND_API_KEY'), maps: !!E('GOOGLE_MAPS_API_KEY'), mapId: !!E('GOOGLE_MAPS_MAP_ID'), googleSignIn: !!E('GOOGLE_CLIENT_ID'), gemini: !!E('GEMINI_API_KEY'), cron: !!E('CRON_SECRET'), superAdmins: E('SUPER_ADMINS').split(',').filter(Boolean).length },
     /* public OAuth client ID for "Continue with Google" (not a secret) */
     googleClientId: E('GOOGLE_CLIENT_ID') || null, verifyGoogle,
     /* passwords: scrypt with a random salt per account */
