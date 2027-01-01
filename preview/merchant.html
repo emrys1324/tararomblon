@@ -2105,6 +2105,18 @@ body.ux-staged>main{transform:scale(.985);transform-origin:50% 0;filter:saturate
 .sheet .legal h1{font-size:24px}
 .legalwho{border-top:1.5px solid var(--line);padding-top:16px}
 
+/* ===== Finance (ledger) screens ===== */
+.fingrid{display:grid;gap:14px}.finamt,.fintable .num,.finbig{font-variant-numeric:tabular-nums}
+.finhero .fineyebrow{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.finhero .finbig{display:block;font:700 34px 'Source Sans 3',system-ui,sans-serif;color:var(--ink);margin:2px 0 4px}
+.finhero p{margin:0;color:var(--ink)}.finstat{display:flex;gap:10px;align-items:center;margin-top:10px}
+.finchip{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:700;background:#E8EEF6;color:#13305A}.finchip.ok{background:#E4F1EA;color:#1F6B45}.finchip.bad{background:#FBE9E7;color:#B42318}.finchip.sched{background:#E8EEF6;color:#13305A}
+.finwf{display:grid;border-top:1px solid var(--line)}.finwfl{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--line);color:var(--ink)}
+.finwfl .finamt{font-weight:600;color:var(--ink);background:none;border:0;padding:8px 0;min-height:44px;font-size:15px}.finwfl button.finamt{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;cursor:pointer}
+.finwfl.tot{border-top:2px solid var(--ink);border-bottom:0}.finwfl.tot b{font-size:17px}.finwfl.info{color:var(--muted);font-size:14px;border-bottom:0}
+.finline{margin:0;color:var(--muted)}
+.finrows{display:grid;gap:8px;margin-top:10px}.finrow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#FFFDF9}.finrh{display:flex;justify-content:space-between;gap:8px}.finmini{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted);margin-top:4px}
+.fintot{display:flex;justify-content:space-between;border-top:2px solid var(--ink);margin-top:10px;padding-top:10px;font-size:17px}
+
 </style>
 </head>
 <body class="portal">
@@ -3220,6 +3232,142 @@ var Listings = {
   }
 };
 
+/* ================= Transactions ledger: one row per booking or order =================
+   The single source for every money figure: merchant Home, Earnings & payouts, Insights & reports, admin Overview,
+   Payouts & commission, and every CSV / statement. No screen adds money up on its own.
+
+   Row (per booking / order):
+     gross              booking or order amount (food: items, without the delivery fee); 0 unless confirmed
+     discountMerchant   discounts the merchant funded (their codes, reward points, stamps, manual discounts)
+     discountPlatform   discount codes Tara Romblon funded (Tara pays these to the merchant)
+     fee                platform fee charged on this transaction, with feeRule (the rule that produced it)
+     feeOnCash          the part of the fee on a transaction Tara collected nothing for (pay on pick-up / COD to the store):
+                        a fee the merchant owes, netted from the next payout
+     platformCollected  money Tara Romblon holds for the merchant (HitPay, transfers, COD remitted by riders, Tara-funded codes)
+     merchantCollected  cash the merchant collected directly (pay on pick-up, balances at check-in, COD to the store)
+     storeDelivery      the store's share of a delivery fee (food)
+     payout             what this transaction adds to (or, if negative, takes from) the merchant's payout
+                        = gross − discountMerchant − merchantCollected − fee − storeDelivery
+     collectedBy        platform | merchant | split | rider | none
+     eligibleDate       check-in / activity start / pick-up day; food: the day it was completed
+     due                eligible (it happened), not paid out, not cancelled, and eligibleDate ≤ yesterday
+     state              confirmed | pending | cancelled; cancel = { at, by, role, reason, paid }
+
+   Remittance due (the one formula, shown the same on every screen):
+     Σ payout over rows where due, i.e. Σ(platform-collected − merchant discounts − platform fee) for eligible, unpaid,
+     non-cancelled transactions up to yesterday, with fees on cash transactions netted as their own line. */
+var Ledger = {
+  CANCELLED: ['Cancelled', 'Rejected', 'Refunded', 'Expired'],
+  r2: function (n) { return Math.round((+n || 0) * 100) / 100; },
+  today: function () { return typeof Pricing !== 'undefined' && Pricing.phDate ? Pricing.phDate() : new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); },
+  /* test merchants stay out of reports unless asked for */
+  isTest: function (z) { return !!(z && (z.isTest || /^test[-_ ]?merchant/i.test(String(z.id || '')) || /^test merchant$/i.test(String(z.name || '').trim()))); },
+  ruleText: function (f) { if (!f) return 'no platform fee'; var v = +f.value || 0; if (!v) return 'no platform fee'; return f.type === 'fixed' ? '₱' + v.toLocaleString('en-PH') + ' per booking or order' : v + '% of the booking or order amount'; },
+  /* the rule behind a row's fee: stored on the booking since 2027-01, else worked out from the amount charged */
+  feeRule: function (b, z, gross, fee) {
+    if (b.feeRule) return { type: b.feeRule.type, value: +b.feeRule.value || 0, source: 'booking', text: Ledger.ruleText(b.feeRule) };
+    var cur = (z && z.platformFee) || { type: 'percent', value: 0 }, v = +cur.value || 0;
+    var curFee = cur.type === 'fixed' ? Math.min(v, gross) : Ledger.r2(gross * v / 100);
+    if (Math.abs(curFee - fee) < 0.01) return { type: cur.type, value: v, source: 'current', text: Ledger.ruleText(cur) };
+    if (!(fee > 0)) return { type: 'none', value: 0, source: 'inferred', text: 'no fee: none was set when this was booked' };
+    var pct = gross > 0 ? Math.round(fee / gross * 1000) / 10 : 0;
+    if (gross > 0 && Math.abs(Ledger.r2(gross * pct / 100) - fee) < 0.01 && pct === Math.round(pct)) return { type: 'percent', value: pct, source: 'inferred', text: pct + '% of the amount: the rate when this was booked' };
+    return { type: 'fixed', value: fee, source: 'inferred', text: '₱' + fee.toLocaleString('en-PH') + ' per booking or order: the rule when this was booked' };
+  },
+  cancelInfo: function (b) {
+    if (b.cancel) return b.cancel;
+    var h = (b.history || []).filter(function (x) { return Ledger.CANCELLED.indexOf(x.status) >= 0; }).pop() || {};
+    var by = b.cancelledBy || (h.role === 'customer' ? 'customer' : h.role === 'system' || /^System|HitPay|Automatic/.test(h.by || '') ? 'system' : h.role === 'super' ? 'Tara Romblon' : h.role ? 'business' : '');
+    return { at: h.at || b.updated || '', by: by, who: h.by || '', reason: b.cancelReason || h.note || '', paid: b.payStatus === 'Paid' || !!(b.refund && b.refund.done) };
+  },
+  row: function (b, z, st, today) {
+    today = today || Ledger.today();
+    var L = Rules.ledger(b, st || {}), R = Rules.reductions(b), m = Rules.money(b), cancelled = Ledger.CANCELLED.indexOf(b.status) >= 0;
+    var state = cancelled ? 'cancelled' : L.counted ? 'confirmed' : 'pending', fee = L.counted ? L.fee : 0, gross = L.counted ? L.gross : 0;
+    var eligibleDate = Rules.bizPayDay(b), eligible = L.counted && Rules.bizPayable(b, today) && !!eligibleDate && eligibleDate < today;
+    var pc = L.counted ? L.taraBiz : 0, mc = L.counted ? L.cashBiz : 0;
+    var r = {
+      ref: b.ref, group: b.group || '', bizId: b.bizId, kind: b.kind, created: b.created, day: (b.created || '').slice(0, 10), eligibleDate: eligibleDate, status: b.status, state: state,
+      paymentMethod: b.payMethod || '', payLabel: (Rules.PAY_LABEL || {})[b.payMethod] || b.payMethod || '',
+      collectedBy: !L.counted ? 'none' : b.payMethod === 'cod' && b.codToRider ? 'rider' : pc > 0 && mc > 0 ? 'split' : pc > 0 ? 'platform' : mc > 0 ? 'merchant' : 'none',
+      gross: gross, listGross: Rules.gross(b), discountMerchant: L.counted ? L.discount : 0, discountPlatform: L.counted ? R.codeTara : 0,
+      fee: fee, feeOnCash: L.counted && !(pc > 0) ? fee : 0, feeRule: Ledger.feeRule(b, z, Rules.gross(b), +b.fee || 0),
+      deliveryFee: L.counted ? L.delivery : 0, storeDelivery: L.counted ? L.storeDelivery || 0 : 0,
+      platformCollected: pc, merchantCollected: mc, paidOnline: m.collectedOnline || 0,
+      payout: L.counted ? L.bizNet : 0, merchantNet: L.counted ? Ledger.r2(L.gross - L.discount - fee - (L.storeDelivery || 0)) : 0,
+      paid: !!b.bizPaidAt, paidAt: b.bizPaidAt || '', payoutId: b.bizPayout || '', eligible: eligible, due: eligible && !b.bizPaidAt,
+      cancel: cancelled ? Ledger.cancelInfo(b) : null, isTest: Ledger.isTest(z), customer: (b.customer || {}).name || ''
+    };
+    r.payout = Ledger.r2(r.payout);
+    return r;
+  },
+  /* rows for one business (or all), booked in a date range (PH dates, inclusive) */
+  rows: function (bookings, cat, o) {
+    o = o || {}; var st = (cat && cat.settings) || {}, biz = {}, td = o.today || Ledger.today();
+    ((cat && cat.businesses) || []).forEach(function (z) { biz[z.id] = z; });
+    return (bookings || []).filter(function (b) { return b.kind !== 'food' || b.bizId; }).filter(function (b) {
+      if (o.bizId && b.bizId !== o.bizId) return false;
+      var z = biz[b.bizId]; if (!o.includeTest && Ledger.isTest(z)) return false;
+      var d = (typeof Pricing !== 'undefined' && Pricing.phDate ? Pricing.phDate(b.created) : String(b.created).slice(0, 10));
+      if (o.from && d < o.from) return false; if (o.to && d > o.to) return false; return true;
+    }).map(function (b) { return Ledger.row(b, biz[b.bizId], st, td); });
+  },
+  /* totals: confirmed rows count toward money; cancelled ones are counted separately */
+  sum: function (rows) {
+    var S = { n: 0, gross: 0, discountMerchant: 0, discountPlatform: 0, fee: 0, feeOnCash: 0, feeDeducted: 0, merchantCollected: 0, platformCollected: 0, storeDelivery: 0, deliveryFee: 0, payout: 0, merchantNet: 0, paidOnline: 0,
+      pending: 0, cancelled: { n: 0, amount: 0, paid: 0, reasons: {} }, byMethod: {}, due: { n: 0, payout: 0 }, paidOut: { n: 0, payout: 0 } };
+    rows.forEach(function (r) {
+      if (r.state === 'cancelled') { S.cancelled.n++; S.cancelled.amount += r.listGross; if (r.cancel && r.cancel.paid) S.cancelled.paid++; var k = Ledger.reasonKey(r.cancel); S.cancelled.reasons[k] = (S.cancelled.reasons[k] || 0) + 1; return; }
+      if (r.state !== 'confirmed') { S.pending++; return; }
+      S.n++; ['gross', 'discountMerchant', 'discountPlatform', 'fee', 'feeOnCash', 'merchantCollected', 'platformCollected', 'storeDelivery', 'deliveryFee', 'payout', 'merchantNet', 'paidOnline'].forEach(function (k) { S[k] += +r[k] || 0; });
+      var pm = S.byMethod[r.paymentMethod] = S.byMethod[r.paymentMethod] || { n: 0, gross: 0, fee: 0, label: r.payLabel }; pm.n++; pm.gross += r.gross; pm.fee += r.fee;
+      if (r.due) { S.due.n++; S.due.payout += r.payout; } if (r.paid) { S.paidOut.n++; S.paidOut.payout += r.payout; }
+    });
+    S.feeDeducted = S.fee - S.feeOnCash;
+    Object.keys(S).forEach(function (k) { if (typeof S[k] === 'number') S[k] = Ledger.r2(S[k]); });
+    S.cancelled.amount = Ledger.r2(S.cancelled.amount); S.due.payout = Ledger.r2(S.due.payout); S.paidOut.payout = Ledger.r2(S.paidOut.payout);
+    Object.keys(S.byMethod).forEach(function (k) { S.byMethod[k].gross = Ledger.r2(S.byMethod[k].gross); S.byMethod[k].fee = Ledger.r2(S.byMethod[k].fee); });
+    var all = S.n + S.cancelled.n; S.cancelRate = all ? Math.round(S.cancelled.n / all * 1000) / 10 : 0;
+    return S;
+  },
+  reasonKey: function (c) {
+    if (!c) return 'Other'; var t = String(c.reason || '').toLowerCase();
+    if (/unpaid|not paid|60 minutes|payment window|expired/.test(t)) return 'Not paid in time';
+    if (/weather|pagasa|typhoon|coast guard/.test(t)) return 'Bad weather';
+    if (/no.?show/.test(t)) return 'No-show';
+    if (/license|licence|id (check|photo)/.test(t)) return 'ID or license';
+    if (/not available|booked|no longer free|unavailable|maintenance/.test(t)) return 'Not available';
+    if (/reject|declin/.test(t) || c.by === 'business') return 'Declined by the business';
+    if (c.by === 'customer') return 'Cancelled by the customer';
+    return 'Other';
+  },
+  /* the payout breakdown: every line shown, and they add up to the payout */
+  waterfall: function (rows) {
+    var S = Ledger.sum(rows.filter(function (r) { return r.state === 'confirmed'; })), lines = [
+      { key: 'gross', label: 'Gross sales', amount: S.gross },
+      { key: 'discountMerchant', label: 'Discounts you funded', amount: -S.discountMerchant },
+      { key: 'merchantCollected', label: 'Cash you already collected (pay on pick-up / COD)', amount: -S.merchantCollected },
+      { key: 'feeDeducted', label: 'Platform fee', amount: -S.feeDeducted },
+      { key: 'feeOnCash', label: 'Fees owed on cash bookings and orders', amount: -S.feeOnCash },
+      { key: 'storeDelivery', label: 'Your share of delivery fees', amount: -S.storeDelivery }
+    ].filter(function (x) { return x.key === 'gross' || Math.abs(x.amount) >= 0.005; });
+    var sum = Ledger.r2(lines.reduce(function (t, x) { return t + x.amount; }, 0));
+    return { lines: lines, total: S.payout, check: sum, ok: Math.abs(sum - S.payout) < 0.01, info: S.discountPlatform ? [{ label: 'Discounts Tara Romblon funded (paid to you)', amount: S.discountPlatform }] : [] };
+  },
+  /* the fee rule(s) actually applied to these rows, for labels: never contradicts the amount */
+  feeLabel: function (rows, z) {
+    var conf = rows.filter(function (r) { return r.state === 'confirmed'; }), g = {};
+    conf.forEach(function (r) { var k = r.feeRule.text; g[k] = g[k] || { n: 0, fee: 0, gross: 0 }; g[k].n++; g[k].fee += r.fee; g[k].gross += r.gross; });
+    var keys = Object.keys(g);
+    if (!keys.length) return { text: Ledger.ruleText(z && z.platformFee), parts: [] };
+    var parts = keys.map(function (k) { return { text: k, n: g[k].n, fee: Ledger.r2(g[k].fee), gross: Ledger.r2(g[k].gross) }; }).sort(function (a, b) { return b.n - a.n; });
+    return { text: parts.length === 1 ? parts[0].text : parts.map(function (p) { return p.text + ' (' + p.n + ')'; }).join(' · '), parts: parts, current: Ledger.ruleText(z && z.platformFee) };
+  },
+  /* the transactions CSV: one line per row, same numbers as every screen */
+  CSV_HEAD: ['Reference', 'Business', 'Type', 'Booked', 'Eligible for payout', 'Status', 'Payment', 'Collected by', 'Gross', 'Discount (merchant)', 'Discount (Tara Romblon)', 'Platform fee', 'Fee rule', 'Fee owed on cash', 'Cash you collected', 'Held by Tara Romblon', 'Store delivery share', 'Payout', 'Due now', 'Payout ID', 'Cancelled by', 'Cancel reason'],
+  csvRow: function (r, bizName) { return [r.ref, bizName || r.bizId, r.kind, r.day, r.eligibleDate, r.status, r.payLabel, r.collectedBy, r.gross, r.discountMerchant, r.discountPlatform, r.fee, r.feeRule.text, r.feeOnCash, r.merchantCollected, r.platformCollected, r.storeDelivery, r.payout, r.due ? 'yes' : '', r.payoutId, r.cancel ? r.cancel.by : '', r.cancel ? r.cancel.reason : '']; }
+};
+
 </script>
 <script>
 /* ===== CORE BACKEND — one implementation, used by demo mode (browser) and by the Vercel + Supabase API ===== */
@@ -3238,7 +3386,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270101044941';
+var BUILD_ID = '20270101054317';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3751,6 +3899,7 @@ function createCore(env) {
     if (Rules.FREE.indexOf(status) >= 0) { await refundPoints(b, cat0); await returnStamps(b); }
     if (['Cancelled', 'Rejected', 'Expired'].indexOf(status) >= 0 && b.stockTaken && !b.stockBack) { await invMove(b.bizId, negate(b.stockTaken)); b.stockBack = now(); }   /* the items go back on the shelf */
     b.history = (b.history || []).concat([{ at: now(), status: status, by: who.name || who.email || 'System', role: who.role, note: note || '' }]);
+    if (Ledger.CANCELLED.indexOf(status) >= 0 && Ledger.CANCELLED.indexOf(prev) < 0) b.cancel = { at: now(), status: status, by: who.role === 'customer' ? 'customer' : who.role === 'system' ? 'system' : who.role === 'super' ? 'Tara Romblon' : 'business', who: who.name || who.email || 'System', reason: String(note || '').slice(0, 300), paid: b.payStatus === 'Paid' || +b.dueNow > 0 && b.payStatus === 'Paid' };   /* reports: cancellations with who and why */
     b.updated = now(); await env.db.put(T.book, b);
     var cat = await catalog(), bn = bizName(cat, b.bizId), txt = b.ref + ' (' + bn + '): ' + prev + ' to ' + status;
     if (lapsed) await event('change', b.ref + ': ' + bn + ' went ahead with your original order (the change you had not confirmed was dropped). Nothing more to pay.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', who.email);
@@ -3959,7 +4108,7 @@ function createCore(env) {
     drafts.forEach(function (d) {
       var b = Object.assign(d, { id: '', ref: newRef('TR'), group: group, created: created, updated: created, email: me.email, customer: Object.assign({ name: me.name, phone: me.phone, address: me.address }, me.gcash ? { gcash: { name: me.gcash.name, number: me.gcash.number } } : {}), notes: String(p.notes || '').slice(0, 500),
         status: Rules.CASH.indexOf(d.payMethod) >= 0 ? 'New' : 'Awaiting Payment', payStatus: Rules.CASH.indexOf(d.payMethod) >= 0 ? 'Unpaid' : 'Pending',
-        fee: Rules.feeFor(biz(cat, d.bizId), Rules.gross(d)), discount: 0, idFile: idFile, proofFile: proofFile, rider: '', riderAccepted: false, history: [] });
+        fee: Rules.feeFor(biz(cat, d.bizId), Rules.gross(d)), feeRule: JSON.parse(JSON.stringify((biz(cat, d.bizId) || {}).platformFee || { type: 'percent', value: 0 })), discount: 0, idFile: idFile, proofFile: proofFile, rider: '', riderAccepted: false, history: [] });
       if (b.kind === 'food' && b.fulfillment === 'delivery' && st.riderDispatch !== false) { b.dispatch = true; if (b.status === 'New') b.status = 'Finding Rider'; }
       if (b.kind === 'food' && b.fulfillment === 'delivery' && st.codCashTo === 'merchant') b.platformPaysRider = true;   /* riders hand all COD cash to the store; the platform pays their earnings */
       if (b.kind === 'food' && b.fulfillment === 'delivery' && b.payMethod === 'cod' && st.codCashTo === 'tara') b.codToRider = true;
@@ -4451,9 +4600,10 @@ function createCore(env) {
   async function merchantsDue() {
     var cat = await catalog(), st = settings(cat), td = env.today(), pay = await payees(), all = await allBookings(), out = [];
     var doneDay = Rules.bizPayDay;   /* check-in / activity start / pick-up day (food: the day it was completed) */
-    cat.businesses.forEach(function (z) {
-      var l = all.filter(function (b) { return b.bizId === z.id && Rules.bizPayable(b, td) && doneDay(b) < td; }); if (!l.length) return;
-      var net = Rules.r2(l.reduce(function (s, b) { return s + Rules.ledger(b, st).bizNet; }, 0)); if (!net) return;
+    cat.businesses.forEach(function (z) {   /* the ledger's "due now" rows: the same figure the merchant and the admin see */
+      if (Ledger.isTest(z)) return;
+      var rows = Ledger.rows(all.filter(function (b) { return b.bizId === z.id; }), cat, { bizId: z.id, today: td }).filter(function (r) { return r.due; }), l = all.filter(function (b) { return rows.some(function (r) { return r.ref === b.ref; }); }); if (!l.length) return;
+      var net = Rules.r2(rows.reduce(function (s, r) { return s + r.payout; }, 0)); if (!net) return;
       var bk = pay['biz:' + z.id] || {};
       out.push({ bizId: z.id, name: z.name, net: net, n: l.length, refs: l.map(function (b) { return b.ref; }), from: l.map(doneDay).sort()[0], to: l.map(doneDay).sort().pop(), bank: { accountName: bk.accountName || '', bank: bk.bank || '', accountNo: bk.accountNo || '' } });
     });
@@ -6302,6 +6452,21 @@ function createCore(env) {
   };
   A.riders = async function (p) { var who = await auth(p.token); if (['super', 'manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); return { riders: (await staffAll()).filter(function (s) { return s.role === 'rider' && (!s.bizId || s.bizId === who.bizId || who.role === 'super'); }).map(pubStaff) }; };
   /* merchant */
+  /* the business's transactions ledger (same module as the admin's payout run): period rows, what is due now and how it adds up,
+     the fee rule actually applied, payout history and the payout account (masked) */
+  A.mLedger = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(), z = biz(cat, who.bizId) || {}, td = env.today(), day = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? x : ''; };
+    var mine = (await allBookings()).filter(function (b) { return b.bizId === who.bizId; });
+    var all = Ledger.rows(mine, cat, { bizId: who.bizId, today: td, includeTest: true }), rows = Ledger.rows(mine, cat, { bizId: who.bizId, today: td, includeTest: true, from: day(p.from), to: day(p.to) });
+    var due = all.filter(function (r) { return r.due; }), next = all.filter(function (r) { return r.state === 'confirmed' && !r.paid && !r.due && r.eligibleDate; }).map(function (r) { return r.eligibleDate; }).sort()[0] || '';
+    var bank = (await payees())['biz:' + who.bizId] || {}, no = String(bank.accountNo || '').replace(/\s/g, '');
+    var pays = (await env.db.all(T.pay)).filter(function (x) { return x.party === 'biz:' + who.bizId; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }).map(function (x) {
+      var rs = all.filter(function (r) { return r.payoutId === x.id; }), ds = rs.map(function (r) { return r.eligibleDate; }).filter(Boolean).sort();
+      return { id: x.id, at: x.at, n: (x.refs || []).length, from: ds[0] || '', to: ds[ds.length - 1] || '', gross: x.gross, fees: x.fees, cash: x.cash, adjustment: x.adjustment || 0, net: x.net, method: x.method || (x.bank && x.bank.bank) || '', reference: x.reference || '', status: x.failed ? 'Failed' : 'Sent', refs: x.refs || [] }; });
+    return { today: td, from: day(p.from), to: day(p.to), rows: rows, sum: Ledger.sum(rows), due: { rows: due, sum: Ledger.sum(due), waterfall: Ledger.waterfall(due) }, nextEligible: next,
+      feeLabel: Ledger.feeLabel(all, z), feeCurrent: Ledger.ruleText(z.platformFee), payouts: pays,
+      account: { method: bank.bank || '', masked: no ? '••' + no.slice(-4) : '', name: bank.accountName || '', verified: !!(bank.verified || bank.verifiedAt) } };
+  };
   A.mBookings = async function (p) {
     var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers(); await sweepRequests(); try { await sweepSched(); } catch (x) { }
     var list = (await allBookings()).filter(function (b) { return b.bizId === who.bizId && !(b.dispatch && ((b.status === 'Finding Rider' && !bizCanAssign(b)) || (b.status === 'Awaiting Payment' && b.payMethod === 'online') || (b.status === 'Cancelled' && !b.rider && (b.history || []).every(function (h) { return h.status !== 'New' && h.status !== 'Accepted'; })))); });
@@ -7603,7 +7768,7 @@ function createCore(env) {
     var lines = [], gross = 0, fees = 0, nonCash = 0, cash = 0, earned = 0, net = 0;
     list.forEach(function (b) {
       var L = Rules.ledger(b, st);
-      if (isBiz) { if (b.bizId !== id || !Rules.bizPayable(b)) err(b.ref + ' is not ready for payout.'); gross += L.gross - L.discount; fees += L.fee; nonCash += L.taraBiz; cash += L.cashBiz; net += L.bizNet; lines.push({ ref: b.ref, net: L.bizNet }); }
+      if (isBiz) { if (b.bizId !== id || !Ledger.row(b, biz(cat, id), st).due) err(b.ref + ' is not ready for payout (it becomes due the day after check-in, pick-up or completion).'); gross += L.gross - L.discount; fees += L.fee; nonCash += L.taraBiz; cash += L.cashBiz; net += L.bizNet; lines.push({ ref: b.ref, net: L.bizNet }); }
       else { if (b.rider !== id || !Rules.riderPayable(b)) err(b.ref + ' is not ready for payout.'); earned += L.riderShare; cash += L.riderCash; net += L.riderNet; lines.push({ ref: b.ref, net: L.riderNet }); }
     });
     var adj = Math.round((+p.adjustment || 0) * 100) / 100; net = Math.round((net + adj) * 100) / 100;
@@ -7653,7 +7818,7 @@ function createCore(env) {
     if (!list.length) err('Choose at least one transaction.');
     var rdr = isBiz ? null : (await staffAll()).find(function (r) { return r.role === 'rider' && r.email === id; }); if (!isBiz && !rdr) err('Rider not found.');
     var pname = isBiz ? bizName(cat, id) : (rdr.name || id), pemail = isBiz ? (biz(cat, id) || {}).email : id;
-    list.forEach(function (b) { if (isBiz ? (b.bizId !== id || !Rules.bizPayable(b)) : (b.rider !== id || !Rules.riderPayable(b))) err(b.ref + ' is not ready for payout.'); var L = Rules.ledger(b, st); net += isBiz ? L.bizNet : L.riderNet; });
+    list.forEach(function (b) { if (isBiz ? (b.bizId !== id || !Ledger.row(b, biz(cat, id), st).due) : (b.rider !== id || !Rules.riderPayable(b))) err(b.ref + ' is not ready for payout.'); var L = Rules.ledger(b, st); net += isBiz ? L.bizNet : L.riderNet; });
     net = Rules.r2(net + (Math.round((+p.adjustment || 0) * 100) / 100)); if (!(net >= 1)) err('The amount to send must be at least P1. Use Record payout for collections or zero amounts.');
     var bankId = str(p.bankId, 60), holder = str(p.accountName, 255), acct = str(p.accountNo, 60).replace(/\s+/g, ''), ad = p.address || {};
     if (!bankId || !holder || !acct) err('Choose the bank and enter the account name and number.');
@@ -8361,7 +8526,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270101044941';
+const APP_BUILD = '20270101054317';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -9132,10 +9297,12 @@ const UX = {
   FREQ_KEY: 'tr_freq',
   freq() { try { return JSON.parse(localStorage.getItem(UX.FREQ_KEY) || '{}') || {}; } catch (e) { return {}; } },
   count(k) { const f = UX.freq(); f[k] = (f[k] || 0) + 1; try { localStorage.setItem(UX.FREQ_KEY, JSON.stringify(f)); } catch (e) { } },
-  orderByUse(row) {
-    if (!row || row.dataset.uxOrdered) return; const f = UX.freq(), btns = [...row.querySelectorAll(':scope > button[data-go]')];
-    if (btns.length < 2 || !btns.some(b => f[b.dataset.go])) return; row.dataset.uxOrdered = '1';
-    btns.map((b, i) => ({ b, i, n: f[b.dataset.go] || 0 })).sort((x, y) => (y.n - x.n) || (x.i - y.i)).forEach(x => row.appendChild(x.b));
+  orderByUse(row) {   /* idempotent: re-checked whenever the page changes, so a redraw never undoes it; no change when already in order */
+    if (!row) return; const f = UX.freq(), btns = [...row.querySelectorAll(':scope > button[data-go]')];
+    if (btns.length < 2 || !btns.some(b => f[b.dataset.go])) return;
+    if (!row.dataset.uxBase) row.dataset.uxBase = btns.map(b => b.dataset.go).join(',');   /* the row's own order, for ties */
+    const base = row.dataset.uxBase.split(','), want = btns.slice().sort((x, y) => ((f[y.dataset.go] || 0) - (f[x.dataset.go] || 0)) || (base.indexOf(x.dataset.go) - base.indexOf(y.dataset.go)));
+    if (want.every((b, i) => b === btns[i])) return; row.dataset.uxOrdered = '1'; want.forEach(b => row.appendChild(b));
   },
   /* 9. Hick's law: long filter rows show the first few choices and a "More" chip for the rest */
   HICK: 5,
@@ -9346,6 +9513,43 @@ const legalLinks = (pages) => `<p class="legallinks">${(pages || ['terms', 'priv
   const go = () => { add(); if (window.MutationObserver) new MutationObserver(add).observe(document.body, { childList: true, subtree: true }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
+
+/* ================= Finance UI (merchant and admin): built only from Ledger rows =================
+   PayoutHero, PayoutWaterfall, the transactions drill-down (every money figure opens the rows behind it). */
+const FIN = {
+  /* money: "−₱1,234" for deductions (ink, never red), tabular numbers */
+  m: (v, sign) => { const n = Math.round((+v || 0) * 100) / 100; return (n < 0 ? '−' : sign && n > 0 ? '+' : '') + peso(Math.abs(n)); },
+  day: iso => { if (!iso) return ''; const d = new Date(String(iso).slice(0, 10) + 'T12:00:00+08:00'); return d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }); },
+  range: (a, b) => { if (!a) return ''; const f = x => new Date(x + 'T12:00:00+08:00'), A = f(a), B = f(b || a), y = B.getFullYear(), sm = A.getMonth() === B.getMonth() && A.getFullYear() === B.getFullYear();
+    const md = (d, yr) => d.toLocaleDateString('en-PH', Object.assign({ month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }, yr ? { year: 'numeric' } : {}));
+    return a === b || !b ? md(A, true) : sm ? md(A) + ' – ' + B.getDate() + ', ' + y : md(A, A.getFullYear() !== y) + ' – ' + md(B, true); },
+  STATE: { confirmed: 'Confirmed', pending: 'Not confirmed yet', cancelled: 'Cancelled' },
+  /* the rows behind a figure: cards on phones, a table on wide screens; the total line always matches the figure */
+  openRows(rows, title, key, opt) {
+    opt = opt || {}; key = key || 'payout'; window._finRows = rows;
+    const K = { payout: 'Payout', gross: 'Gross', fee: 'Platform fee', discountMerchant: 'Discounts', merchantCollected: 'Cash you collected', platformCollected: 'Held for you', feeOnCash: 'Fee owed on cash' }, tot = Math.round(rows.reduce((t, r) => t + (+r[key] || 0), 0) * 100) / 100;
+    const name = id => (typeof bizName === 'function' ? bizName(id) : id);
+    openSheet(`<div class="sbody"><h2>${esc(title)}</h2><p class="meta">${rows.length} transaction${rows.length === 1 ? '' : 's'} · ${esc(K[key] || key)} ${esc(FIN.m(tot))}</p>
+      <div class="finrows">${rows.map(r => `<div class="finrow"><div class="finrh"><b>${esc(r.ref)}</b><span class="finamt">${esc(FIN.m(r[key]))}</span></div>
+        <div class="meta">${opt.biz ? esc(name(r.bizId)) + ' · ' : ''}${esc(FIN.day(r.day))}${r.eligibleDate && r.eligibleDate !== r.day ? ' · due from ' + esc(FIN.day(r.eligibleDate)) : ''} · ${esc(r.payLabel)} · ${esc(FIN.STATE[r.state] || r.state)}${r.paid ? ' · paid out' : r.due ? ' · due now' : ''}</div>
+        <div class="finmini"><span>Gross ${esc(FIN.m(r.gross))}</span>${r.discountMerchant ? `<span>Discounts ${esc(FIN.m(-r.discountMerchant))}</span>` : ''}<span>Fee ${esc(FIN.m(-r.fee))}</span>${r.merchantCollected ? `<span>Cash collected ${esc(FIN.m(-r.merchantCollected))}</span>` : ''}<span>Payout <b>${esc(FIN.m(r.payout))}</b></span></div>
+        ${r.cancel ? `<div class="hint">Cancelled by ${esc(r.cancel.by || '—')}${r.cancel.reason ? ': ' + esc(r.cancel.reason) : ''}${r.cancel.paid ? ' · was paid' : ''}</div>` : ''}</div>`).join('') || '<p class="meta">No transactions.</p>'}</div>
+      <div class="fintot"><span>Total</span><b>${esc(FIN.m(tot))}</b></div>
+      <div class="rowbtns mt"><button class="btn ghost" onclick="FIN.csv(window._finRows, ${JSON.stringify(String(title)).replace(/"/g, '&quot;')})">Transactions CSV</button><button class="btn" onclick="closeSheet()">Close</button></div></div>`);
+  },
+  csv(rows, title) { downloadCSV(String(title || 'transactions').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.csv', [Ledger.CSV_HEAD, ...rows.map(r => Ledger.csvRow(r, typeof bizName === 'function' ? bizName(r.bizId) : r.bizId))]); },
+  /* "How it adds up": every deduction shown, and a total line that equals the payout */
+  waterfall(wf, rowsVar) {
+    return `<div class="finwf" role="table" aria-label="How the payout adds up">${wf.lines.map(l => `<div class="finwfl" role="row"><span role="cell">${esc(l.label)}</span><button type="button" class="finamt link" role="cell" data-finkey="${l.key}" ${rowsVar ? `data-finrows="${rowsVar}"` : ''}>${esc(l.key === 'gross' ? peso(l.amount) : FIN.m(l.amount))}</button></div>`).join('')}
+      <div class="finwfl tot" role="row"><b role="cell">Payout</b><b class="finamt" role="cell">${esc(FIN.m(wf.total))}</b></div>
+      ${(wf.info || []).map(i => `<div class="finwfl info"><span>${esc(i.label)}</span><span class="finamt">${esc(peso(i.amount))}</span></div>`).join('')}
+      ${wf.ok ? '' : `<p class="err">The lines do not add up (${esc(FIN.m(wf.check))} vs ${esc(FIN.m(wf.total))}). Please tell Tara Romblon.</p>`}</div>`;
+  }
+};
+/* every money figure with data-finkey opens the rows behind it */
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-finkey]'); if (!b) return; const src = window[b.dataset.finrows || '_finDue']; if (!src) return;
+  const key = b.dataset.finkey, rows = src.rows.filter(r => r.state === 'confirmed' && (key === 'gross' || key === 'payout' || Math.abs(+r[key] || 0) >= 0.005));
+  FIN.openRows(rows, b.dataset.fintitle || src.title || 'Transactions', key === 'feeDeducted' ? 'fee' : key, { biz: src.biz }); });
 
 /* ================= MERCHANT APP — Merchant Admin & Merchant Staff ================= */
 window.APP_ID = 'merchant';   /* which app icon to use */ bootAppLogo();
@@ -9832,25 +10036,29 @@ function vMessages() {
 /* ---- Reports (Merchant Admin) ---- */
 function vReports() {
   if (!isAdm()) { $('#pbody').innerHTML = '<div class="empty">Reports are for the Merchant Admin.</div>'; return; }
-  const r = MP.r, inR = b => { const d = dayOf(b.created); return (!r.from || d >= r.from) && (!r.to || d <= r.to); };
-  const L = MP.bookings.filter(inR), conf = L.filter(Rules.confirmed), M = conf.map(b => ({ b, m: Rules.money(b) })), S = k => M.reduce((t, x) => t + x.m[k], 0);
-  const byPay = Object.keys(Rules.PAY_LABEL).map(pm => { const l = M.filter(x => x.b.payMethod === pm); return { pm, n: l.length, gross: l.reduce((t, x) => t + x.m.gross, 0), fee: l.reduce((t, x) => t + x.m.fee, 0), net: l.reduce((t, x) => t + x.m.net, 0), del: l.reduce((t, x) => t + x.m.delivery, 0) }; }).filter(x => x.n);
-  const items = {}; conf.forEach(b => b.lines.forEach(l => { const k = l.label || l.name; items[k] = items[k] || { q: 0, g: 0 }; items[k].q += l.qty || l.nights || l.days || 1; items[k].g += l.total; }));
+  if (!MP.r || !MP.r.from) { const td0 = Pricing.phDate(); MP.r = { from: td0.slice(0, 8) + '01', to: td0 }; }   /* never empty date fields: this month by default */
+  const r = MP.r, z = CAT.businesses.find(x => x.id === MP.me.bizId) || {}, food = z.type === 'Food' || MP.bookings.some(b => b.kind === 'food');
+  /* one ledger: the same rows and formulas as Earnings and the admin's payout run */
+  const rows = Ledger.rows(MP.bookings, CAT, { bizId: MP.me.bizId, from: r.from, to: r.to, includeTest: true }), S = Ledger.sum(rows), conf = rows.filter(x => x.state === 'confirmed'), rule = Ledger.feeLabel(rows, z);
+  window._mrep = { rows, S, r }; window._finRep = { rows, title: 'Transactions · ' + FIN.range(r.from, r.to) };
+  const money = (v, key, t) => `<button type="button" class="link finamt" data-finkey="${key}" data-finrows="_finRep" data-fintitle="${esc(t)}">${esc(key === 'gross' || key === 'payout' ? peso(v) : FIN.m(-v))}</button>`;
+  const byPay = Object.keys(S.byMethod).map(k => Object.assign({ k }, S.byMethod[k]));
+  const items = {}; MP.bookings.filter(b => conf.some(x => x.ref === b.ref)).forEach(b => b.lines.forEach(l => { const k = l.label || l.name; items[k] = items[k] || { q: 0, g: 0 }; items[k].q += l.qty || l.nights || l.days || 1; items[k].g += l.total; }));
   const top = Object.entries(items).sort((a, b) => b[1].g - a[1].g).slice(0, 10);
-  const days = {}; M.forEach(x => { const d = dayOf(x.b.created); days[d] = days[d] || { n: 0, g: 0, f: 0, net: 0 }; days[d].n++; days[d].g += x.m.gross; days[d].f += x.m.fee; days[d].net += x.m.net; });
-  const rem = M.filter(x => Rules.NONCASH.includes(x.b.payMethod) && x.m.collectedOnline);
-  window._mrep = { M, byPay, top, days, rem };
-  const fee = (CAT.businesses.find(z => z.id === MP.me.bizId) || {}).platformFee || {};
-  $('#pbody').innerHTML = `<div class="filters2 noprint"><label>From <input type="date" id="rf" value="${r.from}"></label><label>To <input type="date" id="rt" value="${r.to}"></label><button class="btn sm" onclick="dlMerchant()">Download CSV</button><button class="btn ghost sm" onclick="window.print()">Print / PDF</button></div>
-    <div class="kpis"><div class="kpi"><span>Gross sales</span><b>${peso(S('gross'))}</b><small>${conf.length} confirmed</small></div><div class="kpi warnk"><span>Platform fees</span><b>${peso(S('fee'))}</b><small>${fee.type === 'fixed' ? peso(fee.value) + ' per transaction' : (fee.value || 0) + '% of order amount'}</small></div>
-      <div class="kpi"><span>Net sales</span><b>${peso(S('net'))}</b><small>after discounts ${peso(S('discount'))} & fees</small></div><div class="kpi"><span>Delivery fees</span><b>${peso(S('delivery'))}</b><small>paid to riders</small></div>
-      <div class="kpi"><span>Received via HitPay / transfer</span><b>${peso(rem.reduce((t, x) => t + x.m.collectedOnline, 0))}</b><small>held by Beyond Tech Solutions for remittance</small></div><div class="kpi"><span>Remittance due to you</span><b>${peso(rem.reduce((t, x) => t + x.m.remit, 0))}</b><small>after fees & discounts</small></div></div>
-    <div class="acard"><h3>By payment type</h3><div class="tscroll"><table class="btable"><tr><th>Payment</th><th>Count</th><th>Gross</th><th>Platform fees</th><th>Net</th><th>Delivery fees</th></tr>${byPay.map(x => `<tr><td>${esc(Rules.PAY_LABEL[x.pm])}</td><td>${x.n}</td><td>${peso(x.gross)}</td><td>${peso(x.fee)}</td><td>${peso(x.net)}</td><td>${peso(x.del)}</td></tr>`).join('') || '<tr><td colspan="6">No data</td></tr>'}</table></div></div>
-    <div class="acard"><h3>Top-selling items & listings</h3><table class="btable"><tr><th>Item</th><th>Qty / nights / days</th><th>Gross</th></tr>${top.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.q}</td><td>${peso(v.g)}</td></tr>`).join('') || '<tr><td colspan="3">No data</td></tr>'}</table></div>
-    <div class="acard"><h3>Daily sales</h3><table class="btable"><tr><th>Date</th><th>Count</th><th>Gross</th><th>Platform fees</th><th>Net</th></tr>${Object.keys(days).sort().reverse().map(d => `<tr><td>${fmtD(d)}</td><td>${days[d].n}</td><td>${peso(days[d].g)}</td><td>${peso(days[d].f)}</td><td>${peso(days[d].net)}</td></tr>`).join('') || '<tr><td colspan="5">No data</td></tr>'}</table></div>
-    <div class="acard"><h3>Remittance (HitPay & other non-cash payments)</h3><div class="tscroll"><table class="btable"><tr><th>Ref</th><th>Date</th><th>Payment</th><th>Gross</th><th>Discount</th><th>Platform fee</th><th>Net</th><th>Received online</th><th>Remit to you</th></tr>
-      ${rem.map(x => `<tr><td>${esc(x.b.ref)}</td><td>${fmtD(dayOf(x.b.created))}</td><td>${esc(Rules.PAY_LABEL[x.b.payMethod])}</td><td>${peso(x.m.gross)}</td><td>${peso(x.m.discount)}</td><td>${peso(x.m.fee)}</td><td>${peso(x.m.net)}</td><td>${peso(x.m.collectedOnline)}</td><td>${peso(x.m.remit)}</td></tr>`).join('') || '<tr><td colspan="9">No non-cash payments in this period.</td></tr>'}</table></div>
-      <p class="hint mt">For stays and rentals, only the downpayment is received online; you collect the balance on arrival. Remit = received online − delivery fee (food) − discount − platform fee.</p></div>`;
+  const days = {}; conf.forEach(x => { const d = x.day; days[d] = days[d] || { n: 0, g: 0, f: 0, net: 0 }; days[d].n++; days[d].g += x.gross; days[d].f += x.fee; days[d].net += x.merchantNet; });
+  $('#pbody').innerHTML = `<div class="filters2 noprint"><label>From <input type="date" id="rf" value="${r.from}"></label><label>To <input type="date" id="rt" value="${r.to}"></label><span class="hint">${esc(FIN.range(r.from, r.to))}</span><button class="btn ghost sm" onclick="dlMerchant()">Export transactions CSV</button><button class="btn ghost sm" onclick="window.print()">Print / PDF</button></div>
+    <div class="kpis"><div class="kpi"><span>Gross sales</span><b>${money(S.gross, 'gross', 'Gross sales')}</b><small>${S.n} confirmed${S.cancelled.n ? ' · ' + S.cancelled.n + ' cancelled (not counted)' : ''}</small></div>
+      <div class="kpi"><span>Platform fees</span><b>${money(S.fee, 'fee', 'Platform fees')}</b><small>${esc(rule.text)}</small></div>
+      <div class="kpi"><span>Net sales</span><b>${money(S.merchantNet, 'merchantNet', 'Net sales')}</b><small>after discounts ${esc(peso(S.discountMerchant))} and fees</small></div>
+      ${food ? `<div class="kpi"><span>Delivery fees</span><b>${esc(peso(S.deliveryFee))}</b><small>paid by customers to riders</small></div>` : ''}
+      <div class="kpi"><span>Due to you now</span><b id="repDue">…</b><small id="repDueN">in the next payout · same as Earnings</small></div></div>
+    ${S.cancelled.n ? `<div class="acard"><h3>Cancellations · ${S.cancelled.n} (${S.cancelRate}%)</h3><p class="hint">Not counted in gross sales. ${S.cancelled.paid} had been paid.</p><div class="finmini">${Object.entries(S.cancelled.reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span>${esc(k)}: <b>${v}</b></span>`).join('')}</div><button class="link" type="button" onclick="FIN.openRows(window._mrep.rows.filter(x => x.state === 'cancelled'), 'Cancelled', 'gross')">See cancelled bookings</button></div>` : ''}
+    <div class="acard"><h3>By payment type</h3><div class="tscroll"><table class="btable"><tr><th>Payment</th><th>Count</th><th class="num">Gross</th><th class="num">Platform fees</th></tr>${byPay.map(x => `<tr><td>${esc(x.label)}</td><td>${x.n}</td><td class="num">${peso(x.gross)}</td><td class="num">${esc(FIN.m(-x.fee))}</td></tr>`).join('') || '<tr><td colspan="4">No confirmed sales in this period.</td></tr>'}<tr class="tot"><td><b>Total</b></td><td><b>${S.n}</b></td><td class="num"><b>${peso(S.gross)}</b></td><td class="num"><b>${esc(FIN.m(-S.fee))}</b></td></tr></table></div></div>
+    <div class="acard"><h3>Top-selling items & listings</h3><table class="btable"><tr><th>Item</th><th>Qty / nights / days</th><th class="num">Gross</th></tr>${top.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.q}</td><td class="num">${peso(v.g)}</td></tr>`).join('') || '<tr><td colspan="3">No data</td></tr>'}</table></div>
+    <div class="acard"><h3>Daily sales</h3><table class="btable"><tr><th>Date</th><th>Count</th><th class="num">Gross</th><th class="num">Platform fees</th><th class="num">Net</th></tr>${Object.keys(days).sort().reverse().map(d => `<tr><td>${fmtD(d)}</td><td>${days[d].n}</td><td class="num">${peso(days[d].g)}</td><td class="num">${esc(FIN.m(-days[d].f))}</td><td class="num">${peso(days[d].net)}</td></tr>`).join('') || '<tr><td colspan="5">No data</td></tr>'}</table></div>
+    <div class="acard"><h3>Transactions</h3><p class="hint">Platform fee: ${esc(rule.text)}. Payout = gross − discounts you funded − cash you collected − platform fee${food ? ' − your delivery share' : ''}.</p><div class="tscroll"><table class="btable"><tr><th>Ref</th><th>Date</th><th>Payment</th><th>Status</th><th class="num">Gross</th><th class="num">Discount</th><th class="num">Fee</th><th class="num">Cash you collected</th><th class="num">Payout</th></tr>
+      ${rows.filter(x => x.state !== 'pending').map(x => `<tr><td>${esc(x.ref)}</td><td>${fmtD(x.day)}</td><td>${esc(x.payLabel)}</td><td>${esc(x.state === 'cancelled' ? 'Cancelled' : x.paid ? 'Paid out' : x.due ? 'Due now' : 'Not due yet')}</td><td class="num">${peso(x.gross)}</td><td class="num">${esc(FIN.m(-x.discountMerchant))}</td><td class="num">${esc(FIN.m(-x.fee))}</td><td class="num">${esc(FIN.m(-x.merchantCollected))}</td><td class="num">${esc(FIN.m(x.payout))}</td></tr>`).join('') || '<tr><td colspan="9">No transactions in this period.</td></tr>'}</table></div></div>`;
+  api('mLedger', { token: MP.token }).then(L => { window._finDue = { rows: L.due.rows, title: 'Due in your next payout' }; const el = $('#repDue'); if (el) { el.innerHTML = `<button type="button" class="link finamt" data-finkey="payout">${esc(FIN.m(L.due.waterfall.total))}</button>`; $('#repDueN').textContent = L.due.sum.n + ' transaction' + (L.due.sum.n === 1 ? '' : 's') + ' · same as Earnings'; } }).catch(() => {});
   foodReports(r);
   $('#pbody').insertAdjacentHTML('beforeend', '<div class="acard" id="rwRep"><h3>Reward points & discounts by customer</h3><p class="meta">Loading…</p></div>');
   api('mRewardsReport', { token: MP.token }).then(r => { const el = $('#rwRep'); if (!el) return; window._rw = r; const P = r.program, C = r.customers.sort((a, b) => b.balance - a.balance || (b.stamps || 0) - (a.stamps || 0) || b.codeAmount - a.codeAmount), T = k => C.reduce((t, c) => t + (+c[k] || 0), 0), ST = !!(r.stampCard && (r.stampCard.enabled || C.some(c => c.stampsEarned)));
@@ -9911,9 +10119,8 @@ function closingView(F, mine) {
 function dlItems() { const I = window._items; downloadCSV(MP.me.bizId + '-item-sales-' + (I.from || 'start') + '-to-' + (I.to || Pricing.phDate()) + '.csv', [['Item', 'Category', 'Qty sold', 'Sales', 'Cost per item', 'Total cost', 'Gross profit'], ...I.R.top.map(x => [x.name, I.catName(x.catId), x.qty, x.sales, x.unitCost || '', x.cost || '', x.cost ? x.profit : '']), [], ['Category', '', 'Qty sold', 'Sales', '', 'Total cost', 'Gross profit'], ...Object.keys(I.R.cats).map(k => [I.catName(k), '', I.R.cats[k].qty, Rules.r2(I.R.cats[k].sales), '', Rules.r2(I.R.cats[k].cost), I.R.cats[k].cost ? Rules.r2(I.R.cats[k].sales - I.R.cats[k].cost) : ''])]); }
 function dlRewards() { const r = window._rw; downloadCSV(MP.me.bizId + '-rewards-' + today + '.csv', [['Customer', 'Email', 'Points earned', 'Bonus points', 'Points redeemed', 'Balance', 'Loyverse balance', 'Points discount', 'Codes used', 'Codes', 'Code discounts', 'Other discounts', 'Stamps now', 'Stamps earned', 'Free items used'], ...r.customers.map(c => [c.name, c.email, c.earned, c.bonus, c.redeemed, c.balance, c.loyverseBalance == null ? '' : c.loyverseBalance, c.pointsAmount, c.codeUses, c.codes.join(' '), c.codeAmount, c.manual, c.stamps || 0, c.stampsEarned || 0, c.stampsUsed || 0])]); }
 function dlMerchant() {
-  const R = window._mrep;
-  downloadCSV(MP.me.bizId + '-report-' + today + '.csv', [['Ref', 'Date', 'Type', 'Customer', 'Payment', 'Status', 'Gross', 'Discount', 'Platform fee', 'Net', 'Delivery fee', 'Received online', 'Remit to merchant'],
-    ...R.M.map(x => [x.b.ref, x.b.created, x.b.kind, x.b.customer.name, Rules.PAY_LABEL[x.b.payMethod], x.b.status, x.m.gross, x.m.discount, x.m.fee, x.m.net, x.m.delivery, x.m.collectedOnline, x.m.remit])]);
+  const R = window._mrep; if (!R) return;
+  downloadCSV(MP.me.bizId + '-transactions-' + R.r.from + '-to-' + R.r.to + '.csv', [Ledger.CSV_HEAD, ...R.rows.map(x => Ledger.csvRow(x, bizName(x.bizId)))]);
 }
 
 /* ---- Listings: availability (all users) and prices, discounts, deposits (Merchant Admin) ---- */
@@ -12328,23 +12535,27 @@ function vReviews() {
 
 /* ---------- Earnings & payouts ---------- */
 async function vEarnings() {
-  /* earned = ready for payout or already paid out: stays, things to do and rentals from the day after check-in / start / pick-up, food once completed */
-  const st = (CAT && CAT.settings) || {}, conf = MP.bookings.filter(b => Rules.confirmed(b) && (b.bizPaidAt || Rules.bizPayable(b))), led = b => Rules.ledger(b, st);
-  const due = conf.filter(b => !b.bizPaidAt), wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString());
-  const week = conf.filter(b => Pricing.phDate(b.created) >= wk0), S = (L, k) => Rules.r2(L.reduce((t, b) => t + (+led(b)[k] || 0), 0));
-  const paid = {}; conf.filter(b => b.bizPayout).forEach(b => { const p = paid[b.bizPayout] = paid[b.bizPayout] || { id: b.bizPayout, at: b.bizPaidAt, n: 0, net: 0, from: '9', to: '0' }; p.n++; p.net += led(b).bizNet; const d = Pricing.phDate(b.created); if (d < p.from) p.from = d; if (d > p.to) p.to = d; });
-  const hist = Object.values(paid).sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  const dueNet = S(due, 'bizNet'), cash = S(due, 'cashBiz'), store = S(due, 'storeDelivery');
-  $('#hubAct').innerHTML = `<button class="btn ghost sm" id="eCsv">Export CSV</button>`;
-  $('#pbody').innerHTML = `<div class="egrid"><div class="ecard hero"><span>Next payout · when Tara Romblon pays out</span><b>${peso(dueNet)}</b><small>${due.length} booking${due.length === 1 ? '' : 's'} and order${due.length === 1 ? '' : 's'} not paid out yet</small></div>
-      <div class="ecard"><span>Earned so far this week</span><b>${peso(S(week, 'bizNet'))}</b><small>Since ${esc(fmtD(wk0))} · ${week.length} completed orders</small></div>
-      <div class="ecard" id="eAcct"><span>Payout account</span><b>Loading…</b></div></div>
-    <div class="egrid2"><div class="acard"><h3>How your next payout is calculated</h3><p class="hint">${due.length} not paid out yet · stays, activities and rentals count from the day after check-in, start or pick-up</p>
-      ${[['Gross sales', 'Menu prices customers paid, before discounts you fund', S(due, 'gross')], ['Platform fee', 'Tara Romblon commission', -S(due, 'fee')], ['Discounts & rewards you funded', 'Item promos, your rewards and stamp cards', -S(due, 'discount')], ['Cash you already collected', 'Cash on delivery / pay on pick-up orders the store kept', -cash], ['Your share of delivery fees', 'Delivery subsidy you offer customers', -store]].map(([l, s, v]) => `<div class="erow"><div><b>${l}</b><span class="hint">${s}</span></div><b class="${v < 0 ? 'neg' : ''}">${v < 0 ? '−' + peso(-v) : peso(v)}</b></div>`).join('')}
-      <div class="erow tot"><b>Net payout</b><b>${peso(dueNet)}</b></div><p class="hint">A negative amount means you owe Tara Romblon (for example platform fees on cash orders). It is settled at the next payout.</p></div>
-      <div class="acard"><h3>Payout history</h3><div class="tscroll"><table class="btable"><tr><th>Paid on</th><th>Sales period</th><th>Orders</th><th>Net amount</th><th>Status</th></tr>${hist.map(p => `<tr><td>${esc(fmtD(Pricing.phDate(p.at)))}</td><td>${esc(fmtD(p.from))} – ${esc(fmtD(p.to))}</td><td>${p.n}</td><td><b>${peso(Rules.r2(p.net))}</b></td><td><span class="hbadge ok">Paid</span></td></tr>`).join('') || '<tr><td colspan="5" class="meta">No payouts yet.</td></tr>'}</table></div></div></div>`;
-  $('#eCsv').onclick = () => downloadCSV(MP.me.bizId + '-earnings-' + Pricing.phDate() + '.csv', [['Ref', 'Date', 'Payment', 'Gross', 'Platform fee', 'Discounts you funded', 'Cash you collected', 'Net to you', 'Paid out on', 'Payout'], ...conf.map(b => { const l = led(b); return [b.ref, b.created, Rules.PAY_LABEL[b.payMethod], l.gross, l.fee, l.discount, l.cashBiz, l.bizNet, b.bizPaidAt || '', b.bizPayout || '']; })]);
-  try { const r = await api('mStore', { token: MP.token }), bk = r.bank || {}; const el = $('#eAcct'); if (el) el.innerHTML = `<span>Payout account</span><b>${bk.accountNo ? esc((bk.bank || 'Account') + ' •••• ' + String(bk.accountNo).slice(-4)) : 'Not set up yet'}</b><small>${bk.accountName ? esc(bk.accountName) : 'Add it so Tara Romblon can pay you'}</small><button class="link" onclick="MP.tab='settings';MP.sset='payments';render()">Change account</button>`; } catch (e) { }
+  /* one ledger (server, the same one the admin pays from): what is due now, how it adds up, this week, history */
+  $('#hubAct').innerHTML = '';
+  $('#pbody').innerHTML = '<div class="acard finhero"><p class="meta">Loading your payout…</p></div>';
+  const wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString());
+  let L; try { L = await api('mLedger', { token: MP.token, from: wk0 }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  window._finDue = { rows: L.due.rows, title: 'Due in your next payout' };
+  const due = L.due.sum, wf = L.due.waterfall, acc = L.account, accTxt = acc.masked ? `${esc(acc.method || 'Account')} ${esc(acc.masked)}${acc.name ? ' (' + esc(acc.name) + ')' : ''}` : '';
+  const runDay = FIN.day(L.today), week = Ledger.sum(L.rows), weekDue = L.rows.filter(r => r.due).length, weekN = week.n;
+  const hero = due.n ? `<span class="fineyebrow">Next payout</span><b class="finbig">${esc(FIN.m(wf.total))}</b>
+      <p>${wf.total >= 0 ? `Scheduled in the payout run on <b>${esc(runDay)}</b>${accTxt ? ' to ' + accTxt : ''}` : `You owe ${esc(peso(-wf.total))} in fees on cash bookings. It is taken from your next payout.`}</p>
+      <div class="finstat"><span class="finchip sched">Scheduled</span><button class="link" type="button" data-finkey="payout">${due.n} transaction${due.n === 1 ? '' : 's'}</button></div>`
+    : `<span class="fineyebrow">Next payout</span><b class="finbig">${esc(peso(0))}</b><p>${L.nextEligible ? `Nothing is due yet. Your next bookings become due on <b>${esc(FIN.day(L.nextEligible))}</b>, the day after check-in, pick-up or completion.` : 'Nothing is due yet. Payouts start the day after a check-in, pick-up or completed order.'}</p>`;
+  const rule = L.feeLabel, ruleTxt = rule.parts && rule.parts.length > 1 ? rule.parts.map(p => `${esc(p.text)} (${p.n})`).join(' · ') : esc(rule.text || L.feeCurrent);
+  $('#pbody').innerHTML = `<div class="fingrid">
+    <section class="acard finhero" aria-labelledby="finH">${hero}</section>
+    <section class="acard" aria-labelledby="finAdd"><h3 id="finAdd">How it adds up</h3><p class="hint">Platform fee: ${ruleTxt}${rule.parts && rule.parts.some(p => p.text !== L.feeCurrent) ? ` · current rule: ${esc(L.feeCurrent)}` : ''}</p>${due.n ? FIN.waterfall(wf) : '<p class="meta">Nothing is due yet.</p>'}</section>
+    <p class="finline">${esc(peso(week.merchantNet))} earned since ${esc(FIN.day(wk0))} · ${weekN} ${weekN === 1 ? 'booking or order' : 'bookings and orders'}${weekN ? ` · ${weekDue === weekN ? 'all in the next payout' : weekDue ? weekDue + ' in the next payout, the rest once they are due' : 'in a later payout, once they are due'}` : ''}</p>
+    <section class="acard"><h3>Payout history</h3>${L.payouts.length ? `<div class="tscroll"><table class="btable fintable"><thead><tr><th>Date</th><th>Period</th><th>Transactions</th><th class="num">Gross</th><th class="num">Fees</th><th class="num">Net</th><th>Reference</th><th>Status</th></tr></thead><tbody>${L.payouts.map(p => `<tr><td>${esc(FIN.day(Pricing.phDate(p.at)))}</td><td>${esc(FIN.range(p.from, p.to))}</td><td>${p.n}</td><td class="num">${esc(peso(p.gross))}</td><td class="num">${esc(FIN.m(-p.fees))}</td><td class="num"><b>${esc(FIN.m(p.net))}</b></td><td>${esc(p.reference || p.method || '—')}</td><td><span class="finchip ${p.status === 'Failed' ? 'bad' : 'ok'}">${esc(p.status)}</span></td></tr>`).join('')}</tbody></table></div>`
+      : `<p class="meta">No payouts yet.${due.n && wf.total > 0 ? ` Your first payout of ${esc(peso(wf.total))} is scheduled for ${esc(runDay)}${accTxt ? ' to ' + accTxt : ''}.` : ''}</p>`}</section>
+    <section class="acard"><h3>Payout account</h3>${acc.masked ? `<p><b>${accTxt}</b>${acc.verified ? ' <span class="finchip ok">Verified</span>' : ''}</p>` : '<p class="meta">Not set up yet. Add it so Tara Romblon can pay you.</p>'}<button class="btn ghost sm" onclick="MP.tab='settings';MP.sset='payments';render()">Change account</button></section>
+  </div>`;
 }
 
 /* ---------- Staff & roles ---------- */
@@ -12720,7 +12931,7 @@ function rhHome() {
   const tonight = id => live.concat(MP.bookings.filter(b => b.kind === 'stay' && ['Payment Confirmed', 'Checked In'].includes(b.status))).some(b => b.kind === 'stay' && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(l => l.itemId === id && rbDay(l.start) <= td && td < rbDay(l.end)));
   const vOut = veh.filter(u => inUse(u.it.id)).length, rOn = rooms.filter(u => tonight(u.it.id)).length;
   const wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString()), lw0 = Pricing.phDate(new Date(Date.parse(wk0 + 'T00:00:00+08:00') - 7 * 864e5).toISOString());
-  const rev = (a, b2) => Rules.r2(MP.bookings.filter(b => b.kind !== 'food' && Rules.confirmed(b) && rbDay(Pricing.phDate(b.created)) >= a && Pricing.phDate(b.created) < b2).reduce((t, b) => t + Rules.gross(b), 0));
+  const rev = (a, b2) => Ledger.sum(Ledger.rows(MP.bookings.filter(b => b.kind !== 'food'), CAT, { bizId: MP.me.bizId, from: a, to: b2 === '9999' ? '' : Pricing.phDate(new Date(Date.parse(b2 + 'T12:00:00+08:00') - 864e5).toISOString()), includeTest: true })).gross;   /* the ledger: same gross as Reports for the same dates */
   const rw = rev(wk0, '9999'), rl = rev(lw0, wk0), chg = rl ? Math.round((rw - rl) / rl * 100) : null, deps = live.filter(b => R_IN.includes(b.status)).reduce((t, b) => t + (+(b.quote && b.quote.deposit) || 0), 0);
   const reqs = live.filter(b => b.status === 'Requested'), pick = startToday.length, rets = outToday.length;
   const hr = +Pricing.phClock().hm.slice(0, 2), oh = (z.hours || {})[Pricing.phClock().day];
