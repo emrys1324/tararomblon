@@ -2921,6 +2921,30 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await ok('reviewSubmit', { token: cust, ref: tr, overall: 5, cats: { guide: 5, safety: 5 }, text: 'Kuya Ben showed us the turtles. Amazing day!' });
     assert(kc().tours.find(t => t.id === T.id).rating.count >= 1, 'activity review counted');
   }
+  console.log('Booking handling: vehicle bookings set to Auto-accept are approved at once');
+  { const bm = await staffLogin('mgr@baybayin.ph', 'merchant'), BB = r => DB.bookings.find(x => x.id === r).data, cat1 = () => DB.kv.find(k => k.key === 'catalog').value;
+    await ok('mSaveStore', { token: bm, fields: { name: cat1().businesses.find(b => b.id === 'baybayin').name, rentalAuto: true } });
+    assert(cat1().businesses.find(b => b.id === 'baybayin').rentalAuto === true, 'the shop turns on Auto-accept for vehicle bookings');
+    const vl = d => ({ type: 'rental', itemId: 'pcx', start: ph(d) + 'T09:00', end: ph(d + 1) + 'T09:00', helmets: 1, pickup: 'office', ret: 'office' });
+    const a1 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', payPlan: 'partial', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [vl(40)] });
+    assert(a1.autoApproved && !a1.cash && a1.payUrl && BB(a1.refs[0]).status === 'Awaiting Payment' && BB(a1.refs[0]).payDeadline && BB(a1.refs[0]).request.auto && BB(a1.refs[0]).licenseFile, 'online: approved at once with a payment link and 24 hours to pay; the license photo is kept');
+    assert(DB.events.some(r => r.data.ref === a1.refs[0] && r.data.aud.includes('biz:baybayin') && /approved automatically/.test(r.data.text)), 'the shop is told it was approved automatically');
+    const a2 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'pickup', payPlan: 'cash', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [vl(44)] });
+    assert(a2.autoApproved && a2.cash && BB(a2.refs[0]).status === 'Awaiting Payment' && !BB(a2.refs[0]).payDeadline, 'cash at pick-up: approved at once, no 1-hour window (the booking is days ahead)');
+    assert(DB.events.some(r => r.data.ref === a2.refs[0] && r.data.aud.includes('cust:ana@mail.com') && /cash at the shop when you pick it up/.test(r.data.text)), 'the customer is told to pay cash at pick-up');
+    /* ID still being checked: approved automatically once it is verified */
+    const st0 = cat1().settings.requireIdVerification; cat1().settings.requireIdVerification = true;
+    const ana = DB.customers.find(x => x.id === 'ana@mail.com').data, v0 = JSON.parse(JSON.stringify(ana.verify)); ana.verify.status = 'pending';
+    const a3 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', payPlan: 'partial', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [vl(48)] });
+    assert(!a3.autoApproved && BB(a3.refs[0]).status === 'Requested' && BB(a3.refs[0]).request.auto, 'ID still being checked: it waits');
+    await ok('adminVerify', { token: admin, email: 'ana@mail.com', decision: 'verified' });
+    assert(BB(a3.refs[0]).status === 'Awaiting Payment' && BB(a3.refs[0]).payDeadline, 'approved automatically once the ID is verified');
+    ana.verify = Object.assign(DB.customers.find(x => x.id === 'ana@mail.com').data.verify, v0); cat1().settings.requireIdVerification = st0;
+    /* With approval (the default): a request waits for the shop */
+    await ok('mSaveStore', { token: bm, fields: { name: cat1().businesses.find(b => b.id === 'baybayin').name, rentalAuto: false } });
+    const a4 = await ok('createBooking', { token: cust, kind: 'booking', agree: true, payMethod: 'online', payPlan: 'partial', rentalTerms: rT, request: true, licensePhoto: IMG, lines: [vl(52)] });
+    assert(!a4.autoApproved && BB(a4.refs[0]).status === 'Requested' && !BB(a4.refs[0]).request.auto, 'With approval: the request waits for the shop');
+    for (const r of [a1, a2, a3, a4]) BB(r.refs[0]).status = 'Cancelled';   /* tidy up */ }
   console.log('Payouts: approved businesses moved to daily payouts once, their old schedule kept');
   { const mg = DB.kv.find(k => k.key === 'mig_payout_daily'); assert(mg && mg.value.at, 'the switch ran once');
     DB.kv.splice(DB.kv.findIndex(k => k.key === 'mig_payout_daily'), 1); const z0 = DB.kv.find(k => k.key === 'catalog').value.businesses.find(x => x.id === 'hiraya'); z0.payoutSchedule = 'monthly';

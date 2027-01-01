@@ -616,10 +616,10 @@ function vanPay(u) {
   GA.ev('booking_step', { kind: 'van', step: 3, step_name: 'pay' });
   const l = vanLine(), q = Pricing.rental(CAT, l), plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, 0, CAT);
   if (!plans.some(x => x.id === S.rPlan)) S.rPlan = plans[0].id;
-  const label = x => x.cash ? 'Cash to the driver' : x.later ? x.label.replace(/^Partial payment/, 'Pay') + ' after approval' : 'Pay in full after approval';
+  const auto = rentAuto(u), label = x => x.cash ? 'Cash to the driver' : x.later ? x.label.replace(/^Partial payment/, 'Pay') + (auto ? '' : ' after approval') : auto ? 'Pay in full' : 'Pay in full after approval';
   const sub = x => x.cash ? 'Pay on the day, before the trip starts' : x.later ? `${peso(x.now)} online, ${peso(x.later)} to the driver` : 'Nothing to pay on the day';
   openSheet(`<div class="sbody">${rbSteps(3, ct('step.trip'))}<h2>${ct('pay.title')}</h2>
-    <div class="note ok rbfree">${ic('shield', 18)}<span><b>${ct('pay.noCharge')}</b> ${esc(bizName(u.bizId || 'baybayin'))} confirms the van and driver within 24 hours${idState() === 'pending' ? ct('pay.afterId') : ''}. ${ct('pay.then')}</span></div>
+    <div class="note ok rbfree">${ic('shield', 18)}<span>${auto ? `<b>Approved right away.</b> ${esc(bizName(u.bizId || 'baybayin'))} accepts van bookings automatically${idState() === 'pending' ? ct('pay.afterId') : ''}. ${ct('pay.then')}` : `<b>${ct('pay.noCharge')}</b> ${esc(bizName(u.bizId || 'baybayin'))} confirms the van and driver within 24 hours${idState() === 'pending' ? ct('pay.afterId') : ''}. ${ct('pay.then')}`}</span></div>
     <p class="meta mt">${esc(q.label.replace('Van with driver: ', ''))} · ${esc(fmtD(VB.date).replace(/, \\d{4}$/, ''))}, ${esc(fmtT(VB.time))} · ${VB.pax} passenger${VB.pax > 1 ? 's' : ''}</p>
     <div class="rbplans" role="radiogroup" aria-label="Payment plan">${plans.map(x => `<label class="rbplan${x.id === S.rPlan ? ' on' : ''}"><input type="radio" name="rplan" value="${x.id}" ${x.id === S.rPlan ? 'checked' : ''}><span class="rb"><b>${esc(label(x))}</b><span class="meta">${esc(sub(x))}</span></span><b class="amt">${x.cash ? peso(0) + ' now' : peso(x.now)}</b></label>`).join('')}</div>
     <div class="sum mt">${q.trip.cost ? `<div class="l"><span>Fuel: ${q.trip.cost.km} km, about ${q.trip.cost.liters} L × ${peso(q.trip.cost.fuelPrice)}</span><span>${peso(q.trip.cost.fuel)}</span></div><div class="l"><span>Driver: ${q.trip.cost.hrs} h × ${peso(q.trip.cost.driverHr)}</span><span>${peso(q.trip.cost.driver)}</span></div>${q.base > q.trip.cost.fuel + q.trip.cost.driver ? `<div class="l"><span>Rounding</span><span>${peso(q.base - q.trip.cost.fuel - q.trip.cost.driver)}</span></div>` : ''}` : `<div class="l"><span>${esc(q.label.replace('Van with driver: ', ''))}</span><span>${peso(q.base)}</span></div>`}${q.trip.waitFee ? `<div class="l"><span>Waiting</span><span>${peso(q.trip.waitFee)}</span></div>` : ''}${q.trip.early ? `<div class="l"><span>Early pick-up</span><span>${peso(q.trip.early)}</span></div>` : ''}
@@ -628,8 +628,8 @@ function vanPay(u) {
     <label class="check"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
     <h3 class="ck">Passenger contact</h3>${accountLine(session.profile)}
     <div class="err" id="rqErr" role="alert"></div>
-    ${rbFoot('', ct('pay.zero'), 'rqGo', ct('pay.send'))}</div>`);
-  const foot = () => { const pl = plans.find(x => x.id === S.rPlan) || plans[0]; $('#rqGoTot').textContent = pl.cash ? peso(pl.later) + ' to the driver' : ct('pay.afterApproval', { amount: peso(pl.now) }); $('#sheet').querySelectorAll('.rbplan').forEach(el => el.classList.toggle('on', el.querySelector('input').checked)); };
+    ${rbFoot('', ct('pay.zero'), 'rqGo', auto ? 'Book now' : ct('pay.send'))}</div>`);
+  const foot = () => { const pl = plans.find(x => x.id === S.rPlan) || plans[0]; $('#rqGoTot').textContent = pl.cash ? peso(pl.later) + ' to the driver' : auto ? peso(pl.now) + ' to pay after booking' : ct('pay.afterApproval', { amount: peso(pl.now) }); $('#sheet').querySelectorAll('.rbplan').forEach(el => el.classList.toggle('on', el.querySelector('input').checked)); };
   $('#sheet').querySelector('.rbplans').addEventListener('change', e => { if (e.target.name === 'rplan') { S.rPlan = e.target.value; foot(); } }); foot();
   $('#rqGo').onclick = async () => {
     const er = $('#rqErr'), pl = plans.find(x => x.id === S.rPlan) || plans[0]; er.textContent = '';
@@ -637,6 +637,7 @@ function vanPay(u) {
     loading(true, 'Sending your request…');
     try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: VB.note, agree: true, payMethod: pl.cash ? 'pickup' : 'online', payPlan: pl.id }); loading(false); refreshAvailability();
       GA.ev('generate_lead', { kind: 'van', currency: 'PHP', value: +q.total || 0, pay_plan: pl.id });
+      if (auto) return openSheet(autoBookedSheet(r, u, 'van trip'), { replace: true });
       openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('route', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(u.bizId || 'baybayin'))} will confirm the van and driver within 24 hours${idState() === 'pending' ? ', once your ID check is finished' : ''}. Nothing is charged until they approve. ${pl.cash ? 'Then you pay the driver ' + peso(pl.later) + ' in cash before the trip starts.' : 'Then you get a link to pay ' + peso(pl.now) + ' with HitPay (GCash, QR Ph or ShopeePay).'}</p>
         <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my trip</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
     catch (x) { loading(false); er.textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
@@ -761,11 +762,11 @@ function ridePay(u) {
   GA.ev('booking_step', { kind: 'rental', step: 3, step_name: 'pay' });
   const l = rbLine(), q = Pricing.rental(CAT, l), terms = CAT.business.rentalTerms || '', plans = Rules.rentalPlans(bizRec(u.bizId || 'baybayin'), q.total, q.deposit, CAT);
   if (!plans.some(x => x.id === S.rPlan)) S.rPlan = plans[0].id;
-  const amt = x => x.cash ? peso(0) + ' now' : peso(x.now);
-  const sub = x => x.cash ? `Pay ${peso(x.later)} at the shop within 1 hour after they approve` : x.later ? `${peso(x.now)} online, ${peso(x.later)} at pick-up` : 'Nothing more to pay at pick-up';
-  const label = x => x.cash ? 'Cash at pick-up' : x.later ? x.label + ' after approval' : 'Pay in full after approval';
+  const amt = x => x.cash ? peso(0) + ' now' : peso(x.now), auto = rentAuto(u);
+  const sub = x => x.cash ? (auto ? `Pay ${peso(x.later)} at the shop when you pick it up` : `Pay ${peso(x.later)} at the shop within 1 hour after they approve`) : x.later ? `${peso(x.now)} online, ${peso(x.later)} at pick-up` : 'Nothing more to pay at pick-up';
+  const label = x => x.cash ? 'Cash at pick-up' : x.later ? x.label + (auto ? '' : ' after approval') : auto ? 'Pay in full' : 'Pay in full after approval';
   openSheet(`<div class="sbody">${rbSteps(3)}<h2>${ct('pay.title')}</h2>
-    <div class="note ok rbfree">${ic('shield', 18)}<span><b>${ct('pay.noCharge')}</b> ${ct('pay.confirms', { shop: esc(bizName(u.bizId || 'baybayin')) })}${idState() === 'pending' ? ct('pay.afterId') : ''}. ${ct('pay.then')}</span></div>
+    <div class="note ok rbfree">${ic('shield', 18)}<span>${auto ? `<b>Approved right away.</b> ${esc(bizName(u.bizId || 'baybayin'))} accepts bookings automatically${idState() === 'pending' ? ct('pay.afterId') : ''}. ${ct('pay.then')}` : `<b>${ct('pay.noCharge')}</b> ${ct('pay.confirms', { shop: esc(bizName(u.bizId || 'baybayin')) })}${idState() === 'pending' ? ct('pay.afterId') : ''}. ${ct('pay.then')}`}</span></div>
     <p class="meta mt">${esc(u.name)} · ${esc(fmtDT(q.start))} → ${esc(fmtDT(q.end))} · ${rbLen(q)}${RB.h > 1 ? ' · ' + RB.h + ' helmets' : ''}</p>
     <div class="rbplans" role="radiogroup" aria-label="Payment plan">${plans.map(x => `<label class="rbplan${x.id === S.rPlan ? ' on' : ''}"><input type="radio" name="rplan" value="${x.id}" ${x.id === S.rPlan ? 'checked' : ''}><span class="rb"><b>${esc(label(x))}</b><span class="meta">${esc(sub(x))}</span></span><b class="amt">${amt(x)}</b></label>`).join('')}</div>
     <p class="meta mt">Online payments use GCash, QR Ph or ShopeePay.${q.deposit ? ' The ' + peso(q.deposit) + ' refundable deposit is paid at the shop at pick-up.' : ''}</p>
@@ -776,9 +777,9 @@ function ridePay(u) {
     <label class="check"><input type="checkbox" id="rqAgree"><span>I have read and agree to the cancellation & refund policy.</span></label>
     <h3 class="ck">Renter</h3>${accountLine(session.profile)}
     <div class="err" id="rqErr" role="alert"></div>
-    ${rbFoot('', ct('pay.zero'), 'rqGo', ct('pay.send'))}</div>`);
+    ${rbFoot('', ct('pay.zero'), 'rqGo', auto ? 'Book now' : ct('pay.send'))}</div>`);
   wireUpload('licUp');
-  const foot = () => { const pl = plans.find(x => x.id === S.rPlan) || plans[0]; $('#rqGoTot').textContent = pl.cash ? ct('pay.cashShop', { amount: peso(pl.later) }) : ct('pay.afterApproval', { amount: peso(pl.now) }); $('#sheet').querySelectorAll('.rbplan').forEach(el => el.classList.toggle('on', el.querySelector('input').checked)); };
+  const foot = () => { const pl = plans.find(x => x.id === S.rPlan) || plans[0]; $('#rqGoTot').textContent = pl.cash ? ct('pay.cashShop', { amount: peso(pl.later) }) : auto ? peso(pl.now) + ' to pay after booking' : ct('pay.afterApproval', { amount: peso(pl.now) }); $('#sheet').querySelectorAll('.rbplan').forEach(el => el.classList.toggle('on', el.querySelector('input').checked)); };
   $('#sheet').querySelector('.rbplans').addEventListener('change', e => { if (e.target.name === 'rplan') { S.rPlan = e.target.value; foot(); } });
   foot();
   $('#rqGo').onclick = async () => {
@@ -789,10 +790,21 @@ function ridePay(u) {
     loading(true, 'Sending your request…');
     try { const r = await api('createBooking', { token: session.token, kind: 'booking', lines: [l], request: true, message: RB.msg, agree: true, payMethod: pl.cash ? 'pickup' : 'online', payPlan: pl.id, licensePhoto: UP.licUp, rentalTerms: terms ? { at: new Date().toISOString(), text: terms } : null }); loading(false); refreshAvailability();
       GA.ev('generate_lead', { kind: 'rental', currency: 'PHP', value: +q.total || 0, pay_plan: pl.id });
+      if (auto) return openSheet(autoBookedSheet(r, u, 'booking'), { replace: true });
       openSheet(`<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('chat', 34)}</div><h2>Request sent</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${esc(bizName(u.bizId || 'baybayin'))} will check your driver's license and answer within 24 hours${idState() === 'pending' ? ', once your ID check is finished' : ''}. Nothing is charged until they approve. ${pl.cash ? 'Then you have 1 hour to pay ' + peso(pl.later) + ' cash at the shop, or the request is cancelled automatically.' : "Then you'll get a link to pay " + peso(pl.now) + ' with HitPay (GCash, QR Ph or ShopeePay).'} Bring the same license and a valid ID at pick-up.</p>
         <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`, { replace: true }); }
     catch (x) { loading(false); er.textContent = String(x.message).replace(/^[A-Z_]+: /, ''); }
   };
+}
+/* vehicle bookings the shop accepts automatically (Booking handling → Auto-accept) */
+const rentAuto = u => (bizRec(u.bizId || 'baybayin') || {}).rentalAuto === true;
+function autoBookedSheet(r, u, what) {
+  window._autoPay = r;
+  const shop = esc(bizName(u.bizId || 'baybayin'));
+  if (!r.autoApproved) return `<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('clock', 34)}</div><h2>Almost done</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${shop} accepts bookings automatically. Yours is approved as soon as your ID check is finished; then you pay. Nothing is charged until then.</p>
+    <div style="display:grid;gap:8px;margin-top:18px"><button class="btn navy full" onclick="closeSheet();goBookings('bookings')">View my booking</button><button class="btn ghost full" onclick="closeSheet()">Keep browsing</button></div></div>`;
+  return `<div class="sbody confirm" style="padding-top:34px"><div class="ok">${ic('check', 34)}</div><h2>Booked</h2><div class="ref">${esc(r.refs[0])}</div><p class="meta" style="max-width:400px;margin:10px auto 0">${shop} accepted your ${what} right away. ${r.cash ? `Pay ${peso(Rules.payable(r.bookings[0]))} in cash ${Rules.vanTrip(r.bookings[0]) ? 'to the driver before the trip starts' : 'at the shop when you pick it up. Bring your driver\'s license'}.` : `Pay ${peso(r.dueNow)} within 24 hours to confirm it (GCash, QR Ph or ShopeePay).`}</p>
+    <div style="display:grid;gap:8px;margin-top:18px">${!r.cash && r.payUrl ? `<button class="btn full" onclick="closeSheet();afterCreate(window._autoPay)">Pay ${peso(r.dueNow)} now</button>` : ''}<button class="btn ${!r.cash && r.payUrl ? 'ghost' : 'navy'} full" onclick="closeSheet();goBookings('bookings')">View my booking</button>${r.cash || !r.payUrl ? '<button class="btn ghost full" onclick="closeSheet()">Keep browsing</button>' : ''}</div></div>`;
 }
 /* the shop returned a rental request: send a new driver's license photo */
 function resubmitLicense(ref) {

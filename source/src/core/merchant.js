@@ -96,6 +96,7 @@
     if (f.rentalDown) { var rt = f.rentalDown.type === 'fixed' ? 'fixed' : 'percent', rv = +f.rentalDown.value; if (!(rv > 0) || (rt === 'percent' && rv >= 100)) err(rt === 'percent' ? 'The partial payment must be between 1% and 99%.' : 'Enter the partial payment amount in pesos.'); z.rentalDown = { type: rt, value: Math.round(rv * 100) / 100 }; }
     if (f.rentalPickup != null) { var hasRent = ((cat.rentals || {}).units || []).some(function (u) { return u.bizId === z.id; }); if (hasRent && !str(f.rentalPickup)) err('Enter where customers pick up your units.'); z.rentalPickup = str(f.rentalPickup, 200); }
     if (f.rentalReturn != null) z.rentalReturn = str(f.rentalReturn, 200);
+    if (f.rentalAuto != null) z.rentalAuto = !!f.rentalAuto;   /* vehicle bookings: true = approved automatically, else the shop approves each request */
     var geo = function (g) { return g && isFinite(+g.lat) && isFinite(+g.lng) && Math.abs(+g.lat) <= 90 && Math.abs(+g.lng) <= 180 ? { lat: +(+g.lat).toFixed(6), lng: +(+g.lng).toFixed(6) } : null; };
     if (f.storeAt !== undefined) { var sg = geo(f.storeAt); if (sg && !(sg.lat > 11.5 && sg.lat < 13.2 && sg.lng > 121.6 && sg.lng < 122.9)) err('The map pin must be in Romblon.');
       var fd = (cat.foods || []).find(function (x) { return x.bizId === z.id; });   /* food: the store pin is also where delivery fees are measured from */

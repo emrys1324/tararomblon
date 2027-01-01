@@ -406,10 +406,15 @@
     await event('refund', b.ref + ': automatic refund of P' + it.amount + ' failed (' + (it.error || it.hitpayStatus) + '). Refund it in Transactions.', ['super'], b.ref, b.bizId, [], '', '', '');
     return b;
   }
-  /* the customer's ID was just verified: tell each host with a request waiting on it that they can approve now */
+  /* vehicle bookings set to "Auto-accept": the request is approved at once (calendar and ID checks still apply; if the ID is still being checked it is approved once verified) */
+  async function autoApproveRental(b) {
+    if (!b || b.kind !== 'rental' || b.status !== 'Requested' || !(b.request && b.request.auto)) return null;
+    try { return await setStatus({ role: 'system', name: 'Automatic approval', email: '' }, b.ref, 'Awaiting Payment', ''); } catch (x) { if (!/ID_PENDING/.test(x.message)) console.error('auto approve', b.ref, x.message); return null; }
+  }
+  /* the customer's ID was just verified: requests set to be approved automatically are approved now; other hosts are told they can approve */
   async function idVerifiedNotify(email) {
     var reqs = (await allBookings()).filter(function (b) { return b.email === email && b.status === 'Requested'; });
-    for (var i = 0; i < reqs.length; i++) { try { await event('status', reqs[i].ref + ': ' + ((reqs[i].customer || {}).name || 'The customer') + '\'s ID is verified. You can approve the request now.', ['biz:' + reqs[i].bizId], reqs[i].ref, reqs[i].bizId, [], '', '', ''); } catch (x) { } }
+    for (var i = 0; i < reqs.length; i++) { if (reqs[i].request && reqs[i].request.auto && await autoApproveRental(reqs[i])) continue; try { await event('status', reqs[i].ref + ': ' + ((reqs[i].customer || {}).name || 'The customer') + '\'s ID is verified. You can approve the request now.', ['biz:' + reqs[i].bizId], reqs[i].ref, reqs[i].bizId, [], '', '', ''); } catch (x) { } }
   }
   async function setStatus(who, ref, status, note, amount) {
     if (['Cancelled', 'Rejected', 'Expired'].indexOf(status) >= 0 && who.name !== 'HitPay') {
@@ -446,6 +451,9 @@
       if (Rules.cashPickup(b) && Rules.vanTrip(b)) {   /* a van trip paid in cash: to the driver on the day (no 1-hour deadline) */
         b.request.approvedAt = now(); delete b.payDeadline;
         note = note || 'Approved by ' + approver(b) + '. Pay P' + Rules.payable(b) + ' cash to the driver before the trip starts.'; var approvedCash = true, approvedVanCash = true;
+      } else if (Rules.cashPickup(b) && b.request && b.request.auto && who.role === 'system') {   /* approved automatically, cash at pick-up: paid when the renter collects the vehicle (no 1-hour window, as the booking may be days ahead) */
+        b.request.approvedAt = now(); delete b.payDeadline;
+        note = note || 'Approved automatically. Pay P' + Rules.payable(b) + ' cash at the shop when you pick up the vehicle.'; var approvedCash = true, approvedAutoCash = true;
       } else if (Rules.cashPickup(b)) {   /* cash on pickup: no online payment; the renter has 1 hour to pay cash at the shop */
         b.request.approvedAt = now(); b.payDeadline = new Date(Date.parse(now()) + Rules.CASH_PICKUP_MIN * 60e3).toISOString();
         note = note || 'Approved by ' + approver(b) + '. Pay P' + Rules.payable(b) + ' cash at the shop within 1 hour, or the request is cancelled automatically.'; var approvedCash = true;
@@ -454,7 +462,7 @@
       var hp = await env.hitpay.create({ handoff: hand, amount: Rules.paidNow(b), ref: b.group, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Downpayment ' + b.group + ' - ' + bizName(cat0, b.bizId) });
       if (hp) { b.hitpayId = hp.id; b.payUrl = hp.url; }
       b.request.approvedAt = now(); b.payDeadline = new Date(Date.parse(now()) + 24 * 3600e3).toISOString();
-      note = note || 'Approved by ' + approver(b) + '. Pay the downpayment within 24 hours to confirm.'; var approvedReq = true;
+      note = note || (who.role === 'system' && b.request.auto ? 'Approved automatically.' : 'Approved by ' + approver(b) + '.') + ' Pay the downpayment within 24 hours to confirm.'; var approvedReq = true;
       }
     }
     if (status === 'Payment Collected' && Rules.cashPickup(b) && (prev === 'Expired' || (prev === 'Awaiting Payment' && b.payDeadline && Date.parse(b.payDeadline) < Date.parse(now()))) && who.role !== 'super') err('The 1-hour cash window for ' + b.ref + ' has ended, so the request was cancelled. Ask the renter to send a new request.');
@@ -504,12 +512,17 @@
     }
     var tc = b.payDeadline ? new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : '';
     if (approvedVanCash) { var vt = Rules.vanTrip(b); await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your van trip' + (vt && vt.from ? ' (' + vt.from + ' to ' + vt.to + ')' : '') + '. Pay P' + Rules.payable(b) + ' cash to the driver before the trip starts.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
-      'Approved - your van trip ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your van trip.\n\n' + summary(b) + '\n\nYou chose to pay the driver: P' + Rules.payable(b) + ' in cash before the trip starts.', ''); }
+      'Approved - your van trip ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your van trip.\n\n' + summary(b) + '\n\nYou chose to pay the driver: P' + Rules.payable(b) + ' in cash before the trip starts.', '');
+      if (who.role === 'system' && b.request && b.request.auto) await event('request', b.ref + ': van trip from ' + ((b.customer || {}).name || 'a customer') + ' approved automatically (cash to the driver).', ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'New van trip (approved automatically) - ' + b.ref, 'A van trip was approved automatically.\n\n' + summary(b) + '\n\nThe customer pays the driver P' + Rules.payable(b) + ' in cash before the trip starts.', ''); }
+    else if (approvedAutoCash) { await event('request', b.ref + ': your ' + (b.lines[0].label || 'vehicle') + ' is booked with ' + bizName(cat0, b.bizId) + '. Pay P' + Rules.payable(b) + ' cash at the shop when you pick it up.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
+      'Booked - ' + b.ref, 'Your booking with ' + bizName(cat0, b.bizId) + ' is confirmed.\n\n' + summary(b) + '\n\nYou chose Cash on pickup: pay P' + Rules.payable(b) + ' in cash at the shop when you pick up the vehicle' + ((+b.quote.deposit || 0) ? ', plus the P' + b.quote.deposit + ' refundable security deposit' : '') + '. Bring your driver\'s license.', '');
+      await event('request', b.ref + ': new booking from ' + ((b.customer || {}).name || 'a customer') + ', approved automatically (cash at pick-up).', ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'New booking (approved automatically) - ' + b.ref, 'A vehicle booking was approved automatically.\n\n' + summary(b) + '\n\nThe customer pays P' + Rules.payable(b) + ' cash at pick-up. Check the driver\'s license at handover.', ''); }
     else if (approvedCash) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay P' + Rules.payable(b) + ' cash at the shop by ' + tc + ' (within 1 hour), or the request is cancelled automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Approved - pay cash at the shop within 1 hour ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nYou chose Cash on pickup. Go to the shop and pay P' + Rules.payable(b) + ' in cash by ' + tc + ' (within 1 hour) to confirm' + ((+b.quote.deposit || 0) ? ', plus the P' + b.quote.deposit + ' refundable security deposit' : '') + '. Bring your driver\'s license and a valid ID.\nIf it is not paid by then, the request is cancelled automatically and the vehicle is released.', '');
     var what0 = b.kind === 'rental' ? 'rental' : b.kind === 'stay' ? 'stay' : b.kind === 'tour' ? 'booking' : 'booking';
     if (approvedReq) await event('request', b.ref + ': ' + bizName(cat0, b.bizId) + ' approved your request. Pay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm your ' + what0 + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email],
       'Your booking request was approved - pay to confirm ' + b.ref, 'Good news! ' + bizName(cat0, b.bizId) + ' approved your request.\n\n' + summary(b) + '\n\nPay the P' + Rules.paidNow(b) + ' downpayment within 24 hours to confirm' + (b.payUrl && b.payUrl !== 'demo' ? ':\n' + b.payUrl : ' (open My Bookings in the app).') + '\nIf it is not paid by then, the request expires and the dates are released.', '');
+    if (approvedReq && who.role === 'system' && b.request && b.request.auto) await event('request', b.ref + ': booking from ' + ((b.customer || {}).name || 'a customer') + ' approved automatically. Waiting for the P' + Rules.paidNow(b) + ' payment (24 hours).', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', '');
     if (((b.kind === 'rental' && ['Payment Confirmed', 'Order Picked Up', 'Returned', 'Completed'].concat(Rules.cashPickup(b) ? ['Payment Collected'] : []).indexOf(status) >= 0) || (b.kind === 'stay' && status === 'Payment Confirmed')) && prev !== status) { try { await sweepSched(true); } catch (x) { console.error('rental messages', x.message); } }   /* the shop's confirmation / return / thank-you messages go out right away */
     if (tourOk === 'wait') { var dl = Policy.fmt(b.confirmBy);
       await event('booking', b.ref + ': payment received. ' + bn + ' confirms your booking by ' + dl + '. If they don\'t, it is cancelled and fully refunded automatically.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Payment received - waiting for ' + bn + ' to confirm ' + b.ref,
@@ -714,6 +727,12 @@
         ['biz:' + b.bizId], 'Booking request ' + b.ref + ' - approve within 24 hours', me.name + ' | ' + me.phone + ' | ' + me.email + '\n\n' + summary(b) + (b.request.message ? '\n\nMessage from the guest: ' + b.request.message : '') + (b.licenseFile ? '\n\nThe customer uploaded a photo of their driver\'s license: open the booking in the Merchant app and tap View driver\'s license.' : '') + '\n\nApprove or decline it in the Merchant app within 24 hours. ' + (Rules.cashPickup(b) ? 'The customer chose Cash on pickup: after you approve, they have 1 hour to pay P' + Rules.payable(b) + ' cash at your shop. Tap Cash received in the Merchant app when they pay; unpaid after 1 hour, the request is cancelled automatically.' : 'The ' + (b.kind === 'rental' ? 'customer' : 'guest') + ' pays the downpayment after you approve.')); continue; }
       await event('new', 'New ' + what + ' ' + b.ref + ' for ' + bn + ' from ' + me.name + ' - P' + b.quote.total + ' (' + b.status + ')', ['biz:' + b.bizId, 'super', 'cust:' + b.email], b.ref, b.bizId,
         ['biz:' + b.bizId, 'super'], 'New ' + what + ' ' + b.ref + ' - ' + bn, me.name + ' | ' + me.phone + ' | ' + me.email + (me.address ? '\n' + me.address : '') + '\n\n' + summary(b) + (b.code ? '\nDiscount code ' + b.code.code + ': -P' + b.code.amount : '') + (b.points ? '\nPoints redeemed: ' + b.points.points + ' (-P' + b.points.amount + ')' : ''), '');
+    }
+    if (p.request && out.length === 1 && out[0].kind === 'rental' && (biz(cat, out[0].bizId) || {}).rentalAuto === true) {
+      out[0].request = Object.assign({}, out[0].request, { auto: true }); await env.db.put(T.book, out[0]);
+      var aok = await autoApproveRental(out[0]);
+      if (aok) { var cashA = Rules.cashPickup(aok);
+        return { group: group, refs: [aok.ref], dueNow: cashA ? 0 : Rules.paidNow(aok), payUrl: aok.payUrl || null, request: true, autoApproved: true, cash: cashA, payMethod: aok.payMethod, bookings: [strip(aok)] }; }
     }
     if (p.request) { try { await env.mail(me.email, 'Booking request sent - ' + out[0].ref, 'Hi ' + me.name + ',\n\nWe sent your request to ' + bizName(cat, out[0].bizId) + '.\n\n' + summary(out[0]) + '\n\n' + (out[0].kind === 'rental' ? 'The shop checks your driver\'s license and answers' : 'The host answers') + ' within 24 hours. If they approve, you will get a link to pay the ' + (+cat.business.downpaymentPct || 50) + '% downpayment (P' + out[0].dueNow + '). Nothing is charged until then.'); } catch (x) { }
       return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: 0, payUrl: null, request: true, payMethod: 'online', bookings: out.map(function (b) { return strip(b); }) }; }

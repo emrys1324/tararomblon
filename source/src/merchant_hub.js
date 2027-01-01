@@ -522,13 +522,29 @@ async function vHubSettings(rent) {
   const save = async (fields, msg) => { loading(true, 'Saving…'); try { await api('mSaveStore', { token: MP.token, fields: Object.assign({ name: z.name }, fields) }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast(msg || 'Saved'); vHubSettings(); } catch (x) { loading(false); toast(x.message); } };
   if (['payments', 'delivery', 'rewards', 'messages', 'guide'].includes(k)) { MP.sset = k; await vStore(); wrap(); return; }
   if (k === 'sync') { await vCalSync(); wrap(); return; }
-  if (k === 'order' && rent) { const S = CAT.stays.filter(s => s.bizId === z.id), allIb = S.length && S.every(s => s.instantBook !== false);
-    $('#pbody').innerHTML = `<div class="acard"><h3>Booking handling</h3>${S.length ? tog('sbIb', allIb, 'Instant book (all rooms & stays)', 'Confirm bookings automatically when dates are free. Off means you review each request first. You can also set it per room in ' + esc(rhNoun()) + '.') : ''}
-      ${rhHas('rental') ? '<div class="setrow"><div><b>Vehicle bookings</b><span>Every vehicle booking is a request: you check the driver&#39;s license, then approve. The customer then pays within 24 hours.</span></div><span class="hbadge ok">Always on</span></div>' : ''}
+  if (k === 'order' && rent) { const S = CAT.stays.filter(s => s.bizId === z.id), ibOn = S.filter(s => s.instantBook !== false).length, tr = Rules.tourRules(z);
+    /* each kind the business offers: Auto-accept (confirmed at once) or With approval (the business approves each request first) */
+    const rows = [];
+    if (rhHas('rental')) rows.push(['rental', 'Vehicle bookings', z.rentalAuto === true, 'Requests are approved at once, after the customer\'s ID is verified. The customer then pays (or pays cash at pick-up). You still check the driver\'s license at pick-up.', 'You check the driver\'s license and approve each request within 24 hours. The customer pays after you approve.', '']);
+    if (S.length) rows.push(['stay', 'Stay bookings', ibOn === S.length, 'Guests book and pay straight away when the dates are free (instant book).', 'Guests send a request; you approve it within 24 hours, then they pay.', ibOn && ibOn < S.length ? ibOn + ' of ' + S.length + ' rooms are on Auto-accept now. Saving sets all of them; you can still set each room in ' + rhNoun() + '.' : '']);
+    if (rhHas('tour')) rows.push(['tour', 'Things to do bookings', tr.instant !== false, 'Customers book and pay straight away when there is space.', 'Customers send a request; you confirm it, then they pay.', '']);
+    const seg = r => `<div class="setrow bhrow"><div><b>${r[1]}</b><span id="bh_${r[0]}_h">${esc(r[2] ? r[3] : r[4])}</span>${r[5] ? `<span class="hint">${esc(r[5])}</span>` : ''}</div>
+      <div class="bhseg" role="radiogroup" aria-label="${esc(r[1])}"><label class="${r[2] ? 'on' : ''}"><input type="radio" name="bh_${r[0]}" value="auto" ${r[2] ? 'checked' : ''}> Auto-accept</label><label class="${r[2] ? '' : 'on'}"><input type="radio" name="bh_${r[0]}" value="approve" ${r[2] ? '' : 'checked'}> With approval</label></div></div>`;
+    $('#pbody').innerHTML = `<div class="acard"><h3>Booking handling</h3><p class="hint">Choose how new bookings are confirmed.</p>${rows.map(seg).join('')}
       <div class="setrow"><div><b>Pick-up &amp; check-in reminders</b><span>Automatic messages before arrival and pick-up are set in Auto-replies &amp; reminders.</span></div><button class="btn ghost sm" onclick="MP.hset='messages';vHubSettings(true)">Open</button></div>
-      <div class="setrow"><div><b>Partial payment for rentals</b><span>The amount customers can pay ahead is set in Payments &amp; payout.</span></div><button class="btn ghost sm" onclick="MP.hset='payments';vHubSettings(true)">Open</button></div>
-      ${S.length ? '<div class="rowbtns mt"><button class="btn" id="sbSave">Save booking handling</button></div>' : ''}<p class="hint">Office hours, closures, cancellation policy and extra charges are in Rates, rules &amp; policies.</p></div>`;
-    wrap(); if ($('#sbSave')) $('#sbSave').onclick = async () => { const v = $('#sbIb').checked; loading(true, 'Saving…'); try { for (const s of S) await api('mListing', { token: MP.token, kind: 'stay', id: s.id, fields: { instantBook: v } }); const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Saved'); vHubSettings(true); } catch (x) { loading(false); toast(x.message); } };
+      ${rhHas('rental') ? `<div class="setrow"><div><b>Partial payment for rentals</b><span>The amount customers can pay ahead is set in Payments &amp; payout.</span></div><button class="btn ghost sm" onclick="MP.hset='payments';vHubSettings(true)">Open</button></div>` : ''}
+      ${rows.length ? '<div class="rowbtns mt"><button class="btn" id="sbSave">Save booking handling</button></div>' : ''}<p class="hint">Office hours, closures, cancellation policy and extra charges are in Rates, rules &amp; policies.</p></div>`;
+    wrap();
+    document.querySelectorAll('.bhseg input').forEach(el => el.onchange = () => { const k2 = el.name.slice(3), r = rows.find(x => x[0] === k2), auto = el.value === 'auto';
+      el.closest('.bhseg').querySelectorAll('label').forEach(l => l.classList.toggle('on', l.contains(el))); $('#bh_' + k2 + '_h').textContent = auto ? r[3] : r[4]; });
+    const pick = k2 => { const el = document.querySelector(`input[name="bh_${k2}"]:checked`); return el ? el.value === 'auto' : null; };
+    if ($('#sbSave')) $('#sbSave').onclick = async () => { loading(true, 'Saving…');
+      try { const fields = {};
+        if (pick('rental') != null) fields.rentalAuto = pick('rental');
+        if (pick('tour') != null) fields.tourRules = Object.assign({}, z.tourRules || {}, { instant: pick('tour') });
+        if (Object.keys(fields).length) await api('mSaveStore', { token: MP.token, fields: Object.assign({ name: z.name }, fields) });
+        if (pick('stay') != null) for (const s of S) if ((s.instantBook !== false) !== pick('stay')) await api('mListing', { token: MP.token, kind: 'stay', id: s.id, fields: { instantBook: pick('stay') } });
+        const c = await api('getCatalog'); if (c.catalog) CAT = Pricing.norm(c.catalog); loading(false); toast('Booking handling saved'); vHubSettings(true); } catch (x) { loading(false); toast(x.message); } };
     return; }
   if (k === 'order') { let prep = z.prepMin != null ? +z.prepMin : ((CAT.settings || {}).prepMin != null ? +CAT.settings.prepMin : 15);
     $('#pbody').innerHTML = `<div class="acard"><h3>Order handling</h3>
