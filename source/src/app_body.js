@@ -2458,7 +2458,7 @@ function renderBusiness() {
     ['users', 'Run it with your team', 'Staff accounts with their own permissions, promotions, sales reports and earnings in one app.']];
   const faqs = [['How much does it cost?', 'Applying and listing are free and there is no monthly fee. Tara Romblon takes a commission only on completed bookings and orders. The rate is agreed with you before you go live and shown in your Merchant app. Ads and boosts are optional.'],
     ['When do I get paid?', 'The next day after the guest checks in, the activity starts or the vehicle is picked up. Online payments, minus the commission, go to your GCash, Maya or bank account. Food orders are paid the day after they are completed. Money paid to you on the day (the balance, cash on delivery) is already yours.'],
-    ['I am not registered with DTI yet. Can I still apply?', 'Yes. You can apply and start selling first. Your DTI, SEC or CDA registration, valid ID, business permit and BIR 2303 are needed after your first 10 completed orders or bookings.'],
+    ['I am not registered with DTI yet. Can I still apply?', 'Yes. You can apply and start selling first. We recommend adding your DTI, SEC or CDA registration and a valid ID; your business permit and BIR 2303 are optional. You can upload them anytime in the Merchant app.'],
     ['Can I keep my Facebook page and Airbnb listing?', 'Yes. Keep your other channels. Connect your Airbnb or other calendar so the dates stay in sync.'],
     ['What if bad weather cancels a trip?', 'Guests choose a free move to another date or a full refund, and you are notified right away. You can also cancel one date of a listing for bad weather from the Merchant app.'],
     ['Can I list more than one place or activity?', 'Yes. Add as many stays, vehicles, packages or menu items as you run. Each one is checked before it goes live.'],
@@ -2484,7 +2484,7 @@ function renderBusiness() {
         <ul class="bzchecks dark">${['Paid the next day after check-in, the start of the activity or the vehicle pick-up', 'Food orders: the day after they are completed', 'To your GCash, Maya or bank account', 'Every peso is listed in Earnings & payouts'].map(x => `<li>${ic('check', 16)} ${x}</li>`).join('')}</ul></div>
       <div><div class="shead"><h2>What you need to apply</h2></div><ul class="bzdocs">
         <li><b>To apply</b><span>Your business details and payout account. We recommend adding your DTI, SEC or CDA registration and the owner's valid government ID, so we can approve you faster.</span></li>
-        <li><b>After your first 10 completed orders or bookings</b><span>DTI, SEC or CDA registration · Owner's valid government ID · Mayor's / business permit · BIR 2303. Upload them anytime in the Merchant app.</span></li></ul></div></div></div></section>
+        <li><b>Optional, anytime</b><span>Mayor's / business permit · BIR 2303. Upload them anytime in the Merchant app.</span></li></ul></div></div></div></section>
     <section><div class="wrap"><div class="shead"><h2>Questions businesses ask</h2></div>
       <div class="bzfaq">${faqs.map(f => `<details><summary>${esc(f[0])}</summary><p>${esc(f[1])}</p></details>`).join('')}</div></div></section>
     <section style="padding-top:0"><div class="wrap"><div class="lbcta"><div><span class="eyebrow2">Join Tara Romblon</span><h2>Ready to welcome more guests?</h2>

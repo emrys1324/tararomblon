@@ -27,12 +27,12 @@
   function statusUrl(ref) { return modUrl('merchant') + '#status=' + encodeURIComponent(ref); }
 
   /* what the form needs: categories, business types, sizes, the document list, towns are on the page already */
-  /* documents at sign-up: none required. DTI / SEC / CDA registration is recommended; the others that used to be required are needed
-     after the business's first DOCS_AFTER completed orders or bookings (uploaded in the Merchant app, Store profile → Business documents) */
-  /* the four business documents: DTI / SEC and the owner's ID are recommended at sign-up; all four are needed after DOCS_AFTER completed orders */
+  /* documents at sign-up: none required. DTI / SEC / CDA registration is recommended; the others are optional and can be added
+     anytime later (uploaded in the Merchant app, Store profile → Business documents); documents never pause orders */
+  /* the four business documents: DTI / SEC and the owner's ID are recommended at sign-up; the permit and BIR 2303 are optional */
   var DOC_KEYS = ['registration', 'id', 'permit', 'bir'], REC_DOCS = ['registration', 'id'];
   function signupDocs(list) { var o = function (d) { return DOC_KEYS.indexOf(d.key); }; return list.filter(function (d) { return o(d) >= 0; }).sort(function (a, b) { return o(a) - o(b); }).map(function (d) { return Object.assign({}, d, { cats: 'all', req: false, rec: REC_DOCS.indexOf(d.key) >= 0, later: true, after: DOCS_AFTER }); }); }
-  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: signupDocs(await appDocs()), docsAfter: DOCS_AFTER, toursLive: !!st.toursLive }; };
+  A.applyConfig = async function () { var st = (await catalog()).settings || {}; return { cats: APPLY_CATS, forms: BIZ_FORMS, sizes: BIZ_SIZES, docs: signupDocs(await appDocs()), toursLive: !!st.toursLive }; };
 
   A.applySubmit = async function (p) {
     var f = p.application || {}, c = String(f.category || ''), C = APPLY_CATS[c];

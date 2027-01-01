@@ -74,7 +74,7 @@ async function reload(quiet) {
   loading(false);
 }
 function render() { render0(); adminBanner(); docBanner(); if (typeof obBanner === 'function') obBanner(); }
-/* business documents: needed after the first 10 completed orders / bookings, else new orders pause */
+/* business documents: a banner only for a pause set under the old "after 10 completed orders" rule (documents no longer pause orders) */
 function docBanner() {
   if (!MP.me || !MP.token) return; if (!MP.dg) { if (!MP._dgL) { MP._dgL = true; api('mDocGate', { token: MP.token }).then(r => { MP.dg = r.gate; MP._dgL = false; render(); }).catch(() => { MP._dgL = false; }); } return; }
   const g = MP.dg, z = (CAT.businesses || []).find(b => b.id === MP.me.bizId) || {}, hold = g.hold || !!z.docHold, ph = document.getElementById('phero') || document.getElementById('pbody');
@@ -1080,9 +1080,9 @@ function obRender() {
       <div class="field mt"><label>Describe your business *</label><textarea id="obD" rows="3" placeholder="What you offer, what makes it special">${esc(a.description || '')}</textarea></div>
       <div class="agrid mt">${f('obC', 'Your name', a.contactName, '', '', 1)}${f('obPos', 'Your role', a.position, '', 'e.g. Owner')}${f('obP', 'Mobile number', a.phone, 'tel', '09XX XXX XXXX', 1)}${f('obW', 'Facebook page / website', a.website)}</div>
       ${up('obPhoto', 'Logo or photo (optional)', (a.photos || []).length)}</div>`;
-  if (k === 'documents') body = `<div class="acard"><h3><span class=\"hl\">${ic('doc')} Business documents</span></h3><p class="hint">Optional for now, and seen only by Tara Romblon. We recommend adding your DTI / SEC registration and the owner's valid ID now, so we can approve you faster. Your Mayor's permit and BIR 2303 are needed after your first 10 completed orders or bookings: upload them here or later in the Merchant app (Store profile).</p>
+  if (k === 'documents') body = `<div class="acard"><h3><span class=\"hl\">${ic('doc')} Business documents</span></h3><p class="hint">Optional for now, and seen only by Tara Romblon. We recommend adding your DTI / SEC registration and the owner's valid ID now, so we can approve you faster. You can also add your Mayor's permit and BIR 2303, here or later in the Merchant app (Store profile).</p>
       <div class="agrid">${f('obReg', 'DTI / SEC / CDA registration number', a.registration)}${f('obPer', "Mayor's / business permit number", a.permits)}${f('obTin', 'TIN', a.tin)}</div>
-      ${up('obDocReg', 'Photo of your DTI / SEC / CDA certificate · Recommended', a.docs && a.docs.registration, 'registration')}${up('obDocId', "Photo of the owner's valid ID · Recommended", a.docs && a.docs.id, 'id')}${up('obDocPermit', "Photo of your Mayor's / business permit · Needed after 10 completed orders", a.docs && a.docs.permit, 'permit')}${up('obDocBir', 'Photo of your BIR 2303 · Needed after 10 completed orders', a.docs && a.docs.bir, 'bir')}</div>`;
+      ${up('obDocReg', 'Photo of your DTI / SEC / CDA certificate · Recommended', a.docs && a.docs.registration, 'registration')}${up('obDocId', "Photo of the owner's valid ID · Recommended", a.docs && a.docs.id, 'id')}${up('obDocPermit', "Photo of your Mayor's / business permit · Optional", a.docs && a.docs.permit, 'permit')}${up('obDocBir', 'Photo of your BIR 2303 · Optional', a.docs && a.docs.bir, 'bir')}</div>`;
   if (k === 'payout') body = `<div class="acard"><h3><span class=\"hl\">${ic('wallet')} Where we send your earnings</span></h3><p class="hint">Online payments from customers are paid out to this account.</p>
       <div class="agrid">${f('obBN', 'Account name', a.bank && a.bank.accountName, '', '', 1)}${f('obBB', 'Bank or e-wallet', a.bank && a.bank.bank, '', 'e.g. GCash, BPI, BDO', 1)}${f('obBA', 'Account / mobile number', a.bank && a.bank.accountNo, '', '', 1)}</div></div>`;
   if (k === 'listings') { const T = a.type || 'Food', food = T === 'Food', stay = T === 'Stay', tour = T === 'Tour' || T === 'Service', S = a.starter && a.starter.length ? a.starter : [];

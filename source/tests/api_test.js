@@ -322,6 +322,19 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
   await ok('rAvailable', { token: rider, value: true });
   await ok('setStatus', { token: pstaff, ref: fref, status: 'Completed' });
   const ro = await ok('rOrders', { token: rider }); assert(ro.orders[0].status === 'Completed' && ro.orders[0].fee === undefined, 'rider sees completed order without merchant money fields');
+  console.log('Business documents never pause orders (the old "after 10 completed orders" rule is removed)');
+  { tbl('bookings').push(...Array.from({ length: 12 }, (_, i) => ({ id: 'TR-DOC-' + i, data: { ref: 'TR-DOC-' + i, bizId: 'pahuway', email: 'ana@mail.com', status: 'Completed', kind: 'food', created: '2026-02-0' + (i % 9 + 1) } })));
+    const g = (await ok('mDocGate', { token: pmgr })).gate;
+    assert(g.done >= 12 && g.hold === false && g.soon === false, 'a store with ' + g.done + ' completed orders and missing documents is not paused or warned');
+    const cat0 = DB.kv.find(k => k.key === 'catalog').value, z0 = cat0.businesses.find(b => b.id === 'pahuway'); z0.docHold = { since: '2026-02-01T00:00:00Z', need: ['permit'] }; z0.docWarned = '2026-01-30T00:00:00Z';
+    await fails('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: 'americano', qty: 1, addons: ['temp:hot'] }] }, /not taking orders/);
+    const m0 = MAILS.length; await ok('mDocUpload', { token: pmgr, key: 'permit', dataUrl: IMG, exp: '2027-12-31' });
+    const z1 = DB.kv.find(k => k.key === 'catalog').value.businesses.find(b => b.id === 'pahuway');
+    assert(!z1.docHold && !z1.docWarned, 'a pause left from the old rule is lifted the next time the store is checked');
+    assert(MAILS.slice(m0).some(m => /open again/.test(m.text) && /no longer pause orders/.test(m.text)), 'the store is told it is open again');
+    const nb = await ok('createBooking', { token: cust, kind: 'food', bizId: 'pahuway', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: 'americano', qty: 1, addons: ['temp:hot'] }] });
+    assert(nb.refs.length === 1, 'and it takes new orders');
+    DB.bookings = DB.bookings.filter(x => !/^TR-DOC-/.test(x.id) && nb.refs.indexOf(x.data.ref) < 0); }   /* tidy up: later checks count the bookings */
   const kus = await ok('createBooking', { token: cust, kind: 'food', bizId: 'kusina', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: 'gyoza', qty: 2, addons: [] }] });
   assert(kus.bookings[0].bizId === 'kusina' && kus.bookings[0].quote.subtotal === 300, 'Kusina sa Hiraya order goes to its own business');
   await fails('createBooking', { token: cust, kind: 'food', bizId: 'kusina', fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: item.id, qty: 1 }] }, /no longer available/);

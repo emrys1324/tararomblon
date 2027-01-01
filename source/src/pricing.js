@@ -354,7 +354,7 @@ var Pricing = {
     return '';
   },
   /* the store takes orders only when "Accepting orders" is on AND it is within its opening hours (unless the merchant chose to ignore the hours) */
-  /* new orders and bookings paused until the business uploads its documents (after its first completed orders) */
+  /* a pause on new orders and bookings (only set under the old documents rule, which was removed; lifted when the business is next checked) */
   held: function (cat, bizId) { var z = ((cat && cat.businesses) || []).filter(function (b) { return b.id === bizId; })[0]; return !!(z && z.docHold); },
   storeNow: function (cat, F, iso) {
     if (!F) return { open: false, msg: 'This store is not available.' };

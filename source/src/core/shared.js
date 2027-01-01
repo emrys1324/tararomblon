@@ -61,7 +61,7 @@
   async function staffAll() { return await env.db.all(T.staff); }
   function newRef(prefix) { return (prefix || 'TR') + '-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase(); }
   /* Merchant users can work for several businesses: access = [{ bizId, role }]. role/bizId hold the first one (older records have only those). */
-  var DOCS_AFTER = 10;   /* completed orders / bookings before the needed business documents must be uploaded */
+  var DOCS_AFTER = 0;   /* no longer used: business documents are recommended or optional, and never pause orders (the old "after 10 completed orders" rule was removed) */
   function isMerchantRole(r) { return r === 'manager' || r === 'staff'; }
   function accessOf(s) { return s && isMerchantRole(s.role) ? (s.access && s.access.length ? s.access : [{ bizId: s.bizId || '', role: s.role }]).filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : s && s.role === 'rider' && s.access ? s.access.filter(function (a) { return a.bizId && isMerchantRole(a.role); }) : []; }
   /* a rider can also be Merchant Admin / Staff of a business: their Merchant app sessions use separate tokens (mtok), the Rider app keeps the rider role */
