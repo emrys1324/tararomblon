@@ -2189,6 +2189,19 @@ body.cgal{background:var(--sand);margin:0}.cg{max-width:1200px;margin:0 auto;pad
 .dt .finamt,.finamt{min-height:44px;display:inline-flex;align-items:center;justify-content:flex-end}
 .prt-ck{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
 
+.sl-title{font-weight:700;font-size:15px;color:var(--ink);text-align:left;padding:0;min-height:32px}.sl-title:hover{color:var(--sunset-700);text-decoration:underline}
+.sb-bar{display:flex;height:16px;border-radius:999px;overflow:hidden;background:var(--line);gap:2px}.sb-bar i{display:block;height:100%}
+.sb-leg{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.sb-leg li{display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center;color:var(--ink)}.sb-leg li i{width:12px;height:12px;border-radius:3px}.sb-leg b{font-variant-numeric:tabular-nums}
+.sb-ok{background:var(--success-700)}.sb-use{background:var(--navy-700)}.sb-clean{background:var(--sunset-500)}.sb-off{background:var(--muted)}
+.hubhome .kt-row{margin:4px 0 14px}.hubhome .hsec2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px}.hubhome .hsec2 h2{margin:0;font-size:18px}
+.hubhome .hatt2{margin-bottom:14px}.hubhome .hatt2 h2{font-size:18px;margin:0 0 6px}
+.sl-extra{margin-top:6px}.sl-extra .btn{min-height:44px}
+.sl-i{align-items:start}.sl-time{padding-top:2px}.sl-a{align-self:center}.sl-chip.overdue{background:#FBE9E7;color:var(--danger-600)}
+.sl-i{grid-template-columns:84px 1fr auto}@media(max-width:560px){.sl-i{grid-template-columns:72px 1fr}}
+.hubhome .lcol:not(:first-child) .btn:not(.ghost):not(.warnbtn){background:var(--card);border:1.5px solid var(--line);box-shadow:none;color:var(--navy-700)}   /* Home: one primary action (the New column); later steps outlined */
+.hubhome .hnew ~ .hgrid .lcol .btn:not(.ghost):not(.warnbtn){background:var(--card);border:1.5px solid var(--line);box-shadow:none;color:var(--navy-700)}   /* the new-order card above holds the one primary action */
+.rtdep.done{opacity:1;background:var(--sand)}.rtdep.done .rtdt span,.rtdep.done .rtdn span{color:var(--muted)}   /* done departures: tinted, not faded (contrast)*/
+
 </style>
 </head>
 <body class="portal">
@@ -3458,7 +3471,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102075735';
+var BUILD_ID = '20270102083050';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -8598,7 +8611,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270102075735';
+const APP_BUILD = '20270102083050';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -9621,7 +9634,7 @@ const FIN = {
 };
 /* every money figure with data-finkey opens the rows behind it */
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-finkey]'); if (!b) return; const src = window[b.dataset.finrows || '_finDue']; if (!src) return;
-  const key = b.dataset.finkey, rows = src.rows.filter(r => r.state === 'confirmed' && (key === 'gross' || key === 'payout' || Math.abs(+r[key] || 0) >= 0.005));
+  const key = b.dataset.finkey, rows = (Array.isArray(src) ? src : src.rows).filter(r => r.state === 'confirmed' && (key === 'gross' || key === 'payout' || Math.abs(+r[key] || 0) >= 0.005));
   FIN.openRows(rows, b.dataset.fintitle || src.title || 'Transactions', key === 'feeDeducted' ? 'fee' : key, { biz: src.biz }); });
 
 /* ================= Dashboard components (merchant and admin) =================
@@ -9636,9 +9649,9 @@ const uiAttrs = o => Object.entries(o || {}).map(([k, v]) => ` ${k}="${esc(Strin
 /* ---- KpiTile: label, value, one-line context, trend vs the previous period (arrow + % + word, never colour alone) ---- */
 UI.trend = (cur, prev, word) => {
   if (prev == null || !isFinite(prev)) return null;
-  if (!prev) return cur ? { dir: 'up', pct: null, text: 'new' + (word ? ' ' + word : '') } : { dir: 'flat', pct: 0, text: 'same as ' + (word || 'before') };
+  if (!prev) return cur ? { dir: 'up', pct: null, text: 'up from none' + (word ? ' ' + word.replace(/^vs /, 'in the ') : '') } : { dir: 'flat', pct: 0, text: 'no change' + (word ? ' ' + word : '') };
   const pct = Math.round((cur - prev) / Math.abs(prev) * 100);
-  return { dir: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat', pct, text: (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '% ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : 'same') + (word ? ' ' + word : '') };
+  return { dir: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat', pct, text: (pct ? (pct > 0 ? '+' : '−') + Math.abs(pct) + '% ' + (pct > 0 ? 'up' : 'down') : 'no change') + (word ? ' ' + word : '') };
 };
 UI.KpiTile = t => {
   const tr = t.trend, arrow = tr ? (tr.dir === 'up' ? '▲' : tr.dir === 'down' ? '▼' : '■') : '';
@@ -9659,9 +9672,9 @@ UI.ScheduleList = (items, o) => {
   o = o || {}; const chip = s => `<span class="sl-chip ${String(s).toLowerCase().replace(/[^a-z]+/g, '-')}">${esc(s)}</span>`;
   if (!items.length) return `<p class="sl-none">${esc(o.empty || 'Nothing scheduled today.')}</p>`;
   return `<ol class="sl" aria-label="${esc(o.label || "Today's schedule")}">${items.map(it => `<li class="sl-i"><time class="sl-time">${esc(it.time)}</time>
-    <div class="sl-main"><div class="sl-top"><b>${esc(it.title)}</b>${chip(it.status)}</div>
+    <div class="sl-main"><div class="sl-top">${it.detail ? `<button type="button" class="link sl-title" data-det="${esc(it.detail)}">${esc(it.title)}</button>` : `<b>${esc(it.title)}</b>`}${chip(it.status)}</div>
       <div class="sl-who">${esc(it.who || '')}${it.phone ? ` <a class="sl-call" href="tel:${esc(it.phone)}" aria-label="${esc(it.phone)}, call ${esc(it.who || '')}">${ic('phone', 15)} ${esc(it.phone)}</a>` : ''}</div>
-      <div class="sl-facts">${it.pay ? `<span class="${/collect/i.test(it.pay) ? 'collect' : 'paid'}">${esc(it.pay)}</span>` : ''}${it.deposit ? `<span>Deposit ${esc(it.deposit)}</span>` : ''}${it.idOk != null ? `<span>${it.idOk ? 'ID ✓' : 'ID not checked'}</span>` : ''}</div></div>
+      <div class="sl-facts">${it.pay ? `<span class="${/collect/i.test(it.pay) ? 'collect' : 'paid'}">${esc(it.pay)}</span>` : ''}${it.deposit ? `<span>Deposit ${esc(it.deposit)}</span>` : ''}${it.idOk != null ? `<span>${it.idOk ? 'ID on file ✓' : 'No ID on file'}</span>` : ''}</div>${it.extra || ''}</div>
     ${it.primary ? `<button type="button" class="btn ${it.primary.main ? '' : 'ghost'} sm sl-a"${uiAttrs(it.primary.attrs)}>${esc(it.primary.label)}</button>` : ''}</li>`).join('')}</ol>${(o.collapsed || []).length ? `<p class="sl-none">${o.collapsed.map(esc).join(' · ')}</p>` : ''}`;
 };
 
@@ -9787,6 +9800,11 @@ UI.wirePayoutRunTable = (id, run, onAction, redraw) => {
   el.querySelectorAll('[data-prbulk]').forEach(b => b.onclick = () => { const ids = run.rows.filter(r => r.selected).map(r => r.id); if (!ids.length) return;
     if (b.dataset.prbulk === 'paid') ask('Mark ' + ids.length + ' paid', 'Reference no. (HitPay bulk batch or bank)', 'e.g. HP-BATCH-0102', v => onAction('paid', ids, v)); else onAction('hitpay', ids); });
 };
+
+/* ---- StackBar: one bar split into parts (units right now), numbers and words beside it, never colour alone ---- */
+UI.StackBar = (parts, o) => { o = o || {}; const tot = Math.max(1, parts.reduce((t, p) => t + p.n, 0));
+  return `<div class="sb"><div class="sb-bar" role="img" aria-label="${esc(parts.map(p => p.n + ' ' + p.label).join(', '))}">${parts.filter(p => p.n).map(p => `<i class="sb-${p.tone}" style="width:${p.n / tot * 100}%"></i>`).join('')}</div>
+    <ul class="sb-leg">${parts.map(p => `<li><i class="sb-${p.tone}" aria-hidden="true"></i><span>${esc(p.label)}</span><b>${p.n}</b></li>`).join('')}</ul></div>`; };
 
 /* ================= MERCHANT APP — Merchant Admin & Merchant Staff ================= */
 window.APP_ID = 'merchant';   /* which app icon to use */ bootAppLogo();
@@ -12552,10 +12570,12 @@ function vHubHome() {
   const out = F.items.filter(i => i.stock != null && i.stock !== '' && +i.stock <= 0), off = F.items.filter(i => i.available === false), noPhoto = F.items.filter(i => !i.photo && i.available !== false);
   const unread = MP.threads.filter(t => Chat.unread(t)).length, changes = live.filter(b => b.change && ['pending', 'awaiting_payment'].includes(b.change.status)).length;
   const kpi = (lab, val, sub, tone) => `<div class="hkpi"><span>${lab}</span><b>${val}</b>${sub ? `<small class="${tone || ''}">${sub}</small>` : ''}</div>`;
-  const att = [unread && ['Messages', `${unread} unread message${unread > 1 ? 's' : ''} from customers or riders.`, "MP.tab='messages';render()"], changes && ['Orders', `${changes} order change${changes > 1 ? 's' : ''} waiting for the customer.`, "MP.tab='live';render()"],
-    lowList(F).length && ['Stock', `${lowList(F).length} item${lowList(F).length > 1 ? 's' : ''} running low or sold out.`, "MP.tab='menu';MP.mtab='stock';MP.invMode='stock';MP.sfil='all';render()"],
-    noPhoto.length && ['Menu', `${noPhoto.length} item${noPhoto.length > 1 ? 's have' : ' has'} no photo. Items with photos sell more.`, "MP.tab='menu';MP.mtab='items';render()"],
-    ['Payout', 'Completed orders are paid out by Tara Romblon. See Earnings & payouts.', "MP.tab='earnings';render()"]].filter(Boolean);
+  const lowN = lowList(F).length, go = js => ({ onclick: js });
+  const att = [unread ? { icon: 'chat', text: unread + ' unread message' + (unread > 1 ? 's' : ''), meta: 'From customers or riders', action: { label: 'Open', attrs: go("MP.tab='messages';render()") } } : null,
+    changes ? { icon: 'receipt', text: changes + ' order change' + (changes > 1 ? 's' : '') + ' waiting for the customer', meta: 'They confirm or pay the difference in the app', action: { label: 'View', attrs: go("MP.tab='live';render()") } } : null,
+    lowN ? { icon: 'box', text: lowN + ' item' + (lowN > 1 ? 's' : '') + ' running low or sold out', meta: lowList(F).slice(0, 3).map(i => i.name).join(', '), action: { label: 'Stock', attrs: go("MP.tab='menu';MP.mtab='stock';MP.invMode='stock';MP.sfil='all';render()") } } : null,
+    noPhoto.length ? { icon: 'camera', text: noPhoto.length + ' item' + (noPhoto.length > 1 ? 's have' : ' has') + ' no photo', meta: 'Items with photos sell more', action: { label: 'Add photos', attrs: go("MP.tab='menu';MP.mtab='items';render()") } } : null].filter(Boolean);
+  const wkWord = 'vs last ' + wk;
   const hrs = T.hours.map((h, k) => ({ k, ...h })).filter(h => h.k >= 7 && h.k <= 21), mx = Math.max(1, ...hrs.map(h => h.sales)), peak = hrs.reduce((a, h) => h.sales > a.sales ? h : a, hrs[0]);
   const hl = k => (k % 12 || 12) + (k < 12 ? 'a' : 'p');
   $('#pbody').innerHTML = `<div class="hubhome">
@@ -12563,21 +12583,21 @@ function vHubHome() {
       <span class="sopen ${status[0]}"><i></i>${status[0] === 'open' ? 'Open' : status[0] === 'busy' ? 'Busy' : status[0] === 'paused' ? 'Paused' : 'Closed'}</span></div>
     ${alert ? `<div class="hnew"><div class="hnewh"><b>${alert.status === 'Payment Confirmed' ? 'Paid order' : 'New order'} · ${esc(ago(alert.created))}</b><b>${peso(Rules.payable(alert))}</b></div>
       <h3>#${esc(alert.ref.split('-').pop())} · ${esc(alert.customer.name)} <span class="ofkind ${alert.fulfillment === 'delivery' ? 'del' : 'pu'}">${alert.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span></h3>${orderFactsHtml(alert)}${alert.pickupAt ? pickupLine(alert) : ''}${statusActions(alert, actor())}<button class="btn ghost lcdet" data-det="${esc(alert.ref)}">${ic('doc', 15)} View full details</button></div>` : ''}
-    <div class="hstore"><label class="toggle bigtog"><input type="checkbox" id="heroOpen" ${F.open !== false ? 'checked' : ''}><span></span></label>
+    <div class="hstore"><label class="toggle bigtog"><input type="checkbox" id="heroOpen" aria-label="Store open for orders" ${F.open !== false ? 'checked' : ''}><span></span></label>
       <div class="hstxt"><b>${esc(status[1])}</b><span>${esc(status[2] || '')}</span></div>
       <div class="hsbusy"><span class="hint">Busy mode · add prep time</span><div class="seg">${[[0, 'Normal'], [10, '+10 min'], [20, '+20 min']].map(([m, l]) => `<button class="${(+F.prepPlus || 0) === m ? 'on' : ''}" data-pplus="${m}">${l}</button>`).join('')}</div></div>
       <div class="hslinks">${isAdm() ? `<button class="link" onclick="busySheet()">${sn.busy ? 'Resume orders' : 'Pause orders'}</button><button class="link" onclick="MP.tab='hours';render()">Edit store hours</button>` : `<button class="link" onclick="busySheet()">${sn.busy ? 'Resume orders' : 'Pause orders'}</button>`}</div></div>
-    <div class="hkpis">${kpi('Sales today', peso(T.sales), sp == null ? 'No sales last ' + wk : (sp >= 0 ? '▲ ' : '▼ ') + Math.abs(sp) + '% vs last ' + wk, sp == null ? '' : sp >= 0 ? 'up' : 'down')}
-      ${kpi('Orders', T.orders, (T.orders - L7.orders >= 0 ? '▲ ' : '▼ ') + Math.abs(T.orders - L7.orders) + ' vs last ' + wk, T.orders >= L7.orders ? 'up' : 'down')}
-      ${kpi('Avg prep time', avgPrep == null ? '–' : avgPrep + ' min', avgPrep == null ? 'Accept → ready' : 'accepted to ready')}
-      ${kpi('Completed', done, todays.length ? Math.round(done / todays.length * 100) + '% of today\'s orders' : 'today')}
-      ${kpi('Missed / cancelled', todays.length ? Math.round(missed / todays.length * 100) + '%' : '0%', missed ? missed + ' today · check staffing' : 'none today', missed ? 'down' : 'up')}</div>
+    <section class="acard hatt2" aria-labelledby="fhAttH"><h2 id="fhAttH">Needs your attention${att.length ? ' · ' + att.length : ''}</h2>${UI.AttentionList(att, { empty: 'All clear. Messages, order changes and low stock will show here.' })}</section>
+    ${UI.KpiRow([{ label: 'Sales today', value: peso(T.sales), money: true, context: T.orders + ' order' + (T.orders === 1 ? '' : 's') + ' · menu prices before discounts', trend: UI.trend(T.sales, L7.sales, wkWord), attrs: { onclick: "MP.tab='reports';render()" } },
+      { label: 'Orders', value: String(T.orders), context: done + ' completed' + (todays.length ? ' · ' + Math.round(done / todays.length * 100) + '%' : ''), trend: UI.trend(T.orders, L7.orders, wkWord) },
+      { label: 'Avg prep time', value: avgPrep == null ? '–' : avgPrep + ' min', context: avgPrep == null ? 'Shows after the first order is ready' : 'Accepted to ready' },
+      { label: 'Missed or cancelled', value: todays.length ? Math.round(missed / todays.length * 100) + '%' : '0%', context: missed ? missed + ' today · check staffing' : 'None today' }])}
     <div class="hshort">${[['menu', 'box', 'Menu'], ['history', 'clock', 'Order history'], ['promos', 'tag', 'Promos'], ['ads', 'star', 'Ads'], ['reviews', 'star', 'Reviews'], ['hours', 'cal', 'Store hours'], ['reports', 'chart', 'Reports'], ['staff', 'users', 'Staff']].filter(x => isAdm() || ['menu', 'history'].includes(x[0])).map(([t, i, l]) => `<button onclick="MP.tab='${t}';render()"><span>${ic(i, 22)}</span>${l}</button>`).join('')}</div>
     ${out.length ? `<div class="hsoldbar"><b>${out.length} item${out.length > 1 ? 's' : ''} sold out</b> · ${out.map(i => esc(i.name)).join(', ')}. <a onclick="MP.tab='menu';MP.mtab='stock';MP.invMode='stock';MP.sfil='out';render()">Manage</a></div>` : ''}
     <div class="hgrid"><div class="hmain"><div class="hsec"><h2>Live orders</h2><a onclick="MP.tab='live';render()">Open full order board</a></div>${liveBoard(2)}</div>
       <div class="hside">${isAdm() ? `<div class="acard"><h3>Quick actions</h3><div class="hqa"><button onclick="MP.tab='menu';MP.mtab='stock';MP.invMode='stock';render()">Mark item sold out</button><button onclick="MP.tab='menu';MP.mtab='items';MP.selItem='';render()">Add new item</button><button onclick="MP.tab='promos';render()">Create a promo</button><button onclick="MP.tab='hours';render()">Set holiday hours</button></div></div>` : ''}
         <div class="acard"><h3>Sold out right now</h3>${out.concat(off).length ? out.concat(off).slice(0, 6).map(i => `<div class="hsold"><div><b>${esc(i.name)}</b><span class="hint">${i.available === false ? 'Switched off' : +i.dailyStock > 0 && F.resetDaily ? 'Back to ' + i.dailyStock + ' tomorrow morning' : 'Stock is 0'}</span></div>${isAdm() || i.available === false ? `<button class="btn ghost sm" data-restock="${esc(i.id)}">${i.available === false ? 'Switch on' : 'Restock'}</button>` : ''}</div>`).join('') : '<p class="meta">Everything is available.</p>'}</div>
-        <div class="acard"><h3>Needs your attention</h3>${att.map(a => `<button class="hatt" onclick="${a[2]}"><b>${a[0]}</b> · ${esc(a[1])}</button>`).join('')}</div></div></div>
+</div></div>
     <div class="hgrid2"><div class="acard"><div class="hsec"><h3>Sales by hour · today</h3><a onclick="MP.tab='reports';render()">View reports</a></div>
         <div class="hbars2">${hrs.map(h => `<div class="hb2 ${h === peak && h.sales ? 'pk' : ''}" title="${hl(h.k)}: ${h.orders} orders, ${peso(h.sales)}"><i style="height:${Math.max(h.sales ? 6 : 2, Math.round(h.sales / mx * 100))}%"></i><span>${hl(h.k)}</span></div>`).join('')}</div></div>
       <div class="acard"><h3>Top sellers today</h3>${T.top.slice(0, 5).map((x, k) => `<div class="htop"><span>${k + 1}. ${esc(x.name)}</span><b>${x.qty} sold</b></div>`).join('') || '<p class="meta">No sales yet today.</p>'}</div></div></div>`;
@@ -13159,7 +13179,7 @@ function rhCard(b, col) {
     <p class="hint">${col === 'start' ? [b.kind === 'rental' ? 'License check' : 'ID check', dep ? peso(dep) + ' deposit' : '', bal > 0.004 ? peso(bal) + ' balance' : 'Paid'].filter(Boolean).join(' · ') : col === 'out' ? (late && b.kind === 'rental' ? 'Call the renter or add a late fee at return' : 'Due back ' + esc(fmtD(rbDay(l.end)))) : b.kind === 'rental' ? 'Returned · inspect fuel & photos' : 'Checked out · send to housekeeping'}</p>
     ${act ? `<button class="btn full ${col === 'out' ? 'warnbtn' : ''}" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${act[0]}';render()">${act[1]}</button>` : statusActions(b, actor())}<button class="btn ghost lcdet" data-det="${esc(b.ref)}">${ic('doc', 15)} View full details</button></div>`;
 }
-function rhHome() {
+function rhHome() {   /* Home answers "what do I need to do now?": attention first, then today's schedule in time order (Phase 3A) */
   rhNeedBlocks();
   const z = hubZ(), U = rhUnits(), td = PHT(), live = rhLive(), f = MP.rhf || 'all', okK = b => f === 'all' || (f === 'vehicles' ? b.kind === 'rental' : f === 'stays' ? b.kind === 'stay' : true);
   const startToday = live.filter(b => notStarted(b) && rbDay((b.lines[0] || {}).start) <= td && okK(b)).sort((a, b) => String(a.lines[0].start).localeCompare(String(b.lines[0].start)));
@@ -13168,26 +13188,57 @@ function rhHome() {
   const tonight = id => live.concat(MP.bookings.filter(b => b.kind === 'stay' && ['Payment Confirmed', 'Checked In'].includes(b.status))).some(b => b.kind === 'stay' && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(l => l.itemId === id && rbDay(l.start) <= td && td < rbDay(l.end)));
   const vOut = veh.filter(u => inUse(u.it.id)).length, rOn = rooms.filter(u => tonight(u.it.id)).length;
   const wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString()), lw0 = Pricing.phDate(new Date(Date.parse(wk0 + 'T00:00:00+08:00') - 7 * 864e5).toISOString());
-  const rev = (a, b2) => Ledger.sum(Ledger.rows(MP.bookings.filter(b => b.kind !== 'food'), CAT, { bizId: MP.me.bizId, from: a, to: b2 === '9999' ? '' : Pricing.phDate(new Date(Date.parse(b2 + 'T12:00:00+08:00') - 864e5).toISOString()), includeTest: true })).gross;   /* the ledger: same gross as Reports for the same dates */
-  const rw = rev(wk0, '9999'), rl = rev(lw0, wk0), chg = rl ? Math.round((rw - rl) / rl * 100) : null, deps = live.filter(b => R_IN.includes(b.status)).reduce((t, b) => t + (+(b.quote && b.quote.deposit) || 0), 0);
+  const lwEnd = Pricing.phDate(new Date(Date.parse(wk0 + 'T12:00:00+08:00') - 864e5).toISOString()), lwSame = Pricing.phDate(new Date(Date.parse(td + 'T12:00:00+08:00') - 7 * 864e5).toISOString());
+  const wRows = o => Ledger.rows(MP.bookings.filter(b => b.kind !== 'food'), CAT, Object.assign({ bizId: MP.me.bizId, includeTest: true }, o));   /* the ledger: same gross as Reports for the same dates */
+  const weekRows = wRows({ from: wk0 }), rw = Ledger.sum(weekRows).gross, rl = Ledger.sum(wRows({ from: lw0, to: lwSame < lwEnd ? lwSame : lwEnd })).gross;   /* this week so far vs the same days last week */
+  window._rhWeek = weekRows.filter(r => r.state === 'confirmed');
+  const activeIn = live.filter(b => R_IN.includes(b.status)), deps = activeIn.reduce((t, b) => t + (+(b.quote && b.quote.deposit) || 0), 0);
   const reqs = live.filter(b => b.status === 'Requested'), pick = startToday.length, rets = outToday.length;
   const hr = +Pricing.phClock().hm.slice(0, 2), oh = (z.hours || {})[Pricing.phClock().day];
-  const kpi = (lab, val, sub, tone) => `<div class="hkpi"><span>${lab}</span><b>${val}</b>${sub ? `<small class="${tone || ''}">${sub}</small>` : ''}</div>`;
-  const col = (k, t, L) => `<div class="lcol ${k}"><div class="lcolh"><i></i>${t}<span>${L.length}</span></div>${L.map(b => rhCard(b, k)).join('') || '<p class="meta lempty">Nothing here</p>'}</div>`;
-  const overdue = outToday.filter(b => Date.now() > Date.parse(String(b.lines[0].end).length > 10 ? b.lines[0].end + ':00+08:00' : b.lines[0].end + 'T12:00:00+08:00'));
-  const att = overdue.map(b => ['Overdue', `${esc(b.lines[0].label)} was due ${esc(rhTime(b.lines[0].end) || fmtD(rbDay(b.lines[0].end)))}. Call ${esc(rhName(b))}${b.customer.phone ? ' (' + esc(b.customer.phone) + ')' : ''}.`, 'neg'])
-    .concat(reqs.length ? [['Requests', `${reqs.length} booking request${reqs.length > 1 ? 's' : ''} waiting for your reply. They expire after 24 hours.`, '']] : [], back.length ? [['Cleaning', `${back.length} unit${back.length > 1 ? 's' : ''} to inspect or clean after return / check-out.`, 'warn']] : [], U.filter(u => u.it.active === false).length ? [['Maintenance', `${U.filter(u => u.it.active === false).map(u => esc(u.it.name)).join(', ')} switched off (maintenance).`, 'blue']] : []);
-  const avail = U.filter(u => u.kind !== 'tour' && u.it.active !== false && !inUse(u.it.id) && !tonight(u.it.id)).length, using = U.filter(u => u.kind !== 'tour' && (inUse(u.it.id) || tonight(u.it.id))).length, maint = U.filter(u => u.kind !== 'tour' && u.it.active === false).length, cleaning = back.length, totU = Math.max(1, avail + using + maint + cleaning);
+  const endMs = l => Date.parse(String(l.end).length > 10 ? l.end + ':00+08:00' : l.end + 'T12:00:00+08:00');
+  const overdue = outToday.filter(b => Date.now() > endMs(b.lines[0]));
+  const hmOf = (v, fb) => { const m = String(v || '').match(/T(\d\d:\d\d)/); return m ? m[1] : fb || ''; };
+  const stayT = (l, k) => ((CAT.stays.find(s => s.id === l.itemId) || {})[k] || '');
+  const to24 = v => { v = String(v || '').trim(); if (/^\d{1,2}:\d\d$/.test(v)) return v.padStart(5, '0'); const m = v.match(/^(\d{1,2}):(\d\d)\s*(AM|PM|NN|MN)?/i); if (!m) return ''; let h = +m[1] % 12; const x = (m[3] || '').toUpperCase(); if (x === 'PM' || x === 'NN') h += 12; if (x === 'NN' && +m[1] === 12) h = 12; return String(h).padStart(2, '0') + ':' + m[2]; };
+  const t12 = v => { const hm = to24(v); return hm ? Pricing.t12(hm) : ''; };   /* stay times may be stored as "14:00" or "2:00 PM" */
+  const act = (b, k) => b.kind === 'rental' && !Rules.vanTrip(b) ? (k === 'start' ? ['pickup', 'Start pick-up'] : ['return', 'Mark returned']) : b.kind === 'stay' ? (k === 'start' ? ['checkin', 'Check in guest'] : ['checkout', 'Check out guest']) : null;
+  const hand = (b, a) => ({ onclick: `MP.tab='handover';MP.hRef='${b.ref}';MP.hKind='${a[0]}';render()` });
+  const idOn = b => !!(b.idFile || b.licenseFile), late = b => Date.now() > endMs(b.lines[0]);
+  /* 1. Needs your attention */
+  const att = overdue.map(b => ({ icon: 'phone', tone: 'overdue', text: b.lines[0].label + ' is overdue', meta: 'Was due ' + (rhTime(b.lines[0].end) || fmtD(rbDay(b.lines[0].end))) + ' · ' + rhName(b) + (b.customer.phone ? ' · ' + b.customer.phone : ''), action: b.customer.phone ? { label: 'Call', attrs: { onclick: `location.href='tel:${String(b.customer.phone).replace(/[^\d+]/g, '')}'` } } : { label: 'Open', attrs: { 'data-det': b.ref } } }))
+    .concat(reqs.length ? [{ icon: 'bell', text: reqs.length + ' booking request' + (reqs.length > 1 ? 's' : '') + ' waiting for your reply', meta: 'Requests expire after 24 hours', action: { label: 'Review', attrs: { onclick: "document.getElementById('rhReqs').scrollIntoView({behavior:'smooth'})" } } }] : [])
+    .concat(startToday.filter(b => b.kind !== 'tour' && !idOn(b)).map(b => ({ icon: 'id', text: 'No ID on file: ' + b.lines[0].label, meta: (b.kind === 'stay' ? 'Check-in ' : 'Pick-up ') + (rhTime(b.lines[0].start) || 'today') + ' · ' + rhName(b) + ' · check it at handover', action: { label: 'Open', attrs: { 'data-det': b.ref } } })))
+    .concat(back.length ? [{ icon: 'camera', text: back.length + ' unit' + (back.length > 1 ? 's' : '') + ' to inspect or clean', meta: 'After return or check-out, before the next booking', action: { label: 'See list', attrs: { onclick: "document.getElementById('rhToday').scrollIntoView({behavior:'smooth'})" } } }] : [])
+    .concat(U.filter(u => u.it.active === false).length ? [{ icon: 'edit', text: U.filter(u => u.it.active === false).length + ' switched off for maintenance', meta: U.filter(u => u.it.active === false).map(u => u.it.name).join(', '), action: { label: 'Units', attrs: { onclick: "MP.tab='units';render()" } } }] : []);
+  /* 2. KPI tiles that apply to this shop (at most four) */
+  const tiles = [veh.length ? { label: 'Vehicles out now', value: vOut + ' of ' + veh.length, context: Math.round(vOut / veh.length * 100) + '% in use' } : null,
+    rooms.length ? { label: 'Rooms booked tonight', value: rOn + ' of ' + rooms.length, context: Math.round(rOn / rooms.length * 100) + '% occupancy' } : null,
+    { label: 'Handovers today', value: String(pick + rets), context: pick + (rhHas('stay') && !rhHas('rental') ? ' check-in' : ' start') + (pick === 1 ? '' : 's') + ' · ' + rets + ' due back' },
+    { label: 'Revenue this week', value: peso(rw), money: true, context: 'Since ' + FIN.day(wk0) + ' · ' + window._rhWeek.length + ' booking' + (window._rhWeek.length === 1 ? '' : 's'), trend: UI.trend(rw, rl, 'vs same days last week'), attrs: { 'data-finkey': 'gross', 'data-finrows': '_rhWeek', 'data-fintitle': 'Revenue this week' } },
+    deps ? { label: 'Deposits held', value: peso(deps), money: true, context: activeIn.length + ' active booking' + (activeIn.length === 1 ? '' : 's') + ' · returned after inspection' } : null].filter(Boolean);
+  /* 3. Today, in time order: pick-ups and check-ins, returns and check-outs, inspections */
+  const sched = startToday.map(b => { const l = b.lines[0], a = act(b, 'start'), pf = payFact(b), dep = +(b.quote && b.quote.deposit) || 0;
+      return { k: rbDay(l.start) < td ? '00:00' : hmOf(l.start, l.type === 'stay' ? to24(stayT(l, 'checkInTime')) : '') || '12:00', time: rbDay(l.start) < td ? 'Since ' + FIN.day(rbDay(l.start)).replace(/^\w+, /, '') : rhTime(l.start) || (l.type === 'stay' ? t12(stayT(l, 'checkInTime')) || 'Today' : 'Today'),
+        title: (b.kind === 'stay' ? 'Check-in · ' : 'Pick-up · ') + l.label, status: b.kind === 'stay' ? 'Check-in' : 'Pick-up', who: rhName(b) + ' · ' + rhLen(l), phone: b.customer.phone, pay: pf ? pf[1] : '', deposit: dep ? peso(dep) : '', idOk: b.kind === 'tour' ? null : idOn(b), detail: b.ref,
+        primary: a ? { label: a[1], attrs: hand(b, a) } : { label: 'Open booking', attrs: { 'data-det': b.ref } } }; })
+    .concat(outToday.map(b => { const l = b.lines[0], a = act(b, 'out'), lt = late(b);
+      return { k: hmOf(l.end, l.type === 'stay' ? to24(stayT(l, 'checkOutTime')) : '') || '12:00', time: rhTime(l.end) || (l.type === 'stay' ? t12(stayT(l, 'checkOutTime')) || 'Today' : 'Today'), title: (b.kind === 'stay' ? 'Check-out · ' : 'Return · ') + l.label,
+        status: lt ? 'Overdue' : b.kind === 'stay' ? 'Check-out' : 'Due back', who: rhName(b), phone: b.customer.phone, pay: Rules.balanceDue(b) > 0.004 ? 'Collect ' + peso(Rules.balanceDue(b)) : 'Paid', detail: b.ref,
+        primary: a ? { label: a[1], attrs: hand(b, a) } : { label: 'Open booking', attrs: { 'data-det': b.ref } } }; }))
+    .concat(back.map(b => { const l = b.lines[0];
+      return { k: '23:59', time: 'Next', title: (b.kind === 'stay' ? 'Clean · ' : 'Inspect · ') + l.label, status: 'Inspect', who: b.kind === 'rental' ? 'Check fuel, damage and photos' : 'Clean and reset the room', detail: b.ref, extra: `<div class="sl-extra">${statusActions(b, actor())}</div>` }; }))
+    .sort((a, b) => a.k.localeCompare(b.k));
+  const firstMain = sched.find(x => x.primary && x.primary.attrs.onclick); if (firstMain && !reqs.length) firstMain.primary.main = true;   /* one primary action: the next handover (requests have their own Accept) */
+  const none = [rhHas('rental') && !startToday.some(b => b.kind === 'rental') ? 'No pick-ups today' : '', rhHas('stay') && !startToday.some(b => b.kind === 'stay') ? 'No check-ins today' : '', !outToday.length ? 'Nothing due back today' : ''].filter(Boolean);
+  const avail = U.filter(u => u.kind !== 'tour' && u.it.active !== false && !inUse(u.it.id) && !tonight(u.it.id)).length, using = U.filter(u => u.kind !== 'tour' && (inUse(u.it.id) || tonight(u.it.id))).length, maint = U.filter(u => u.kind !== 'tour' && u.it.active === false).length, cleaning = back.length;
   $('#pbody').innerHTML = `<div class="hubhome"><div class="hubhead home"><div><h1>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${esc(String(MP.me.name || z.name).split(' ')[0])}</h1><p>${esc(new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }))}${oh && !oh.closed ? ' · Office open ' + esc(Pricing.t12(oh.open)) + ' – ' + esc(Pricing.t12(oh.close)) : ''}</p></div>
       <div class="hubact"><button class="btn ghost" onclick="MP.tab='calendar';render()">Open calendar</button></div></div>
-    <div class="hkpis">${veh.length ? kpi('Vehicles out now', vOut + ' of ' + veh.length, Math.round(vOut / veh.length * 100) + '% in use', 'up') : ''}${rooms.length ? kpi('Rooms booked tonight', rOn + ' of ' + rooms.length, Math.round(rOn / rooms.length * 100) + '% occupancy', 'up') : ''}
-      ${kpi('Handovers today', pick + rets, pick + ' start' + (pick === 1 ? '' : 's') + ' · ' + rets + ' due back')}${kpi('Revenue this week', peso(rw), chg == null ? 'Bookings made this week' : (chg >= 0 ? '▲ ' : '▼ ') + Math.abs(chg) + '% vs last week', chg == null ? '' : chg >= 0 ? 'up' : 'down')}${kpi('Deposits to return', peso(deps), live.filter(b => R_IN.includes(b.status)).length + ' active booking' + (live.filter(b => R_IN.includes(b.status)).length === 1 ? '' : 's'))}</div>
-    <div class="hgrid"><div class="hmain"><div class="hsec"><h2>Today's handovers</h2>${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['vehicles', 'Vehicles'], ['stays', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" onclick="MP.rhf='${k}';rhHome()">${l}</button>`).join('')}</div>` : ''}</div>
-      <div class="lboard">${col('start', rhHas('stay') && rhHas('rental') ? 'Pickups & check-ins' : rhHas('stay') ? 'Check-ins' : 'Pickups', startToday)}${col('out', rhHas('stay') && !rhHas('rental') ? 'Checking out today' : 'Out now · due back today', outToday)}${col('back', rhHas('stay') && !rhHas('rental') ? 'Checked out · clean' : 'Returned · inspect & clean', back)}</div></div>
-      <div class="hside"><div class="acard"><h3>Booking requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(fmtD(rbDay(b.lines[0].start)))}${rhTime(b.lines[0].start) ? ' ' + rhTime(b.lines[0].start) : ''} → ${esc(fmtD(rbDay(b.lines[0].end)))}${rhTime(b.lines[0].end) ? ' ' + rhTime(b.lines[0].end) : ''} · #${esc(b.ref.split('-').pop())}</span>${bookFactsHtml(b)}${statusActions(b, actor())}<button class="btn ghost lcdet" data-det="${esc(b.ref)}">${ic('doc', 15)} View full details</button></div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
-        <div class="acard"><h3>Units right now</h3>${[['Available', avail, '#2a9d8f'], ['Rented / in-house', using, '#3567b0'], ['Cleaning / inspect', cleaning, '#c98a12'], ['Maintenance', maint, '#d0587e']].map(([l, n, c]) => `<div class="rubar"><span>${l}</span><i><em style="width:${n / totU * 100}%;background:${c}"></em></i><b>${n}</b></div>`).join('')}</div>
-        <div class="acard"><h3>Needs your attention</h3>${att.map(a => `<div class="hatt"><b class="${a[2]}">${a[0]}</b> · ${a[1]}</div>`).join('') || '<p class="meta">All clear.</p>'}</div></div></div>
-    ${overdue[0] ? `<div class="hsoldbar overbar"><b>${esc(overdue[0].lines[0].label)} is overdue</b> · due ${esc(rhTime(overdue[0].lines[0].end) || fmtD(rbDay(overdue[0].lines[0].end)))}. ${overdue[0].customer.phone ? `<a href="tel:${esc(overdue[0].customer.phone)}">Call ${esc(rhName(overdue[0]))}</a>` : ''}</div>` : ''}</div>`;
+    <section class="acard hatt2" aria-labelledby="rhAttH"><h2 id="rhAttH">Needs your attention${att.length ? ' · ' + att.length : ''}</h2>${UI.AttentionList(att, { empty: 'All clear. Overdue returns, new requests and IDs to check will show here as they come in.' })}</section>
+    ${UI.KpiRow(tiles)}
+    <div class="hgrid"><div class="hmain"><section class="acard" id="rhToday" aria-labelledby="rhTodayH"><div class="hsec2"><h2 id="rhTodayH">Today</h2>${rhHas('rental') && rhHas('stay') ? `<div class="seg" role="group" aria-label="Show">${[['all', 'All'], ['vehicles', 'Vehicles'], ['stays', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" aria-pressed="${f === k}" onclick="MP.rhf='${k}';rhHome()">${l}</button>`).join('')}</div>` : ''}</div>
+      ${UI.ScheduleList(sched, { empty: 'Nothing scheduled today. New pick-ups, check-ins and returns will appear here in time order.', collapsed: sched.length ? none : [] })}</section></div>
+      <div class="hside"><div class="acard" id="rhReqs"><h3>Booking requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(fmtD(rbDay(b.lines[0].start)))}${rhTime(b.lines[0].start) ? ' ' + rhTime(b.lines[0].start) : ''} → ${esc(fmtD(rbDay(b.lines[0].end)))}${rhTime(b.lines[0].end) ? ' ' + rhTime(b.lines[0].end) : ''} · #${esc(b.ref.split('-').pop())}</span>${bookFactsHtml(b)}${statusActions(b, actor())}<button class="btn ghost lcdet" data-det="${esc(b.ref)}">${ic('doc', 15)} View full details</button></div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
+        <div class="acard"><h3>Units right now</h3>${UI.StackBar([{ label: 'Available', n: avail, tone: 'ok' }, { label: rhHas('stay') && !rhHas('rental') ? 'Booked tonight' : 'Rented / in-house', n: using, tone: 'use' }, { label: 'To inspect or clean', n: cleaning, tone: 'clean' }, { label: 'Maintenance', n: maint, tone: 'off' }])}</div></div></div></div>`;
   wireCards($('#pbody')); goLiveCard();
 }
 
@@ -13862,26 +13913,30 @@ function rtHome() {
   const guests = today.reduce((n, s) => n + s.booked, 0), inNow = today.reduce((n, s) => n + s.inPax, 0);
   const wk = Array.from({ length: 7 }, (_, i) => rtAdd(td, i)), next7 = wk.reduce((n, d) => n + rtDay(d).reduce((m, s) => m + s.booked, 0), 0);
   const wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString()), lw0 = rtAdd(wk0, -7);
-  const rev = (a, b2) => Rules.r2(MP.bookings.filter(b => b.kind === 'tour' && Rules.confirmed(b) && Pricing.phDate(b.created) >= a && Pricing.phDate(b.created) < b2).reduce((t, b) => t + Rules.gross(b), 0));
-  const rw = rev(wk0, '9999'), rl = rev(lw0, wk0), chg = rl ? Math.round((rw - rl) / rl * 100) : null;
+  const tRows = o => Ledger.rows(MP.bookings.filter(b => b.kind === 'tour'), CAT, Object.assign({ bizId: MP.me.bizId, includeTest: true }, o));   /* the ledger: same gross as Reports */
+  const lwSame = rtAdd(td, -7), lwEnd = rtAdd(wk0, -1), weekRows = tRows({ from: wk0 }), rw = Ledger.sum(weekRows).gross, rl = Ledger.sum(tRows({ from: lw0, to: lwSame < lwEnd ? lwSame : lwEnd })).gross;
+  window._rtWeek = weekRows.filter(r => r.state === 'confirmed');
   const almost = wk.reduce((o, d) => o.concat(rtDay(d).filter(s => !s.closed && s.left > 0 && s.booked && s.left <= Math.max(2, Math.ceil(s.seats * 0.2)) && s.at > rtNow())), []).slice(0, 5);
-  const att = reqs.map(b => ['Request', `${esc(rhName(b))} asked for ${esc(b.lines[0].label)} on ${esc(fmtD(rbDay(b.lines[0].start)))}. Reply within 24 hours.`, ''])
-    .concat(wk.reduce((o, d) => o.concat(rtDay(d).filter(s => s.closed && s.note)), []).slice(0, 2).map(s => ['Closed', `${esc(s.t.name)} · ${esc(fmtD(s.date).replace(/, \d{4}$/, ''))} ${rtHm(s.time)}: ${esc(s.note)}`, 'warn']))
-    .concat(T.filter(t => t.state === 'draft' || t.state === 'review').map(t => ['Listing', `${esc(t.name)} is ${t.state === 'draft' ? 'a draft. Send it for approval when ready' : 'waiting for Tara Romblon approval'}.`, '']));
+  const att = (reqs.length ? [{ icon: 'bell', text: reqs.length + ' private tour request' + (reqs.length > 1 ? 's' : '') + ' waiting for your reply', meta: reqs.slice(0, 2).map(b => rhName(b) + ' · ' + b.lines[0].label + ' · ' + fmtD(rbDay(b.lines[0].start))).join('; ') + ' · reply within 24 hours', action: { label: 'Review', attrs: { onclick: "document.getElementById('rtReqs').scrollIntoView({behavior:'smooth'})" } } }] : [])
+    .concat(wk.reduce((o, d) => o.concat(rtDay(d).filter(s => s.closed && s.note)), []).slice(0, 2).map(s => ({ icon: 'cal', text: s.t.name + ' closed ' + fmtD(s.date).replace(/, \d{4}$/, '') + ' ' + rtHm(s.time), meta: s.note, action: { label: 'Schedule', attrs: { onclick: "MP.tab='schedule';render()" } } })))
+    .concat(almost.slice(0, 2).map(s => ({ icon: 'users', text: s.t.name + ': ' + s.left + ' spot' + (s.left === 1 ? '' : 's') + ' left', meta: new Date(s.date + 'T12:00:00+08:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }) + ', ' + rtHm(s.time) + ' · add seats or a departure if you can', action: { label: 'Open', attrs: { onclick: `MP.rtw='${s.date}';MP.rtSel='${s.t.id}|${s.date}|${s.time}';MP.tab='schedule';render()` } } })))
+    .concat(T.filter(t => t.state === 'draft' || t.state === 'review').map(t => ({ icon: 'edit', text: t.name + (t.state === 'draft' ? ' is a draft' : ' is waiting for approval'), meta: t.state === 'draft' ? 'Send it for approval when it is ready' : 'Tara Romblon reviews new listings', action: { label: 'Activities', attrs: { onclick: "MP.tab='units';render()" } } })));
   const kpi = (lab, val, sub, tone) => `<div class="hkpi"><span>${lab}</span><b>${val}</b>${sub ? `<small class="${tone || ''}">${sub}</small>` : ''}</div>`;
   const row = s => `<div class="rtdep ${s.phase === 'Completed' ? 'done' : ''}"><div class="rtdt"><b>${rtHm(s.time)}</b><span>${rtDur(s.t)}</span></div>
       <div class="rtdn"><b>${esc(s.t.name)}</b><span>${esc(s.t.location || s.t.town || '')}</span></div>
       <div class="rtdb"><div><span>${s.booked} / ${s.seats} booked</span><span>${s.inPax} in</span></div><i><em style="width:${Math.min(100, s.booked / s.seats * 100)}%"></em></i></div>
       <span class="hbadge ${RT_TONE[s.phase]}">${s.phase}</span><button class="btn ghost sm" onclick="rtOpenCk('${esc(s.t.id)}','${s.date}','${s.time}')">Manifest${s.bk.length ? ' · ' + s.bk.length : ''}</button></div>`;
   $('#pbody').innerHTML = `<div class="hubhome rthome"><div class="hubhead home"><div><h1>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${esc(String(MP.me.name || z.name).split(' ')[0])}</h1><p>${esc(new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }))} · ${today.length} departure${today.length === 1 ? '' : 's'} today</p></div>
-      <div class="hubact"><button class="btn ghost" onclick="MP.tab='schedule';render()">Edit availability</button><button class="btn" onclick="MP.tab='bookings';render()">${ic('receipt', 16)} Bookings</button></div></div>
-    <div class="hkpis">${kpi('Guests today', guests, inNow + ' checked in so far', 'up')}${kpi('Departures today', today.length, today.filter(s => s.phase === 'On tour').length + ' on tour now')}${kpi('Booked next 7 days', next7, 'guests')}
-      ${kpi('Revenue this week', peso(rw), chg == null ? 'Bookings made this week' : (chg >= 0 ? '▲ ' : '▼ ') + Math.abs(chg) + '% vs last week', chg == null ? '' : chg >= 0 ? 'up' : 'down')}${kpi('Requests', reqs.length, reqs.length ? 'Reply within 24 hours' : 'All answered', reqs.length ? 'down' : 'up')}</div>
+      <div class="hubact"><button class="btn ghost" onclick="MP.tab='schedule';render()">Edit availability</button><button class="btn ghost" onclick="MP.tab='bookings';render()">${ic('receipt', 16)} Bookings</button></div></div>
+    <section class="acard hatt2" aria-labelledby="rtAttH"><h2 id="rtAttH">Needs your attention${att.length ? ' · ' + att.length : ''}</h2>${UI.AttentionList(att, { empty: 'All clear. Tour requests, closed departures and nearly full tours will show here.' })}</section>
+    ${UI.KpiRow([{ label: 'Guests today', value: String(guests), context: inNow + ' checked in so far' }, { label: 'Departures today', value: String(today.length), context: today.filter(s => s.phase === 'On tour').length + ' on tour now' },
+      { label: 'Booked next 7 days', value: String(next7), context: 'guests' },
+      { label: 'Revenue this week', value: peso(rw), money: true, context: 'Since ' + FIN.day(wk0) + ' · ' + window._rtWeek.length + ' booking' + (window._rtWeek.length === 1 ? '' : 's'), trend: UI.trend(rw, rl, 'vs same days last week'), attrs: { 'data-finkey': 'gross', 'data-finrows': '_rtWeek', 'data-fintitle': 'Revenue this week' } }])}
     <div class="hgrid"><div class="hmain"><div class="acard"><div class="hsec"><h2>Today's departures</h2><button class="link" onclick="MP.tab='schedule';render()">Full schedule</button></div>
         ${today.length ? today.map(row).join('') : `<p class="meta">No departures today.${T.length ? '' : ' Add your first activity in Activities &amp; tickets.'}</p>`}</div></div>
-      <div class="hside">${rtConfirmCard(live)}<div class="acard"><h3>Private tour requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(rhName(b))} · ${esc(fmtD(rbDay(b.lines[0].start)))}${rhTime(b.lines[0].start) ? ', ' + rhTime(b.lines[0].start) : ''}</span>${statusActions(b, actor())}</div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
+      <div class="hside">${rtConfirmCard(live)}<div class="acard" id="rtReqs"><h3>Private tour requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(rhName(b))} · ${esc(fmtD(rbDay(b.lines[0].start)))}${rhTime(b.lines[0].start) ? ', ' + rhTime(b.lines[0].start) : ''}</span>${statusActions(b, actor())}</div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
         <div class="acard"><h3>Almost full this week</h3>${almost.map(s => `<button class="rtalm" onclick="MP.rtw='${s.date}';MP.rtSel='${esc(s.t.id)}|${s.date}|${s.time}';MP.tab='schedule';render()"><span><b>${esc(s.t.name)}</b><small>${esc(new Date(s.date + 'T12:00:00+08:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }))}, ${rtHm(s.time)}</small></span><em>${s.left} spot${s.left === 1 ? '' : 's'} left</em></button>`).join('') || '<p class="meta">Plenty of space on every departure.</p>'}</div>
-        <div class="acard"><h3>Needs your attention</h3>${att.map(a => `<div class="hatt"><b class="${a[2]}">${a[0]}</b> · ${a[1]}</div>`).join('') || '<p class="meta">All clear.</p>'}</div></div></div></div>`;
+</div></div></div>`;
   wireCards($('#pbody')); rtConfirmWire();
 }
 /* pay first, you confirm: paid bookings of packages confirmed within 24 / 48 hours, with the deadline */

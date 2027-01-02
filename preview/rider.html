@@ -2189,6 +2189,19 @@ body.cgal{background:var(--sand);margin:0}.cg{max-width:1200px;margin:0 auto;pad
 .dt .finamt,.finamt{min-height:44px;display:inline-flex;align-items:center;justify-content:flex-end}
 .prt-ck{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}
 
+.sl-title{font-weight:700;font-size:15px;color:var(--ink);text-align:left;padding:0;min-height:32px}.sl-title:hover{color:var(--sunset-700);text-decoration:underline}
+.sb-bar{display:flex;height:16px;border-radius:999px;overflow:hidden;background:var(--line);gap:2px}.sb-bar i{display:block;height:100%}
+.sb-leg{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.sb-leg li{display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center;color:var(--ink)}.sb-leg li i{width:12px;height:12px;border-radius:3px}.sb-leg b{font-variant-numeric:tabular-nums}
+.sb-ok{background:var(--success-700)}.sb-use{background:var(--navy-700)}.sb-clean{background:var(--sunset-500)}.sb-off{background:var(--muted)}
+.hubhome .kt-row{margin:4px 0 14px}.hubhome .hsec2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px}.hubhome .hsec2 h2{margin:0;font-size:18px}
+.hubhome .hatt2{margin-bottom:14px}.hubhome .hatt2 h2{font-size:18px;margin:0 0 6px}
+.sl-extra{margin-top:6px}.sl-extra .btn{min-height:44px}
+.sl-i{align-items:start}.sl-time{padding-top:2px}.sl-a{align-self:center}.sl-chip.overdue{background:#FBE9E7;color:var(--danger-600)}
+.sl-i{grid-template-columns:84px 1fr auto}@media(max-width:560px){.sl-i{grid-template-columns:72px 1fr}}
+.hubhome .lcol:not(:first-child) .btn:not(.ghost):not(.warnbtn){background:var(--card);border:1.5px solid var(--line);box-shadow:none;color:var(--navy-700)}   /* Home: one primary action (the New column); later steps outlined */
+.hubhome .hnew ~ .hgrid .lcol .btn:not(.ghost):not(.warnbtn){background:var(--card);border:1.5px solid var(--line);box-shadow:none;color:var(--navy-700)}   /* the new-order card above holds the one primary action */
+.rtdep.done{opacity:1;background:var(--sand)}.rtdep.done .rtdt span,.rtdep.done .rtdn span{color:var(--muted)}   /* done departures: tinted, not faded (contrast)*/
+
 </style>
 </head>
 <body class="portal">
@@ -3458,7 +3471,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102075735';
+var BUILD_ID = '20270102083050';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -8598,7 +8611,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270102075735';
+const APP_BUILD = '20270102083050';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
