@@ -1,6 +1,6 @@
 # Finance dashboards: one ledger, then the redesign
 
-Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) is live** (build 20270102083050). **Phase 3B (admin Overview) is live** (build 20270102092927). **Phase 3C (Earnings & payouts) done** on branch `draft/finance-earnings`, not deployed.
+Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) is live** (build 20270102083050). **Phase 3B (admin Overview) is live** (build 20270102092927). **Phase 3C (Earnings & payouts)** and **Phase 3D (Payouts & commission)** done on branch `draft/finance-payouts` (which includes 3C), not deployed.
 
 ## Phase 1 changelog: data and logic fixes
 
@@ -79,6 +79,38 @@ All in `src/components.js`, in the merchant and admin bundles. They're not yet p
   - the payout run actions.
 - axe WCAG 2.2 AA on the gallery: 0 violations at both widths. The existing 18 app screens: still 0.
 - Result: 26 of 26 suites pass.
+
+## Phase 3D changelog: admin Payouts & commission
+
+The admin completes a payout run on one screen.
+
+- **Payout run · [today]:** one row per payee, merchants and riders together, from the same ledger as the merchant's Earnings.
+  - Each row shows transactions, sales after discounts, fees, cash they already hold, the amount (which adds up), and where to send it.
+  - Statuses: Due; On hold (Super Admin hold with its reason, or a payout account change waiting out its 24 hours); No payout account; Failed (the last HitPay transfer failed, with HitPay's reason); To collect (cash they kept is more than they are owed).
+  - Payees sharing one account are flagged "Shared account: check before paying".
+  - The cut-off is stated ("Includes transactions due up to yesterday, [date], 11:59 PM. Bookings finished today go in tomorrow's run.") and the run total is printed.
+  - Per row: **Mark paid** (reference required), **Hold** (reason required, saved on the server, blocks payment until released), **Release hold**, **View** (the existing one-payee panel with transaction selection, adjustments and HitPay).
+  - Bulk: **Select all** ticks only payees that are due with an amount, with a running total. **Export HitPay bulk file** and **Mark selected paid** record one payout per payee with the batch reference.
+- **HitPay bulk file:** one line per ticked payee with the full account number, plus a total line. The columns are a placeholder in one constant (`HITPAY_BULK_COLS`) until we have your HitPay template.
+- **Commission:** each merchant's current fee rule, confirmed bookings, fees this month and fees on cash still to collect, with a total, from the ledger.
+- **Payout history:** each merchant payout has the same PDF statement the merchant gets.
+- **Removed:** the "Waiting for you" queue (it's on the Overview), the "Merchant payouts due today" card and the rider notice (replaced by the run table). Before, the page had seven orange Review buttons; now "Mark selected paid" is the only primary action.
+- **Security:** when the Super Admin changes a merchant's or rider's payout account, the payee is notified and emailed with the last 4 digits of the old and new accounts.
+- **Tests:**
+  - new `tests/payouts_test.js`:
+    - every row adds up and equals the merchant's "due now";
+    - the total and cut-off are printed;
+    - flags, and which rows can be ticked;
+    - the HitPay file;
+    - hold with reason, refused on the server, release;
+    - Mark paid, one and in bulk;
+    - the statement;
+    - View;
+    - commission from the ledger;
+    - the payee is told about an admin account change;
+  - `api_test`: a hold needs a reason, blocks payouts, and can be released;
+  - axe WCAG 2.2 AA on the run and the hold sheet at 360 and 1280 px: 0 violations;
+  - result: 30 of 30 suites pass.
 
 ## Phase 3C changelog: Earnings & payouts
 

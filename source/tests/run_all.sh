@@ -26,6 +26,7 @@ run components node tests/components_test.js
 run home       node tests/home_test.js
 run overview   node tests/overview_test.js
 run earnings   node tests/earnings_test.js
+run payouts    node tests/payouts_test.js
 run portals    node tests/portals_test.js
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=${NODE_EXTRA_CA_CERTS:-/root/.ccr/ca-bundle.crt} node tests/prodbuild/serve.js > /tmp/tr_serve.log 2>&1 & SRV=$!; sleep 1.5
 run prodbuild  node tests/prodbuild/prodbuild_test.js

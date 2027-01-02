@@ -3010,6 +3010,9 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const L2 = await ok('mLedger', { token: tk }); assert(L2.account.verified && L2.payouts.some(p => p.id === po.payout.id), 'a payout that goes through marks the account verified');
     const S = await ok('mStatement', { token: tk, id: po.payout.id }); assert(S.payout.net === 100 && S.payout.account.masked === '••0002' && Math.abs(S.waterfall.total + S.payout.adjustment - S.payout.net) < 0.01 && S.business.name, 'the statement shows the account (masked), and its lines add up to the amount paid');
     await fails('mStatement', { token: tk, id: 'PO-NOT-MINE' }, /not found/);
+    await fails('adminPayHold', { token: admin, party }, /reason/);
+    await ok('adminPayHold', { token: admin, party, reason: 'EXAMPLE check the account' }); await fails('adminPayout', { token: admin, party, refs: [], adjustment: 10, method: 'Maya', reference: 'X' }, /Release the hold/);
+    await ok('adminPayHold', { token: admin, party, release: true }); assert(!(await ok('adminData', { token: admin })).payholds[party], 'a Super Admin hold needs a reason, blocks payouts, and can be released');
     setPay(P0); }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

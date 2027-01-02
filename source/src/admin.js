@@ -468,10 +468,56 @@ function outstanding() {
   return CAT.businesses.map(z => 'biz:' + z.id).concat(riderList().map(r => 'rider:' + r.email)).map(p => { const l = payable(p), biz = p.startsWith('biz:'); return { p, n: l.length, net: Rules.r2(l.reduce((t, x) => t + (biz ? x.L.bizNet : x.L.riderNet), 0)) }; });
 }
 function dlMerchDue() { const r = window._mdue; if (!r) return; downloadCSV('merchant-payouts-' + r.today + '.csv', [['Business', 'Amount (PHP)', 'Bank / e-wallet', 'Account name', 'Account number', 'Transactions', 'Completed from', 'Completed to', 'References'], ...r.due.filter(x => x.net > 0).map(x => [x.name, x.net.toFixed(2), x.bank.bank, x.bank.accountName, x.bank.accountNo, x.n, x.from, x.to, x.refs.join(' ')])]); }
+/* ---- the payout run: one row per payee (merchants from the ledger, riders from their deliveries), what to send and where ---- */
+const HITPAY_BULK_COLS = ['Beneficiary name', 'Bank or e-wallet', 'Account number', 'Amount (PHP)', 'Reference', 'Remarks'];   /* match these to your HitPay bulk payout template */
+function payRun() {
+  const pay = AD.data.payees || {}, H = AD.data.payholds || {}, st = ST(), tr = AD.hpTr || [], rows = [];
+  const acct = p => { const b = pay[p] || {}, no = String(b.accountNo || '').replace(/[^0-9A-Za-z]/g, ''); return { method: b.bank || '', number: no, masked: no ? '••' + no.slice(-4) : '', name: b.accountName || '', full: b }; };
+  const hold = (p, b) => { if (H[p]) return 'Held: ' + H[p].reason; const n = b.pending; if (n && n.confirmedAt && n.effectiveAt > new Date().toISOString()) return 'New account takes effect ' + FIN.when(n.effectiveAt); return ''; };
+  const failed = p => { const t = tr.filter(x => x.party === p).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]; return t && ['failed', 'canceled'].includes(t.status) ? (t.failure || 'HitPay transfer ' + t.status) : ''; };
+  CAT.businesses.filter(z => !Ledger.isTest(z)).forEach(z => { const p = 'biz:' + z.id, d = admDue(z.id); if (!d.length) return; const S = Ledger.sum(d), a = acct(p);
+    const sales = Rules.r2(S.gross - S.discountMerchant - S.storeDelivery), amount = S.payout, h = hold(p, a.full), f = failed(p);
+    rows.push({ id: p, party: p, name: z.name, type: 'Merchant', n: d.length, gross: sales, fee: Rules.r2(S.fee), cash: Rules.r2(S.merchantCollected), amount, refs: d.map(x => x.ref), sendTo: a,
+      status: amount < 0 ? 'To collect' : h || !a.number ? 'On hold' : f ? 'Failed' : 'Due', note: amount < 0 ? 'Cash they kept is more than they are owed' : h || (!a.number ? 'No payout account' : f) }); });
+  riderList().forEach(r => { const p = 'rider:' + r.email, L = payable(p); if (!L.length) return; const a = acct(p), sum = k => Rules.r2(L.reduce((t, x) => t + x.L[k], 0)), amount = sum('riderNet'), h = hold(p, a.full), f = failed(p);
+    rows.push({ id: p, party: p, name: r.name || r.email, type: 'Rider', n: L.length, gross: sum('riderShare'), fee: 0, cash: sum('riderCash'), amount, refs: L.map(x => x.b.ref), sendTo: a,
+      status: amount < 0 ? 'To collect' : h || !a.number ? 'On hold' : f ? 'Failed' : 'Due', note: amount < 0 ? 'COD cash they kept is more than they earned' : h || (!a.number ? 'No payout account' : f) }); });
+  const prevSel = (AD.run && AD.run.rows || []).reduce((o, r) => (o[r.id] = r.selected, o), {});
+  rows.forEach(r => { r.selected = !!prevSel[r.id] && r.status === 'Due' && r.amount > 0; });
+  const y = DRB.add(Pricing.phDate(), -1);
+  return AD.run = { rows, labels: { gross: 'Sales', fee: 'Fees', cash: 'Cash they hold' }, cutoff: 'Includes transactions due up to yesterday, ' + FIN.day(y) + ', 11:59 PM. Bookings finished today go in tomorrow\'s run.' };
+}
+async function runPay(ids, reference) {   /* Mark paid: one payout per payee, all their due transactions, with the reference */
+  const done = [], bad = [];
+  for (const id of ids) { const r = AD.run.rows.find(x => x.id === id); if (!r) continue;
+    try { const x = await api('adminPayout', { token: ADM.token, party: r.party, refs: r.refs, method: r.sendTo.method || 'Bank transfer', reference, note: 'Payout run ' + Pricing.phDate() }); done.push(x.payout.id); } catch (e) { bad.push(r.name + ': ' + e.message); } }
+  await reload(true); vPayouts(); if (bad.length) openSheet(`<div class="sbody"><h2>${done.length} recorded, ${bad.length} not</h2>${bad.map(b => `<p class="err">${esc(b)}</p>`).join('')}<button class="btn ghost mt" onclick="closeSheet()">Close</button></div>`); else toast(done.length + ' payout' + (done.length === 1 ? '' : 's') + ' recorded');
+}
+function runHitpayCsv(ids) {
+  const rows = AD.run.rows.filter(r => ids.includes(r.id)), run = 'RUN-' + Pricing.phDate().replace(/-/g, '');
+  downloadCSV('hitpay-bulk-' + Pricing.phDate() + '.csv', [HITPAY_BULK_COLS, ...rows.map(r => [r.sendTo.name, r.sendTo.method, r.sendTo.number, r.amount.toFixed(2), run + '-' + r.party.replace(/[^a-z0-9]/gi, '').slice(0, 20).toUpperCase(), r.name + ' · ' + r.n + ' transaction' + (r.n === 1 ? '' : 's')]), ['Total', '', '', Rules.r2(rows.reduce((t, r) => t + r.amount, 0)).toFixed(2), '', rows.length + ' payees']]);
+  toast('After HitPay pays them, tap Mark selected paid with the batch reference');
+}
+/* the same statement the merchant gets (finance_ui.js), built from the admin's ledger */
+function adminStatement(id) {
+  const po = (AD.data.payouts || []).find(x => x.id === id); if (!po) return toast('Payout not found');
+  const rows = Ledger.rows(AD.data.bookings.filter(b => (po.refs || []).includes(b.ref)), CAT, { includeTest: true }), no = String((po.bank || {}).accountNo || '').replace(/[^0-9A-Za-z]/g, '');
+  FIN.statement({ payout: { id: po.id, at: po.at, net: po.net, adjustment: po.adjustment || 0, adjustmentNote: po.adjustmentNote || '', method: po.method || '', reference: po.reference || '', status: po.failed ? 'Failed' : 'Sent', account: { bank: (po.bank || {}).bank || '', name: (po.bank || {}).accountName || '', masked: no ? '••' + no.slice(-4) : '' } },
+    rows, waterfall: Ledger.waterfall(rows), business: { id: po.party.slice(4), name: bizName(po.party.slice(4)) }, legal: ST().legal || {}, platform: (CAT.business && CAT.business.name) || 'Tara Romblon' });
+}
 function vPayouts() {
   const po = AD.po, pay = AD.data.payees || {}, out = outstanding(), biz = po.party.startsWith('biz:');
   const opt = p => { const o = out.find(x => x.p === p) || { n: 0, net: 0 }; return `<option value="${esc(p)}" ${po.party === p ? 'selected' : ''}>${esc(partyName(p))}${o.n ? ' · ' + o.n + ' to settle (' + (o.net >= 0 ? peso(o.net) : '-' + peso(-o.net)) + ')' : ''}</option>`; };
-  let h = `<div class="acard" id="poQueue"><h3><span class="hl">${ic('clock')} Waiting for you</span>${queueTotal() ? `<span class="schip wait">${queueTotal()}</span>` : ''}</h3>${queueHtml()}</div><div id="merchDue"></div><div id="ridersDue"></div><div class="acard"><div class="field"><label>Business or rider</label><select id="poP"><option value="">Choose…</option><optgroup label="Businesses">${CAT.businesses.map(z => opt('biz:' + z.id)).join('')}</optgroup><optgroup label="Riders">${riderList().map(r => opt('rider:' + r.email)).join('')}</optgroup></select></div>
+  const run = payRun(), dueR = run.rows.filter(r => r.status === 'Due'), dueT = Rules.r2(dueR.reduce((t, r) => t + r.amount, 0));
+  const m0 = Pricing.phDate().slice(0, 8) + '01', monthRows = admLedger({ from: m0 });
+  AD.comm = AD.comm || { sort: { key: 'fees', dir: 'desc' } };
+  Object.assign(AD.comm, { empty: 'No merchants yet.', cols: [{ key: 'name', label: 'Merchant' }, { key: 'rule', label: 'Current fee rule', sort: false }, { key: 'n', label: 'Confirmed this month', num: true }, { key: 'fees', label: 'Fees this month', num: true, fmt: v => esc(peso(v)) }, { key: 'cashFees', label: 'Fees on cash, to collect', num: true, fmt: v => esc(peso(v)) }],
+    rows: CAT.businesses.filter(z => !Ledger.isTest(z) && (z.active !== false || monthRows.some(x => x.bizId === z.id))).map(z => { const S = Ledger.sum(monthRows.filter(x => x.bizId === z.id)); return { name: z.name, rule: Ledger.ruleText(z.platformFee), n: S.n, fees: Rules.r2(S.fee), cashFees: Rules.r2(S.feeOnCash) }; }) });
+  AD.comm.total = { n: AD.comm.rows.reduce((t, x) => t + x.n, 0), fees: Rules.r2(AD.comm.rows.reduce((t, x) => t + x.fees, 0)), cashFees: Rules.r2(AD.comm.rows.reduce((t, x) => t + x.cashFees, 0)) };
+  let h = `<section class="acard" aria-labelledby="runH"><div class="hsec2"><h2 id="runH">Payout run · ${esc(FIN.day(Pricing.phDate()))}</h2><span class="prt-sum">${dueR.length} payee${dueR.length === 1 ? '' : 's'} due · ${esc(peso(dueT))}</span></div>
+      ${UI.PayoutRunTable(run, 'runT')}<p class="hint mt">Mark paid needs the HitPay or bank reference. Hold keeps a payee out of this run until you release it. View opens their transactions, adjustments and HitPay transfer.</p></section>
+    <section class="acard" aria-labelledby="commH"><h2 id="commH">Commission</h2><p class="hint">Fees this month (${esc(FIN.range(m0, Pricing.phDate()))}), from the ledger. Change a merchant's rule in Merchants; new bookings use it, earlier ones keep theirs.</p>${UI.DataTable(AD.comm, 'commT')}</section>
+    <div class="acard" id="poOne"><div class="field"><label for="poP">Pay or collect from one business or rider</label><select id="poP"><option value="">Choose…</option><optgroup label="Businesses">${CAT.businesses.map(z => opt('biz:' + z.id)).join('')}</optgroup><optgroup label="Riders">${riderList().map(r => opt('rider:' + r.email)).join('')}</optgroup></select></div>
     <p class="hint">Net payout = non-cash payments Tara Romblon collected for them (HitPay and transfers${ST().codCashTo === 'tara' ? ', plus COD cash riders remitted to Tara' : ''}) − platform fees − cash they collected and kept. A negative amount is cash they should remit to Tara Romblon. Businesses are settled once a transaction is Completed; riders once delivered.</p></div>`;
   if (po.party) {
     const b = pay[po.party] || {}, list = payable(po.party), sel = list.filter(x => po.sel[x.b.ref] !== false);
@@ -501,21 +547,28 @@ function vPayouts() {
   h += `<div class="acard" id="hpTr"><h3>${ic('wallet')} HitPay transfers <button class="btn ghost sm" id="hpRef" style="margin-left:auto">Refresh</button></h3><div id="hpTrList" class="meta">Loading…</div></div>`;
   const hist = (AD.data.payouts || []).slice().sort((a, b) => b.at.localeCompare(a.at));
   h += `<div class="acard"><h3>Payout history <span class="hint">${hist.length}</span></h3><div class="tscroll"><table class="btable"><tr><th>Ref</th><th>Date</th><th>To / from</th><th>Transactions</th><th>Net</th><th>Account</th><th>Method</th></tr>
-    ${hist.map(x => `<tr><td>${esc(x.id)}<br><span class="hint">${x.refs.map(refLink).join(' ')}</span></td><td>${dOnly(x.at)}</td><td>${esc(x.name)}</td><td>${x.refs.length}</td><td class="${x.net < 0 ? 'neg' : ''}"><b>${x.net < 0 ? '-' + peso(-x.net) : peso(x.net)}</b></td><td>${x.bank && x.bank.accountNo ? esc(x.bank.bank + ' ' + x.bank.accountNo) : '-'}</td><td>${esc(x.method || '')}${x.reference ? '<br><span class="hint">' + esc(x.reference) + '</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="7">No payouts recorded yet.</td></tr>'}</table></div>
+    ${hist.map(x => `<tr><td>${esc(x.id)}<br><span class="hint">${x.refs.map(refLink).join(' ')}</span></td><td>${dOnly(x.at)}</td><td>${esc(x.name)}</td><td>${x.refs.length}</td><td class="${x.net < 0 ? 'neg' : ''}"><b>${x.net < 0 ? '-' + peso(-x.net) : peso(x.net)}</b></td><td>${x.bank && x.bank.accountNo ? esc(x.bank.bank + ' ' + x.bank.accountNo) : '-'}</td><td>${esc(x.method || '')}${x.reference ? '<br><span class="hint">' + esc(x.reference) + '</span>' : ''}${x.party.startsWith('biz:') ? `<br><button type="button" class="btn ghost sm" data-astmt="${esc(x.id)}">${ic('doc', 14)} PDF statement</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">No payouts recorded yet.</td></tr>'}</table></div>
     <div class="rowbtns mt"><button class="btn ghost sm" id="poDl">Download payout history CSV</button><button class="btn ghost sm" id="poOut">Download outstanding balances CSV</button></div></div>`;
   P(h);
-  const hpList = refresh => api('adminHitpayTransfers', { token: ADM.token, refresh }).then(r => { const el = $('#hpTrList'); if (!el) return; const T = r.transfers;
+  const hpList = refresh => api('adminHitpayTransfers', { token: ADM.token, refresh }).then(r => { const T = r.transfers, first = !AD.hpTr; AD.hpTr = T;
+    if (first && T.some(t => ['failed', 'canceled'].includes(t.status))) return vPayouts();   /* the run table shows failed transfers */
+    const el = $('#hpTrList'); if (!el) return;
     const chip = t => t.status === 'paid' ? '<span class="schip done">Paid' + (t.payoutId ? ' · recorded' : '') + '</span>' : ['failed', 'canceled'].includes(t.status) ? `<span class="schip bad">${t.status === 'failed' ? 'Failed' : 'Cancelled'}</span>` : '<span class="schip wait">In progress</span>';
     el.innerHTML = T.length ? `<div class="tscroll"><table class="btable"><tr><th>Ref</th><th>Date</th><th>To</th><th>Amount</th><th>Account</th><th>Status</th></tr>${T.map(t => `<tr><td>${esc(t.id)}<br><span class="hint">${t.refs.length} transaction(s)</span></td><td>${dOnly(t.at)}</td><td>${esc(t.name)}</td><td><b>${peso(t.amount)}</b>${t.fee && t.fee.amount ? `<br><span class="hint">fee ${peso(t.fee.amount)}</span>` : ''}</td><td>${esc(t.bank)}</td><td>${chip(t)}${t.failure ? `<br><span class="hint">${esc(t.failure)}</span>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="meta">No HitPay transfers yet. Choose a business or rider above and tap Send with HitPay.</p>';
     if (refresh && T.some(t => t.payoutId && !(AD.data.payouts || []).some(x => x.id === t.payoutId))) reload(true).then(() => vPayouts()); }).catch(x => { if ($('#hpTrList')) $('#hpTrList').innerHTML = `<div class="err">${esc(x.message)}</div>`; });
   hpList(false); if ($('#hpRef')) $('#hpRef').onclick = () => { $('#hpTrList').innerHTML = 'Checking with HitPay…'; hpList(true); };
   if ($('#poHp')) $('#poHp').onclick = () => { keep(); hitpaySheet(po.party, payable(po.party).filter(x => AD.po.sel[x.b.ref] !== false).map(x => x.b.ref), pay[po.party] || {}); };
-  api('merchantsDue', { token: ADM.token }).then(r => { window._mdue = r; const el = $('#merchDue'), pos = r.due.filter(x => x.net > 0), neg = r.due.filter(x => x.net < 0); if (!el || !r.due.length) return;
-    el.innerHTML = `<div class="acard duecard"><h3>${ic('wallet')} Merchant payouts due today <span class="hint">earnings up to yesterday, paid the next day</span></h3>
-      ${pos.length ? `<table class="btable"><tr><th>Business</th><th>Transactions</th><th>Amount</th><th>Send to</th></tr>${pos.map(x => `<tr><td><button class="link" onclick="AD.po.party='biz:${esc(x.bizId)}';AD.po.sel={};vPayouts()">${esc(x.name)}</button></td><td>${x.n}</td><td><b>${peso(x.net)}</b></td><td>${x.bank.bank ? esc(x.bank.bank + ' · ' + x.bank.accountNo + ' · ' + x.bank.accountName) : '<span class="warnc">No payout account saved</span>'}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td></td><td>${peso(pos.reduce((t, x) => t + x.net, 0))}</td><td></td></tr></table>` : ''}
-      ${neg.length ? `<p class="hint mt">To collect from: ${neg.map(x => esc(x.name) + ' ' + peso(-x.net)).join(' · ')} (cash they kept is more than what they are owed).</p>` : ''}
-      <div class="rowbtns mt"><button class="btn sm" onclick="dlMerchDue()">${ic('doc', 14)} Download payout CSV</button><span class="hint">Pay each merchant (HitPay bulk payout or your bank), then record it below: choose the business and tap Record payout.</span></div></div>`; }).catch(() => {});
-  api('ridersDue', { token: ADM.token }).then(r => { const el = $('#ridersDue'); if (!el || !r.due.length) return; el.innerHTML = `<div class="warn" style="margin-bottom:12px"><b>Rider settlements due</b> (riders keep COD cash; earnings minus cash held are settled every ${+(ST().riderPayoutDays) || 3} days): ${r.due.map(x => `<button class="link" onclick="AD.po.party='rider:${esc(x.email)}';AD.po.sel={};vPayouts()">${esc(x.name)} ${x.net < 0 ? 'owes ' + peso(-x.net) : peso(x.net)}</button>`).join(' · ')}</div>`; }).catch(() => {});
+  UI.wirePayoutRunTable('runT', AD.run, async (act, ids, v) => {
+    if (act === 'view') { const r = AD.run.rows.find(x => x.id === ids[0]); AD.po = { party: r.party, sel: {}, adj: '', adjNote: '', method: r.sendTo.method || 'Bank transfer', reference: '', note: '' }; vPayouts(); setTimeout(() => { const e = $('#poOne'); if (e) e.scrollIntoView({ behavior: 'smooth' }); }, 60); return; }
+    if (act === 'hitpay') return runHitpayCsv(ids);
+    if (act === 'hold') { try { await api('adminPayHold', { token: ADM.token, party: ids[0], reason: v }); await reload(true); vPayouts(); toast('Held'); } catch (x) { toast(x.message); } return; }
+    if (act === 'paid') { loading(true, 'Recording…'); try { await runPay(ids, v); } finally { loading(false); } }
+  }, () => vPayouts());   /* payRun() keeps what is ticked */
+  UI.wireDataTable('commT', AD.comm, () => vPayouts());
+  AD.run.rows.filter(r => (AD.data.payholds || {})[r.party]).forEach(r => { const v = document.querySelector(`#runT [data-pract="view"][data-prid="${CSS.escape(r.id)}"]`); if (!v) return;
+    v.insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost sm" data-prrel="${esc(r.id)}">Release hold</button>`); });
+  document.querySelectorAll('[data-prrel]').forEach(b => b.onclick = async () => { try { await api('adminPayHold', { token: ADM.token, party: b.dataset.prrel, release: true }); await reload(true); vPayouts(); toast('Hold released'); } catch (x) { toast(x.message); } });
+  document.querySelectorAll('[data-astmt]').forEach(b => b.onclick = () => adminStatement(b.dataset.astmt));
   $('#poP').onchange = e => { AD.po = { party: e.target.value, sel: {}, adj: '', adjNote: '', method: 'Bank transfer', reference: '', note: '' }; vPayouts(); };
   const keep = () => { if (!$('#poAdj')) return; Object.assign(AD.po, { adj: $('#poAdj').value, adjNote: $('#poAdjN').value, method: $('#poM').value, reference: $('#poR').value, note: $('#poN').value }); };
   document.querySelectorAll('[data-po]').forEach(c => c.onchange = () => { keep(); AD.po.sel[c.dataset.po] = c.checked; vPayouts(); });

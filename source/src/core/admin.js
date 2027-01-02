@@ -121,7 +121,7 @@
   A.adminData = async function (p) {
     await auth(p.token, 'super');
     return { bookings: (await allBookings()).map(function (b) { return strip(b, true); }), customers: (await env.db.all(T.cust)).filter(function (c) { return !custGone(c); }).map(pubCust), applications: (await env.db.all(T.app)).map(function (a) { var c = clone(a); delete c.pw; return c; }), staff: staffRows(await staffAll()),
-      threads: await env.db.all(T.thr), events: await env.db.tail(T.ev, 100), payees: await payees(), payouts: await env.db.all(T.pay), discounts: await discounts() };
+      threads: await env.db.all(T.thr), events: await env.db.tail(T.ev, 100), payees: await payees(), payouts: await env.db.all(T.pay), discounts: await discounts(), payholds: await payHolds() };
   };
   A.adminUpdate = async function (p) {
     await auth(p.token, 'super'); var b = await getB(p.ref), f = p.fields || {};
@@ -236,9 +236,13 @@
     await env.db.kvPut('discounts', list); return { discounts: list };
   };
   A.adminSavePayee = async function (p) {
-    await auth(p.token, 'super'); var party = String(p.party || '');
+    var who = await auth(p.token, 'super'), party = String(p.party || '');
     if (!/^(biz|rider):.+/.test(party)) err('Choose a business or rider.');
-    return { payee: await savePayee(party, p.bank) };
+    var old = (await payees())[party] || {}, saved = await savePayee(party, p.bank), l4 = function (x) { return String(x || '').replace(/[^0-9A-Za-z]/g, '').slice(-4); };
+    if (old.accountNo && (l4(old.accountNo) !== l4(saved.accountNo) || old.bank !== saved.bank)) {   /* the payee always hears when their payout account is changed for them */
+      var cat = await catalog(), isB = party.indexOf('biz:') === 0, aud = isB ? 'biz:' + party.slice(4) : 'rider:' + party.slice(6), app = (cat.business && cat.business.name) || 'Tara Romblon';
+      await event('payout', app + ' updated your payout account to ' + saved.bank + ' ending ' + l4(saved.accountNo) + '.', [aud, 'super'], '', isB ? party.slice(4) : '', [aud], 'Your payout account was updated', app + ' changed where your payouts go: from ' + old.bank + ' ending ' + l4(old.accountNo) + ' to ' + saved.bank + ' ending ' + l4(saved.accountNo) + '. If you did not ask for this, reply to this email right away.', who.email); }
+    return { payee: saved };
   };
   /* Approve a business (creates it, its listings and its Merchant Admin) or a rider application */
   /* the listings a merchant entered in the onboarding wizard become their first (hidden until they go live) listings */
@@ -403,6 +407,16 @@
     var who = await auth(p.token, 'super'), lock = await hpLocked(p.refs || [], String(p.party || '')); if (lock) err(lock + ' is in a HitPay transfer that is still in progress. Wait for it to finish (Payouts → HitPay transfers).');
     return await recordPayout(who, p);
   };
+  /* the Super Admin can hold a payee out of the payout run, with a reason; the hold blocks paying them until it is released */
+  async function payHolds() { return (await env.db.kvGet('payholds')) || {}; }
+  A.adminPayHold = async function (p) {
+    var who = await auth(p.token, 'super'), party = String(p.party || ''); if (!/^(biz|rider):.+/.test(party)) err('Choose a business or rider.');
+    var H = await payHolds(), cat = await catalog(), nm = party.indexOf('biz:') === 0 ? bizName(cat, party.slice(4)) : party.slice(6);
+    if (p.release) { if (H[party]) { delete H[party]; await env.db.kvPut('payholds', H); await event('payout', 'Payout hold released for ' + nm + '.', ['super'], '', '', [], '', '', who.email); } return { holds: H }; }
+    var reason = str(p.reason, 200); if (!reason) err('Enter the reason for the hold.');
+    H[party] = { reason: reason, at: now(), by: who.email }; await env.db.kvPut('payholds', H);
+    await event('payout', 'Payout held for ' + nm + ': ' + reason, ['super'], '', '', [], '', '', who.email); return { holds: H };
+  };
   async function recordPayout(who, p) {
     var party = String(p.party || ''), cat = await catalog(true), st = settings(cat);
     var isBiz = party.indexOf('biz:') === 0, id = party.slice(party.indexOf(':') + 1);
@@ -416,7 +430,8 @@
       else { if (b.rider !== id || !Rules.riderPayable(b)) err(b.ref + ' is not ready for payout.'); earned += L.riderShare; cash += L.riderCash; net += L.riderNet; lines.push({ ref: b.ref, net: L.riderNet }); }
     });
     var adj = Math.round((+p.adjustment || 0) * 100) / 100; net = Math.round((net + adj) * 100) / 100;
-    var allP = await payees(), bank = allP[party] || {}, at = now(), hold = payHold(bank);
+    var allP = await payees(), bank = allP[party] || {}, at = now(), hold = payHold(bank), aHold = (await payHolds())[party];
+    if (aHold && net > 0) err('Payouts to ' + (isBiz ? bizName(cat, id) : id) + ' are on hold: ' + aHold.reason + '. Release the hold first.');
     if (hold && net > 0) err('Payouts to ' + (isBiz ? bizName(cat, id) : id) + ' are on hold: the payout account was changed and the new account takes effect ' + Pricing.phDate(hold.effectiveAt) + ' ' + new Date(Date.parse(hold.effectiveAt) + 8 * 36e5).toISOString().slice(11, 16) + ' (Philippine time).');
     var po = { id: 'PO-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase(), party: party, name: isBiz ? bizName(cat, id) : (((await env.db.get(T.staff, id)) || {}).name || id),
       at: at, by: who.email, refs: list.map(function (b) { return b.ref; }), lines: lines, gross: Rules.r2(gross), fees: Rules.r2(fees), nonCash: Rules.r2(nonCash), cash: Rules.r2(cash), earned: Rules.r2(earned), adjustment: adj, adjustmentNote: str(p.adjustmentNote, 200),
@@ -460,6 +475,7 @@
   A.adminHitpayPayout = async function (p) {
     var who = await auth(p.token, 'super'), party = String(p.party || ''), isBiz = party.indexOf('biz:') === 0; if (!isBiz && party.indexOf('rider:') !== 0) err('Choose a business or rider.');
     var refs = p.refs || [], lock = await hpLocked(refs, party); if (lock) err(lock + ' is already in a HitPay transfer in progress.');
+    var aHold0 = (await payHolds())[party]; if (aHold0) err('Payouts to this payee are on hold: ' + aHold0.reason + '. Release the hold first.');
     var hold0 = payHold((await payees())[party]); if (hold0) err('Payouts to this payee are on hold: the payout account was changed and the new account takes effect ' + Pricing.phDate(hold0.effectiveAt) + ' (Philippine time).');
     var cat = await catalog(true), st = settings(cat), id = party.slice(party.indexOf(':') + 1), list = (await allBookings()).filter(function (b) { return refs.indexOf(b.ref) >= 0; }), net = 0;
     if (!list.length) err('Choose at least one transaction.');
