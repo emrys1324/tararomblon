@@ -1243,7 +1243,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102092927';
+var BUILD_ID = '20270102113251';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -1352,8 +1352,13 @@ function createCore(env) {
     } catch (x) { console.error('invite', x.message); return false; }
   }
   function modUrl(m) { return (env.urls && env.urls[m]) || (env.siteUrl ? env.siteUrl.replace(/\/+$/, '') + '/' + m : '/' + m); }
-  async function payees() { return (await env.db.kvGet('payees')) || {}; }
-  async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
+  /* payout accounts. A confirmed change waits 24 hours (pending.effectiveAt), then replaces the account the next time anything reads it. */
+  async function payees() { var p = (await env.db.kvGet('payees')) || {}, t = now(), ch = false;
+    Object.keys(p).forEach(function (k) { var x = p[k], n = x && x.pending; if (n && n.confirmedAt && n.effectiveAt <= t) { p[k] = Object.assign({}, n.bank, { updated: t, changedAt: n.effectiveAt, previous: { bank: x.bank, last4: String(x.accountNo || '').slice(-4) }, hitpay: undefined }); ch = true; } });
+    if (ch) await env.db.kvPut('payees', p); return p; }
+  function payHold(pay) { var n = pay && pay.pending; return n && n.confirmedAt && n.effectiveAt > now() ? n : null; }   /* a change is waiting: payouts are on hold */
+  async function savePayee(party, bank) { var p = await payees(), old = p[party] || {}, b = cleanBank(bank), same = old.accountNo && old.accountNo === b.accountNo && old.bank === b.bank;
+    p[party] = Object.assign(b, { updated: now() }, same && old.verifiedAt ? { verifiedAt: old.verifiedAt } : {}, old.pending ? { pending: old.pending } : {}, same && old.hitpay ? { hitpay: old.hitpay } : {}); await env.db.kvPut('payees', p); return p[party]; }
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
   var PRIVACY_V = '2026-12';   /* version of the Privacy Notice users agree to */
   function pubCust(c) { return { consent: c.consent || null, email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null, addresses: c.addresses || [], notify: { emails: !(c.notify && c.notify.emails === false) } }; }
@@ -1419,7 +1424,8 @@ function createCore(env) {
     var c = String(Math.floor(100000 + Math.random() * 900000));
     await env.cache.put('otp_' + key, c, 600); await env.cache.put('otpn_' + key, String(n + 1), 900); await env.cache.remove('otpt_' + key);
     var app = (cat && cat.business && cat.business.name) || 'Tara Romblon';
-    if (purpose === 'reset') await env.mail(email, 'Your ' + app + ' password reset code: ' + c, 'Use this code to set a new password: ' + c + '. It expires in 10 minutes. If you did not ask to reset your password, ignore this email.');
+    if (purpose && purpose.payout) await env.mail(email, 'Your payout account change code: ' + c, 'Someone signed in as you asked to send future payouts for ' + purpose.payout + ' to ' + purpose.to + '. Your code is ' + c + '. It expires in 10 minutes.\n\nIf this was not you, do not share the code. Change your password and contact ' + app + ' right away.');
+    else if (purpose === 'reset') await env.mail(email, 'Your ' + app + ' password reset code: ' + c, 'Use this code to set a new password: ' + c + '. It expires in 10 minutes. If you did not ask to reset your password, ignore this email.');
     else await env.mail(email, 'Your ' + app + ' sign-in code: ' + c, 'Your sign-in code is ' + c + '. It expires in 10 minutes. If you did not request this, ignore this email.');
     return env.demo ? { demoCode: c } : {};
   }
@@ -4207,7 +4213,10 @@ function createCore(env) {
     if (f.acceptCodes != null) z.acceptCodes = !!f.acceptCodes;
     if (f.prepMin != null && f.prepMin !== '') { var pm = Math.round(+f.prepMin); if (!(pm >= 0 && pm <= 180)) err('Preparation time must be 0 to 180 minutes.'); z.prepMin = pm; }
     if (f.notify) z.notify = { emails: f.notify.emails !== false, teamEmails: f.notify.teamEmails !== false };
-    if (f.bank) { var bk = cleanBank(f.bank); if (bk.accountNo || bk.accountName) { if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number for payouts.'); await savePayee('biz:' + z.id, bk); } }
+    if (f.bank) { var bk = cleanBank(f.bank); if (bk.accountNo || bk.accountName) { if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number for payouts.');
+      var cur = (await payees())['biz:' + z.id] || {}, changed = cur.accountNo && (String(cur.accountNo).replace(/\s/g, '') !== bk.accountNo.replace(/\s/g, '') || cur.bank !== bk.bank || cur.accountName !== bk.accountName);
+      if (changed) err('To change where payouts go, use Earnings & payouts → Change account. We email you a code, and the new account takes effect after 24 hours.');   /* the first account can be set here; changes need the code */
+      if (!cur.accountNo) await savePayee('biz:' + z.id, bk); } }
     if (f.stamps) { var sf = f.stamps, Fm = Pricing.store(cat, z.id), ids = Fm ? Fm.items.map(function (x) { return x.id; }) : [];
       if (!Fm && sf.enabled) err('Stamp cards are for food stores.');
       var need = Math.floor(+sf.need || 0); if (sf.enabled && (need < 2 || need > 30)) err('Stamps for a free item must be 2 to 30.');
@@ -4322,7 +4331,41 @@ function createCore(env) {
       return { id: x.id, at: x.at, n: (x.refs || []).length, from: ds[0] || '', to: ds[ds.length - 1] || '', gross: x.gross, fees: x.fees, cash: x.cash, adjustment: x.adjustment || 0, net: x.net, method: x.method || (x.bank && x.bank.bank) || '', reference: x.reference || '', status: x.failed ? 'Failed' : 'Sent', refs: x.refs || [] }; });
     return { today: td, from: day(p.from), to: day(p.to), rows: rows, sum: Ledger.sum(rows), due: { rows: due, sum: Ledger.sum(due), waterfall: Ledger.waterfall(due) }, nextEligible: next,
       feeLabel: Ledger.feeLabel(all, z), feeCurrent: Ledger.ruleText(z.platformFee), payouts: pays,
-      account: { method: bank.bank || '', masked: no ? '••' + no.slice(-4) : '', name: bank.accountName || '', verified: !!(bank.verified || bank.verifiedAt) } };
+      account: payAccount(bank) };
+  };
+  /* the payout account as the merchant sees it (masked), with any change waiting out its 24 hours */
+  function payAccount(bank) { var no = String(bank.accountNo || '').replace(/[^0-9A-Za-z]/g, ''), h = payHold(bank), n = bank.pending;
+    return { method: bank.bank || '', masked: no ? '••' + no.slice(-4) : '', name: bank.accountName || '', verified: !!(bank.verified || bank.verifiedAt), verifiedAt: bank.verifiedAt || '', changedAt: bank.changedAt || '',
+      pending: h ? { method: h.bank.bank, masked: '••' + String(h.bank.accountNo).replace(/[^0-9A-Za-z]/g, '').slice(-4), name: h.bank.accountName, effectiveAt: h.effectiveAt, confirmedAt: h.confirmedAt } : null,
+      codeSent: n && !n.confirmedAt && n.askedAt > new Date(Date.now() - 6e5).toISOString() ? { method: n.bank.bank, masked: '••' + String(n.bank.accountNo).replace(/[^0-9A-Za-z]/g, '').slice(-4) } : null }; }
+  /* change the payout account: 1) start: the new account + a code by email to the signed-in Merchant Admin; 2) confirm: the code;
+     the new account takes effect 24 hours later and payouts wait until then; 3) cancel: any time before it takes effect */
+  A.mPayoutChange = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(), party = 'biz:' + who.bizId, all = await payees(), cur = all[party] || {}, t = now(), app = (cat.business && cat.business.name) || 'Tara Romblon';
+    if (p.step === 'start') { var bk = cleanBank(p.bank); if (!bk.accountName || !bk.bank || !bk.accountNo) err('Enter the account name, bank / e-wallet and account number.');
+      if (!/^[0-9 -]{6,40}$/.test(bk.accountNo)) err('Enter the account or mobile number using digits only.');
+      if (cur.accountNo && String(cur.accountNo).replace(/\s/g, '') === bk.accountNo.replace(/\s/g, '') && cur.bank === bk.bank) err('That is already your payout account.');
+      cur.pending = { bank: bk, askedAt: t, by: who.email }; all[party] = cur; await env.db.kvPut('payees', all);
+      var r = await code('payout:' + who.bizId, who.email, cat, { payout: bizName(cat, who.bizId), to: bk.bank + ' ending ' + bk.accountNo.replace(/[^0-9A-Za-z]/g, '').slice(-4) });
+      return Object.assign({ sentTo: who.email.replace(/^(.).*(@.*)$/, '$1•••$2'), account: payAccount(cur) }, r); }
+    if (p.step === 'confirm') { var n = cur.pending; if (!n || n.confirmedAt) err('Start the change again: enter the new account first.');
+      await check('payout:' + who.bizId, p.code);
+      var eff = new Date(Date.now() + 24 * 36e5).toISOString(); n.confirmedAt = t; n.effectiveAt = eff; n.confirmedBy = who.email; all[party] = cur; await env.db.kvPut('payees', all);
+      var to = n.bank.bank + ' ending ' + n.bank.accountNo.replace(/[^0-9A-Za-z]/g, '').slice(-4), when = Pricing.phDate(eff) + ' ' + new Date(Date.parse(eff) + 8 * 36e5).toISOString().slice(11, 16);
+      await event('payout', 'Payout account change confirmed for ' + bizName(cat, who.bizId) + ': ' + to + ', takes effect ' + when + ' (Philippine time). Payouts wait until then.', ['biz:' + who.bizId, 'super'], '', who.bizId, ['biz:' + who.bizId, 'super'],
+        'Payout account change for ' + bizName(cat, who.bizId), 'Future payouts will go to ' + to + ' (' + n.bank.accountName + ') from ' + when + ' Philippine time. Until then, payouts are on hold.\n\nIf you did not make this change, cancel it in Earnings & payouts and contact ' + app + ' right away.', who.email);
+      return { account: payAccount(cur) }; }
+    if (p.step === 'cancel') { if (!cur.pending) return { account: payAccount(cur) }; var was = cur.pending; delete cur.pending; all[party] = cur; await env.db.kvPut('payees', all);
+      if (was.confirmedAt) await event('payout', 'Payout account change cancelled for ' + bizName(cat, who.bizId) + '. Payouts continue to the current account.', ['biz:' + who.bizId, 'super'], '', who.bizId, [], '', '', who.email);
+      return { account: payAccount(cur) }; }
+    err('Unknown step.');
+  };
+  /* one payout's statement: its transactions from the ledger, how it adds up, the account it went to (masked) and the operator's details */
+  A.mStatement = async function (p) {
+    var who = await auth(p.token, 'manager'), cat = await catalog(), po = (await env.db.all(T.pay)).filter(function (x) { return x.id === p.id && x.party === 'biz:' + who.bizId; })[0]; if (!po) err('Payout not found.');
+    var rows = Ledger.rows((await allBookings()).filter(function (b) { return (po.refs || []).indexOf(b.ref) >= 0; }), cat, { includeTest: true }), no = String((po.bank || {}).accountNo || '').replace(/[^0-9A-Za-z]/g, '');
+    return { payout: { id: po.id, at: po.at, net: po.net, gross: po.gross, fees: po.fees, cash: po.cash, adjustment: po.adjustment || 0, adjustmentNote: po.adjustmentNote || '', method: po.method || (po.bank || {}).bank || '', reference: po.reference || '', status: po.failed ? 'Failed' : 'Sent',
+      account: { bank: (po.bank || {}).bank || '', name: (po.bank || {}).accountName || '', masked: no ? '••' + no.slice(-4) : '' } }, rows: rows, waterfall: Ledger.waterfall(rows), business: { id: who.bizId, name: bizName(cat, who.bizId) }, legal: (settings(cat).legal || {}), platform: (cat.business && cat.business.name) || 'Tara Romblon' };
   };
   A.mBookings = async function (p) {
     var who = await auth(p.token, 'merchant'), td = env.today(); await sweepOffers(); await sweepRequests(); try { await sweepSched(); } catch (x) { }
@@ -5334,7 +5377,7 @@ function createCore(env) {
   A.adminData = async function (p) {
     await auth(p.token, 'super');
     return { bookings: (await allBookings()).map(function (b) { return strip(b, true); }), customers: (await env.db.all(T.cust)).filter(function (c) { return !custGone(c); }).map(pubCust), applications: (await env.db.all(T.app)).map(function (a) { var c = clone(a); delete c.pw; return c; }), staff: staffRows(await staffAll()),
-      threads: await env.db.all(T.thr), events: await env.db.tail(T.ev, 100), payees: await payees(), payouts: await env.db.all(T.pay), discounts: await discounts() };
+      threads: await env.db.all(T.thr), events: await env.db.tail(T.ev, 100), payees: await payees(), payouts: await env.db.all(T.pay), discounts: await discounts(), payholds: await payHolds() };
   };
   A.adminUpdate = async function (p) {
     await auth(p.token, 'super'); var b = await getB(p.ref), f = p.fields || {};
@@ -5449,9 +5492,13 @@ function createCore(env) {
     await env.db.kvPut('discounts', list); return { discounts: list };
   };
   A.adminSavePayee = async function (p) {
-    await auth(p.token, 'super'); var party = String(p.party || '');
+    var who = await auth(p.token, 'super'), party = String(p.party || '');
     if (!/^(biz|rider):.+/.test(party)) err('Choose a business or rider.');
-    return { payee: await savePayee(party, p.bank) };
+    var old = (await payees())[party] || {}, saved = await savePayee(party, p.bank), l4 = function (x) { return String(x || '').replace(/[^0-9A-Za-z]/g, '').slice(-4); };
+    if (old.accountNo && (l4(old.accountNo) !== l4(saved.accountNo) || old.bank !== saved.bank)) {   /* the payee always hears when their payout account is changed for them */
+      var cat = await catalog(), isB = party.indexOf('biz:') === 0, aud = isB ? 'biz:' + party.slice(4) : 'rider:' + party.slice(6), app = (cat.business && cat.business.name) || 'Tara Romblon';
+      await event('payout', app + ' updated your payout account to ' + saved.bank + ' ending ' + l4(saved.accountNo) + '.', [aud, 'super'], '', isB ? party.slice(4) : '', [aud], 'Your payout account was updated', app + ' changed where your payouts go: from ' + old.bank + ' ending ' + l4(old.accountNo) + ' to ' + saved.bank + ' ending ' + l4(saved.accountNo) + '. If you did not ask for this, reply to this email right away.', who.email); }
+    return { payee: saved };
   };
   /* Approve a business (creates it, its listings and its Merchant Admin) or a rider application */
   /* the listings a merchant entered in the onboarding wizard become their first (hidden until they go live) listings */
@@ -5616,6 +5663,16 @@ function createCore(env) {
     var who = await auth(p.token, 'super'), lock = await hpLocked(p.refs || [], String(p.party || '')); if (lock) err(lock + ' is in a HitPay transfer that is still in progress. Wait for it to finish (Payouts → HitPay transfers).');
     return await recordPayout(who, p);
   };
+  /* the Super Admin can hold a payee out of the payout run, with a reason; the hold blocks paying them until it is released */
+  async function payHolds() { return (await env.db.kvGet('payholds')) || {}; }
+  A.adminPayHold = async function (p) {
+    var who = await auth(p.token, 'super'), party = String(p.party || ''); if (!/^(biz|rider):.+/.test(party)) err('Choose a business or rider.');
+    var H = await payHolds(), cat = await catalog(), nm = party.indexOf('biz:') === 0 ? bizName(cat, party.slice(4)) : party.slice(6);
+    if (p.release) { if (H[party]) { delete H[party]; await env.db.kvPut('payholds', H); await event('payout', 'Payout hold released for ' + nm + '.', ['super'], '', '', [], '', '', who.email); } return { holds: H }; }
+    var reason = str(p.reason, 200); if (!reason) err('Enter the reason for the hold.');
+    H[party] = { reason: reason, at: now(), by: who.email }; await env.db.kvPut('payholds', H);
+    await event('payout', 'Payout held for ' + nm + ': ' + reason, ['super'], '', '', [], '', '', who.email); return { holds: H };
+  };
   async function recordPayout(who, p) {
     var party = String(p.party || ''), cat = await catalog(true), st = settings(cat);
     var isBiz = party.indexOf('biz:') === 0, id = party.slice(party.indexOf(':') + 1);
@@ -5629,13 +5686,16 @@ function createCore(env) {
       else { if (b.rider !== id || !Rules.riderPayable(b)) err(b.ref + ' is not ready for payout.'); earned += L.riderShare; cash += L.riderCash; net += L.riderNet; lines.push({ ref: b.ref, net: L.riderNet }); }
     });
     var adj = Math.round((+p.adjustment || 0) * 100) / 100; net = Math.round((net + adj) * 100) / 100;
-    var bank = (await payees())[party] || {}, at = now();
+    var allP = await payees(), bank = allP[party] || {}, at = now(), hold = payHold(bank), aHold = (await payHolds())[party];
+    if (aHold && net > 0) err('Payouts to ' + (isBiz ? bizName(cat, id) : id) + ' are on hold: ' + aHold.reason + '. Release the hold first.');
+    if (hold && net > 0) err('Payouts to ' + (isBiz ? bizName(cat, id) : id) + ' are on hold: the payout account was changed and the new account takes effect ' + Pricing.phDate(hold.effectiveAt) + ' ' + new Date(Date.parse(hold.effectiveAt) + 8 * 36e5).toISOString().slice(11, 16) + ' (Philippine time).');
     var po = { id: 'PO-' + env.today().slice(2).replace(/-/g, '') + '-' + env.uuid().replace(/[^a-z0-9]/gi, '').slice(-5).toUpperCase(), party: party, name: isBiz ? bizName(cat, id) : (((await env.db.get(T.staff, id)) || {}).name || id),
       at: at, by: who.email, refs: list.map(function (b) { return b.ref; }), lines: lines, gross: Rules.r2(gross), fees: Rules.r2(fees), nonCash: Rules.r2(nonCash), cash: Rules.r2(cash), earned: Rules.r2(earned), adjustment: adj, adjustmentNote: str(p.adjustmentNote, 200),
       net: net, direction: net >= 0 ? 'pay' : 'collect', bank: cleanBank(bank), method: str(p.method, 60), reference: str(p.reference, 80), note: str(p.note, 300) };
     await env.db.put(T.pay, po);
+    if (net > 0 && bank.accountNo && !bank.verifiedAt) { bank.verifiedAt = at; allP[party] = bank; await env.db.kvPut('payees', allP); }   /* an account is verified once a payout to it goes through */
     for (var i = 0; i < list.length; i++) { var b = list[i]; if (isBiz) { b.bizPaidAt = at; b.bizPayout = po.id; } else { b.riderPaidAt = at; b.riderPayout = po.id; } await env.db.put(T.book, b); }
-    var aud = isBiz ? 'biz:' + id : 'rider:' + id, msg = net >= 0 ? 'Payout ' + po.id + ': P' + net + ' sent' + (bank.bank ? ' to ' + bank.bank + ' ' + bank.accountNo : '') : 'Payout ' + po.id + ': P' + (-net) + ' cash collections to remit to ' + ((cat.business && cat.business.name) || 'Tara Romblon');
+    var aud = isBiz ? 'biz:' + id : 'rider:' + id, msg = net >= 0 ? 'Payout ' + po.id + ': P' + net + ' sent' + (bank.bank ? ' to ' + bank.bank + ' ending ' + String(bank.accountNo || '').replace(/[^0-9A-Za-z]/g, '').slice(-4) : '')   /* notifications and emails show only the last 4 digits */ : 'Payout ' + po.id + ': P' + (-net) + ' cash collections to remit to ' + ((cat.business && cat.business.name) || 'Tara Romblon');
     await event('payout', msg + ' (' + list.length + ' transaction/s)', [aud, 'super'], '', isBiz ? id : '', [aud], 'Payout statement ' + po.id, msg + '\n\nTransactions: ' + po.refs.join(', ') + (adj ? '\nAdjustment: P' + adj + (po.adjustmentNote ? ' (' + po.adjustmentNote + ')' : '') : '') + (po.reference ? '\nReference: ' + po.reference : ''), who.email);
     return { payout: po };
   }
@@ -5671,6 +5731,8 @@ function createCore(env) {
   A.adminHitpayPayout = async function (p) {
     var who = await auth(p.token, 'super'), party = String(p.party || ''), isBiz = party.indexOf('biz:') === 0; if (!isBiz && party.indexOf('rider:') !== 0) err('Choose a business or rider.');
     var refs = p.refs || [], lock = await hpLocked(refs, party); if (lock) err(lock + ' is already in a HitPay transfer in progress.');
+    var aHold0 = (await payHolds())[party]; if (aHold0) err('Payouts to this payee are on hold: ' + aHold0.reason + '. Release the hold first.');
+    var hold0 = payHold((await payees())[party]); if (hold0) err('Payouts to this payee are on hold: the payout account was changed and the new account takes effect ' + Pricing.phDate(hold0.effectiveAt) + ' (Philippine time).');
     var cat = await catalog(true), st = settings(cat), id = party.slice(party.indexOf(':') + 1), list = (await allBookings()).filter(function (b) { return refs.indexOf(b.ref) >= 0; }), net = 0;
     if (!list.length) err('Choose at least one transaction.');
     var rdr = isBiz ? null : (await staffAll()).find(function (r) { return r.role === 'rider' && r.email === id; }); if (!isBiz && !rdr) err('Rider not found.');
