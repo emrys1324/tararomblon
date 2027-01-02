@@ -2229,6 +2229,11 @@ body.cgal{background:var(--sand);margin:0}.cg{max-width:1200px;margin:0 auto;pad
 .rep-due{margin:0;color:var(--ink)}.rep .cg-2{display:grid;gap:14px}@media(min-width:900px){.rep .cg-2{grid-template-columns:1fr 1fr}}
 @media print{.rep .xm,.rep .drb{display:none!important}}
 .kpi{border-top:1px solid var(--marble-2)!important}   /* no coloured top borders on tiles */
+.extbox{display:grid;gap:6px;margin:8px 0}.extbox .rqline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.extbox .rowbtns{display:flex;gap:6px;flex-wrap:wrap}.extq .exqt{display:flex;justify-content:space-between;gap:10px;font-weight:700;margin-top:10px}.exhow{border:1px solid var(--line);border-radius:12px;padding:8px 12px}.exhow legend{font-weight:700;padding:0 4px}.exhow .check{min-height:44px;display:flex;align-items:center;gap:8px}
+/* accessibility fixes found with the rentals screens */
+.schip.wait{color:var(--sunset-text)}.mday.out em{color:var(--muted)}
+[data-gcb]{min-height:24px}.ffoot button[data-go],footer button[data-go]{min-height:24px}
+[data-gcb]{min-height:26px}#merchantLink{display:inline-flex;align-items:center;min-height:26px}
 
 </style>
 </head>
@@ -2792,7 +2797,7 @@ var Rules = {
     return f;
   },
   /* what is left to pay at the venue after the online / transfer payment (rentals, stays, things to do) */
-  balanceDue: function (b) { if (!b || !b.quote) return 0; return Rules.r2(Math.max(0, Rules.payable(b) - (+b.dueNow || 0) - (+b.discount || 0))); },
+  balanceDue: function (b) { if (!b || !b.quote) return 0; return Rules.r2(Math.max(0, Rules.payable(b) - (+b.dueNow || 0) - (+b.extOnline || 0) - (+b.discount || 0))); },   /* extOnline: rental extensions paid online */
   _flow: function (b) {
     var pre = b.request ? ['Requested', 'Awaiting Payment', 'Payment Confirmed'] : b.payMethod === 'online' || b.payMethod === 'transfer' ? ['Awaiting Payment', 'Payment Confirmed', 'Accepted'] : ['New', 'Accepted'];   /* request to book: the host approves first, so paying confirms it */
     /* instant book: a paid stay is confirmed, no separate Accept step (bookings already marked Accepted keep it so they can move on) */
@@ -2911,7 +2916,7 @@ var Rules = {
     return out;
   },
   /* what the customer pays online now: the booking part plus a security deposit paid ahead */
-  paidNow: function (b) { return Rules.r2((+b.dueNow || 0) + (+b.depositNow || 0)); },
+  paidNow: function (b) { return Rules.r2((+b.dueNow || 0) + (+b.depositNow || 0) + (+b.extOnline || 0)); },
   payable: function (b) { return Rules.r2((+b.quote.total || 0) - Rules.reductions(b).total); },
   /* Cash the merchant should receive when tagging Payment Collected */
   /* COD amounts for the rider: what to pay the store at pick-up, what to collect from the customer, what they keep */
@@ -2967,7 +2972,7 @@ var Rules = {
     var ok = Rules.confirmed(b), gross = Rules.gross(b), R = Rules.reductions(b), manual = +b.discount || 0;
     var disc = Math.min(manual + R.codeMerch + R.points + R.lv + R.stamp, gross), fee = ok ? Math.min(+b.fee || 0, gross) : 0;
     var delivery = b.kind === 'food' ? +b.quote.deliveryFee || 0 : 0;
-    var online = Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? +b.dueNow || 0 : 0;
+    var online = (Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? +b.dueNow || 0 : 0) + (+b.extOnline || 0);   /* plus rental extensions paid online */
     var sd = ok ? Rules.storeDelivery(b) : 0;
     return { counted: ok, gross: ok ? gross : 0, discount: ok ? disc : 0, fee: fee, net: ok ? gross - disc - fee - sd : 0, delivery: ok ? delivery : 0, codeTara: ok ? R.codeTara : 0, storeDelivery: sd,
       collectedOnline: online, remit: online ? Rules.r2(online - (b.kind === 'food' ? delivery : 0) + R.codeTara - Math.min(manual, gross) - fee - sd) : 0 };
@@ -3511,7 +3516,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102131056';
+var BUILD_ID = '20270102145025';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -3630,7 +3635,7 @@ function createCore(env) {
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
   var PRIVACY_V = '2026-12';   /* version of the Privacy Notice users agree to */
   function pubCust(c) { return { consent: c.consent || null, email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null, addresses: c.addresses || [], notify: { emails: !(c.notify && c.notify.emails === false) } }; }
-  function strip(b, keep) { var c = clone(b); delete c.hitpayId; if (c.change) delete c.change.hitpayId; if (!keep) { delete c.adminNotes; delete c.payments; } return c; }
+  function strip(b, keep) { var c = clone(b); delete c.hitpayId; if (c.change) delete c.change.hitpayId; if (c.ext) { delete c.ext.hitpayId; delete c.ext.q; } if (!keep) { delete c.adminNotes; delete c.payments; } return c; }
 
   /* ---------- auth ---------- */
   /* change a few fields on the latest copy of a record (never write back an older copy: it could drop a session created meanwhile on another device) */
@@ -3833,8 +3838,10 @@ function createCore(env) {
     var tNow = Date.parse(now()), own = (await allBookings()).filter(function (b) { return b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0 && !(b.status === 'Awaiting Payment' && b.request && b.payDeadline && Date.parse(b.payDeadline) < tNow); })
       .reduce(function (o, b) { return o.concat(b.lines.map(function (l) { return { type: l.type, itemId: l.itemId, start: l.start, end: l.end }; })); }, []);
     var ext = []; try { var d = await icalData(false); Object.keys(d).forEach(function (id) { var m = /^(rental|tour):(.+)$/.exec(id); (d[id].events || []).forEach(function (e) { ext.push(m ? { type: m[1], itemId: m[2], start: e.startAt || e.start + 'T00:00', end: e.endAt || e.end + 'T00:00', ext: true } : { type: 'stay', itemId: id, start: e.start, end: e.end, ext: true }); }); }); } catch (x) { }
-    var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { if (e.type === 'rental' && (e.returnedAt || e.doneAt)) return; blk.push(e.type === 'rental' ? { type: 'rental', itemId: id, start: e.start + 'T00:00', end: e.end + 'T00:00', blocked: true } : { type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
-    return own.concat(ext, blk);
+    var blk = []; try { var B = (await env.db.kvGet('blocks')) || {}; Object.keys(B).forEach(function (id) { (B[id] || []).forEach(function (e) { if (e.type === 'rental' && (e.returnedAt || e.doneAt)) return; blk.push(e.type === 'rental' ? { type: 'rental', itemId: id, start: blkT(e.start), end: blkT(e.end), blocked: true } : { type: 'stay', itemId: id, start: e.start, end: e.end, blocked: true }); }); }); } catch (x) { }
+    /* a rental extension waiting for approval or payment holds the extra time (until it expires) */
+    var exts = []; (await allBookings()).forEach(function (b) { var x = b.ext; if (x && extOpen(x, tNow)) exts.push({ type: 'rental', itemId: x.itemId, start: x.oldEnd, end: x.newEnd, extOf: b.ref }); });
+    return own.concat(ext, blk, exts);
   }
   /* ---------- calendar sync (Airbnb, Booking.com, Vrbo, Google… any iCal link) ---------- */
   function parseIcs(txt) {
@@ -4284,7 +4291,56 @@ function createCore(env) {
     return { group: group, refs: out.map(function (b) { return b.ref; }), dueNow: due, payUrl: out[0].payUrl || null, payMethod: out[0].payMethod, bookings: out.map(function (b) { return strip(b); }) };
   }
   /* booking requests: unanswered after 24 hours, or approved but not paid within 24 hours → expired (the dates are freed) */
-  async function sweepRequests(force) {
+  /* ---------- rental blocks keep exact times; older blocks were whole days ---------- */
+  function blkT(v) { v = String(v || ''); return v.length > 10 ? v : v + 'T00:00'; }
+  /* ---------- rental extensions: a later return, priced like a new booking, paid online (1 hour) or at the shop on return ---------- */
+  var EXT_OK = ['Accepted', 'Payment Confirmed', 'Payment Collected', 'Order Picked Up'];
+  function extOpen(x, tNow) { return !!x && (x.status === 'requested' || (x.status === 'awaiting_payment' && (!x.expiresAt || Date.parse(x.expiresAt) > (tNow || Date.now())))); }
+  async function extQuote(cat, b, newEnd) {
+    if (b.kind !== 'rental') err('Only vehicle rentals can be extended.');
+    if (EXT_OK.indexOf(b.status) < 0) err(b.status === 'Returned' || b.status === 'Completed' ? 'This rental has already been returned.' : 'This booking can be extended once it is confirmed.');
+    var i = (b.lines || []).findIndex(function (l) { return l.type === 'rental'; }), l = b.lines[i]; if (i < 0) err('No vehicle in this booking.');
+    var u = ((cat.rentals || {}).units || []).filter(function (x) { return x.id === l.itemId; })[0]; if (!u) err('This vehicle is not listed anymore.'); if (Pricing.withDriver(u)) err('Van trips with a driver cannot be extended here. Message the shop.');
+    newEnd = String(newEnd || ''); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(newEnd)) err('Choose the new return date and time.');
+    if (newEnd <= l.end) err('The new return must be later than ' + l.end.replace('T', ' ') + '.');
+    if (Date.parse(newEnd + ':00+08:00') - Date.parse(l.end + ':00+08:00') > 30 * 864e5) err('You can extend by up to 30 days at a time.');
+    var W = Pricing.rentalWin(u); if (W.ret && (newEnd.slice(11) < W.ret[0] || newEnd.slice(11) > W.ret[1])) err('Returns for ' + u.name + ' are from ' + Pricing.t12(W.ret[0]) + ' to ' + Pricing.t12(W.ret[1]) + '.');
+    var bz = await busy(); bz.forEach(function (x) { if (x.type === 'rental' && x.itemId === l.itemId && x.extOf !== b.ref && l.end < x.end && newEnd > x.start) err(u.name + ' is booked from ' + String(x.start).replace('T', ' ') + '. Choose an earlier return time.'); });
+    var base = Object.assign({}, l, { existing: true }), q0 = Pricing.rental(cat, base), q1 = Pricing.rental(cat, Object.assign({}, base, { end: newEnd }));
+    if (q0.error || q1.error) err((q1.error || q0.error));
+    var extra = Rules.r2(Math.max(0, q1.total - q0.total)), fr = b.feeRule || {}, fee = fr.type === 'percent' ? Rules.r2(extra * (+fr.value || 0) / 100) : 0;
+    return { i: i, line: l, unit: u, q: q1, oldEnd: l.end, newEnd: newEnd, extra: extra, fee: fee, days: q1.days, extraHours: q1.extraHours };
+  }
+  function extApply(b, x, how, by) {
+    var l = b.lines[x.i], q = x.q || {}; ['end', 'days', 'extraHours', 'base', 'extra', 'total', 'listTotal', 'capped'].forEach(function (k) { if (q[k] != null) l[k] = q[k]; }); l.end = x.newEnd;
+    var ql = b.quote && b.quote.lines ? b.quote.lines.filter(function (y) { return y.itemId === l.itemId && y.type === 'rental'; })[0] : null; if (ql) { ['days', 'extraHours', 'base', 'extra', 'total', 'listTotal'].forEach(function (k) { if (q[k] != null) ql[k] = q[k]; }); ql.end = x.newEnd; }
+    b.quote.total = Rules.r2((+b.quote.total || 0) + x.extra); b.fee = Rules.r2((+b.fee || 0) + x.fee);
+    if (how === 'online') b.extOnline = Rules.r2((+b.extOnline || 0) + x.extra);
+    b.exts = (b.exts || []).concat([{ oldEnd: x.oldEnd, newEnd: x.newEnd, extra: x.extra, pay: how, at: now(), by: by }]);
+    b.history = (b.history || []).concat([{ status: b.status, at: now(), by: by, note: 'Extended to ' + x.newEnd.replace('T', ' ') + (x.extra ? ' (+P' + x.extra + (how === 'online' ? ', paid online' : ', to pay at return') + ')' : '') }]);
+    b.updated = now();
+  }
+  function whenTxt(v) { var d = new Date(Date.parse(v + ':00+08:00')); return d.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }) + ' ' + Pricing.t12(v.slice(11, 16)); }
+  async function extPaid(b) {
+    var x = b.ext; if (!x || x.status !== 'awaiting_payment' || !x.hitpayId) return false;
+    if ((await env.hitpay.status(x.hitpayId)) !== 'completed') return false;
+    var cat = await catalog(); extApply(b, Object.assign({}, x, { i: b.lines.findIndex(function (l) { return l.type === 'rental'; }), q: x.q }), 'online', 'Customer');
+    b.payments = (b.payments && b.payments.length ? b.payments : [{ id: b.hitpayId, amount: +b.dueNow || 0, refunded: 0 }]).concat([{ id: x.hitpayId, amount: x.extra, refunded: 0, ext: true }]);
+    x.status = 'applied'; x.paidAt = now(); await env.db.put(T.book, b);
+    await event('booking', b.ref + ': ' + (b.customer.name || 'The customer') + ' paid P' + x.extra + ' to extend ' + b.lines[0].label + ' to ' + whenTxt(x.newEnd) + '.', ['biz:' + b.bizId], b.ref, b.bizId, ['biz:' + b.bizId], 'Rental extended: ' + b.ref, (b.customer.name || 'The customer') + ' extended ' + b.lines[0].label + ' to ' + whenTxt(x.newEnd) + ' and paid P' + x.extra + ' online.', '');
+    await event('booking', 'Your rental ' + b.ref + ' is extended to ' + whenTxt(x.newEnd) + '. We received your P' + x.extra + ' payment.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Your rental is extended', 'Your rental of ' + b.lines[0].label + ' (' + b.ref + ') now ends ' + whenTxt(x.newEnd) + '. We received your P' + x.extra + ' payment.', '');
+    return true;
+  }
+  async function extByRef(ref) { var m = /^(.+)-X\d+$/.exec(String(ref || '')); if (!m) return null; var b = await env.db.get(T.book, m[1]); return b && b.ext && b.ext.payRef === ref ? b : null; }
+  /* unpaid extensions lapse after 1 hour (a late payment that HitPay confirms still counts) */
+  async function sweepExt() {
+    var L = (await allBookings()).filter(function (b) { return b.ext && b.ext.status === 'awaiting_payment' && b.ext.expiresAt && Date.parse(b.ext.expiresAt) <= Date.now(); });
+    for (var i = 0; i < L.length; i++) { var b = L[i]; try { if (b.ext.hitpayId && await extPaid(b)) continue; } catch (x) { }
+      if (b.ext.hitpayId && env.hitpay.cancel) { try { await env.hitpay.cancel(b.ext.hitpayId); } catch (x) { } }
+      b.ext.status = 'expired'; b.ext.doneAt = now(); await env.db.put(T.book, b);
+      await event('booking', 'The extension of ' + b.ref + ' was not paid within 1 hour, so the return stays ' + whenTxt(b.ext.oldEnd) + '.', ['cust:' + b.email, 'biz:' + b.bizId], b.ref, b.bizId, [], '', '', ''); }
+  }
+  async function sweepRequests(force) { try { await sweepExt(); } catch (x) { }
     if (!force && (await env.cache.get('sweepreq'))) return; await env.cache.put('sweepreq', '1', 120);
     var t = Date.parse(now()), list = (await allBookings()).filter(function (b) { return b.request && ((b.status === 'Requested' && Date.parse(b.request.until) < t) || (b.status === 'Awaiting Payment' && b.payDeadline && Date.parse(b.payDeadline) < t)); });
     for (var i = 0; i < list.length; i++) { var b = list[i];
@@ -6021,6 +6077,8 @@ function createCore(env) {
   }
   A.createBooking = async function (p) { return await createBooking(await auth(p.token, 'customer'), p); };
   A.verifyPayment = async function (p) {
+    var xb = await extByRef(p.group);
+    if (xb) { if (env.demo && p.demoPaid && xb.ext.status === 'awaiting_payment') { var hs0 = env.hitpay.status; env.hitpay.status = function () { return 'completed'; }; try { await extPaid(xb); } finally { env.hitpay.status = hs0; } } else await extPaid(xb); xb = await env.db.get(T.book, xb.ref); return { bookings: [strip(xb)], ext: true }; }
     var cb = await changeByRef(p.group);
     if (cb) { if (env.demo && p.demoPaid && cb.change.status === 'awaiting_payment') { var hs = env.hitpay.status; env.hitpay.status = function () { return 'completed'; }; try { await changePaid(cb); } finally { env.hitpay.status = hs; } } else await changePaid(cb); cb = await env.db.get(T.book, cb.ref); return { bookings: [strip(cb)], change: true }; }
     var bs = (await allBookings()).filter(function (b) { return b.group === p.group || b.ref === p.group; });
@@ -6110,6 +6168,34 @@ function createCore(env) {
     ch.status = 'awaiting_payment'; ch.hitpayId = hp.id; ch.payUrl = hp.url; ch.payRef = ref; b.updated = now(); await env.db.put(T.book, b);
     return { booking: strip(b), payUrl: hp.url, payRef: ref };
   };
+  /* ---------- extend a rental (customer) ---------- */
+  async function myRental(p) { var who = await auth(p.token, 'customer'), b = await env.db.get(T.book, String(p.ref || '')); if (!b || b.email !== who.email) err('Booking not found.'); return { who: who, b: b }; }
+  A.cExtendQuote = async function (p) { var o = await myRental(p), cat = await catalog(), z = biz(cat, o.b.bizId) || {}, x = await extQuote(cat, o.b, p.end);
+    return { oldEnd: x.oldEnd, newEnd: x.newEnd, extra: x.extra, days: x.days, extraHours: x.extraHours, needsOk: z.rentalAuto !== true && x.extra > 0 }; };
+  A.cExtend = async function (p) {
+    var o = await myRental(p), b = o.b, cat = await catalog(), z = biz(cat, b.bizId) || {}, x = await extQuote(cat, b, p.end), t = now();
+    if (b.ext && extOpen(b.ext)) err('You already asked to extend this rental. Pay or cancel that first.');
+    var needsOk = z.rentalAuto !== true && x.extra > 0;
+    if (!x.extra) { extApply(b, x, 'shop', o.who.rec.name || 'Customer'); await env.db.put(T.book, b);
+      await event('booking', b.ref + ': ' + (b.customer.name || 'The customer') + ' extended ' + x.line.label + ' to ' + whenTxt(x.newEnd) + ' (no extra charge).', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', o.who.email); return { booking: strip(b) }; }
+    b.ext = { n: (b.exts || []).length + 1 + (b.ext ? 1 : 0), itemId: x.line.itemId, oldEnd: x.oldEnd, newEnd: x.newEnd, extra: x.extra, fee: x.fee, q: x.q, by: 'customer', at: t, pay: 'online', status: needsOk ? 'requested' : 'awaiting_payment', expiresAt: needsOk ? '' : new Date(Date.now() + 36e5).toISOString() };
+    await env.db.put(T.book, b);
+    await event('booking', b.ref + ': ' + (b.customer.name || 'The customer') + (needsOk ? ' asks to extend ' : ' is extending ') + x.line.label + ' to ' + whenTxt(x.newEnd) + ' (+P' + x.extra + ').' + (needsOk ? ' Approve or decline in Bookings.' : ' Waiting for their online payment (1 hour).'), ['biz:' + b.bizId], b.ref, b.bizId, needsOk ? ['biz:' + b.bizId] : [], needsOk ? 'Extension request: ' + b.ref : '', needsOk ? (b.customer.name || 'A customer') + ' asks to keep ' + x.line.label + ' until ' + whenTxt(x.newEnd) + ' for P' + x.extra + ' more. Approve or decline it in Bookings.' : '', o.who.email);
+    return { booking: strip(b) };
+  };
+  A.cExtendPay = async function (p) {
+    var o = await myRental(p), b = o.b, x = b.ext, cat = await catalog(); if (!x || x.status !== 'awaiting_payment' || !extOpen(x)) err('There is no extension waiting for payment.');
+    if (x.payUrl) { if (await extPaid(b)) return { booking: strip(b) }; return { booking: strip(b), payUrl: x.payUrl, payRef: x.payRef }; }
+    var ref = b.ref + '-X' + x.n, hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, b.email + '|' + ref, 3 * 3600);
+    var hp = await env.hitpay.create({ handoff: hand, amount: x.extra, ref: ref, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Rental extension ' + b.ref + ' - ' + bizName(cat, b.bizId) });
+    if (!hp) err('Online payment is not available right now.');
+    x.hitpayId = hp.id; x.payUrl = hp.url; x.payRef = ref; await env.db.put(T.book, b);
+    return { booking: strip(b), payUrl: hp.url, payRef: ref };
+  };
+  A.cExtendCancel = async function (p) { var o = await myRental(p), b = o.b, x = b.ext; if (!x || !extOpen(x)) err('There is no extension to cancel.');
+    if (x.hitpayId) { if (await extPaid(b)) err('You have just paid for this extension, so it is applied.'); if (env.hitpay.cancel) { try { await env.hitpay.cancel(x.hitpayId); } catch (e) { } } }
+    x.status = 'cancelled'; x.doneAt = now(); await env.db.put(T.book, b);
+    await event('booking', b.ref + ': ' + (b.customer.name || 'The customer') + ' cancelled the extension. The return stays ' + whenTxt(x.oldEnd) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', o.who.email); return { booking: strip(b) }; };
   A.myBookings = async function (p) {
     var who = await auth(p.token, 'customer'); await sweepOffers(); await sweepRequests(); try { await sweepSched(); } catch (x) { } var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};
     for (var i = 0; i < mine.length; i++) { var e = mine[i].rider; if (e && !riders[e]) { var r = await env.db.get(T.staff, e) || {}; riders[e] = { name: r.name || 'Your rider', phone: r.phone || '', vehicle: r.vehicle || '', plate: r.plate || '' }; } }
@@ -7345,6 +7431,32 @@ function createCore(env) {
   A.mUnschedule = async function (p) { var who = await auth(p.token, 'staff'); if (['manager', 'staff'].indexOf(who.role) < 0) err('Not allowed.'); var S = (await env.db.kvGet('sched')) || [], s = S.filter(function (x) { return x.id === p.id && x.bizId === who.bizId; })[0];
     if (!s || s.status !== 'pending') err('This message was already sent or cancelled.'); s.status = 'cancelled'; s.sentAt = now(); await env.db.kvPut('sched', S); return {}; };
   /* ---------- the Merchant Admin blocks dates by hand for a stay or a rental vehicle (repairs, private use, bookings taken elsewhere): treated like a booking everywhere ---------- */
+  /* ---------- extend a rental (the shop): customer pays online (a link, 1 hour) or at the shop on return ---------- */
+  async function bizRental(p) { var who = await auth(p.token, 'staff'); hostOnly(who); var b = await env.db.get(T.book, String(p.ref || '')); if (!b || b.bizId !== who.bizId) err('Booking not found.'); return { who: who, b: b }; }
+  A.mExtendQuote = async function (p) { var o = await bizRental(p), x = await extQuote(await catalog(), o.b, p.end); return { oldEnd: x.oldEnd, newEnd: x.newEnd, extra: x.extra, days: x.days, extraHours: x.extraHours }; };
+  A.mExtend = async function (p) {
+    var o = await bizRental(p), b = o.b, cat = await catalog(), x = await extQuote(cat, b, p.end), by = o.who.name || o.who.email, how = p.pay === 'online' && x.extra > 0 ? 'online' : 'shop';
+    if (b.ext && extOpen(b.ext)) err('An extension is already waiting for the customer. Cancel it in the booking first.');
+    if (how === 'shop') { extApply(b, x, 'shop', by); await env.db.put(T.book, b);
+      await event('booking', 'Your rental ' + b.ref + ' is extended to ' + whenTxt(x.newEnd) + (x.extra ? '. Pay P' + x.extra + ' more at the shop when you return it.' : ' at no extra charge.'), ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Your rental is extended', bizName(cat, b.bizId) + ' extended your rental of ' + x.line.label + ' (' + b.ref + ') to ' + whenTxt(x.newEnd) + '.' + (x.extra ? ' Pay P' + x.extra + ' more at the shop when you return it.' : ''), o.who.email);
+      return { booking: strip(b, true) }; }
+    b.ext = { n: (b.exts || []).length + 1 + (b.ext ? 1 : 0), itemId: x.line.itemId, oldEnd: x.oldEnd, newEnd: x.newEnd, extra: x.extra, fee: x.fee, q: x.q, by: 'shop', byName: by, at: now(), pay: 'online', status: 'awaiting_payment', expiresAt: new Date(Date.now() + 36e5).toISOString() };
+    await env.db.put(T.book, b);
+    await event('booking', bizName(cat, b.bizId) + ' extended your rental ' + b.ref + ' to ' + whenTxt(x.newEnd) + '. Pay P' + x.extra + ' within 1 hour in My bookings to keep it.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Pay P' + x.extra + ' to extend your rental', bizName(cat, b.bizId) + ' can keep ' + x.line.label + ' for you until ' + whenTxt(x.newEnd) + ' for P' + x.extra + ' more. Open My bookings and pay within 1 hour, or the return stays ' + whenTxt(x.oldEnd) + '.', o.who.email);
+    return { booking: strip(b, true) };
+  };
+  A.mExtendDecide = async function (p) {
+    var o = await bizRental(p), b = o.b, x = b.ext; if (!x || !extOpen(x)) err('There is no extension waiting.');
+    if (p.cancel) { if (x.hitpayId && await extPaid(b)) err('The customer has just paid, so the extension is applied.'); x.status = 'cancelled'; x.doneAt = now(); await env.db.put(T.book, b);
+      await event('booking', 'The extension of ' + b.ref + ' was cancelled by the shop. The return stays ' + whenTxt(x.oldEnd) + '.', ['cust:' + b.email], b.ref, b.bizId, [], '', '', o.who.email); return { booking: strip(b, true) }; }
+    if (x.status !== 'requested') err('This extension is waiting for the customer\'s payment.');
+    if (!p.accept) { x.status = 'declined'; x.doneAt = now(); await env.db.put(T.book, b);
+      await event('booking', bizName(await catalog(), b.bizId) + ' could not extend ' + b.ref + '. Please return it by ' + whenTxt(x.oldEnd) + '.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Your extension request', 'The shop could not extend your rental. Please return it by ' + whenTxt(x.oldEnd) + '.', o.who.email); return { booking: strip(b, true) }; }
+    var cat = await catalog(), q = await extQuote(cat, Object.assign({}, b, { ext: null }), x.newEnd); x.extra = q.extra; x.fee = q.fee; x.q = q.q;   /* re-checks it is still free */
+    x.status = 'awaiting_payment'; x.expiresAt = new Date(Date.now() + 36e5).toISOString(); x.approvedBy = o.who.name || o.who.email; await env.db.put(T.book, b);
+    await event('booking', bizName(cat, b.bizId) + ' approved your extension of ' + b.ref + ' to ' + whenTxt(x.newEnd) + '. Pay P' + x.extra + ' within 1 hour in My bookings.', ['cust:' + b.email], b.ref, b.bizId, ['cust:' + b.email], 'Pay P' + x.extra + ' to extend your rental', 'Your extension to ' + whenTxt(x.newEnd) + ' is approved. Pay P' + x.extra + ' within 1 hour in My bookings, or the return stays ' + whenTxt(x.oldEnd) + '.', o.who.email);
+    return { booking: strip(b, true) };
+  };
   async function blocksAll() { return (await env.db.kvGet('blocks')) || {}; }
   function hostItem(cat, who, id) {
     var st = cat.stays.filter(function (x) { return x.id === id && x.bizId === who.bizId; })[0]; if (st) return { kind: 'stay', item: st };
@@ -7357,14 +7469,20 @@ function createCore(env) {
     cat.stays.concat((cat.rentals || {}).units || []).filter(function (x) { return x.bizId === who.bizId; }).forEach(function (x) { out[x.id] = (B[x.id] || []).filter(function (e) { return e.end >= env.today(); }); }); return { blocks: out }; };
   A.mBlock = async function (p) {
     var who = await auth(p.token, 'staff'); hostOnly(who); adminOnly(who); var cat = await catalog(), H = hostItem(cat, who, p.stayId || p.itemId), id = H.item.id, re = /^\d{4}-\d{2}-\d{2}$/;
-    var start = String(p.start || ''), end = String(p.end || ''); if (!re.test(start) || !re.test(end) || end <= start) err(H.kind === 'stay' ? 'Choose the first and last night to block.' : 'Choose the first and last day to block.');
-    if (start < env.today()) err('You can only block today or later.'); if (end > dayAdd(env.today(), 730)) err('You can block up to 2 years ahead.');
-    var s0 = H.kind === 'rental' ? start + 'T00:00' : start, e0 = H.kind === 'rental' ? end + 'T00:00' : end;
+    var start = String(p.start || ''), end = String(p.end || ''), reT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, timed = H.kind === 'rental' && reT.test(start) && reT.test(end);   /* vehicles: pick-up and return with times */
+    if (!timed && (!re.test(start) || !re.test(end))) err(H.kind === 'stay' ? 'Choose the first and last night to block.' : 'Choose the pick-up and return date and time.');
+    if (end <= start) err(H.kind === 'stay' ? 'Choose the first and last night to block.' : 'The return must be after the pick-up.');
+    if (start.slice(0, 10) < env.today()) err('You can only block today or later.'); if (end.slice(0, 10) > dayAdd(env.today(), 730)) err('You can block up to 2 years ahead.');
+    var walk = H.kind === 'rental' && p.reason === 'walkin', cust = walk ? { name: str(p.customer && p.customer.name, 80), phone: str(p.customer && p.customer.phone, 30) } : null;
+    if (walk && !cust.name) err("Enter the customer's name.");
+    var s0 = H.kind === 'rental' ? blkT(start) : start, e0 = H.kind === 'rental' ? blkT(end) : end;
     var clash = (await allBookings()).filter(function (b) { return b.kind === H.kind && Rules.FREE.indexOf(b.status) < 0 && b.lines.some(function (l) { return l.itemId === id && s0 < l.end && e0 > l.start; }); })[0];
     if (clash) err('These dates include a booking (' + clash.ref + ', ' + clash.customer.name + '). Cancel or move it first, or block other dates.');
     var B = await blocksAll(), list = B[id] || [];
-    if (list.some(function (e) { return !(e.returnedAt || e.doneAt) && start < e.end && end > e.start; })) err('Some of these ' + (H.kind === 'stay' ? 'nights' : 'days') + ' are already blocked.');
-    var e = { id: env.uuid().slice(0, 8), type: H.kind, start: start, end: end, note: str(p.note, 80), by: who.name || who.email, at: now() };
+    if (list.some(function (e) { return !(e.returnedAt || e.doneAt) && (H.kind === 'rental' ? s0 < blkT(e.end) && e0 > blkT(e.start) : start < e.end && end > e.start); })) err('Some of these ' + (H.kind === 'stay' ? 'nights' : 'days') + ' are already blocked.');
+    if (H.kind === 'rental' && (await busy()).some(function (x) { return x.type === 'rental' && x.itemId === id && x.extOf && s0 < x.end && e0 > x.start; })) err('A customer is extending a booking into these times. Try again in an hour or choose other times.');
+    var e = { id: env.uuid().slice(0, 8), type: H.kind, start: start, end: end, note: str(p.note, H.kind === 'rental' ? 300 : 80), by: who.name || who.email, at: now() };
+    if (H.kind === 'rental') { e.reason = walk ? 'walkin' : 'maint'; if (cust) e.customer = cust; var ag = Rules.r2(+p.agreed || 0); if (ag > 0) e.agreed = ag; }
     B[id] = list.concat([e]).filter(function (x) { return x.end >= env.today(); }).sort(function (a, b) { return a.start.localeCompare(b.start); }); await env.db.kvPut('blocks', B);
     return { block: e, blocks: B[id] };
   };
@@ -8051,7 +8169,7 @@ function createCore(env) {
     resendEvent: resendEvent, sendMail: sendMail, _tokens: { make: makeToken, check: checkToken, use: useToken },
     handle: async function (action, p) { var h = A[action]; if (!h) err('Unknown action: ' + action); reqBiz = String((p && p.biz) || ''); return await h(p || {}); },
     /* Confirms HitPay payments found by the webhook or the daily check, and expires unpaid online bookings after 60 minutes */
-    paymentWebhook: async function (ref) { var cb = await changeByRef(ref); if (cb) return await changePaid(cb); var bs = (await allBookings()).filter(function (b) { return b.group === ref || b.ref === ref; }); if (bs.length) return await checkHitpay(bs[0].group); return false; },
+    paymentWebhook: async function (ref) { var xb = await extByRef(ref); if (xb) return await extPaid(xb); var cb = await changeByRef(ref); if (cb) return await changePaid(cb); var bs = (await allBookings()).filter(function (b) { return b.group === ref || b.ref === ref; }); if (bs.length) return await checkHitpay(bs[0].group); return false; },
     reconcile: async function () {
       try { var md = (await merchantsDue()).filter(function (m) { return m.net > 0; }), mk = 'merchantsdue_' + env.today(); if (md.length && !(await env.cache.get(mk))) { await env.cache.put(mk, '1', 86400); var tot = Rules.r2(md.reduce(function (s, m) { return s + m.net; }, 0)); await event('payout', 'Merchant payouts due today: ' + md.map(function (m) { return m.name + ' P' + m.net; }).join(', ') + ' (total P' + tot + '). Download the CSV in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Merchant payouts due today (P' + tot + ')', md.map(function (m) { return m.name + ': P' + m.net + ' (' + m.n + ' transactions) -> ' + (m.bank.bank ? m.bank.bank + ' ' + m.bank.accountNo + ' (' + m.bank.accountName + ')' : 'NO PAYOUT ACCOUNT SAVED'); }).join('\n') + '\n\nOpen Super Admin → Payouts to download the CSV and record the payouts.', ''); } } catch (x) { }
       try { var due = await ridersDue(), dk = 'ridersdue_' + env.today(); if (due.length && !(await env.cache.get(dk))) { await env.cache.put(dk, '1', 86400); await event('payout', 'Rider settlements due: ' + due.map(function (r) { return r.name + (r.net < 0 ? ' owes P' + (-r.net) : ' P' + r.net); }).join(', ') + '. Pay them in Super Admin → Payouts.', ['super'], '', '', ['super'], 'Rider payouts due (' + due.length + ')', due.map(function (r) { return r.name + ': P' + r.net + ' (' + r.n + ' deliveries)'; }).join('\n') + '\n\nRiders are paid every ' + (+settings(await catalog()).riderPayoutDays || 3) + ' days. Open Super Admin → Payouts.', ''); } } catch (x) { }
@@ -8714,7 +8832,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270102131056';
+const APP_BUILD = '20270102145025';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -8850,12 +8968,74 @@ function actionLabel(b, s) {
     'New': 'Set as New', 'Awaiting Payment': 'Set Awaiting Payment' })[s] || s;
 }
 /* actor = {role, bizId, email}. Renders the next step as one primary button; admins also get an Override panel with every other status. */
+/* ---------- rental extensions (customer and shop): a later return, priced like a new booking ---------- */
+const EXT_OK = ['Accepted', 'Payment Confirmed', 'Payment Collected', 'Order Picked Up'];
+const HALF_HOURS = Array.from({ length: 48 }, (_, i) => String(Math.floor(i / 2)).padStart(2, '0') + ':' + (i % 2 ? '30' : '00'));
+const extWhen = v => v ? new Date(Date.parse(v + ':00+08:00')).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }) + ', ' + Pricing.t12(String(v).slice(11, 16)) : '';
+const extCan = b => b.kind === 'rental' && EXT_OK.includes(b.status) && !Rules.vanTrip(b) && (b.lines || []).some(l => l.type === 'rental');
+const extOpenC = x => !!x && (x.status === 'requested' || (x.status === 'awaiting_payment' && (!x.expiresAt || Date.parse(x.expiresAt) > Date.now())));
+const extClock = v => new Date(v).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
+function extBox(b, who) {
+  const x = b.ext, r = esc(b.ref), shop = typeof bizName === 'function' ? bizName(b.bizId) : 'The shop'; let h = '';
+  if (extOpenC(x)) {
+    if (x.status === 'requested') h = who === 'customer' ? `<div class="okline rqline wait">${ic('clock', 14)}<span>You asked to extend to <b>${esc(extWhen(x.newEnd))}</b> for ${peso(x.extra)} more. ${esc(shop)} approves it, then you pay online.</span><button type="button" class="btn ghost sm" data-extc="${r}">Cancel request</button></div>`
+      : `<div class="warn rqline">${ic('cal', 14)}<span><b>Extension request:</b> keep it until <b>${esc(extWhen(x.newEnd))}</b> for ${peso(x.extra)} more (now due back ${esc(extWhen(x.oldEnd))}).</span><span class="rowbtns"><button type="button" class="btn sm" data-extok="${r}">Approve</button><button type="button" class="btn ghost sm" data-extno="${r}">Decline</button></span></div>`;
+    else h = who === 'customer' ? `<div class="okline rqline">${ic('wallet', 14)}<span>Extend to <b>${esc(extWhen(x.newEnd))}</b>: pay ${peso(x.extra)} by <b>${esc(extClock(x.expiresAt))}</b> (within 1 hour), or the return stays ${esc(extWhen(x.oldEnd))}.</span><span class="rowbtns"><button type="button" class="btn sm" data-extpay="${r}">Pay ${peso(x.extra)}</button><button type="button" class="btn ghost sm" data-extc="${r}">Cancel</button></span></div>`
+      : `<div class="hint extwait">${ic('clock', 14)} Extension to ${esc(extWhen(x.newEnd))} (+${peso(x.extra)}) is waiting for the customer's online payment until ${esc(extClock(x.expiresAt))}. <button type="button" class="link" data-extstop="${r}">Cancel extension</button></div>`;
+  } else if (x && ['expired', 'declined'].includes(x.status) && Date.now() - Date.parse(x.doneAt || x.at) < 864e5) h = `<p class="hint">${ic('info', 14)} The extension to ${esc(extWhen(x.newEnd))} ${x.status === 'expired' ? 'was not paid in time' : 'was declined'}. Due back ${esc(extWhen(x.oldEnd))}.</p>`;
+  (b.exts || []).slice(-2).forEach(e => { h += `<p class="hint">${ic('check', 14)} Extended to ${esc(extWhen(e.newEnd))}${e.extra ? ' · +' + peso(e.extra) + (e.pay === 'online' ? ' paid online' : ' to pay at return') : ''}</p>`; });
+  if (extCan(b) && !extOpenC(x)) h += `<button type="button" class="btn ghost sm" data-ext="${r}">${ic('cal', 14)} Extend rental</button>`;
+  return h ? `<div class="extbox">${h}</div>` : '';
+}
+const extAPI = () => typeof MP !== 'undefined' && MP.token ? { shop: true, token: MP.token } : { shop: false, token: (typeof session !== 'undefined' && session) ? session.token : '' };
+const extFind = ref => (typeof MP !== 'undefined' && MP.bookings ? MP.bookings : (window._myB || [])).find(b => b.ref === ref);
+async function extAfter() { if (typeof MP !== 'undefined' && MP.token) { if (typeof reload === 'function') await reload(true); render(); } else { if (typeof renderOrders === 'function') renderOrders(true); if (typeof refreshActive === 'function') refreshActive(); } }
+function extSheet(ref) {
+  const b = extFind(ref); if (!b) return toast('Booking not found'); const A = extAPI(), l = b.lines.find(x => x.type === 'rental'), u = (CAT.rentals.units || []).find(x => x.id === l.itemId) || {}, W = Pricing.rentalWin(u);
+  const times = HALF_HOURS.filter(t => !W.ret || (t >= W.ret[0] && t <= W.ret[1])), d0 = l.end.slice(0, 10), t0 = l.end.slice(11, 16), tSel = times.includes(t0) ? t0 : times[0];
+  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Extend rental</h2><p class="meta">${esc(l.label)} · ${esc(b.ref)}${A.shop ? ' · ' + esc(b.customer.name || '') : ''}</p><p class="mt">Due back now: <b>${esc(extWhen(l.end))}</b></p>
+    <div class="row2 mt"><div class="field"><label for="xtD">New return date</label><input type="date" id="xtD" min="${d0}" max="${addDays(d0, 30)}" value="${addDays(d0, 1)}"></div><div class="field"><label for="xtT">Return time</label><select id="xtT">${times.map(t => `<option value="${t}" ${t === tSel ? 'selected' : ''}>${Pricing.t12(t)}</option>`).join('')}</select></div></div>
+    <div class="extq" id="xtQ" aria-live="polite"><p class="meta">Working out the price…</p></div>
+    ${A.shop ? `<fieldset class="mt exhow"><legend>How the customer pays the extra</legend><label class="check"><input type="radio" name="exPay" value="online" checked> <span>Online now: we send them a payment link (1 hour)</span></label><label class="check"><input type="radio" name="exPay" value="shop"> <span>At the shop when they return it (added to the balance)</span></label></fieldset>` : ''}
+    <div class="err" id="xtErr" role="alert"></div><button class="btn full mt" id="xtGo" disabled>Extend</button></div>`);
+  let Q = null; const end = () => $('#xtD').value + 'T' + $('#xtT').value;
+  const quote = async () => { Q = null; $('#xtGo').disabled = true; $('#xtErr').textContent = ''; $('#xtQ').innerHTML = '<p class="meta">Working out the price…</p>';
+    try { Q = await api(A.shop ? 'mExtendQuote' : 'cExtendQuote', { token: A.token, ref, end: end() });
+      const newTot = Rules.payable(b) + Q.extra;
+      $('#xtQ').innerHTML = `<div class="exqt"><span>Extra for ${esc(extWhen(Q.oldEnd))} → ${esc(extWhen(Q.newEnd))}</span><b>${peso(Q.extra)}</b></div><p class="hint">New rental: ${Q.days} day${Q.days === 1 ? '' : 's'}${Q.extraHours ? ' ' + Q.extraHours + ' h' : ''} · new total ${peso(newTot)}. Priced with the shop's current rates, like a new booking.</p>${!A.shop ? `<p class="hint">${Q.needsOk ? 'The shop approves it first. Then you pay online within 1 hour.' : Q.extra ? 'You pay online now, within 1 hour.' : 'No extra charge.'}</p>` : ''}`;
+      $('#xtGo').disabled = false; $('#xtGo').textContent = A.shop ? 'Extend to ' + extWhen(Q.newEnd) : Q.needsOk ? 'Send extension request' : Q.extra ? 'Extend and pay ' + peso(Q.extra) : 'Extend'; }
+    catch (x) { $('#xtQ').innerHTML = ''; $('#xtErr').textContent = x.message; } };
+  $('#xtD').onchange = $('#xtT').onchange = quote; quote();
+  $('#xtGo').onclick = async () => { if (!Q) return; loading(true, 'Saving…');
+    try { if (A.shop) { const how = (document.querySelector('[name="exPay"]:checked') || {}).value || 'online'; await api('mExtend', { token: A.token, ref, end: end(), pay: how }); loading(false); closeSheet(); toast(how === 'online' && Q.extra ? 'Payment link sent to the customer' : 'Rental extended'); return extAfter(); }
+      const r = await api('cExtend', { token: A.token, ref, end: end() }); loading(false);
+      if (r.booking.ext && r.booking.ext.status === 'awaiting_payment') return extPay(ref);
+      closeSheet(); toast(r.booking.ext && r.booking.ext.status === 'requested' ? 'Extension request sent' : 'Rental extended'); extAfter(); }
+    catch (x) { loading(false); $('#xtErr').textContent = x.message; } };
+}
+async function extPay(ref) { loading(true, 'Opening HitPay…');
+  try { const r = await api('cExtendPay', { token: extAPI().token, ref }); loading(false); if (!r.payUrl) { closeSheet(); toast('Rental extended'); return extAfter(); }
+    if (r.payUrl === 'demo' || /demo/.test(r.payUrl)) { const b = extFind(ref) || r.booking;
+      openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>HitPay checkout (demo)</h2><p class="meta" style="margin-top:6px">Pay ${peso((r.booking.ext || {}).extra || 0)} to extend your rental.</p><div class="ref">${esc(r.payRef)}</div>
+        <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dxOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet()">Pay later</button></div></div>`, { replace: true });
+      $('#dxOk').onclick = async () => { await api('verifyPayment', { group: r.payRef, demoPaid: true }); closeSheet(); toast('Rental extended and paid'); extAfter(); }; return; }
+    if (typeof goHitPay === 'function') return goHitPay(r.payUrl, 'tr5_pending', r.payRef); location.href = r.payUrl; }
+  catch (x) { loading(false); toast(x.message); extAfter(); } }
+document.addEventListener('click', async e => { const t = e.target.closest && e.target.closest('[data-ext],[data-extok],[data-extno],[data-extstop],[data-extpay],[data-extc]'); if (!t) return; const A = extAPI(), d = t.dataset;
+  if (d.ext) return extSheet(d.ext); if (d.extpay) return extPay(d.extpay);
+  const call = async (action, p, msg) => { loading(true, 'Saving…'); try { await api(action, Object.assign({ token: A.token }, p)); loading(false); toast(msg); extAfter(); } catch (x) { loading(false); toast(x.message); extAfter(); } };
+  if (d.extc) { if (confirm('Cancel this extension? The return time stays as it is.')) call('cExtendCancel', { ref: d.extc }, 'Extension cancelled'); return; }
+  if (d.extok) return call('mExtendDecide', { ref: d.extok, accept: true }, 'Approved. The customer has 1 hour to pay.');
+  if (d.extno) { if (confirm('Decline this extension? The customer returns the vehicle at the current time.')) call('mExtendDecide', { ref: d.extno, accept: false }, 'Extension declined'); return; }
+  if (d.extstop) { if (confirm('Cancel this extension? The customer keeps the current return time.')) call('mExtendDecide', { ref: d.extstop, cancel: true }, 'Extension cancelled'); }
+});
 function statusActions(b, actor) {
   const allowed = Rules.allowed(b, actor), nx = Rules.next(b), main = nx && allowed.indexOf(nx) >= 0 ? nx : null;
   const isAdmin = actor.role === 'super' || actor.role === 'manager';
   const side = allowed.filter(s => s !== main && (!isAdmin ? true : s === 'Rejected' && ['New', 'Payment Confirmed', 'Requested'].indexOf(b.status) >= 0));
   const flow = Rules.flow(b), others = isAdmin ? allowed.filter(s => s !== main && side.indexOf(s) < 0) : [];
   let h = `<div class="sact">`;
+  if (b.kind === 'rental' && ['manager', 'staff'].includes(actor.role)) h += extBox(b, 'shop');   /* extend a rental, or answer an extension request */
   if (Rules.cashPickup(b) && Rules.vanTrip(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} Cash to the driver: ${peso(Rules.payable(b))} before the trip starts. Mark it when the driver has it.</span>`;
   else if (Rules.cashPickup(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} ${b.status === 'Requested' ? 'Cash on pickup: after you approve, the renter has 1 hour to pay ' + peso(Rules.payable(b)) + ' cash at your shop.' : 'Cash on pickup: the renter pays ' + peso(Rules.payable(b)) + ' at your shop by ' + new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '. Unpaid after that, the request is cancelled automatically.'}</span>`;
   if (b.payMethod === 'online' && b.status === 'Awaiting Payment' && actor.role !== 'super' && actor.role !== 'customer') h += `<span class="hint">${ic('clock', 14)} Waiting for HitPay to confirm payment. It updates on its own.</span>`;
@@ -9430,8 +9610,9 @@ function payInfo(b) {
   } else {
     const part = online ? Math.min(+b.dueNow || 0, total) : 0;
     if (requested) payNow = part; else if (paidOnline) paid = part; else if (online) payNow = part;
-    balance = Rules.r2(Math.max(0, total - part - (b.cashCollected ? +b.cashCollected.amount || 0 : 0)));
-    if (b.cashCollected) paid = Rules.r2(paid + (+b.cashCollected.amount || 0));
+    const xo = +b.extOnline || 0;   /* rental extensions paid online */
+    balance = Rules.r2(Math.max(0, total - part - xo - (b.cashCollected ? +b.cashCollected.amount || 0 : 0)));
+    if (b.cashCollected) paid = Rules.r2(paid + (+b.cashCollected.amount || 0)); if (xo) paid = Rules.r2(paid + xo);
   }
   return { total, disc, paid: Rules.r2(paid), payNow: Rules.r2(payNow), balance, deposit: dep, depNow, depPaid: depNow > 0 && paidOnline, when, requested, plan: b.payPlan };
 }
@@ -10398,6 +10579,7 @@ function vCalendar() {
 /* host blocks nights by hand: guests cannot book them (also sent to Airbnb / Booking.com through the calendar export link) */
 function blockSheet(stays, day) {
   const sel = stays.find(x => x.id === MP.cal.unit) || stays[0];
+  if (sel && sel.kind === 'rental' && typeof rentBlockSheet === 'function') return rentBlockSheet(stays, sel.id, day);   /* vehicles: like a manual booking */
   const kinds = [...new Set(stays.map(x => x.kind))], lbl = x => (kinds.length > 1 ? (x.kind === 'rental' ? 'Vehicle: ' : 'Stay: ') : '') + x.name;
   openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Block dates</h2><p class="meta" style="margin-top:4px">Customers can't book blocked dates. Use it for repairs, maintenance, private use or bookings taken outside the app.</p>
     ${stays.length > 1 ? `<div class="field mt"><label>${kinds.length > 1 ? 'Stay or vehicle' : kinds[0] === 'rental' ? 'Vehicle' : 'Stay'}</label><select id="bkStay">${stays.map(x => `<option value="${esc(x.id)}" ${x.id === sel.id ? 'selected' : ''}>${esc(lbl(x))}</option>`).join('')}</select></div>` : `<p class="mt"><b>${esc(sel.name)}</b></p>`}
@@ -10408,6 +10590,7 @@ function blockSheet(stays, day) {
   const sum = () => { const a = $('#bkFrom').value, b = $('#bkTo').value, veh = cur().kind === 'rental'; if ($('#bkTo').value < a) $('#bkTo').value = a; $('#bkL1').textContent = veh ? 'First day' : 'First night'; $('#bkL2').textContent = veh ? 'Last day' : 'Last night';
     const n = a && b ? Math.round((new Date(b) - new Date(a)) / 864e5) + 1 : 0; $('#bkSum').textContent = n > 0 ? (veh ? n + ' day' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ', all day.' : n + ' night' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ' (guests could check out on ' + fmtD(addDays(b, 1)) + ').') : ''; };
   ['bkFrom', 'bkTo', 'bkStay'].forEach(i => $('#' + i) && $('#' + i).addEventListener('change', sum)); sum();
+  if ($('#bkStay')) $('#bkStay').addEventListener('change', () => { const c = stays.find(x => x.id === $('#bkStay').value); if (c && c.kind === 'rental' && typeof rentBlockSheet === 'function') rentBlockSheet(stays, c.id, $('#bkFrom').value); });
   $('#bkGo').onclick = async () => { const stayId = $('#bkStay') ? $('#bkStay').value : sel.id;
     loading(true, 'Blocking…'); try { const r = await api('mBlock', { token: MP.token, stayId, start: $('#bkFrom').value, end: addDays($('#bkTo').value, 1), note: $('#bkNote').value }); loading(false); MP.blocks[stayId] = r.blocks; closeSheet(); toast('Dates blocked'); render(); }
     catch (x) { loading(false); $('#bkErr').textContent = x.message; } };
@@ -13414,6 +13597,7 @@ function rhHome() {   /* Home answers "what do I need to do now?": attention fir
   const idOn = b => !!(b.idFile || b.licenseFile), late = b => Date.now() > endMs(b.lines[0]);
   /* 1. Needs your attention */
   const att = overdue.map(b => ({ icon: 'phone', tone: 'overdue', text: b.lines[0].label + ' is overdue', meta: 'Was due ' + (rhTime(b.lines[0].end) || fmtD(rbDay(b.lines[0].end))) + ' · ' + rhName(b) + (b.customer.phone ? ' · ' + b.customer.phone : ''), action: b.customer.phone ? { label: 'Call', attrs: { onclick: `location.href='tel:${String(b.customer.phone).replace(/[^\d+]/g, '')}'` } } : { label: 'Open', attrs: { 'data-det': b.ref } } }))
+    .concat(live.filter(b => b.ext && b.ext.status === 'requested').map(b => ({ icon: 'cal', text: 'Extension request: ' + b.lines[0].label, meta: rhName(b) + ' wants it until ' + extWhen(b.ext.newEnd) + ' · +' + peso(b.ext.extra), action: { label: 'Review', attrs: { 'data-det': b.ref } } })))
     .concat(reqs.length ? [{ icon: 'bell', text: reqs.length + ' booking request' + (reqs.length > 1 ? 's' : '') + ' waiting for your reply', meta: 'Requests expire after 24 hours', action: { label: 'Review', attrs: { onclick: "document.getElementById('rhReqs').scrollIntoView({behavior:'smooth'})" } } }] : [])
     .concat(startToday.filter(b => b.kind !== 'tour' && !idOn(b)).map(b => ({ icon: 'id', text: 'No ID on file: ' + b.lines[0].label, meta: (b.kind === 'stay' ? 'Check-in ' : 'Pick-up ') + (rhTime(b.lines[0].start) || 'today') + ' · ' + rhName(b) + ' · check it at handover', action: { label: 'Open', attrs: { 'data-det': b.ref } } })))
     .concat(back.length ? [{ icon: 'camera', text: back.length + ' unit' + (back.length > 1 ? 's' : '') + ' to inspect or clean', meta: 'After return or check-out, before the next booking', action: { label: 'See list', attrs: { onclick: "document.getElementById('rhToday').scrollIntoView({behavior:'smooth'})" } } }] : [])
@@ -13431,7 +13615,7 @@ function rhHome() {   /* Home answers "what do I need to do now?": attention fir
         primary: a ? { label: a[1], attrs: hand(b, a) } : { label: 'Open booking', attrs: { 'data-det': b.ref } } }; })
     .concat(outToday.map(b => { const l = b.lines[0], a = act(b, 'out'), lt = late(b);
       return { k: hmOf(l.end, l.type === 'stay' ? to24(stayT(l, 'checkOutTime')) : '') || '12:00', time: rhTime(l.end) || (l.type === 'stay' ? t12(stayT(l, 'checkOutTime')) || 'Today' : 'Today'), title: (b.kind === 'stay' ? 'Check-out · ' : 'Return · ') + l.label,
-        status: lt ? 'Overdue' : b.kind === 'stay' ? 'Check-out' : 'Due back', who: rhName(b), phone: b.customer.phone, pay: Rules.balanceDue(b) > 0.004 ? 'Collect ' + peso(Rules.balanceDue(b)) : 'Paid', detail: b.ref,
+        status: lt ? 'Overdue' : b.kind === 'stay' ? 'Check-out' : 'Due back', who: rhName(b), phone: b.customer.phone, pay: Rules.balanceDue(b) > 0.004 ? 'Collect ' + peso(Rules.balanceDue(b)) : 'Paid', detail: b.ref, extra: b.kind === 'rental' ? extBox(b, 'shop') : '',
         primary: a ? { label: a[1], attrs: hand(b, a) } : { label: 'Open booking', attrs: { 'data-det': b.ref } } }; }))
     .concat(back.map(b => { const l = b.lines[0];
       return { k: '23:59', time: 'Next', title: (b.kind === 'stay' ? 'Clean · ' : 'Inspect · ') + l.label, status: 'Inspect', who: b.kind === 'rental' ? 'Check fuel, damage and photos' : 'Clean and reset the room', detail: b.ref, extra: `<div class="sl-extra">${statusActions(b, actor())}</div>` }; }))
@@ -13483,7 +13667,13 @@ function rhExtSide(i) { const x = (window._rcExt || [])[i]; if (!x) return; cons
 /* ---- block / unblock dates (Merchant Admin) ---- */
 const rcBlockBtn = () => `<button class="btn sm rcblkbtn" id="rcBlock">${ic('cal', 15)} Block / unblock dates</button>`;
 const rcBlockUnits = () => { MP.cal = MP.cal || {}; return rhUnits().filter(u => u.kind !== 'tour').map(u => ({ id: u.it.id, name: u.it.name, kind: u.kind })); };
-const rcBlkRange = (b, kind) => { const last = addD(b.end.slice(0, 10), -1), one = last === b.start.slice(0, 10); return fmtD(b.start.slice(0, 10)).replace(/, \d{4}$/, '') + (one ? '' : ' – ' + fmtD(last).replace(/, \d{4}$/, '')) + (kind === 'stay' ? (one ? ' (1 night)' : '') : ''); };
+/* vehicle blocks keep pick-up and return times (older blocks were whole days) */
+const blkTimed = b => String(b.start).length > 10;
+const blkNow = () => { const n = new Date(Date.now() + 8 * 36e5).toISOString(); return n.slice(0, 16); };
+const blkWhen = v => fmtD(v.slice(0, 10)).replace(/, \d{4}$/, '') + ' ' + Pricing.t12(v.slice(11, 16));
+const blkWho = b => b.reason === 'walkin' && b.customer ? b.customer.name + (b.customer.phone ? ' · ' + b.customer.phone : '') : b.reason === 'maint' ? 'Repairs, maintenance or private use' : '';
+const rcBlkRange0 = (b, kind) => { const last = addD(b.end.slice(0, 10), -1), one = last === b.start.slice(0, 10); return fmtD(b.start.slice(0, 10)).replace(/, \d{4}$/, '') + (one ? '' : ' – ' + fmtD(last).replace(/, \d{4}$/, '')) + (kind === 'stay' ? (one ? ' (1 night)' : '') : ''); };
+const rcBlkRange = (b, kind) => blkTimed(b) ? blkWhen(b.start) + ' → ' + blkWhen(b.end) : rcBlkRange0(b, kind);
 async function rcUnblock(uid, bid, after) {
   const u = rhUnits().find(x => x.it.id === uid), b = ((MP.blocks || {})[uid] || []).find(x => x.id === bid); if (!u || !b) return toast('That block was already removed.');
   if (!confirm('Unblock ' + rcBlkRange(b, u.kind) + ' for ' + u.it.name + '? Customers can book these dates again.')) return;
@@ -13492,8 +13682,8 @@ async function rcUnblock(uid, bid, after) {
   catch (x) { loading(false); toast(x.message); }
 }
 function rhBlkSide(key) { const [uid, bid] = String(key).split('|'), u = rhUnits().find(x => x.it.id === uid), b = ((MP.blocks || {})[uid] || []).find(x => x.id === bid); if (!u || !b) return;
-  $('#gcSide').innerHTML = `<span class="rkind blk">BLOCKED</span><h3>${esc(b.note || 'Blocked dates')}</h3><p class="meta">${esc(u.it.name)}</p>
-    <div class="gcfacts"><div><span>${u.kind === 'stay' ? 'Nights' : 'Days'}</span><b>${esc(rcBlkRange(b, u.kind))}</b></div><div><span>Blocked by</span><b>${esc(b.by || '–')}</b></div></div>
+  $('#gcSide').innerHTML = `<span class="rkind blk">${b.reason === 'walkin' ? 'WALK-IN' : 'BLOCKED'}</span><h3>${esc(b.reason === 'walkin' && b.customer ? b.customer.name : b.note || 'Blocked dates')}</h3><p class="meta">${esc(u.it.name)}${b.customer && b.customer.phone ? ' · ' + esc(b.customer.phone) : ''}</p>
+    <div class="gcfacts">${blkTimed(b) ? `<div><span>Pick-up</span><b>${esc(blkWhen(b.start))}</b></div><div><span>Return</span><b>${esc(blkWhen(b.end))}</b></div>` : `<div><span>${u.kind === 'stay' ? 'Nights' : 'Days'}</span><b>${esc(rcBlkRange(b, u.kind))}</b></div>`}<div><span>Blocked by</span><b>${esc(b.by || '–')}</b></div>${b.agreed ? `<div><span>Agreed price</span><b>${peso(b.agreed)}</b></div>` : ''}</div>${b.note && b.reason === 'walkin' ? `<p class="meta">${esc(b.note)}</p>` : ''}
     <p class="hint">Customers can't book these dates.</p>${u.kind === 'rental' ? `<div class="blksteps">${rhBlkSteps(b)}</div><div class="rbact mt">${rhBlkBtns(uid, b)}</div>` : ''}${isAdm() && !b.pickedAt ? `<button class="btn full danger mt" onclick="rcUnblock('${esc(uid)}','${esc(bid)}')">Unblock these dates</button>` : !isAdm() ? '<p class="meta">Only the Merchant Admin can unblock dates.</p>' : ''}`; rhBlkWire($('#gcSide'));
   if (matchMedia('(max-width: 1000px)').matches) $('#gcSide').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
 /* one place for both: block new dates, and every upcoming block with an Unblock button */
@@ -13504,7 +13694,7 @@ function rhBlockMgr(day) {
   openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Block / unblock dates</h2><p class="meta" style="margin-top:4px">Blocked dates can't be booked by customers. Use it for repairs, maintenance, private use or bookings taken outside the app.</p>
     <button class="btn full mt" id="bmNew">${ic('plus', 16)} Block new dates</button>
     <div class="gcgrp mt">Blocked now and coming up · ${L.length}</div>
-    ${L.length ? L.map(({ u, b }) => `<div class="bmrow"><div><b>${esc(rcBlkRange(b, u.kind))}</b><span>${esc(u.it.name)}${b.note ? ' · ' + esc(b.note) : ''}</span></div><button class="btn ghost sm danger" data-bmun="${esc(u.it.id + '|' + b.id)}">Unblock</button></div>`).join('') : '<p class="meta">No blocked dates.</p>'}</div>`);
+    ${L.length ? L.map(({ u, b }) => `<div class="bmrow"><div><b>${esc(rcBlkRange(b, u.kind))}</b><span>${esc(u.it.name)}${blkWho(b) ? ' · ' + esc(blkWho(b)) : ''}${b.note ? ' · ' + esc(b.note) : ''}</span></div><button class="btn ghost sm danger" data-bmun="${esc(u.it.id + '|' + b.id)}">Unblock</button></div>`).join('') : '<p class="meta">No blocked dates.</p>'}</div>`);
   $('#bmNew').onclick = () => blockSheet(rcBlockUnits(), day && day >= td ? day : td);
   document.querySelectorAll('[data-bmun]').forEach(x => x.onclick = () => { const [uid, bid] = x.dataset.bmun.split('|'); rcUnblock(uid, bid, () => { rhCalendar(); rhBlockMgr(day); }); });
 }
@@ -13512,7 +13702,7 @@ function rhBlockMgr(day) {
 function rhSegs(U) { const out = [], bk = MP.bookings.filter(b => b.kind !== 'food' && Rules.FREE.indexOf(b.status) < 0);
   U.forEach(u => { const id = u.it.id;
     bk.forEach(b => b.lines.forEach(l => { if (l.itemId !== id) return; const s = rbDay(l.start); let e = rbDay(l.end); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, b, u, t: rhTone(b), label: rhName(b) + (b.status === 'Requested' ? ' (request)' : '') }); }));
-    ((MP.blocks || {})[id] || []).filter(x => !(x.type === 'rental' && (x.returnedAt || x.doneAt))).forEach(x => { const s = x.start.slice(0, 10); let e = x.end.slice(0, 10); if (u.kind === 'rental' || e <= s) e = addD(e, 1); out.push({ s, e, u, t: 'blk', blk: x, label: x.note || 'Blocked' }); }); });
+    ((MP.blocks || {})[id] || []).filter(x => !(x.type === 'rental' && (x.returnedAt || x.doneAt))).forEach(x => { const s = x.start.slice(0, 10); let e = x.end.slice(0, 10); if (blkTimed(x) ? x.end.slice(11) > '00:00' : (u.kind === 'rental' || e <= s)) e = addD(e, 1); out.push({ s, e, u, t: 'blk', blk: x, label: x.note || 'Blocked' }); }); });
   U.forEach(u => { if (u.kind !== 'tour') out.push(...rhExt(u)); });
   window._rcExt = out.filter(x => x.t === 'ext');
   return out.sort((a, b) => a.s < b.s ? -1 : a.s > b.s ? 1 : a.e > b.e ? -1 : 1); }
@@ -13526,13 +13716,13 @@ function rhCalendar() {
   const tone = b => b.status === 'Requested' || b.status === 'Awaiting Payment' ? 'req' : R_IN.includes(b.status) ? 'use' : R_BACK.includes(b.status) || b.status === 'Completed' ? 'done' : 'conf';
   const row = u => { const id = u.it.id, segs = [];
     bk.forEach(b => b.lines.forEach(l => { if (l.itemId !== id) return; let s = rbDay(l.start), e = rbDay(l.end); if (u.kind === 'rental') e = Pricing.phDate(new Date(Date.parse(e + 'T00:00:00+08:00') + 864e5).toISOString()); if (e <= D[0] || s > D[days - 1]) return; segs.push({ s, e, b, t: tone(b), label: rhName(b) + (b.status === 'Requested' ? ' (request)' : '') }); }));
-    ((MP.blocks || {})[id] || []).forEach(x => { const e = u.kind === 'rental' ? x.end.slice(0, 10) : x.end; if (e <= D[0] || x.start > D[days - 1]) return; segs.push({ s: x.start.slice(0, 10), e, t: 'blk', u, blk: x, label: x.note || 'Blocked' }); });
+    ((MP.blocks || {})[id] || []).forEach(x => { const e = u.kind === 'rental' ? (blkTimed(x) && x.end.slice(11) > '00:00' ? addD(x.end.slice(0, 10), 1) : x.end.slice(0, 10)) : x.end; if (e <= D[0] || x.start.slice(0, 10) > D[days - 1]) return; segs.push({ s: x.start.slice(0, 10), e, t: 'blk', u, blk: x, label: blkWho(x) || x.note || 'Blocked' }); });
     rhExt(u).forEach(x => { if (x.e <= D[0] || x.s > D[days - 1]) return; x.i = (window._rcExt2 = window._rcExt2 || []).push(x) - 1; segs.push(x); });
     const pos = d => Math.max(0, Math.min(days, D.indexOf(d) >= 0 ? D.indexOf(d) : d < D[0] ? 0 : days));
     return `<div class="gcrow"><div class="gcname"><b>${esc(u.it.name)}</b><span>${u.kind === 'rental' ? peso(u.it.dailyRate) + '/day' : (u.it.maxGuests ? u.it.maxGuests + ' guests · ' : '') + peso(u.it.rate) + '/night'}</span></div><div class="gctrack">${D.map(d => `<i class="${d === PHT() ? 'td' : ''}"></i>`).join('')}${segs.map(x => { const a = pos(x.s), e = pos(x.e); return e > a ? `<button class="gcbar ${x.t}" style="left:calc(${a} * var(--gcw));width:calc(${e - a} * var(--gcw) - 4px)" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx2="${x.i}"` : x.blk ? `data-gcblk="${esc(x.u.it.id + '|' + x.blk.id)}"` : ''} title="${esc(x.label + (x.ext && x.ext.summary ? ' · ' + x.ext.summary : ''))}">${esc(x.label)}</button>` : ''; }).join('')}</div></div>`; };
   window._rcExt2 = [];
   const grp = (k, t) => U.filter(u => u.kind === k && (f === 'all' || f === k)).length ? `<div class="gcgrp">${t}</div>` + U.filter(u => u.kind === k).map(row).join('') : '';
-  $('#pbody').innerHTML = `<div class="gclegend"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="blk"></span>Blocked / maintenance${rhExtOn() ? '<span class="ext"></span>Other calendars' : ''}${rcSyncChip()}</div>
+  $('#pbody').innerHTML = `<div class="gclegend" tabindex="0" role="region" aria-label="Calendar colours"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="blk"></span>Blocked / maintenance${rhExtOn() ? '<span class="ext"></span>Other calendars' : ''}${rcSyncChip()}</div>
     <div class="gcwrap"><div class="acard gcard"><div class="gcscroll"><div class="gcgrid" style="--gcw:${100 / days}%"><div class="gchead"><div class="gcname">Unit</div><div class="gctrack">${D.map(d => { const x = new Date(d + 'T00:00:00+08:00'); return `<span class="${d === PHT() ? 'td' : ''}">${x.toLocaleDateString('en-PH', { weekday: 'short', timeZone: 'Asia/Manila' })}<b>${x.getUTCDate ? +d.slice(8) : ''}</b></span>`; }).join('')}</div></div>
       ${grp('rental', 'Vehicles')}${grp('stay', 'Stays')}</div></div></div><div class="acard gcside" id="gcSide"><p class="meta">Tap a booking to see it here.</p></div></div>`;
   const side = rhCalSide;
@@ -13570,9 +13760,9 @@ function rhMonth() {
       if (L >= LANES) { for (let c = c0; c < c1; c++) more[c]++; return; }
       bars.push(`<button class="mbar ${x.t}${x.s < a ? ' cl' : ''}${x.e > z ? ' cr' : ''}" style="grid-column:${c0 + 1} / ${c1 + 1};grid-row:${L + 2}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : x.blk ? `data-gcblk="${esc(x.u.it.id + '|' + x.blk.id)}"` : ''} title="${esc(x.u.it.name + ' · ' + x.label)}">${x.s >= a || c0 === 0 ? `<b>${esc(x.label)}</b><span>${esc(x.u.it.name)}</span>` : ''}</button>`); });
     return `<div class="mweek" style="--ml:${LANES}">${W.map((d, i) => `<button class="mday ${d.slice(0, 7) !== mo ? 'out' : ''} ${d === td ? 'td' : ''} ${d === MP.rcDay ? 'sel' : ''}" style="grid-column:${i + 1}" data-mday="${d}"><em>${+d.slice(8)}</em>${more[i] ? `<small>+${more[i]} more</small>` : ''}</button>`).join('')}${bars.join('')}</div>`; };
-  $('#pbody').innerHTML = `<div class="mtools">${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}<select id="rcUnit"><option value="">All ${rhHas('rental') && !rhHas('stay') ? 'vehicles' : rhHas('stay') && !rhHas('rental') ? 'rooms' : 'units'} (${all.filter(u => f === 'all' || u.kind === f).length})</option>${all.filter(u => f === 'all' || u.kind === f).map(u => `<option value="${esc(u.it.id)}" ${uf === u.it.id ? 'selected' : ''}>${esc(u.it.name)}</option>`).join('')}</select>
+  $('#pbody').innerHTML = `<div class="mtools">${rhHas('rental') && rhHas('stay') ? `<div class="seg">${[['all', 'All'], ['rental', 'Vehicles'], ['stay', 'Stays']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-cf="${k}">${l}</button>`).join('')}</div>` : ''}<select id="rcUnit" aria-label="Show unit"><option value="">All ${rhHas('rental') && !rhHas('stay') ? 'vehicles' : rhHas('stay') && !rhHas('rental') ? 'rooms' : 'units'} (${all.filter(u => f === 'all' || u.kind === f).length})</option>${all.filter(u => f === 'all' || u.kind === f).map(u => `<option value="${esc(u.it.id)}" ${uf === u.it.id ? 'selected' : ''}>${esc(u.it.name)}</option>`).join('')}</select>
       <span class="mstats"><b>${count}</b> booking${count === 1 ? '' : 's'} · <b>${nights}</b> ${rhHas('stay') && !rhHas('rental') ? 'nights' : 'unit-days'} · <b>${occ}%</b> booked${extMo.length ? ` · <b>${extMo.length}</b> from other calendars` : ''}</span>${rcSyncChip()}</div>
-    <div class="gclegend"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="done"></span>Finished <span class="blk"></span>Blocked / maintenance${rhExtOn() ? '<span class="ext"></span>Other calendars' : ''}</div>
+    <div class="gclegend" tabindex="0" role="region" aria-label="Calendar colours"><span class="conf"></span>Confirmed <span class="use"></span>In use / in-house <span class="req"></span>Request · needs reply <span class="done"></span>Finished <span class="blk"></span>Blocked / maintenance${rhExtOn() ? '<span class="ext"></span>Other calendars' : ''}</div>
     <div class="gcwrap"><div class="acard mcal"><div class="mhead">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>${weeks.map(week).join('')}</div><div class="acard gcside" id="gcSide"></div></div>`;
   const dayList = d => { const on = segs.filter(x => x.s <= d && x.e > d), out = segs.filter(x => x.b && x.s === d), back = segs.filter(x => x.b && (x.u.kind === 'rental' ? addD(x.e, -1) : x.e) === d && x.s !== d);
     const li = (x, why) => `<button class="mli ${x.t}" ${x.b ? `data-gcb="${esc(x.b.ref)}"` : x.t === 'ext' ? `data-gcx="${window._rcExt.indexOf(x)}"` : x.blk ? `data-gcblk="${esc(x.u.it.id + '|' + x.blk.id)}"` : ''}><i></i><span><b>${esc(x.label)}</b>${esc(x.u.it.name)}${why ? ' · ' + why : ''}</span></button>`;
@@ -13602,7 +13792,7 @@ function rhBookings() {
   rhNeedBlocks();
   const blkCards = rhBlkCards();
   $('#rbBody').innerHTML = blkCards + groups.filter(g => g[1].length).map(([t, L]) => `<h3 class="secttl">${t} <span class="hint">${L.length}</span></h3><div class="rblist">${L.map(b => { const l = b.lines[0], st = notStarted(b) && b.kind !== 'tour', inn = R_IN.includes(b.status) && b.kind !== 'tour';
-    return `<div class="acard rbrow"><div class="rbmain"><span class="rkind ${b.kind}">${rhKind(b)}</span><b>${esc(l.label)}</b><span>${esc(b.customer.name)} · ${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ' ' + rhTime(l.start) : ''} → ${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ' ' + rhTime(l.end) : ''} · ${esc(rhLen(l))}</span><span class="hint">#${esc(b.ref.split('-').pop())} · ${esc(b.status)} · ${peso(Rules.payable(b))}</span>${bookFactsHtml(b)}</div>
+    return `<div class="acard rbrow"><div class="rbmain"><span class="rkind ${b.kind}">${rhKind(b)}</span><b>${esc(l.label)}</b><span>${esc(b.customer.name)} · ${esc(fmtD(rbDay(l.start)))}${rhTime(l.start) ? ' ' + rhTime(l.start) : ''} → ${esc(fmtD(rbDay(l.end)))}${rhTime(l.end) ? ' ' + rhTime(l.end) : ''} · ${esc(rhLen(l))}</span><span class="hint">#${esc(b.ref.split('-').pop())} · ${esc(b.status)} · ${peso(Rules.payable(b))}</span>${bookFactsHtml(b)}${b.kind === 'rental' ? extBox(b, 'shop') : ''}</div>
       <div class="rbact">${st && !Rules.vanTrip(b) ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkin' : 'pickup'}';render()">${b.kind === 'stay' ? 'Check in guest' : 'Start pickup'}</button>` : inn && !Rules.vanTrip(b) ? `<button class="btn sm" onclick="MP.tab='handover';MP.hRef='${esc(b.ref)}';MP.hKind='${b.kind === 'stay' ? 'checkout' : 'return'}';render()">${b.kind === 'stay' ? 'Check out guest' : 'Start return'}</button>` : statusActions(b, actor())}<button class="btn ghost sm lcdet" data-det="${esc(b.ref)}">${ic('doc', 14)} Details</button></div></div>`; }).join('')}</div>`).join('') || (blkCards ? '' : `<div class="empty"><div class="big">${ic('cal', 40)}</div>No active bookings.</div>`);
   wireCards($('#pbody')); rhBlkWire($('#pbody'));
 }
@@ -14043,9 +14233,9 @@ async function rhEarnings() {
 /* ---------- Rentals: a blocked vehicle is treated as out (rented outside the app), with Paid → Picked up → Returned → Complete ---------- */
 function rhNeedBlocks() { if (MP.blocks || MP._blkLoading) return; MP._blkLoading = true; api('mBlocks', { token: MP.token }).then(r => { MP.blocks = r.blocks; MP._blkLoading = false; if (['home', 'bookings'].includes(MP.tab)) render(); }).catch(() => { MP._blkLoading = false; }); }
 const rhBlkAll = () => { const out = []; CAT.rentals.units.filter(u => u.bizId === MP.me.bizId).forEach(u => ((MP.blocks || {})[u.id] || []).filter(b => (b.type || 'rental') === 'rental').forEach(b => out.push({ u, b }))); return out; };
-const rhBlkOut = (b, td) => !b.returnedAt && !b.doneAt && (b.pickedAt || (b.start <= td && td < b.end));
+const rhBlkOut = (b, td) => { const n = blkTimed(b) ? blkNow() : td; return !b.returnedAt && !b.doneAt && (b.pickedAt || (b.start <= n && n < b.end)); };
 function rhBlkOutNow(id) { const td = PHT(); return ((MP.blocks || {})[id] || []).some(b => (b.type || 'rental') === 'rental' && rhBlkOut(b, td)); }
-const rhBlkState = b => b.doneAt ? 'Complete' : b.returnedAt ? 'Returned · to complete' : b.pickedAt ? 'Out · picked up' : b.start <= PHT() ? 'Out · blocked' : 'Blocked · coming up';
+const rhBlkState = b => b.doneAt ? 'Complete' : b.returnedAt ? 'Returned · to complete' : b.pickedAt ? 'Out · picked up' : b.start <= (blkTimed(b) ? blkNow() : PHT()) ? 'Out · blocked' : 'Blocked · coming up';
 function rhBlkSteps(b) { const st = [['Paid', b.paidAt, b.amount ? peso(b.amount) : ''], ['Picked up', b.pickedAt], ['Returned', b.returnedAt], ['Complete', b.doneAt]];
   return st.map(([l, at, x]) => `<span class="blkst ${at ? 'ok' : ''}">${at ? ic('check', 12) : ''} ${l}${at ? ' · ' + esc(new Date(at).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : ''}${x ? ' · ' + x : ''}</span>`).join(''); }
 function rhBlkBtns(uid, b) { if (b.doneAt) return '<span class="hint">This block is complete.</span>'; const k = esc(uid + '|' + b.id), out = [];
@@ -14054,7 +14244,7 @@ function rhBlkBtns(uid, b) { if (b.doneAt) return '<span class="hint">This block
 function rhBlkCards() { const td = PHT(), L = rhBlkAll().filter(({ b }) => !b.doneAt && (b.end > td || b.pickedAt));
   if (!L.length) return ''; L.sort((x, y) => x.b.start.localeCompare(y.b.start));
   const out = L.filter(({ b }) => rhBlkOut(b, td) || b.returnedAt), soon = L.filter(x => out.indexOf(x) < 0);
-  const card = ({ u, b }) => `<div class="acard rbrow blkrow"><div class="rbmain"><span class="rkind blk">BLOCKED</span><b>${esc(u.name)}</b><span>${esc(b.note || 'Rented outside the app')} · ${esc(rcBlkRange(b, 'rental'))}</span><span class="hint">${esc(rhBlkState(b))}${b.paidAt ? ' · paid' + (b.amount ? ' ' + peso(b.amount) : '') : ' · not paid yet'}</span><div class="blksteps">${rhBlkSteps(b)}</div></div><div class="rbact">${rhBlkBtns(u.id, b)}</div></div>`;
+  const card = ({ u, b }) => `<div class="acard rbrow blkrow"><div class="rbmain"><span class="rkind blk">${b.reason === 'walkin' ? 'WALK-IN' : 'BLOCKED'}</span><b>${esc(u.name)}</b><span>${esc(blkWho(b) || b.note || 'Rented outside the app')} · ${esc(rcBlkRange(b, 'rental'))}</span>${b.note && blkWho(b) ? `<span class="hint">${esc(b.note)}</span>` : ''}${b.agreed ? `<span class="hint">Agreed ${peso(b.agreed)}</span>` : ''}<span class="hint">${esc(rhBlkState(b))}${b.paidAt ? ' · paid' + (b.amount ? ' ' + peso(b.amount) : '') : ' · not paid yet'}</span><div class="blksteps">${rhBlkSteps(b)}</div></div><div class="rbact">${rhBlkBtns(u.id, b)}</div></div>`;
   return (out.length ? `<h3 class="secttl">Blocked rentals · out or to complete <span class="hint">${out.length}</span></h3><div class="rblist">${out.map(card).join('')}</div>` : '') + (soon.length ? `<h3 class="secttl">Blocked · coming up <span class="hint">${soon.length}</span></h3><div class="rblist">${soon.map(card).join('')}</div>` : ''); }
 function rhBlkWire(root) { (root || document).querySelectorAll('[data-blks]').forEach(x => x.onclick = () => { const [uid, bid, step] = x.dataset.blks.split('|'); rhBlkStep(uid, bid, step); }); }
 async function rhBlkStep(uid, bid, step) {
@@ -14092,6 +14282,35 @@ function openVanQuote(ref) {
     catch (x) { loading(false); $('#vqErr').textContent = x.message; } };
 }
 document.addEventListener('click', e => { const d = e.target.closest && e.target.closest('[data-vq]'); if (!d) return; e.stopPropagation(); openVanQuote(d.dataset.vq); });
+
+/* ---------- block a vehicle like a manual booking: who, pick-up and return with times, the agreed price and notes ---------- */
+function rentBlockSheet(units, id, day) {
+  const V = units.filter(x => x.kind === 'rental'), sel = V.find(x => x.id === id) || V[0], td = PHT(), d0 = day && day >= td ? day : td;
+  const now = blkNow(), nowT = HALF_HOURS.find(t => t >= now.slice(11)) || '23:30';
+  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Block a vehicle</h2><p class="meta" style="margin-top:4px">Customers can't book it for these times. It shows on Home, the calendar and handovers like a booking.</p>
+    ${units.length > 1 ? `<div class="field mt"><label for="rbU">Vehicle${units.some(x => x.kind !== 'rental') ? ' or stay' : ''}</label><select id="rbU">${units.map(x => `<option value="${esc(x.id)}" ${x.id === sel.id ? 'selected' : ''}>${esc((x.kind === 'stay' ? 'Stay: ' : '') + x.name)}</option>`).join('')}</select></div>` : `<p class="mt"><b>${esc(sel.name)}</b></p>`}
+    <fieldset class="mt exhow"><legend>Why</legend><label class="check"><input type="radio" name="rbWhy" value="walkin" checked> <span>Rented outside the app (walk-in or phone booking)</span></label><label class="check"><input type="radio" name="rbWhy" value="maint"> <span>Repairs, maintenance or private use</span></label></fieldset>
+    <div id="rbCust"><div class="row2 mt"><div class="field"><label for="rbN">Customer name</label><input id="rbN" maxlength="80" autocomplete="off"></div><div class="field"><label for="rbP">Phone (optional)</label><input id="rbP" inputmode="tel" maxlength="30" autocomplete="off"></div></div></div>
+    <div class="row2 mt"><div class="field"><label for="rbSD" id="rbL1">Pick-up date</label><input type="date" id="rbSD" min="${td}" value="${d0}"></div><div class="field"><label for="rbST" id="rbL1t">Pick-up time</label><select id="rbST">${HALF_HOURS.map(t => `<option value="${t}" ${t === (d0 === td ? nowT : '09:00') ? 'selected' : ''}>${Pricing.t12(t)}</option>`).join('')}</select></div></div>
+    <div class="row2"><div class="field mt"><label for="rbED" id="rbL2">Return date</label><input type="date" id="rbED" min="${td}" value="${addD(d0, 1)}"></div><div class="field mt"><label for="rbET" id="rbL2t">Return time</label><select id="rbET">${HALF_HOURS.map(t => `<option value="${t}" ${t === (d0 === td ? nowT : '09:00') ? 'selected' : ''}>${Pricing.t12(t)}</option>`).join('')}</select></div></div>
+    <div id="rbPriceBox"><div class="field mt"><label for="rbA">Agreed price (₱, optional)</label><input id="rbA" type="number" min="0" step="any" inputmode="decimal"></div><p class="hint" id="rbApp"></p></div>
+    <div class="field mt"><label for="rbNote">Notes or remarks (only your team sees this)</label><textarea id="rbNote" rows="3" maxlength="300" placeholder="e.g. Paid ₱500 deposit, 2 helmets, ID: driver's license"></textarea></div>
+    <p class="hint" id="rbSum" aria-live="polite"></p><div class="err" id="rbErr" role="alert"></div><button class="btn full mt" id="rbGo">Block for this customer</button></div>`);
+  const cur = () => units.find(x => x.id === ($('#rbU') ? $('#rbU').value : sel.id)) || sel, why = () => (document.querySelector('[name="rbWhy"]:checked') || {}).value, S = () => $('#rbSD').value + 'T' + $('#rbST').value, E = () => $('#rbED').value + 'T' + $('#rbET').value;
+  const upd = () => { if (cur().kind !== 'rental') { MP.cal = MP.cal || {}; MP.cal.unit = cur().id; return blockSheet(units, $('#rbSD').value); }   /* a stay: the nights form */
+    const w = why() === 'walkin'; $('#rbCust').hidden = !w; $('#rbPriceBox').hidden = !w; $('#rbL1').textContent = w ? 'Pick-up date' : 'From date'; $('#rbL1t').textContent = w ? 'Pick-up time' : 'From time'; $('#rbL2').textContent = w ? 'Return date' : 'Until date'; $('#rbL2t').textContent = w ? 'Return time' : 'Until time';
+    $('#rbGo').textContent = w ? 'Block for this customer' : 'Block these times';
+    if ($('#rbED').value < $('#rbSD').value) $('#rbED').value = $('#rbSD').value;
+    const mins = (Date.parse(E() + ':00+08:00') - Date.parse(S() + ':00+08:00')) / 6e4, q = mins > 0 ? Pricing.rental(CAT, { itemId: cur().id, start: S(), end: E(), existing: true }) : null;
+    $('#rbSum').textContent = mins > 0 ? blkWhen(S()) + ' → ' + blkWhen(E()) + ' · ' + (mins >= 1440 ? Math.floor(mins / 1440) + ' day' + (Math.floor(mins / 1440) === 1 ? '' : 's') : '') + (mins % 1440 ? ' ' + Math.round(mins % 1440 / 60) + ' h' : '') : 'The return must be after the pick-up.';
+    $('#rbApp').textContent = q && !q.error ? 'App price for these times: ' + peso(q.total) + '. Leave the agreed price empty if it is the same, or enter what you agreed.' : ''; };
+  ['rbSD', 'rbST', 'rbED', 'rbET', 'rbU'].forEach(i => $('#' + i) && $('#' + i).addEventListener('change', upd)); document.querySelectorAll('[name="rbWhy"]').forEach(r => r.addEventListener('change', upd)); upd();
+  $('#rbGo').onclick = async () => { const w = why() === 'walkin', u = cur(); if (w && !$('#rbN').value.trim()) { $('#rbErr').textContent = "Enter the customer's name."; return $('#rbN').focus(); }
+    const q = Pricing.rental(CAT, { itemId: u.id, start: S(), end: E(), existing: true }), agreed = $('#rbA').value !== '' ? +$('#rbA').value : (w && q && !q.error ? q.total : 0);
+    loading(true, 'Blocking…'); try { const r = await api('mBlock', { token: MP.token, itemId: u.id, start: S(), end: E(), reason: w ? 'walkin' : 'maint', customer: w ? { name: $('#rbN').value.trim(), phone: $('#rbP').value.trim() } : undefined, agreed, note: $('#rbNote').value.trim() });
+      loading(false); MP.blocks = Object.assign({}, MP.blocks, { [u.id]: r.blocks }); closeSheet(); toast(w ? 'Blocked for ' + $('#rbN').value.trim() : 'Times blocked'); render(); }
+    catch (x) { loading(false); $('#rbErr').textContent = x.message; } };
+}
 
 /* ===== Merchant Hub for Things to do: Home (today's departures) and Schedule & availability =====
    A departure = one activity at one start time on one date. Its seats are shared by every booking on it. */
