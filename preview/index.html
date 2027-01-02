@@ -3604,6 +3604,18 @@ var Ledger = {
     return 'Other';
   },
   /* the payout breakdown: every line shown, and they add up to the payout */
+  /* the daily payout run (Super Admin → Settings → Payments → payout time, Philippine time). A transaction dated D is due from D+1
+     and is paid in that day's run; once today's run time has passed, the next run is tomorrow. */
+  runTime: function (st) { var t = String((st || {}).payoutTime || ''); return /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : ''; },
+  runLabel: function (t) { if (!t) return ''; if (t === '12:00') return '12:00 NN'; if (t === '00:00') return '12:00 MN'; return typeof Pricing !== 'undefined' && Pricing.t12 ? Pricing.t12(t) : t; },   /* noon and midnight the Philippine way */
+  addDays: function (d, n) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); },
+  run: function (st, nowMs) {
+    var t = Ledger.runTime(st), ms = nowMs == null ? Date.now() : nowMs, ph = new Date(ms + 8 * 3600e3).toISOString(), td = ph.slice(0, 10), hm = ph.slice(11, 16);
+    var passed = !!t && hm >= t;
+    return { time: t, label: Ledger.runLabel(t), today: td, passed: passed, next: passed ? Ledger.addDays(td, 1) : td };
+  },
+  /* the run a transaction eligible on day D goes into */
+  runFor: function (eligibleDate, st, nowMs) { if (!eligibleDate) return ''; var R = Ledger.run(st, nowMs), d = Ledger.addDays(eligibleDate, 1); return d > R.next ? d : R.next; },
   waterfall: function (rows) {
     var S = Ledger.sum(rows.filter(function (r) { return r.state === 'confirmed'; })), lines = [
       { key: 'gross', label: 'Gross sales', amount: S.gross },
@@ -3648,7 +3660,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102123154';
+var BUILD_ID = '20270102131056';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -6735,7 +6747,7 @@ function createCore(env) {
       var rs = all.filter(function (r) { return r.payoutId === x.id; }), ds = rs.map(function (r) { return r.eligibleDate; }).filter(Boolean).sort();
       return { id: x.id, at: x.at, n: (x.refs || []).length, from: ds[0] || '', to: ds[ds.length - 1] || '', gross: x.gross, fees: x.fees, cash: x.cash, adjustment: x.adjustment || 0, net: x.net, method: x.method || (x.bank && x.bank.bank) || '', reference: x.reference || '', status: x.failed ? 'Failed' : 'Sent', refs: x.refs || [] }; });
     return { today: td, from: day(p.from), to: day(p.to), rows: rows, sum: Ledger.sum(rows), due: { rows: due, sum: Ledger.sum(due), waterfall: Ledger.waterfall(due) }, nextEligible: next,
-      feeLabel: Ledger.feeLabel(all, z), feeCurrent: Ledger.ruleText(z.platformFee), payouts: pays,
+      feeLabel: Ledger.feeLabel(all, z), feeCurrent: Ledger.ruleText(z.platformFee), payouts: pays, run: Object.assign(Ledger.run(settings(cat), Date.parse(now())), { nextFor: next ? Ledger.runFor(next, settings(cat), Date.parse(now())) : '' }),
       account: payAccount(bank) };
   };
   /* the payout account as the merchant sees it (masked), with any change waiting out its 24 hours */
@@ -7732,7 +7744,8 @@ function createCore(env) {
   };
   /* super admin */
   A.saveCatalog = async function (p) { await auth(p.token, 'super'); if (!p.catalog || !p.catalog.businesses) err('Catalog is incomplete.');
-    var st0 = p.catalog.settings || {}; if (st0.legal && typeof st0.legal === 'object') { var L0 = {}; ['entity', 'form', 'regNo', 'tin', 'address', 'email', 'phone', 'site', 'venue', 'dpoName', 'dpoEmail', 'npcReg'].forEach(function (k) { var v = String(st0.legal[k] == null ? '' : st0.legal[k]).trim().slice(0, k === 'address' ? 240 : 120); if (v) L0[k] = v; }); st0.legal = L0; }
+    var st0 = p.catalog.settings || {}; if (st0.payoutTime != null && st0.payoutTime !== '' && !Ledger.runTime(st0)) err('Enter the payout time as HH:MM, for example 12:00.'); if (st0.payoutTime === '') delete st0.payoutTime;   /* daily payout run time, Philippine time */
+    if (st0.legal && typeof st0.legal === 'object') { var L0 = {}; ['entity', 'form', 'regNo', 'tin', 'address', 'email', 'phone', 'site', 'venue', 'dpoName', 'dpoEmail', 'npcReg'].forEach(function (k) { var v = String(st0.legal[k] == null ? '' : st0.legal[k]).trim().slice(0, k === 'address' ? 240 : 120); if (v) L0[k] = v; }); st0.legal = L0; }
     if (st0.gaId != null) { st0.gaId = String(st0.gaId).trim().toUpperCase(); if (st0.gaId && !/^G-[A-Z0-9]{4,15}$/.test(st0.gaId)) err('The Google Analytics measurement ID looks like G-XXXXXXXXXX (Admin > Data streams in Google Analytics).'); }
     await env.db.kvPut('catalog', Pricing.norm(p.catalog)); return {}; };
   A.uploadPhoto = async function (p) { await auth(p.token, 'super'); return { url: (await env.files.save(p.dataUrl, p.name, false)).url }; };
@@ -8850,7 +8863,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270102123154';
+const APP_BUILD = '20270102131056';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
