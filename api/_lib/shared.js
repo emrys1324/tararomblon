@@ -1146,7 +1146,7 @@ var Ledger = {
     var eligibleDate = Rules.bizPayDay(b), eligible = L.counted && Rules.bizPayable(b, today) && !!eligibleDate && eligibleDate < today;
     var pc = L.counted ? L.taraBiz : 0, mc = L.counted ? L.cashBiz : 0;
     var r = {
-      ref: b.ref, group: b.group || '', bizId: b.bizId, kind: b.kind, created: b.created, day: (b.created || '').slice(0, 10), eligibleDate: eligibleDate, status: b.status, state: state,
+      ref: b.ref, group: b.group || '', bizId: b.bizId, kind: b.kind, created: b.created, day: (typeof Pricing !== 'undefined' && Pricing.phDate && b.created ? Pricing.phDate(b.created) : (b.created || '').slice(0, 10)),   /* Philippine date, like the date filter */ eligibleDate: eligibleDate, status: b.status, state: state,
       paymentMethod: b.payMethod || '', payLabel: (Rules.PAY_LABEL || {})[b.payMethod] || b.payMethod || '',
       collectedBy: !L.counted ? 'none' : b.payMethod === 'cod' && b.codToRider ? 'rider' : pc > 0 && mc > 0 ? 'split' : pc > 0 ? 'platform' : mc > 0 ? 'merchant' : 'none',
       gross: gross, listGross: Rules.gross(b), discountMerchant: L.counted ? L.discount : 0, discountPlatform: L.counted ? R.codeTara : 0,
@@ -1155,7 +1155,7 @@ var Ledger = {
       platformCollected: pc, merchantCollected: mc, paidOnline: m.collectedOnline || 0,
       payout: L.counted ? L.bizNet : 0, merchantNet: L.counted ? Ledger.r2(L.gross - L.discount - fee - (L.storeDelivery || 0)) : 0,
       paid: !!b.bizPaidAt, paidAt: b.bizPaidAt || '', payoutId: b.bizPayout || '', eligible: eligible, due: eligible && !b.bizPaidAt,
-      cancel: cancelled ? Ledger.cancelInfo(b) : null, isTest: Ledger.isTest(z), customer: (b.customer || {}).name || ''
+      cancel: cancelled ? Ledger.cancelInfo(b) : null, isTest: Ledger.isTest(z), customer: (b.customer || {}).name || '', customerKey: String((b.customer || {}).email || (b.customer || {}).phone || '').toLowerCase()
     };
     r.payout = Ledger.r2(r.payout);
     return r;
@@ -1243,7 +1243,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102083050';
+var BUILD_ID = '20270102092927';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {

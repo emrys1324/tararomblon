@@ -2201,6 +2201,16 @@ body.cgal{background:var(--sand);margin:0}.cg{max-width:1200px;margin:0 auto;pad
 .hubhome .lcol:not(:first-child) .btn:not(.ghost):not(.warnbtn){background:var(--card);border:1.5px solid var(--line);box-shadow:none;color:var(--navy-700)}   /* Home: one primary action (the New column); later steps outlined */
 .hubhome .hnew ~ .hgrid .lcol .btn:not(.ghost):not(.warnbtn){background:var(--card);border:1.5px solid var(--line);box-shadow:none;color:var(--navy-700)}   /* the new-order card above holds the one primary action */
 .rtdep.done{opacity:1;background:var(--sand)}.rtdep.done .rtdt span,.rtdep.done .rtdn span{color:var(--muted)}   /* done departures: tinted, not faded (contrast)*/
+/* admin Overview (Phase 3B) */
+.aov{display:grid;gap:14px}.ov-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.ov-head .ptitle{font-family:'Libre Baskerville',Georgia,serif;margin:0;font-size:26px;color:var(--navy-700)}
+.aov h2{font-size:18px;margin:0 0 8px}.ov-runrow{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.ov-runrow .btn{min-height:48px}
+.ov-flag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--sunset-100);color:var(--sunset-text);font-size:12px;font-weight:700}
+.aov .cg-2{display:grid;gap:14px}@media(min-width:900px){.aov .cg-2{grid-template-columns:1fr 1fr}}
+@media print{.aov .xm,.aov .drb,.ov-run .btn,.hubnav,.ptabs{display:none!important}}
+.ovtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:100%}.ovtools .seg{flex-wrap:wrap;max-width:100%}.ovtools .seg button{min-height:44px}.ovtools input{min-height:44px;max-width:100%}
+.hsec2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}.hsec2 h2{margin:0}.hsec2 .seg{width:auto;flex:none}.dt td{vertical-align:middle}
+@media(max-width:640px){.dt td{align-items:center}}
+.ronr-b{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;min-height:44px;cursor:pointer;color:var(--ink);font:inherit}.ronr-b>span{flex:1;min-width:0;display:flex;flex-direction:column}.ronr .ofcall{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 
 </style>
 </head>
@@ -3521,7 +3531,7 @@ var Ledger = {
     var eligibleDate = Rules.bizPayDay(b), eligible = L.counted && Rules.bizPayable(b, today) && !!eligibleDate && eligibleDate < today;
     var pc = L.counted ? L.taraBiz : 0, mc = L.counted ? L.cashBiz : 0;
     var r = {
-      ref: b.ref, group: b.group || '', bizId: b.bizId, kind: b.kind, created: b.created, day: (b.created || '').slice(0, 10), eligibleDate: eligibleDate, status: b.status, state: state,
+      ref: b.ref, group: b.group || '', bizId: b.bizId, kind: b.kind, created: b.created, day: (typeof Pricing !== 'undefined' && Pricing.phDate && b.created ? Pricing.phDate(b.created) : (b.created || '').slice(0, 10)),   /* Philippine date, like the date filter */ eligibleDate: eligibleDate, status: b.status, state: state,
       paymentMethod: b.payMethod || '', payLabel: (Rules.PAY_LABEL || {})[b.payMethod] || b.payMethod || '',
       collectedBy: !L.counted ? 'none' : b.payMethod === 'cod' && b.codToRider ? 'rider' : pc > 0 && mc > 0 ? 'split' : pc > 0 ? 'platform' : mc > 0 ? 'merchant' : 'none',
       gross: gross, listGross: Rules.gross(b), discountMerchant: L.counted ? L.discount : 0, discountPlatform: L.counted ? R.codeTara : 0,
@@ -3530,7 +3540,7 @@ var Ledger = {
       platformCollected: pc, merchantCollected: mc, paidOnline: m.collectedOnline || 0,
       payout: L.counted ? L.bizNet : 0, merchantNet: L.counted ? Ledger.r2(L.gross - L.discount - fee - (L.storeDelivery || 0)) : 0,
       paid: !!b.bizPaidAt, paidAt: b.bizPaidAt || '', payoutId: b.bizPayout || '', eligible: eligible, due: eligible && !b.bizPaidAt,
-      cancel: cancelled ? Ledger.cancelInfo(b) : null, isTest: Ledger.isTest(z), customer: (b.customer || {}).name || ''
+      cancel: cancelled ? Ledger.cancelInfo(b) : null, isTest: Ledger.isTest(z), customer: (b.customer || {}).name || '', customerKey: String((b.customer || {}).email || (b.customer || {}).phone || '').toLowerCase()
     };
     r.payout = Ledger.r2(r.payout);
     return r;
@@ -3620,7 +3630,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102083050';
+var BUILD_ID = '20270102092927';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -8760,7 +8770,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270102083050';
+const APP_BUILD = '20270102092927';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -9052,7 +9062,7 @@ const Notif = {
       store(this.key, { items: this.items, unread: this.unread, since: this.since });
     } catch (e) { if (/sign in/i.test(e.message)) this.stop(); }
   },
-  badge() { document.querySelectorAll('.bellbadge').forEach(b => { b.textContent = this.unread || ''; b.dataset.n = this.unread; }); },
+  badge() { document.querySelectorAll('.bellbadge').forEach(b => { b.textContent = this.unread || ''; b.dataset.n = this.unread; const btn = b.closest('button'); if (btn) btn.setAttribute('aria-label', this.unread ? 'Notifications, ' + this.unread + ' unread' : 'Notifications'); }); },   /* the spoken name includes the number shown */
   open() {
     this.unread = 0; this.badge(); store(this.key, { items: this.items, unread: 0, since: this.since });
     const unreadChats = window.READ_ALL ? window.READ_ALL.threads().filter(t => Chat.unread(t)).length : 0;
@@ -9157,7 +9167,7 @@ function openGallery(stayId, start) {
   document.addEventListener('keydown', key); if (P.length < 2) { d.querySelector('.lbp').style.display = d.querySelector('.lbn').style.display = 'none'; }
   show();
 }
-const bellBtn = () => `<button class="iconbtn bell" onclick="Notif.open()" aria-label="Notifications">${ic('bell', 22)}<span class="badge bellbadge" data-n="0"></span></button>`;
+const bellBtn = () => `<button class="iconbtn bell" onclick="Notif.open()" aria-label="Notifications">${ic('bell', 22)}<span class="badge bellbadge" data-n="0" aria-hidden="true"></span></button>`;
 
 /* ================= IN-APP MESSAGING ================= */
 const Chat = {
