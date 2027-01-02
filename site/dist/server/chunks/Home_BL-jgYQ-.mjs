@@ -1,0 +1,134 @@
+import { e as createAstro, f as createComponent, m as maybeRenderHead, h as addAttribute, k as renderComponent, r as renderTemplate, l as renderScript, u as unescapeHTML } from './astro/server_DbXw2pvi.mjs';
+import 'piccolore';
+import { c as copy, a as $$Icon, b as base, f as fmt, $ as $$Base } from './Base_BWxeXTNl.mjs';
+import { I as ISLANDS, a as appLink, i as imgSrc, b as imgSet, p as peso, g as getData, m as merchantSignup, r as riderSignup } from './catalog_Cucswyv8.mjs';
+import 'clsx';
+/* empty css                         */
+import { $ as $$Steps } from './Steps_CfK01xAU.mjs';
+import { $ as $$PayoutCalculator } from './PayoutCalculator_C06sthKk.mjs';
+import { $ as $$FAQ } from './FAQ_Bv39IHDk.mjs';
+
+const $$Astro$5 = createAstro("https://tararomblon.com");
+const $$SearchBar = createComponent(($$result, $$props, $$slots) => {
+  const Astro2 = $$result.createAstro($$Astro$5, $$props, $$slots);
+  Astro2.self = $$SearchBar;
+  const { lang } = Astro2.props;
+  const t = copy(lang).hero;
+  const day = (n) => new Date(Date.now() + 8 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+  const tabs = [["stays", t.tabs.stays, "bed"], ["rentals", t.tabs.rentals, "scooter"], ["food", t.tabs.food, "cup"], ["tours", t.tabs.tours, "boat"]];
+  return renderTemplate`${maybeRenderHead()}<form id="hs" class="card shadow-float p-3 sm:p-4 mt-6 max-w-3xl" action="/go" method="get" role="search" aria-label="Search Tara Romblon"${addAttribute(t.from, "data-l1")}${addAttribute(t.to, "data-l2")}${addAttribute(t.pick, "data-p1")}${addAttribute(t.ret, "data-p2")}> <fieldset class="flex gap-1 overflow-x-auto" style="scrollbar-width:none"> <legend class="sr-only">What to book</legend> ${tabs.map(([k, l, i], n) => renderTemplate`<label class="hs-tab shrink-0 inline-flex items-center gap-2 min-h-11 px-3 rounded-sm font-semibold text-navy-700 cursor-pointer has-[:checked]:bg-navy-700 has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-navy-700"> <input type="radio" name="cat"${addAttribute(k, "value")} class="sr-only"${addAttribute(n === 0, "checked")}>${renderComponent($$result, "Icon", $$Icon, { "name": i, "size": 18 })}${l}</label>`)} </fieldset> <div class="grid gap-2 mt-3 sm:grid-cols-[1.3fr_1fr_1fr_.8fr_auto] items-end"> <div class="grid"><label for="hsTown" class="text-sm font-semibold text-muted">${t.town}</label> <select id="hsTown" name="town" class="w-full min-w-0 min-h-12 px-3 rounded-sm border border-line bg-white"> <option value="all">${t.allTowns}</option> ${ISLANDS.map((i) => renderTemplate`<optgroup${addAttribute(i.name, "label")}>${i.towns.map((tw) => renderTemplate`<option${addAttribute(tw, "value")}>${tw}</option>`)}</optgroup>`)} </select></div> <div class="grid hs-dates"><label for="hsFrom" class="text-sm font-semibold text-muted"><span class="hs-l1">${t.from}</span></label><input id="hsFrom" name="from" type="date"${addAttribute(day(1), "value")}${addAttribute(day(0), "min")} class="min-h-12 px-3 rounded-sm border border-line bg-white"></div> <div class="grid hs-dates"><label for="hsTo" class="text-sm font-semibold text-muted"><span class="hs-l2">${t.to}</span></label><input id="hsTo" name="to" type="date"${addAttribute(day(3), "value")}${addAttribute(day(1), "min")} class="min-h-12 px-3 rounded-sm border border-line bg-white"></div> <div class="grid hs-guests"><label for="hsG" class="text-sm font-semibold text-muted">${t.guests}</label><input id="hsG" name="guests" type="number" min="1" max="12" value="2" inputmode="numeric" class="min-h-12 px-3 rounded-sm border border-line bg-white"></div> <button class="btn btn-primary min-h-12" type="submit">${renderComponent($$result, "Icon", $$Icon, { "name": "search", "size": 18 })}${t.search}</button> </div> <p class="text-sm text-muted mt-2">${t.note}</p> </form> ${renderScript($$result, "/home/user/tararomblon/site/src/components/SearchBar.astro?astro&type=script&index=0&lang.ts")}`;
+}, "/home/user/tararomblon/site/src/components/SearchBar.astro", void 0);
+
+var __freeze$1 = Object.freeze;
+var __defProp$1 = Object.defineProperty;
+var __template$1 = (cooked, raw) => __freeze$1(__defProp$1(cooked, "raw", { value: __freeze$1(cooked.slice()) }));
+var _a$1;
+const $$Astro$4 = createAstro("https://tararomblon.com");
+const $$TownMap = createComponent(($$result, $$props, $$slots) => {
+  const Astro2 = $$result.createAstro($$Astro$4, $$props, $$slots);
+  Astro2.self = $$TownMap;
+  const { lang, data } = Astro2.props;
+  const t = copy(lang).map, b = base(lang);
+  const LL = {
+    "Odiongan": [12.4, 121.99],
+    "Looc": [12.26, 121.99],
+    "Santa Fe": [12.16, 122],
+    "Alcantara": [12.26, 122.05],
+    "Ferrol": [12.34, 121.94],
+    "San Andres": [12.58, 122.01],
+    "Calatrava": [12.62, 122.07],
+    "San Agustin": [12.57, 122.13],
+    "Santa Maria": [12.47, 122.09],
+    "Romblon": [12.58, 122.35],
+    "Magdiwang": [12.48, 122.51],
+    "Cajidiocan": [12.37, 122.67],
+    "San Fernando": [12.3, 122.59],
+    "San Jose": [12.06, 121.93],
+    "Banton": [12.95, 122.08],
+    "Corcuera": [12.8, 122.05],
+    "Concepcion": [12.92, 121.7]
+  };
+  const LEFT = /* @__PURE__ */ new Set(["San Andres", "Odiongan", "Ferrol", "Looc", "Santa Fe", "San Jose", "Cajidiocan"]);
+  const X = (lng) => Math.round((lng - 121.52) * 560), Y = (lat) => Math.round((13.05 - lat) * 560);
+  const poly = (pts) => "M" + pts.map(([la, ln]) => X(ln) + " " + Y(la)).join(" L") + " Z";
+  const ISL = [
+    ["Tablas Island", poly([[12.72, 122.03], [12.66, 122.15], [12.55, 122.15], [12.45, 122.11], [12.33, 122.07], [12.22, 122.07], [12.12, 122.04], [12.1, 121.99], [12.2, 121.96], [12.32, 121.92], [12.42, 121.96], [12.52, 121.98], [12.62, 121.99]])],
+    ["Romblon Island", poly([[12.64, 122.35], [12.6, 122.39], [12.53, 122.37], [12.53, 122.33], [12.59, 122.32]])],
+    ["Sibuyan Island", poly([[12.52, 122.5], [12.49, 122.62], [12.42, 122.72], [12.33, 122.7], [12.27, 122.62], [12.3, 122.52], [12.4, 122.46]])],
+    ["Carabao Island", poly([[12.1, 121.92], [12.06, 121.96], [12.02, 121.94], [12.05, 121.9]])],
+    ["Banton Island", poly([[12.98, 122.06], [12.96, 122.11], [12.92, 122.09], [12.94, 122.05]])],
+    ["Simara Island", poly([[12.82, 122.03], [12.81, 122.07], [12.77, 122.06], [12.78, 122.02]])],
+    ["Maestro de Campo Island", poly([[12.95, 121.68], [12.93, 121.73], [12.89, 121.72], [12.9, 121.67]])]
+  ];
+  const label = (tw) => {
+    const c = data.counts[tw] || { stay: 0, rental: 0, food: 0, tour: 0 }, n = c.stay + c.rental + c.food + c.tour;
+    return n ? `${tw}: ${c.stay} ${t.stays}, ${c.rental} ${t.rentals}, ${c.food} ${t.food}, ${c.tour} ${t.tours}` : `${tw}: ${t.soon}`;
+  };
+  const townsJson = JSON.stringify(Object.fromEntries(data.towns.map((tw) => [tw, { ...data.counts[tw], href: appLink("home", { town: tw }, "map") }])));
+  return renderTemplate(_a$1 || (_a$1 = __template$1(["", '<section class="section" id="map" aria-labelledby="mapH" data-astro-cid-4uuitrlf> <div class="wrap" data-astro-cid-4uuitrlf> <p class="eyebrow" data-astro-cid-4uuitrlf>', '</p> <h2 id="mapH" class="mt-1" data-astro-cid-4uuitrlf>', '</h2> <p class="lead mt-2" data-astro-cid-4uuitrlf>', `</p> <div class="grid gap-6 lg:grid-cols-[1.35fr_1fr] mt-6 items-start [&>*]:min-w-0" data-astro-cid-4uuitrlf> <figure class="card p-2 sm:p-4 m-0" data-astro-cid-4uuitrlf> <svg viewBox="0 0 760 620" class="w-full h-auto" role="group" aria-label="Map of Romblon's islands and towns (simplified, not to scale)" data-astro-cid-4uuitrlf> <rect width="760" height="620" rx="16" fill="#EAF3F4" data-astro-cid-4uuitrlf></rect> <g fill="none" stroke="#CFE3E5" stroke-width="1.2" aria-hidden="true" data-astro-cid-4uuitrlf>`, "</g> ", " ", ' </svg> <figcaption class="text-sm text-muted px-2 pt-2" data-astro-cid-4uuitrlf>Simplified map, not to scale. <span class="inline-flex items-center gap-1" data-astro-cid-4uuitrlf><span class="inline-block w-3 h-3 rounded-full bg-sunset-500 border-2 border-ink" data-astro-cid-4uuitrlf></span> live now</span> \xB7 <span class="inline-flex items-center gap-1" data-astro-cid-4uuitrlf><span class="inline-block w-3 h-3 rounded-full bg-white border-2 border-muted" data-astro-cid-4uuitrlf></span> coming soon</span></figcaption> </figure> <div data-astro-cid-4uuitrlf> <div id="tmPanel" class="card p-5 hidden" aria-live="polite" data-astro-cid-4uuitrlf></div> <h3 class="mt-2 text-lg font-sans font-bold text-navy-700" id="tmListH" data-astro-cid-4uuitrlf>', '</h3> <ul class="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-2" aria-labelledby="tmListH" data-astro-cid-4uuitrlf> ', ' </ul> <p class="text-sm text-muted mt-3" data-astro-cid-4uuitrlf>', " <a", " data-astro-cid-4uuitrlf>", '</a></p> </div> </div> </div> <script type="application/json" id="tmData">', '<\/script> <script type="application/json" id="tmCopy">', "<\/script> </section>  ", ""])), maybeRenderHead(), t.updated, t.title, t.lead, [90, 210, 330, 450, 570].map((y) => renderTemplate`<path${addAttribute(`M0 ${y} Q 190 ${y - 14} 380 ${y} T 760 ${y}`, "d")} data-astro-cid-4uuitrlf></path>`), ISL.map(([n, d]) => renderTemplate`<path${addAttribute(d, "d")} fill="#F6F2EC" stroke="#0E6B73" stroke-width="2" stroke-linejoin="round" aria-hidden="true" data-astro-cid-4uuitrlf><title>${n}</title></path>`), data.towns.map((tw) => {
+    const [la, ln] = LL[tw] || [12.5, 122], c = data.counts[tw], n = c.stay + c.rental + c.food + c.tour, x = X(ln), y = Y(la), right = !LEFT.has(tw);
+    return renderTemplate`<a${addAttribute(appLink("home", { town: tw }, "map"), "href")} class="tm-town"${addAttribute(tw, "data-town")}${addAttribute(label(tw), "aria-label")} data-ev="map_town_open"${addAttribute(tw, "data-ev-town")} data-astro-cid-4uuitrlf> <circle${addAttribute(x, "cx")}${addAttribute(y, "cy")} r="22" fill="transparent" data-astro-cid-4uuitrlf></circle> <circle${addAttribute(x, "cx")}${addAttribute(y, "cy")}${addAttribute(n ? 9 : 6, "r")}${addAttribute(n ? "#E8762D" : "#fff", "fill")}${addAttribute(n ? "#1B2433" : "#5D6675", "stroke")} stroke-width="2" class="tm-dot" data-astro-cid-4uuitrlf></circle> <text${addAttribute(right ? x + 14 : x - 14, "x")}${addAttribute(y + 5, "y")}${addAttribute(right ? "start" : "end", "text-anchor")} font-size="17" font-weight="700" fill="#1B2433" paint-order="stroke" stroke="#F6F2EC" stroke-width="4" data-astro-cid-4uuitrlf>${tw}</text> </a>`;
+  }), t.listTitle, data.towns.map((tw) => {
+    const c = data.counts[tw], n = c.stay + c.rental + c.food + c.tour;
+    return renderTemplate`<li data-astro-cid-4uuitrlf><a${addAttribute(appLink("home", { town: tw }, "map_list"), "href")} class="flex items-center justify-between gap-2 min-h-11 px-3 rounded-sm no-underline text-ink hover:bg-card border border-transparent hover:border-line" data-ev="map_town_open"${addAttribute(tw, "data-ev-town")} data-astro-cid-4uuitrlf> <span class="font-semibold" data-astro-cid-4uuitrlf>${tw}</span><span${addAttribute("text-sm " + (n ? "text-success-700 font-bold" : "text-muted"), "class")} data-astro-cid-4uuitrlf>${n ? `${n} live` : "Coming soon"}</span></a></li>`;
+  }), t.soon, addAttribute(b + "/business", "href"), t.invite, unescapeHTML(townsJson), unescapeHTML(JSON.stringify({ stays: t.stays, rentals: t.rentals, food: t.food, tours: t.tours, soon: t.soon, invite: t.invite, open: t.open, biz: b + "/business" })), renderScript($$result, "/home/user/tararomblon/site/src/components/TownMap.astro?astro&type=script&index=0&lang.ts"));
+}, "/home/user/tararomblon/site/src/components/TownMap.astro", void 0);
+
+const $$Astro$3 = createAstro("https://tararomblon.com");
+const $$ListingCarousel = createComponent(($$result, $$props, $$slots) => {
+  const Astro2 = $$result.createAstro($$Astro$3, $$props, $$slots);
+  Astro2.self = $$ListingCarousel;
+  const { lang, data } = Astro2.props;
+  const t = copy(lang).cats;
+  const CATS = [["stay", "stays", "bed"], ["rental", "rentals", "scooter"], ["food", "food", "cup"], ["tour", "tours", "boat"]];
+  const price = (l) => l.price == null ? "" : l.kind === "food" ? `${t.menuFrom} ${peso(l.price)}` : l.kind === "rental" && l.unit !== "/ 24 hrs" ? `${t.from} ${peso(l.price)} / trip` : l.kind === "tour" ? `${t.from} ${peso(l.price)}` : `${peso(l.price)} ${l.kind === "stay" ? t.night : t.day}`;
+  return renderTemplate`${maybeRenderHead()}<section class="section bg-card border-y border-line" id="book" aria-labelledby="catH"> <div class="wrap"> <h2 id="catH">${t.title}</h2> <p class="lead mt-2">${t.lead}</p> <div class="lc-tabs grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6" role="tablist"${addAttribute(t.title, "aria-label")}> ${CATS.map(([k, key, ic], i) => {
+    const n = data.listings.filter((l) => l.kind === k).length;
+    return renderTemplate`<button type="button" role="tab"${addAttribute("lct-" + k, "id")}${addAttribute("lcp-" + k, "aria-controls")}${addAttribute(i === 0 ? "true" : "false", "aria-selected")}${addAttribute(i === 0 ? 0 : -1, "tabindex")} class="lc-tab card text-left p-4 grid gap-1 cursor-pointer aria-selected:border-navy-700 aria-selected:ring-2 aria-selected:ring-navy-700"> <span class="text-navy-700">${renderComponent($$result, "Icon", $$Icon, { "name": ic, "size": 28 })}</span><b class="text-lg text-navy-700">${t[key].name}</b><span class="text-sm text-muted">${t[key].desc}</span><span class="text-sm font-bold text-sea-600">${n ? `${n} live now` : "Coming soon"}</span></button>`;
+  })} </div> ${CATS.map(([k, key], i) => {
+    const L = data.listings.filter((l) => l.kind === k);
+    return renderTemplate`<div class="lc-panel mt-6" role="tabpanel"${addAttribute("lcp-" + k, "id")}${addAttribute("lct-" + k, "aria-labelledby")}${addAttribute(i === 0 ? "1" : "", "data-first")}> <div class="flex items-center justify-between gap-3"><h3 class="lc-h">${t[key].name}</h3> <div class="lc-nav hidden gap-2"><button type="button" class="btn btn-ghost !px-3 lc-prev"${addAttribute(t.prev + ": " + t[key].name, "aria-label")}>${renderComponent($$result, "Icon", $$Icon, { "name": "chevL" })}</button><button type="button" class="btn btn-ghost !px-3 lc-next"${addAttribute(t.next + ": " + t[key].name, "aria-label")}>${renderComponent($$result, "Icon", $$Icon, { "name": "chev" })}</button></div></div> ${L.length ? renderTemplate`<ul class="lc-row flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 mt-3" tabindex="0"${addAttribute(t[key].name + " listings", "aria-label")} style="scrollbar-width:thin"> ${L.map((l) => renderTemplate`<li class="snap-start shrink-0 w-[78%] sm:w-[300px]"> <a${addAttribute(l.href, "href")} class="card block no-underline text-ink overflow-hidden h-full hover:border-navy-700" data-ev="category_carousel_click"${addAttribute(k, "data-ev-kind")}${addAttribute(l.id, "data-ev-id")}> <div class="aspect-[4/3] bg-navy-100 overflow-hidden">${l.photo ? renderTemplate`<img${addAttribute(imgSrc(l.photo), "src")}${addAttribute(imgSet(l.photo), "srcset")} sizes="(min-width: 640px) 300px, 78vw"${addAttribute(l.alt, "alt")} loading="lazy" decoding="async" width="600" height="450" class="w-full h-full object-cover">` : renderTemplate`<div class="ph w-full h-full grid place-items-center text-sm">[ASSET] photo of ${l.name}</div>`}</div> <div class="p-4 grid gap-1"><div class="flex items-start justify-between gap-2"><b class="text-lg leading-snug text-navy-700">${l.name}</b>${l.badge && renderTemplate`<span${addAttribute("chip shrink-0 " + (l.badge.tone === "ok" ? "chip-ok" : "chip-busy"), "class")}>${l.badge.text}</span>`}</div> <span class="text-sm text-muted inline-flex items-center gap-1">${renderComponent($$result, "Icon", $$Icon, { "name": "pin", "size": 15 })}${l.town}${l.sub ? " \xB7 " + l.sub : ""}</span> ${l.price != null && renderTemplate`<span class="mt-1"><b class="num text-ink">${price(l)}</b>${l.was && renderTemplate`<span class="text-sm text-muted line-through ml-2">${peso(l.was)}</span>`}${l.promo ? renderTemplate`<span class="chip chip-info ml-2">-${l.promo}%</span>` : ""}</span>`}</div> </a></li>`)} <li class="snap-start shrink-0 w-[60%] sm:w-[220px]"><a${addAttribute(appLink(key, {}, "carousel_all"), "href")} class="card h-full min-h-40 grid place-items-center p-6 text-center no-underline font-bold text-navy-700 hover:border-navy-700" data-ev="open_app_click"${addAttribute("carousel_" + k, "data-ev-where")}>${t.seeAll}${renderComponent($$result, "Icon", $$Icon, { "name": "go" })}</a></li> </ul>` : renderTemplate`<p class="card p-5 mt-3 text-muted">${t.empty} <a${addAttribute(appLink(key, {}, "carousel_empty"), "href")}>${t.seeAll}</a></p>`} </div>`;
+  })} </div> </section> ${renderScript($$result, "/home/user/tararomblon/site/src/components/ListingCarousel.astro?astro&type=script&index=0&lang.ts")}`;
+}, "/home/user/tararomblon/site/src/components/ListingCarousel.astro", void 0);
+
+var __freeze = Object.freeze;
+var __defProp = Object.defineProperty;
+var __template = (cooked, raw) => __freeze(__defProp(cooked, "raw", { value: __freeze(cooked.slice()) }));
+var _a;
+const $$Astro$2 = createAstro("https://tararomblon.com");
+const $$TripBuilder = createComponent(($$result, $$props, $$slots) => {
+  const Astro2 = $$result.createAstro($$Astro$2, $$props, $$slots);
+  Astro2.self = $$TripBuilder;
+  const { lang, data } = Astro2.props;
+  const t = copy(lang).trip;
+  const L = data.listings.map((l) => ({ kind: l.kind, id: l.id, name: l.name, town: l.town, island: l.island, price: l.price, href: l.href.replace("utm_content=carousel", "utm_content=trip_builder"), tags: [l.name, l.sub].join(" ") }));
+  const ARR = [["Tablas Island", t.arrivals.tablas], ["Romblon Island", t.arrivals.romblon], ["Sibuyan Island", t.arrivals.sibuyan]];
+  return renderTemplate(_a || (_a = __template(["", '<section class="section" id="trip" aria-labelledby="tripH"> <div class="wrap"> <h2 id="tripH">', '</h2> <p class="lead mt-2">', '</p> <div class="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)] mt-6 items-start [&>*]:min-w-0"> <form id="tb" class="card p-5 grid gap-4"> <div class="grid"><label for="tbA" class="font-semibold">', '</label><select id="tbA" class="w-full min-w-0 min-h-12 px-3 rounded-sm border border-line bg-white mt-1">', '</select></div> <div class="grid"><label for="tbD" class="font-semibold">', '</label><input id="tbD" type="number" min="1" max="7" value="3" inputmode="numeric" class="min-h-12 px-3 rounded-sm border border-line bg-white mt-1"></div> <fieldset><legend class="font-semibold">', '</legend><div class="flex flex-wrap gap-2 mt-2"> ', '</div></fieldset> <button class="btn btn-navy" type="submit">', '</button> <noscript><p class="text-sm text-muted">', " <a", ">", '</a></p></noscript> </form> <div id="tbOut" class="card p-5 min-h-40" aria-live="polite"><p class="text-muted">', '</p></div> </div> </div> <script type="application/json" id="tbData">', '<\/script> <script type="application/json" id="tbCopy">', "<\/script> </section> ", ""])), maybeRenderHead(), t.title, t.lead, t.arrive, ARR.map(([v, l]) => renderTemplate`<option${addAttribute(v, "value")}>${l}</option>`), t.days, t.interests, Object.entries(t.likes).map(([k, l]) => renderTemplate`<label class="inline-flex items-center gap-2 min-h-11 px-3 rounded-full border border-line bg-white cursor-pointer has-[:checked]:bg-navy-700 has-[:checked]:text-white has-[:checked]:border-navy-700 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-navy-700"><input type="checkbox" name="like"${addAttribute(k, "value")} class="sr-only">${l}</label>`), t.make, t.noJs, addAttribute(appLink("home", {}, "trip_nojs"), "href"), copy(lang).nav.openApp, t.lead, unescapeHTML(JSON.stringify(L)), unescapeHTML(JSON.stringify({ ...t, appHome: appLink("home", {}, "trip_builder") })), renderScript($$result, "/home/user/tararomblon/site/src/components/TripBuilder.astro?astro&type=script&index=0&lang.ts"));
+}, "/home/user/tararomblon/site/src/components/TripBuilder.astro", void 0);
+
+const $$Astro$1 = createAstro("https://tararomblon.com");
+const $$TrustPoints = createComponent(($$result, $$props, $$slots) => {
+  const Astro2 = $$result.createAstro($$Astro$1, $$props, $$slots);
+  Astro2.self = $$TrustPoints;
+  const { lang } = Astro2.props;
+  const t = copy(lang).trust, IC = ["shield", "cloud", "wallet"];
+  return renderTemplate`${maybeRenderHead()}<section class="section" id="why" aria-labelledby="whyH"><div class="wrap"> <h2 id="whyH">${t.title}</h2> <div class="grid gap-4 md:grid-cols-3 mt-6"> ${t.items.map((x, i) => renderTemplate`<article class="card p-5 reveal"><span class="inline-grid place-items-center w-12 h-12 rounded-md bg-navy-100 text-navy-700">${renderComponent($$result, "Icon", $$Icon, { "name": IC[i], "size": 26 })}</span> <h3 class="mt-3">${x.h}</h3><p class="mt-2">${x.p}</p> <details class="mt-3 group"><summary class="cursor-pointer font-semibold text-sunset-700 inline-flex items-center gap-1 list-none">${t.how}<span class="group-open:rotate-90 transition-transform inline-flex">${renderComponent($$result, "Icon", $$Icon, { "name": "chev", "size": 18 })}</span></summary><p class="mt-2 text-muted">${x.more}</p></details></article>`)} </div></div></section>`;
+}, "/home/user/tararomblon/site/src/components/TrustPoints.astro", void 0);
+
+const $$Astro = createAstro("https://tararomblon.com");
+const $$Home = createComponent(async ($$result, $$props, $$slots) => {
+  const Astro2 = $$result.createAstro($$Astro, $$props, $$slots);
+  Astro2.self = $$Home;
+  const { lang } = Astro2.props;
+  const t = copy(lang), b = base(lang), data = await getData();
+  const faq = t.faq.items.map((x) => ({ q: x.q, a: fmt(x.a, { email: data.legal.email || "[PLACEHOLDER: email]" }) }));
+  const site = "https://tararomblon.com";
+  const ld = [
+    { "@context": "https://schema.org", "@type": "WebSite", name: "Tara Romblon", url: site, potentialAction: { "@type": "SearchAction", target: site + "/go?cat=stays&town={search_term_string}", "query-input": "required name=search_term_string" } },
+    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((x) => ({ "@type": "Question", name: x.q, acceptedAnswer: { "@type": "Answer", text: x.a } })) },
+    ...data.listings.slice(0, 12).map((l) => l.kind === "rental" ? { "@context": "https://schema.org", "@type": "Product", name: l.name, image: l.photo || void 0, description: `${l.name} for rent in ${l.town}, Romblon`, offers: l.price ? { "@type": "Offer", price: l.price, priceCurrency: "PHP", url: l.href, availability: "https://schema.org/InStock" } : void 0 } : { "@context": "https://schema.org", "@type": l.kind === "stay" ? "LodgingBusiness" : l.kind === "food" ? "FoodEstablishment" : "TouristAttraction", name: l.name, image: l.photo || void 0, url: l.href, address: { "@type": "PostalAddress", addressLocality: l.town, addressRegion: "Romblon", addressCountry: "PH" }, priceRange: l.price ? "\u20B1" + l.price : void 0 })
+  ];
+  return renderTemplate`${renderComponent($$result, "Base", $$Base, { "lang": lang, "title": t.meta.homeTitle, "desc": t.meta.homeDesc, "jsonld": ld }, { "default": async ($$result2) => renderTemplate` ${maybeRenderHead()}<section class="relative overflow-hidden" aria-labelledby="heroH"> <div class="absolute inset-0 -z-10" aria-hidden="true" style="background: linear-gradient(180deg, #FDEEE2 0%, #F8D9BF 38%, #F6F2EC 38.2%, #EAF3F4 100%);"></div> <!-- [ASSET] replace the painted sky with a real local photo or a short muted loop (see ASSETS.md) --> <svg class="absolute -z-10 right-[-60px] top-6 w-[360px] sm:w-[520px] opacity-90" viewBox="0 0 520 320" aria-hidden="true"><circle cx="300" cy="150" r="90" fill="#E8762D" opacity=".85"></circle><g fill="none" stroke="#0E6B73" stroke-width="2" opacity=".35">${[170, 190, 210, 230, 250].map((y) => renderTemplate`<path${addAttribute(`M0 ${y} Q 130 ${y - 12} 260 ${y} T 520 ${y}`, "d")}></path>`)}</g></svg> <div class="wrap pt-10 pb-14 sm:pt-16 sm:pb-20"> <h1 id="heroH" class="max-w-3xl">${t.hero.title1} <em class="accent">${t.hero.title2}</em></h1> <p class="lead mt-4 !text-ink">${t.hero.lead}</p> ${renderComponent($$result2, "SearchBar", $$SearchBar, { "lang": lang })} <div class="flex flex-wrap gap-3 mt-5"><a${addAttribute(appLink("home", {}, "hero"), "href")} class="btn btn-primary" data-ev="open_app_click" data-ev-where="hero">${t.nav.openApp}${renderComponent($$result2, "Icon", $$Icon, { "name": "go", "size": 18 })}</a><a${addAttribute(b + "/business", "href")} class="btn btn-ghost">${t.nav.business}</a></div> </div> </section> ${renderComponent($$result2, "TownMap", $$TownMap, { "lang": lang, "data": data })} ${renderComponent($$result2, "ListingCarousel", $$ListingCarousel, { "lang": lang, "data": data })} ${renderComponent($$result2, "TripBuilder", $$TripBuilder, { "lang": lang, "data": data })} ${renderComponent($$result2, "TrustPoints", $$TrustPoints, { "lang": lang })} ${renderComponent($$result2, "Steps", $$Steps, { "lang": lang })} <section class="section bg-navy-900 text-white on-dark" id="business" aria-labelledby="bizH"><div class="wrap grid gap-8 lg:grid-cols-2 items-start"> <div><h2 id="bizH" class="!text-white">${t.biz.title}</h2><p class="mt-3 text-white/85 text-lg">${t.biz.lead}</p> <ul class="mt-5 grid gap-2">${t.biz.points.map((x) => renderTemplate`<li class="flex gap-2"><span class="text-sunset-500 shrink-0 mt-0.5">${renderComponent($$result2, "Icon", $$Icon, { "name": "check" })}</span>${x}</li>`)}</ul> <div class="flex flex-wrap gap-3 mt-6"><a${addAttribute(merchantSignup("home_band"), "href")} class="btn btn-primary" data-ev="apply_business_click" data-ev-where="home_band">${t.biz.apply}</a><a${addAttribute(b + "/business", "href")} class="btn btn-ghost">${t.biz.more}</a></div></div> <div class="text-ink">${renderComponent($$result2, "PayoutCalculator", $$PayoutCalculator, { "lang": lang })}</div> </div></section> <section class="section waves" id="ride" aria-labelledby="rideH"><div class="wrap grid gap-6 lg:grid-cols-[1fr_auto] items-center"> <div><h2 id="rideH">${t.rider.title}</h2><p class="lead mt-2">${t.rider.lead}</p><ul class="mt-3 grid gap-1 text-muted"><li>${t.rider.earn}</li><li>${t.rider.settle}</li></ul></div> <div class="flex flex-wrap gap-3"><a${addAttribute(riderSignup("home_band"), "href")} class="btn btn-navy" data-ev="apply_rider_click" data-ev-where="home_band">${renderComponent($$result2, "Icon", $$Icon, { "name": "bike" })}${t.rider.apply}</a><a${addAttribute(b + "/riders", "href")} class="btn btn-ghost">${t.rider.more}</a></div> </div></section> ${renderComponent($$result2, "FAQ", $$FAQ, { "items": faq, "title": t.faq.title, "more": { href: b + "/help", label: t.faq.all } })} <p class="wrap text-xs text-muted pb-4">${data.source === "live" ? t.common.liveNote : t.common.snapNote}: ${new Date(data.at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })}</p> ` })}`;
+}, "/home/user/tararomblon/site/src/views/Home.astro", void 0);
+
+export { $$Home as $ };
