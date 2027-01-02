@@ -169,6 +169,8 @@
   }
   A.createBooking = async function (p) { return await createBooking(await auth(p.token, 'customer'), p); };
   A.verifyPayment = async function (p) {
+    var xb = await extByRef(p.group);
+    if (xb) { if (env.demo && p.demoPaid && xb.ext.status === 'awaiting_payment') { var hs0 = env.hitpay.status; env.hitpay.status = function () { return 'completed'; }; try { await extPaid(xb); } finally { env.hitpay.status = hs0; } } else await extPaid(xb); xb = await env.db.get(T.book, xb.ref); return { bookings: [strip(xb)], ext: true }; }
     var cb = await changeByRef(p.group);
     if (cb) { if (env.demo && p.demoPaid && cb.change.status === 'awaiting_payment') { var hs = env.hitpay.status; env.hitpay.status = function () { return 'completed'; }; try { await changePaid(cb); } finally { env.hitpay.status = hs; } } else await changePaid(cb); cb = await env.db.get(T.book, cb.ref); return { bookings: [strip(cb)], change: true }; }
     var bs = (await allBookings()).filter(function (b) { return b.group === p.group || b.ref === p.group; });
@@ -258,6 +260,34 @@
     ch.status = 'awaiting_payment'; ch.hitpayId = hp.id; ch.payUrl = hp.url; ch.payRef = ref; b.updated = now(); await env.db.put(T.book, b);
     return { booking: strip(b), payUrl: hp.url, payRef: ref };
   };
+  /* ---------- extend a rental (customer) ---------- */
+  async function myRental(p) { var who = await auth(p.token, 'customer'), b = await env.db.get(T.book, String(p.ref || '')); if (!b || b.email !== who.email) err('Booking not found.'); return { who: who, b: b }; }
+  A.cExtendQuote = async function (p) { var o = await myRental(p), cat = await catalog(), z = biz(cat, o.b.bizId) || {}, x = await extQuote(cat, o.b, p.end);
+    return { oldEnd: x.oldEnd, newEnd: x.newEnd, extra: x.extra, days: x.days, extraHours: x.extraHours, needsOk: z.rentalAuto !== true && x.extra > 0 }; };
+  A.cExtend = async function (p) {
+    var o = await myRental(p), b = o.b, cat = await catalog(), z = biz(cat, b.bizId) || {}, x = await extQuote(cat, b, p.end), t = now();
+    if (b.ext && extOpen(b.ext)) err('You already asked to extend this rental. Pay or cancel that first.');
+    var needsOk = z.rentalAuto !== true && x.extra > 0;
+    if (!x.extra) { extApply(b, x, 'shop', o.who.rec.name || 'Customer'); await env.db.put(T.book, b);
+      await event('booking', b.ref + ': ' + (b.customer.name || 'The customer') + ' extended ' + x.line.label + ' to ' + whenTxt(x.newEnd) + ' (no extra charge).', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', o.who.email); return { booking: strip(b) }; }
+    b.ext = { n: (b.exts || []).length + 1 + (b.ext ? 1 : 0), itemId: x.line.itemId, oldEnd: x.oldEnd, newEnd: x.newEnd, extra: x.extra, fee: x.fee, q: x.q, by: 'customer', at: t, pay: 'online', status: needsOk ? 'requested' : 'awaiting_payment', expiresAt: needsOk ? '' : new Date(Date.now() + 36e5).toISOString() };
+    await env.db.put(T.book, b);
+    await event('booking', b.ref + ': ' + (b.customer.name || 'The customer') + (needsOk ? ' asks to extend ' : ' is extending ') + x.line.label + ' to ' + whenTxt(x.newEnd) + ' (+P' + x.extra + ').' + (needsOk ? ' Approve or decline in Bookings.' : ' Waiting for their online payment (1 hour).'), ['biz:' + b.bizId], b.ref, b.bizId, needsOk ? ['biz:' + b.bizId] : [], needsOk ? 'Extension request: ' + b.ref : '', needsOk ? (b.customer.name || 'A customer') + ' asks to keep ' + x.line.label + ' until ' + whenTxt(x.newEnd) + ' for P' + x.extra + ' more. Approve or decline it in Bookings.' : '', o.who.email);
+    return { booking: strip(b) };
+  };
+  A.cExtendPay = async function (p) {
+    var o = await myRental(p), b = o.b, x = b.ext, cat = await catalog(); if (!x || x.status !== 'awaiting_payment' || !extOpen(x)) err('There is no extension waiting for payment.');
+    if (x.payUrl) { if (await extPaid(b)) return { booking: strip(b) }; return { booking: strip(b), payUrl: x.payUrl, payRef: x.payRef }; }
+    var ref = b.ref + '-X' + x.n, hand = (env.uuid() + env.uuid()).replace(/-/g, '').slice(0, 40); await env.cache.put('hand:' + hand, b.email + '|' + ref, 3 * 3600);
+    var hp = await env.hitpay.create({ handoff: hand, amount: x.extra, ref: ref, email: b.email, name: b.customer.name, phone: (b.customer.gcash && b.customer.gcash.number) || b.customer.phone, purpose: 'Rental extension ' + b.ref + ' - ' + bizName(cat, b.bizId) });
+    if (!hp) err('Online payment is not available right now.');
+    x.hitpayId = hp.id; x.payUrl = hp.url; x.payRef = ref; await env.db.put(T.book, b);
+    return { booking: strip(b), payUrl: hp.url, payRef: ref };
+  };
+  A.cExtendCancel = async function (p) { var o = await myRental(p), b = o.b, x = b.ext; if (!x || !extOpen(x)) err('There is no extension to cancel.');
+    if (x.hitpayId) { if (await extPaid(b)) err('You have just paid for this extension, so it is applied.'); if (env.hitpay.cancel) { try { await env.hitpay.cancel(x.hitpayId); } catch (e) { } } }
+    x.status = 'cancelled'; x.doneAt = now(); await env.db.put(T.book, b);
+    await event('booking', b.ref + ': ' + (b.customer.name || 'The customer') + ' cancelled the extension. The return stays ' + whenTxt(x.oldEnd) + '.', ['biz:' + b.bizId], b.ref, b.bizId, [], '', '', o.who.email); return { booking: strip(b) }; };
   A.myBookings = async function (p) {
     var who = await auth(p.token, 'customer'); await sweepOffers(); await sweepRequests(); try { await sweepSched(); } catch (x) { } var mine = (await allBookings()).filter(function (b) { return b.email === who.email; }), riders = {};
     for (var i = 0; i < mine.length; i++) { var e = mine[i].rider; if (e && !riders[e]) { var r = await env.db.get(T.staff, e) || {}; riders[e] = { name: r.name || 'Your rider', phone: r.phone || '', vehicle: r.vehicle || '', plate: r.plate || '' }; } }

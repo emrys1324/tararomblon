@@ -457,6 +457,7 @@ function vCalendar() {
 /* host blocks nights by hand: guests cannot book them (also sent to Airbnb / Booking.com through the calendar export link) */
 function blockSheet(stays, day) {
   const sel = stays.find(x => x.id === MP.cal.unit) || stays[0];
+  if (sel && sel.kind === 'rental' && typeof rentBlockSheet === 'function') return rentBlockSheet(stays, sel.id, day);   /* vehicles: like a manual booking */
   const kinds = [...new Set(stays.map(x => x.kind))], lbl = x => (kinds.length > 1 ? (x.kind === 'rental' ? 'Vehicle: ' : 'Stay: ') : '') + x.name;
   openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Block dates</h2><p class="meta" style="margin-top:4px">Customers can't book blocked dates. Use it for repairs, maintenance, private use or bookings taken outside the app.</p>
     ${stays.length > 1 ? `<div class="field mt"><label>${kinds.length > 1 ? 'Stay or vehicle' : kinds[0] === 'rental' ? 'Vehicle' : 'Stay'}</label><select id="bkStay">${stays.map(x => `<option value="${esc(x.id)}" ${x.id === sel.id ? 'selected' : ''}>${esc(lbl(x))}</option>`).join('')}</select></div>` : `<p class="mt"><b>${esc(sel.name)}</b></p>`}
@@ -467,6 +468,7 @@ function blockSheet(stays, day) {
   const sum = () => { const a = $('#bkFrom').value, b = $('#bkTo').value, veh = cur().kind === 'rental'; if ($('#bkTo').value < a) $('#bkTo').value = a; $('#bkL1').textContent = veh ? 'First day' : 'First night'; $('#bkL2').textContent = veh ? 'Last day' : 'Last night';
     const n = a && b ? Math.round((new Date(b) - new Date(a)) / 864e5) + 1 : 0; $('#bkSum').textContent = n > 0 ? (veh ? n + ' day' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ', all day.' : n + ' night' + (n > 1 ? 's' : '') + ': ' + fmtD(a) + ' to ' + fmtD(b) + ' (guests could check out on ' + fmtD(addDays(b, 1)) + ').') : ''; };
   ['bkFrom', 'bkTo', 'bkStay'].forEach(i => $('#' + i) && $('#' + i).addEventListener('change', sum)); sum();
+  if ($('#bkStay')) $('#bkStay').addEventListener('change', () => { const c = stays.find(x => x.id === $('#bkStay').value); if (c && c.kind === 'rental' && typeof rentBlockSheet === 'function') rentBlockSheet(stays, c.id, $('#bkFrom').value); });
   $('#bkGo').onclick = async () => { const stayId = $('#bkStay') ? $('#bkStay').value : sel.id;
     loading(true, 'Blocking…'); try { const r = await api('mBlock', { token: MP.token, stayId, start: $('#bkFrom').value, end: addDays($('#bkTo').value, 1), note: $('#bkNote').value }); loading(false); MP.blocks[stayId] = r.blocks; closeSheet(); toast('Dates blocked'); render(); }
     catch (x) { loading(false); $('#bkErr').textContent = x.message; } };

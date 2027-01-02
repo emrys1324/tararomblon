@@ -49,12 +49,74 @@ function actionLabel(b, s) {
     'New': 'Set as New', 'Awaiting Payment': 'Set Awaiting Payment' })[s] || s;
 }
 /* actor = {role, bizId, email}. Renders the next step as one primary button; admins also get an Override panel with every other status. */
+/* ---------- rental extensions (customer and shop): a later return, priced like a new booking ---------- */
+const EXT_OK = ['Accepted', 'Payment Confirmed', 'Payment Collected', 'Order Picked Up'];
+const HALF_HOURS = Array.from({ length: 48 }, (_, i) => String(Math.floor(i / 2)).padStart(2, '0') + ':' + (i % 2 ? '30' : '00'));
+const extWhen = v => v ? new Date(Date.parse(v + ':00+08:00')).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }) + ', ' + Pricing.t12(String(v).slice(11, 16)) : '';
+const extCan = b => b.kind === 'rental' && EXT_OK.includes(b.status) && !Rules.vanTrip(b) && (b.lines || []).some(l => l.type === 'rental');
+const extOpenC = x => !!x && (x.status === 'requested' || (x.status === 'awaiting_payment' && (!x.expiresAt || Date.parse(x.expiresAt) > Date.now())));
+const extClock = v => new Date(v).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
+function extBox(b, who) {
+  const x = b.ext, r = esc(b.ref), shop = typeof bizName === 'function' ? bizName(b.bizId) : 'The shop'; let h = '';
+  if (extOpenC(x)) {
+    if (x.status === 'requested') h = who === 'customer' ? `<div class="okline rqline wait">${ic('clock', 14)}<span>You asked to extend to <b>${esc(extWhen(x.newEnd))}</b> for ${peso(x.extra)} more. ${esc(shop)} approves it, then you pay online.</span><button type="button" class="btn ghost sm" data-extc="${r}">Cancel request</button></div>`
+      : `<div class="warn rqline">${ic('cal', 14)}<span><b>Extension request:</b> keep it until <b>${esc(extWhen(x.newEnd))}</b> for ${peso(x.extra)} more (now due back ${esc(extWhen(x.oldEnd))}).</span><span class="rowbtns"><button type="button" class="btn sm" data-extok="${r}">Approve</button><button type="button" class="btn ghost sm" data-extno="${r}">Decline</button></span></div>`;
+    else h = who === 'customer' ? `<div class="okline rqline">${ic('wallet', 14)}<span>Extend to <b>${esc(extWhen(x.newEnd))}</b>: pay ${peso(x.extra)} by <b>${esc(extClock(x.expiresAt))}</b> (within 1 hour), or the return stays ${esc(extWhen(x.oldEnd))}.</span><span class="rowbtns"><button type="button" class="btn sm" data-extpay="${r}">Pay ${peso(x.extra)}</button><button type="button" class="btn ghost sm" data-extc="${r}">Cancel</button></span></div>`
+      : `<div class="hint extwait">${ic('clock', 14)} Extension to ${esc(extWhen(x.newEnd))} (+${peso(x.extra)}) is waiting for the customer's online payment until ${esc(extClock(x.expiresAt))}. <button type="button" class="link" data-extstop="${r}">Cancel extension</button></div>`;
+  } else if (x && ['expired', 'declined'].includes(x.status) && Date.now() - Date.parse(x.doneAt || x.at) < 864e5) h = `<p class="hint">${ic('info', 14)} The extension to ${esc(extWhen(x.newEnd))} ${x.status === 'expired' ? 'was not paid in time' : 'was declined'}. Due back ${esc(extWhen(x.oldEnd))}.</p>`;
+  (b.exts || []).slice(-2).forEach(e => { h += `<p class="hint">${ic('check', 14)} Extended to ${esc(extWhen(e.newEnd))}${e.extra ? ' · +' + peso(e.extra) + (e.pay === 'online' ? ' paid online' : ' to pay at return') : ''}</p>`; });
+  if (extCan(b) && !extOpenC(x)) h += `<button type="button" class="btn ghost sm" data-ext="${r}">${ic('cal', 14)} Extend rental</button>`;
+  return h ? `<div class="extbox">${h}</div>` : '';
+}
+const extAPI = () => typeof MP !== 'undefined' && MP.token ? { shop: true, token: MP.token } : { shop: false, token: (typeof session !== 'undefined' && session) ? session.token : '' };
+const extFind = ref => (typeof MP !== 'undefined' && MP.bookings ? MP.bookings : (window._myB || [])).find(b => b.ref === ref);
+async function extAfter() { if (typeof MP !== 'undefined' && MP.token) { if (typeof reload === 'function') await reload(true); render(); } else { if (typeof renderOrders === 'function') renderOrders(true); if (typeof refreshActive === 'function') refreshActive(); } }
+function extSheet(ref) {
+  const b = extFind(ref); if (!b) return toast('Booking not found'); const A = extAPI(), l = b.lines.find(x => x.type === 'rental'), u = (CAT.rentals.units || []).find(x => x.id === l.itemId) || {}, W = Pricing.rentalWin(u);
+  const times = HALF_HOURS.filter(t => !W.ret || (t >= W.ret[0] && t <= W.ret[1])), d0 = l.end.slice(0, 10), t0 = l.end.slice(11, 16), tSel = times.includes(t0) ? t0 : times[0];
+  openSheet(`<div class="sbody"><h2>${ic('cal', 22)} Extend rental</h2><p class="meta">${esc(l.label)} · ${esc(b.ref)}${A.shop ? ' · ' + esc(b.customer.name || '') : ''}</p><p class="mt">Due back now: <b>${esc(extWhen(l.end))}</b></p>
+    <div class="row2 mt"><div class="field"><label for="xtD">New return date</label><input type="date" id="xtD" min="${d0}" max="${addDays(d0, 30)}" value="${addDays(d0, 1)}"></div><div class="field"><label for="xtT">Return time</label><select id="xtT">${times.map(t => `<option value="${t}" ${t === tSel ? 'selected' : ''}>${Pricing.t12(t)}</option>`).join('')}</select></div></div>
+    <div class="extq" id="xtQ" aria-live="polite"><p class="meta">Working out the price…</p></div>
+    ${A.shop ? `<fieldset class="mt exhow"><legend>How the customer pays the extra</legend><label class="check"><input type="radio" name="exPay" value="online" checked> <span>Online now: we send them a payment link (1 hour)</span></label><label class="check"><input type="radio" name="exPay" value="shop"> <span>At the shop when they return it (added to the balance)</span></label></fieldset>` : ''}
+    <div class="err" id="xtErr" role="alert"></div><button class="btn full mt" id="xtGo" disabled>Extend</button></div>`);
+  let Q = null; const end = () => $('#xtD').value + 'T' + $('#xtT').value;
+  const quote = async () => { Q = null; $('#xtGo').disabled = true; $('#xtErr').textContent = ''; $('#xtQ').innerHTML = '<p class="meta">Working out the price…</p>';
+    try { Q = await api(A.shop ? 'mExtendQuote' : 'cExtendQuote', { token: A.token, ref, end: end() });
+      const newTot = Rules.payable(b) + Q.extra;
+      $('#xtQ').innerHTML = `<div class="exqt"><span>Extra for ${esc(extWhen(Q.oldEnd))} → ${esc(extWhen(Q.newEnd))}</span><b>${peso(Q.extra)}</b></div><p class="hint">New rental: ${Q.days} day${Q.days === 1 ? '' : 's'}${Q.extraHours ? ' ' + Q.extraHours + ' h' : ''} · new total ${peso(newTot)}. Priced with the shop's current rates, like a new booking.</p>${!A.shop ? `<p class="hint">${Q.needsOk ? 'The shop approves it first. Then you pay online within 1 hour.' : Q.extra ? 'You pay online now, within 1 hour.' : 'No extra charge.'}</p>` : ''}`;
+      $('#xtGo').disabled = false; $('#xtGo').textContent = A.shop ? 'Extend to ' + extWhen(Q.newEnd) : Q.needsOk ? 'Send extension request' : Q.extra ? 'Extend and pay ' + peso(Q.extra) : 'Extend'; }
+    catch (x) { $('#xtQ').innerHTML = ''; $('#xtErr').textContent = x.message; } };
+  $('#xtD').onchange = $('#xtT').onchange = quote; quote();
+  $('#xtGo').onclick = async () => { if (!Q) return; loading(true, 'Saving…');
+    try { if (A.shop) { const how = (document.querySelector('[name="exPay"]:checked') || {}).value || 'online'; await api('mExtend', { token: A.token, ref, end: end(), pay: how }); loading(false); closeSheet(); toast(how === 'online' && Q.extra ? 'Payment link sent to the customer' : 'Rental extended'); return extAfter(); }
+      const r = await api('cExtend', { token: A.token, ref, end: end() }); loading(false);
+      if (r.booking.ext && r.booking.ext.status === 'awaiting_payment') return extPay(ref);
+      closeSheet(); toast(r.booking.ext && r.booking.ext.status === 'requested' ? 'Extension request sent' : 'Rental extended'); extAfter(); }
+    catch (x) { loading(false); $('#xtErr').textContent = x.message; } };
+}
+async function extPay(ref) { loading(true, 'Opening HitPay…');
+  try { const r = await api('cExtendPay', { token: extAPI().token, ref }); loading(false); if (!r.payUrl) { closeSheet(); toast('Rental extended'); return extAfter(); }
+    if (r.payUrl === 'demo' || /demo/.test(r.payUrl)) { const b = extFind(ref) || r.booking;
+      openSheet(`<div class="sbody confirm" style="padding-top:30px"><div class="ok">${ic('card', 34)}</div><h2>HitPay checkout (demo)</h2><p class="meta" style="margin-top:6px">Pay ${peso((r.booking.ext || {}).extra || 0)} to extend your rental.</p><div class="ref">${esc(r.payRef)}</div>
+        <div style="display:grid;gap:8px;margin-top:14px"><button class="btn full" id="dxOk">Simulate successful payment</button><button class="btn ghost full" onclick="closeSheet()">Pay later</button></div></div>`, { replace: true });
+      $('#dxOk').onclick = async () => { await api('verifyPayment', { group: r.payRef, demoPaid: true }); closeSheet(); toast('Rental extended and paid'); extAfter(); }; return; }
+    if (typeof goHitPay === 'function') return goHitPay(r.payUrl, 'tr5_pending', r.payRef); location.href = r.payUrl; }
+  catch (x) { loading(false); toast(x.message); extAfter(); } }
+document.addEventListener('click', async e => { const t = e.target.closest && e.target.closest('[data-ext],[data-extok],[data-extno],[data-extstop],[data-extpay],[data-extc]'); if (!t) return; const A = extAPI(), d = t.dataset;
+  if (d.ext) return extSheet(d.ext); if (d.extpay) return extPay(d.extpay);
+  const call = async (action, p, msg) => { loading(true, 'Saving…'); try { await api(action, Object.assign({ token: A.token }, p)); loading(false); toast(msg); extAfter(); } catch (x) { loading(false); toast(x.message); extAfter(); } };
+  if (d.extc) { if (confirm('Cancel this extension? The return time stays as it is.')) call('cExtendCancel', { ref: d.extc }, 'Extension cancelled'); return; }
+  if (d.extok) return call('mExtendDecide', { ref: d.extok, accept: true }, 'Approved. The customer has 1 hour to pay.');
+  if (d.extno) { if (confirm('Decline this extension? The customer returns the vehicle at the current time.')) call('mExtendDecide', { ref: d.extno, accept: false }, 'Extension declined'); return; }
+  if (d.extstop) { if (confirm('Cancel this extension? The customer keeps the current return time.')) call('mExtendDecide', { ref: d.extstop, cancel: true }, 'Extension cancelled'); }
+});
 function statusActions(b, actor) {
   const allowed = Rules.allowed(b, actor), nx = Rules.next(b), main = nx && allowed.indexOf(nx) >= 0 ? nx : null;
   const isAdmin = actor.role === 'super' || actor.role === 'manager';
   const side = allowed.filter(s => s !== main && (!isAdmin ? true : s === 'Rejected' && ['New', 'Payment Confirmed', 'Requested'].indexOf(b.status) >= 0));
   const flow = Rules.flow(b), others = isAdmin ? allowed.filter(s => s !== main && side.indexOf(s) < 0) : [];
   let h = `<div class="sact">`;
+  if (b.kind === 'rental' && ['manager', 'staff'].includes(actor.role)) h += extBox(b, 'shop');   /* extend a rental, or answer an extension request */
   if (Rules.cashPickup(b) && Rules.vanTrip(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} Cash to the driver: ${peso(Rules.payable(b))} before the trip starts. Mark it when the driver has it.</span>`;
   else if (Rules.cashPickup(b) && actor.role !== 'customer' && (b.status === 'Requested' || b.status === 'Awaiting Payment')) h += `<span class="hint cashpu">${ic('wallet', 14)} ${b.status === 'Requested' ? 'Cash on pickup: after you approve, the renter has 1 hour to pay ' + peso(Rules.payable(b)) + ' cash at your shop.' : 'Cash on pickup: the renter pays ' + peso(Rules.payable(b)) + ' at your shop by ' + new Date(b.payDeadline).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '. Unpaid after that, the request is cancelled automatically.'}</span>`;
   if (b.payMethod === 'online' && b.status === 'Awaiting Payment' && actor.role !== 'super' && actor.role !== 'customer') h += `<span class="hint">${ic('clock', 14)} Waiting for HitPay to confirm payment. It updates on its own.</span>`;
@@ -629,8 +691,9 @@ function payInfo(b) {
   } else {
     const part = online ? Math.min(+b.dueNow || 0, total) : 0;
     if (requested) payNow = part; else if (paidOnline) paid = part; else if (online) payNow = part;
-    balance = Rules.r2(Math.max(0, total - part - (b.cashCollected ? +b.cashCollected.amount || 0 : 0)));
-    if (b.cashCollected) paid = Rules.r2(paid + (+b.cashCollected.amount || 0));
+    const xo = +b.extOnline || 0;   /* rental extensions paid online */
+    balance = Rules.r2(Math.max(0, total - part - xo - (b.cashCollected ? +b.cashCollected.amount || 0 : 0)));
+    if (b.cashCollected) paid = Rules.r2(paid + (+b.cashCollected.amount || 0)); if (xo) paid = Rules.r2(paid + xo);
   }
   return { total, disc, paid: Rules.r2(paid), payNow: Rules.r2(payNow), balance, deposit: dep, depNow, depPaid: depNow > 0 && paidOnline, when, requested, plan: b.payPlan };
 }

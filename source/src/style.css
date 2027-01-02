@@ -2214,3 +2214,8 @@ body.cgal{background:var(--sand);margin:0}.cg{max-width:1200px;margin:0 auto;pad
 .rep-due{margin:0;color:var(--ink)}.rep .cg-2{display:grid;gap:14px}@media(min-width:900px){.rep .cg-2{grid-template-columns:1fr 1fr}}
 @media print{.rep .xm,.rep .drb{display:none!important}}
 .kpi{border-top:1px solid var(--marble-2)!important}   /* no coloured top borders on tiles */
+.extbox{display:grid;gap:6px;margin:8px 0}.extbox .rqline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.extbox .rowbtns{display:flex;gap:6px;flex-wrap:wrap}.extq .exqt{display:flex;justify-content:space-between;gap:10px;font-weight:700;margin-top:10px}.exhow{border:1px solid var(--line);border-radius:12px;padding:8px 12px}.exhow legend{font-weight:700;padding:0 4px}.exhow .check{min-height:44px;display:flex;align-items:center;gap:8px}
+/* accessibility fixes found with the rentals screens */
+.schip.wait{color:var(--sunset-text)}.mday.out em{color:var(--muted)}
+[data-gcb]{min-height:24px}.ffoot button[data-go],footer button[data-go]{min-height:24px}
+[data-gcb]{min-height:26px}#merchantLink{display:inline-flex;align-items:center;min-height:26px}

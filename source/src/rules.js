@@ -45,7 +45,7 @@ var Rules = {
     return f;
   },
   /* what is left to pay at the venue after the online / transfer payment (rentals, stays, things to do) */
-  balanceDue: function (b) { if (!b || !b.quote) return 0; return Rules.r2(Math.max(0, Rules.payable(b) - (+b.dueNow || 0) - (+b.discount || 0))); },
+  balanceDue: function (b) { if (!b || !b.quote) return 0; return Rules.r2(Math.max(0, Rules.payable(b) - (+b.dueNow || 0) - (+b.extOnline || 0) - (+b.discount || 0))); },   /* extOnline: rental extensions paid online */
   _flow: function (b) {
     var pre = b.request ? ['Requested', 'Awaiting Payment', 'Payment Confirmed'] : b.payMethod === 'online' || b.payMethod === 'transfer' ? ['Awaiting Payment', 'Payment Confirmed', 'Accepted'] : ['New', 'Accepted'];   /* request to book: the host approves first, so paying confirms it */
     /* instant book: a paid stay is confirmed, no separate Accept step (bookings already marked Accepted keep it so they can move on) */
@@ -164,7 +164,7 @@ var Rules = {
     return out;
   },
   /* what the customer pays online now: the booking part plus a security deposit paid ahead */
-  paidNow: function (b) { return Rules.r2((+b.dueNow || 0) + (+b.depositNow || 0)); },
+  paidNow: function (b) { return Rules.r2((+b.dueNow || 0) + (+b.depositNow || 0) + (+b.extOnline || 0)); },
   payable: function (b) { return Rules.r2((+b.quote.total || 0) - Rules.reductions(b).total); },
   /* Cash the merchant should receive when tagging Payment Collected */
   /* COD amounts for the rider: what to pay the store at pick-up, what to collect from the customer, what they keep */
@@ -220,7 +220,7 @@ var Rules = {
     var ok = Rules.confirmed(b), gross = Rules.gross(b), R = Rules.reductions(b), manual = +b.discount || 0;
     var disc = Math.min(manual + R.codeMerch + R.points + R.lv + R.stamp, gross), fee = ok ? Math.min(+b.fee || 0, gross) : 0;
     var delivery = b.kind === 'food' ? +b.quote.deliveryFee || 0 : 0;
-    var online = Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? +b.dueNow || 0 : 0;
+    var online = (Rules.NONCASH.indexOf(b.payMethod) >= 0 && b.payStatus === 'Paid' ? +b.dueNow || 0 : 0) + (+b.extOnline || 0);   /* plus rental extensions paid online */
     var sd = ok ? Rules.storeDelivery(b) : 0;
     return { counted: ok, gross: ok ? gross : 0, discount: ok ? disc : 0, fee: fee, net: ok ? gross - disc - fee - sd : 0, delivery: ok ? delivery : 0, codeTara: ok ? R.codeTara : 0, storeDelivery: sd,
       collectedOnline: online, remit: online ? Rules.r2(online - (b.kind === 'food' ? delivery : 0) + R.codeTara - Math.min(manual, gross) - fee - sd) : 0 };

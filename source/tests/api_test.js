@@ -3026,5 +3026,54 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     const mgr = DB.staff.map(x => x.data).filter(x => x.role === 'manager' && x.active !== false && x.bizId && x.bizId !== 'test-merchant').pop(), L = await ok('mLedger', { token: await staffLogin(mgr.email, 'merchant') });
     assert(L.run.time === '15:30' && L.run.label === '3:30 PM' && /^\d{4}-\d\d-\d\d$/.test(L.run.next), "the merchant's Earnings gets the admin's payout time and the run date (" + L.run.label + ', ' + L.run.next + ')');
     await ok('saveCatalog', { token: admin, catalog: C }); }
+  console.log('Rental blocks with the customer and times; rental extensions priced and paid like a booking');
+  { const bk = () => DB.bookings.map(r => r.data), kvCat = () => DB.kv.find(k => k.key === 'catalog').value;
+    const src = bk().find(b => b.kind === 'rental' && b.email === 'ana@mail.com' && !(b.lines[0] || {}).van) || bk().find(b => b.kind === 'rental' && !(b.lines[0] || {}).van);
+    const z = kvCat().businesses.find(x => x.id === src.bizId), U = kvCat().rentals.units.find(u => u.id === src.lines[0].itemId), mgr = DB.staff.map(x => x.data).find(x => x.role === 'manager' && x.bizId === src.bizId && x.active !== false);
+    const tokM = await staffLogin(mgr.email, 'merchant'), hm = (d, t) => d + 'T' + t, D = n => new Date(Date.now() + 8 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+    U.pickFrom = U.pickTo = U.retFrom = U.retTo = undefined; U.active = true;
+    /* a rental out now, back tomorrow 10:00, for the customer in the test */
+    const bRef = src.ref; Object.assign(src, { email: 'ana@mail.com', status: 'Order Picked Up', history: [{ status: 'Order Picked Up', at: new Date().toISOString() }], ext: undefined, exts: undefined, extOnline: undefined, feeRule: { type: 'percent', value: 10 } });
+    src.lines[0].start = hm(D(-1), '10:00'); src.lines[0].end = hm(D(1), '10:00'); const q0 = Pricing.rental(kvCat(), Object.assign({}, src.lines[0], { existing: true })); src.lines[0].total = q0.total; src.quote.total = q0.total + (src.quote.total - (src.quote.lines[0] || {}).total || 0); src.quote.lines[0] = Object.assign(src.quote.lines[0] || {}, q0);
+    const tot0 = src.quote.total, fee0 = +src.fee || 0, bal0 = Rules.balanceDue(src);
+    /* blocks: a walk-in needs a name; times are kept; they block exactly those hours */
+    await fails('mBlock', { token: tokM, itemId: U.id, start: hm(D(3), '09:00'), end: hm(D(4), '17:00'), reason: 'walkin', customer: { name: '' } }, /customer's name/);
+    const bl = await ok('mBlock', { token: tokM, itemId: U.id, start: hm(D(3), '09:00'), end: hm(D(4), '17:00'), reason: 'walkin', customer: { name: 'EXAMPLE Walk-in Customer', phone: '0917 000 0000' }, agreed: 1500, note: 'Paid cash deposit. Helmet x2.' });
+    assert(bl.block.start === hm(D(3), '09:00') && bl.block.end === hm(D(4), '17:00') && bl.block.customer.name === 'EXAMPLE Walk-in Customer' && bl.block.agreed === 1500 && bl.block.reason === 'walkin' && /Helmet x2/.test(bl.block.note), 'a vehicle block keeps the customer, pick-up and return times, the agreed amount and the notes');
+    await fails('mBlock', { token: tokM, itemId: U.id, start: hm(D(4), '12:00'), end: hm(D(5), '09:00'), reason: 'maint' }, /already blocked/);
+    await ok('mBlock', { token: tokM, itemId: U.id, start: hm(D(4), '17:00'), end: hm(D(4), '20:00'), reason: 'maint', note: 'EXAMPLE oil change' });
+    assert(true, 'a block can start the minute the previous one ends (times, not whole days)');
+    /* extensions */
+    await fails('cExtendQuote', { token: cust, ref: bRef, end: hm(D(1), '09:00') }, /later than/);
+    await fails('cExtendQuote', { token: cust, ref: bRef, end: hm(D(3), '12:00') }, /booked from/);
+    const eq = await ok('cExtendQuote', { token: cust, ref: bRef, end: hm(D(2), '10:00') }), q1 = Pricing.rental(kvCat(), Object.assign({}, src.lines[0], { existing: true, end: hm(D(2), '10:00') }));
+    assert(Math.abs(eq.extra - (q1.total - q0.total)) < 0.01 && eq.extra > 0, 'the extra charge is the rental priced to the new return minus the current one (P' + eq.extra + ')');
+    z.rentalAuto = false;
+    const r1 = await ok('cExtend', { token: cust, ref: bRef, end: hm(D(2), '10:00') }); assert(r1.booking.ext.status === 'requested' && !r1.booking.ext.hitpayId, 'with approval: the extension is a request to the shop');
+    assert(DB.events.some(e => e.data.ref === bRef && /asks to extend/.test(e.data.text)), 'the shop is told');
+    await fails('mBlock', { token: tokM, itemId: U.id, start: hm(D(1), '12:00'), end: hm(D(1), '18:00'), reason: 'maint' }, /extending/);
+    await fails('cExtend', { token: cust, ref: bRef, end: hm(D(2), '12:00') }, /already asked/);
+    const ap = await ok('mExtendDecide', { token: tokM, ref: bRef, accept: true }); assert(ap.booking.ext.status === 'awaiting_payment' && Date.parse(ap.booking.ext.expiresAt) - Date.now() > 59 * 6e4, 'the shop approves: the customer has 1 hour to pay');
+    const pay = await ok('cExtendPay', { token: cust, ref: bRef }), pr = Object.values(HP).find(x => x.reference_number === pay.payRef);
+    assert(pay.payUrl && pr && Math.abs(+pr.amount - eq.extra) < 0.01 && /-X\d+$/.test(pay.payRef), 'the payment link is for exactly the extra amount (' + pay.payRef + ')');
+    pr.status = 'completed'; await ok('verifyPayment', { group: pay.payRef });
+    const b1 = bk().find(b => b.ref === bRef);
+    assert(b1.lines[0].end === hm(D(2), '10:00') && b1.ext.status === 'applied' && Math.abs(b1.quote.total - (tot0 + eq.extra)) < 0.01 && Math.abs(b1.extOnline - eq.extra) < 0.01, 'once paid: the return moves, the total rises by the extra, and the extra counts as paid online');
+    assert(Math.abs(Rules.balanceDue(b1) - bal0) < 0.01 && Math.abs(b1.fee - (fee0 + Rules.r2(eq.extra * 0.1))) < 0.01, 'the balance at the shop stays the same, and the platform fee rises by the booking\'s rate on the extra');
+    assert(DB.events.some(e => e.data.ref === bRef && /paid P[\d.]+ to extend/.test(e.data.text)) && DB.events.some(e => e.data.ref === bRef && (e.data.aud || []).includes('cust:ana@mail.com') && /is extended to/.test(e.data.text)), 'the shop and the customer are told');
+    const lrow = Ledger.row(b1, z, {}); assert(Math.abs(lrow.gross - b1.quote.total) < 0.01 && lrow.platformCollected >= eq.extra - 0.01, 'the ledger counts the extra (gross and collected online)');
+    /* the shop extends, paid at the shop on return */
+    const bal1 = Rules.balanceDue(b1), m1 = await ok('mExtendQuote', { token: tokM, ref: bRef, end: hm(D(2), '14:00') });
+    const mx = await ok('mExtend', { token: tokM, ref: bRef, end: hm(D(2), '14:00'), pay: 'shop' }), b2 = bk().find(b => b.ref === bRef);
+    assert(b2.lines[0].end === hm(D(2), '14:00') && Math.abs(Rules.balanceDue(b2) - (bal1 + m1.extra)) < 0.01, 'the shop extends, paid at the shop: the balance to collect at return rises by P' + m1.extra);
+    /* the shop extends, the customer pays online; unpaid, it lapses after 1 hour */
+    await ok('mExtend', { token: tokM, ref: bRef, end: hm(D(2), '18:00'), pay: 'online' }); assert(bk().find(b => b.ref === bRef).ext.status === 'awaiting_payment', 'the shop can send a pay-online extension');
+    bk().find(b => b.ref === bRef).ext.expiresAt = new Date(Date.now() - 6e4).toISOString(); await ok('myBookings', { token: cust });
+    const b3 = bk().find(b => b.ref === bRef); assert(b3.ext.status === 'expired' && b3.lines[0].end === hm(D(2), '14:00'), 'unpaid after 1 hour: the extension lapses and the return stays');
+    z.rentalAuto = true; const r4 = await ok('cExtend', { token: cust, ref: bRef, end: hm(D(2), '16:00') }); assert(r4.booking.ext.status === 'awaiting_payment', 'with Auto-accept: the customer goes straight to payment');
+    await ok('cExtendCancel', { token: cust, ref: bRef }); assert(bk().find(b => b.ref === bRef).ext.status === 'cancelled', 'the customer can cancel an unpaid extension');
+    bk().find(b => b.ref === bRef).status = 'Returned'; await fails('cExtendQuote', { token: cust, ref: bRef, end: hm(D(3), '10:00') }, /already been returned/);
+    const other = bk().find(b => b.email !== 'ana@mail.com' && b.kind === 'rental'); if (other) await fails('cExtendQuote', { token: cust, ref: other.ref, end: hm(D(3), '10:00') }, /not found/);
+    assert(!JSON.stringify((await ok('myBookings', { token: cust })).bookings.find(b => b.ref === bRef).ext || {}).includes('hitpayId'), 'payment ids are not sent to the customer'); }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });
