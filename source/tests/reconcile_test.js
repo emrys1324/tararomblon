@@ -36,6 +36,7 @@ const num = t => { const s = String(t || '').replace(/[^\d.−-]/g, ''); return 
   /* a new booking stores its fee rule, and the fee is rate × base */
   const nb = await m.evaluate(async () => { const c = await api('sendOtp', { email: 'joy.mendoza@email.demo' }), v = await api('verifyOtp', { email: 'joy.mendoza@email.demo', code: c.demoCode, consent: true });
     DemoStore.load(); const cu = Object.values(DemoStore.d.tables.customers).find(x => x.email === 'joy.mendoza@email.demo'); cu.verify = { status: 'verified' }; DemoStore.save ? DemoStore.save() : localStorage.setItem(DemoStore.KEY, JSON.stringify(DemoStore.d));
+    DemoStore.load(); (DemoStore.d.kv.catalog.foods || []).forEach(f => { if (f.bizId === CAT.foods[0].bizId) f.alwaysOpen = true; }); DemoStore.save();   /* the test runs at any hour: keep this demo café open */
     const F = CAT.foods[0]; let r = null, last = '';
     for (const it of F.items) { try { r = await api('createBooking', { token: v.token, kind: 'food', bizId: F.bizId, fulfillment: 'pickup', payMethod: 'pickup', lines: [{ itemId: it.id, qty: 2, addons: [] }] }); break; } catch (e) { last = e.message; } }
     try { if (!r) throw new Error(last); DemoStore.load(); const bk = Object.values(DemoStore.d.tables.bookings).find(x => x.ref === r.refs[0]); return { fee: bk.fee, rule: bk.feeRule, gross: Rules.gross(bk), biz: (CAT.businesses.find(z => z.id === bk.bizId) || {}).platformFee }; } catch (e) { return { err: e.message }; } });
