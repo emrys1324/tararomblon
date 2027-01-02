@@ -1,6 +1,6 @@
 # Finance dashboards: one ledger, then the redesign
 
-Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) is live** (build 20270102083050). **Phase 3B (admin Overview) is live** (build 20270102092927). **Phases 3C and 3D are live** (build 20270102113251). **Phase 3E (Insights & reports) done** on branch `draft/finance-reports`, not deployed.
+Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) is live** (build 20270102083050). **Phase 3B (admin Overview) is live** (build 20270102092927). **Phases 3C and 3D are live** (build 20270102113251). **Phase 3E is live** (build 20270102123154). **Daily payout time** done on branch `draft/payout-time`, not deployed.
 
 ## Phase 1 changelog: data and logic fixes
 
@@ -79,6 +79,30 @@ All in `src/components.js`, in the merchant and admin bundles. They're not yet p
   - the payout run actions.
 - axe WCAG 2.2 AA on the gallery: 0 violations at both widths. The existing 18 app screens: still 0.
 - Result: 26 of 26 suites pass.
+
+## Daily payout time (Super Admin setting)
+
+- **The setting:** Super Admin → Settings → Payments → "Merchant payout time, every day (Philippine time)". The server accepts only a valid HH:MM time; an empty value means no time is shown.
+- **Payouts & commission:**
+  - the run heading reads "Payout run · [date] · pay by 12:00 NN";
+  - once that time passes with payees still due, it shows **Late** and explains that merchants were told to expect payment today;
+  - without a time, it links to the setting.
+- **Overview:** Today's run shows "pay by [time]" and the same Late flag.
+- **Merchant Earnings:**
+  - "Scheduled for the payout run on Sat, Jan 2 at 12:00 NN to [account]";
+  - after the run time: "It can take a few hours to reach your account";
+  - when nothing is due yet, the run their next bookings go into, or "Payouts are sent every day at 12:00 NN". The date comes from the server.
+- **Date fix:** Earnings said the next bookings "become due on D", the booking day. They're paid in the run on D+1, and now it says so.
+- **Rules** (`Ledger.run` / `Ledger.runFor`):
+  - before the payout time, the run is today; from that time on, it's tomorrow;
+  - a booking dated D goes in the run on D+1, or the next run if that one has passed;
+  - noon shows as "12:00 NN" and midnight as "12:00 MN".
+- **Accessibility:** every admin Settings label is now linked to its field. It wasn't before, so screen readers couldn't tell which label went with which input. All Settings sections have 0 axe violations.
+- **Tests:**
+  - `api_test`: the run rules at fixed times; an invalid time is refused; Earnings gets the admin's time;
+  - `payouts_test`: the time set through Settings shows on the run, with Late and not-late;
+  - `earnings_test`: the merchant sees "at 12:00 NN";
+  - result: 31 of 31 suites pass.
 
 ## Phase 3E changelog: Insights & reports
 

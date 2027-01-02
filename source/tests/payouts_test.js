@@ -12,6 +12,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
     DemoStore.save(); });
   await m.fill('#lgE', 'admin1@mjv.demo'); await m.click('#lgBtn'); await m.waitForSelector('#lgV'); await m.click('#lgV'); await m.waitForFunction(() => typeof AD !== 'undefined' && AD.data, null, { timeout: 10000 });
   const t0 = Date.now(); await m.evaluate(() => setTab('payouts')); await m.waitForSelector('#runT'); ok(Date.now() - t0 < 2000, 'the payout run is on screen in ' + (Date.now() - t0) + ' ms');
+  /* the daily payout time, set in Settings → Payments */
+  const setTime = async t => { await m.evaluate(() => { setTab('settings'); }); await m.waitForTimeout(300); await m.evaluate(() => { AD.sset = 'payments'; vSettings(); }); await m.waitForSelector('#setPayT');
+    await m.fill('#setPayT', t); await m.dispatchEvent('#setPayT', 'input'); await m.dispatchEvent('#setPayT', 'change');
+    const save = m.locator('button', { hasText: /^Save changes$/ }).first(); if (await save.count()) { await save.click(); await m.waitForTimeout(900); }
+    await m.evaluate(() => setTab('payouts')); await m.waitForSelector('#runT'); return m.evaluate(() => ({ h: document.getElementById('runH').textContent, late: !!document.querySelector('#runH + .prt-sum .finchip.bad'), saved: ST().payoutTime })); };
+  let T1 = await setTime('00:01');
+  ok(T1.saved === '00:01' && /pay by 12:01 AM/.test(T1.h) && T1.late, 'a payout time set in Settings shows on the run ("' + T1.h + '"), and it is Late once that time has passed with payees still due');
+  T1 = await setTime('23:59');
+  ok(/pay by 11:59 PM/.test(T1.h) && !T1.late, 'before the payout time the run is not late (' + T1.h + ')');
   const R = () => m.evaluate(() => AD.run.rows.map(r => ({ id: r.id, name: r.name, amount: r.amount, gross: r.gross, fee: r.fee, cash: r.cash, status: r.status, note: r.note, refs: r.refs.length, selected: r.selected, num: r.sendTo.number })));
   let rows = await R();
   ok(rows.length >= 3 && rows.every(r => Math.abs(r.gross - r.fee - r.cash - r.amount) < 0.01), 'every row adds up: sales − fees − cash they hold = amount (' + rows.length + ' payees)');

@@ -11,6 +11,7 @@ const num = t => { const s = String(t || ''); return (/[−-]\s*₱/.test(s) ? -
   /* EXAMPLE history in this browser's demo store: Baybayin rentals finished two days ago, paid out by the demo admin */
   const po = await m.evaluate(async () => { DemoStore.load(); const T = DemoStore.d.tables.bookings, d3 = new Date(Date.now() - 3 * 864e5).toISOString(), d2 = new Date(Date.now() - 2 * 864e5).toISOString();
     Object.values(T).map(x => x.data || x).filter(b => b.bizId === 'baybayin' && b.kind === 'rental').slice(0, 3).forEach(b => { b.status = 'Completed'; b.payStatus = 'Paid'; b.created = d3; b.lines[0].start = d3.slice(0, 10) + 'T09:00'; b.lines[0].end = d2.slice(0, 10) + 'T09:00'; b.history = [{ status: 'Payment Confirmed', at: d3 }, { status: 'Order Picked Up', at: d3 }, { status: 'Completed', at: d2 }]; });
+    DemoStore.d.kv.catalog.settings = Object.assign({}, DemoStore.d.kv.catalog.settings, { payoutTime: '12:00' });   /* the Super Admin's daily payout time */
     DemoStore.save(); const s = await api('staffSendOtp', { email: 'admin1@mjv.demo', portal: 'admin' }), v = await api('staffVerifyOtp', { email: 'admin1@mjv.demo', code: s.demoCode });
     const ad = await api('adminData', { token: v.token }), rows = Ledger.rows(ad.bookings, CAT, { bizId: 'baybayin', includeTest: true }).filter(r => r.due);
     const r = await api('adminPayout', { token: v.token, party: 'biz:baybayin', refs: rows.map(x => x.ref), method: 'GCash', reference: 'HP-EXAMPLE-0001' });
@@ -20,6 +21,8 @@ const num = t => { const s = String(t || ''); return (/[−-]\s*₱/.test(s) ? -
   await m.waitForFunction(() => typeof MP !== 'undefined' && MP.token && document.getElementById('pbody').children.length, null, { timeout: 10000 });
   const t0 = Date.now(); await m.evaluate(() => { MP.tab = 'earnings'; render(); }); await m.waitForSelector('.ph-amt'); const ms = Date.now() - t0;
   ok(ms < 2000, 'the next payout is on screen in ' + ms + ' ms (under 2 s)');
+  const hl = await m.evaluate(() => document.querySelector('.ph .ph-line').textContent);
+  ok(/payout run on .* at 12:00 NN|every day at 12:00 NN/.test(hl), 'the next payout names the run and the Super Admin\'s payout time: ' + hl.trim());
   const full = await m.evaluate(() => { const txt = JSON.stringify(DemoStore.d.tables.events || {}) + document.body.innerText; return /1234-5678-90|12345678\d\d/.test(txt.replace(/"accountNo":"[^"]*"/g, '')); });
   ok(!full, 'no notification or screen shows the full account number');
   ok(await m.evaluate(() => /Verified/.test(document.getElementById('finAcc').parentElement.textContent)), 'the account shows Verified after a payout went through');

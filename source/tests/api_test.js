@@ -3014,5 +3014,17 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
     await ok('adminPayHold', { token: admin, party, reason: 'EXAMPLE check the account' }); await fails('adminPayout', { token: admin, party, refs: [], adjustment: 10, method: 'Maya', reference: 'X' }, /Release the hold/);
     await ok('adminPayHold', { token: admin, party, release: true }); assert(!(await ok('adminData', { token: admin })).payholds[party], 'a Super Admin hold needs a reason, blocks payouts, and can be released');
     setPay(P0); }
+  console.log('Daily payout time: set by the Super Admin, shown to merchants with the run date');
+  { const at = (d, hm) => Date.parse(d + 'T' + hm + ':00+08:00'), st = { payoutTime: '12:00' };
+    assert(Ledger.run({}, at('2027-01-02', '11:00')).time === '' && Ledger.run({}, at('2027-01-02', '11:00')).next === '2027-01-02', 'no payout time set: the run is today, with no time shown');
+    const a1 = Ledger.run(st, at('2027-01-02', '11:00')), a2 = Ledger.run(st, at('2027-01-02', '12:00'));
+    assert(a1.next === '2027-01-02' && !a1.passed && a2.next === '2027-01-03' && a2.passed && a1.label === '12:00 NN', 'before 12:00 NN the run is today; from 12:00 NN it is tomorrow (' + a1.label + ')');
+    assert(Ledger.runFor('2027-01-02', st, at('2027-01-02', '09:00')) === '2027-01-03' && Ledger.runFor('2026-12-30', st, at('2027-01-02', '15:00')) === '2027-01-03' && Ledger.runFor('2027-01-01', st, at('2027-01-02', '09:00')) === '2027-01-02', 'a booking dated D goes in the run on D+1, or the next run if that one has passed');
+    const C = JSON.parse(JSON.stringify(DB.kv.find(k => k.key === 'catalog').value));
+    await fails('saveCatalog', { token: admin, catalog: Object.assign({}, C, { settings: Object.assign({}, C.settings, { payoutTime: '25:99' }) }) }, /HH:MM/);
+    await ok('saveCatalog', { token: admin, catalog: Object.assign({}, C, { settings: Object.assign({}, C.settings, { payoutTime: '15:30' }) }) });
+    const mgr = DB.staff.map(x => x.data).filter(x => x.role === 'manager' && x.active !== false && x.bizId && x.bizId !== 'test-merchant').pop(), L = await ok('mLedger', { token: await staffLogin(mgr.email, 'merchant') });
+    assert(L.run.time === '15:30' && L.run.label === '3:30 PM' && /^\d{4}-\d\d-\d\d$/.test(L.run.next), "the merchant's Earnings gets the admin's payout time and the run date (" + L.run.label + ', ' + L.run.next + ')');
+    await ok('saveCatalog', { token: admin, catalog: C }); }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

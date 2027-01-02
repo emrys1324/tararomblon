@@ -108,6 +108,18 @@ var Ledger = {
     return 'Other';
   },
   /* the payout breakdown: every line shown, and they add up to the payout */
+  /* the daily payout run (Super Admin → Settings → Payments → payout time, Philippine time). A transaction dated D is due from D+1
+     and is paid in that day's run; once today's run time has passed, the next run is tomorrow. */
+  runTime: function (st) { var t = String((st || {}).payoutTime || ''); return /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : ''; },
+  runLabel: function (t) { if (!t) return ''; if (t === '12:00') return '12:00 NN'; if (t === '00:00') return '12:00 MN'; return typeof Pricing !== 'undefined' && Pricing.t12 ? Pricing.t12(t) : t; },   /* noon and midnight the Philippine way */
+  addDays: function (d, n) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); },
+  run: function (st, nowMs) {
+    var t = Ledger.runTime(st), ms = nowMs == null ? Date.now() : nowMs, ph = new Date(ms + 8 * 3600e3).toISOString(), td = ph.slice(0, 10), hm = ph.slice(11, 16);
+    var passed = !!t && hm >= t;
+    return { time: t, label: Ledger.runLabel(t), today: td, passed: passed, next: passed ? Ledger.addDays(td, 1) : td };
+  },
+  /* the run a transaction eligible on day D goes into */
+  runFor: function (eligibleDate, st, nowMs) { if (!eligibleDate) return ''; var R = Ledger.run(st, nowMs), d = Ledger.addDays(eligibleDate, 1); return d > R.next ? d : R.next; },
   waterfall: function (rows) {
     var S = Ledger.sum(rows.filter(function (r) { return r.state === 'confirmed'; })), lines = [
       { key: 'gross', label: 'Gross sales', amount: S.gross },

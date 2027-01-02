@@ -253,7 +253,7 @@
       var rs = all.filter(function (r) { return r.payoutId === x.id; }), ds = rs.map(function (r) { return r.eligibleDate; }).filter(Boolean).sort();
       return { id: x.id, at: x.at, n: (x.refs || []).length, from: ds[0] || '', to: ds[ds.length - 1] || '', gross: x.gross, fees: x.fees, cash: x.cash, adjustment: x.adjustment || 0, net: x.net, method: x.method || (x.bank && x.bank.bank) || '', reference: x.reference || '', status: x.failed ? 'Failed' : 'Sent', refs: x.refs || [] }; });
     return { today: td, from: day(p.from), to: day(p.to), rows: rows, sum: Ledger.sum(rows), due: { rows: due, sum: Ledger.sum(due), waterfall: Ledger.waterfall(due) }, nextEligible: next,
-      feeLabel: Ledger.feeLabel(all, z), feeCurrent: Ledger.ruleText(z.platformFee), payouts: pays,
+      feeLabel: Ledger.feeLabel(all, z), feeCurrent: Ledger.ruleText(z.platformFee), payouts: pays, run: Object.assign(Ledger.run(settings(cat), Date.parse(now())), { nextFor: next ? Ledger.runFor(next, settings(cat), Date.parse(now())) : '' }),
       account: payAccount(bank) };
   };
   /* the payout account as the merchant sees it (masked), with any change waiting out its 24 hours */

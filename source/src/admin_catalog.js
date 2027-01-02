@@ -2,10 +2,10 @@
 const getP = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
 const setP = (o, p, v) => { const k = p.split('.'); let a = o; for (let i = 0; i < k.length - 1; i++) a = a[k[i]] = a[k[i]] || {}; a[k[k.length - 1]] = v; };
 function aIn(path, label, type, extra) {
-  const v = getP(ADM.draft, path);
-  if (type === 'textarea') return `<div class="field mt"><label>${label}</label><textarea data-b="${path}" rows="${extra || 5}">${esc(v)}</textarea></div>`;
+  const v = getP(ADM.draft, path), fid = 'f_' + path.replace(/[^a-zA-Z0-9]/g, '_');   /* each label names its own field */
+  if (type === 'textarea') return `<div class="field mt"><label for="${fid}">${label}</label><textarea id="${fid}" data-b="${path}" rows="${extra || 5}">${esc(v)}</textarea></div>`;
   if (type === 'bool') return `<label class="tog"><input type="checkbox" data-b="${path}" data-t="bool" ${v ? 'checked' : ''}> ${label}</label>`;
-  return `<div class="field"><label>${label}</label><input data-b="${path}" ${type === 'num' ? 'type="number" step="any" min="0" data-t="num"' : ''} value="${esc(v)}"></div>`;
+  return `<div class="field"><label for="${fid}">${label}</label><input id="${fid}" data-b="${path}" ${type === 'num' ? 'type="number" step="any" min="0" data-t="num"' : ''} value="${esc(v)}"></div>`;
 }
 /* Delivery fee matrix of one restaurant: distance bands with what the customer pays, what the store pays and what the rider gets */
 function deliveryMatrix(F, P0) {
