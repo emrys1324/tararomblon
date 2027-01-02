@@ -4,3 +4,9 @@ source/out/
 .env.local
 .vercel
 __pycache__/
+
+# website build output (site/)
+site/dist
+site/.astro
+site/.vercel
+site/node_modules
