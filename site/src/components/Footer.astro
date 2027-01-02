@@ -1,0 +1,43 @@
+---
+import Icon from './Icon.astro';
+import { copy, fmt, base, type Lang } from '../i18n';
+import { appLink, appPage, merchantSignup, riderSignup, MERCHANT_SIGNUP, RIDER_SIGNUP } from '../lib/links';
+const { lang, legal = {} } = Astro.props as { lang: Lang; legal: Record<string, string> };
+const t = copy(lang), f = t.footer, b = base(lang), year = new Date().getFullYear();
+const entity = legal.entity || 'Beyond Tech Solutions [OPC]';
+---
+<footer class="bg-navy-900 text-white on-dark mt-16">
+  <div class="wrap py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+    <div>
+      <p class="font-display text-2xl">Tara Romblon</p>
+      <p class="text-white/80 mt-2">{t.hero.lead}</p>
+      <a href={appLink('home', {}, 'footer')} class="btn btn-primary mt-4" data-ev="open_app_click" data-ev-where="footer">{t.nav.openApp}</a>
+    </div>
+    <nav aria-label={f.apps}><h2 class="text-white text-lg font-sans font-bold">{f.apps}</h2>
+      <ul class="mt-3 grid gap-1">
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={appLink('home', {}, 'footer')}>{f.traveller}</a></li>
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={MERCHANT_SIGNUP}>{f.merchant}</a></li>
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={RIDER_SIGNUP}>{f.riderApp}</a></li>
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={merchantSignup('footer')} data-ev="apply_business_click" data-ev-where="footer">{t.common.applyBiz}</a></li>
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={riderSignup('footer')} data-ev="apply_rider_click" data-ev-where="footer">{t.common.applyRider}</a></li>
+      </ul></nav>
+    <nav aria-label={f.help}><h2 class="text-white text-lg font-sans font-bold">{f.help}</h2>
+      <ul class="mt-3 grid gap-1">
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={b + '/help'}>{f.help}</a></li>
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={b + '/privacy'}>{f.privacy}</a></li>
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={b + '/terms'}>{f.terms}</a></li>
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={appPage('cookies')}>{f.cookies}</a></li>
+        <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center" href={appPage('refunds')}>{f.refunds}</a></li>
+      </ul></nav>
+    <div><h2 class="text-white text-lg font-sans font-bold">{f.contact}</h2>
+      <ul class="mt-3 grid gap-1 text-white/90">
+        {legal.email ? <li><a class="text-white/90 no-underline hover:underline min-h-11 inline-flex items-center gap-2" href={'mailto:' + legal.email}><Icon name="mail" size={18} />{legal.email}</a></li> : <li>[PLACEHOLDER: contact email]</li>}
+        <li class="min-h-11 inline-flex items-center gap-2"><Icon name="phone" size={18} />{legal.phone || f.phone}</li>
+        <li class="min-h-11 inline-flex items-center gap-2"><Icon name="fb" size={18} />{f.facebook}</li>
+      </ul></div>
+  </div>
+  <div class="border-t border-white/15"><div class="wrap py-5 text-sm text-white/75 grid gap-1">
+    <p>{fmt(f.operated, { entity })}, {legal.address || f.address}, {legal.regNo ? (legal.regType || 'Reg. no.') + ' ' + legal.regNo : f.reg}.</p>
+    <p>© {year} Tara Romblon. {f.rights}</p>
+  </div></div>
+</footer>

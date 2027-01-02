@@ -1,0 +1,61 @@
+[
+ {
+  "id": "tablas",
+  "name": "Tablas Island",
+  "towns": [
+   "Alcantara",
+   "Calatrava",
+   "Ferrol",
+   "Looc",
+   "Odiongan",
+   "San Agustin",
+   "San Andres",
+   "Santa Fe",
+   "Santa Maria"
+  ]
+ },
+ {
+  "id": "romblon",
+  "name": "Romblon Island",
+  "towns": [
+   "Romblon"
+  ]
+ },
+ {
+  "id": "sibuyan",
+  "name": "Sibuyan Island",
+  "towns": [
+   "Cajidiocan",
+   "Magdiwang",
+   "San Fernando"
+  ]
+ },
+ {
+  "id": "carabao",
+  "name": "Carabao Island",
+  "towns": [
+   "San Jose"
+  ]
+ },
+ {
+  "id": "banton",
+  "name": "Banton Island",
+  "towns": [
+   "Banton"
+  ]
+ },
+ {
+  "id": "simara",
+  "name": "Simara Island",
+  "towns": [
+   "Corcuera"
+  ]
+ },
+ {
+  "id": "maestro",
+  "name": "Maestro de Campo Island",
+  "towns": [
+   "Concepcion"
+  ]
+ }
+]

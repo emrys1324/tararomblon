@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro';
+import FAQ from '../components/FAQ.astro';
+import Icon from '../components/Icon.astro';
+import { copy, fmt, type Lang } from '../i18n';
+import { getData } from '../lib/catalog';
+import { appLink } from '../lib/links';
+const { lang } = Astro.props as { lang: Lang };
+const t = copy(lang), P = t.pages.help, data = await getData();
+const faq = t.faq.items.map(x => ({ q: x.q, a: fmt(x.a, { email: data.legal.email || '[PLACEHOLDER: email]' }) }));
+const ld = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }];
+---
+<Base lang={lang} title={t.meta.helpTitle} desc={t.meta.helpDesc} jsonld={ld}>
+  <div class="wrap pt-12 max-w-3xl"><h1>{P.h1}</h1><p class="lead mt-3">{P.lead}</p></div>
+  <FAQ items={faq} title={t.faq.title} id="help" />
+  <section class="wrap max-w-3xl pb-12" aria-labelledby="ctH"><h2 id="ctH">{P.contactTitle}</h2>
+    <ul class="card p-5 mt-4 grid gap-2">
+      {data.legal.email ? <li><a href={'mailto:' + data.legal.email} class="inline-flex items-center gap-2 min-h-11"><Icon name="mail" size={18} />{data.legal.email}</a></li> : <li>[PLACEHOLDER: email]</li>}
+      <li class="inline-flex items-center gap-2 min-h-11"><Icon name="phone" size={18} />{data.legal.phone || t.footer.phone}</li>
+      <li class="inline-flex items-center gap-2 min-h-11"><Icon name="fb" size={18} />{t.footer.facebook}</li>
+    </ul>
+    <a href={appLink('account', {}, 'help')} class="btn btn-primary mt-5" data-ev="open_app_click" data-ev-where="help">{P.appHelp}</a></section>
+</Base>

@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import SearchBar from '../components/SearchBar.astro';
+import TownMap from '../components/TownMap.astro';
+import ListingCarousel from '../components/ListingCarousel.astro';
+import TripBuilder from '../components/TripBuilder.astro';
+import TrustPoints from '../components/TrustPoints.astro';
+import Steps from '../components/Steps.astro';
+import PayoutCalculator from '../components/PayoutCalculator.astro';
+import FAQ from '../components/FAQ.astro';
+import Icon from '../components/Icon.astro';
+import { copy, fmt, base, type Lang } from '../i18n';
+import { getData } from '../lib/catalog';
+import { appLink, merchantSignup, riderSignup } from '../lib/links';
+const { lang } = Astro.props as { lang: Lang };
+const t = copy(lang), b = base(lang), data = await getData();
+const faq = t.faq.items.map(x => ({ q: x.q, a: fmt(x.a, { email: data.legal.email || '[PLACEHOLDER: email]' }) }));
+const site = 'https://tararomblon.com';
+const ld: object[] = [
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Tara Romblon', url: site, potentialAction: { '@type': 'SearchAction', target: site + '/go?cat=stays&town={search_term_string}', 'query-input': 'required name=search_term_string' } },
+  { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) },
+  ...data.listings.slice(0, 12).map(l => l.kind === 'rental' ? { '@context': 'https://schema.org', '@type': 'Product', name: l.name, image: l.photo || undefined, description: `${l.name} for rent in ${l.town}, Romblon`, offers: l.price ? { '@type': 'Offer', price: l.price, priceCurrency: 'PHP', url: l.href, availability: 'https://schema.org/InStock' } : undefined }
+    : { '@context': 'https://schema.org', '@type': l.kind === 'stay' ? 'LodgingBusiness' : l.kind === 'food' ? 'FoodEstablishment' : 'TouristAttraction', name: l.name, image: l.photo || undefined, url: l.href, address: { '@type': 'PostalAddress', addressLocality: l.town, addressRegion: 'Romblon', addressCountry: 'PH' }, priceRange: l.price ? '₱' + l.price : undefined }),
+];
+---
+<Base lang={lang} title={t.meta.homeTitle} desc={t.meta.homeDesc} jsonld={ld}>
+  <section class="relative overflow-hidden" aria-labelledby="heroH">
+    <div class="absolute inset-0 -z-10" aria-hidden="true" style="background: linear-gradient(180deg, #FDEEE2 0%, #F8D9BF 38%, #F6F2EC 38.2%, #EAF3F4 100%);"></div>
+    <!-- [ASSET] replace the painted sky with a real local photo or a short muted loop (see ASSETS.md) -->
+    <svg class="absolute -z-10 right-[-60px] top-6 w-[360px] sm:w-[520px] opacity-90" viewBox="0 0 520 320" aria-hidden="true"><circle cx="300" cy="150" r="90" fill="#E8762D" opacity=".85" /><g fill="none" stroke="#0E6B73" stroke-width="2" opacity=".35">{[170, 190, 210, 230, 250].map(y => <path d={`M0 ${y} Q 130 ${y - 12} 260 ${y} T 520 ${y}`} />)}</g></svg>
+    <div class="wrap pt-10 pb-14 sm:pt-16 sm:pb-20">
+      <h1 id="heroH" class="max-w-3xl">{t.hero.title1} <em class="accent">{t.hero.title2}</em></h1>
+      <p class="lead mt-4 !text-ink">{t.hero.lead}</p>
+      <SearchBar lang={lang} />
+      <div class="flex flex-wrap gap-3 mt-5"><a href={appLink('home', {}, 'hero')} class="btn btn-primary" data-ev="open_app_click" data-ev-where="hero">{t.nav.openApp}<Icon name="go" size={18} /></a><a href={b + '/business'} class="btn btn-ghost">{t.nav.business}</a></div>
+    </div>
+  </section>
+  <TownMap lang={lang} data={data} />
+  <ListingCarousel lang={lang} data={data} />
+  <TripBuilder lang={lang} data={data} />
+  <TrustPoints lang={lang} />
+  <Steps lang={lang} />
+  <section class="section bg-navy-900 text-white on-dark" id="business" aria-labelledby="bizH"><div class="wrap grid gap-8 lg:grid-cols-2 items-start">
+    <div><h2 id="bizH" class="!text-white">{t.biz.title}</h2><p class="mt-3 text-white/85 text-lg">{t.biz.lead}</p>
+      <ul class="mt-5 grid gap-2">{t.biz.points.map(x => <li class="flex gap-2"><span class="text-sunset-500 shrink-0 mt-0.5"><Icon name="check" /></span>{x}</li>)}</ul>
+      <div class="flex flex-wrap gap-3 mt-6"><a href={merchantSignup('home_band')} class="btn btn-primary" data-ev="apply_business_click" data-ev-where="home_band">{t.biz.apply}</a><a href={b + '/business'} class="btn btn-ghost">{t.biz.more}</a></div></div>
+    <div class="text-ink"><PayoutCalculator lang={lang} /></div>
+  </div></section>
+  <section class="section waves" id="ride" aria-labelledby="rideH"><div class="wrap grid gap-6 lg:grid-cols-[1fr_auto] items-center">
+    <div><h2 id="rideH">{t.rider.title}</h2><p class="lead mt-2">{t.rider.lead}</p><ul class="mt-3 grid gap-1 text-muted"><li>{t.rider.earn}</li><li>{t.rider.settle}</li></ul></div>
+    <div class="flex flex-wrap gap-3"><a href={riderSignup('home_band')} class="btn btn-navy" data-ev="apply_rider_click" data-ev-where="home_band"><Icon name="bike" />{t.rider.apply}</a><a href={b + '/riders'} class="btn btn-ghost">{t.rider.more}</a></div>
+  </div></section>
+  <FAQ items={faq} title={t.faq.title} more={{ href: b + '/help', label: t.faq.all }} />
+  <p class="wrap text-xs text-muted pb-4">{data.source === 'live' ? t.common.liveNote : t.common.snapNote}: {new Date(data.at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' })}</p>
+</Base>

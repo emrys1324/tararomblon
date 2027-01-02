@@ -1,0 +1,111 @@
+/* All site copy, English. Filipino overrides live in fil.ts (same keys; anything missing falls back to English).
+   [PLACEHOLDER] marks copy that the owner must supply; never replace it with made-up facts. */
+export const en = {
+  meta: {
+    homeTitle: 'Tara Romblon: book stays, rentals, food and things to do in Romblon',
+    homeDesc: 'Book stays, vehicle rentals, food and things to do across the 17 towns of Romblon, Philippines. Pay online with GCash, QR Ph or ShopeePay.',
+    businessTitle: 'List your business on Tara Romblon',
+    businessDesc: 'Free to apply and list, no monthly fees. Stays, rentals, food and tours in Romblon get paid to GCash, Maya or bank the day after.',
+    ridersTitle: 'Deliver with Tara Romblon',
+    ridersDesc: 'Deliver food orders for local businesses in Romblon. Apply in the Rider app.',
+    helpTitle: 'Help and contact · Tara Romblon',
+    helpDesc: 'Answers about booking, payments, bad weather, listing your business and riding with Tara Romblon.',
+    privacyTitle: 'Privacy · Tara Romblon', termsTitle: 'Terms · Tara Romblon',
+  },
+  nav: { skip: 'Skip to content', home: 'Home', business: 'For businesses', riders: 'Riders', help: 'Help', openApp: 'Open the app', menu: 'Menu', close: 'Close menu', lang: 'FIL (Filipino)', langShort: 'FIL' },
+  hero: {
+    title1: 'Tara, explore', title2: 'Romblon.',
+    lead: 'Stays, vehicle rentals, food and things to do across all 17 towns of Romblon, in one app.',
+    tabs: { stays: 'Stays', rentals: 'Rentals', food: 'Food', tours: 'Things to do' },
+    town: 'Town', allTowns: 'All of Romblon', from: 'Check-in', to: 'Check-out', pick: 'Pick-up', ret: 'Return', guests: 'Guests', search: 'Search',
+    note: 'Opens the Tara Romblon app with your search.', photoAlt: '[ASSET] Romblon at sunset',
+  },
+  map: {
+    title: 'Where you can book', lead: 'Tap a town to see what is live there now.',
+    stays: 'stays', rentals: 'rentals', food: 'food places', tours: 'things to do',
+    soon: 'Coming soon. Know a business here?', invite: 'Invite them to list',
+    open: 'See {town} in the app', listTitle: 'All 17 towns', updated: 'Live from the app',
+  },
+  cats: {
+    title: 'What you can book', lead: 'Real listings from the app, with today\'s prices.',
+    stays: { name: 'Stays', desc: 'Resorts, hotels, inns, homestays, villas, hostels and campsites.' },
+    rentals: { name: 'Vehicle rentals', desc: 'Scooters, motorcycles, cars, vans, tricycles, bikes and boats.' },
+    food: { name: 'Food', desc: 'Delivered by local riders, or pick it up.' },
+    tours: { name: 'Things to do', desc: 'Island hopping, snorkeling and diving, treks, food and culture tours.' },
+    seeAll: 'See all in the app', empty: 'Nothing is listed here yet. New listings appear as businesses join.', prev: 'Previous', next: 'Next',
+    night: '/ night', day: '/ 24 hrs', menuFrom: 'Menu from', from: 'from',
+  },
+  trip: {
+    title: 'Plan a trip with what is really there', lead: 'Pick where you arrive, how long you stay and what you like. We suggest a plan using only listings in the app.',
+    arrive: 'Where you arrive', days: 'Days', interests: 'You like', make: 'Make my plan',
+    arrivals: { tablas: 'Tablas Island (San Agustin, Odiongan or Looc port, or Tugdan Airport)', romblon: 'Romblon Island (Romblon port)', sibuyan: 'Sibuyan Island (Magdiwang or San Fernando port)' },
+    likes: { beach: 'Beach', food: 'Food', diving: 'Diving', hiking: 'Hiking' },
+    day: 'Day', total: 'Estimated total', totalNote: 'For the stay and one vehicle, at today\'s app prices. Food and activities are paid as you go unless shown.',
+    book: 'Book this plan in the app', none: 'Nothing is listed on {island} yet. Try Tablas Island, or check back soon.',
+    noJs: 'Turn on JavaScript to build a plan, or open the app to browse every listing.',
+    arriveDay: 'Arrive. Pick up your vehicle and check in.', lastDay: 'Check out and return your vehicle.', free: 'Free day: explore with your vehicle.', eat: 'Eat at', tryTour: 'Try', stayAt: 'Stay at', ride: 'Ride', nights: 'nights', night1: 'night', daysW: 'days', day1: 'day',
+    noStay: 'No stay is listed on this island yet.', noRide: 'No vehicle is listed on this island yet.', noTour: 'No activity matching your interests is listed yet.',
+  },
+  trust: {
+    title: 'Why book with Tara Romblon', how: 'How it works',
+    items: [
+      { h: 'Every business is checked', p: 'Tara Romblon reviews each business\'s permits and every listing before travellers can book it.', more: 'Businesses apply with their details and payout account. Before they go live, we review the listing. After their first 10 completed bookings they send their DTI, SEC or CDA registration, the owner\'s valid ID, the Mayor\'s or business permit and the BIR 2303.' },
+      { h: 'Covered for bad weather', p: 'If PAGASA or the Coast Guard stops travel, move your booking for free or get a full refund.', more: 'When a storm warning or a travel stop affects your date, your booking shows the choice: move it for free, or cancel for a full refund of what you paid.' },
+      { h: 'One app, paid with GCash', p: 'Stays, rentals, food and tours in one place. Pay online through HitPay with GCash, QR Ph or ShopeePay.', more: 'Some bookings take a downpayment online and the balance on the day. Food orders that are not delivered are refunded automatically.' },
+    ],
+  },
+  steps: { title: 'How it works', items: [
+    { h: 'Search', p: 'Pick a town and what you need: a stay, a vehicle, food or a tour.' },
+    { h: 'Book', p: 'Choose your dates and times. Some places confirm first.' },
+    { h: 'Pay', p: 'Pay online with GCash, QR Ph or ShopeePay through HitPay. Some bookings are a downpayment.' },
+    { h: 'Go', p: 'Show your booking on the day. The business has everything in its app too.' },
+  ] },
+  biz: {
+    title: 'Run a business in Romblon?', lead: 'List your stay, rentals, food or tours. Free to apply and list, no monthly fees, and you keep your other booking channels.',
+    calcTitle: 'See what you get paid', total: 'Booking total (₱)', down: 'Downpayment paid online (%)', comm: 'Commission (%, example)',
+    online: 'Paid online by the guest', commission: 'Commission', sent: 'Sent to you the next day', onDay: 'Balance the guest pays you on the day', owes: 'You pay the rest of the commission from the balance',
+    example: 'Example only. Your rate is agreed before you go live.', apply: 'Apply to list your business', more: 'How it works for businesses',
+    points: ['Free to apply and list, no monthly fees', 'Keep Facebook, Airbnb and your other channels', 'Paid to GCash, Maya or bank', 'Payout the day after check-in, the activity start or the pick-up; food the day after completion'],
+  },
+  rider: { title: 'Ride with us', lead: 'Deliver food orders for local businesses in your town.', earn: '[PLACEHOLDER] How riders earn: the rider\'s share of each delivery fee.', settle: '[PLACEHOLDER] When riders are settled: every few days, to GCash or Maya.', apply: 'Apply as a rider', more: 'How riding works' },
+  faq: {
+    title: 'Questions', all: 'All questions and contact',
+    items: [
+      { q: 'How much does it cost?', a: 'For travellers, the app is free; you pay the price shown for your booking. For businesses, applying and listing are free, with no monthly fees. A commission is agreed before you go live (the app\'s example uses 10%).' },
+      { q: 'When do businesses get paid?', a: 'The payout is sent the day after check-in, the activity start or the vehicle pick-up. Food orders are paid the day after they are completed. Payouts go to GCash, Maya or a bank account.' },
+      { q: 'I don\'t have a DTI registration yet. Can I apply?', a: 'Yes. To apply you need your business details and a payout account; the DTI, SEC or CDA registration and the owner\'s valid ID are recommended. After your first 10 completed bookings you send the DTI/SEC/CDA registration, the owner\'s ID, the Mayor\'s or business permit and the BIR 2303.' },
+      { q: 'Can I keep my Facebook page or Airbnb listing?', a: 'Yes. You keep your other booking channels. Stays can connect their Airbnb, Booking.com or Google calendars so dates booked elsewhere are blocked.' },
+      { q: 'What happens in bad weather?', a: 'If PAGASA or the Coast Guard stops travel, you can move your booking for free or get a full refund.' },
+      { q: 'Which towns are on Tara Romblon?', a: 'All 17 towns of Romblon. What you can book in each town depends on the businesses that have joined; the map above shows what is live now.' },
+      { q: 'Who do I contact?', a: 'Message us in the app, or email {email}. [PLACEHOLDER: phone number]' },
+    ],
+  },
+  footer: {
+    apps: 'Apps', traveller: 'Traveller app', merchant: 'Merchant app', riderApp: 'Rider app', help: 'Help', privacy: 'Privacy', terms: 'Terms', cookies: 'Cookies', refunds: 'Refunds',
+    facebook: 'Facebook [PLACEHOLDER link]', contact: 'Contact', phone: '[PLACEHOLDER: phone]',
+    operated: 'Tara Romblon is operated by {entity}', address: '[PLACEHOLDER: registered address]', reg: '[PLACEHOLDER: DTI/SEC no.]', rights: 'All rights reserved.',
+  },
+  pages: {
+    business: {
+      h1: 'List your business on Tara Romblon', lead: 'Stays, vehicle rentals, food and tours across Romblon. Apply in about 5 minutes; we review within 1–2 business days.',
+      whatTitle: 'What you can list', what: ['Stays: resorts, hotels, inns, homestays, villas, hostels and campsites', 'Vehicle rentals: scooters, motorcycles, cars, vans, tricycles, bikes and boats', 'Food: delivered by local riders, or pick-up', 'Things to do: island hopping, snorkeling and diving, treks, food and culture tours'],
+      stepsTitle: 'How you join', steps: [
+        { h: 'Apply (about 5 minutes)', p: 'Your business details and payout account. DTI/SEC/CDA registration and the owner\'s valid ID are recommended.' },
+        { h: 'We review (1–2 business days)', p: 'Tara Romblon reviews your permits and every listing before travellers can book it.' },
+        { h: 'Go live', p: 'Your commission is agreed before you go live. Travellers can then book and pay online.' },
+        { h: 'Get paid', p: 'The day after check-in, the activity start or the vehicle pick-up; food the day after completion. To GCash, Maya or bank.' },
+      ],
+      docsTitle: 'Documents', docsNow: 'To apply: business details and payout account. Recommended: DTI/SEC/CDA registration and the owner\'s valid ID.', docsLater: 'After your first 10 completed bookings: DTI/SEC/CDA, the owner\'s ID, the Mayor\'s or business permit, and BIR 2303.',
+    },
+    riders: { h1: 'Deliver with Tara Romblon', lead: 'Local riders deliver food orders from businesses in their town.', how: 'How it works', steps: [
+      { h: 'Apply in the Rider app', p: 'Your details, your driver\'s license and your vehicle. [PLACEHOLDER: exact requirements]' },
+      { h: 'Get approved', p: 'Tara Romblon checks your license before you can take orders.' },
+      { h: 'Go online and deliver', p: 'Switch to available, accept orders, pick up and deliver.' },
+      { h: 'Get settled', p: '[PLACEHOLDER: how and when riders are paid]' },
+    ] },
+    help: { h1: 'Help and contact', lead: 'Answers to common questions. Still stuck? Message us in the app.', contactTitle: 'Contact', appHelp: 'Open the app for booking help' },
+    legal: { privacyH1: 'Privacy', termsH1: 'Terms', lead: 'The full, current policy lives in the Tara Romblon app, so there is only one version.', open: 'Read it in the app', also: 'Also in the app' },
+  },
+  common: { example: 'Example', openApp: 'Open the app', applyBiz: 'Apply to list your business', applyRider: 'Apply as a rider', liveNote: 'Live from the app', snapNote: 'Last saved copy from the app' },
+};
+export type Copy = typeof en;

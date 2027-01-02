@@ -1,0 +1,41 @@
+---
+/* The hero search: a real form (works without JavaScript via /go), enhanced to deep-link straight into the app. */
+import Icon from './Icon.astro';
+import { copy, type Lang } from '../i18n';
+import { TOWNS } from '../lib/catalog';
+import ISLANDS from '../lib/vendor/islands.json';
+const { lang } = Astro.props as { lang: Lang };
+const t = copy(lang).hero;
+const day = (n: number) => new Date(Date.now() + 8 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+const tabs = [['stays', t.tabs.stays, 'bed'], ['rentals', t.tabs.rentals, 'scooter'], ['food', t.tabs.food, 'cup'], ['tours', t.tabs.tours, 'boat']];
+---
+<form id="hs" class="card shadow-float p-3 sm:p-4 mt-6 max-w-3xl" action="/go" method="get" role="search" aria-label="Search Tara Romblon" data-l1={t.from} data-l2={t.to} data-p1={t.pick} data-p2={t.ret}>
+  <fieldset class="flex gap-1 overflow-x-auto" style="scrollbar-width:none">
+    <legend class="sr-only">What to book</legend>
+    {tabs.map(([k, l, i], n) => <label class="hs-tab shrink-0 inline-flex items-center gap-2 min-h-11 px-3 rounded-sm font-semibold text-navy-700 cursor-pointer has-[:checked]:bg-navy-700 has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-navy-700">
+      <input type="radio" name="cat" value={k} class="sr-only" checked={n === 0} /><Icon name={i} size={18} />{l}</label>)}
+  </fieldset>
+  <div class="grid gap-2 mt-3 sm:grid-cols-[1.3fr_1fr_1fr_.8fr_auto] items-end">
+    <div class="grid"><label for="hsTown" class="text-sm font-semibold text-muted">{t.town}</label>
+      <select id="hsTown" name="town" class="w-full min-w-0 min-h-12 px-3 rounded-sm border border-line bg-white">
+        <option value="all">{t.allTowns}</option>
+        {ISLANDS.map(i => <optgroup label={i.name}>{i.towns.map(tw => <option value={tw}>{tw}</option>)}</optgroup>)}
+      </select></div>
+    <div class="grid hs-dates"><label for="hsFrom" class="text-sm font-semibold text-muted"><span class="hs-l1">{t.from}</span></label><input id="hsFrom" name="from" type="date" value={day(1)} min={day(0)} class="min-h-12 px-3 rounded-sm border border-line bg-white" /></div>
+    <div class="grid hs-dates"><label for="hsTo" class="text-sm font-semibold text-muted"><span class="hs-l2">{t.to}</span></label><input id="hsTo" name="to" type="date" value={day(3)} min={day(1)} class="min-h-12 px-3 rounded-sm border border-line bg-white" /></div>
+    <div class="grid hs-guests"><label for="hsG" class="text-sm font-semibold text-muted">{t.guests}</label><input id="hsG" name="guests" type="number" min="1" max="12" value="2" inputmode="numeric" class="min-h-12 px-3 rounded-sm border border-line bg-white" /></div>
+    <button class="btn btn-primary min-h-12" type="submit"><Icon name="search" size={18} />{t.search}</button>
+  </div>
+  <p class="text-sm text-muted mt-2">{t.note}</p>
+</form>
+<script>
+  import { searchLink } from '../lib/links';
+  const f = document.getElementById('hs') as HTMLFormElement, L = { stays: ['Check-in', 'Check-out'], rentals: ['Pick-up', 'Return'] } as Record<string, string[]>;
+  const sync = () => { const c = (f.querySelector('[name=cat]:checked') as HTMLInputElement).value, dated = c === 'stays' || c === 'rentals';
+    f.querySelectorAll<HTMLElement>('.hs-dates').forEach(e => { e.hidden = !dated; }); (f.querySelector('.hs-guests') as HTMLElement).hidden = c !== 'stays';
+    if (dated) { (f.querySelector('.hs-l1') as HTMLElement).textContent = f.dataset[c === 'stays' ? 'l1' : 'p1'] || L[c][0]; (f.querySelector('.hs-l2') as HTMLElement).textContent = f.dataset[c === 'stays' ? 'l2' : 'p2'] || L[c][1]; } };
+  f.addEventListener('change', e => { const x = e.target as HTMLInputElement; if (x.name === 'from') { const to = f.elements.namedItem('to') as HTMLInputElement; to.min = x.value; if (to.value <= x.value) { const d = new Date(x.value + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); to.value = d.toISOString().slice(0, 10); } } sync(); });
+  f.addEventListener('submit', e => { e.preventDefault(); const fd = new FormData(f), s = { cat: String(fd.get('cat')), town: String(fd.get('town')), from: String(fd.get('from') || ''), to: String(fd.get('to') || ''), guests: String(fd.get('guests') || '') };
+    window.taraTrack && window.taraTrack('hero_search', { cat: s.cat, town: s.town }); location.href = searchLink(s); });
+  sync();
+</script>

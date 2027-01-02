@@ -1,0 +1,31 @@
+---
+import Icon from './Icon.astro';
+import { copy, otherPath, base, type Lang } from '../i18n';
+import { appLink } from '../lib/links';
+const { lang } = Astro.props as { lang: Lang };
+const t = copy(lang), b = base(lang), path = Astro.url.pathname;
+const links = [[b + '/business', t.nav.business], [b + '/riders', t.nav.riders], [b + '/help', t.nav.help]];
+const here = (h: string) => path.replace(/\/$/, '') === h.replace(/\/$/, '');
+---
+<header class="sticky top-0 z-40 bg-sand/95 backdrop-blur border-b border-line">
+  <div class="wrap flex items-center gap-3 h-16">
+    <a href={b + '/'} class="flex items-center gap-2 no-underline text-navy-700 font-bold text-lg min-h-11" aria-label="Tara Romblon, home">
+      <img src="/icon-192.png" width="36" height="36" alt="" class="rounded-full" />
+      <span class="font-display">Tara Romblon</span>
+    </a>
+    <nav class="hidden md:flex items-center gap-1 ml-6" aria-label="Main">
+      {links.map(([h, l]) => <a href={h} class="px-3 min-h-11 inline-flex items-center rounded-sm no-underline text-navy-700 font-semibold hover:bg-navy-100" aria-current={here(h) ? 'page' : undefined}>{l}</a>)}
+    </nav>
+    <div class="ml-auto flex items-center gap-2">
+      <a href={otherPath(path, lang)} hreflang={lang === 'fil' ? 'en' : 'fil'} class="min-h-11 min-w-11 inline-flex items-center justify-center px-2 rounded-sm font-bold text-sm text-navy-700 no-underline border border-line bg-card" aria-label={t.nav.lang}>{t.nav.langShort}</a>
+      <a href={appLink('home', {}, 'header')} class="btn btn-primary hidden sm:inline-flex" data-ev="open_app_click" data-ev-where="header">{t.nav.openApp}</a>
+      <details class="md:hidden relative">
+        <summary class="list-none min-h-11 min-w-11 inline-flex items-center justify-center rounded-sm border border-line bg-card text-navy-700 cursor-pointer" aria-label={t.nav.menu}><Icon name="menu" /></summary>
+        <div class="absolute right-0 top-13 w-64 card p-2 shadow-float grid">
+          {links.map(([h, l]) => <a href={h} class="min-h-12 flex items-center px-3 rounded-sm no-underline text-navy-700 font-semibold hover:bg-navy-100">{l}</a>)}
+          <a href={appLink('home', {}, 'menu')} class="btn btn-primary mt-2" data-ev="open_app_click" data-ev-where="menu">{t.nav.openApp}</a>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>

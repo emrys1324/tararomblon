@@ -1,0 +1,47 @@
+---
+/* "What you can book": 4 category cards; each shows a horizontal carousel of live listings (photo, name, town, the app's price, a live badge),
+   linking to that listing in the app. Without JavaScript every category shows, one after another. Carousels scroll by touch, keyboard and buttons. */
+import Icon from './Icon.astro';
+import { copy, type Lang } from '../i18n';
+import { peso, imgSrc, imgSet, type Data, type Kind } from '../lib/catalog';
+import { appLink } from '../lib/links';
+const { lang, data } = Astro.props as { lang: Lang; data: Data };
+const t = copy(lang).cats;
+const CATS: [Kind, 'stays' | 'rentals' | 'food' | 'tours', string][] = [['stay', 'stays', 'bed'], ['rental', 'rentals', 'scooter'], ['food', 'food', 'cup'], ['tour', 'tours', 'boat']];
+const price = (l: Data['listings'][0]) => l.price == null ? '' : l.kind === 'food' ? `${t.menuFrom} ${peso(l.price)}` : l.kind === 'rental' && l.unit !== '/ 24 hrs' ? `${t.from} ${peso(l.price)} / trip` : l.kind === 'tour' ? `${t.from} ${peso(l.price)}` : `${peso(l.price)} ${l.kind === 'stay' ? t.night : t.day}`;
+---
+<section class="section bg-card border-y border-line" id="book" aria-labelledby="catH">
+  <div class="wrap">
+    <h2 id="catH">{t.title}</h2>
+    <p class="lead mt-2">{t.lead}</p>
+    <div class="lc-tabs grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6" role="tablist" aria-label={t.title}>
+      {CATS.map(([k, key, ic], i) => { const n = data.listings.filter(l => l.kind === k).length;
+        return <button type="button" role="tab" id={'lct-' + k} aria-controls={'lcp-' + k} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} class="lc-tab card text-left p-4 grid gap-1 cursor-pointer aria-selected:border-navy-700 aria-selected:ring-2 aria-selected:ring-navy-700">
+          <span class="text-navy-700"><Icon name={ic} size={28} /></span><b class="text-lg text-navy-700">{t[key].name}</b><span class="text-sm text-muted">{t[key].desc}</span><span class="text-sm font-bold text-sea-600">{n ? `${n} live now` : 'Coming soon'}</span></button>; })}
+    </div>
+    {CATS.map(([k, key], i) => { const L = data.listings.filter(l => l.kind === k);
+      return <div class="lc-panel mt-6" role="tabpanel" id={'lcp-' + k} aria-labelledby={'lct-' + k} data-first={i === 0 ? '1' : ''}>
+        <div class="flex items-center justify-between gap-3"><h3 class="lc-h">{t[key].name}</h3>
+          <div class="lc-nav hidden gap-2"><button type="button" class="btn btn-ghost !px-3 lc-prev" aria-label={t.prev + ': ' + t[key].name}><Icon name="chevL" /></button><button type="button" class="btn btn-ghost !px-3 lc-next" aria-label={t.next + ': ' + t[key].name}><Icon name="chev" /></button></div></div>
+        {L.length ? <ul class="lc-row flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 mt-3" tabindex="0" aria-label={t[key].name + ' listings'} style="scrollbar-width:thin">
+          {L.map(l => <li class="snap-start shrink-0 w-[78%] sm:w-[300px]">
+            <a href={l.href} class="card block no-underline text-ink overflow-hidden h-full hover:border-navy-700" data-ev="category_carousel_click" data-ev-kind={k} data-ev-id={l.id}>
+              <div class="aspect-[4/3] bg-navy-100 overflow-hidden">{l.photo ? <img src={imgSrc(l.photo, 640)} srcset={imgSet(l.photo)} sizes="(min-width: 640px) 300px, 78vw" alt={l.alt} loading="lazy" decoding="async" width="600" height="450" class="w-full h-full object-cover" /> : <div class="ph w-full h-full grid place-items-center text-sm">[ASSET] photo of {l.name}</div>}</div>
+              <div class="p-4 grid gap-1"><div class="flex items-start justify-between gap-2"><b class="text-lg leading-snug text-navy-700">{l.name}</b>{l.badge && <span class={'chip shrink-0 ' + (l.badge.tone === 'ok' ? 'chip-ok' : 'chip-busy')}>{l.badge.text}</span>}</div>
+                <span class="text-sm text-muted inline-flex items-center gap-1"><Icon name="pin" size={15} />{l.town}{l.sub ? ' · ' + l.sub : ''}</span>
+                {l.price != null && <span class="mt-1"><b class="num text-ink">{price(l)}</b>{l.was && <span class="text-sm text-muted line-through ml-2">{peso(l.was)}</span>}{l.promo ? <span class="chip chip-info ml-2">-{l.promo}%</span> : ''}</span>}</div>
+            </a></li>)}
+          <li class="snap-start shrink-0 w-[60%] sm:w-[220px]"><a href={appLink(key, {}, 'carousel_all')} class="card h-full min-h-40 grid place-items-center p-6 text-center no-underline font-bold text-navy-700 hover:border-navy-700" data-ev="open_app_click" data-ev-where={'carousel_' + k}>{t.seeAll}<Icon name="go" /></a></li>
+        </ul> : <p class="card p-5 mt-3 text-muted">{t.empty} <a href={appLink(key, {}, 'carousel_empty')}>{t.seeAll}</a></p>}
+      </div>; })}
+  </div>
+</section>
+<script>
+  /* tabs: one panel at a time (arrow keys move between tabs); carousels: previous / next buttons */
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.lc-tab')], panels = [...document.querySelectorAll<HTMLElement>('.lc-panel')];
+  const pick = (i: number, focus = false) => { tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; }); panels.forEach((p, j) => { p.hidden = i !== j; }); if (focus) tabs[i].focus(); };
+  tabs.forEach((t, i) => { t.addEventListener('click', () => pick(i)); t.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); pick((i + 1) % tabs.length, true); } if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); pick((i - 1 + tabs.length) % tabs.length, true); } }); });
+  panels.forEach(p => { p.querySelector('.lc-h')!.classList.add('sr-only'); const row = p.querySelector<HTMLElement>('.lc-row'), nav = p.querySelector<HTMLElement>('.lc-nav')!; if (!row) return; nav.classList.replace('hidden', 'flex');
+    const step = () => Math.max(260, row.clientWidth * .8); p.querySelector('.lc-prev')!.addEventListener('click', () => row.scrollBy({ left: -step(), behavior: 'smooth' })); p.querySelector('.lc-next')!.addEventListener('click', () => row.scrollBy({ left: step(), behavior: 'smooth' })); });
+  pick(0);
+</script>
