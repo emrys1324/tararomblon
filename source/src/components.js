@@ -15,7 +15,7 @@ UI.trend = (cur, prev, word) => {
   return { dir: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat', pct, text: (pct ? (pct > 0 ? '+' : '−') + Math.abs(pct) + '% ' + (pct > 0 ? 'up' : 'down') : 'no change') + (word ? ' ' + word : '') };
 };
 UI.KpiTile = t => {
-  const tr = t.trend, arrow = tr ? (tr.dir === 'up' ? '▲' : tr.dir === 'down' ? '▼' : '■') : '';
+  const tr = t.trend ? Object.assign({}, t.trend, t.invert ? { dir: { up: 'down', down: 'up' }[t.trend.dir] || t.trend.dir, arrowDir: t.trend.dir } : {}) : null, arrow = tr ? ((tr.arrowDir || tr.dir) === 'up' ? '▲' : (tr.arrowDir || tr.dir) === 'down' ? '▼' : '■') : ''   /* invert: a rise is bad (cancellations) — the arrow follows the number, the colour follows good or bad */;
   const inner = `<span class="kt-l">${esc(t.label)}</span><b class="kt-v${t.money ? ' money' : ''}">${esc(t.value)}</b>${t.context ? `<span class="kt-c">${esc(t.context)}</span>` : ''}${tr ? `<span class="kt-t ${tr.dir}"><span aria-hidden="true">${arrow}</span> ${esc(tr.text)}</span>` : ''}`;
   return t.attrs ? `<button type="button" class="kt kt-btn"${uiAttrs(t.attrs)}>${inner}</button>` : `<div class="kt">${inner}</div>`;
 };
@@ -127,7 +127,7 @@ UI.DataTable = (t, id) => {
   const cell = (c, r) => { const v = r[c.key], txt = c.fmt ? c.fmt(v, r) : esc(v == null ? '' : v); return `<td class="${c.num ? 'num' : ''}${c.cls ? ' ' + c.cls(r) : ''}" data-label="${esc(c.label)}">${c.link && r._attrs ? `<button type="button" class="link finamt"${uiAttrs(r._attrs(c))}>${txt}</button>` : txt}</td>`; };
   return `<div class="dt-wrap" id="${id}"><table class="dt">${t.caption ? `<caption>${esc(t.caption)}</caption>` : ''}<thead><tr>${t.cols.map(c => `<th scope="col" class="${c.num ? 'num' : ''}" ${S.key === c.key ? `aria-sort="${S.dir === 'desc' ? 'descending' : 'ascending'}"` : ''}>${c.sort === false ? esc(c.label) : `<button type="button" class="dt-sort" data-dts="${esc(c.key)}">${esc(c.label)}<span aria-hidden="true">${S.key === c.key ? (S.dir === 'desc' ? ' ▼' : ' ▲') : ' ↕'}</span></button>`}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr>${t.cols.map(c => cell(c, r)).join('')}</tr>`).join('') || `<tr><td colspan="${t.cols.length}" class="dt-empty">${esc(t.empty || 'Nothing to show.')}</td></tr>`}</tbody>
-    ${t.total ? `<tfoot><tr class="dt-tot">${t.cols.map((c, i) => `<td class="${c.num ? 'num' : ''}" data-label="${esc(c.label)}">${i === 0 ? '<b>Total</b>' : t.total[c.key] != null ? '<b>' + (c.fmt ? c.fmt(t.total[c.key], t.total) : esc(t.total[c.key])) + '</b>' : ''}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
+    ${t.total && rows.length ? `<tfoot><tr class="dt-tot">${t.cols.map((c, i) => `<td class="${c.num ? 'num' : ''}" data-label="${esc(c.label)}">${i === 0 ? '<b>Total</b>' : t.total[c.key] != null ? '<b>' + (c.fmt ? c.fmt(t.total[c.key], t.total) : esc(t.total[c.key])) + '</b>' : ''}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
 };
 UI.wireDataTable = (id, t, redraw) => { const el = document.getElementById(id); if (!el) return; el.querySelectorAll('[data-dts]').forEach(b => b.onclick = () => { const k = b.dataset.dts; t.sort = { key: k, dir: t.sort && t.sort.key === k && t.sort.dir === 'asc' ? 'desc' : 'asc' }; redraw(); }); };
 

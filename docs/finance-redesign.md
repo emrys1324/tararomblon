@@ -1,6 +1,6 @@
 # Finance dashboards: one ledger, then the redesign
 
-Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) is live** (build 20270102083050). **Phase 3B (admin Overview) is live** (build 20270102092927). **Phase 3C (Earnings & payouts)** and **Phase 3D (Payouts & commission)** done on branch `draft/finance-payouts` (which includes 3C), not deployed.
+Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) is live** (build 20270102083050). **Phase 3B (admin Overview) is live** (build 20270102092927). **Phases 3C and 3D are live** (build 20270102113251). **Phase 3E (Insights & reports) done** on branch `draft/finance-reports`, not deployed.
 
 ## Phase 1 changelog: data and logic fixes
 
@@ -79,6 +79,47 @@ All in `src/components.js`, in the merchant and admin bundles. They're not yet p
   - the payout run actions.
 - axe WCAG 2.2 AA on the gallery: 0 violations at both widths. The existing 18 app screens: still 0.
 - Result: 26 of 26 suites pass.
+
+## Phase 3E changelog: Insights & reports
+
+**Merchant Reports (rentals, stays, tours).**
+- **Date bar:** presets plus "vs previous period", and the range is printed. There are no empty date fields; the default is this month. Custom opens with dates filled in.
+- **Export menu:** Summary CSV, Transactions CSV, Print or save as PDF.
+- **KPI tiles from the ledger:** gross sales and net sales (both open their transactions), bookings with the average value, and the cancellation rate with its top reason.
+  - Trends are an arrow plus % and a word.
+  - A rise in cancellations keeps the up arrow but isn't shown in green.
+- **"Due to you now"** stays on the page, the same figure as Earnings and the admin's run.
+- **Per-type metrics:**
+  - vehicles: utilisation (days out ÷ days available) and average rental;
+  - rooms: occupancy (nights booked ÷ nights available), average nightly rate and nights per stay;
+  - tours: guests and average group size.
+- **Gross sales per day,** or per week beyond 62 days, with the previous period dashed.
+- **Funnel:** made → confirmed → happened, then cancellations with the rate, top reasons and a link to the cancelled bookings.
+- **How customers paid:** the payment mix as one bar with amounts and %.
+- **Sortable tables with total rows:** top listings, daily or weekly summary, transactions. Totals count confirmed transactions only, and empty tables say what will appear.
+
+**Food Reports.** The charts dashboard stays. The detailed report inside it now follows the dashboard's dates (it used to keep its own "this month"), and says "Same period as the charts above". The end-of-day closing keeps its own single day.
+
+**Admin Reports.**
+- Dates: the date bar (this month by default) instead of empty From and To fields, and the range in the heading.
+- Export: one menu (Report CSV, Remittance CSV, All transactions CSV, Print or PDF).
+- The business table is the shared sortable table, with a total row, money cells that open the transactions, and the above-20% cancellation flag.
+- The "Settle in Payouts" buttons are outlined, so no orange is left on the report.
+
+**Fixes.**
+- **Net sales sign:** on the live Reports, "Net sales" showed as negative (−₱1,692.80 for ₱1,692.80). Fixed.
+- **Tile borders:** old KPI tiles elsewhere no longer have coloured top borders.
+- **Empty tables:** they no longer show a total row.
+- **Accessibility:** the rewards table's scroll box is keyboard reachable, and the food chart's "group by" dropdown is labelled.
+
+**Tests.**
+- New `tests/reports_test.js`:
+  - rentals and stays: this month by default, no empty dates, tiles = ledger, daily and transaction totals, funnel counts, type metrics, Last month, tap-through, Summary CSV, Custom dates, one primary action;
+  - food: the embedded report follows the dashboard dates;
+  - admin: range in the heading, business total = ledger = Report CSV, no orange buttons.
+- `components_test`: the cancellation tile isn't green on a rise.
+- axe WCAG 2.2 AA on merchant (rentals, food) and admin Reports at 360 and 1280 px: 0 violations.
+- Result: 31 of 31 suites pass.
 
 ## Phase 3D changelog: admin Payouts & commission
 
