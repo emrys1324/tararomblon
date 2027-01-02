@@ -1,0 +1,48 @@
+---
+/* Trip builder UI. The plan is built in the browser from the live listings below (see src/lib/trip.ts); without JavaScript it explains and links to the app. */
+import Icon from './Icon.astro';
+import { copy, type Lang } from '../i18n';
+import { type Data } from '../lib/catalog';
+import { appLink } from '../lib/links';
+const { lang, data } = Astro.props as { lang: Lang; data: Data };
+const t = copy(lang).trip;
+const L = data.listings.map(l => ({ kind: l.kind, id: l.id, name: l.name, town: l.town, island: l.island, price: l.price, href: l.href.replace('utm_content=carousel', 'utm_content=trip_builder'), tags: [l.name, l.sub].join(' ') }));
+const ARR = [['Tablas Island', t.arrivals.tablas], ['Romblon Island', t.arrivals.romblon], ['Sibuyan Island', t.arrivals.sibuyan]];
+---
+<section class="section" id="trip" aria-labelledby="tripH">
+  <div class="wrap">
+    <h2 id="tripH">{t.title}</h2>
+    <p class="lead mt-2">{t.lead}</p>
+    <div class="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)] mt-6 items-start [&>*]:min-w-0">
+      <form id="tb" class="card p-5 grid gap-4">
+        <div class="grid"><label for="tbA" class="font-semibold">{t.arrive}</label><select id="tbA" class="w-full min-w-0 min-h-12 px-3 rounded-sm border border-line bg-white mt-1">{ARR.map(([v, l]) => <option value={v}>{l}</option>)}</select></div>
+        <div class="grid"><label for="tbD" class="font-semibold">{t.days}</label><input id="tbD" type="number" min="1" max="7" value="3" inputmode="numeric" class="min-h-12 px-3 rounded-sm border border-line bg-white mt-1" /></div>
+        <fieldset><legend class="font-semibold">{t.interests}</legend><div class="flex flex-wrap gap-2 mt-2">
+          {Object.entries(t.likes).map(([k, l]) => <label class="inline-flex items-center gap-2 min-h-11 px-3 rounded-full border border-line bg-white cursor-pointer has-[:checked]:bg-navy-700 has-[:checked]:text-white has-[:checked]:border-navy-700 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-navy-700"><input type="checkbox" name="like" value={k} class="sr-only" />{l}</label>)}</div></fieldset>
+        <button class="btn btn-navy" type="submit">{t.make}</button>
+        <noscript><p class="text-sm text-muted">{t.noJs} <a href={appLink('home', {}, 'trip_nojs')}>{copy(lang).nav.openApp}</a></p></noscript>
+      </form>
+      <div id="tbOut" class="card p-5 min-h-40" aria-live="polite"><p class="text-muted">{t.lead}</p></div>
+    </div>
+  </div>
+  <script type="application/json" id="tbData" set:html={JSON.stringify(L)}></script>
+  <script type="application/json" id="tbCopy" set:html={JSON.stringify({ ...t, appHome: appLink('home', {}, 'trip_builder') })}></script>
+</section>
+<script>
+  import { plan } from '../lib/trip';
+  const L = JSON.parse(document.getElementById('tbData')!.textContent || '[]'), T = JSON.parse(document.getElementById('tbCopy')!.textContent || '{}');
+  const f = document.getElementById('tb') as HTMLFormElement, out = document.getElementById('tbOut')!;
+  const esc = (s: string) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!)), peso = (n: number) => '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 });
+  const link = (l: any) => `<a href="${esc(l.href)}" data-ev="open_app_click" data-ev-where="trip_item">${esc(l.name)}</a>`;
+  const line = (i: any) => { switch (i.text) { case 'arrive': return esc(T.arriveDay); case 'free': return esc(T.free); case 'last': return esc(T.lastDay);
+    case 'ride': return `${esc(T.ride)} ${link(i.l)} (${esc(i.l.town)})`; case 'stay': return `${esc(T.stayAt)} ${link(i.l)} (${esc(i.l.town)})`; case 'tour': return `${esc(T.tryTour)} ${link(i.l)}`; case 'eat': return `${esc(T.eat)} ${link(i.l)} (${esc(i.l.town)})`; } return ''; };
+  const render = () => { const likes = [...f.querySelectorAll<HTMLInputElement>('[name=like]:checked')].map(x => x.value), isl = (f.querySelector('#tbA') as HTMLSelectElement).value, d = +(f.querySelector('#tbD') as HTMLInputElement).value, P = plan(L, isl, d, likes);
+    if (P.empty) { out.innerHTML = `<p>${esc(T.none.replace('{island}', isl))}</p><a class="btn btn-primary mt-3" href="${esc(T.appHome)}">${esc(T.book)}</a>`; return P; }
+    const miss = [!P.stay && T.noStay, !P.ride && T.noRide, likes.some(k => k !== 'food') && !P.tours.length && T.noTour].filter(Boolean);
+    out.innerHTML = `<ol class="grid gap-4">${P.days.map(x => `<li><h3 class="text-lg">${esc(T.day)} ${x.n}</h3><ul class="mt-1 grid gap-1 list-disc pl-5">${x.items.map(i => `<li>${line(i)}</li>`).join('')}</ul></li>`).join('')}</ol>`
+      + (miss.length ? `<p class="text-sm text-muted mt-3">${miss.map(esc).join(' ')}</p>` : '')
+      + (P.lines.length ? `<div class="border-t border-line mt-4 pt-3"><table class="w-full text-sm num"><caption class="sr-only">${esc(T.total)}</caption>${P.lines.map(x => `<tr><td class="py-1">${esc(x.label)}</td><td class="text-right">${peso(x.amount)}</td></tr>`).join('')}<tr class="font-bold border-t-2 border-ink"><td class="py-2">${esc(T.total)}</td><td class="text-right">${peso(P.total)}</td></tr></table><p class="text-sm text-muted">${esc(T.totalNote)}</p></div>` : '')
+      + `<a class="btn btn-primary mt-4" href="${esc((P.stay || P.ride || P.food[0] || { href: T.appHome }).href)}" data-ev="open_app_click" data-ev-where="trip_builder">${esc(T.book)}</a>`; return P; };
+  f.addEventListener('submit', e => { e.preventDefault(); const P = render(); window.taraTrack && window.taraTrack('trip_builder_complete', { island: P.island, days: P.days.length, items: P.lines.length }); out.focus(); });
+  out.tabIndex = -1; render();
+</script>

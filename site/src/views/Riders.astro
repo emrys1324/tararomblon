@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import Steps from '../components/Steps.astro';
+import Icon from '../components/Icon.astro';
+import { copy, type Lang } from '../i18n';
+import { riderSignup } from '../lib/links';
+const { lang } = Astro.props as { lang: Lang };
+const t = copy(lang), P = t.pages.riders;
+---
+<Base lang={lang} title={t.meta.ridersTitle} desc={t.meta.ridersDesc}>
+  <section class="waves"><div class="wrap py-14 max-w-3xl">
+    <h1>{P.h1}</h1><p class="lead mt-4">{P.lead}</p>
+    <ul class="mt-4 grid gap-1 text-muted"><li>{t.rider.earn}</li><li>{t.rider.settle}</li></ul>
+    <a href={riderSignup('riders_hero')} class="btn btn-navy mt-6" data-ev="apply_rider_click" data-ev-where="riders_hero"><Icon name="bike" />{t.rider.apply}</a>
+  </div></section>
+  <Steps lang={lang} title={P.how} items={P.steps} />
+  <div class="wrap pb-10"><a href={riderSignup('riders_steps')} class="btn btn-navy" data-ev="apply_rider_click" data-ev-where="riders_steps">{t.rider.apply}</a></div>
+</Base>

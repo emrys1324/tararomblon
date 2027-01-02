@@ -1,0 +1,12 @@
+---
+import Icon from './Icon.astro';
+import { copy, type Lang } from '../i18n';
+const { lang, items, title } = Astro.props as { lang: Lang; items?: { h: string; p: string }[]; title?: string };
+const t = copy(lang).steps, L = items || t.items, IC = ['search', 'cal', 'card', 'go'];
+---
+<section class="section" aria-labelledby="stH"><div class="wrap">
+  <h2 id="stH">{title || t.title}</h2>
+  <ol class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-6 list-none p-0">
+    {L.map((x, i) => <li class="card p-5 reveal" style={`transition-delay:${i * 90}ms`}><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-full bg-sunset-500 text-ink font-bold grid place-items-center num" aria-hidden="true">{i + 1}</span><span class="text-navy-700"><Icon name={IC[i % 4]} /></span></div>
+      <h3 class="mt-3"><span class="sr-only">Step {i + 1}: </span>{x.h}</h3><p class="mt-1 text-muted">{x.p}</p></li>)}
+  </ol></div></section>

@@ -1,0 +1,15 @@
+---
+/* Privacy and Terms: one version only, in the app. This page summarises and links there (no copy that can drift). */
+import Base from '../layouts/Base.astro';
+import { copy, type Lang } from '../i18n';
+import { appPage } from '../lib/links';
+const { lang, page } = Astro.props as { lang: Lang; page: 'privacy' | 'terms' };
+const t = copy(lang), P = t.pages.legal, h1 = page === 'privacy' ? P.privacyH1 : P.termsH1;
+const others = [['privacy', t.footer.privacy], ['terms', t.footer.terms], ['cookies', t.footer.cookies], ['refunds', t.footer.refunds]].filter(([k]) => k !== page);
+---
+<Base lang={lang} title={page === 'privacy' ? t.meta.privacyTitle : t.meta.termsTitle} desc={P.lead}>
+  <div class="wrap py-14 max-w-3xl"><h1>{h1}</h1><p class="lead mt-3">{P.lead}</p>
+    <a class="btn btn-primary mt-6" href={appPage(page, 'legal_' + page)}>{P.open}: {h1}</a>
+    <h2 class="text-xl mt-10 font-sans font-bold">{P.also}</h2>
+    <ul class="mt-2 grid gap-1">{others.map(([k, l]) => <li><a class="min-h-11 inline-flex items-center" href={appPage(k, 'legal_' + page)}>{l}</a></li>)}</ul></div>
+</Base>

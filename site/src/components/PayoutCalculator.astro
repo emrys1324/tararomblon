@@ -1,0 +1,31 @@
+---
+/* Payout calculator: the app's own example (₱5,000 → ₱2,500 online → −₱500 → ₱2,000 payout, ₱2,500 at check-in). Server-rendered with the example, live in the browser. */
+import { copy, type Lang } from '../i18n';
+import { payout } from '../lib/payout';
+import { peso } from '../lib/catalog';
+const { lang, level = 3 } = Astro.props as { lang: Lang; level?: 2 | 3 };
+const H = level === 2 ? 'h2' : 'h3';
+const t = copy(lang).biz, p = payout(5000, 50, 10);
+const row = (id: string, label: string, v: string, strong = false) => `<div class="flex justify-between gap-3 py-2 ${strong ? 'border-t-2 border-ink font-bold text-lg' : 'border-b border-line'}"><dt>${label}</dt><dd class="num m-0" id="${id}">${v}</dd></div>`;
+---
+<form id="pc" class="card p-5 grid gap-4" aria-labelledby="pcH" onsubmit="return false">
+  <H id="pcH" class="!text-xl sm:!text-2xl">{t.calcTitle}</H>
+  <div class="grid gap-3 sm:grid-cols-3">
+    <div class="grid"><label for="pcT" class="text-sm font-semibold">{t.total}</label><input id="pcT" type="number" min="0" step="50" value="5000" inputmode="decimal" class="min-h-12 px-3 rounded-sm border border-line bg-white num" /></div>
+    <div class="grid"><label for="pcD" class="text-sm font-semibold">{t.down}</label><input id="pcD" type="number" min="0" max="100" step="5" value="50" inputmode="numeric" class="min-h-12 px-3 rounded-sm border border-line bg-white num" /></div>
+    <div class="grid"><label for="pcC" class="text-sm font-semibold">{t.comm}</label><input id="pcC" type="number" min="0" max="100" step="1" value="10" inputmode="numeric" class="min-h-12 px-3 rounded-sm border border-line bg-white num" /></div>
+  </div>
+  <dl class="m-0" aria-live="polite" set:html={row('pcO', t.online, peso(p.online)) + row('pcM', t.commission, '−' + peso(p.commission)) + row('pcP', t.sent, peso(p.payout), true) + row('pcB', t.onDay, peso(p.onTheDay))} />
+  <p id="pcOwe" class="text-sm hidden"></p>
+  <p class="text-sm text-muted">{t.example}</p>
+  <script type="application/json" id="pcCopy" set:html={JSON.stringify({ owes: t.owes })}></script>
+</form>
+<script>
+  import { payout } from '../lib/payout';
+  const $ = (id: string) => document.getElementById(id) as HTMLInputElement, peso = (n: number) => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const C = JSON.parse(document.getElementById('pcCopy')!.textContent || '{}'); let used = false;
+  const upd = () => { const p = payout(+$('pcT').value, +$('pcD').value, +$('pcC').value); $('pcO').textContent = peso(p.online); $('pcM').textContent = '−' + peso(p.commission); $('pcP').textContent = peso(p.payout); $('pcB').textContent = peso(p.onTheDay);
+    const o = $('pcOwe'); o.hidden = !p.owes; o.classList.toggle('hidden', !p.owes); o.textContent = p.owes ? C.owes + ': ' + peso(p.owes) : '';
+    if (!used) { used = true; window.taraTrack && window.taraTrack('calculator_used'); } };
+  ['pcT', 'pcD', 'pcC'].forEach(id => $(id).addEventListener('input', upd));
+</script>

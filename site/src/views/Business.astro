@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import PayoutCalculator from '../components/PayoutCalculator.astro';
+import Steps from '../components/Steps.astro';
+import FAQ from '../components/FAQ.astro';
+import Icon from '../components/Icon.astro';
+import { copy, fmt, type Lang } from '../i18n';
+import { getData } from '../lib/catalog';
+import { merchantSignup } from '../lib/links';
+const { lang } = Astro.props as { lang: Lang };
+const t = copy(lang), P = t.pages.business, data = await getData();
+const faq = t.faq.items.slice(0, 4).map(x => ({ q: x.q, a: fmt(x.a, { email: data.legal.email || '[PLACEHOLDER: email]' }) }));
+const ld = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }];
+---
+<Base lang={lang} title={t.meta.businessTitle} desc={t.meta.businessDesc} jsonld={ld}>
+  <section class="bg-navy-900 text-white on-dark"><div class="wrap py-14 grid gap-8 lg:grid-cols-2 items-center">
+    <div><h1 class="!text-white">{P.h1.replace('Tara Romblon', '')}<em class="accent !text-sunset-500">Tara Romblon</em></h1>
+      <p class="mt-4 text-lg text-white/85">{P.lead}</p>
+      <ul class="mt-5 grid gap-2">{t.biz.points.map(x => <li class="flex gap-2"><span class="text-sunset-500 shrink-0"><Icon name="check" /></span>{x}</li>)}</ul>
+      <a href={merchantSignup('business_hero')} class="btn btn-primary mt-6" data-ev="apply_business_click" data-ev-where="business_hero">{t.biz.apply}<Icon name="go" size={18} /></a></div>
+    <div class="text-ink"><PayoutCalculator lang={lang} level={2} /></div>
+  </div></section>
+  <section class="section"><div class="wrap"><h2>{P.whatTitle}</h2>
+    <ul class="grid gap-3 sm:grid-cols-2 mt-6">{P.what.map((x, i) => <li class="card p-5 flex gap-3"><span class="text-navy-700"><Icon name={['bed', 'scooter', 'cup', 'boat'][i]} size={26} /></span>{x}</li>)}</ul></div></section>
+  <Steps lang={lang} title={P.stepsTitle} items={P.steps} />
+  <section class="section bg-card border-y border-line"><div class="wrap max-w-3xl"><h2>{P.docsTitle}</h2>
+    <div class="grid gap-3 mt-5"><p class="card p-5"><b class="block text-navy-700">1.</b>{P.docsNow}</p><p class="card p-5"><b class="block text-navy-700">2.</b>{P.docsLater}</p></div>
+    <a href={merchantSignup('business_docs')} class="btn btn-primary mt-6" data-ev="apply_business_click" data-ev-where="business_docs">{t.biz.apply}</a></div></section>
+  <FAQ items={faq} title={t.faq.title} />
+</Base>

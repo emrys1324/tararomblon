@@ -1,0 +1,29 @@
+{
+  "name": "tararomblon-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "tararomblon.com: the marketing website for the Tara Romblon booking app",
+  "scripts": {
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "snapshot": "node scripts/snapshot.mjs",
+    "test": "node tests/site_test.mjs",
+    "build:local": "ASTRO_TELEMETRY_DISABLED=1 SITE_ADAPTER=node astro build",
+    "start:local": "HOST=127.0.0.1 PORT=4321 node dist/server/entry.mjs",
+    "sync": "node scripts/sync-app.mjs && node scripts/snapshot.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "^9.5.5",
+    "@astrojs/vercel": "^8.2.11",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^5.18.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
+  }
+}

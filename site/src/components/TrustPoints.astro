@@ -1,0 +1,13 @@
+---
+import Icon from './Icon.astro';
+import { copy, type Lang } from '../i18n';
+const { lang } = Astro.props as { lang: Lang };
+const t = copy(lang).trust, IC = ['shield', 'cloud', 'wallet'];
+---
+<section class="section" id="why" aria-labelledby="whyH"><div class="wrap">
+  <h2 id="whyH">{t.title}</h2>
+  <div class="grid gap-4 md:grid-cols-3 mt-6">
+    {t.items.map((x, i) => <article class="card p-5 reveal"><span class="inline-grid place-items-center w-12 h-12 rounded-md bg-navy-100 text-navy-700"><Icon name={IC[i]} size={26} /></span>
+      <h3 class="mt-3">{x.h}</h3><p class="mt-2">{x.p}</p>
+      <details class="mt-3 group"><summary class="cursor-pointer font-semibold text-sunset-700 inline-flex items-center gap-1 list-none">{t.how}<span class="group-open:rotate-90 transition-transform inline-flex"><Icon name="chev" size={18} /></span></summary><p class="mt-2 text-muted">{x.more}</p></details></article>)}
+  </div></div></section>

@@ -1,0 +1,12 @@
+---
+/* FAQ accordion (native details: keyboard and no-JavaScript friendly) + its FAQPage data for search engines (in the page's JSON-LD). */
+import Icon from './Icon.astro';
+const { items, title, id = 'faq', more } = Astro.props as { items: { q: string; a: string }[]; title: string; id?: string; more?: { href: string; label: string } };
+---
+<section class="section" id={id} aria-labelledby={id + 'H'}><div class="wrap max-w-3xl">
+  <h2 id={id + 'H'}>{title}</h2>
+  <div class="mt-6 grid gap-2">
+    {items.map(x => <details class="card px-5 group"><summary class="cursor-pointer list-none flex items-center justify-between gap-3 min-h-14 font-semibold text-navy-700">{x.q}<span class="shrink-0 group-open:rotate-45 transition-transform"><Icon name="plus" /></span></summary><p class="pb-4 -mt-1">{x.a}</p></details>)}
+  </div>
+  {more && <p class="mt-4"><a href={more.href}>{more.label}</a></p>}
+</div></section>
