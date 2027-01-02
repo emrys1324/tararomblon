@@ -2224,6 +2224,11 @@ body.cgal{background:var(--sand);margin:0}.cg{max-width:1200px;margin:0 auto;pad
 @media print{body.printstmt>*:not(#stmtPrint){display:none!important}body.printstmt #stmtPrint{display:block!important}body.printstmt{background:#fff}.stmt{max-width:none}@page{margin:14mm}}
 @media(min-width:900px){#sheet.wide{max-width:880px}}
 @media print{body.printstmt #stmtPrint{position:static!important}.stmt .stmt-s{margin:0;padding:0}}
+/* Insights & reports (Phase 3E) */
+.rep{display:grid;gap:14px}.rep h2{font-size:18px;margin:0 0 8px}.rep-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-start}.rep-range{margin:0;color:var(--ink)}
+.rep-due{margin:0;color:var(--ink)}.rep .cg-2{display:grid;gap:14px}@media(min-width:900px){.rep .cg-2{grid-template-columns:1fr 1fr}}
+@media print{.rep .xm,.rep .drb{display:none!important}}
+.kpi{border-top:1px solid var(--marble-2)!important}   /* no coloured top borders on tiles */
 
 </style>
 </head>
@@ -3494,7 +3499,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102113251';
+var BUILD_ID = '20270102123154';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -8696,7 +8701,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270102113251';
+const APP_BUILD = '20270102123154';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -9769,7 +9774,7 @@ UI.trend = (cur, prev, word) => {
   return { dir: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat', pct, text: (pct ? (pct > 0 ? '+' : '−') + Math.abs(pct) + '% ' + (pct > 0 ? 'up' : 'down') : 'no change') + (word ? ' ' + word : '') };
 };
 UI.KpiTile = t => {
-  const tr = t.trend, arrow = tr ? (tr.dir === 'up' ? '▲' : tr.dir === 'down' ? '▼' : '■') : '';
+  const tr = t.trend ? Object.assign({}, t.trend, t.invert ? { dir: { up: 'down', down: 'up' }[t.trend.dir] || t.trend.dir, arrowDir: t.trend.dir } : {}) : null, arrow = tr ? ((tr.arrowDir || tr.dir) === 'up' ? '▲' : (tr.arrowDir || tr.dir) === 'down' ? '▼' : '■') : ''   /* invert: a rise is bad (cancellations) — the arrow follows the number, the colour follows good or bad */;
   const inner = `<span class="kt-l">${esc(t.label)}</span><b class="kt-v${t.money ? ' money' : ''}">${esc(t.value)}</b>${t.context ? `<span class="kt-c">${esc(t.context)}</span>` : ''}${tr ? `<span class="kt-t ${tr.dir}"><span aria-hidden="true">${arrow}</span> ${esc(tr.text)}</span>` : ''}`;
   return t.attrs ? `<button type="button" class="kt kt-btn"${uiAttrs(t.attrs)}>${inner}</button>` : `<div class="kt">${inner}</div>`;
 };
@@ -9881,7 +9886,7 @@ UI.DataTable = (t, id) => {
   const cell = (c, r) => { const v = r[c.key], txt = c.fmt ? c.fmt(v, r) : esc(v == null ? '' : v); return `<td class="${c.num ? 'num' : ''}${c.cls ? ' ' + c.cls(r) : ''}" data-label="${esc(c.label)}">${c.link && r._attrs ? `<button type="button" class="link finamt"${uiAttrs(r._attrs(c))}>${txt}</button>` : txt}</td>`; };
   return `<div class="dt-wrap" id="${id}"><table class="dt">${t.caption ? `<caption>${esc(t.caption)}</caption>` : ''}<thead><tr>${t.cols.map(c => `<th scope="col" class="${c.num ? 'num' : ''}" ${S.key === c.key ? `aria-sort="${S.dir === 'desc' ? 'descending' : 'ascending'}"` : ''}>${c.sort === false ? esc(c.label) : `<button type="button" class="dt-sort" data-dts="${esc(c.key)}">${esc(c.label)}<span aria-hidden="true">${S.key === c.key ? (S.dir === 'desc' ? ' ▼' : ' ▲') : ' ↕'}</span></button>`}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr>${t.cols.map(c => cell(c, r)).join('')}</tr>`).join('') || `<tr><td colspan="${t.cols.length}" class="dt-empty">${esc(t.empty || 'Nothing to show.')}</td></tr>`}</tbody>
-    ${t.total ? `<tfoot><tr class="dt-tot">${t.cols.map((c, i) => `<td class="${c.num ? 'num' : ''}" data-label="${esc(c.label)}">${i === 0 ? '<b>Total</b>' : t.total[c.key] != null ? '<b>' + (c.fmt ? c.fmt(t.total[c.key], t.total) : esc(t.total[c.key])) + '</b>' : ''}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
+    ${t.total && rows.length ? `<tfoot><tr class="dt-tot">${t.cols.map((c, i) => `<td class="${c.num ? 'num' : ''}" data-label="${esc(c.label)}">${i === 0 ? '<b>Total</b>' : t.total[c.key] != null ? '<b>' + (c.fmt ? c.fmt(t.total[c.key], t.total) : esc(t.total[c.key])) + '</b>' : ''}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
 };
 UI.wireDataTable = (id, t, redraw) => { const el = document.getElementById(id); if (!el) return; el.querySelectorAll('[data-dts]').forEach(b => b.onclick = () => { const k = b.dataset.dts; t.sort = { key: k, dir: t.sort && t.sort.key === k && t.sort.dir === 'asc' ? 'desc' : 'asc' }; redraw(); }); };
 
@@ -10842,7 +10847,8 @@ const admLedger = o => Ledger.rows(AD.data.bookings, CAT, o || {});
 const admDue = bizId => admLedger({ bizId, includeTest: false }).filter(r => r.due);
 /* ---- Reports: sales, platform fees, remittance, riders ---- */
 function vReports() {
-  const r = AD.r, B = AD.data.bookings.filter(b => inRange(b, r.from, r.to) && (!r.biz || b.bizId === r.biz));
+  const rst = AD.rst = AD.rst || { preset: 'month', compare: false }, rr = DRB.range(rst.preset, null, rst.from, rst.to);   /* never empty dates: this month by default */
+  AD.r = Object.assign({}, AD.r, { from: rr.from, to: rr.to }); const r = AD.r, B = AD.data.bookings.filter(b => inRange(b, r.from, r.to) && (!r.biz || b.bizId === r.biz));
   const conf = B.filter(Rules.confirmed), biz = r.biz ? CAT.businesses.filter(z => z.id === r.biz) : CAT.businesses;
   const LR = admLedger({ from: r.from, to: r.to, bizId: r.biz || '', includeTest: !!AD.showTest }), DUE = admLedger({ includeTest: !!AD.showTest }).filter(x => x.due);
   const rows = biz.filter(z => AD.showTest || !Ledger.isTest(z)).map(z => { const mine = LR.filter(x => x.bizId === z.id), S2 = Ledger.sum(mine), dz = DUE.filter(x => x.bizId === z.id);
@@ -10859,14 +10865,16 @@ function vReports() {
     return { z, cash: Rules.r2(cash), rec: Rules.r2(rec), recN, open: AD.data.bookings.filter(b => b.bizId === z.id && Rules.bizPayable(b)).length, tara: Rules.r2(tara), feeCash: Rules.r2(feeCash), feeNon: Rules.r2(feeNon), net: Rules.r2(tara - feeCash - feeNon) }; });
   const CT = k => Rules.r2(cashRows.reduce((t, x) => t + x[k], 0));
   window._report = { rows, rem, months, riders, cashRows };
-  P(`<div class="filters2 noprint"><label>From <input type="date" id="rfrom" value="${r.from}"></label><label>To <input type="date" id="rto" value="${r.to}"></label>
-    <select id="rbiz"><option value="">All businesses</option>${CAT.businesses.map(z => `<option value="${z.id}" ${r.biz === z.id ? 'selected' : ''}>${esc(z.name)}</option>`).join('')}</select></div>
-    <div class="rowbtns noprint"><button class="btn sm" onclick="downloadReport()">Download report CSV</button><button class="btn ghost sm" onclick="downloadRemit()">Remittance CSV</button><button class="btn ghost sm" onclick="window.print()">Print / save PDF</button><button class="btn ghost sm" onclick="exportBookings(AD.data.bookings)">All transactions CSV</button></div>
-    <div class="report"><h2>Report ${r.from || r.to ? '· ' + (r.from ? dOnly(r.from) : 'start') + ' to ' + (r.to ? dOnly(r.to) : 'today') : '· all time'}</h2><p class="meta">Beyond Tech Solutions · generated ${dt(new Date().toISOString())}</p>
+  AD.rbt = AD.rbt || { sort: { key: 'gross', dir: 'desc' } };
+  const lk = (id, k, t) => ({ onclick: k === 'due' ? `FIN.openRows(admDue('${id}'),'${t} · due now','payout',{biz:true})` : `FIN.openRows(window._report.rows.find(y=>y.z.id==='${id}').rowsL.filter(r=>r.state==='confirmed'),'${t} · ${k === 'fee' ? 'fees' : 'gross'}','${k}',{biz:true})` });
+  Object.assign(AD.rbt, { empty: 'No businesses match. Use the toggles to show test or inactive merchants.', cols: [{ key: 'name', label: 'Business' }, { key: 'rule', label: 'Fee rule (as applied)', sort: false }, { key: 'n', label: 'Confirmed', num: true }, { key: 'canc', label: 'Cancelled', num: true, fmt: (v, x) => esc(String(v)) + (v ? ' (' + x.cancRate + '%)' : '') + (x.cancRate > 20 ? ' <span class="ov-flag">Above 20%</span>' : '') },
+      { key: 'gross', label: 'Gross', num: true, fmt: v => esc(peso(v)), link: true }, { key: 'disc', label: 'Discounts', num: true, fmt: v => esc(FIN.m(-v)) }, { key: 'fee', label: 'Fees', num: true, fmt: v => esc(FIN.m(-v)), link: true }, { key: 'net', label: 'Net to merchant', num: true, fmt: v => esc(peso(v)) }, { key: 'paid', label: 'Paid out', num: true, fmt: v => esc(peso(v)) }, { key: 'due', label: 'Balance due now', num: true, fmt: v => esc(FIN.m(v)), link: true }],
+    rows: rows.map(x => Object.assign({}, x, { name: x.z.name, _attrs: c => lk(x.z.id, c.key, String(x.z.name).replace(/'/g, '')) })), total: { n: T('n'), canc: T('canc'), cancRate: 0, gross: Rules.r2(T('gross')), disc: Rules.r2(T('disc')), fee: Rules.r2(T('fee')), net: Rules.r2(T('net')), paid: Rules.r2(T('paid')), due: Rules.r2(T('due')) } });
+  P(`<div class="rep-head noprint">${UI.DateRangeBar(rst, 'arDrb')}<div class="rowbtns"><label class="sr-only" for="rbiz">Business</label><select id="rbiz"><option value="">All businesses</option>${CAT.businesses.map(z => `<option value="${z.id}" ${r.biz === z.id ? 'selected' : ''}>${esc(z.name)}</option>`).join('')}</select>
+      ${UI.ExportMenu([{ key: 'report', label: 'Report CSV (by business)' }, { key: 'rem', label: 'Remittance CSV (due now)' }, { key: 'tx', label: 'All transactions CSV' }, { key: 'pdf', label: 'Print or save as PDF' }], 'arExp')}</div></div>
+    <div class="report"><h2>Report · ${esc(FIN.range(r.from, r.to))}${r.biz ? ' · ' + esc(bizName(r.biz)) : ''}</h2><p class="meta">Beyond Tech Solutions · generated ${dt(new Date().toISOString())}</p>
     <div class="acard"><h3>Sales and platform fees by business</h3><div class="rowbtns noprint"><label class="tog"><input type="checkbox" ${AD.showTest ? 'checked' : ''} onchange="AD.showTest=this.checked;vReports()"> Show test merchants</label><label class="tog"><input type="checkbox" ${AD.showInactive ? 'checked' : ''} onchange="AD.showInactive=this.checked;vReports()"> Show inactive</label></div>
-      <div class="tscroll"><table class="btable"><tr><th>Business</th><th>Fee rule (as applied)</th><th class="num">Confirmed</th><th class="num">Cancelled</th><th class="num">Gross</th><th class="num">Discounts</th><th class="num">Fees</th><th class="num">Net to merchant</th><th class="num">Paid out</th><th class="num">Balance due now</th></tr>
-      ${rows.map(x => `<tr><td>${esc(x.z.name)}</td><td>${esc(x.rule)}</td><td class="num">${x.n}</td><td class="num${x.cancRate > 20 ? ' flagc' : ''}">${x.canc}${x.canc ? ' (' + x.cancRate + '%)' : ''}</td><td class="num"><button class="link finamt" onclick="FIN.openRows(window._report.rows.find(y=>y.z.id==='${esc(x.z.id)}').rowsL.filter(r=>r.state==='confirmed'),'${esc(x.z.name).replace(/'/g, '')} · gross','gross')">${peso(x.gross)}</button></td><td class="num">${esc(FIN.m(-x.disc))}</td><td class="num">${esc(FIN.m(-x.fee))}</td><td class="num">${peso(x.net)}</td><td class="num">${peso(x.paid)}</td><td class="num"><button class="link finamt" onclick="FIN.openRows(admDue('${esc(x.z.id)}'),'${esc(x.z.name).replace(/'/g, '')} · due now','payout')">${esc(FIN.m(x.due))}</button></td></tr>`).join('')}
-      <tr class="tot"><td>Total</td><td></td><td class="num">${T('n')}</td><td class="num">${T('canc')}</td><td class="num">${peso(T('gross'))}</td><td class="num">${esc(FIN.m(-T('disc')))}</td><td class="num">${esc(FIN.m(-T('fee')))}</td><td class="num">${peso(T('net'))}</td><td class="num">${peso(T('paid'))}</td><td class="num">${esc(FIN.m(T('due')))}</td></tr></table></div>
+      ${UI.DataTable(AD.rbt, 'arBiz')}
       <p class="hint mt">Platform fees from cash transactions (COD, pay on pick-up, balances paid at the venue) are collected from the merchant; fees on online payments are deducted from the remittance.</p></div>
     <div class="acard"><h3>Due to merchants now</h3><p class="hint">The same figures as Payouts and the merchant's Earnings: eligible, unpaid, non-cancelled transactions up to yesterday, with fees on cash bookings netted.</p><div class="tscroll"><table class="btable"><tr><th>Business</th><th class="num">Transactions</th><th class="num">Due now</th></tr>${rows.filter(x => x.dueN).map(x => `<tr><td>${esc(x.z.name)}</td><td class="num">${x.dueN}</td><td class="num"><button class="link finamt" onclick="FIN.openRows(admDue('${esc(x.z.id)}'),'${esc(x.z.name).replace(/'/g, '')} · due now','payout')"><b>${esc(FIN.m(x.due))}</b></button></td></tr>`).join('') || '<tr><td colspan="3">Nothing is due now.</td></tr>'}</table></div></div>
     <div class="acard"><h3>Paid online by customers — HitPay and other non-cash payments (for reference)</h3><div class="tscroll"><table class="btable"><tr><th>Business</th><th>Transactions</th><th>Received online (gross)</th><th>Delivery fees</th><th>Discounts</th><th>Platform fees</th><th>Net remittance</th></tr>
@@ -10876,15 +10884,17 @@ function vReports() {
       <p class="hint mt">Net remittance = received online − delivery fees (paid to riders) − discounts − platform fees. For stays and rentals only the downpayment is received online.</p></div>
     <div class="acard"><h3>Cash collected by merchants and amount to remit to Tara Romblon</h3><div class="tscroll"><table class="btable"><tr><th>Business</th><th>Platform fee</th><th>Cash collected by merchant</th><th>Recorded at Payment Collected</th><th>Platform fees on cash sales (to remit)</th><th>Non-cash held by Tara</th><th>Platform fees on non-cash</th><th>Net position</th><th class="noprint">Unsettled</th></tr>
       ${cashRows.map(x => `<tr><td>${esc(x.z.name)}</td><td>${esc(feeText(x.z.platformFee))}</td><td>${peso(x.cash)}</td><td>${peso(x.rec)}${x.recN ? '<br><span class="hint">' + x.recN + ' entr' + (x.recN === 1 ? 'y' : 'ies') + '</span>' : ''}</td><td><b>${peso(x.feeCash)}</b></td><td>${peso(x.tara)}</td><td>${peso(x.feeNon)}</td><td class="${x.net < 0 ? 'neg' : ''}"><b>${x.net < 0 ? 'Remits ' + peso(-x.net) : 'Tara pays ' + peso(x.net)}</b></td>
-        <td class="noprint">${x.open ? `<button class="btn sm" onclick="AD.po.party='biz:${x.z.id}';AD.po.sel={};setTab('payouts')">Settle ${x.open} in Payouts</button>` : '<span class="hint">All settled</span>'}</td></tr>`).join('')}
+        <td class="noprint">${x.open ? `<button class="btn ghost sm" onclick="AD.po.party='biz:${x.z.id}';AD.po.sel={};setTab('payouts')">Settle ${x.open} in Payouts</button>` : '<span class="hint">All settled</span>'}</td></tr>`).join('')}
       <tr class="tot"><td>Total</td><td></td><td>${peso(CT('cash'))}</td><td>${peso(CT('rec'))}</td><td>${peso(CT('feeCash'))}</td><td>${peso(CT('tara'))}</td><td>${peso(CT('feeNon'))}</td><td>${CT('net') < 0 ? 'Remits ' + peso(-CT('net')) : 'Tara pays ' + peso(CT('net'))}</td><td class="noprint"></td></tr></table></div>
       <details class="mt"><summary class="link">Show cash transactions (by transaction code)</summary><div class="tscroll"><table class="btable"><tr><th>Code</th><th>Business</th><th>Payment</th><th>Cash expected</th><th>Cash recorded</th><th>Platform fee</th><th>Status</th></tr>
         ${conf.filter(b => Rules.ledger(b, st).cashBiz > 0).sort((a, b) => a.ref.localeCompare(b.ref)).map(b => { const L = Rules.ledger(b, st); return `<tr><td>${refLink(b.ref)}</td><td>${esc(bizName(b.bizId))}</td><td>${esc(Rules.PAY_LABEL[b.payMethod])}</td><td>${peso(L.cashExpected)}</td><td>${L.cashRecorded ? peso(L.cashBiz) : '<span class="hint">not yet</span>'}</td><td>${peso(L.fee)}</td><td>${b.bizPaidAt ? `<span class="paidtag">Paid out ${esc(b.bizPayout || '')}</span>` : esc(b.status)}</td></tr>`; }).join('') || '<tr><td colspan="7">No cash transactions</td></tr>'}</table></div></details>
       <p class="hint mt">Cash = COD, pay on pick-up and balances paid at the venue${st.codCashTo === 'tara' ? ' (COD cash collected by riders goes to Tara Romblon, so it counts as non-cash here)' : ''}. Net position = non-cash held by Tara − all platform fees; a negative amount is what the merchant remits. Settle balances in <button class="link noprint" onclick="setTab('payouts')">Payouts</button>, where cash fees are deducted from non-cash payouts.</p></div>
     <div class="acard"><h3>By month (confirmed)</h3><table class="btable"><tr><th>Month</th><th>Transactions</th><th>Gross</th><th>Platform fees</th></tr>${Object.keys(months).sort().map(m => `<tr><td>${m}</td><td>${months[m].n}</td><td>${peso(months[m].g)}</td><td>${peso(months[m].f)}</td></tr>`).join('') || '<tr><td colspan="4">No data</td></tr>'}</table></div>
     <div class="acard"><h3><span class="hl">${ic('bike')} Rider delivery fees</span><span class="hint">${st.riderSharePct}% of delivery fee</span></h3><div class="tscroll"><table class="btable"><tr><th>Rider</th><th>Completed deliveries</th><th>Earned</th><th>COD cash kept</th><th>Unsettled net</th><th></th></tr>
-      ${riders.map(x => `<tr><td>${esc(x.rd.name)}<br><span class="hint">${esc(x.rd.email)}</span></td><td>${x.n}</td><td>${peso(x.earned)}</td><td>${peso(x.cash)}</td><td class="${x.due < 0 ? 'neg' : ''}"><b>${x.due < 0 ? 'Collect ' + peso(-x.due) : peso(x.due)}</b></td><td>${x.due ? `<button class="btn sm noprint" onclick="AD.po.party='rider:${esc(x.rd.email)}';AD.po.sel={};setTab('payouts')">Settle</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">No riders</td></tr>'}</table></div></div></div>`);
-  $('#rfrom').onchange = $('#rto').onchange = $('#rbiz').onchange = () => { AD.r = { from: $('#rfrom').value, to: $('#rto').value, biz: $('#rbiz').value }; vReports(); };
+      ${riders.map(x => `<tr><td>${esc(x.rd.name)}<br><span class="hint">${esc(x.rd.email)}</span></td><td>${x.n}</td><td>${peso(x.earned)}</td><td>${peso(x.cash)}</td><td class="${x.due < 0 ? 'neg' : ''}"><b>${x.due < 0 ? 'Collect ' + peso(-x.due) : peso(x.due)}</b></td><td>${x.due ? `<button class="btn ghost sm noprint" onclick="AD.po.party='rider:${esc(x.rd.email)}';AD.po.sel={};setTab('payouts')">Settle</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6">No riders</td></tr>'}</table></div></div></div>`);
+  $('#rbiz').onchange = () => { AD.r = Object.assign({}, AD.r, { biz: $('#rbiz').value }); vReports(); };
+  UI.wireDateRangeBar('arDrb', AD.rst, () => vReports()); UI.wireDataTable('arBiz', AD.rbt, () => vReports());
+  UI.wireExportMenu('arExp', k => k === 'report' ? downloadReport() : k === 'rem' ? downloadRemit() : k === 'tx' ? exportBookings(AD.data.bookings) : window.print());
 }
 function downloadReport() {
   const R = window._report;
@@ -10997,7 +11007,7 @@ function vOverview() {
     ${UI.KpiRow([{ label: 'GMV', value: peso(S.gross), money: true, context: 'Confirmed bookings and orders', trend: SP ? UI.trend(S.gross, SP.gross, word) : null, attrs: { 'data-finkey': 'gross', 'data-finrows': '_ovRows', 'data-fintitle': 'GMV · ' + rng } },
       { label: 'Platform revenue', value: peso(S.fee), money: true, context: S.gross ? (Math.round(S.fee / S.gross * 1000) / 10) + '% of GMV' : 'Fees on confirmed transactions', trend: SP ? UI.trend(S.fee, SP.fee, word) : null, attrs: { 'data-finkey': 'fee', 'data-finrows': '_ovRows', 'data-fintitle': 'Platform fees · ' + rng } },
       { label: 'Bookings & orders', value: S.n.toLocaleString(), context: act.length + ' active merchant' + (act.length === 1 ? '' : 's') + (newBiz ? ' · ' + newBiz + ' new' : ''), trend: SP ? UI.trend(S.n, SP.n, word) : null },
-      { label: 'Cancellation rate', value: S.cancelRate + '%', context: S.cancelled.n ? S.cancelled.n + ' cancelled · top reason: ' + (Object.entries(S.cancelled.reasons || {}).sort((a, b) => b[1] - a[1])[0] || ['–'])[0] : 'No cancellations', trend: SP ? UI.trend(S.cancelRate, SP.cancelRate, word) : null }])}
+      { label: 'Cancellation rate', value: S.cancelRate + '%', context: S.cancelled.n ? S.cancelled.n + ' cancelled · top reason: ' + (Object.entries(S.cancelled.reasons || {}).sort((a, b) => b[1] - a[1])[0] || ['–'])[0] : 'No cancellations', trend: SP ? UI.trend(S.cancelRate, SP.cancelRate, word) : null, invert: true }])}
     <section class="acard" aria-labelledby="ovTrH"><div class="hsec2"><h2 id="ovTrH">${st.metric === 'fee' ? 'Platform revenue' : 'GMV'} ${wkly ? 'per week' : 'per day'}</h2><div class="seg" role="group" aria-label="Chart shows">${[['gross', 'GMV'], ['fee', 'Platform revenue']].map(([k, l]) => `<button class="${st.metric === k ? 'on' : ''}" aria-pressed="${st.metric === k}" data-ovm="${k}">${l}</button>`).join('')}</div></div>
       ${S.n || (SP && SP.n) ? UI.TrendChart({ label: (st.metric === 'fee' ? 'Platform revenue' : 'GMV') + ', ' + rng, points: pts, prev: prevPts, fmt: v => pk(v), curLabel: rng, prevLabel: FIN.range(pr.from, pr.to) }) : '<p class="meta">No confirmed bookings or orders in this period yet. The chart fills in as they come in.</p>'}</section>
     <div class="cg-2"><section class="acard" aria-labelledby="ovMixH"><h2 id="ovMixH">Category mix</h2>${mix.length ? UI.StackBar(mix) : '<p class="meta">Shows each business type\'s share of GMV once there are confirmed bookings.</p>'}<button class="link mt" onclick="setTab('merch')">All merchants →</button></section>

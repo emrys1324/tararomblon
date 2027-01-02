@@ -2224,6 +2224,11 @@ body.cgal{background:var(--sand);margin:0}.cg{max-width:1200px;margin:0 auto;pad
 @media print{body.printstmt>*:not(#stmtPrint){display:none!important}body.printstmt #stmtPrint{display:block!important}body.printstmt{background:#fff}.stmt{max-width:none}@page{margin:14mm}}
 @media(min-width:900px){#sheet.wide{max-width:880px}}
 @media print{body.printstmt #stmtPrint{position:static!important}.stmt .stmt-s{margin:0;padding:0}}
+/* Insights & reports (Phase 3E) */
+.rep{display:grid;gap:14px}.rep h2{font-size:18px;margin:0 0 8px}.rep-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-start}.rep-range{margin:0;color:var(--ink)}
+.rep-due{margin:0;color:var(--ink)}.rep .cg-2{display:grid;gap:14px}@media(min-width:900px){.rep .cg-2{grid-template-columns:1fr 1fr}}
+@media print{.rep .xm,.rep .drb{display:none!important}}
+.kpi{border-top:1px solid var(--marble-2)!important}   /* no coloured top borders on tiles */
 
 </style>
 </head>
@@ -3494,7 +3499,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102113251';
+var BUILD_ID = '20270102123154';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -8696,7 +8701,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270102113251';
+const APP_BUILD = '20270102123154';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -9769,7 +9774,7 @@ UI.trend = (cur, prev, word) => {
   return { dir: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat', pct, text: (pct ? (pct > 0 ? '+' : '−') + Math.abs(pct) + '% ' + (pct > 0 ? 'up' : 'down') : 'no change') + (word ? ' ' + word : '') };
 };
 UI.KpiTile = t => {
-  const tr = t.trend, arrow = tr ? (tr.dir === 'up' ? '▲' : tr.dir === 'down' ? '▼' : '■') : '';
+  const tr = t.trend ? Object.assign({}, t.trend, t.invert ? { dir: { up: 'down', down: 'up' }[t.trend.dir] || t.trend.dir, arrowDir: t.trend.dir } : {}) : null, arrow = tr ? ((tr.arrowDir || tr.dir) === 'up' ? '▲' : (tr.arrowDir || tr.dir) === 'down' ? '▼' : '■') : ''   /* invert: a rise is bad (cancellations) — the arrow follows the number, the colour follows good or bad */;
   const inner = `<span class="kt-l">${esc(t.label)}</span><b class="kt-v${t.money ? ' money' : ''}">${esc(t.value)}</b>${t.context ? `<span class="kt-c">${esc(t.context)}</span>` : ''}${tr ? `<span class="kt-t ${tr.dir}"><span aria-hidden="true">${arrow}</span> ${esc(tr.text)}</span>` : ''}`;
   return t.attrs ? `<button type="button" class="kt kt-btn"${uiAttrs(t.attrs)}>${inner}</button>` : `<div class="kt">${inner}</div>`;
 };
@@ -9881,7 +9886,7 @@ UI.DataTable = (t, id) => {
   const cell = (c, r) => { const v = r[c.key], txt = c.fmt ? c.fmt(v, r) : esc(v == null ? '' : v); return `<td class="${c.num ? 'num' : ''}${c.cls ? ' ' + c.cls(r) : ''}" data-label="${esc(c.label)}">${c.link && r._attrs ? `<button type="button" class="link finamt"${uiAttrs(r._attrs(c))}>${txt}</button>` : txt}</td>`; };
   return `<div class="dt-wrap" id="${id}"><table class="dt">${t.caption ? `<caption>${esc(t.caption)}</caption>` : ''}<thead><tr>${t.cols.map(c => `<th scope="col" class="${c.num ? 'num' : ''}" ${S.key === c.key ? `aria-sort="${S.dir === 'desc' ? 'descending' : 'ascending'}"` : ''}>${c.sort === false ? esc(c.label) : `<button type="button" class="dt-sort" data-dts="${esc(c.key)}">${esc(c.label)}<span aria-hidden="true">${S.key === c.key ? (S.dir === 'desc' ? ' ▼' : ' ▲') : ' ↕'}</span></button>`}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr>${t.cols.map(c => cell(c, r)).join('')}</tr>`).join('') || `<tr><td colspan="${t.cols.length}" class="dt-empty">${esc(t.empty || 'Nothing to show.')}</td></tr>`}</tbody>
-    ${t.total ? `<tfoot><tr class="dt-tot">${t.cols.map((c, i) => `<td class="${c.num ? 'num' : ''}" data-label="${esc(c.label)}">${i === 0 ? '<b>Total</b>' : t.total[c.key] != null ? '<b>' + (c.fmt ? c.fmt(t.total[c.key], t.total) : esc(t.total[c.key])) + '</b>' : ''}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
+    ${t.total && rows.length ? `<tfoot><tr class="dt-tot">${t.cols.map((c, i) => `<td class="${c.num ? 'num' : ''}" data-label="${esc(c.label)}">${i === 0 ? '<b>Total</b>' : t.total[c.key] != null ? '<b>' + (c.fmt ? c.fmt(t.total[c.key], t.total) : esc(t.total[c.key])) + '</b>' : ''}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
 };
 UI.wireDataTable = (id, t, redraw) => { const el = document.getElementById(id); if (!el) return; el.querySelectorAll('[data-dts]').forEach(b => b.onclick = () => { const k = b.dataset.dts; t.sort = { key: k, dir: t.sort && t.sort.key === k && t.sort.dir === 'asc' ? 'desc' : 'asc' }; redraw(); }); };
 
@@ -10404,40 +10409,82 @@ function vMessages() {
 }
 
 /* ---- Reports (Merchant Admin) ---- */
-function vReports() {
+function vReports() {   /* Insights & reports (Phase 3E): one ledger, the period you pick, how it compares, and what to do about it */
   if (!isAdm()) { $('#pbody').innerHTML = '<div class="empty">Reports are for the Merchant Admin.</div>'; return; }
-  if (!MP.r || !MP.r.from) { const td0 = Pricing.phDate(); MP.r = { from: td0.slice(0, 8) + '01', to: td0 }; }   /* never empty date fields: this month by default */
-  const r = MP.r, z = CAT.businesses.find(x => x.id === MP.me.bizId) || {}, food = z.type === 'Food' || MP.bookings.some(b => b.kind === 'food');
+  const emb = !!document.getElementById('pbodyHub'), z = CAT.businesses.find(x => x.id === MP.me.bizId) || {}, food = z.type === 'Food' || MP.bookings.some(b => b.kind === 'food');
+  const st = MP.rst = MP.rst || { preset: 'month', compare: true };
+  const r = emb && typeof rcRange === 'function' ? (([a, b]) => ({ from: a, to: b }))(rcRange()) : DRB.range(st.preset, null, st.from, st.to), pr = DRB.prev(r.from, r.to); MP.r = r;   /* inside the food dashboard: the dashboard's dates */
   /* one ledger: the same rows and formulas as Earnings and the admin's payout run */
-  const rows = Ledger.rows(MP.bookings, CAT, { bizId: MP.me.bizId, from: r.from, to: r.to, includeTest: true }), S = Ledger.sum(rows), conf = rows.filter(x => x.state === 'confirmed'), rule = Ledger.feeLabel(rows, z);
-  window._mrep = { rows, S, r }; window._finRep = { rows, title: 'Transactions · ' + FIN.range(r.from, r.to) };
-  const money = (v, key, t) => `<button type="button" class="link finamt" data-finkey="${key}" data-finrows="_finRep" data-fintitle="${esc(t)}">${esc(key === 'gross' || key === 'payout' ? peso(v) : FIN.m(-v))}</button>`;
-  const byPay = Object.keys(S.byMethod).map(k => Object.assign({ k }, S.byMethod[k]));
-  const items = {}; MP.bookings.filter(b => conf.some(x => x.ref === b.ref)).forEach(b => b.lines.forEach(l => { const k = l.label || l.name; items[k] = items[k] || { q: 0, g: 0 }; items[k].q += l.qty || l.nights || l.days || 1; items[k].g += l.total; }));
-  const top = Object.entries(items).sort((a, b) => b[1].g - a[1].g).slice(0, 10);
-  const days = {}; conf.forEach(x => { const d = x.day; days[d] = days[d] || { n: 0, g: 0, f: 0, net: 0 }; days[d].n++; days[d].g += x.gross; days[d].f += x.fee; days[d].net += x.merchantNet; });
-  $('#pbody').innerHTML = `<div class="filters2 noprint"><label>From <input type="date" id="rf" value="${r.from}"></label><label>To <input type="date" id="rt" value="${r.to}"></label><span class="hint">${esc(FIN.range(r.from, r.to))}</span><button class="btn ghost sm" onclick="dlMerchant()">Export transactions CSV</button><button class="btn ghost sm" onclick="window.print()">Print / PDF</button></div>
-    <div class="kpis"><div class="kpi"><span>Gross sales</span><b>${money(S.gross, 'gross', 'Gross sales')}</b><small>${S.n} confirmed${S.cancelled.n ? ' · ' + S.cancelled.n + ' cancelled (not counted)' : ''}</small></div>
-      <div class="kpi"><span>Platform fees</span><b>${money(S.fee, 'fee', 'Platform fees')}</b><small>${esc(rule.text)}</small></div>
-      <div class="kpi"><span>Net sales</span><b>${money(S.merchantNet, 'merchantNet', 'Net sales')}</b><small>after discounts ${esc(peso(S.discountMerchant))} and fees</small></div>
-      ${food ? `<div class="kpi"><span>Delivery fees</span><b>${esc(peso(S.deliveryFee))}</b><small>paid by customers to riders</small></div>` : ''}
-      <div class="kpi"><span>Due to you now</span><b id="repDue">…</b><small id="repDueN">in the next payout · same as Earnings</small></div></div>
-    ${S.cancelled.n ? `<div class="acard"><h3>Cancellations · ${S.cancelled.n} (${S.cancelRate}%)</h3><p class="hint">Not counted in gross sales. ${S.cancelled.paid} had been paid.</p><div class="finmini">${Object.entries(S.cancelled.reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span>${esc(k)}: <b>${v}</b></span>`).join('')}</div><button class="link" type="button" onclick="FIN.openRows(window._mrep.rows.filter(x => x.state === 'cancelled'), 'Cancelled', 'gross')">See cancelled bookings</button></div>` : ''}
-    <div class="acard"><h3>By payment type</h3><div class="tscroll"><table class="btable"><tr><th>Payment</th><th>Count</th><th class="num">Gross</th><th class="num">Platform fees</th></tr>${byPay.map(x => `<tr><td>${esc(x.label)}</td><td>${x.n}</td><td class="num">${peso(x.gross)}</td><td class="num">${esc(FIN.m(-x.fee))}</td></tr>`).join('') || '<tr><td colspan="4">No confirmed sales in this period.</td></tr>'}<tr class="tot"><td><b>Total</b></td><td><b>${S.n}</b></td><td class="num"><b>${peso(S.gross)}</b></td><td class="num"><b>${esc(FIN.m(-S.fee))}</b></td></tr></table></div></div>
-    <div class="acard"><h3>Top-selling items & listings</h3><table class="btable"><tr><th>Item</th><th>Qty / nights / days</th><th class="num">Gross</th></tr>${top.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.q}</td><td class="num">${peso(v.g)}</td></tr>`).join('') || '<tr><td colspan="3">No data</td></tr>'}</table></div>
-    <div class="acard"><h3>Daily sales</h3><table class="btable"><tr><th>Date</th><th>Count</th><th class="num">Gross</th><th class="num">Platform fees</th><th class="num">Net</th></tr>${Object.keys(days).sort().reverse().map(d => `<tr><td>${fmtD(d)}</td><td>${days[d].n}</td><td class="num">${peso(days[d].g)}</td><td class="num">${esc(FIN.m(-days[d].f))}</td><td class="num">${peso(days[d].net)}</td></tr>`).join('') || '<tr><td colspan="5">No data</td></tr>'}</table></div>
-    <div class="acard"><h3>Transactions</h3><p class="hint">Platform fee: ${esc(rule.text)}. Payout = gross − discounts you funded − cash you collected − platform fee${food ? ' − your delivery share' : ''}.</p><div class="tscroll"><table class="btable"><tr><th>Ref</th><th>Date</th><th>Payment</th><th>Status</th><th class="num">Gross</th><th class="num">Discount</th><th class="num">Fee</th><th class="num">Cash you collected</th><th class="num">Payout</th></tr>
-      ${rows.filter(x => x.state !== 'pending').map(x => `<tr><td>${esc(x.ref)}</td><td>${fmtD(x.day)}</td><td>${esc(x.payLabel)}</td><td>${esc(x.state === 'cancelled' ? 'Cancelled' : x.paid ? 'Paid out' : x.due ? 'Due now' : 'Not due yet')}</td><td class="num">${peso(x.gross)}</td><td class="num">${esc(FIN.m(-x.discountMerchant))}</td><td class="num">${esc(FIN.m(-x.fee))}</td><td class="num">${esc(FIN.m(-x.merchantCollected))}</td><td class="num">${esc(FIN.m(x.payout))}</td></tr>`).join('') || '<tr><td colspan="9">No transactions in this period.</td></tr>'}</table></div></div>`;
-  api('mLedger', { token: MP.token }).then(L => { window._finDue = { rows: L.due.rows, title: 'Due in your next payout' }; const el = $('#repDue'); if (el) { el.innerHTML = `<button type="button" class="link finamt" data-finkey="payout">${esc(FIN.m(L.due.waterfall.total))}</button>`; $('#repDueN').textContent = L.due.sum.n + ' transaction' + (L.due.sum.n === 1 ? '' : 's') + ' · same as Earnings'; } }).catch(() => {});
+  const L = o => Ledger.rows(MP.bookings, CAT, Object.assign({ bizId: MP.me.bizId, includeTest: true }, o));
+  const rows = L({ from: r.from, to: r.to }), S = Ledger.sum(rows), conf = rows.filter(x => x.state === 'confirmed'), rule = Ledger.feeLabel(rows, z);
+  const SP = st.compare || emb ? Ledger.sum(L({ from: pr.from, to: pr.to })) : null, word = SP ? 'vs previous period' : '', rng = FIN.range(r.from, r.to);
+  window._mrep = { rows, S, r }; window._finRep = { rows, title: 'Transactions · ' + rng };
+  const money = (v, key, t) => `<button type="button" class="link finamt" data-finkey="${key}" data-finrows="_finRep" data-fintitle="${esc(t)}">${esc(key === 'gross' || key === 'payout' || key === 'merchantNet' ? peso(v) : FIN.m(-v))}</button>`;
+  /* per-type metrics from the bookings behind the confirmed rows */
+  const refs = new Set(conf.map(x => x.ref)), B = MP.bookings.filter(b => refs.has(b.ref) && b.kind !== 'food'), days = []; for (let d = r.from; d <= r.to; d = DRB.add(d, 1)) days.push(d);
+  const msOf = (v, end) => { v = String(v || ''); return Date.parse(v.length > 10 ? v + ':00+08:00' : v.slice(0, 10) + (end ? 'T12:00:00+08:00' : 'T12:00:00+08:00')); };
+  const r0 = Date.parse(r.from + 'T00:00:00+08:00'), r1 = Date.parse(DRB.add(r.to, 1) + 'T00:00:00+08:00');
+  const lines = t => B.reduce((o, b) => o.concat((b.lines || []).filter(l => (l.type || b.kind) === t).map(l => ({ b, l, s: msOf(l.start), e: msOf(l.end, 1) }))), []).filter(x => x.e > x.s);
+  const U = typeof rhUnits === 'function' ? rhUnits() : [], nU = k => U.filter(u => u.kind === k && u.it.active !== false).length;
+  const over = x => Math.max(0, (Math.min(x.e, r1) - Math.max(x.s, r0)) / 864e5), len = x => (x.e - x.s) / 864e5;
+  const VL = lines('rental'), SL = lines('stay'), TL = B.filter(b => b.kind === 'tour' || (b.lines || []).some(l => l.type === 'tour'));
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0, r1d = v => Math.round(v * 10) / 10;
+  const vehUse = nU('rental') ? pct(VL.reduce((t, x) => t + over(x), 0), nU('rental') * days.length) : null, nights = SL.reduce((t, x) => t + Math.round(len(x)), 0);
+  const occ = nU('stay') ? pct(SL.reduce((t, x) => t + Math.round(over(x)), 0), nU('stay') * days.length) : null;
+  const stayGross = SL.reduce((t, x) => t + (+x.l.total || 0), 0), pax = TL.reduce((t, b) => t + (b.lines || []).reduce((n, l) => n + (+l.pax || (l.tix ? Object.values(l.tix).reduce((a, c) => a + (+c || 0), 0) : 0)), 0), 0);
+  const typeTiles = [VL.length || nU('rental') ? { label: 'Vehicle utilisation', value: vehUse == null ? '–' : vehUse + '%', context: nU('rental') + ' vehicle' + (nU('rental') === 1 ? '' : 's') + ' · booked days ÷ days available' } : null,
+    VL.length ? { label: 'Average rental', value: r1d(VL.reduce((t, x) => t + len(x), 0) / VL.length) + ' days', context: VL.length + ' rental' + (VL.length === 1 ? '' : 's') } : null,
+    SL.length || nU('stay') ? { label: 'Occupancy', value: occ == null ? '–' : occ + '%', context: nU('stay') + ' room' + (nU('stay') === 1 ? '' : 's') + ' · nights booked ÷ nights available' } : null,
+    SL.length ? { label: 'Average nightly rate', value: nights ? peso(Rules.r2(stayGross / nights)) : '–', money: true, context: nights + ' night' + (nights === 1 ? '' : 's') + ' · ' + r1d(nights / SL.length) + ' per stay' } : null,
+    TL.length || nU('tour') ? { label: 'Tour guests', value: String(pax), context: TL.length ? TL.length + ' booking' + (TL.length === 1 ? '' : 's') + ' · ' + r1d(pax / TL.length) + ' per group' : 'No tour bookings in this period yet' } : null].filter(Boolean);
+  /* chart: per day up to 62 days, else per week */
+  const wkly = days.length > 62, key = wkly ? (d => DRB.add(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7))) : (d => d), shift = Math.round((Date.parse(r.from) - Date.parse(pr.from)) / 864e5);
+  const bucket = (R, sh) => { const o = {}; R.filter(x => x.state === 'confirmed').forEach(x => { const k = key(DRB.add(x.day, sh)); o[k] = (o[k] || 0) + x.gross; }); return o; };
+  const keys = [...new Set(days.map(key))], bc = bucket(rows, 0), bp = SP ? bucket(L({ from: pr.from, to: pr.to }), shift) : null;
+  const pts = keys.map(k => ({ label: (wkly ? 'Week of ' : '') + FIN.day(k), short: wkly ? FIN.day(k).replace(/^\w+, /, '') : days.length <= 8 ? FIN.day(k).slice(0, 3) : k.slice(8), v: Rules.r2(bc[k] || 0) })), prevPts = bp ? keys.map(k => ({ label: FIN.day(DRB.add(k, -shift)), v: Rules.r2(bp[k] || 0) })) : [];
+  /* tables */
+  const items = {}; MP.bookings.filter(b => refs.has(b.ref)).forEach(b => b.lines.forEach(l => { const k = l.label || l.name; items[k] = items[k] || { name: k, q: 0, g: 0, n: 0 }; items[k].q += l.qty || l.nights || l.days || 1; items[k].g += l.total; items[k].n++; }));
+  MP.rtTop = MP.rtTop || { sort: { key: 'g', dir: 'desc' } };
+  Object.assign(MP.rtTop, { empty: 'Nothing sold in this period yet.', cols: [{ key: 'name', label: food ? 'Item' : 'Listing' }, { key: 'n', label: food ? 'Orders' : 'Bookings', num: true }, { key: 'q', label: food ? 'Qty' : 'Qty, nights or days', num: true }, { key: 'g', label: 'Gross', num: true, fmt: v => esc(peso(v)) }],
+    rows: Object.values(items).map(x => Object.assign({}, x, { g: Rules.r2(x.g) })), total: { n: Object.values(items).reduce((t, x) => t + x.n, 0), g: Rules.r2(Object.values(items).reduce((t, x) => t + x.g, 0)) } });
+  const per = {}; conf.forEach(x => { const k = key(x.day); per[k] = per[k] || { day: k, n: 0, g: 0, f: 0, net: 0 }; per[k].n++; per[k].g += x.gross; per[k].f += x.fee; per[k].net += x.merchantNet; });
+  MP.rtDay = MP.rtDay || { sort: { key: 'day', dir: 'desc' } };
+  Object.assign(MP.rtDay, { empty: 'No confirmed sales in this period yet. Each day with sales will show here.', cols: [{ key: 'day', label: wkly ? 'Week of' : 'Date', fmt: v => esc(FIN.day(v)) }, { key: 'n', label: 'Confirmed', num: true }, { key: 'g', label: 'Gross', num: true, fmt: v => esc(peso(v)) }, { key: 'f', label: 'Platform fees', num: true, fmt: v => esc(FIN.m(-v)) }, { key: 'net', label: 'Net', num: true, fmt: v => esc(peso(v)) }],
+    rows: Object.values(per).map(x => ({ day: x.day, n: x.n, g: Rules.r2(x.g), f: Rules.r2(x.f), net: Rules.r2(x.net) })), total: { n: S.n, g: S.gross, f: S.fee, net: S.merchantNet } });
+  const byPay = Object.keys(S.byMethod).map(k => Object.assign({ k }, S.byMethod[k])).sort((a, b) => b.gross - a.gross), TONES = ['use', 'ok', 'clean', 'off'];
+  MP.rtTx = MP.rtTx || { sort: { key: 'day', dir: 'desc' } };
+  const stTxt = x => x.state === 'cancelled' ? 'Cancelled' : x.paid ? 'Paid out' : x.due ? 'Due now' : 'Not due yet', txR = rows.filter(x => x.state !== 'pending');
+  Object.assign(MP.rtTx, { empty: 'No transactions in this period.', cols: [{ key: 'ref', label: 'Ref' }, { key: 'day', label: 'Date', fmt: v => esc(FIN.day(v)) }, { key: 'payLabel', label: 'Payment' }, { key: 'st', label: 'Status' }, { key: 'gross', label: 'Gross', num: true, fmt: v => esc(peso(v)) }, { key: 'discountMerchant', label: 'Discount', num: true, fmt: v => esc(FIN.m(-v)) }, { key: 'fee', label: 'Fee', num: true, fmt: v => esc(FIN.m(-v)) }, { key: 'merchantCollected', label: 'Cash you collected', num: true, fmt: v => esc(FIN.m(-v)) }, { key: 'payout', label: 'Payout', num: true, fmt: v => esc(FIN.m(v)) }],
+    rows: txR.map(x => Object.assign({}, x, { st: stTxt(x) })), total: (C => ({ gross: Rules.r2(C.reduce((t, x) => t + x.gross, 0)), discountMerchant: Rules.r2(C.reduce((t, x) => t + x.discountMerchant, 0)), fee: Rules.r2(C.reduce((t, x) => t + x.fee, 0)), merchantCollected: Rules.r2(C.reduce((t, x) => t + x.merchantCollected, 0)), payout: Rules.r2(C.reduce((t, x) => t + x.payout, 0)) }))(txR.filter(x => x.state === 'confirmed')) });
+  const reasons = Object.entries(S.cancelled.reasons || {}).sort((a, b) => b[1] - a[1]), done = conf.filter(x => x.eligible).length;
+  $('#pbody').innerHTML = `<div class="rep">${emb ? `<p class="hint">Same period as the charts above: <b>${esc(rng)}</b>${SP ? ' · compared with ' + esc(FIN.range(pr.from, pr.to)) : ''}.</p>` : `<div class="rep-head noprint">${UI.DateRangeBar(st, 'repDrb')}${UI.ExportMenu([{ key: 'summary', label: 'Summary CSV' }, { key: 'tx', label: 'Transactions CSV' }, { key: 'pdf', label: 'Print or save as PDF' }], 'repExp')}</div>
+      <p class="rep-range">Showing <b>${esc(rng)}</b>${SP ? ' · compared with ' + esc(FIN.range(pr.from, pr.to)) : ''}</p>`}
+    ${UI.KpiRow([{ label: 'Gross sales', value: peso(S.gross), money: true, context: S.n + ' confirmed' + (S.cancelled.n ? ' · ' + S.cancelled.n + ' cancelled, not counted' : ''), trend: SP ? UI.trend(S.gross, SP.gross, word) : null, attrs: { 'data-finkey': 'gross', 'data-finrows': '_finRep', 'data-fintitle': 'Gross sales · ' + rng } },
+      { label: 'Net sales', value: peso(S.merchantNet), money: true, context: 'After discounts you funded and platform fees', trend: SP ? UI.trend(S.merchantNet, SP.merchantNet, word) : null, attrs: { 'data-finkey': 'merchantNet', 'data-finrows': '_finRep', 'data-fintitle': 'Net sales · ' + rng } },
+      { label: food ? 'Orders' : 'Bookings', value: String(S.n), context: S.n ? 'Average ' + peso(Rules.r2(S.gross / S.n)) : 'Confirmed in this period', trend: SP ? UI.trend(S.n, SP.n, word) : null },
+      { label: 'Cancellation rate', value: S.cancelRate + '%', context: reasons[0] ? 'Top reason: ' + reasons[0][0] : 'No cancellations', trend: SP ? UI.trend(S.cancelRate, SP.cancelRate, word) : null, invert: true }])}
+    <p class="rep-due">Due to you now: <b id="repDue">…</b> <span class="hint" id="repDueN">in the next payout · same as Earnings</span> · Platform fee: ${esc(rule.text)}${food ? ` · Delivery fees paid by customers: ${esc(peso(S.deliveryFee))}` : ''}</p>
+    ${typeTiles.length ? `<section class="acard" aria-labelledby="repTypeH"><h2 id="repTypeH">${VL.length || nU('rental') ? (SL.length || nU('stay') ? 'Vehicles & rooms' : 'Vehicles') : SL.length || nU('stay') ? 'Rooms' : 'Tours'}</h2>${UI.KpiRow(typeTiles)}</section>` : ''}
+    ${emb ? '' : `<section class="acard" aria-labelledby="repTrH"><h2 id="repTrH">Gross sales ${wkly ? 'per week' : 'per day'}</h2>${S.n || (SP && SP.n) ? UI.TrendChart({ label: 'Gross sales, ' + rng, points: pts, prev: prevPts, fmt: v => peso(v), curLabel: rng, prevLabel: FIN.range(pr.from, pr.to) }) : '<p class="meta">No confirmed sales in this period yet. The chart fills in as bookings come in.</p>'}</section>`}
+    <div class="cg-2"><section class="acard" aria-labelledby="repFuH"><h2 id="repFuH">${food ? 'Orders' : 'Bookings'}: from made to done</h2>${rows.length ? UI.FunnelChart({ label: 'Bookings funnel', steps: [{ label: 'Made', n: rows.length }, { label: 'Confirmed', n: S.n }, { label: food ? 'Completed' : 'Happened', n: done }], cancelled: { n: S.cancelled.n, rate: S.cancelRate, reasons } }) + (S.cancelled.n ? `<button class="link mt" type="button" onclick="FIN.openRows(window._mrep.rows.filter(x => x.state === 'cancelled'), 'Cancelled', 'gross')">See the cancelled ${food ? 'orders' : 'bookings'}${S.cancelled.paid ? ' (' + S.cancelled.paid + ' had been paid)' : ''}</button>` : '') : '<p class="meta">Shows how many bookings were made, confirmed and completed once there are some in this period.</p>'}</section>
+      <section class="acard" aria-labelledby="repPayH"><h2 id="repPayH">How customers paid</h2>${byPay.length ? UI.StackBar(byPay.map((x, i) => ({ label: x.label + ' · ' + x.n, n: x.gross, tone: TONES[i % 4], v: peso(x.gross) + (S.gross ? ' · ' + Math.round(x.gross / S.gross * 100) + '%' : '') }))) : '<p class="meta">Shows the payment mix once there are confirmed sales.</p>'}</section></div>
+    <section class="acard" aria-labelledby="repTopH"><h2 id="repTopH">Top ${food ? 'items' : 'listings'}</h2>${UI.DataTable(MP.rtTop, 'rtTop')}</section>
+    <section class="acard" aria-labelledby="repDayH"><h2 id="repDayH">${wkly ? 'Weekly' : 'Daily'} summary</h2>${UI.DataTable(MP.rtDay, 'rtDay')}</section>
+    <section class="acard" aria-labelledby="repTxH"><h2 id="repTxH">Transactions</h2><p class="hint">Payout = gross − discounts you funded − cash you collected − platform fee${food ? ' − your delivery share' : ''}. Totals count confirmed transactions only.</p>${UI.DataTable(MP.rtTx, 'rtTx')}</section></div>`;
+  api('mLedger', { token: MP.token }).then(Lg => { window._finDue = { rows: Lg.due.rows, title: 'Due in your next payout' }; const el = $('#repDue'); if (el) { el.innerHTML = `<button type="button" class="link finamt" data-finkey="payout">${esc(FIN.m(Lg.due.waterfall.total))}</button>`; $('#repDueN').textContent = Lg.due.sum.n + ' transaction' + (Lg.due.sum.n === 1 ? '' : 's') + ' · same as Earnings'; } }).catch(() => {});
+  const redraw = () => (emb ? vHubReports() : vReports());
+  ['rtTop', 'rtDay', 'rtTx'].forEach(id => UI.wireDataTable(id, MP[id], redraw));
+  if (!emb) { UI.wireDateRangeBar('repDrb', st, () => vReports());
+    UI.wireExportMenu('repExp', k => { if (k === 'pdf') return window.print(); if (k === 'tx') return dlMerchant();
+      downloadCSV('summary-' + r.from + '-to-' + r.to + '.csv', [['Summary', r.from, r.to, bizName(MP.me.bizId)], [], ['Gross sales', S.gross], ['Net sales', S.merchantNet], ['Platform fees', S.fee], ['Discounts you funded', S.discountMerchant], [food ? 'Orders' : 'Bookings', S.n], ['Cancelled', S.cancelled.n], ['Cancellation rate %', S.cancelRate], ...typeTiles.map(t => [t.label, t.value]), [], [wkly ? 'Week of' : 'Date', 'Confirmed', 'Gross', 'Platform fees', 'Net'], ...MP.rtDay.rows.slice().sort((a, b) => a.day.localeCompare(b.day)).map(x => [x.day, x.n, x.g, x.f, x.net]), ['Total', S.n, S.gross, S.fee, S.merchantNet]]); }); }
   foodReports(r);
   $('#pbody').insertAdjacentHTML('beforeend', '<div class="acard" id="rwRep"><h3>Reward points & discounts by customer</h3><p class="meta">Loading…</p></div>');
   api('mRewardsReport', { token: MP.token }).then(r => { const el = $('#rwRep'); if (!el) return; window._rw = r; const P = r.program, C = r.customers.sort((a, b) => b.balance - a.balance || (b.stamps || 0) - (a.stamps || 0) || b.codeAmount - a.codeAmount), T = k => C.reduce((t, c) => t + (+c[k] || 0), 0), ST = !!(r.stampCard && (r.stampCard.enabled || C.some(c => c.stampsEarned)));
     el.innerHTML = `<h3>Reward points & discounts by customer</h3><p class="meta">${P.enabled ? `Rewards on · 1 point per ${peso(P.pesoPerPoint)} · 1 point = ${peso(P.pointValue)}${P.loyverse ? ' · synced with Loyverse' : ''}` : 'Rewards are off. Turn them on in Store settings.'} · Discount codes ${r.acceptCodes ? 'accepted' : 'not accepted'}</p>
       <div class="kpis"><div class="kpi"><span>Points earned</span><b>${T('earned') + T('bonus')}</b><small>incl. ${T('bonus')} bonus</small></div><div class="kpi"><span>Points redeemed</span><b>${T('redeemed')}</b><small>${peso(T('pointsAmount'))} in discounts</small></div><div class="kpi"><span>Points balance</span><b>${T('balance')}</b><small>owed to customers (app)</small></div><div class="kpi"><span>Discount codes used</span><b>${T('codeUses')}</b><small>${peso(T('codeAmount'))} off</small></div>${ST ? `<div class="kpi"><span>${esc(r.stampCard.name)} stamps</span><b>${T('stamps')}</b><small>held by ${C.filter(c => c.stamps).length} customers · ${T('stampsUsed')} free item${T('stampsUsed') === 1 ? '' : 's'} given</small></div>` : ''}</div>
-      <div class="tscroll"><table class="btable"><tr><th>Customer</th><th>Earned</th><th>Bonus</th><th>Redeemed</th><th>Balance</th>${C.some(c => c.loyverseBalance != null) ? '<th>Loyverse balance</th>' : ''}<th>Points discount</th><th>Codes used</th><th>Code discounts</th><th>Other discounts</th>${ST ? `<th>${esc(r.stampCard.name)} now</th><th>Stamps earned</th><th>Free items used</th>` : ''}</tr>
+      <div class="tscroll" tabindex="0" role="region" aria-label="Reward points by customer"><table class="btable"><tr><th>Customer</th><th>Earned</th><th>Bonus</th><th>Redeemed</th><th>Balance</th>${C.some(c => c.loyverseBalance != null) ? '<th>Loyverse balance</th>' : ''}<th>Points discount</th><th>Codes used</th><th>Code discounts</th><th>Other discounts</th>${ST ? `<th>${esc(r.stampCard.name)} now</th><th>Stamps earned</th><th>Free items used</th>` : ''}</tr>
       ${C.map(c => `<tr><td>${esc(c.name || '-')}<br><span class="hint">${esc(c.email)}</span></td><td>${c.earned}</td><td>${c.bonus}</td><td>${c.redeemed}</td><td><b>${c.balance}</b></td>${C.some(x => x.loyverseBalance != null) ? `<td>${c.loyverseBalance != null ? c.loyverseBalance : '-'}</td>` : ''}<td>${peso(c.pointsAmount)}</td><td>${c.codeUses}${c.codes.length ? '<br><span class="hint">' + esc(c.codes.join(', ')) + '</span>' : ''}</td><td>${peso(c.codeAmount)}</td><td>${peso(c.manual)}</td>${ST ? `<td><b>${c.stamps || 0}</b>/${r.stampCard.need}${(c.stamps || 0) >= r.stampCard.need ? ' <span class="schip done">full</span>' : ''}</td><td>${c.stampsEarned || 0}</td><td>${c.stampsUsed || 0}</td>` : ''}</tr>`).join('') || '<tr><td colspan="10">No points or discounts yet.</td></tr>'}</table></div>
       <button class="btn ghost sm mt" onclick="dlRewards()">Download CSV</button>`; }).catch(x => { const el = $('#rwRep'); if (el) el.innerHTML = '<div class="err">' + esc(x.message) + '</div>'; });
-  $('#rf').onchange = $('#rt').onchange = () => { MP.r = { from: $('#rf').value, to: $('#rt').value }; vReports(); };
 }
 /* food stores: today / this week, item sales with cost & profit, end-of-day closing */
 function foodReports(r) {
@@ -13005,7 +13052,7 @@ function vHubReports() {
       <div class="acard rpcard wide"><div class="rch"><h3>${RM[m][0]} ${span === 1 ? 'by hour · ' + esc(fmtD(a)) : 'per day'}</h3>${seg('trend', [['bar', 'Bars'], ['line', 'Line'], ['area', 'Area'], ['table', 'Table']])}</div><div class="rplot" id="rcTrend"></div></div>
       <div class="acard rpcard"><div class="rch"><h3>${RM[m][0]} by time of day</h3>${seg('hour', [['bar', 'Bars'], ['line', 'Line'], ['table', 'Table']])}</div><div class="rplot" id="rcHour"></div><p class="hint">Busiest hours across ${span === 1 ? 'the day' : 'the ' + span + ' days'}. Use it to plan staff and prep.</p></div>
       <div class="acard rpcard"><div class="rch"><h3>Top items · ${m === 'orders' ? 'orders' : m === 'items' || m === 'avg' ? 'quantity sold' : RM[m][0].toLowerCase()}</h3>${seg('top', [['bar', 'Bars'], ['table', 'Table']])}</div><div id="rcTop"></div></div>
-      <div class="acard rpcard wide"><div class="rch"><h3>${RM[m === 'avg' ? 'sales' : m][0]} by <select id="rcD" class="rdim">${[['cat', 'category'], ['pay', 'payment type'], ['ful', 'delivery vs pick-up']].map(([k, l]) => `<option value="${k}" ${dim === k ? 'selected' : ''}>${l}</option>`).join('')}</select></h3>${seg('mix', [['share', 'Share'], ['bar', 'Bars'], ['table', 'Table']])}</div><div id="rcMix"></div></div>
+      <div class="acard rpcard wide"><div class="rch"><h3>${RM[m === 'avg' ? 'sales' : m][0]} by <select id="rcD" class="rdim" aria-label="Group by">${[['cat', 'category'], ['pay', 'payment type'], ['ful', 'delivery vs pick-up']].map(([k, l]) => `<option value="${k}" ${dim === k ? 'selected' : ''}>${l}</option>`).join('')}</select></h3>${seg('mix', [['share', 'Share'], ['bar', 'Bars'], ['table', 'Table']])}</div><div id="rcMix"></div></div>
     </div>
     <details class="acard rold" ${MP.rcOld ? 'open' : ''}><summary><b>Detailed reports, end-of-day closing &amp; downloads</b> <span class="hint">payment types, remittance, item sales table, closing, rewards</span></summary><div id="rcOld"></div></details>`;
   /* data for each chart */
