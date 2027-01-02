@@ -21,8 +21,8 @@ assert APIDEMO in common
 START="\n;initPortal();\n"
 QR=R('vendor_qrcode.js')
 PAGES=[('template.html','/*QR*/\n'+R('strings_customer.js')+'\n'+R('app_body.js'),'index.html','',''),
-       ('portal_template.html',R('finance_ui.js')+'\n'+R('admin_catalog.js')+'\n'+R('admin.js')+'\n'+R('admin_hub.js')+'\n'+R('admin_ux.js')+START,'admin.html','Tara Romblon — Super Admin','SUPER ADMIN'),
-       ('portal_template.html',R('finance_ui.js')+'\n'+R('merchant.js')+'\n'+R('i18n.js')+'\n'+R('onboard_engine.js')+'\n'+R('onboard_stays.js')+'\n'+R('onboard_rentals.js')+'\n'+R('onboard_tours.js')+'\n'+R('onboard_food.js')+'\n'+R('merchant_manage_fil.js')+'\n'+R('merchant_manage.js')+'\n'+R('merchant_apply.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js')+'\n'+R('merchant_hub_tour.js')+START,'merchant.html','Tara Romblon — Merchant','MERCHANT'),
+       ('portal_template.html',R('finance_ui.js')+'\n'+R('components.js')+'\n'+R('admin_catalog.js')+'\n'+R('admin.js')+'\n'+R('admin_hub.js')+'\n'+R('admin_ux.js')+START,'admin.html','Tara Romblon — Super Admin','SUPER ADMIN'),
+       ('portal_template.html',R('finance_ui.js')+'\n'+R('components.js')+'\n'+R('merchant.js')+'\n'+R('i18n.js')+'\n'+R('onboard_engine.js')+'\n'+R('onboard_stays.js')+'\n'+R('onboard_rentals.js')+'\n'+R('onboard_tours.js')+'\n'+R('onboard_food.js')+'\n'+R('merchant_manage_fil.js')+'\n'+R('merchant_manage.js')+'\n'+R('merchant_apply.js')+'\n'+R('merchant_hub.js')+'\n'+R('merchant_hub_rent.js')+'\n'+R('merchant_hub_tour.js')+START,'merchant.html','Tara Romblon — Merchant','MERCHANT'),
        ('portal_template.html',R('rider.js')+START,'rider.html','Tara Romblon — Rider','RIDER')]
 # Live pages carry only what they use (Phase 7 speed):
 #  - the server code (createCore) runs in the browser only in demo mode; live pages keep its two shared values
@@ -53,6 +53,8 @@ for folder,live in (('preview',False),('vercel',True)):
     os.makedirs(o+folder,exist_ok=True)
     for tpl,app,out,title,role in PAGES:
         t=page(tpl,app,title,role,live); open(o+folder+'/'+out,'w').write(t); print(folder,out,len(t))
+# component gallery (Phase 2): preview only, never deployed
+open(o+'preview/components.html','w').write(page('portal_template.html', R('finance_ui.js')+'\n'+R('components.js')+'\n'+R('components_demo.js'), 'Tara Romblon — Components', 'COMPONENTS', False))
 # Vercel project: static pages + api functions + config
 V=o+'vercel/'
 shutil.copytree(srv+'api',V+'api')

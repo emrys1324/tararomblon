@@ -1,6 +1,6 @@
 # Finance dashboards: one ledger, then the redesign
 
-Status: **Phase 1 (data and logic) done**, on branch `draft/finance-ledger`, not deployed. Phases 2 and 3 (components and screens) are planned below.
+Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) done** on branch `draft/finance-components`, not deployed. Phase 3 (screens) is planned below.
 
 ## Phase 1 changelog: data and logic fixes
 
@@ -41,6 +41,45 @@ Status: **Phase 1 (data and logic) done**, on branch `draft/finance-ledger`, not
 - `tests/api_test.js`, on the server. A real payout run: the merchant's "Next payout" equals the recorded payout to the centavo (₱2,248 − ₱1,124 cash − ₱269.76 fee = ₱854.24). Once paid, it leaves "due" and appears in history with its reference.
 - Result: 25 of 25 suites pass.
 
+## Phase 2 changelog: shared components
+
+All in `src/components.js`, in the merchant and admin bundles. They're not yet placed on any screen, so live merchants and admins see no change from this phase. A gallery showing each one with EXAMPLE data is at `out/preview/components.html` (preview build only).
+
+| Component | What it does |
+|---|---|
+| KpiTile | Label, value, one-line context, trend as arrow + % + word (never colour alone). Tiles that don't apply are dropped by the screen. No coloured top borders. Optionally tappable to open its transactions. |
+| AttentionList | "Needs your attention": one line per item with its action. Overdue items use red only for the overdue note. The empty state says what will appear. |
+| ScheduleList | Today in time order: pick-ups, returns, check-ins, inspections. Status chip, tap-to-call, paid or collect-cash, deposit, ID checked, one action each. Empty categories collapse to one line. |
+| PayoutHero | Next payout amount, date and account, status chip (Scheduled, Sent, On hold, Failed), link to its transactions. |
+| PayoutWaterfall | Every deduction, then a total line equal to the payout (from the ledger; checked in code and tests). |
+| DateRangeBar | Today, This week, This month, Last month, This year, Custom. Custom opens with dates filled in, never empty. "vs previous period" toggle; the active range is printed. |
+| ExportMenu | One outlined "Export" button: Summary CSV, Transactions CSV, Remittance CSV, PDF statement. Works by keyboard (arrows, Enter, Escape). |
+| TrendChart | Line per day, previous period dashed, readable axis text at 360 px, a hidden data table for screen readers. |
+| FunnelChart | Requests → confirmed → completed with %, then cancellations, rate and top reasons. |
+| DataTable | Sortable headers (announced to screen readers), pinned total row, money cells that open their transactions, stacked cards under 640 px. |
+| PayoutRunTable | Merchants and riders in one run: select (only payees that are due), select all, running total, Mark paid (reference required), Hold (reason required), View, Export HitPay bulk file, Mark selected paid. Flags payees sharing one payout account and rows with no account. Failed rows tinted. |
+
+**Design rules applied.**
+- Brand tokens: line colour updated to #E3DCCF; the others already matched.
+- Money uses tabular numbers, and deductions show "−₱" in ink.
+- Sunset buttons have ink text, with one primary action per component.
+- Tap targets are 44 px or more, controls are labelled, and focus is visible.
+
+**Tests.**
+- New `tests/components_test.js`, 27 checks at 360 px and 1280 px:
+  - no sideways scroll;
+  - 44 px targets;
+  - no white-on-sunset, no red deductions;
+  - stacked tables;
+  - trend words;
+  - dates never empty;
+  - Export menu keyboard;
+  - breakdown sums;
+  - sorting;
+  - the payout run actions.
+- axe WCAG 2.2 AA on the gallery: 0 violations at both widths. The existing 18 app screens: still 0.
+- Result: 26 of 26 suites pass.
+
 ## Decisions needed from you
 
 1. **Old bookings with the old fee.** Recommended: keep what was charged and label it, as now. The alternative is to apply today's rate to unpaid bookings, but that needs the merchants' agreement.
@@ -51,7 +90,7 @@ Status: **Phase 1 (data and logic) done**, on branch `draft/finance-ledger`, not
 
 | Phase | Scope | Estimate |
 |---|---|---|
-| 2. Components | Design tokens (the brand colours you listed, tabular money, no red for deductions), KpiTile (with trend arrow, % and a word), AttentionList, ScheduleList, PayoutHero, PayoutWaterfall (in use), PayoutRunTable, DateRangeBar (presets, compare, range in the heading), ExportMenu (Summary, Transactions, Remittance, PDF), TrendChart (with a dashed previous period), FunnelChart, DataTable (sortable, pinned total, stacked cards under 640 px) | about 1 working session |
+| 2. Components (done) | Design tokens (the brand colours you listed, tabular money, no red for deductions), KpiTile (with trend arrow, % and a word), AttentionList, ScheduleList, PayoutHero, PayoutWaterfall (in use), PayoutRunTable, DateRangeBar (presets, compare, range in the heading), ExportMenu (Summary, Transactions, Remittance, PDF), TrendChart (with a dashed previous period), FunnelChart, DataTable (sortable, pinned total, stacked cards under 640 px) | about 1 working session |
 | 3A. Merchant Home | "Needs your attention" first; KPI rows per type (vehicle, food, stay); one time-ordered schedule list; units stacked bar; booking requests | about 1 session |
 | 3B. Admin Overview | "Today's run" card; GMV and platform revenue trends; category mix; cancellation rate by merchant (flag > 20%); top merchants; new vs returning | about 1 session |
 | 3C. Earnings & payouts | Finish on top of what's built: payout history PDF statements, account "Verified" badge, changing the account with an OTP and a 24-hour hold | about half a session |
