@@ -229,7 +229,7 @@ function sheetFit(force, later) {
   if (full !== was && window._map) setTimeout(() => { try { window._map.invalidateSize(); } catch (e) { } }, 60);
 }
 window.addEventListener('resize', () => { if ($('#ov') && $('#ov').classList.contains('show')) sheetFit(false, true); });
-function closeSheet(fromBack) {
+function closeSheet(fromBack) { const shw = document.getElementById('sheet'); if (shw) shw.classList.remove('wide');
   const was = sheetOpen();
   $('#ov').classList.remove('show', 'full');
   if (was) { const r = SHEET_RET; SHEET_RET = null; if (r && document.contains(r) && r.offsetParent !== null) try { r.focus({ preventScroll: true }); } catch (e) { } } if (window._map) { try { window._map.remove(); } catch (e) { } window._map = null; }

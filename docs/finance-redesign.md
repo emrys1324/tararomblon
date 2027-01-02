@@ -1,6 +1,6 @@
 # Finance dashboards: one ledger, then the redesign
 
-Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) is live** (build 20270102083050). **Phase 3B (admin Overview) done** on branch `draft/finance-overview`, not deployed.
+Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) is live** (build 20270102083050). **Phase 3B (admin Overview) is live** (build 20270102092927). **Phase 3C (Earnings & payouts) done** on branch `draft/finance-earnings`, not deployed.
 
 ## Phase 1 changelog: data and logic fixes
 
@@ -79,6 +79,52 @@ All in `src/components.js`, in the merchant and admin bundles. They're not yet p
   - the payout run actions.
 - axe WCAG 2.2 AA on the gallery: 0 violations at both widths. The existing 18 app screens: still 0.
 - Result: 26 of 26 suites pass.
+
+## Phase 3C changelog: Earnings & payouts
+
+**Changing the payout account is protected (enforced on the server).**
+1. The Merchant Admin enters the new bank or e-wallet, the account name and the number.
+2. A 6-digit code goes by email to the signed-in Merchant Admin. It expires in 10 minutes, with the same attempt limits as sign-in codes, and the email names the new account (last 4 digits).
+3. Once the code is confirmed, the new account takes effect **24 hours later**. Until then:
+   - the current account stays;
+   - Earnings shows "On hold until [date, time]";
+   - the merchant and the Super Admin are notified, with how to cancel;
+   - the admin cannot pay that merchant, manually or by HitPay.
+4. The change can be cancelled any time before it takes effect.
+- A merchant's first payout account can still be set in Settings or setup. After that, Settings shows the account masked with a "Change account" button. The server refuses a changed account sent any other way.
+- **Verified badge:** an account shows "Verified" once a payout to it goes through. A new account starts as "Not verified yet".
+
+**Payout statements (PDF).** Each payout in the history has a PDF button. It shows:
+- the statement number, date paid, status, account (masked) and reference;
+- the amount paid;
+- how it adds up, with its total;
+- every transaction with its gross, discount, fee, cash collected and payout, plus a total;
+- the operator's registered details from Super Admin → Business & legal details.
+
+"Save as PDF or print" prints only the statement. A sample is in `EXAMPLE-payout-statement.pdf`, made with demo data.
+
+**Earnings screen.**
+- The shared PayoutHero, with Scheduled or On hold.
+- An Export menu: Transactions CSV (this week), Due now CSV, latest statement PDF.
+- "Earned this week" opens its transactions.
+- Payout history is the shared sortable table, becoming cards on phones.
+- The account card shows the verified state, or the pending change with Cancel.
+
+**Privacy fix.** The payout notification and email to the merchant showed the full account number ("sent to BPI 1234-5678-90"). They now show only the last 4 digits. Masked numbers use digits only, so "1234-5678-90" shows as "••7890", not "••8-90".
+
+**Tests.**
+- `tests/api_test.js`: a changed account via Settings is refused; the same account can't be re-entered; the code goes to the Merchant Admin and names the account; a wrong code is refused; 24 hours exactly; payouts refused on hold; the change email; cancel; takeover after 24 hours (not verified); verified after a payout; the statement adds up; another business's statement is refused. 913 checks.
+- New `tests/earnings_test.js` in the browser:
+  - the next payout on screen within 2 s;
+  - no full account number anywhere;
+  - Verified;
+  - the statement's lines and transactions both equal the amount paid;
+  - Save as PDF prints only the statement;
+  - the change flow with a wrong code, then the right one, then On hold, the admin blocked, Cancel;
+  - Settings masked.
+- axe WCAG 2.2 AA on Earnings, the code sheet, the on-hold state and the statement, at 360 and 1280 px: 0 violations.
+- Also: the reconciliation test follows the new hero. The legal test closes the customer tab before the admin saves, fixing the last flaky run.
+- Result: 29 of 29 suites pass.
 
 ## Phase 3B changelog: admin Overview
 

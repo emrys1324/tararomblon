@@ -2196,3 +2196,16 @@ body.cgal{background:var(--sand);margin:0}.cg{max-width:1200px;margin:0 auto;pad
 .hsec2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}.hsec2 h2{margin:0}.hsec2 .seg{width:auto;flex:none}.dt td{vertical-align:middle}
 @media(max-width:640px){.dt td{align-items:center}}
 .ronr-b{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;min-height:44px;cursor:pointer;color:var(--ink);font:inherit}.ronr-b>span{flex:1;min-width:0;display:flex;flex-direction:column}.ronr .ofcall{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+
+/* Earnings (Phase 3C): pending account change, the payout statement */
+.finpend{display:grid;gap:4px;margin:10px 0 0;padding:12px;border-radius:12px;background:var(--sunset-100);color:var(--ink)}.finpend span{color:var(--ink)}.finpend .btn{justify-self:start;margin-top:6px}
+.stmt-wrap{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;overflow-x:auto;margin-top:10px}
+.stmt{font:14px/1.45 'Source Sans 3',system-ui,sans-serif;color:var(--ink);max-width:760px}.stmt h1{font:700 22px 'Libre Baskerville',Georgia,serif;margin:2px 0;color:var(--navy-700)}.stmt h2{font-size:15px;margin:16px 0 6px}
+.stmt-brand{font-weight:700;color:var(--navy-700);margin:0}.stmt-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;border-bottom:2px solid var(--navy-700);padding-bottom:10px}
+.stmt-meta{display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:4px 16px;margin:0}.stmt-meta dt{font-size:12px;color:var(--muted);font-weight:700}.stmt-meta dd{margin:0}
+.stmt-amt{font-size:26px;font-weight:700;margin:0;font-variant-numeric:tabular-nums}.stmt-t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.stmt-t td,.stmt-t th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+.stmt-t .num{text-align:right;white-space:nowrap}.stmt-t .tot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}.stmt-rows{font-size:12.5px}.stmt-note{color:var(--danger-600);font-weight:700}.stmt-f{margin-top:18px;border-top:1px solid var(--line);padding-top:8px;font-size:12px;color:var(--muted)}
+#stmtPrint{display:none}
+@media print{body.printstmt>*:not(#stmtPrint){display:none!important}body.printstmt #stmtPrint{display:block!important}body.printstmt{background:#fff}.stmt{max-width:none}@page{margin:14mm}}
+@media(min-width:900px){#sheet.wide{max-width:880px}}
+@media print{body.printstmt #stmtPrint{position:static!important}.stmt .stmt-s{margin:0;padding:0}}

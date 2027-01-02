@@ -2988,5 +2988,28 @@ const ph = d => new Date(Date.now() + 8 * 3600e3 + d * 864e5).toISOString().slic
       assert(!L2.due.rows.length && L2.payouts.some(p => p.id === po.payout.id && p.reference === 'TEST-REF-' + bz && Math.abs(p.net - po.payout.net) < 0.01), bz + ': once paid it leaves "due now" and shows in payout history with its reference');
       checked++; }
     assert(checked > 0, 'reconciled ' + checked + ' business' + (checked === 1 ? '' : 'es') + ' with money due'); }
+  console.log('Payout account: a change needs the emailed code and waits 24 hours; payouts are held meanwhile');
+  { const mgr = DB.staff.map(x => x.data).find(x => x.role === 'manager' && x.active !== false && x.bizId && x.bizId !== 'test-merchant'), bz = mgr.bizId, tk = await staffLogin(mgr.email, 'merchant'), party = 'biz:' + bz;
+    const kv = () => DB.kv.find(k => k.key === 'payees'), setPay = v => { const r = kv(); if (r) r.value = v; else DB.kv.push({ key: 'payees', value: v }); };
+    const P0 = JSON.parse(JSON.stringify((kv() || { value: {} }).value)); const base = Object.assign({}, P0); base[party] = { accountName: 'EXAMPLE Owner', bank: 'GCash', accountNo: '09170000001', updated: new Date().toISOString() }; setPay(base);
+    await fails('mSaveStore', { token: tk, fields: { name: DB.kv.find(k => k.key === 'catalog').value.businesses.find(z => z.id === bz).name, bank: { accountName: 'Someone Else', bank: 'GCash', accountNo: '09999999999' } } }, /Change account/);
+    await fails('mPayoutChange', { token: tk, step: 'start', bank: { accountName: 'EXAMPLE Owner', bank: 'GCash', accountNo: '09170000001' } }, /already your payout account/);
+    const st = await ok('mPayoutChange', { token: tk, step: 'start', bank: { accountName: 'EXAMPLE Owner', bank: 'Maya', accountNo: '09180000002' } });
+    assert(/•••/.test(st.sentTo) && /payout account change code/.test(MAILS[MAILS.length - 1].subject) && MAILS[MAILS.length - 1].to[0] === mgr.email && /Maya ending 0002/.test(MAILS[MAILS.length - 1].html || MAILS[MAILS.length - 1].text || ''), 'the code goes by email to the signed-in Merchant Admin, naming the new account');
+    await fails('mPayoutChange', { token: tk, step: 'confirm', code: '000000' }, /incorrect/);
+    const cf = await ok('mPayoutChange', { token: tk, step: 'confirm', code: lastCode(mgr.email) }), hrs = (Date.parse(cf.account.pending.effectiveAt) - Date.now()) / 36e5;
+    assert(cf.account.pending.masked === '••0002' && hrs > 23.9 && hrs <= 24 && cf.account.masked === '••0001', 'once confirmed, the new account waits 24 hours and the old one stays until then (' + hrs.toFixed(2) + ' h)');
+    await fails('adminPayout', { token: admin, party, refs: [], adjustment: 100, method: 'GCash', reference: 'TEST-HOLD' }, /on hold/);
+    assert(MAILS.some(m => /Payout account change for/.test(m.subject)), 'the merchant is emailed about the change, with how to cancel it');
+    const cn = await ok('mPayoutChange', { token: tk, step: 'cancel' }); assert(!cn.account.pending, 'the change can be cancelled before it takes effect');
+    await ok('mPayoutChange', { token: tk, step: 'start', bank: { accountName: 'EXAMPLE Owner', bank: 'Maya', accountNo: '09180000002' } }); await ok('mPayoutChange', { token: tk, step: 'confirm', code: lastCode(mgr.email) });
+    kv().value[party].pending.effectiveAt = new Date(Date.now() - 6e4).toISOString();   /* 24 hours later */
+    const L1 = await ok('mLedger', { token: tk });
+    assert(L1.account.masked === '••0002' && L1.account.method === 'Maya' && !L1.account.pending && !L1.account.verified && L1.account.changedAt, 'after 24 hours the new account takes over, not verified yet');
+    const po = await ok('adminPayout', { token: admin, party, refs: [], adjustment: 100, adjustmentNote: 'EXAMPLE test payout', method: 'Maya', reference: 'TEST-VERIFY' });
+    const L2 = await ok('mLedger', { token: tk }); assert(L2.account.verified && L2.payouts.some(p => p.id === po.payout.id), 'a payout that goes through marks the account verified');
+    const S = await ok('mStatement', { token: tk, id: po.payout.id }); assert(S.payout.net === 100 && S.payout.account.masked === '••0002' && Math.abs(S.waterfall.total + S.payout.adjustment - S.payout.net) < 0.01 && S.business.name, 'the statement shows the account (masked), and its lines add up to the amount paid');
+    await fails('mStatement', { token: tk, id: 'PO-NOT-MINE' }, /not found/);
+    setPay(P0); }
   console.log('\nALL PASSED · ' + calls + ' simulated network calls · ' + MAILS.length + ' emails');
 })().catch(e => { console.error('\nFAILED:', e.stack || e); process.exit(1); });

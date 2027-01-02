@@ -290,27 +290,59 @@ function vReviews() {
 
 /* ---------- Earnings & payouts ---------- */
 async function vEarnings() {
-  /* one ledger (server, the same one the admin pays from): what is due now, how it adds up, this week, history */
+  /* one ledger (server, the same one the admin pays from): next payout, how it adds up, this week, history with statements, the account */
   $('#hubAct').innerHTML = '';
   $('#pbody').innerHTML = '<div class="acard finhero"><p class="meta">Loading your payout…</p></div>';
   const wk0 = Pricing.phDate(new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString());
   let L; try { L = await api('mLedger', { token: MP.token, from: wk0 }); } catch (x) { $('#pbody').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
-  window._finDue = { rows: L.due.rows, title: 'Due in your next payout' };
-  const due = L.due.sum, wf = L.due.waterfall, acc = L.account, accTxt = acc.masked ? `${esc(acc.method || 'Account')} ${esc(acc.masked)}${acc.name ? ' (' + esc(acc.name) + ')' : ''}` : '';
-  const runDay = FIN.day(L.today), week = Ledger.sum(L.rows), weekDue = L.rows.filter(r => r.due).length, weekN = week.n;
-  const hero = due.n ? `<span class="fineyebrow">Next payout</span><b class="finbig">${esc(FIN.m(wf.total))}</b>
-      <p>${wf.total >= 0 ? `Scheduled in the payout run on <b>${esc(runDay)}</b>${accTxt ? ' to ' + accTxt : ''}` : `You owe ${esc(peso(-wf.total))} in fees on cash bookings. It is taken from your next payout.`}</p>
-      <div class="finstat"><span class="finchip sched">Scheduled</span><button class="link" type="button" data-finkey="payout">${due.n} transaction${due.n === 1 ? '' : 's'}</button></div>`
-    : `<span class="fineyebrow">Next payout</span><b class="finbig">${esc(peso(0))}</b><p>${L.nextEligible ? `Nothing is due yet. Your next bookings become due on <b>${esc(FIN.day(L.nextEligible))}</b>, the day after check-in, pick-up or completion.` : 'Nothing is due yet. Payouts start the day after a check-in, pick-up or completed order.'}</p>`;
+  MP.ledger = L; window._finDue = { rows: L.due.rows, title: 'Due in your next payout' }; window._finWeek = { rows: L.rows, title: 'Since ' + FIN.day(wk0) };
+  const due = L.due.sum, wf = L.due.waterfall, acc = L.account, accTxt = a => a && a.masked ? `${esc(a.method || 'Account')} ${esc(a.masked)}${a.name ? ' (' + esc(a.name) + ')' : ''}` : '';
+  const runDay = FIN.day(L.today), week = Ledger.sum(L.rows), weekDue = L.rows.filter(r => r.due).length, weekN = week.n, hold = acc.pending;
+  const hero = !due.n ? UI.PayoutHero({ amount: 0, status: hold ? 'On hold' : 'Scheduled', n: null, line: L.nextEligible ? `Nothing is due yet. Your next bookings become due on <b>${esc(FIN.day(L.nextEligible))}</b>, the day after check-in, pick-up or completion.` : 'Nothing is due yet. Payouts start the day after a check-in, pick-up or completed order.' })
+    : UI.PayoutHero({ amount: wf.total, status: hold ? 'On hold' : 'Scheduled', n: due.n, line: hold ? `On hold until <b>${esc(FIN.when(hold.effectiveAt))}</b>, when your new account ${accTxt(hold)} takes effect. It is then paid in the next payout run.`
+      : wf.total >= 0 ? `Scheduled in the payout run on <b>${esc(runDay)}</b>${acc.masked ? ' to ' + accTxt(acc) : ''}.${acc.masked ? '' : ' <b>Add a payout account</b> so we can pay you.'}` : `You owe ${esc(peso(-wf.total))} in fees on cash bookings. It is taken from your next payout.` });
   const rule = L.feeLabel, ruleTxt = rule.parts && rule.parts.length > 1 ? rule.parts.map(p => `${esc(p.text)} (${p.n})`).join(' · ') : esc(rule.text || L.feeCurrent);
+  MP.payHist = MP.payHist || { sort: { key: 'at', dir: 'desc' } };
+  Object.assign(MP.payHist, { empty: '', cols: [{ key: 'at', label: 'Date paid', fmt: v => esc(FIN.day(Pricing.phDate(v))) }, { key: 'period', label: 'Period', sort: false }, { key: 'n', label: 'Transactions', num: true }, { key: 'gross', label: 'Gross', num: true, fmt: v => esc(peso(v)) }, { key: 'fees', label: 'Fees', num: true, fmt: v => esc(FIN.m(-v)) },
+      { key: 'net', label: 'Net', num: true, fmt: v => '<b>' + esc(FIN.m(v)) + '</b>' }, { key: 'ref', label: 'Reference', sort: false }, { key: 'status', label: 'Status', fmt: v => `<span class="finchip ${v === 'Failed' ? 'bad' : 'ok'}">${esc(v)}</span>` },
+      { key: 'id', label: 'Statement', sort: false, fmt: v => `<button type="button" class="btn ghost sm" data-stmt="${esc(v)}" aria-label="PDF statement ${esc(v)}">${ic('doc', 15)} PDF</button>` }],
+    rows: L.payouts.map(p => Object.assign({}, p, { period: FIN.range(p.from, p.to), ref: p.reference || p.method || '—' })) });
+  $('#hubAct').innerHTML = UI.ExportMenu([{ key: 'tx', label: 'Transactions CSV (this week)' }, { key: 'due', label: 'Due now CSV' }].concat(L.payouts.length ? [{ key: 'pdf', label: 'Latest payout statement (PDF)' }] : []), 'earnExp');
   $('#pbody').innerHTML = `<div class="fingrid">
-    <section class="acard finhero" aria-labelledby="finH">${hero}</section>
-    <section class="acard" aria-labelledby="finAdd"><h3 id="finAdd">How it adds up</h3><p class="hint">Platform fee: ${ruleTxt}${rule.parts && rule.parts.some(p => p.text !== L.feeCurrent) ? ` · current rule: ${esc(L.feeCurrent)}` : ''}</p>${due.n ? FIN.waterfall(wf) : '<p class="meta">Nothing is due yet.</p>'}</section>
-    <p class="finline">${esc(peso(week.merchantNet))} earned since ${esc(FIN.day(wk0))} · ${weekN} ${weekN === 1 ? 'booking or order' : 'bookings and orders'}${weekN ? ` · ${weekDue === weekN ? 'all in the next payout' : weekDue ? weekDue + ' in the next payout, the rest once they are due' : 'in a later payout, once they are due'}` : ''}</p>
-    <section class="acard"><h3>Payout history</h3>${L.payouts.length ? `<div class="tscroll"><table class="btable fintable"><thead><tr><th>Date</th><th>Period</th><th>Transactions</th><th class="num">Gross</th><th class="num">Fees</th><th class="num">Net</th><th>Reference</th><th>Status</th></tr></thead><tbody>${L.payouts.map(p => `<tr><td>${esc(FIN.day(Pricing.phDate(p.at)))}</td><td>${esc(FIN.range(p.from, p.to))}</td><td>${p.n}</td><td class="num">${esc(peso(p.gross))}</td><td class="num">${esc(FIN.m(-p.fees))}</td><td class="num"><b>${esc(FIN.m(p.net))}</b></td><td>${esc(p.reference || p.method || '—')}</td><td><span class="finchip ${p.status === 'Failed' ? 'bad' : 'ok'}">${esc(p.status)}</span></td></tr>`).join('')}</tbody></table></div>`
-      : `<p class="meta">No payouts yet.${due.n && wf.total > 0 ? ` Your first payout of ${esc(peso(wf.total))} is scheduled for ${esc(runDay)}${accTxt ? ' to ' + accTxt : ''}.` : ''}</p>`}</section>
-    <section class="acard"><h3>Payout account</h3>${acc.masked ? `<p><b>${accTxt}</b>${acc.verified ? ' <span class="finchip ok">Verified</span>' : ''}</p>` : '<p class="meta">Not set up yet. Add it so Tara Romblon can pay you.</p>'}<button class="btn ghost sm" onclick="MP.tab='settings';MP.sset='payments';render()">Change account</button></section>
+    ${hero}
+    <section class="acard" aria-labelledby="finAdd"><h3 id="finAdd">How it adds up</h3><p class="hint">Platform fee: ${ruleTxt}${rule.parts && rule.parts.some(p => p.text !== L.feeCurrent) ? ` · current rule: ${esc(L.feeCurrent)}` : ''}</p>${due.n ? FIN.waterfall(wf) : '<p class="meta">Nothing is due yet. Each line will show here with the total once bookings are due.</p>'}</section>
+    <p class="finline"><button type="button" class="link" data-finkey="merchantNet" data-finrows="_finWeek" data-fintitle="Earned this week">${esc(peso(week.merchantNet))} earned</button> since ${esc(FIN.day(wk0))} · ${weekN} ${weekN === 1 ? 'booking or order' : 'bookings and orders'}${weekN ? ` · ${weekDue === weekN ? 'all in the next payout' : weekDue ? weekDue + ' in the next payout, the rest once they are due' : 'in a later payout, once they are due'}` : ''}</p>
+    <section class="acard" aria-labelledby="finHist"><h3 id="finHist">Payout history</h3>${L.payouts.length ? UI.DataTable(MP.payHist, 'payHist') : `<p class="meta">No payouts yet.${due.n && wf.total > 0 ? ` Your first payout of ${esc(peso(wf.total))} is scheduled for ${esc(runDay)}${acc.masked ? ' to ' + accTxt(acc) : ''}.` : ' Each payout will show here with its statement.'}</p>`}</section>
+    <section class="acard" aria-labelledby="finAcc"><h3 id="finAcc">Payout account</h3>${acc.masked ? `<p><b>${accTxt(acc)}</b> ${acc.verified ? '<span class="finchip ok">Verified</span>' : '<span class="finchip sched">Not verified yet</span>'}</p><p class="hint">${acc.verified ? 'A payout to this account went through on ' + esc(FIN.day(Pricing.phDate(acc.verifiedAt))) + '.' : 'Verified once the first payout to it goes through.'}</p>` : '<p class="meta">Not set up yet. Add it so Tara Romblon can pay you.</p>'}
+      ${hold ? `<div class="finpend" role="status"><b>Changing to ${accTxt(hold)}</b><span>Takes effect ${esc(FIN.when(hold.effectiveAt))}. Payouts wait until then. Not you? Cancel and contact us.</span><button type="button" class="btn ghost sm" id="payCancel">Cancel change</button></div>`
+        : `<button type="button" class="btn ghost sm" id="payChange">${acc.masked ? 'Change account' : 'Add payout account'}</button>`}</section>
   </div>`;
+  UI.wireDataTable('payHist', MP.payHist, () => vEarnings());
+  const stmt = async id => { try { FIN.statement(await api('mStatement', { token: MP.token, id })); } catch (x) { toast(x.message); } };
+  document.querySelectorAll('[data-stmt]').forEach(b => b.onclick = () => stmt(b.dataset.stmt));
+  UI.wireExportMenu('earnExp', k => { if (k === 'pdf') return stmt(L.payouts[0].id); const rows = k === 'due' ? L.due.rows : L.rows;
+    downloadCSV((k === 'due' ? 'due-now-' : 'transactions-') + L.today + '.csv', [Ledger.CSV_HEAD, ...rows.map(r => Ledger.csvRow(r, bizName(MP.me.bizId)))]); });
+  if ($('#payChange')) $('#payChange').onclick = () => acc.masked ? payChangeSheet() : (MP.tab = 'settings', MP.sset = 'payments', MP.hset = 'payments', render());
+  if ($('#payCancel')) $('#payCancel').onclick = async () => { if (!confirm('Cancel the payout account change? Payouts continue to ' + (acc.method + ' ' + acc.masked) + '.')) return; try { await api('mPayoutChange', { token: MP.token, step: 'cancel' }); toast('Change cancelled'); vEarnings(); } catch (x) { toast(x.message); } };
+}
+/* change the payout account: the new details, then the code we email, then 24 hours before it takes effect */
+function payChangeSheet() {
+  const M = ['GCash', 'Maya', 'BDO', 'BPI', 'Landbank', 'Metrobank', 'PNB', 'Security Bank', 'UnionBank', 'RCBC', 'China Bank'];
+  openSheet(`<div class="sbody"><h2>Change payout account</h2><p class="hint">For your security we email a code to you, and the new account takes effect 24 hours after you confirm. Payouts wait until then.</p>
+    <div class="field"><label for="pcBank">Bank or e-wallet</label><input id="pcBank" list="pcBanks" autocomplete="off" maxlength="80"><datalist id="pcBanks">${M.map(x => `<option value="${x}">`).join('')}</datalist></div>
+    <div class="field"><label for="pcName">Account name</label><input id="pcName" autocomplete="name" maxlength="120"></div>
+    <div class="field"><label for="pcNo">Account or mobile number</label><input id="pcNo" inputmode="numeric" autocomplete="off" maxlength="40"></div>
+    <div class="err" id="pcErr" role="alert"></div><div class="rowbtns mt"><button class="btn ghost" onclick="closeSheet()">Cancel</button><button class="btn" id="pcGo">Send code</button></div></div>`);
+  $('#pcGo').onclick = async () => { const bank = { bank: $('#pcBank').value.trim(), accountName: $('#pcName').value.trim(), accountNo: $('#pcNo').value.trim() };
+    if (!bank.bank || !bank.accountName || !bank.accountNo) return ($('#pcErr').textContent = 'Enter the bank or e-wallet, the account name and the number.');
+    loading(true); let r; try { r = await api('mPayoutChange', { token: MP.token, step: 'start', bank }); } catch (x) { loading(false); return ($('#pcErr').textContent = x.message); } loading(false);
+    const last4 = bank.accountNo.replace(/[^0-9A-Za-z]/g, '').slice(-4);
+    openSheet(`<div class="sbody"><h2>Enter the code</h2><p>We sent a 6-digit code to <b>${esc(r.sentTo)}</b> to confirm payouts to <b>${esc(bank.bank)} ••${esc(last4)}</b>.</p>${r.demoCode ? `<p class="hint">Demo mode: the code is ${esc(r.demoCode)}.</p>` : ''}
+      <div class="field"><label for="pcCode">Code</label><input id="pcCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div><div class="err" id="pcErr2" role="alert"></div>
+      <div class="rowbtns mt"><button class="btn ghost" id="pcBack">Back</button><button class="btn" id="pcOk">Confirm change</button></div></div>`, { replace: true });
+    setTimeout(() => $('#pcCode') && $('#pcCode').focus(), 60); $('#pcBack').onclick = () => payChangeSheet();
+    $('#pcOk').onclick = async () => { const c = $('#pcCode').value.trim(); if (!/^\d{6}$/.test(c)) return ($('#pcErr2').textContent = 'Enter the 6-digit code.');
+      loading(true); try { const x = await api('mPayoutChange', { token: MP.token, step: 'confirm', code: c }); loading(false); closeSheet(); toast('New account takes effect ' + FIN.when(x.account.pending.effectiveAt)); vEarnings(); } catch (x) { loading(false); $('#pcErr2').textContent = x.message; } }; };
 }
 
 /* ---------- Staff & roles ---------- */

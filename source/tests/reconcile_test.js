@@ -20,8 +20,8 @@ const num = t => { const s = String(t || '').replace(/[^\d.−-]/g, ''); return 
     const L = await m.evaluate(async () => await api('mLedger', { token: MP.token }));
     ok(L.due.waterfall.ok && Math.abs(L.due.waterfall.check - L.due.waterfall.total) < 0.01, 'the payout breakdown sums to the payout: ' + L.due.waterfall.lines.map(l => l.label + ' ' + l.amount).join(' + ') + ' = ' + L.due.waterfall.total);
     const rowsSum = Math.round(L.due.rows.reduce((t, r) => t + r.payout, 0) * 100) / 100; ok(Math.abs(rowsSum - L.due.waterfall.total) < 0.01, 'the transactions behind it add up to it (' + L.due.rows.length + ' rows, ' + rowsSum + ')');
-    await m.evaluate(() => { MP.tab = 'earnings'; render(); }); await m.waitForFunction(() => !!document.querySelector('.finhero .finbig'), null, { timeout: 8000 });
-    const hero = num(await m.innerText('.finhero .finbig'));
+    await m.evaluate(() => { MP.tab = 'earnings'; render(); }); await m.waitForFunction(() => !!document.querySelector('.ph .ph-amt'), null, { timeout: 8000 });
+    const hero = num(await m.innerText('.ph .ph-amt'));
     ok(Math.abs(hero - L.due.waterfall.total) < 0.01, 'Earnings shows it: ' + hero);
     await m.evaluate(() => { MP.tab = 'reports'; render(); }); await m.waitForFunction(() => { const e = document.getElementById('repDue'); return e && /\d/.test(e.textContent); }, null, { timeout: 8000 });
     const rep = num(await m.evaluate(() => document.getElementById('repDue').textContent));   /* food stores keep it inside the Detailed reports section */

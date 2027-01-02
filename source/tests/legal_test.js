@@ -8,7 +8,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), errs = [], google = [];
   ctx.on('request', r => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) google.push(r.url()); });
   await ctx.addInitScript(() => { try { localStorage.setItem('tr_welcomed', '1'); localStorage.setItem('tr_ga', 'no'); } catch (e) { } });
-  const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
+  let p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
   await p.goto(P + 'index.html'); await p.waitForTimeout(1500);
 
   console.log('Legal pages');
@@ -46,6 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
     await s.close(); }
 
   console.log('Super Admin: business & legal details');
+  const pUrl = p.url(); await p.close();   /* an open customer tab could save its older copy of the demo data over the admin's change */
   const a = await ctx.newPage(); a.on('pageerror', e => errs.push('admin: ' + e.message)); await a.goto(P + 'admin.html'); await a.waitForTimeout(1000);
   await a.waitForSelector('#lgE'); await a.fill('#lgE', 'admin1@mjv.demo'); await a.click('#lgBtn'); await a.waitForSelector('#lgV'); await a.click('#lgV'); await a.waitForTimeout(2500);
   await a.evaluate(() => { AD.sset = 'setup'; vSettings(); }); await a.waitForTimeout(1000);
@@ -60,7 +61,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   ok(saved.entity === 'Example Holdings OPC' && saved.regNo === 'EXAMPLE-0000' && saved.dpoEmail === 'dpo@example.com', 'saved (demo data)');
   /* the admin tab saved to this browser's storage; wait until the customer tab can read it (tabs sync storage in the background) */
   await p.waitForFunction(() => { try { return ((JSON.parse(localStorage.getItem('tr9_demo')).kv.catalog.settings || {}).legal || {}).entity === 'Example Holdings OPC'; } catch (e) { return false; } }, null, { timeout: 10000 }).catch(() => {});
-  await p.reload(); await p.waitForFunction(() => /Example Holdings OPC/.test((document.querySelector('footer .fown') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(pUrl); await p.waitForFunction(() => /Example Holdings OPC/.test((document.querySelector('footer .fown') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
   const f2 = await p.innerText('footer .fown');
   ok(/Example Holdings OPC \(One Person Corporation\)/.test(f2) && /EXAMPLE-0000/.test(f2) && /San Agustin/.test(f2), 'the footer shows the registered details: ' + f2.replace(/\s+/g, ' ').slice(0, 140));
   await p.evaluate(() => { location.hash = '#privacy'; }); await p.waitForFunction(() => /Example Holdings OPC/.test((document.getElementById('legal_privacy') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});

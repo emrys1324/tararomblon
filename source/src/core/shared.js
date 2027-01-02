@@ -100,8 +100,13 @@
     } catch (x) { console.error('invite', x.message); return false; }
   }
   function modUrl(m) { return (env.urls && env.urls[m]) || (env.siteUrl ? env.siteUrl.replace(/\/+$/, '') + '/' + m : '/' + m); }
-  async function payees() { return (await env.db.kvGet('payees')) || {}; }
-  async function savePayee(party, bank) { var p = await payees(); p[party] = Object.assign(cleanBank(bank), { updated: now() }); await env.db.kvPut('payees', p); return p[party]; }
+  /* payout accounts. A confirmed change waits 24 hours (pending.effectiveAt), then replaces the account the next time anything reads it. */
+  async function payees() { var p = (await env.db.kvGet('payees')) || {}, t = now(), ch = false;
+    Object.keys(p).forEach(function (k) { var x = p[k], n = x && x.pending; if (n && n.confirmedAt && n.effectiveAt <= t) { p[k] = Object.assign({}, n.bank, { updated: t, changedAt: n.effectiveAt, previous: { bank: x.bank, last4: String(x.accountNo || '').slice(-4) }, hitpay: undefined }); ch = true; } });
+    if (ch) await env.db.kvPut('payees', p); return p; }
+  function payHold(pay) { var n = pay && pay.pending; return n && n.confirmedAt && n.effectiveAt > now() ? n : null; }   /* a change is waiting: payouts are on hold */
+  async function savePayee(party, bank) { var p = await payees(), old = p[party] || {}, b = cleanBank(bank), same = old.accountNo && old.accountNo === b.accountNo && old.bank === b.bank;
+    p[party] = Object.assign(b, { updated: now() }, same && old.verifiedAt ? { verifiedAt: old.verifiedAt } : {}, old.pending ? { pending: old.pending } : {}, same && old.hitpay ? { hitpay: old.hitpay } : {}); await env.db.kvPut('payees', p); return p[party]; }
   function slug(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
   var PRIVACY_V = '2026-12';   /* version of the Privacy Notice users agree to */
   function pubCust(c) { return { consent: c.consent || null, email: c.email, name: c.name || '', phone: c.phone || '', address: c.address || '', birthday: c.birthday || '', created: c.created, verify: c.verify || { status: 'unverified' }, hasPassword: !!c.pw, google: c.signup === 'google', gcash: c.gcash || null, addresses: c.addresses || [], notify: { emails: !(c.notify && c.notify.emails === false) } }; }
@@ -167,7 +172,8 @@
     var c = String(Math.floor(100000 + Math.random() * 900000));
     await env.cache.put('otp_' + key, c, 600); await env.cache.put('otpn_' + key, String(n + 1), 900); await env.cache.remove('otpt_' + key);
     var app = (cat && cat.business && cat.business.name) || 'Tara Romblon';
-    if (purpose === 'reset') await env.mail(email, 'Your ' + app + ' password reset code: ' + c, 'Use this code to set a new password: ' + c + '. It expires in 10 minutes. If you did not ask to reset your password, ignore this email.');
+    if (purpose && purpose.payout) await env.mail(email, 'Your payout account change code: ' + c, 'Someone signed in as you asked to send future payouts for ' + purpose.payout + ' to ' + purpose.to + '. Your code is ' + c + '. It expires in 10 minutes.\n\nIf this was not you, do not share the code. Change your password and contact ' + app + ' right away.');
+    else if (purpose === 'reset') await env.mail(email, 'Your ' + app + ' password reset code: ' + c, 'Use this code to set a new password: ' + c + '. It expires in 10 minutes. If you did not ask to reset your password, ignore this email.');
     else await env.mail(email, 'Your ' + app + ' sign-in code: ' + c, 'Your sign-in code is ' + c + '. It expires in 10 minutes. If you did not request this, ignore this email.');
     return env.demo ? { demoCode: c } : {};
   }
