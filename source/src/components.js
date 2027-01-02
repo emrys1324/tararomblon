@@ -10,9 +10,9 @@ const uiAttrs = o => Object.entries(o || {}).map(([k, v]) => ` ${k}="${esc(Strin
 /* ---- KpiTile: label, value, one-line context, trend vs the previous period (arrow + % + word, never colour alone) ---- */
 UI.trend = (cur, prev, word) => {
   if (prev == null || !isFinite(prev)) return null;
-  if (!prev) return cur ? { dir: 'up', pct: null, text: 'new' + (word ? ' ' + word : '') } : { dir: 'flat', pct: 0, text: 'same as ' + (word || 'before') };
+  if (!prev) return cur ? { dir: 'up', pct: null, text: 'up from none' + (word ? ' ' + word.replace(/^vs /, 'in the ') : '') } : { dir: 'flat', pct: 0, text: 'no change' + (word ? ' ' + word : '') };
   const pct = Math.round((cur - prev) / Math.abs(prev) * 100);
-  return { dir: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat', pct, text: (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '% ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : 'same') + (word ? ' ' + word : '') };
+  return { dir: pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat', pct, text: (pct ? (pct > 0 ? '+' : '−') + Math.abs(pct) + '% ' + (pct > 0 ? 'up' : 'down') : 'no change') + (word ? ' ' + word : '') };
 };
 UI.KpiTile = t => {
   const tr = t.trend, arrow = tr ? (tr.dir === 'up' ? '▲' : tr.dir === 'down' ? '▼' : '■') : '';
@@ -33,9 +33,9 @@ UI.ScheduleList = (items, o) => {
   o = o || {}; const chip = s => `<span class="sl-chip ${String(s).toLowerCase().replace(/[^a-z]+/g, '-')}">${esc(s)}</span>`;
   if (!items.length) return `<p class="sl-none">${esc(o.empty || 'Nothing scheduled today.')}</p>`;
   return `<ol class="sl" aria-label="${esc(o.label || "Today's schedule")}">${items.map(it => `<li class="sl-i"><time class="sl-time">${esc(it.time)}</time>
-    <div class="sl-main"><div class="sl-top"><b>${esc(it.title)}</b>${chip(it.status)}</div>
+    <div class="sl-main"><div class="sl-top">${it.detail ? `<button type="button" class="link sl-title" data-det="${esc(it.detail)}">${esc(it.title)}</button>` : `<b>${esc(it.title)}</b>`}${chip(it.status)}</div>
       <div class="sl-who">${esc(it.who || '')}${it.phone ? ` <a class="sl-call" href="tel:${esc(it.phone)}" aria-label="${esc(it.phone)}, call ${esc(it.who || '')}">${ic('phone', 15)} ${esc(it.phone)}</a>` : ''}</div>
-      <div class="sl-facts">${it.pay ? `<span class="${/collect/i.test(it.pay) ? 'collect' : 'paid'}">${esc(it.pay)}</span>` : ''}${it.deposit ? `<span>Deposit ${esc(it.deposit)}</span>` : ''}${it.idOk != null ? `<span>${it.idOk ? 'ID ✓' : 'ID not checked'}</span>` : ''}</div></div>
+      <div class="sl-facts">${it.pay ? `<span class="${/collect/i.test(it.pay) ? 'collect' : 'paid'}">${esc(it.pay)}</span>` : ''}${it.deposit ? `<span>Deposit ${esc(it.deposit)}</span>` : ''}${it.idOk != null ? `<span>${it.idOk ? 'ID on file ✓' : 'No ID on file'}</span>` : ''}</div>${it.extra || ''}</div>
     ${it.primary ? `<button type="button" class="btn ${it.primary.main ? '' : 'ghost'} sm sl-a"${uiAttrs(it.primary.attrs)}>${esc(it.primary.label)}</button>` : ''}</li>`).join('')}</ol>${(o.collapsed || []).length ? `<p class="sl-none">${o.collapsed.map(esc).join(' · ')}</p>` : ''}`;
 };
 
@@ -161,3 +161,8 @@ UI.wirePayoutRunTable = (id, run, onAction, redraw) => {
   el.querySelectorAll('[data-prbulk]').forEach(b => b.onclick = () => { const ids = run.rows.filter(r => r.selected).map(r => r.id); if (!ids.length) return;
     if (b.dataset.prbulk === 'paid') ask('Mark ' + ids.length + ' paid', 'Reference no. (HitPay bulk batch or bank)', 'e.g. HP-BATCH-0102', v => onAction('paid', ids, v)); else onAction('hitpay', ids); });
 };
+
+/* ---- StackBar: one bar split into parts (units right now), numbers and words beside it, never colour alone ---- */
+UI.StackBar = (parts, o) => { o = o || {}; const tot = Math.max(1, parts.reduce((t, p) => t + p.n, 0));
+  return `<div class="sb"><div class="sb-bar" role="img" aria-label="${esc(parts.map(p => p.n + ' ' + p.label).join(', '))}">${parts.filter(p => p.n).map(p => `<i class="sb-${p.tone}" style="width:${p.n / tot * 100}%"></i>`).join('')}</div>
+    <ul class="sb-leg">${parts.map(p => `<li><i class="sb-${p.tone}" aria-hidden="true"></i><span>${esc(p.label)}</span><b>${p.n}</b></li>`).join('')}</ul></div>`; };

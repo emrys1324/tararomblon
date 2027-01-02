@@ -1,6 +1,6 @@
 # Finance dashboards: one ledger, then the redesign
 
-Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) done** on branch `draft/finance-components`, not deployed. Phase 3 (screens) is planned below.
+Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) done** on branch `draft/finance-home`, not deployed.
 
 ## Phase 1 changelog: data and logic fixes
 
@@ -79,6 +79,52 @@ All in `src/components.js`, in the merchant and admin bundles. They're not yet p
   - the payout run actions.
 - axe WCAG 2.2 AA on the gallery: 0 violations at both widths. The existing 18 app screens: still 0.
 - Result: 26 of 26 suites pass.
+
+## Phase 3A changelog: merchant Home
+
+Home answers "what do I need to do now?" for every business type. Existing data, routes and actions are kept: handovers, accept and reject, manifests, the store switch, and busy mode.
+
+**Rentals and stays.**
+- **Needs your attention** comes first:
+  - overdue returns and check-outs (red, with Call);
+  - booking requests waiting (Review);
+  - pick-ups or check-ins today with no ID on file;
+  - units to inspect or clean;
+  - units switched off for maintenance.
+- **KPI tiles** (only those that apply, at most four): Vehicles out now, Rooms booked tonight, Handovers today, Revenue this week, Deposits held.
+  - Revenue comes from the ledger, so it matches Reports for the same dates.
+  - Its trend compares with the same days last week, and tapping it opens the transactions.
+- **Today** is one list in time order, replacing three columns:
+  - pick-ups and check-ins, returns and check-outs, then inspections;
+  - each row has the customer, tap-to-call, payment (paid, or collect ₱X), deposit, ID on file, and one action;
+  - days with nothing scheduled collapse to one line ("No check-ins today").
+- **Booking requests** (unchanged actions) and **Units right now** as one stacked bar with numbers and words.
+- The bottom "overdue" bar is gone; it now leads the attention list.
+
+**Food.**
+- **Needs your attention** moves from the bottom of the sidebar to the top: unread messages, order changes waiting, low stock, items without photos. The non-actionable "Payout" line is gone.
+- **KPI tiles** with arrow-and-word trends vs the same weekday last week: Sales today, Orders (completed in its context), Avg prep time, Missed or cancelled.
+- **One orange action:** the new-order card at the top keeps Accept; the order board's later steps are outlined on Home. The Live orders page is unchanged.
+
+**Tours.**
+- **Needs your attention:** private tour requests, closed departures, nearly full departures, drafts and listings waiting for approval.
+- **KPI tiles:** Guests today, Departures today, Booked next 7 days, Revenue this week. Revenue now comes from the ledger; it used the old formula before.
+- The orange "Bookings" header button is now outlined, and completed departures are tinted instead of faded (contrast).
+
+**Accessibility fixes found on Home.**
+- The food store's open switch had no label.
+- Completed tour departures had 3:1 text contrast.
+
+**Tests.**
+- New `tests/home_test.js` for all four types:
+  - Home on screen within 2 s;
+  - attention first;
+  - 2 to 4 tiles;
+  - one orange action;
+  - the revenue tile equals the ledger or Reports figure, and tapping it lists the same total;
+  - on a busy day, the overdue return is first, missing IDs are flagged, and Today runs in time order.
+- axe WCAG 2.2 AA on all four Homes at 360 px and 1280 px: 0 violations.
+- Result: 27 of 27 suites pass.
 
 ## Decisions needed from you
 

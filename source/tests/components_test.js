@@ -26,7 +26,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
     }
     /* KpiTile */
     const kt = await p.evaluate(() => [...document.querySelectorAll('.kt-t')].map(e => e.textContent.trim()));
-    ok(kt.length && kt.every(t => /[▲▼■]/.test(t) && /(up|down|same|new)/.test(t)), 'each trend has an arrow and a word, not colour alone (' + kt.join(' | ') + ')');
+    ok(kt.length && kt.every(t => /[▲▼■]/.test(t) && /(up|down|no change)/.test(t)), 'each trend has an arrow and a word, not colour alone (' + kt.join(' | ') + ')');
     /* DateRangeBar */
     const h0 = await p.textContent('.cg-range');
     await p.click('[data-drp="custom"]'); await p.waitForSelector('#drb1f');

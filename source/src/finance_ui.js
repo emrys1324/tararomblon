@@ -32,5 +32,5 @@ const FIN = {
 };
 /* every money figure with data-finkey opens the rows behind it */
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-finkey]'); if (!b) return; const src = window[b.dataset.finrows || '_finDue']; if (!src) return;
-  const key = b.dataset.finkey, rows = src.rows.filter(r => r.state === 'confirmed' && (key === 'gross' || key === 'payout' || Math.abs(+r[key] || 0) >= 0.005));
+  const key = b.dataset.finkey, rows = (Array.isArray(src) ? src : src.rows).filter(r => r.state === 'confirmed' && (key === 'gross' || key === 'payout' || Math.abs(+r[key] || 0) >= 0.005));
   FIN.openRows(rows, b.dataset.fintitle || src.title || 'Transactions', key === 'feeDeducted' ? 'fee' : key, { biz: src.biz }); });
