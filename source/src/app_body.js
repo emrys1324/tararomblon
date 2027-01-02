@@ -2584,6 +2584,11 @@ function syncUrl() {
 }
 function urlApply(v, q) {
   let p; try { p = new URLSearchParams(q); } catch (e) { return; }
+  /* links from tararomblon.com: ?town=san-agustin (a town, or isl:tablas for an island) and ?open=<listing id> */
+  const tw = String(p.get('town') || '').trim().toLowerCase(), slug = x => x.toLowerCase().replace(/\s+/g, '-');
+  if (tw) { const nm = TOWNS.find(x => slug(x) === tw || x.toLowerCase() === tw), isl = ISLANDS.find(i => 'isl:' + i.id === tw); const val = tw === 'all' ? 'all' : nm || (isl ? 'isl:' + isl.id : ''); if (val) { S.town = val; store('tr3_town', val); } }
+  const op = p.get('open'); if (op && /^[\w-]{1,80}$/.test(op)) (window.catalogReady || Promise.resolve()).then(() => setTimeout(() => {
+    if (v === 'stays' && CAT.stays.some(x => x.id === op && x.active)) openStay(op); else if (v === 'rentals' && CAT.rentals.units.some(x => x.id === op && x.active)) openRide(op); else if (v === 'tours' && CAT.tours.some(x => x.id === op && x.active)) openTour(op); }, 350));
   const D = /^\d{4}-\d{2}-\d{2}$/, T = /^\d{2}:\d{2}$/, ok = d => D.test(d) && d >= today && d <= addDays(today, 730);
   if (v === 'stays') {
     const a = p.get('in'), b = p.get('out'), g = +p.get('g');
