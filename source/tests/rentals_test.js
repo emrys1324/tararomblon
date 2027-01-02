@@ -24,7 +24,23 @@ const num = t => +String(t || '').replace(/[^\d.]/g, '') || 0;
   await m.evaluate(() => { MP.tab = 'bookings'; render(); }); await m.waitForTimeout(700);
   ok(/WALK-IN[\s\S]*EXAMPLE Walk-in/.test(await m.evaluate(() => (document.querySelector('.blkrow') || {}).innerText || '')), 'Bookings shows it as a walk-in with the customer\'s name');
   const clash = await m.evaluate(async u => { try { await api('createBooking', { token: 'x', kind: 'booking', lines: [] }); } catch (e) { } const q = Pricing.rental(CAT, { itemId: u.unit, start: u.start, end: u.end, existing: true }); return q.total; }, blk);
+  /* Home: the walk-in is in Today, with its own step, and counts as a handover */
+  await m.evaluate(() => { MP.tab = 'home'; render(); }); await m.waitForSelector('#rhToday');
+  const today = await m.evaluate(() => ({ rows: [...document.querySelectorAll('#rhToday .sl-i')].map(e => e.innerText.replace(/\s+/g, ' ')), hand: [...document.querySelectorAll('.hubhome .kt')].find(e => /Handovers today/.test(e.textContent)).innerText.replace(/\s+/g, ' ') }));
+  const wrow = today.rows.find(r => /Pick-up · .*EXAMPLE Walk-in|EXAMPLE Walk-in/.test(r));
+  ok(wrow && /9:00 AM/.test(wrow) && /Mark picked up/.test(wrow) && /Walk-in/.test(wrow), 'Home\'s Today lists the walk-in pick-up at 9:00 AM with Mark picked up: ' + (wrow || today.rows.join(' | ')).slice(0, 110));
+  ok(/incl\. 1 walk-in/.test(today.hand), 'Handovers today counts it: ' + today.hand);
+  await m.click('#rhToday [data-blks$="|picked"]'); await m.waitForTimeout(900);
+  ok(!(await m.evaluate(() => [...document.querySelectorAll('#rhToday .sl-i')].some(e => /Pick-up · .*EXAMPLE Walk-in/.test(e.innerText.replace(/\s+/g, ' '))))), 'once picked up, it leaves today\'s pick-ups (it returns tomorrow)');
+  /* a second walk-in, due back tonight */
+  await m.evaluate(async () => { const U = CAT.rentals.units.filter(u => u.bizId === MP.me.bizId && u.active !== false), used = Object.keys(MP.blocks || {}), u = U.find(x => !used.includes(x.id) && !MP.bookings.some(b => b.lines.some(l => l.itemId === x.id))) || U[U.length - 1];
+    const td = Pricing.phDate(), r = await api('mBlock', { token: MP.token, itemId: u.id, start: td + 'T00:00', end: td + 'T23:30', reason: 'walkin', customer: { name: 'EXAMPLE Tonight' } }); MP.blocks[u.id] = r.blocks;
+    const b = r.block, s1 = await api('mBlockStep', { token: MP.token, itemId: u.id, id: b.id, step: 'picked' }); MP.blocks[u.id] = s1.blocks; MP.tab = 'home'; render(); });
+  await m.waitForTimeout(600);
+  const r2 = await m.evaluate(() => [...document.querySelectorAll('#rhToday .sl-i')].map(e => e.innerText.replace(/\s+/g, ' ')).find(r => /EXAMPLE Tonight/.test(r)) || '');
+  ok(/Return · /.test(r2) && /11:30 PM/.test(r2) && /Mark returned/.test(r2), 'a walk-in due back today shows as a return at its time, with Mark returned: ' + r2.slice(0, 90));
   console.log('Extend a rental');
+  await m.evaluate(() => { MP.tab = 'bookings'; render(); }); await m.waitForTimeout(700);
   const ref = await m.evaluate(() => (MP.bookings.find(b => b.kind === 'rental' && ['Order Picked Up', 'Payment Confirmed', 'Accepted', 'Payment Collected'].includes(b.status) && !Rules.vanTrip(b)) || {}).ref);
   const before = await m.evaluate(r => { const x = MP.bookings.find(b => b.ref === r); return { end: x.lines[0].end, bal: Rules.balanceDue(x), tot: Rules.payable(x) }; }, ref);
   await m.click(`[data-ext="${ref}"]`); await m.waitForSelector('#xtQ .exqt');
