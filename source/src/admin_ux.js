@@ -105,6 +105,9 @@ const wireActs = root => (root || document).querySelectorAll('[data-act]').forEa
 const _vOverview = vOverview;
 vOverview = function () {
   _vOverview();
+  if (document.querySelector('#pbody .aov')) {   /* Phase 3B layout: the action list is already in Today's run; riders online goes right after it */
+    const run = document.querySelector('#pbody .ov-run'); if (run) run.insertAdjacentHTML('afterend', ridersOnlineCard());
+    wireActs($('#pbody')); const q0 = $('#ovQ'); if (q0) { q0.placeholder = 'Search merchants, orders, customers…'; q0.type = 'search'; } return; }
   const side = [...document.querySelectorAll('#pbody .hside .acard')].find(c => /team's queue/.test((c.querySelector('h3') || {}).textContent || '')); if (side) side.remove();
   const main = document.querySelector('#pbody .hkpis') || document.querySelector('#pbody .hgrid'); if (main) main.insertAdjacentHTML('beforebegin', `<div class="actwrap">${actionCard()}</div>`);
   const narrow = matchMedia('(max-width: 899px)').matches, sideCol = document.querySelector('#pbody .hside'), aw = document.querySelector('#pbody .actwrap');
@@ -192,18 +195,18 @@ function ordFilterSheet() {
 /* Overview: riders online right now (switched on in the Rider app, or still out on a delivery) */
 function ridersOnlineCard() {
   const L = activeRiders(), busy = L.filter(r => riderJobs(r).length), free = L.length - busy.length, reg = riderList().filter(r => r.active !== false).length, wait = orderIssues('rider').length;
-  const row = r => { const j = riderJobs(r), b = j[0]; return `<button class="ronr" data-rider="${esc(r.email)}"><i class="dot ${j.length ? 'busy' : 'on'}"></i><span><b>${esc(r.name || r.email)}</b><small>${j.length ? 'Delivering ' + esc(b.ref.split('-').pop()) + ' · ' + esc(bizName(b.bizId)) + (j.length > 1 ? ' +' + (j.length - 1) : '') : 'Waiting for orders' + (r.town ? ' · ' + esc(r.town) : '')}</small></span>${r.phone ? `<a class="ofcall" href="tel:${esc(String(r.phone).replace(/[^\d+]/g, ''))}" onclick="event.stopPropagation()" aria-label="Call ${esc(r.name || '')}">${ic('phone', 15)}</a>` : ''}</button>`; };
+  const row = r => { const j = riderJobs(r), b = j[0]; return `<div class="ronr"><button type="button" class="ronr-b" data-rider="${esc(r.email)}"><i class="dot ${j.length ? 'busy' : 'on'}"></i><span><b>${esc(r.name || r.email)}</b><small>${j.length ? 'Delivering ' + esc(b.ref.split('-').pop()) + ' · ' + esc(bizName(b.bizId)) + (j.length > 1 ? ' +' + (j.length - 1) : '') : 'Waiting for orders' + (r.town ? ' · ' + esc(r.town) : '')}</small></span></button>${r.phone ? `<a class="ofcall" href="tel:${esc(String(r.phone).replace(/[^\d+]/g, ''))}" aria-label="Call ${esc(r.name || '')}">${ic('phone', 15)}</a>` : ''}</div>`; };   /* two controls side by side, never one inside another */
   return `<div class="acard ronc"><div class="hsec"><h3><i class="livedot"></i> Riders online · ${L.length}</h3><button class="link" data-rall>All riders</button></div>
     <div class="ronstat"><div><b>${free}</b><span>Waiting for orders</span></div><div><b>${busy.length}</b><span>Delivering</span></div><div class="${wait ? 'bad' : ''}"><b>${wait}</b><span>Orders without a rider</span></div></div>
     ${L.length ? `<div class="ronlist">${L.slice(0, 8).map(row).join('')}</div>${L.length > 8 ? `<button class="link" data-rall>+${L.length - 8} more online</button>` : ''}` : `<p class="meta">No riders are online right now${reg ? ` (${reg} registered)` : ''}.</p>`}
-    ${wait ? `<button class="btn sm full" data-act="rider">${ic('bike', 14)} Assign riders to ${wait} order${wait === 1 ? '' : 's'}</button>` : ''}</div>`;
+    ${wait ? `<button class="btn ghost sm full" data-act="rider">${ic('bike', 14)} Assign riders to ${wait} order${wait === 1 ? '' : 's'}</button>` : ''}</div>`;
 }
 document.addEventListener('click', e => { const r = e.target.closest('[data-rider]'), a = e.target.closest('[data-rall]'); if (!r && !a) return;
   AD.rlic = 0; if (r) { AD.rq = r.dataset.rider; AD.ra = 0; } else { AD.rq = ''; AD.ra = 1; } setTab('riders'); });
 
 /* phones: every table becomes a stack of cards, each value labelled with its column name (CSS does the layout under 640px) */
 function cardTables(root) {
-  (root || document).querySelectorAll('table.btable:not([data-tc]), .ahub table:not([data-tc])').forEach(t => {
+  (root || document).querySelectorAll('table.btable:not([data-tc]), .ahub table:not([data-tc]):not(.dt):not(.sr-only)')   /* shared DataTables stack themselves; hidden chart tables stay hidden */.forEach(t => {
     const hr = [...t.rows].find(r => r.querySelector('th') && !r.querySelector('td')); if (!hr) return;
     const heads = []; [...hr.cells].forEach(c => { for (let i = 0; i < (c.colSpan || 1); i++) heads.push(c.textContent.trim()); });
     t.dataset.tc = '1'; t.classList.add('tcards'); hr.classList.add('tchead');

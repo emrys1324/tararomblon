@@ -1,6 +1,6 @@
 # Finance dashboards: one ledger, then the redesign
 
-Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) done** on branch `draft/finance-home`, not deployed.
+Status: **Phase 1 (data and logic) is live** (build 20270101054317). **Phase 2 (shared components) is live** (build 20270102075735). **Phase 3A (merchant Home) is live** (build 20270102083050). **Phase 3B (admin Overview) done** on branch `draft/finance-overview`, not deployed.
 
 ## Phase 1 changelog: data and logic fixes
 
@@ -79,6 +79,34 @@ All in `src/components.js`, in the merchant and admin bundles. They're not yet p
   - the payout run actions.
 - axe WCAG 2.2 AA on the gallery: 0 violations at both widths. The existing 18 app screens: still 0.
 - Result: 26 of 26 suites pass.
+
+## Phase 3B changelog: admin Overview
+
+The first card answers "what does the platform need from us today?". Search, the business-type filter, the full action list, Riders online, top merchants and live alerts are all kept.
+
+- **Today's run**, first:
+  - payouts due now, the same figure the payout run pays, for merchants and riders, with the screen's one primary action, "Open payout run";
+  - **Needs your team**: the full action list (refunds, overdue returns, food orders not accepted, deliveries without a rider, expiring requests, sign-ups, listings, documents, closures, ads, rider applications, licences, customer IDs, messages), plus food stores switched off. Each row opens the exact items, and the count matches the Overview badge.
+- **Riders online** follows the run. Each rider row now has two separate controls (details, call), and "Assign riders" is outlined.
+- **Date range:** the fixed "last 7 days" is replaced by presets (Today, This week, This month, Last month, This year, Custom with dates filled in) and "vs previous period". The active range is printed under the title.
+- **Export menu:** Summary CSV, Transactions CSV, Remittance CSV (due now), Print or save as PDF.
+- **KPI tiles** from the ledger, with test merchants left out: GMV, Platform revenue (with % of GMV), Bookings and orders (with active and new merchants), Cancellation rate (with the top reason).
+  - Trends compare with the previous period of the same length, and GMV and fees open their transactions.
+  - Bookings now count only confirmed ones, like GMV: 9 in the demo week, where the old tile counted 10 including unconfirmed.
+- **Trend chart:** GMV or platform revenue per day (per week beyond 62 days), with the previous period dashed and a data table for screen readers.
+- **Category mix** (share of GMV by business type) and **Customers** (new vs returning).
+- **Cancellation rate by merchant:** sortable, with rates above 20% flagged and the top reason. Tap a count for the bookings.
+- **Top merchants:** sortable, with GMV, platform fees and due now. Every amount opens its transactions, and the total row matches the tiles.
+- **Fixes along the way:**
+  - the ledger's transaction date now uses Philippine time everywhere, not UTC, so late-evening bookings fall on the right day;
+  - the admin's phone table-to-cards script no longer touches the shared tables;
+  - the notification bell says its unread count to screen readers;
+  - the type filter wraps on phones;
+  - the legal test no longer flakes, because it waits for storage to sync between tabs.
+- **Tests:**
+  - new `tests/overview_test.js`: Today's run first; payouts = payout run; one primary action; tiles = ledger = Top merchants total = Summary CSV = drill-down; the type filter and date presets; a merchant above 20% is flagged, listed first, with its reason; team items open their pages; no sideways scrolling at 360 px;
+  - axe WCAG 2.2 AA: 0 violations at both widths;
+  - result: 28 of 28 suites pass.
 
 ## Phase 3A changelog: merchant Home
 

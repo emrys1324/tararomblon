@@ -2186,3 +2186,13 @@ body.cgal{background:var(--sand);margin:0}.cg{max-width:1200px;margin:0 auto;pad
 .hubhome .lcol:not(:first-child) .btn:not(.ghost):not(.warnbtn){background:var(--card);border:1.5px solid var(--line);box-shadow:none;color:var(--navy-700)}   /* Home: one primary action (the New column); later steps outlined */
 .hubhome .hnew ~ .hgrid .lcol .btn:not(.ghost):not(.warnbtn){background:var(--card);border:1.5px solid var(--line);box-shadow:none;color:var(--navy-700)}   /* the new-order card above holds the one primary action */
 .rtdep.done{opacity:1;background:var(--sand)}.rtdep.done .rtdt span,.rtdep.done .rtdn span{color:var(--muted)}   /* done departures: tinted, not faded (contrast)*/
+/* admin Overview (Phase 3B) */
+.aov{display:grid;gap:14px}.ov-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.ov-head .ptitle{font-family:'Libre Baskerville',Georgia,serif;margin:0;font-size:26px;color:var(--navy-700)}
+.aov h2{font-size:18px;margin:0 0 8px}.ov-runrow{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.ov-runrow .btn{min-height:48px}
+.ov-flag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--sunset-100);color:var(--sunset-text);font-size:12px;font-weight:700}
+.aov .cg-2{display:grid;gap:14px}@media(min-width:900px){.aov .cg-2{grid-template-columns:1fr 1fr}}
+@media print{.aov .xm,.aov .drb,.ov-run .btn,.hubnav,.ptabs{display:none!important}}
+.ovtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:100%}.ovtools .seg{flex-wrap:wrap;max-width:100%}.ovtools .seg button{min-height:44px}.ovtools input{min-height:44px;max-width:100%}
+.hsec2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}.hsec2 h2{margin:0}.hsec2 .seg{width:auto;flex:none}.dt td{vertical-align:middle}
+@media(max-width:640px){.dt td{align-items:center}}
+.ronr-b{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;min-height:44px;cursor:pointer;color:var(--ink);font:inherit}.ronr-b>span{flex:1;min-width:0;display:flex;flex-direction:column}.ronr .ofcall{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}

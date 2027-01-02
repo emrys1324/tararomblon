@@ -164,5 +164,5 @@ UI.wirePayoutRunTable = (id, run, onAction, redraw) => {
 
 /* ---- StackBar: one bar split into parts (units right now), numbers and words beside it, never colour alone ---- */
 UI.StackBar = (parts, o) => { o = o || {}; const tot = Math.max(1, parts.reduce((t, p) => t + p.n, 0));
-  return `<div class="sb"><div class="sb-bar" role="img" aria-label="${esc(parts.map(p => p.n + ' ' + p.label).join(', '))}">${parts.filter(p => p.n).map(p => `<i class="sb-${p.tone}" style="width:${p.n / tot * 100}%"></i>`).join('')}</div>
-    <ul class="sb-leg">${parts.map(p => `<li><i class="sb-${p.tone}" aria-hidden="true"></i><span>${esc(p.label)}</span><b>${p.n}</b></li>`).join('')}</ul></div>`; };
+  return `<div class="sb"><div class="sb-bar" role="img" aria-label="${esc(parts.map(p => (p.v != null ? p.v : p.n) + ' ' + p.label).join(', '))}">${parts.filter(p => p.n).map(p => `<i class="sb-${p.tone}" style="width:${p.n / tot * 100}%"></i>`).join('')}</div>
+    <ul class="sb-leg">${parts.map(p => `<li><i class="sb-${p.tone}" aria-hidden="true"></i><span>${esc(p.label)}</span><b>${p.v != null ? esc(p.v) : p.n}</b></li>`).join('')}</ul></div>`; };

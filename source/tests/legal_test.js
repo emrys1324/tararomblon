@@ -58,6 +58,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok - ' : '  FAIL - ') 
   const saveBtn = a.locator('button', { hasText: /^Save changes$/ }).first(); if (await saveBtn.count()) { await saveBtn.click(); await a.waitForTimeout(1500); }
   const saved = await a.evaluate(() => (DemoStore.load(), (DemoStore.d.kv.catalog.settings || {}).legal || {}));
   ok(saved.entity === 'Example Holdings OPC' && saved.regNo === 'EXAMPLE-0000' && saved.dpoEmail === 'dpo@example.com', 'saved (demo data)');
+  /* the admin tab saved to this browser's storage; wait until the customer tab can read it (tabs sync storage in the background) */
+  await p.waitForFunction(() => { try { return ((JSON.parse(localStorage.getItem('tr9_demo')).kv.catalog.settings || {}).legal || {}).entity === 'Example Holdings OPC'; } catch (e) { return false; } }, null, { timeout: 10000 }).catch(() => {});
   await p.reload(); await p.waitForFunction(() => /Example Holdings OPC/.test((document.querySelector('footer .fown') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
   const f2 = await p.innerText('footer .fown');
   ok(/Example Holdings OPC \(One Person Corporation\)/.test(f2) && /EXAMPLE-0000/.test(f2) && /San Agustin/.test(f2), 'the footer shows the registered details: ' + f2.replace(/\s+/g, ' ').slice(0, 140));

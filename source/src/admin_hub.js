@@ -37,50 +37,83 @@ function renderPortal() {
   ({ dash: vOverview, approvals: vApprovals, merch: vMerchants, bookings: vBookings, messages: vMessages, customers: vCustomers, apps: vApps, audit: vAudit, riderapps: vRiderApps, riders: vRiders, biz: vBiz, listings: vListings, payouts: vPayouts, discounts: vDiscounts, weather: vWeather, reviews: vReviewsAdmin, settings: vSettings, reports: vReports, ads: vAdsAdmin })[AD.tab]();
 }
 
-/* ---------- Platform overview ---------- */
+/* ---------- Platform overview (Phase 3B): today's run first, then the period; every figure from the ledger, test merchants left out ---------- */
 function vOverview() {
-  const V = AD.ov || 'all', days = 7, end = today, start = addDays(end, -(days - 1)), pStart = addDays(start, -days), pEnd = addDays(start, -1);
-  const inD = (b, a, z) => { const d = dayOf(b.created); return d >= a && d <= z; }, vOk = b => V === 'all' || vertOf(b) === V;
-  const B = AD.data.bookings.filter(vOk), cur = B.filter(b => inD(b, start, end)), prev = B.filter(b => inD(b, pStart, pEnd));
-  const conf = l => l.filter(Rules.confirmed), sum = (l, k) => conf(l).map(Rules.money).reduce((t, m) => t + m[k], 0);
-  const gC = sum(cur, 'gross'), gP = sum(prev, 'gross'), nC = cur.length, nP = prev.length, fC = sum(cur, 'fee'), cx = cur.length ? cur.filter(b => CANCELLED.includes(b.status) || b.status === 'Expired').length / cur.length * 100 : 0;
-  const bizs = CAT.businesses.filter(z => V === 'all' || bizVert(z) === V), act = bizs.filter(z => z.active !== false && !z.adminStatus && !z.hidden);
-  const newBiz = AD.data.applications.filter(a => a.appType !== 'rider' && a.status === 'Approved' && dayOf(a.updated || a.created) >= start).length;
-  const daysL = Array.from({ length: days }, (_, i) => addDays(start, i)), perDay = daysL.map(d => conf(cur.filter(b => dayOf(b.created) === d)).map(Rules.money).reduce((t, m) => t + m.gross, 0)), mx = Math.max(1, ...perDay);
-  const up = (a, b, inv) => { const p = pct(a, b); return `<small class="${p === 0 ? '' : (p > 0) !== !!inv ? 'up' : 'down'}">${p > 0 ? '▲' : p < 0 ? '▼' : ''} ${Math.abs(p)}% vs last week</small>`; };
-  /* team queue */
+  const V = typeof AD.ov === 'string' ? AD.ov : 'all', st = AD.ovR = AD.ovR || { preset: 'week', compare: true, metric: 'gross' }, r = DRB.range(st.preset, null, st.from, st.to), pr = DRB.prev(r.from, r.to);
+  const vOf = {}; AD.data.bookings.forEach(b => { vOf[b.ref] = vertOf(b); });
+  const vOk = x => V === 'all' || vOf[x.ref] === V, LR = admLedger({ from: r.from, to: r.to }).filter(vOk), LP = st.compare ? admLedger({ from: pr.from, to: pr.to }).filter(vOk) : null;
+  const S = Ledger.sum(LR), SP = LP ? Ledger.sum(LP) : null, conf = LR.filter(x => x.state === 'confirmed'), word = st.compare ? 'vs previous period' : '', rng = UI.rangeTitle(st);
+  window._ovRows = { rows: LR, title: 'Transactions', biz: true };
+  /* 1. today's run: payouts, the team's queue, live problems */
+  const due = outstanding().filter(x => x.net > 0.004), dueTot = Rules.r2(due.reduce((t, x) => t + x.net, 0)), nBiz = due.filter(x => x.p.startsWith('biz:')).length, nRid = due.length - nBiz;
   const Q = AD.queues || {}, apps = bizApps().filter(a => a.status === 'New').sort((a, b) => a.created.localeCompare(b.created)), lq = CAT.stays.concat(CAT.rentals.units, CAT.tours).filter(x => x.state === 'review').length;
-  const expiring = CAT.businesses.reduce((n, z) => n + bizDocs(z).filter(d => d.st === 'expiring' || d.st === 'expired').length, 0);
-  const qrows = [['Merchant applications', apps.length ? 'Oldest waiting ' + ago(apps[0].submitted || apps[0].created).replace(' ago', '') : 'All caught up', apps.length, 'apps', 'warn'], ['New listings, documents & closures', 'Waiting in Approvals', lq + docsToCheck().length + closeReqs().length, 'approvals', 'warn'],
-    ['Refunds to handle', 'Merchant refund requests', Q.refunds || 0, 'bookings', 'bad'], ['Documents expiring', 'Within 30 days or already expired', expiring, 'merch', 'warn'], ['Payouts due', 'Merchants and riders', Q.payouts || 0, 'payouts', 'blue'], ['Riders & ID checks', 'Rider applications, licences, customer IDs', newRiderApps() + pendingLic() + pendingIds(), 'approvals', 'blue']];
-  /* vertical cards */
-  const vcard = ([v, name]) => { const c = AD.data.bookings.filter(b => vertOf(b) === v), cc = c.filter(b => inD(b, start, end)), pp = c.filter(b => inD(b, pStart, pEnd)), g = sum(cc, 'gross'), gp = sum(pp, 'gross'), nb = CAT.businesses.filter(z => bizVert(z) === v).length;
-    const alert = v === 'food' ? (n => n ? n + ' store' + (n > 1 ? 's' : '') + ' closed right now' : '')(Pricing.stores(CAT).filter(f => f.open === false).length)
-      : v === 'stay' ? (n => n ? n + ' late check-out' + (n > 1 ? 's' : '') : '')(c.filter(b => b.status === 'Checked In' && (b.lines || []).some(l => String(l.end).slice(0, 10) < today)).length)
-      : v === 'rent' ? (n => n ? n + ' overdue return' + (n > 1 ? 's' : '') + ' open' : '')(c.filter(b => ['Order Picked Up', 'Checked In'].includes(b.status) && (b.lines || []).some(l => String(l.end) < new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16))).length)
-      : (n => n ? n + ' booking' + (n > 1 ? 's' : '') + ' cancelled this week' : '')(cc.filter(b => CANCELLED.includes(b.status)).length);
-    return `<div class="acard ovv"><div class="ovvh"><b>${name}</b>${(p => `<small class="${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${p > 0 ? '▲' : p < 0 ? '▼' : ''} ${Math.abs(p)}%</small>`)(pct(g, gp))}</div><div class="ovbig">${pk(g)}</div><p class="meta">${nb} merchant${nb === 1 ? '' : 's'} · ${cc.length} ${v === 'food' ? 'order' : 'booking'}${cc.length === 1 ? '' : 's'}</p>${alert ? `<div class="ovalert">${esc(alert)}</div>` : ''}<button class="link" onclick="AD.mv='${v}';setTab('merch')">See the merchants →</button></div>`; };
-  /* top merchants */
-  const top = bizs.map(z => { const l = conf(cur.filter(b => b.bizId === z.id)); return { z, g: l.map(Rules.money).reduce((t, m) => t + m.gross, 0), n: l.length }; }).filter(x => x.n).sort((a, b) => b.g - a.g).slice(0, 6);
-  /* live alerts from the activity feed */
+  const expiring = CAT.businesses.reduce((n, z) => n + bizDocs(z).filter(d => d.st === 'expiring' || d.st === 'expired').length, 0), now16 = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16);
+  const overdue = AD.data.bookings.filter(b => ['Order Picked Up', 'Checked In'].includes(b.status) && (b.lines || []).some(l => String(l.end).length > 10 ? String(l.end) < now16 : String(l.end).slice(0, 10) < today)).length;
+  const closedStores = Pricing.stores(CAT).filter(f => f.open === false).length, unread = unreadMsgs(), proofs = AD.data.bookings.filter(b => b.status === 'Awaiting Payment' && b.proofFile).length;
+  const go = t => ({ onclick: `setTab('${t}')` }), dec = h => { const t = document.createElement('textarea'); t.innerHTML = String(h || ''); return t.value; };
+  /* the full action list (admin_ux.js): every row opens the exact items; payouts have their own line above */
+  const full = typeof actionItems === 'function' ? actionItems().filter(x => x.n && x.key !== 'payouts').map(x => ({ icon: x.icon, tone: x.tone === 'bad' ? 'overdue' : '', text: x.n + ' · ' + x.label, meta: dec(x.sub), action: { label: x.grp === 'Orders' ? 'Open' : 'Review', attrs: { 'data-act': x.key } } })) : null;
+  const att = full ? full.concat(closedStores ? [{ icon: 'cup', text: closedStores + ' · Food stores switched off right now', meta: 'Customers cannot order from them', action: { label: 'Merchants', attrs: { onclick: "AD.mv='food';setTab('merch')" } } }] : []) : [Q.refunds ? { icon: 'receipt', tone: 'overdue', text: Q.refunds + ' refund request' + (Q.refunds > 1 ? 's' : '') + ' to handle', meta: 'Merchant refund requests', action: { label: 'Review', attrs: go('bookings') } } : null,
+    overdue ? { icon: 'phone', tone: 'overdue', text: overdue + ' overdue return' + (overdue > 1 ? 's' : '') + ' or late check-out' + (overdue > 1 ? 's' : ''), meta: 'Still marked out after the end time', action: { label: 'Bookings', attrs: go('bookings') } } : null,
+    apps.length ? { icon: 'doc', text: apps.length + ' merchant application' + (apps.length > 1 ? 's' : ''), meta: 'Oldest waiting ' + ago(apps[0].submitted || apps[0].created).replace(' ago', ''), action: { label: 'Review', attrs: go('apps') } } : null,
+    lq + docsToCheck().length + closeReqs().length ? { icon: 'box', text: (lq + docsToCheck().length + closeReqs().length) + ' listings, documents or closures to approve', meta: 'Waiting in Approvals', action: { label: 'Review', attrs: go('approvals') } } : null,
+    newRiderApps() + pendingLic() + pendingIds() ? { icon: 'id', text: (newRiderApps() + pendingLic() + pendingIds()) + ' rider or ID checks', meta: 'Rider applications, licences, customer IDs', action: { label: 'Review', attrs: go('approvals') } } : null,
+    proofs ? { icon: 'receipt', text: proofs + ' bank transfer proof' + (proofs > 1 ? 's' : '') + ' to check', meta: 'Customers waiting for confirmation', action: { label: 'Review', attrs: go('bookings') } } : null,
+    expiring ? { icon: 'doc', text: expiring + ' merchant document' + (expiring > 1 ? 's' : '') + ' expiring or expired', meta: 'Within 30 days or already expired', action: { label: 'Merchants', attrs: go('merch') } } : null,
+    unread ? { icon: 'chat', text: unread + ' unread message' + (unread > 1 ? 's' : ''), meta: 'Support and merchant chats', action: { label: 'Open', attrs: go('messages') } } : null,
+    closedStores ? { icon: 'cup', text: closedStores + ' food store' + (closedStores > 1 ? 's' : '') + ' switched off right now', meta: 'Customers cannot order from them', action: { label: 'Merchants', attrs: { onclick: "AD.mv='food';setTab('merch')" } } } : null].filter(Boolean);
+  /* 2. chart: per day up to 62 days, else per week; the previous period is shifted onto the same days */
+  const days = []; for (let d = r.from; d <= r.to; d = DRB.add(d, 1)) days.push(d);
+  const wkly = days.length > 62, key = wkly ? (d => DRB.add(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7))) : (d => d), shift = Math.round((Date.parse(r.from) - Date.parse(pr.from)) / 864e5);
+  const bucket = (rows, sh) => { const o = {}; rows.filter(x => x.state === 'confirmed').forEach(x => { const k = key(DRB.add(x.day, sh)); o[k] = (o[k] || 0) + x[st.metric]; }); return o; };
+  const keys = [...new Set(days.map(key))], bc = bucket(LR, 0), bp = LP ? bucket(LP, shift) : null;
+  const pts = keys.map(k => ({ label: (wkly ? 'Week of ' : '') + FIN.day(k), short: wkly ? FIN.day(k).replace(/^\w+, /, '') : days.length <= 8 ? FIN.day(k).slice(0, 3) : k.slice(8), v: Rules.r2(bc[k] || 0) })), prevPts = bp ? keys.map(k => ({ label: FIN.day(DRB.add(k, -shift)), v: Rules.r2(bp[k] || 0) })) : [];
+  /* 3. mix, customers, merchants */
+  const TONE = { rent: 'use', stay: 'ok', tour: 'clean', food: 'off' };
+  const mix = VERT.map(([v, l]) => { const g = Rules.r2(conf.filter(x => vOf[x.ref] === v).reduce((a, x) => a + x.gross, 0)); return { label: l, n: g, tone: TONE[v], v: peso(g) + (S.gross ? ' · ' + Math.round(g / S.gross * 100) + '%' : '') }; }).filter(x => x.n);
+  const firstAt = {}; admLedger({}).filter(x => x.state === 'confirmed' && x.customerKey).forEach(x => { if (!firstAt[x.customerKey] || x.day < firstAt[x.customerKey]) firstAt[x.customerKey] = x.day; });
+  const custs = [...new Set(conf.map(x => x.customerKey).filter(Boolean))], nNew = custs.filter(c => firstAt[c] >= r.from).length, nRet = custs.length - nNew;
+  const bizs = CAT.businesses.filter(z => !Ledger.isTest(z) && (V === 'all' || bizVert(z) === V)), act = bizs.filter(z => z.active !== false && !z.adminStatus && !z.hidden), DUE = admLedger({}).filter(x => x.due);
+  const newBiz = AD.data.applications.filter(a => a.appType !== 'rider' && a.status === 'Approved' && dayOf(a.updated || a.created) >= r.from).length;
+  const per = bizs.map(z => { const mine = LR.filter(x => x.bizId === z.id), s2 = Ledger.sum(mine); return { id: z.id, name: z.name, vert: vName(bizVert(z)), n: s2.n, canc: s2.cancelled.n, all: s2.n + s2.cancelled.n, rate: s2.cancelRate, gross: s2.gross, fee: s2.fee, due: Rules.r2(DUE.filter(x => x.bizId === z.id).reduce((t, x) => t + x.payout, 0)), reasons: Object.entries(s2.cancelled.reasons || {}).sort((a, b) => b[1] - a[1]) }; });
+  const link = (id, k) => ({ onclick: `ovOpen('${id}','${k}')` });
+  AD.ovTop = AD.ovTop || { sort: { key: 'gross', dir: 'desc' } };
+  Object.assign(AD.ovTop, { empty: 'No confirmed bookings or orders in this period yet.', cols: [{ key: 'name', label: 'Merchant' }, { key: 'vert', label: 'Type' }, { key: 'n', label: 'Confirmed', num: true }, { key: 'gross', label: 'GMV', num: true, fmt: v => esc(peso(v)), link: true }, { key: 'fee', label: 'Platform fees', num: true, fmt: v => esc(peso(v)), link: true }, { key: 'due', label: 'Due now', num: true, fmt: v => esc(FIN.m(v)), link: true }],
+    rows: per.filter(x => x.n).map(x => Object.assign({}, x, { _attrs: c => link(x.id, c.key) })), total: { n: S.n, gross: S.gross, fee: S.fee, due: Rules.r2(DUE.filter(x => bizs.some(z => z.id === x.bizId)).reduce((t, x) => t + x.payout, 0)) } });
+  AD.ovCanc = AD.ovCanc || { sort: { key: 'rate', dir: 'desc' } };
+  Object.assign(AD.ovCanc, { empty: 'No cancellations in this period.', cols: [{ key: 'name', label: 'Merchant' }, { key: 'all', label: 'Bookings', num: true }, { key: 'canc', label: 'Cancelled', num: true, link: true }, { key: 'rate', label: 'Rate', num: true, fmt: v => esc(v + '%') + (v > 20 ? ' <span class="ov-flag">Above 20%</span>' : '') }, { key: 'top', label: 'Top reason', sort: false }],
+    rows: per.filter(x => x.canc).map(x => Object.assign({}, x, { top: x.reasons[0] ? x.reasons[0][0] + ' (' + x.reasons[0][1] + ')' : '', _attrs: () => link(x.id, 'cancelled') })) });
   const kindOf = e => /refund/i.test(e.type + e.text) ? ['bad', 'Refund'] : /cancel|reject|expired/i.test(e.text) ? ['warn', 'Ops'] : /application|listing|document/i.test(e.type + e.text) ? ['blue', 'Review'] : e.type === 'admin' ? ['', 'Admin'] : ['ok', 'Activity'];
   const ev = (AD.data.events || []).slice().sort((a, b) => b.at.localeCompare(a.at)).filter(e => e.type !== 'status' && e.type !== 'chat').slice(0, 6);
-  $('#phero').innerHTML = `<div class="hubhead ovhead"><div><h1>Platform overview</h1><p>Last 7 days · ${fmtD(start).replace(/, \d{4}$/, '')} – ${fmtD(end).replace(/, \d{4}$/, '')}</p></div><div class="ovtools"><input id="ovQ" placeholder="Search merchant, order # or customer" autocomplete="off"><div class="seg">${[['all', 'All']].concat(VERT).map(([k, l]) => `<button class="${V === k ? 'on' : ''}" data-ov="${k}">${l}</button>`).join('')}</div></div></div>`;
-  $('#pbody').innerHTML = `<div class="hkpis">
-      <div class="hkpi"><span>Gross sales</span><b>${pk(gC)}</b>${up(gC, gP)}</div><div class="hkpi"><span>Orders &amp; bookings</span><b>${nC.toLocaleString()}</b>${up(nC, nP)}</div>
-      <div class="hkpi"><span>Commission earned</span><b>${pk(fC)}</b><small>Platform revenue</small></div><div class="hkpi"><span>Active merchants</span><b>${act.length}</b><small class="${newBiz ? 'up' : ''}">${newBiz ? '+' + newBiz + ' new this week' : 'No new this week'}</small></div>
-      <div class="hkpi"><span>Cancellation rate</span><b>${cx.toFixed(1)}%</b><small class="${cx > 3 ? 'down' : 'up'}">Target under 3%</small></div></div>
-    <div class="hgrid"><div class="hmain">
-      <div class="acard"><div class="hsec"><h3>Gross sales per day · ${V === 'all' ? 'all verticals' : esc(vName(V))}</h3><button class="link" onclick="setTab('reports')">Open reports</button></div>
-        <div class="ovbars">${daysL.map((d, i) => `<div class="ovbar ${d === today ? 'td' : ''}"><em>${perDay[i] ? pk(perDay[i]) : ''}</em><i style="height:${Math.max(3, perDay[i] / mx * 100)}%"></i><span>${new Date(d + 'T12:00:00+08:00').toLocaleDateString('en-PH', { weekday: 'short', timeZone: 'Asia/Manila' })}</span></div>`).join('')}</div></div>
-      <div class="ovvs">${VERT.map(vcard).join('')}</div>
-      <div class="acard"><div class="hsec"><h3>Top merchants this week</h3><button class="link" onclick="setTab('merch')">All merchants</button></div>
-        ${top.length ? `<div class="tscroll"><table class="btable ovtop"><tr><th>Merchant</th><th>Vertical</th><th class="r">Gross sales</th><th class="r">Orders / bookings</th></tr>${top.map(x => `<tr class="clk" onclick="AD.msel='${esc(x.z.id)}';setTab('merch')"><td><b>${esc(x.z.name)}</b></td><td>${esc(vName(bizVert(x.z)))}</td><td class="r">${peso(x.g)}</td><td class="r">${x.n}</td></tr>`).join('')}</table></div>` : '<p class="meta">No sales in the last 7 days yet.</p>'}</div>
-    </div><div class="hside">
-      <div class="acard"><h3>Your team's queue</h3>${qrows.map(r => `<button class="ovq" onclick="setTab('${r[3]}')"><span><b>${r[0]}</b><small>${esc(r[1])}</small></span><i class="qn ${r[2] ? r[4] : ''}">${r[2]}</i></button>`).join('')}</div>
-      <div class="acard"><h3>Live alerts</h3>${ev.length ? ev.map(e => { const k = kindOf(e); return `<div class="ovalr"><p><b class="${k[0]}">${k[1]}</b> · ${esc(e.text)}</p><small>${ago(e.at)}</small></div>`; }).join('') : '<p class="meta">Nothing new.</p>'}</div>
-    </div></div>`;
+  $('#phero').innerHTML = `<div class="hubhead ovhead"><div><h1>Platform overview</h1><p>${esc(rng)}${st.compare ? ' · compared with ' + esc(FIN.range(pr.from, pr.to)) : ''}${V === 'all' ? '' : ' · ' + esc(vName(V))} · test merchants left out</p></div>
+    <div class="ovtools"><label class="sr-only" for="ovQ">Search merchant, order number or customer</label><input id="ovQ" placeholder="Search merchant, order # or customer" autocomplete="off"><div class="seg" role="group" aria-label="Business type">${[['all', 'All']].concat(VERT).map(([k, l]) => `<button class="${V === k ? 'on' : ''}" aria-pressed="${V === k}" data-ov="${k}">${l}</button>`).join('')}</div>
+      ${UI.ExportMenu([{ key: 'summary', label: 'Summary CSV' }, { key: 'tx', label: 'Transactions CSV' }, { key: 'rem', label: 'Remittance CSV (due now)' }, { key: 'pdf', label: 'Print or save as PDF' }], 'ovExp')}</div></div>`;
+  $('#pbody').innerHTML = `<div class="aov">
+    <section class="acard ov-run" aria-labelledby="ovRunH"><h2 id="ovRunH">Today's run</h2>
+      <div class="ov-runrow"><div><span class="ph-eyebrow">Payouts due now</span><b class="ph-amt money">${esc(peso(dueTot))}</b><p class="ph-line">${due.length ? `${nBiz} merchant${nBiz === 1 ? '' : 's'}${nRid ? ' and ' + nRid + ' rider' + (nRid === 1 ? '' : 's') : ''} · transactions up to yesterday` : 'Nothing is due. Completed bookings become due the day after check-in, pick-up or completion.'}</p></div>
+        <button class="btn" onclick="setTab('payouts')">Open payout run</button></div>
+      <h3 class="mt">Needs your team${att.length ? ' · ' + (full ? full.reduce((t, x) => t + (+x.text.split(' · ')[0] || 0), 0) + (closedStores || 0) : att.length) : ''}</h3>${UI.AttentionList(att, { label: 'Needs your team', empty: 'Nothing waiting. Applications, approvals, refunds and ID checks will show here as they come in.' })}</section>
+    ${UI.DateRangeBar(st, 'ovDrb')}
+    ${UI.KpiRow([{ label: 'GMV', value: peso(S.gross), money: true, context: 'Confirmed bookings and orders', trend: SP ? UI.trend(S.gross, SP.gross, word) : null, attrs: { 'data-finkey': 'gross', 'data-finrows': '_ovRows', 'data-fintitle': 'GMV · ' + rng } },
+      { label: 'Platform revenue', value: peso(S.fee), money: true, context: S.gross ? (Math.round(S.fee / S.gross * 1000) / 10) + '% of GMV' : 'Fees on confirmed transactions', trend: SP ? UI.trend(S.fee, SP.fee, word) : null, attrs: { 'data-finkey': 'fee', 'data-finrows': '_ovRows', 'data-fintitle': 'Platform fees · ' + rng } },
+      { label: 'Bookings & orders', value: S.n.toLocaleString(), context: act.length + ' active merchant' + (act.length === 1 ? '' : 's') + (newBiz ? ' · ' + newBiz + ' new' : ''), trend: SP ? UI.trend(S.n, SP.n, word) : null },
+      { label: 'Cancellation rate', value: S.cancelRate + '%', context: S.cancelled.n ? S.cancelled.n + ' cancelled · top reason: ' + (Object.entries(S.cancelled.reasons || {}).sort((a, b) => b[1] - a[1])[0] || ['–'])[0] : 'No cancellations', trend: SP ? UI.trend(S.cancelRate, SP.cancelRate, word) : null }])}
+    <section class="acard" aria-labelledby="ovTrH"><div class="hsec2"><h2 id="ovTrH">${st.metric === 'fee' ? 'Platform revenue' : 'GMV'} ${wkly ? 'per week' : 'per day'}</h2><div class="seg" role="group" aria-label="Chart shows">${[['gross', 'GMV'], ['fee', 'Platform revenue']].map(([k, l]) => `<button class="${st.metric === k ? 'on' : ''}" aria-pressed="${st.metric === k}" data-ovm="${k}">${l}</button>`).join('')}</div></div>
+      ${S.n || (SP && SP.n) ? UI.TrendChart({ label: (st.metric === 'fee' ? 'Platform revenue' : 'GMV') + ', ' + rng, points: pts, prev: prevPts, fmt: v => pk(v), curLabel: rng, prevLabel: FIN.range(pr.from, pr.to) }) : '<p class="meta">No confirmed bookings or orders in this period yet. The chart fills in as they come in.</p>'}</section>
+    <div class="cg-2"><section class="acard" aria-labelledby="ovMixH"><h2 id="ovMixH">Category mix</h2>${mix.length ? UI.StackBar(mix) : '<p class="meta">Shows each business type\'s share of GMV once there are confirmed bookings.</p>'}<button class="link mt" onclick="setTab('merch')">All merchants →</button></section>
+      <section class="acard" aria-labelledby="ovCuH"><h2 id="ovCuH">Customers</h2>${custs.length ? UI.StackBar([{ label: 'New (first booking in this period)', n: nNew, tone: 'use' }, { label: 'Returning', n: nRet, tone: 'ok' }]) + `<p class="meta mt">${custs.length} customer${custs.length === 1 ? '' : 's'} booked · ${Math.round(nRet / custs.length * 100)}% returning</p>` : '<p class="meta">Shows new and returning customers once bookings come in.</p>'}</section></div>
+    <section class="acard" aria-labelledby="ovCaH"><h2 id="ovCaH">Cancellation rate by merchant</h2><p class="hint">Rates above 20% are flagged. Tap a count to see the bookings and their reasons.</p>${UI.DataTable(AD.ovCanc, 'ovCanc')}</section>
+    <section class="acard" aria-labelledby="ovTopH"><div class="hsec2"><h2 id="ovTopH">Top merchants</h2><button class="link" onclick="setTab('merch')">All merchants</button></div>${UI.DataTable(AD.ovTop, 'ovTop')}</section>
+    <section class="acard" aria-labelledby="ovActH"><h2 id="ovActH">Live alerts</h2>${ev.length ? ev.map(e => { const k = kindOf(e); return `<div class="ovalr"><p><b class="${k[0]}">${k[1]}</b> · ${esc(e.text)}</p><small>${ago(e.at)}</small></div>`; }).join('') : '<p class="meta">Nothing new.</p>'}</section></div>`;
   document.querySelectorAll('[data-ov]').forEach(b => b.onclick = () => { AD.ov = b.dataset.ov; vOverview(); });
+  document.querySelectorAll('[data-ovm]').forEach(b => b.onclick = () => { st.metric = b.dataset.ovm; vOverview(); });
+  UI.wireDateRangeBar('ovDrb', st, () => vOverview());
+  UI.wireDataTable('ovTop', AD.ovTop, () => vOverview()); UI.wireDataTable('ovCanc', AD.ovCanc, () => vOverview());
+  UI.wireExportMenu('ovExp', k => {
+    if (k === 'pdf') return window.print();
+    if (k === 'rem') return downloadRemit();
+    if (k === 'tx') return downloadCSV('transactions-' + r.from + '-to-' + r.to + '.csv', [Ledger.CSV_HEAD, ...LR.map(x => Ledger.csvRow(x, bizName(x.bizId)))]);
+    downloadCSV('summary-' + r.from + '-to-' + r.to + '.csv', [['Summary', r.from, r.to, V === 'all' ? 'All types' : vName(V)], [], ['Merchant', 'Type', 'Confirmed', 'Cancelled', 'Cancellation rate %', 'GMV', 'Platform fees', 'Due now'], ...per.map(x => [x.name, x.vert, x.n, x.canc, x.rate, x.gross, x.fee, x.due]), ['Total', '', S.n, S.cancelled.n, S.cancelRate, S.gross, S.fee, AD.ovTop.total.due]]); });
   $('#ovQ').onkeydown = e => { if (e.key !== 'Enter') return; const q = e.target.value.trim(); if (!q) return; const lq2 = q.toLowerCase();
     const z = CAT.businesses.find(x => x.name.toLowerCase().includes(lq2)); if (z) { AD.msel = z.id; AD.mq = ''; setTab('merch'); return; }
     AD.f = Object.assign({}, AD.f, { q }); setTab('bookings'); };

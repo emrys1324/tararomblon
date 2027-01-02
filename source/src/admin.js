@@ -83,19 +83,14 @@ const P = h => $('#pbody').innerHTML = h;
 function inRange(b, from, to) { const d = dayOf(b.created); return (!from || d >= from) && (!to || d <= to); }
 
 /* ---- Dashboard ---- */
-function vDash() {
-  const B = AD.data.bookings, conf = B.filter(Rules.confirmed), M = conf.map(Rules.money), S = k => M.reduce((t, m) => t + m[k], 0);
-  const per = CAT.businesses.map(z => { const l = conf.filter(b => b.bizId === z.id).map(Rules.money); return { z, g: l.reduce((t, m) => t + m.gross, 0), f: l.reduce((t, m) => t + m.fee, 0), n: l.length }; });
-  const max = Math.max(1, ...per.map(p => p.g)), active = B.filter(b => !Rules.CLOSED.includes(b.status));
-  P(`<div class="kpis">
-    <div class="kpi"><span>Confirmed transactions</span><b>${conf.length}</b><small>${active.length} active · ${B.length} total</small></div>
-    <div class="kpi"><span>Gross value</span><b>${peso(S('gross'))}</b><small>stays, rentals & food</small></div>
-    <div class="kpi warnk"><span>Platform fees earned</span><b>${peso(S('fee'))}</b><small>from confirmed transactions</small></div>
-    <div class="kpi"><span>Received online</span><b>${peso(S('collectedOnline'))}</b><small>HitPay & transfers</small></div>
-    <div class="kpi"><span>Payouts due to merchants now</span><b>${peso(Rules.r2(admLedger({}).filter(x => x.due).reduce((t, x) => t + x.payout, 0)))}</b><small>same as Payouts · due up to yesterday</small></div>
-    <div class="kpi"><span>To review</span><b>${pendingIds() + newApps() + newRiderApps() + pendingLic() + B.filter(b => b.status === 'Awaiting Payment' && b.proofFile).length}</b><small>IDs, applications, licenses, transfer proofs</small></div></div>
-    <div class="acard"><h3>Gross value and platform fees by business</h3>${per.map(p => `<div class="bar"><span>${esc(p.z.name)}</span><div><i style="width:${Math.round(p.g / max * 100)}%"></i></div><b>${peso(p.g)}</b><small>fee ${peso(p.f)}</small></div>`).join('')}</div>
-    <div class="acard"><h3>Latest activity</h3><div class="nlist">${AD.data.events.slice().reverse().slice(0, 10).map(e => `<div class="nitem">${ic('bell')}<div>${esc(e.text)}<small>${dt(e.at)}</small></div></div>`).join('') || '<div class="empty">No activity yet.</div>'}</div></div>`);
+function vDash() { vOverview(); }   /* the Overview lives in admin_hub.js */
+/* a money figure on the Overview opens its transactions */
+function ovOpen(bizId, k) {
+  const st = AD.ovR, r = DRB.range(st.preset, null, st.from, st.to), nm = bizName(bizId);
+  if (k === 'due') return FIN.openRows(admDue(bizId), nm + ' · due now', 'payout', { biz: true });
+  const rows = admLedger({ bizId, from: r.from, to: r.to });
+  if (k === 'cancelled') return FIN.openRows(rows.filter(x => x.state === 'cancelled'), nm + ' · cancelled', 'gross', { biz: true });
+  FIN.openRows(rows.filter(x => x.state === 'confirmed'), nm + ' · ' + (k === 'fee' ? 'platform fees' : 'GMV'), k, { biz: true });
 }
 
 /* ---- Transactions ---- */

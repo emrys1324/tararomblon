@@ -205,7 +205,7 @@ const Notif = {
       store(this.key, { items: this.items, unread: this.unread, since: this.since });
     } catch (e) { if (/sign in/i.test(e.message)) this.stop(); }
   },
-  badge() { document.querySelectorAll('.bellbadge').forEach(b => { b.textContent = this.unread || ''; b.dataset.n = this.unread; }); },
+  badge() { document.querySelectorAll('.bellbadge').forEach(b => { b.textContent = this.unread || ''; b.dataset.n = this.unread; const btn = b.closest('button'); if (btn) btn.setAttribute('aria-label', this.unread ? 'Notifications, ' + this.unread + ' unread' : 'Notifications'); }); },   /* the spoken name includes the number shown */
   open() {
     this.unread = 0; this.badge(); store(this.key, { items: this.items, unread: 0, since: this.since });
     const unreadChats = window.READ_ALL ? window.READ_ALL.threads().filter(t => Chat.unread(t)).length : 0;
@@ -310,7 +310,7 @@ function openGallery(stayId, start) {
   document.addEventListener('keydown', key); if (P.length < 2) { d.querySelector('.lbp').style.display = d.querySelector('.lbn').style.display = 'none'; }
   show();
 }
-const bellBtn = () => `<button class="iconbtn bell" onclick="Notif.open()" aria-label="Notifications">${ic('bell', 22)}<span class="badge bellbadge" data-n="0"></span></button>`;
+const bellBtn = () => `<button class="iconbtn bell" onclick="Notif.open()" aria-label="Notifications">${ic('bell', 22)}<span class="badge bellbadge" data-n="0" aria-hidden="true"></span></button>`;
 
 /* ================= IN-APP MESSAGING ================= */
 const Chat = {
