@@ -3516,7 +3516,7 @@ var DEFAULT_SETTINGS = {
    hitpay.create({amount, ref, email, name, phone, purpose, handoff}) -> {id, url} | null · hitpay.refund(requestId, amount) -> {id, status, amount} · hitpay.status(id) -> 'completed' | other
    loyverse (optional): find(token, email, phone) -> customer | null · save(token, customer) -> customer · list(token, resource) -> [] · customer(token, id)
    mail(to, subject, body) · now() · today() · uuid() · demo · defaultCatalog · siteUrl · notifyEmail */
-var BUILD_ID = '20270102145025';
+var BUILD_ID = '20270102151833';
 function createCore(env) {
   /* every catalog save also stamps "catver", so open pages can tell (cheaply) that listings, prices or settings changed */
   if (env.db && env.db.kvPut && !env.db._catver) {
@@ -8832,7 +8832,7 @@ function resizeImage(file, max, type) {   /* type 'image/png' keeps transparency
    Every 15 s (and whenever the tab is shown again) the page asks the server for the deployed app version and the catalog stamp.
    - catalog changed (menu, prices, listings, settings, logos): the app's onCatalog() pulls it in and redraws
    - new app version deployed: the page reloads itself as soon as it is safe (no pop-up open, nothing being typed, no unsaved changes) */
-const APP_BUILD = '20270102145025';
+const APP_BUILD = '20270102151833';
 const Live = {
   cat: null, timer: null, pending: false, opts: {},
   start(opts) {
@@ -13620,8 +13620,23 @@ function rhHome() {   /* Home answers "what do I need to do now?": attention fir
     .concat(back.map(b => { const l = b.lines[0];
       return { k: '23:59', time: 'Next', title: (b.kind === 'stay' ? 'Clean · ' : 'Inspect · ') + l.label, status: 'Inspect', who: b.kind === 'rental' ? 'Check fuel, damage and photos' : 'Clean and reset the room', detail: b.ref, extra: `<div class="sl-extra">${statusActions(b, actor())}</div>` }; }))
     .sort((a, b) => a.k.localeCompare(b.k));
+  /* vehicle blocks (walk-ins, repairs) in the same list: pick-up, return, inspect, with the block's own steps */
+  const nowT = blkNow(), W0 = rhBlkAll().filter(({ b }) => !b.doneAt), bday = v => String(v).slice(0, 10), btime = v => String(v).length > 10 ? String(v).slice(11, 16) : '';
+  const wk = (u, b, step, label) => ({ 'data-blks': u.id + '|' + b.id + '|' + step });
+  const blkRows = [];
+  W0.forEach(({ u, b }) => { const who = b.reason === 'walkin' && b.customer ? b.customer.name : b.reason === 'maint' ? 'Repairs or maintenance' : (b.note || 'Rented outside the app'), ph = b.customer && b.customer.phone, tag = b.reason === 'walkin' ? 'Walk-in' : 'Blocked';
+    const endMs = Date.parse(blkTimed(b) ? b.end + ':00+08:00' : b.end + 'T00:00:00+08:00'), late = !b.returnedAt && (b.pickedAt || b.start <= (blkTimed(b) ? nowT : td)) && Date.now() > endMs;
+    if (!b.pickedAt && !b.returnedAt && bday(b.start) <= td && b.reason === 'walkin') blkRows.push({ k: bday(b.start) < td ? '00:00' : btime(b.start) || '09:00', time: bday(b.start) < td ? 'Since ' + FIN.day(bday(b.start)).replace(/^\w+, /, '') : btime(b.start) ? Pricing.t12(btime(b.start)) : 'Today',
+      title: 'Pick-up · ' + u.name, status: tag, who: who + (b.note ? ' · ' + b.note : ''), phone: ph, pay: b.paidAt ? 'Paid' + (b.amount ? ' ' + peso(b.amount) : '') : b.agreed ? 'Collect ' + peso(b.agreed) : '', primary: { label: 'Mark picked up', attrs: wk(u, b, 'picked') }, _blk: 1 });
+    else if ((b.pickedAt || b.reason !== 'walkin') && !b.returnedAt && bday(b.end) <= td) blkRows.push({ k: btime(b.end) || '12:00', time: btime(b.end) ? Pricing.t12(btime(b.end)) : 'Today', title: (b.reason === 'walkin' ? 'Return · ' : 'Back in service · ') + u.name, status: late ? 'Overdue' : tag,
+      who, phone: ph, pay: b.reason === 'walkin' ? (b.paidAt ? 'Paid' + (b.amount ? ' ' + peso(b.amount) : '') : b.agreed ? 'Collect ' + peso(b.agreed) : '') : '', primary: b.pickedAt ? { label: 'Mark returned', attrs: wk(u, b, 'returned') } : null, extra: b.pickedAt ? '' : `<p class="hint">Frees up ${esc(btime(b.end) ? Pricing.t12(btime(b.end)) : 'today')}.</p>`, _blk: 1, _late: late, _u: u, _b: b });
+    else if (b.returnedAt) blkRows.push({ k: '23:59', time: 'Next', title: 'Inspect · ' + u.name, status: 'Inspect', who: 'Walk-in returned · check fuel, damage and photos', primary: { label: 'Complete', attrs: wk(u, b, 'completed') }, _blk: 1 }); });
+  sched.push(...blkRows); sched.sort((a, b) => a.k.localeCompare(b.k));
+  blkRows.filter(x => x._late).forEach(x => att.unshift({ icon: 'phone', tone: 'overdue', text: x._u.name + ' is overdue (walk-in)', meta: 'Was due ' + (btime(x._b.end) ? Pricing.t12(btime(x._b.end)) : fmtD(bday(x._b.end))) + ' · ' + x.who + (x.phone ? ' · ' + x.phone : ''), action: x.phone ? { label: 'Call', attrs: { onclick: `location.href='tel:${String(x.phone).replace(/[^\d+]/g, '')}'` } } : { label: 'Open', attrs: { onclick: "MP.tab='bookings';render()" } } }));
+  const wPick = blkRows.filter(x => /^Pick-up/.test(x.title)).length, wRet = blkRows.filter(x => /^(Return|Back in service)/.test(x.title)).length;
+  tiles.forEach(t => { if (t.label === 'Handovers today') { const a = pick + wPick, r0 = rets + wRet; t.value = String(a + r0); t.context = a + (rhHas('stay') && !rhHas('rental') ? ' check-in' : ' start') + (a === 1 ? '' : 's') + ' · ' + r0 + ' due back' + (wPick + wRet ? ' · incl. ' + (wPick + wRet) + ' walk-in' : ''); } });
   const firstMain = sched.find(x => x.primary && x.primary.attrs.onclick); if (firstMain && !reqs.length) firstMain.primary.main = true;   /* one primary action: the next handover (requests have their own Accept) */
-  const none = [rhHas('rental') && !startToday.some(b => b.kind === 'rental') ? 'No pick-ups today' : '', rhHas('stay') && !startToday.some(b => b.kind === 'stay') ? 'No check-ins today' : '', !outToday.length ? 'Nothing due back today' : ''].filter(Boolean);
+  const none = [rhHas('rental') && !startToday.some(b => b.kind === 'rental') && !wPick ? 'No pick-ups today' : '', rhHas('stay') && !startToday.some(b => b.kind === 'stay') ? 'No check-ins today' : '', !outToday.length && !wRet ? 'Nothing due back today' : ''].filter(Boolean);
   const avail = U.filter(u => u.kind !== 'tour' && u.it.active !== false && !inUse(u.it.id) && !tonight(u.it.id)).length, using = U.filter(u => u.kind !== 'tour' && (inUse(u.it.id) || tonight(u.it.id))).length, maint = U.filter(u => u.kind !== 'tour' && u.it.active === false).length, cleaning = back.length;
   $('#pbody').innerHTML = `<div class="hubhome"><div class="hubhead home"><div><h1>Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${esc(String(MP.me.name || z.name).split(' ')[0])}</h1><p>${esc(new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' }))}${oh && !oh.closed ? ' · Office open ' + esc(Pricing.t12(oh.open)) + ' – ' + esc(Pricing.t12(oh.close)) : ''}</p></div>
       <div class="hubact"><button class="btn ghost" onclick="MP.tab='calendar';render()">Open calendar</button></div></div>
@@ -13631,7 +13646,7 @@ function rhHome() {   /* Home answers "what do I need to do now?": attention fir
       ${UI.ScheduleList(sched, { empty: 'Nothing scheduled today. New pick-ups, check-ins and returns will appear here in time order.', collapsed: sched.length ? none : [] })}</section></div>
       <div class="hside"><div class="acard" id="rhReqs"><h3>Booking requests · ${reqs.length}</h3><p class="hint">Reply within 24 hours or the request expires.</p>${reqs.map(b => `<div class="rreq"><div class="rreqh"><b>${esc(b.lines[0].label)} · ${esc(rhLen(b.lines[0]))}</b><b>${peso(Rules.payable(b))}</b></div><span class="hint">${esc(fmtD(rbDay(b.lines[0].start)))}${rhTime(b.lines[0].start) ? ' ' + rhTime(b.lines[0].start) : ''} → ${esc(fmtD(rbDay(b.lines[0].end)))}${rhTime(b.lines[0].end) ? ' ' + rhTime(b.lines[0].end) : ''} · #${esc(b.ref.split('-').pop())}</span>${bookFactsHtml(b)}${statusActions(b, actor())}<button class="btn ghost lcdet" data-det="${esc(b.ref)}">${ic('doc', 15)} View full details</button></div>`).join('') || '<p class="meta">No requests right now.</p>'}</div>
         <div class="acard"><h3>Units right now</h3>${UI.StackBar([{ label: 'Available', n: avail, tone: 'ok' }, { label: rhHas('stay') && !rhHas('rental') ? 'Booked tonight' : 'Rented / in-house', n: using, tone: 'use' }, { label: 'To inspect or clean', n: cleaning, tone: 'clean' }, { label: 'Maintenance', n: maint, tone: 'off' }])}</div></div></div></div>`;
-  wireCards($('#pbody')); goLiveCard();
+  wireCards($('#pbody')); rhBlkWire($('#pbody')); goLiveCard();
 }
 
 /* ---------- Booking calendar (two weeks, one row per unit) ---------- */
